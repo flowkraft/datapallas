@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -120 400 700">
-  <!-- _ai-hub only: horizontal 1.15x widen so Athena reads fuller (not thin) in both
-       the head-only crop (AthenaAvatar) and full-body (AthenaFull). viewBox is unchanged,
-       so the crop math in AthenaAvatar.tsx stays valid. -->
+  <!-- _ai-hub only: horizontal 1.15x widen so Athena reads fuller (not thin) in the
+       full-body figure (AthenaFull); her round avatar is athena-head.svg. -->
   <g transform="translate(200,270) scale(1.15,1)">
 
     <!-- ===== HEAD ENLARGED ~1.4x (uniform, anchored at the neck) so it is no

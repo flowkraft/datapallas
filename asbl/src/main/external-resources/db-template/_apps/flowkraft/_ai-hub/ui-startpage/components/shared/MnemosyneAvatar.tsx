@@ -1,42 +1,29 @@
 /**
- * MnemosyneAvatar — a small circular avatar showing Mnemosyne's head/shoulders,
- * for chat message bubbles (parallel to AthenaAvatar). Uses object-fit: cover with
- * a top anchor so the head fills the disc without hand-tuned crop ratios — robust
- * to the SVG's native viewBox.
+ * MnemosyneAvatar — Mnemosyne's round head picture (copper hair, gold leaf diadem), /assets/mnemosyne/mnemosyne-head.svg: a finished circular
+ * avatar (its own disc and rim) in the same style as the other agents' heads (components/chat/AgentAvatar.tsx). Being an SVG,
+ * it stays crisp at any size.
  */
 export function MnemosyneAvatar({
-  size = 36,
+  size = 32,
   className = "",
 }: {
   size?: number;
   className?: string;
 }) {
   return (
-    <span
+    <img
+      src="/assets/mnemosyne/mnemosyne-head.svg"
+      alt="Mnemosyne"
       className={className}
       style={{
         display: "inline-block",
         width: size,
         height: size,
-        borderRadius: "50%",
-        overflow: "hidden",
         flexShrink: 0,
         verticalAlign: "middle",
-        background: "var(--color-base-200, #efeae1)",
+        maxWidth: "none", // override Tailwind preflight's img{max-width:100%}
       }}
-    >
-      <img
-        src="/assets/mnemosyne/mnemosyne-talking.svg"
-        alt="Mnemosyne"
-        style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          objectPosition: "center top",
-          maxWidth: "none", // override Tailwind preflight's img{max-width:100%}
-        }}
-      />
-    </span>
+    />
   );
 }
 

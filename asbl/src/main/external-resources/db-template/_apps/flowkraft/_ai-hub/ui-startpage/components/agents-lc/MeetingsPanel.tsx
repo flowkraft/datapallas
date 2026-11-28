@@ -76,7 +76,7 @@ export function MeetingsPanel({ cards, talk, open, pad }: { cards: CardView[]; t
 // ---------------------------------------------------------------- New call: who (one agent a call, two to four a meeting), the topic, the facilitator, text from the start
 
 function NewCall({ cards }: { cards: CardView[] }) {
-  const [picked, setPicked] = useState<string[]>([]);
+  const [picked, setPicked] = useState<string[]>(["athena"]); // Athena picked to start with: Start the call works at once
   const [topic, setTopic] = useState("Today’s tasks and priorities"); // a default to change or clear
   const [facilitator, setFacilitator] = useState("");
   const [text, setText] = useState(false);
