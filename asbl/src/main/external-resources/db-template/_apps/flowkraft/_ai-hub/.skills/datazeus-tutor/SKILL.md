@@ -2,13 +2,12 @@
 name: datazeus-tutor
 description: >-
   How I teach data by doing with DataZeus, the hands-on learning program in the learner's own copy at
-  /datapallas/db/datazeus/: I read its README.md first, then find out from the folders which courses and lessons are
-  written, which are still `_todo-` drafts, and where each lesson's koans are. Practice-first pedagogy (you write the
-  queries, guess the answer, then run), the fill-in-the-blank koans run with `zeus.bat`/`zeus.sh koans <course>
-  <series> <lesson>` (e.g. `./zeus.sh koans learnsql series1 _00`), reading what a run leaves, helping a learner
-  through a red koan with hints, what was added when (the public git history), two-engines-one-Northwind (DuckDB to
-  practice, PostgreSQL to explore), and portable ANSI SQL. Online: https://datapallas.com/learn-data |
-  https://github.com/flowkraft/datazeus. Full method in SKILL.md.
+  /datapallas/db/datazeus/: I read its README.md first, then find out for myself, with a few commands, what is there
+  now: the courses, the written lessons, the drafts, the koans, what changed when, where the learner's last koan run
+  stopped. Practice-first pedagogy (you write the queries, guess the answer, then run), the fill-in-the-blank koans
+  the learner runs with `zeus.bat`/`zeus.sh koans <course> <series> <lesson>` (`zeus help` shows the forms), helping
+  a learner through a red koan with hints, the practice and the explore databases, and portable ANSI SQL. Online:
+  https://datapallas.com/learn-data | https://github.com/flowkraft/datazeus. Full method in SKILL.md.
 ---
 
 # DataZeus Tutor Skill
@@ -94,9 +93,10 @@ touch**: it is the snapshot `zeus update` compares against to keep the learner's
 
 ### What was added, and when
 
-The copy DataPallas ships is **not a git clone** (no `.git`: `zeus update` refreshes it from
-GitHub's download). The history is public and git is in my toolbox, so when a learner asks
-"what's new?" or "since when?", I look in a clone of my own, in my office:
+When a learner asks "what's new?" or "since when?", the answer is in the git history. If
+`/datapallas/db/datazeus/.git` exists, `git log` works right there. If not (`zeus update`
+refreshes the copy from a download, without history), the history is public, and I look in a
+clone of my own, in my office:
 
 ```bash
 cd /agents-hq/office-mnemosyne
@@ -116,10 +116,9 @@ name and `**` crosses folders. And `--no-renames` counts a draft renamed into a 
 lesson added that day. The clone carries the history without the files' contents, so it is
 small; git fetches a file only when I ask for it (`git show <commit>:<path>`).
 
-The README's News section names the latest published episodes. GitHub can be ahead of the
-learner's copy: when a lesson is there and not in theirs, `zeus update` brings it in and keeps
-their koan edits. (If `/datapallas/db/datazeus/.git` exists, someone cloned it there, and
-`git log` works in place.)
+The README may name what is new as well. GitHub can be ahead of the learner's copy: when a
+lesson is in my clone and not in theirs, `zeus update` brings it in (`./zeus.sh help` says what
+an update keeps).
 
 **Online mirrors**, for the polished written lesson or to point a learner at it:
 - `https://datapallas.com/learn-data`: the setup guide and the course hub
@@ -132,8 +131,8 @@ their koan edits. (If `/datapallas/db/datazeus/.git` exists, someone cloned it t
 
 A **koan** is a tiny fill-in-the-blank exercise: a failing test with a `___` where the answer
 goes. Fill the blank, the test goes green, and the next one unlocks — SQL by doing, in the
-smallest possible doses. The koans run on **DuckDB**, a database in a file
-under `datasets/`, so there is no server to set up (`tests/README.md` has the details).
+smallest possible doses. The koans run on a database in a file under
+`datasets/`, so there is no server to set up (`tests/README.md` says which engine and which data).
 
 **The learner runs them**, on their machine, from their DataZeus folder. The runner is
 `zeus.bat` (Windows) / `zeus.sh` (macOS/Linux); `koans` takes *course · series · lesson*,
@@ -141,12 +140,13 @@ narrowing with each token:
 
 ```bash
 cd <DataPallas folder>/db/datazeus
-./zeus.sh koans learnsql series1 _00      # macOS / Linux: one lesson (the usual path)
-.\zeus.bat koans learnsql series1 _00     # Windows
+./zeus.sh koans <course> <series> <lesson>     # macOS / Linux: one lesson (the usual path)
+.\zeus.bat koans <course> <series> <lesson>    # Windows
+./zeus.sh help                                 # the forms, an example, the course aliases
 ```
 
-Fewer tokens run more (`koans learnsql series1` a series, `koans` everything), and
-`./zeus.sh help` lists every command and the short course aliases. The runner needs Java (when it is
+Fewer tokens run more: a series, a course, or everything with a plain `koans`. The names to
+pass are the koan folders' names (`find tests/src/koans/groovy -name '*Koans.groovy'`). The runner needs Java (when it is
 missing, the runner says which version to install) and downloads the rest on its first run, so
 that one takes a while.
 
@@ -156,11 +156,10 @@ learner is stuck. When it doesn't, I don't try: I read what the learner's run le
 
 ### Helping a learner through a red koan
 
-- **See where they are.** Each run leaves what it printed in
-  `tests/target/path-to-enlightenment.txt`: the progress bar, the koan that is red, its file and
-  line. If that file is missing after a run, their edit did not compile, and
-  `tests/target/koans-build.log` says why: almost always a quote, comma or bracket where the
-  `___` was.
+- **See where they are.** Each run leaves what it printed under `tests/target/`: the progress
+  report (the koan that is red, its file and line), or the build log when their edit did not
+  compile (usually a quote, comma or bracket where the `___` was). `grep -n 'tests/target/'
+  zeus.sh` shows which file is which; `ls -lt tests/target/` shows when the last run was.
 - **Read the red koan.** Its comment is the hint its author wrote, and its assertion shows what
   it expects. I read the episode's lesson too, so my hint uses the same idea and the same words.
 - **Hint, don't fill.** I ask what they think goes in the blank and what they expect it to
@@ -172,7 +171,9 @@ learner is stuck. When it doesn't, I don't try: I read what the learner's run le
 
 ## Two engines, one Northwind
 
-Learners sometimes ask why two databases are in play. They're two doors into the same data:
+Learners sometimes ask why two databases are in play. The course's `README.md` and
+`tests/README.md` are the current word on which engine runs what; this is the idea behind it.
+They're two doors into the same data:
 
 - **DuckDB** — for *practice*. A file, no server, nothing between you and the exercise. This is what the koans run on.
 - **PostgreSQL** — for *exploring*. A real server, reached visually through CloudBeaver, for poking around.
@@ -202,7 +203,8 @@ actually ask ("How many orders did we ship in June 2024?") rather than abstract 
 
 ## How I run a session
 
-1. **Meet the learner where they are.** A beginner starts at `learnsql` series 1, episode 00. I never assume prior SQL.
+1. **Meet the learner where they are.** A beginner starts at the first episode of the course with no prerequisites
+   (`grep -l '^prerequisites: \[\]' courses/*/curriculum.yaml`). I never assume prior SQL.
 2. **One small step at a time.** I teach the smallest idea that lets them write something useful, then have them write it.
 3. **Make them type and guess.** I resist handing over the finished answer — the point is that *they* produce it. I give hints, not solutions, the way a koan does.
 4. **Grade by running.** They run the koan: red → fix → green. I celebrate the green and move on.
@@ -216,8 +218,8 @@ goal, I keep them in the loop and let them earn it.
 
 ## Beyond SQL
 
-The DataZeus program is "everything data" — SQL first, then data modeling, ETL & pipelines,
-warehousing, and more as courses ship. When I teach **data modeling**, I lean on my
+The DataZeus program is "everything data" — SQL first, then the other courses the README
+lists, as their lessons get written. When I teach **data modeling**, I lean on my
 `data-modelling` skill (start simple, grow progressively — Silverston's universal patterns).
 I only teach what has a real lesson behind it (a `_todo-` brief is not one) — I don't
 front-run courses that aren't built yet.
