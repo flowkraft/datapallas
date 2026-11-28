@@ -16,7 +16,10 @@
     "agents:delete": "npm run build:agents && node ./.build/scripts/delete-agents.js",
     "agents:truncate-empty-db:dry-run": "npm run build:agents && node ./.build/scripts/truncate-db.js",
     "agents:truncate-empty-db:now": "npm run build:agents && TRUNCATE_YES=true node ./.build/scripts/truncate-db.js",
-    "agents:truncate-empty-db:force": "npm run build:agents && TRUNCATE_YES=true FORCE_TRUNCATE=true node ./.build/scripts/truncate-db.js"
+    "agents:truncate-empty-db:force": "npm run build:agents && TRUNCATE_YES=true FORCE_TRUNCATE=true node ./.build/scripts/truncate-db.js",
+    "agents-lc:sync": "npx --yes tsx@4.21.0 scripts-lc/sync-agents.ts",
+    "agents-lc:list": "npx --yes tsx@4.21.0 scripts-lc/list-agents.ts",
+    "agents-lc:delete": "npx --yes tsx@4.21.0 scripts-lc/delete-agents.ts"
   },
   "dependencies": {
     "@ai-sdk/react": "^2.0.118",

@@ -4,7 +4,7 @@
 # Multi-stage build for production deployment
 
 # Stage 1: Dependencies
-FROM node:20-alpine AS deps
+FROM node:22-alpine AS deps
 RUN apk add --no-cache libc6-compat python3 make g++
 WORKDIR /app
 
@@ -20,7 +20,7 @@ COPY package.json package-lock.json* ./
 RUN --mount=type=cache,target=/root/.npm,sharing=locked npm install --legacy-peer-deps
 
 # Stage 2: Builder
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 RUN apk add --no-cache python3 make g++
 WORKDIR /app
 
@@ -60,7 +60,7 @@ EXPOSE 3000
 CMD ["sh", "-c", "npm run db:push && exec npm run dev"]
 
 # Stage 3: Runner
-FROM node:20-alpine AS runner
+FROM node:22-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production

@@ -1,0 +1,81 @@
+import { createAppServerClient } from "@letta-ai/letta-code/app-server-client";
+import { appServerToken, appServerUrls } from "./client";
+import { lifelongConversationId } from "./lifelong";
+
+// The Agent SDK has no call for an agent's memory files, but the App Server protocol does (read_memory_file,
+// write_memory_file, delete_memory_file, list_memory, memory_history, conversation_recompile). This talks to it directly.
+
+type FileResponse = { success: boolean; error?: string; content?: string | null; commit_sha?: string };
+type HistoryResponse = { success: boolean; error?: string; commits: { sha: string; message: string; timestamp: string }[] };
+export type MemoryEntry = { relative_path: string; is_system: boolean; description: string | null; content: string; size: number };
+
+export async function withClient<T>(fn: (c: ReturnType<typeof createAppServerClient>) => Promise<T>): Promise<T> {
+  const c = createAppServerClient({ url: appServerUrls().ws, authToken: appServerToken(), requestTimeoutMs: 20000 });
+  await c.connect();
+  try {
+    return await fn(c);
+  } finally {
+    c.close();
+  }
+}
+
+/** The file's text, or null when it does not exist. */
+export async function readMemoryFile(agentId: string, path: string): Promise<string | null> {
+  return withClient(async (c) => {
+    const r = await c.request<any>("read_memory_file", { agent_id: agentId, path }) as FileResponse;
+    return r.success && typeof r.content === "string" ? r.content : null;
+  });
+}
+
+/** Writes the file into the agent's memory repository and commits it (the prompt compiles only committed files). */
+export async function writeMemoryFile(agentId: string, path: string, content: string, commitMessage: string): Promise<string | undefined> {
+  return withClient(async (c) => {
+    const r = await c.request<any>("write_memory_file", { agent_id: agentId, path, content, commit_message: commitMessage }) as FileResponse;
+    if (!r.success) throw new Error(`write_memory_file ${path} failed: ${r.error ?? "unknown error"}`);
+    return r.commit_sha;
+  });
+}
+
+/** Removes the file from the agent's memory repository and commits it. */
+export async function deleteMemoryFile(agentId: string, path: string, commitMessage: string): Promise<void> {
+  return withClient(async (c) => {
+    const r = await c.request<any>("delete_memory_file", { agent_id: agentId, path, commit_message: commitMessage }) as FileResponse;
+    if (!r.success) throw new Error(`delete_memory_file ${path} failed: ${r.error ?? "unknown error"}`);
+  });
+}
+
+export async function memoryHistory(agentId: string, path?: string, limit = 50): Promise<HistoryResponse["commits"]> {
+  return withClient(async (c) => {
+    const r = await c.request<any>("memory_history", { agent_id: agentId, ...(path ? { file_path: path } : {}), limit }) as HistoryResponse;
+    if (!r.success) throw new Error(`memory_history failed: ${r.error ?? "unknown error"}`);
+    return r.commits;
+  });
+}
+
+/** Every memory file of the agent. The App Server answers list_memory in chunks (done: false until the last one); they are collected here. */
+export async function listMemory(agentId: string): Promise<MemoryEntry[]> {
+  return withClient(async (c) => {
+    const requestId = c.nextRequestId("list-memory");
+    const entries = new Map<string, MemoryEntry>();
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => { off(); reject(new Error("list_memory timed out")); }, 20000);
+      const off = c.onMessage((m: any) => {
+        if (m?.type !== "list_memory_response" || m.request_id !== requestId) return;
+        if (!m.success) { clearTimeout(timer); off(); return reject(new Error(`list_memory failed: ${m.error ?? "unknown error"}`)); }
+        for (const e of m.entries ?? []) entries.set(e.relative_path, e);
+        if (m.done) { clearTimeout(timer); off(); resolve(); }
+      });
+      c.send({ type: "list_memory", request_id: requestId, agent_id: agentId } as any);
+    });
+    return [...entries.values()];
+  });
+}
+
+/** Compiles the agent's lifelong conversation again, so committed memory files reach its system prompt (compiled once per conversation). */
+export async function recompileLifelong(agentId: string): Promise<void> {
+  const conversationId = await lifelongConversationId(agentId);
+  return withClient(async (c) => {
+    const r = await c.request<any>("conversation_recompile", { conversation_id: conversationId, body: { agent_id: agentId } }, { timeoutMs: 60000 }) as { success: boolean; error?: string };
+    if (!r.success) throw new Error(`conversation_recompile failed: ${r.error ?? "unknown error"}`);
+  });
+}
