@@ -169,7 +169,6 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       {ours && <CallBar call={ours} name={name} />}
       {inMeeting && <div className="px-3 py-1 text-xs bg-info/10 border-b border-base-300" data-testid="hub-chat-in-meeting">{name} is in a meeting now: <Link className="link" href="/agents?meeting=on">the Meetings tab of Agents</Link>.</div>}
       <div className="flex-1 min-h-0 overflow-auto px-3 py-2" data-testid="hub-chat-lines">
-        {!lines.length && <div className="text-sm opacity-60 py-4 text-center" data-testid="hub-chat-empty">Write to {name}. With each line {name} gets what you are looking at here.</div>}
         {lines.map((l, i) => <Line key={l.id} l={l} name={name} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
         <div ref={end} />
       </div>
