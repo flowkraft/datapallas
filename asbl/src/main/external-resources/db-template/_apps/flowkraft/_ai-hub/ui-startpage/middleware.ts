@@ -80,6 +80,7 @@ const AI_ROUTES = [
   '/api/agents-lc',
   '/api/agents-debug',
   '/api/agent-boards',
+  '/api/agent-plans',
   '/api/openai',
   '/api/workspace',
   '/api/llm-lc',

@@ -11,14 +11,18 @@ import { altDigit, shortcutLetter, sizeKey } from "./keys";
  *   N            the next tab        M   full screen and back        U   read the board again now        Esc   close
  *   ← →          the slide before / after; Shift+← Shift+→ the first / last
  *   + -          the chat box bigger / smaller
- * Typing in the chat box, the letters are typed: only Alt+ works there. A dialog over the window (aria-modal) takes the keys first.
+ * and on the Plans tab:
+ *   S            the plan as slides or whole        W   edit the part shown (or the whole plan); in the editor Ctrl+S saves, Esc or Alt+W ends it
+ * Typing in the chat box, the letters are typed: only Alt+ works there. In a plan's editor only Alt+1 and Alt+2 are the window's (the editor
+ * has its own keys). A dialog over the window (aria-modal) takes the keys first.
  */
 export type KeyAction =
   | "open" | "toggle-min" | "chat-box" | "chat" | "next-tab" | "full-screen" | "refresh" | "close"
-  | "prev" | "next" | "first" | "last" | "bigger" | "smaller";
+  | "prev" | "next" | "first" | "last" | "bigger" | "smaller" | "plan-view" | "plan-edit";
 export type KeyLike = Pick<KeyboardEvent, "key" | "code" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing" | "repeat" | "defaultPrevented">;
-/** Where the key was pressed: `shown` the window is open and not minimized; `typing` in a field; `inChat` in the chat box; `dialog` a dialog is over the window. */
-export type KeyPlace = { open: boolean; shown: boolean; typing: boolean; inChat: boolean; dialog: boolean };
+/** Where the key was pressed: `shown` the window is open and not minimized; `typing` in a field; `inChat` in the chat box; `inEditor` in a plan's
+ * editor (Plans tab); `dialog` a dialog is over the window. */
+export type KeyPlace = { open: boolean; shown: boolean; typing: boolean; inChat: boolean; inEditor?: boolean; dialog: boolean };
 
 export function windowKey(e: KeyLike, at: KeyPlace): KeyAction | null {
   if (e.isComposing || e.defaultPrevented) return null;
@@ -27,6 +31,7 @@ export function windowKey(e: KeyLike, at: KeyPlace): KeyAction | null {
   if (digit === 1) return "toggle-min";
   if (digit === 2) return "chat-box";
   if (digit) return null; // Alt+3 …: not the window's
+  if (at.inEditor) return null; // the plan's editor: its own keys
   const letter = shortcutLetter(ev, at.typing);
   if (letter === "g" && !e.repeat && !at.dialog && (!at.shown || !at.typing)) return "open";
   if (!at.shown || at.dialog) return null;
@@ -38,6 +43,8 @@ export function windowKey(e: KeyLike, at: KeyPlace): KeyAction | null {
     case "n": return "next-tab";
     case "m": return "full-screen";
     case "u": return "refresh";
+    case "s": return "plan-view";
+    case "w": return "plan-edit";
   }
   const size = sizeKey(ev, at.typing); // before the letters: + and - are one-character keys too
   if (size) return size > 0 ? "bigger" : "smaller";

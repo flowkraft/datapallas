@@ -10,13 +10,16 @@ export type ChatBoxState = { agent: string; hidden: boolean };
 export type HubWindowState = {
   open: boolean; min: boolean; max: boolean; tab: HubTabKey; builder: string;
   chat: ChatBoxState | null;
-  /** A plan TODO asked for from a board card's tag: the Plans tab shows it. */
-  plan: { path: string; todo?: number } | null;
+  /** The plan the Plans tab shows (or is asked to: a board card's tag names one of its TODOs, the Plans view of /agents picks it), and its agent
+   * (the one in charge of it, planIndex.ts writerOf): the chat box of the Plans tab is that agent's. */
+  plan: { path: string; todo?: number; ask?: number } | null;
+  planAgent: string | null;
   /** The Kanban boards' screens are switched off (/api/agent-boards answered 404): the tabs show the chat box in place of the slides. */
   boardsOff: boolean;
 };
 
-let state: HubWindowState = { open: false, min: false, max: false, tab: FIRST_TAB, builder: "hermes", chat: null, plan: null, boardsOff: false };
+const START: HubWindowState = { open: false, min: false, max: false, tab: FIRST_TAB, builder: "hermes", chat: null, plan: null, planAgent: null, boardsOff: false };
+let state: HubWindowState = START;
 const subs = new Set<() => void>();
 const set = (patch: Partial<HubWindowState>) => { state = { ...state, ...patch }; subs.forEach((f) => f()); };
 export const hubWindow = () => state;
@@ -50,10 +53,18 @@ export const setFullScreen = (max: boolean) => set({ max });
 export const showTab = (tab: HubTabKey) => set({ tab });
 export const setBuilder = (builder: string) => set({ builder });
 /** A board card's plan tag: the Plans tab, on that TODO. */
-export const openPlanTodo = (path: string, todo?: number) => set({ tab: "plans", plan: { path, ...(todo ? { todo } : {}) } });
+let asks = 0;
+export const openPlanTodo = (path: string, todo?: number) => set({ tab: "plans", plan: { path, ...(todo ? { todo, ask: ++asks } : {}) } });
+/** The Plans view of /agents: the window open on the Plans tab, on that plan. */
+export function openPlan(path: string) { openHubWindow({ tab: "plans" }); set({ plan: { path } }); }
+/** The plan the Plans tab shows now (picked in its list, or opened at first) and its agent. */
+export function showPlan(path: string, agent: string) {
+  if (state.plan?.path !== path) set({ plan: { path }, planAgent: agent });
+  else if (state.planAgent !== agent) set({ planAgent: agent });
+}
 
-/** The agent of the tab shown (none on Plans). */
-export const tabAgent = (s = state) => agentOfTab(s.tab, s.builder);
+/** The agent of the tab shown: on Plans the agent of the plan shown (none before one shows). */
+export const tabAgent = (s = state) => (s.tab === "plans" ? s.planAgent ?? undefined : agentOfTab(s.tab, s.builder));
 
 /** A (and the avatar): the chat box with the tab's agent shown, or minimized when it is already shown; another agent's box makes way for it. */
 export function toggleChat(agent: string) {
@@ -71,7 +82,7 @@ export const showChat = (agent: string) => set({ chat: { agent, hidden: false } 
 export const closeChat = () => set({ chat: null });
 
 /** For the tests: the window as it is at the start. */
-export const resetHubWindow = () => set({ open: false, min: false, max: false, tab: FIRST_TAB, builder: "hermes", chat: null, plan: null, boardsOff: false });
+export const resetHubWindow = () => set(START);
 export const setBoardsOff = (boardsOff: boolean) => { if (boardsOff !== state.boardsOff) set({ boardsOff }); };
 /** The chat box of `agent` is the window's tab itself (the boards switched off, its tab shown): no floating one then. */
-export const chatInline = (agent: string, s = state) => s.open && !s.min && s.boardsOff && tabAgent(s) === agent;
+export const chatInline = (agent: string, s = state) => s.open && !s.min && s.boardsOff && s.tab !== "plans" && tabAgent(s) === agent;

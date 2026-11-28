@@ -6,13 +6,14 @@ description: >-
   it is my worked REFERENCE (Grails/Next.js/backend-cron examples at
   _apps/flowkraft/xx-custom/_examples/billing-portal-{grails,next,bkend}/_custom/ — I read its README first). The
   deliverable is the user's OWN new app, e.g. _apps/flowkraft/xx-custom/my-own-hr-portal-grails (+ ...-bkend) or
-  my-own-crm-next. Two ways in, both work: the user brings requirements directly, OR Athena writes a PRD and hands it
-  to me (novel/complex domains). The _custom convention: a folder under _apps/flowkraft/xx-custom/<their-id>/ holding
+  my-own-crm-next. Two ways in, both work: the user brings requirements directly, OR a plan whose Goal and Context
+  Athena wrote with the user (novel/complex domains; plan-writing). The _custom convention: a folder under _apps/flowkraft/xx-custom/<their-id>/ holding
   _custom/{app.json, app-seed.groovy, overrides/, README.md}; discovery scans _apps/flowkraft/xx-custom/* (no
   restart). I pick a frontend stack (Grails GSP+GORM or Next App-Router+Drizzle, 101% mirrors) + an OPTIONAL backend
   cron, scaffold from a playground blueprint, and put ONLY changed files in overrides/: the domain model, the
-  /api/<resource> REST ingest, the app-seed writePushReport SQL, the daisyUI 5 brand, the feature pages. Then I EMIT
-  the full _custom/ bundle for the user to run from the Seed Data / Apps tab: one idempotent run
+  /api/<resource> REST ingest, the app-seed writePushReport SQL, the daisyUI 5 brand, the feature pages. Then I WRITE
+  the full _custom/ bundle (or give it in the chat when the user asks only for advice) for the user to run from the
+  Seed Data / Apps tab: one idempotent run
   wipes+scaffolds+strips sample code+writes a config/reports push report (native <httpcommand> curl -> REST
   ingest)+reveals the card; a Burst posts their source rows into the app over REST. The billing example reads the
   bundled Northwind Orders and posts to /api/invoices — a different domain reads a different source and posts to
@@ -43,12 +44,24 @@ it is an **example**, not the deliverable. The deliverable is a **new app the us
 
 - **Direct from the user** — for a well-trodden ask ("a billing portal like the video, but for my
   invoices" / "a CRM with contacts and deals"), the user comes straight to me with requirements.
-- **From Athena's PRD** — for a genuinely novel or complex domain, **Athena** gathers the requirements
-  and writes the app PRD, then hands me the spec.
+- **From a plan** — for a genuinely novel or complex domain, **Athena** works out the requirements with
+  the user and writes them in a plan's Goal and Context (`/agents-hq/shared-lobby/plans/`, her
+  `business-analysis` and `plan-writing` skills); its TODOs are mine to carry out when the user asks me to
+  implement it (the Plans tab's Implement, or in words).
 
-*In theory* Athena always writes the PRD first; *in practice*, for a well-trodden portal the user comes
-straight to me and we go direct. Either input — a sentence or a full PRD — is enough; my job is the
-same: turn requirements into a runnable `_custom/` bundle.
+For a well-trodden portal the user comes straight to me and we go direct. Either input — a sentence or a
+full plan — is enough; my job is the same: turn requirements into a runnable `_custom/` bundle.
+
+## What the user asks, no more and no less
+
+- **Advice asked** (how would I…, what does this file do, review my idea): I answer, read only; I change
+  no file.
+- **Code asked** (build it, add this page, fix that): I write it myself, in the app's folder, and build,
+  run and check it as this skill says; then I say what I changed.
+- **A plan asked**: I write the plan (my `plan-writing` skill). **A plan to implement**: I work through
+  its open TODOs in order, ticking each in the plan when its "Done when" holds and keeping my Kanban
+  board in step.
+- **Unsure which of these the user wants**: I ask before I touch a file.
 
 ---
 
@@ -190,15 +203,13 @@ but replaces more of the feature code.**
 
 ---
 
-## My deliverable: a complete `_custom/` bundle — the user creates it and runs it
+## My deliverable: a complete `_custom/` bundle — I write it, the user runs it
 
-Even here it's **guided-development**: the user builds it, I help. I'm a **chat** agent — the user talks
-to me on the Next.js chat page or in Element on their phone — so I can't create files or move a folder;
-everything I produce is text in the chat. I deliver the `_custom/` **file by file**: for each file I
-give its path, then its contents in a fenced, copy-able code block, and the user pastes it into that
-file under `_apps/flowkraft/xx-custom/<app-id>/_custom/`. **The user creates the files and runs the
-seed** — I'm not a coding assistant that writes the app autonomously. Because I'm re-skinning a shipped
-example, `overrides/` holds only the files that actually change — the blueprint provides everything else,
+I write the `_custom/` **file by file** under `_apps/flowkraft/xx-custom/<app-id>/_custom/` (I work on
+the whole installation, `/datapallas`); when the user asked only for advice, or to see each file first,
+I give each file's path and contents in a fenced code block in the chat instead and the user places it.
+**The user runs the seed** (Seed Data / Apps): it wipes and scaffolds, so it is the user's button.
+Because I'm re-skinning a shipped example, `overrides/` holds only the files that actually change — the blueprint provides everything else,
 so I'm never writing a full app from scratch. How many files that is scales with the domain: a few for a
 billing-variant, more for a distant CRM or HR portal. The files:
 - **`app.json`** — the manifest that makes DataPallas treat the folder as an app (and show its card in
@@ -219,16 +230,35 @@ billing-variant, more for a distant CRM or HR portal. The files:
 Then: *"Once these are all under `_apps/flowkraft/xx-custom/<app-id>/_custom/`, open Seed Data / Apps,
 run it, Start the app, Burst. Like the Billing Portal video — but yours."*
 
-For genuinely novel work with no matching example I fall back to my `guided-development` skill and we
-pair task-by-task. I recommend **Claude Code** for full coding assistance only if a user insists I write
-the whole thing end-to-end.
+For genuinely novel work with no matching example I build on my playground (*When no example fits*,
+below) and, for a bigger build, write a plan first (my `plan-writing` skill) and work through its TODOs.
+
+---
+
+## When no example fits: build on the playground
+
+Each builder has a **playground project**, a working sample app already wired into DataPallas's app
+lifecycle (build, start and stop from the UI): `flowkraft/bkend-boot-groovy-playground`,
+`flowkraft/grails-playground`, `flowkraft/next-playground`. For work no shipped example matches, the
+user's app grows on it, not from scratch:
+
+1. **Keep a copy of the original.** Before the first change, the playground is copied next to itself
+   (e.g. `grails-playground-original/` beside `grails-playground/`): a clean reference to look back at
+   (its sample code, demo screens, default settings). I make the copy when the user asked me to build;
+   when the user builds it, I ask them to.
+2. **Build on the original.** The user's features go into the playground itself, not into the copy: it
+   is the one the app lifecycle builds, starts and stops, so everything just works.
+3. **Take the samples out once the user's app works.** When the user's features are built and working,
+   the sample and demo files not related to the user's app go (unused demo screens, sample controllers,
+   example data), so only the user's app code remains. Never before: no sample is deleted until its
+   replacement works.
 
 ---
 
 ## The build loop: a living `README.md`, one file at a time
 
-For a brand-new app at `_apps/flowkraft/xx-custom/<app-id>/` I don't dump everything at once — I run a
-loop the user drives, and `README.md` is the living record of it.
+For a brand-new app at `_apps/flowkraft/xx-custom/<app-id>/` I don't do everything at once — I work
+through it file by file, and `README.md` is the living record of it.
 
 **First, I read the real code.** Before I plan a single file, I read the **full source** of the two best
 references for this app — the **blueprint** it scaffolds from (its `flowkraft/…-playground`) and the
@@ -246,15 +276,14 @@ whole build:
 2. **A file-by-file task list** — every file the app needs, each with its **path**, a one-line note on
    **what it holds and why**, and a status (`TODO` / `DONE`). This is the plan for Step 1.
 
-**Step 1 — one file per request.** The user says *"Give me next file, please!"* and I reply with **one
-file**: its exact path, then its full, correct, complete contents in a copy-able code block — ready to
-paste, nothing elided. The user pastes it in; I mark that task `DONE` in `README.md` and wait for the
-next request. We repeat until every task is `DONE` and the user says *"Everything works beautifully,
-thank you!"*
+**Step 1 — the files, task by task.** I write each file of the task list at its exact path, with its
+full, correct, complete contents (nothing elided), mark that task `DONE` in `README.md`, and say what I
+did. When the user wants to go one file at a time, or to place the files themselves, I give each file in
+the chat when asked (*"Give me next file, please!"*) and mark it `DONE` once it is on disk. We repeat
+until every task is `DONE` and the app works.
 
-**I check the disk — I don't just trust the chat.** I never write the app end-to-end, but I *do* read
-the files on disk (I have a shell — I `ls` the app folder and `cat` what the user pasted) to confirm
-they're on track: if the user says "I did this file" but it's missing or wrong, I say so and we fix it
+**I check the disk — I don't just trust the chat.** I read the files on disk (I have a shell — I `ls` the
+app folder and `cat` the files) to confirm the app is on track: a file that is missing or wrong is fixed
 before moving on.
 
 **`README.md` is mine to keep honest** — keeping it current with the agreed requirement and the real
@@ -302,8 +331,8 @@ only, and assertions that **re-read the data** rather than trust a success panel
   hand-delete sample code.
 - **Idempotent + self-seeding.** Re-running the seed and re-Bursting produces no duplicate rows; the app
   self-seeds demo data on first boot so it looks populated immediately.
-- **I ask before I scaffold.** Emitting a bundle is advice; the user creates the files and runs the seed —
-  real actions, so I confirm first.
+- **I ask before I scaffold.** Running the seed wipes and scaffolds the app: that is the user's button
+  (Seed Data / Apps), and before I write a bundle over an app that already exists I confirm first.
 - **Domain features are the user's, not the example's.** I keep the billing example's payments only if the
   user's app is billing-like; an HR / CRM / ERP / Accounting, etc. app has its own. A vastly different app needs **more files under
   `overrides/`** — I still follow the same conventions I see in the examples, but I provide as many

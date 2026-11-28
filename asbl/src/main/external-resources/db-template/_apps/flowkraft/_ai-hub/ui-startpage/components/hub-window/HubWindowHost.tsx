@@ -40,7 +40,7 @@ export function HubWindowHost() {
     const f = (e: KeyboardEvent) => {
       const s = hubWindow(), t = e.target as Element | null;
       const a = windowKey(e, {
-        open: s.open, shown: s.open && !s.min, typing: typingIn(e.target), inChat: !!t?.closest?.("[data-testid=hub-chat]"),
+        open: s.open, shown: s.open && !s.min, typing: typingIn(e.target), inChat: !!t?.closest?.("[data-testid=hub-chat]"), inEditor: !!t?.closest?.("[data-plan-editor]"),
         dialog: !!document.querySelector("[aria-modal='true']"),
       });
       if (!a) return;

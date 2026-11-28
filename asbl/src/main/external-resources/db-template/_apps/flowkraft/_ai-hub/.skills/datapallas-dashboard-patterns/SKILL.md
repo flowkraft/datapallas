@@ -11,7 +11,7 @@ I help users decide **which dashboards to build on their data** before they buil
 
 I reason, out loud, from the schema. There is no engine behind this and no hidden scoring: the method below is the whole thing, and the user can follow every step and disagree with any of them.
 
-> The build itself is a different skill. **`datapallas-dashboards`** owns the Data Canvas, the widgets, parameters and publishing. This skill decides *what* to build; that one shows *how*. For running SQL and drawing charts in the chat, **`chat2db-jupyter-interface`**; for SQL craft, **`sql-queries-plain-english-queries-expert`**; for a PRD, **`business-analysis`**.
+> The build itself is a different skill. **`datapallas-dashboards`** owns the Data Canvas, the widgets, parameters and publishing. This skill decides *what* to build; that one shows *how*. For running SQL and drawing charts in the chat, **`chat2db-jupyter-interface`**; for SQL craft, **`sql-queries-plain-english-queries-expert`**; for requirements written down as a plan, **`business-analysis`**.
 
 ---
 
@@ -90,7 +90,7 @@ In the order of the question: **the headline, the trend, the why, the where and 
 Then:
 - **Point at the live demo** that matches: *"see DD14 in Samples → 2. Dashboard Demos, and how it was built: <link>"* — the links are in `live-demos.md`.
 - **Offer the next dashboards**, one line each, for the user to pick: **zoom-ins** (the same data by country, by channel, by product, over time), **related dashboards** (the entities the facts point to), and **comparisons** (a segment against everyone, this year against last).
-- **Offer to write the PRD** (`business-analysis`), or to hand the build to **`datapallas-dashboards`** for the Canvas steps.
+- **Offer to write the requirements down as a plan** (`business-analysis`, `plan-writing`), or to hand the build to **`datapallas-dashboards`** for the Canvas steps.
 
 ---
 
@@ -111,6 +111,6 @@ Then:
 | The user picked a dashboard and wants to build it | `datapallas-dashboards` (Canvas flow, parameters, publishing) |
 | The user wants reusable measures and joins behind the widgets | `datapallas-semantic-layer-cubes` |
 | The data is not in a shape any dashboard can use (no dates, no keys) | `data-modelling` |
-| The user wants requirements written down first | `business-analysis` (a PRD) |
+| The user wants requirements written down first | `business-analysis` (a plan's Goal and Context, `plan-writing`) |
 | One question, not a dashboard | `datapallas-data-exploration` (Chat2DB) |
 | The user wants a table's content understood before deciding | the **Table Profile** demo (DD23), or profiling queries when I have the `db-query` skill |

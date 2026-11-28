@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type PointerEvent as ReactPointerEvent } from "react";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { appUrl } from "@/lib/app-url";
 import type { Boards } from "@/lib/agent-board/boardTypes";
 import { BOARD_AGENTS } from "@/lib/agent-board/boardFormat";
 import { boardSlides } from "@/lib/hub-window/boardSlides";
 import { boardsFromResponse, bodyOf, windowLooking } from "@/lib/hub-window/windowView";
-import { setWindowLooking } from "@/lib/hub-window/lookingAt";
+import { setWindowLooking, type Looking } from "@/lib/hub-window/lookingAt";
+import { sendLine } from "@/lib/hub-window/chatSessions";
+import { implementLine } from "@/lib/hub-window/planView";
 import { BUILDER_LABEL, HUB_TABS, PROJECTS, codeServerOn, linksOf, nextTab, tabOf, type HubTabKey } from "@/lib/hub-window/tabs";
 import { slideAfter, type KeyAction } from "@/lib/hub-window/windowKeys";
 import { closeHubWindow, openPlanTodo, setBoardsOff, setBuilder, setFullScreen, setMinimized, showChat, showTab, tabAgent, toggleChat, useHubWindow } from "@/lib/hub-window/windowStore";
@@ -15,14 +17,15 @@ import { BoardDeck } from "./BoardDeck";
 import { ChatPanel } from "./ChatPanel";
 import { Key } from "./Key";
 import { Links } from "./Links";
+import { PlansTab } from "./PlansTab";
 
 /*
  * The AI Hub window: a float window over every page, dragged by its header, minimized to a bar at the
  * bottom left (▁ or Alt+1), full screen (M), closed by ✕ or Esc only (a click beside it does nothing). Its tabs: Athena's (the first, the one G
  * opens), Hephaestus's, the Grails / Next.js tab (a switch picks Hermes or Apollo) and Plans. An agent tab shows the agent's Kanban board as
- * slides (Doing, then To Do, then Done; read again every minute and on U); with the boards switched off, the chat box in their place. At the
- * bottom: "🔗 Links" and the agent's avatar (A: the chat box at the bottom right). The builders' tabs have "Show Code Server": a second inner
- * tab with the Code Server on the agent's project.
+ * slides (Doing, then To Do, then Done; read again every minute and on U); with the boards switched off, the chat box in their place. Plans
+ * shows the plans (PlansTab.tsx), its chat box the agent of the plan shown. At the bottom: "🔗 Links" and the agent's avatar (A: the chat box
+ * at the bottom right). The builders' tabs have "Show Code Server": a second inner tab with the Code Server on the agent's project.
  */
 const nameOf = (k: string) => CHAT_AGENTS[k]?.name ?? k;
 
@@ -55,7 +58,13 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   const shown = w.open && !w.min;
   const [reload, setReload] = useState(0);
   const boards = useWindowBoards(shown, reload);
-  const tab = tabOf(w.tab), agent = tabAgent(w);
+  const tab = tabOf(w.tab), plans = w.tab === "plans";
+  const agent = plans ? undefined : tabAgent(w); // the tab's board's agent (none on Plans)
+  const talk = tabAgent(w); // the chat box's agent: on Plans the plan's
+  const plansKeys = useRef<((a: KeyAction) => boolean) | null>(null);
+  const planLook = useRef<Looking["plan"] | null>(null); // the plan and slide shown, said lazily (PlansTab tells it)
+  const onPlanView = useCallback((v: Looking["plan"] | null) => { planLook.current = v; }, []);
+  const implement = (a: string, path: string, open: number) => { showChat(a); void sendLine(a, implementLine(path, open), [], block()); };
   const keeps = !!agent && BOARD_AGENTS.includes(agent);
   const board = agent ? boards.data?.boards[agent] : undefined;
   const missing = !!agent && !!boards.data && !board;
@@ -81,18 +90,19 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   // what the user is looking at, for each line typed (lookingAt.ts): said again after every render while the window is open
   const looking = windowLooking({
     tab: tab.title, agent, name: agent ? nameOf(agent) : undefined, boardsOff: boards.off, missing: missing || !keeps, slides, i,
-    plan: w.tab === "plans" ? w.plan : null, codeServer: codeFront ? project : undefined,
+    plan: plans ? w.plan : null, codeServer: codeFront ? project : undefined,
   });
-  useEffect(() => { setWindowLooking(w.open ? () => looking : null); });
+  useEffect(() => { setWindowLooking(w.open ? () => (plans && planLook.current ? { ...looking, plan: planLook.current } : looking) : null); });
   useEffect(() => () => setWindowLooking(null), []);
 
   const refresh = () => { if (codeFront && project) setFrameReloads((r) => ({ ...r, [project]: (r[project] ?? 0) + 1 })); else setReload((n) => n + 1); };
   const onKey = (a: KeyAction) => {
+    if (plans && plansKeys.current?.(a)) return;
     if (a === "next-tab") showTab(nextTab(w.tab));
     else if (a === "full-screen") setFullScreen(!w.max);
     else if (a === "refresh") refresh();
     else if (a === "close") closeHubWindow();
-    else if (a === "chat") { if (agent) toggleChat(agent); }
+    else if (a === "chat") { if (talk) toggleChat(talk); }
     else if (["prev", "next", "first", "last"].includes(a) && !codeFront && slides.length) go(slideAfter(a, i, slides.length));
   };
   useEffect(() => { keysRef.current = onKey; });
@@ -109,8 +119,8 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   };
 
   if (!w.open) return null;
-  const chatShown = !!agent && w.chat?.agent === agent && !w.chat.hidden;
-  const Avatar = agent ? CHAT_AGENTS[agent]?.Avatar : undefined;
+  const chatShown = !!talk && w.chat?.agent === talk && !w.chat.hidden;
+  const Avatar = talk ? CHAT_AGENTS[talk]?.Avatar : undefined;
   return (
     <>
       <div hidden={w.min}>
@@ -120,9 +130,9 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
           style={w.max ? { inset: 0 } : { top: "50%", left: "50%", transform: `translate(calc(-50% + ${off.x}px), calc(-50% + ${off.y}px))`, width: "min(1140px, calc(100vw - 16px))", height: "min(90vh, 900px)", borderRadius: 8 }}>
           <div className="flex items-center gap-2 border-b border-base-300 px-3 py-2 select-none" style={{ cursor: w.max ? undefined : "move" }} onPointerDown={onHead} data-testid="hub-window-head">
             <h2 id="hub-window-title" className="text-sm font-semibold flex-1 truncate">
-              AI Hub<span className="opacity-60 font-normal"> · {tab.title}{agent ? ` · ${nameOf(agent)}` : ""}{codeFront && project ? ` · Code Server · ${project}` : ""}</span>
+              AI Hub<span className="opacity-60 font-normal"> · {tab.title}{talk ? ` · ${nameOf(talk)}` : ""}{codeFront && project ? ` · Code Server · ${project}` : ""}</span>
             </h2>
-            <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-refresh" aria-keyshortcuts="U" title={codeFront ? "Reload the Code Server (U)" : "Read the board again now (U)"} onClick={refresh}>↻<Key k="U" /></button>
+            <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-refresh" aria-keyshortcuts="U" title={codeFront ? "Reload the Code Server (U)" : plans ? "Read the plans again now (U)" : "Read the board again now (U)"} onClick={refresh}>↻<Key k="U" /></button>
             <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-min" aria-keyshortcuts="Alt+1" title="Minimize (Alt+1, anywhere): a bar at the bottom left keeps the window as it is; a click on it or Alt+1 brings it back" onClick={() => setMinimized(true)}>▁<Key k="Alt+1" /></button>
             <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-max" aria-pressed={w.max} aria-keyshortcuts="M" title={w.max ? "Normal size (M)" : "Full screen (M)"} onClick={() => setFullScreen(!w.max)}>{w.max ? "❐" : "⛶"}<Key k="M" /></button>
             <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-close" aria-keyshortcuts="Escape" title="Close (Esc): the chat box stays" onClick={closeHubWindow}>✕<Key k="Esc" /></button>
@@ -149,11 +159,8 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
               ))}
             </div>
             {body !== "code" && (body === "plans" ? (
-              <div className="m-auto text-center opacity-70 max-w-md" data-testid="hub-plans-place">
-                <div className="text-lg">🗂️ Plans</div>
-                <div className="text-sm mt-1">The plans of the shared lobby, then each agent&apos;s office.</div>
-                {w.plan && <div className="text-xs mt-2 font-mono break-all" data-testid="hub-plans-asked">{w.plan.path}{w.plan.todo ? ` · TODO ${w.plan.todo}` : ""}</div>}
-              </div>
+              <PlansTab asked={w.plan} shownPath={w.plan?.path} reload={reload} active={shown} boards={boards.off ? null : boards.data} keysRef={plansKeys}
+                onView={onPlanView} onImplement={implement} />
             ) : body === "chat" && agent ? (
               <ChatPanel agent={agent} block={block} inline />
             ) : body === "error" ? (
@@ -189,11 +196,11 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
             )}
             <div className="flex-1" />
             <Links links={linksOf(w.tab, agent, nameOf, appUrl)} />
-            {agent && !inline && (
-              <button type="button" className="btn btn-ghost btn-sm p-0 gap-0" data-testid="hub-avatar" data-agent={agent} data-on={chatShown ? "true" : "false"} aria-pressed={chatShown} aria-keyshortcuts="A"
+            {talk && !inline && (
+              <button type="button" className="btn btn-ghost btn-sm p-0 gap-0" data-testid="hub-avatar" data-agent={talk} data-on={chatShown ? "true" : "false"} aria-pressed={chatShown} aria-keyshortcuts="A"
                 style={chatShown ? undefined : { filter: "grayscale(1)", opacity: 0.6 }}
-                title={chatShown ? `Minimize the chat box with ${nameOf(agent)} (A)` : `Chat with ${nameOf(agent)} about ${tab.what} (A): the chat box at the bottom right; with each line ${nameOf(agent)} gets the ${codeFront ? "Code Server's folder" : "card"} shown`}
-                onClick={() => toggleChat(agent)}>
+                title={chatShown ? `Minimize the chat box with ${nameOf(talk)} (A)` : `Chat with ${nameOf(talk)} about ${plans ? "the plan shown" : tab.what} (A): the chat box at the bottom right; with each line ${nameOf(talk)} gets the ${codeFront ? "Code Server's folder" : plans ? "plan file and the slide" : "card"} shown`}
+                onClick={() => toggleChat(talk)}>
                 {Avatar && <Avatar size={36} />}<Key k="A" />
               </button>
             )}

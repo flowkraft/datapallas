@@ -6,11 +6,13 @@ import { AgentCards, TeamChips, TeamViews, type CardView, type TeamView } from '
 import { useBoards } from '@/components/agent-board/BoardsTab';
 import { TeamKanban } from '@/components/agent-board/BoardCard';
 import { SyncStatus, type SyncStatusView } from '@/components/agents-lc/SyncStatus';
+import { PlansView } from '@/components/agents-lc/PlansView';
 import { AIProviders } from '@/components/agents-lc/AIProviders';
 import { openAgentChat } from '@/lib/hub-window/windowStore';
 
 /**
- * The Agents page on Letta Code: The Team (a chip per agent; Agents View, the cards with their Kanban boards; Kanban View, the selected
+ * The Agents page on Letta Code: The Team (a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the shared
+ * lobby and of the selected agents' offices, each opening on the AI Hub window's Plans tab; Kanban View, the selected
  * agents' boards as one) and, above it, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
  * switch AGENTS_KANBAN_BOARDS is on. No Provision: the agents are created and refreshed without a button. Settings holds
  * AI Providers (accounts and the agents' main model).
@@ -53,6 +55,7 @@ export default function AgentsLcPage() {
   }, []);
 
   const shown = useMemo(() => cards.filter((c) => selected?.has(c.key)), [cards, selected]);
+  const shownView: TeamView = view === 'kanban' && !kanban ? 'agents' : view;
 
   return (
     <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
@@ -75,10 +78,12 @@ export default function AgentsLcPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TeamChips cards={cards} selected={selected ?? new Set()} onChange={setSelected} />
-          <TeamViews view={kanban ? view : 'agents'} onView={setView} kanban={kanban} />
+          <TeamViews view={shownView} onView={setView} kanban={kanban} />
         </div>
         {kanban && boards.error && <div className="alert alert-error text-sm" role="alert">Could not load the Kanban boards: {boards.error}</div>}
-        {kanban && view === 'kanban' ? (
+        {shownView === 'plans' ? (
+          <PlansView agents={shown.map((c) => c.key)} />
+        ) : shownView === 'kanban' ? (
           boards.data ? <TeamKanban boards={boards.data.boards} agents={shown.map((c) => c.key)} now={boards.at} /> : <div className="py-6 text-center"><span className="loading loading-spinner" /></div>
         ) : (
           <AgentCards cards={shown} boards={kanban ? boards.data : undefined} now={boards.at} />

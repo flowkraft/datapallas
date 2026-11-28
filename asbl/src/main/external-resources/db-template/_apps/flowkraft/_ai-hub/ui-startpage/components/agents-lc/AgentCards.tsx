@@ -42,12 +42,12 @@ export function TeamChips({ cards, selected, onChange }: { cards: CardView[]; se
   );
 }
 
-export type TeamView = "agents" | "kanban";
+export type TeamView = "agents" | "kanban" | "plans";
 
-/** The views of The Team: Agents View (the cards) and Kanban View (the selected agents' boards as one; only while the boards are on). */
+/** The views of The Team: Agents View (the cards), Kanban View (the selected agents' boards as one; only while the boards are on) and Plans
+ * (the plans of the lobby and of the selected agents' offices; a click opens one on the AI Hub window's Plans tab). */
 export function TeamViews({ view, onView, kanban }: { view: TeamView; onView: (v: TeamView) => void; kanban: boolean }) {
-  const views: [TeamView, string][] = kanban ? [["agents", "Agents View"], ["kanban", "Kanban View"]] : [["agents", "Agents View"]];
-  if (views.length < 2) return null;
+  const views: [TeamView, string][] = [["agents", "Agents View"], ...(kanban ? [["kanban", "Kanban View"] as [TeamView, string]] : []), ["plans", "Plans"]];
   return (
     <div className="flex items-center gap-4" role="radiogroup" aria-label="View" id="team-views">
       {views.map(([v, label]) => (

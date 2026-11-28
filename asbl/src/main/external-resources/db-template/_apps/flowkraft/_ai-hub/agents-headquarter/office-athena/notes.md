@@ -12,8 +12,7 @@ a text field) which is a middle ground — structured but no join table.
 ### Payslip: gross - deductions = net
 Kept it deliberately simple. Real payroll has dozens of earning/deduction categories.
 For the demo portal, a single `deductions` field and calculated `netAmount` is enough to
-demonstrate the pattern. The PRD makes this clear: we're showing the workflow, not building
-actual payroll software.
+demonstrate the pattern: we're showing the workflow, not building actual payroll software.
 
 ### Settings: Key-Value over Structured Config
 Both Grails and Next.js use a `settings` table with key/value pairs. This avoids schema

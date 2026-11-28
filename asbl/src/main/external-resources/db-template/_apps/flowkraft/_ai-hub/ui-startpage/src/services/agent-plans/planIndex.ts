@@ -41,7 +41,10 @@ async function scanNow(): Promise<PlanRef[]> {
   const hq = agentsHqDir();
   if (!hq) return [];
   const files: string[] = [];
-  for (const top of ["shared-lobby", ...listAgentDefs().map((a) => `office-${a.key}`)]) await walk(join(hq, top), top, files, 0);
+  for (const top of ["shared-lobby", ...listAgentDefs().map((a) => `office-${a.key}`)]) {
+    const st = await fs.lstat(join(hq, top)).catch(() => undefined);
+    if (st?.isDirectory()) await walk(join(hq, top), top, files, 0); // an office that is a link is not entered either
+  }
   const rows: PlanRef[] = [];
   for (const rel of files) {
     const file = join(hq, rel);
@@ -58,6 +61,9 @@ async function scanNow(): Promise<PlanRef[]> {
   }
   return rows;
 }
+
+/** Forgets the last scan: the next planIndex() reads the folders again (after the hub saved a plan). */
+export const forgetPlanScan = () => { G.__hubPlanScan = undefined; };
 
 /** The listed plans with their TODOs (a scan is reused 15 s: a plan written meanwhile shows on the next one). */
 export function planIndex(): Promise<PlanRef[]> {

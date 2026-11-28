@@ -26,10 +26,10 @@ export function bodyOf(o: { tab: string; agent?: string; codeFront: boolean; boa
 }
 
 /** What the window shows now, for the "looking at" block: the tab, the agent's board and its slide (nothing about a board with the boards
- * switched off), the plan asked for on Plans, the Code Server's folder when it is in front. */
+ * switched off), on Plans the plan shown and its slide, the Code Server's folder when it is in front. */
 export function windowLooking(o: {
   tab: string; agent?: string; name?: string; boardsOff: boolean; missing: boolean; slides: BoardSlide[]; i: number;
-  plan?: { path: string } | null; codeServer?: string;
+  plan?: { path: string; slide?: { n: number; of: number; text: string } } | null; codeServer?: string;
 }): Omit<Looking, "page"> {
   const cur = o.slides[o.i];
   return {
@@ -38,7 +38,7 @@ export function windowLooking(o: {
       agent: o.agent, name: o.name ?? o.agent, file: boardFileOf(o.agent), boards: !o.boardsOff,
       ...(o.missing ? { missing: true } : {}), ...(cur ? { slide: { n: o.i + 1, of: o.slides.length, text: slideText(cur) } } : {}),
     } } : {}),
-    ...(o.plan ? { plan: { path: o.plan.path } } : {}),
+    ...(o.plan ? { plan: { path: o.plan.path, ...(o.plan.slide ? { slide: o.plan.slide } : {}) } } : {}),
     ...(o.codeServer ? { codeServer: o.codeServer } : {}),
   };
 }
