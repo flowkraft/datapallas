@@ -107,7 +107,8 @@ export async function configureAiProvider(page: Page, model: string = E2E_AI_MOD
 
   await page.locator('#ai-main-model-account').selectOption(E2E_AI_ACCOUNT, { timeout: 6000 });
   await page.locator('#ai-main-model-input').fill(model);
-  // enabled once the list of the agents is read (Letta Code); all of them ticked: Use for all agents
+  // Assign to agents opens the agents' list, all of them ticked; Apply is enabled once the list is read (Letta Code)
+  await page.locator('#ai-assign-button').click({ timeout: 6000 });
   await page.locator('#ai-main-model-apply').click({ timeout: 30_000 });
   await page
     .waitForFunction(

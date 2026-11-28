@@ -15,8 +15,8 @@ import { CHAT_AGENTS } from "@/lib/chat/agents";
  * AI Providers, in the Team & AI Settings window:
  *   Accounts          a key entered once, kept by the key-proxy, never shown again (the model accounts, and Vast.ai where the own GPUs are rented):
  *                     the connected ones one line each (Test, Forget), the others in one Connect an account dropdown with one key form
- *   The agents' model the default model, chosen from the connected model accounts' models, and its thinking effort, given in one click
- *                     to the agents ticked (all at first: Use for all agents); each agent's own model and thinking effort on its row
+ *   The agents' model the default model, chosen from the connected model accounts' models, and its thinking effort; Assign to agents (a
+ *                     dropdown: every agent ticked at first) gives them to the ticked ones; each agent's own model and thinking in it too
  *   Own GPUs          the machines rented on Vast.ai: the agents' model GPU (and the Whisper GPU, in Speech to Text)
  *   What runs where   at the bottom: the agents' model (and its own GPU when one is rented), Speech to Text, Voices: one line each, with
  *                     where to change it
@@ -148,6 +148,8 @@ export function AIProviders() {
   const [levels, setLevels] = useState<{ model: string; list: string[] } | null>(null);
   const [agents, setAgents] = useState<AgentRow[] | null>(null);
   const [unticked, setUnticked] = useState<string[]>([]); // all ticked at first
+  const [assignOpen, setAssignOpen] = useState(false); // the Assign to agents dropdown
+  const [own, setOwn] = useState<string | null>(null); // the agent whose own model and thinking are shown in it
   const [pick, setPick] = useState("");
   const focus = useTeamSettingsOpen()?.focus;
 
@@ -197,7 +199,7 @@ export function AIProviders() {
   const levelList = levels?.model === typed ? levels.list : [];
   const ready = (agents ?? []).filter((a) => a.created);
   const ticked = ready.filter((a) => !unticked.includes(a.key)).map((a) => a.key);
-  const applyLabel = ticked.length && ticked.length === ready.length ? "Use for all agents" : ticked.length ? `Use for ${ticked.length} agent${ticked.length === 1 ? "" : "s"}` : "Save as the default";
+  const applyLabel = ticked.length && ticked.length === ready.length ? "Apply to all agents" : ticked.length ? `Apply to ${ticked.length} agent${ticked.length === 1 ? "" : "s"}` : "Save as the default";
 
   const apply = async () => {
     setApplying(true);
@@ -212,6 +214,7 @@ export function AIProviders() {
         toast.success(done.length ? `${what}: given to ${done.map((x) => name(x.key)).join(", ")}.` : `${what} is the default now (for new agents).`);
         if (failed.length) toast.error(`Not given to ${failed.map((x) => `${name(x.key)} (${x.error})`).join(", ")}.`);
         void loadAgents();
+        setAssignOpen(false);
       } else {
         toast.warning(`Letta Code could not be connected again (${r.reconnected.error}). Restarting it...`);
         toast[(await restartLettaCode()) ? "success" : "error"](
@@ -260,37 +263,55 @@ export function AIProviders() {
           </>}
           {typed && levels?.model === typed && !levelList.length && <span className="text-sm text-base-content/60" id="ai-main-effort-none">no thinking levels</span>}
         </div>
-        {agents && agents.length > 0 && (
-          <div id="ai-agents" className="rounded-lg border border-base-300 divide-y divide-base-300">
-            <label className="flex items-center gap-3 px-3 py-2 text-xs text-base-content/70 cursor-pointer">
-              <input type="checkbox" className="checkbox checkbox-sm" id="ai-agents-all" checked={ready.length > 0 && ticked.length === ready.length}
-                onChange={(e) => setUnticked(e.target.checked ? [] : ready.map((a) => a.key))} />
-              <span>The ticked agents get the model and thinking effort above. To give one its own, use Change and Thinking on its row.</span>
-            </label>
-            {agents.map((a) => {
-              const A = CHAT_AGENTS[a.key]?.Avatar;
-              return (
-                <div key={a.key} className="flex flex-wrap items-start gap-3 px-3 py-2" data-testid={`ai-agent-${a.key}`}>
-                  <input type="checkbox" className="checkbox checkbox-sm mt-1" aria-label={`Give ${a.name} the model above`} disabled={!a.created} checked={a.created && !unticked.includes(a.key)}
-                    onChange={(e) => setUnticked((x) => (e.target.checked ? x.filter((k) => k !== a.key) : [...x, a.key]))} />
-                  <div className="flex items-center gap-2 w-36 shrink-0">{A && <A size={28} />}<span className="font-semibold text-sm">{a.name}</span></div>
-                  {a.created
-                    ? <div className="flex flex-col gap-1 flex-1 min-w-0">
+        <div className="relative self-start" id="ai-assign">
+          <button type="button" id="ai-assign-button" className="btn btn-sm btn-primary" aria-expanded={assignOpen} disabled={!account || !typed}
+            title="Choose the agents that get this model and thinking effort (all of them, or some)"
+            onClick={() => { if (!assignOpen) void loadAgents(); setAssignOpen(!assignOpen); }}>Assign to agents ▾</button>
+          {assignOpen && <>
+            <div className="fixed inset-0 z-30" onClick={() => setAssignOpen(false)} />
+            <div id="ai-assign-menu" className="absolute left-0 top-full mt-1 z-40 w-[36rem] max-w-[85vw] max-h-[60vh] overflow-auto bg-base-100 border border-base-300 rounded-box shadow-lg p-3 flex flex-col gap-2">
+              <div className="text-xs text-base-content/70">
+                Gives <b>{typed}</b>{levelList.length && effort ? <>, thinking <b>{capital(effort)}</b>,</> : null} to the agents you tick, and keeps it as the default for new agents.
+              </div>
+              <div className="flex gap-3 text-xs">
+                <button type="button" className="link link-primary" id="ai-assign-all" onClick={() => setUnticked([])}>Select all</button>
+                <button type="button" className="link link-primary" id="ai-assign-none" onClick={() => setUnticked(ready.map((x) => x.key))}>Deselect all</button>
+              </div>
+              {agents === null ? <div className="py-3 text-center"><span className="loading loading-spinner loading-sm" /></div> : agents.map((a) => {
+                const A = CHAT_AGENTS[a.key]?.Avatar;
+                return (
+                  <div key={a.key} className="flex flex-col gap-1" data-testid={`ai-agent-${a.key}`}>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <label className="flex items-center gap-2 cursor-pointer shrink-0">
+                        <input type="checkbox" className="checkbox checkbox-sm" disabled={!a.created} checked={a.created && !unticked.includes(a.key)}
+                          onChange={(e) => setUnticked((x) => (e.target.checked ? x.filter((k) => k !== a.key) : [...x, a.key]))} />
+                        {A && <A size={28} />}<span className="font-semibold text-sm">{a.name}</span>
+                      </label>
+                      <span className="text-xs text-base-content/60 truncate">
+                        {a.created ? `${modelLabel(a.model) ?? "-"}${a.thinking?.set ? ` · thinking ${capital(a.thinking.set)}` : ""}` : "not set up yet"}
+                      </span>
+                      {a.onDefault && <span className="badge badge-ghost badge-sm shrink-0">the default</span>}
+                      {a.created && <button type="button" className="link link-primary text-xs ml-auto shrink-0" data-testid={`ai-agent-own-${a.key}`}
+                        title={`Give ${a.name} a model or thinking effort of its own`} onClick={() => setOwn(own === a.key ? null : a.key)}>{own === a.key ? "Close" : "Its own…"}</button>}
+                    </div>
+                    {own === a.key && a.created && (
+                      <div className="ml-9 flex flex-col gap-1 border-l-2 border-base-300 pl-3">
                         <ModelPicker d={{ key: a.key, model: modelLabel(a.model), busy: a.busy }} onChanged={() => void loadAgents()} />
                         <ThinkingEffort d={{ key: a.key, thinking: a.thinking ?? undefined }} onChanged={() => void loadAgents()} />
                       </div>
-                    : <span className="text-sm text-base-content/60 flex-1">not set up yet</span>}
-                  {a.onDefault && <span className="badge badge-ghost badge-sm">the default</span>}
-                </div>
-              );
-            })}
-          </div>
-        )}
-        <div className="flex gap-2 flex-wrap items-center">
-          <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim() || agents === null} onClick={apply}>
-            {applying ? <span className="loading loading-spinner loading-xs" /> : applyLabel}
-          </button>
-          <span className="text-xs text-base-content/60">{ticked.length ? "Saved as the default too: a new agent gets it." : !ready.length ? "The agents are not set up yet: saved as the default, they get it when they are." : "No agent ticked: only saved as the default, for new agents."}</span>
+                    )}
+                  </div>
+                );
+              })}
+              <div className="flex gap-2 items-center mt-1">
+                <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || agents === null} onClick={apply}>
+                  {applying ? <span className="loading loading-spinner loading-xs" /> : applyLabel}
+                </button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAssignOpen(false)}>Cancel</button>
+                {!ready.length && agents !== null && <span className="text-xs text-base-content/60">The agents are not set up yet: they get the default when they are.</span>}
+              </div>
+            </div>
+          </>}
         </div>
       </section>
       <section id="own-gpus" className="flex flex-col gap-2 scroll-mt-4">
