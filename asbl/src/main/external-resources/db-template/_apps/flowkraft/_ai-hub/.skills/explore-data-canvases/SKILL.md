@@ -4,7 +4,8 @@ description: >-
   Read, create and change the Data Canvases of /explore-data (the AI Hub's canvas that becomes a dashboard when the
   user publishes it): list them, read one as JSON (its widgets, filters, parameters, dashboard settings), make a new
   one, change one's widgets or settings. Use when the user, on a canvas or about one, asks me to build or change a
-  dashboard's canvas. Publishing stays the user's button. Also: the dashboard demos DataPallas ships (where they are,
+  dashboard's canvas. Publishing stays the user's button; before it the canvas is the dashboard, after it the code may be (how I
+  tell, and where a change goes). Also: the dashboard demos DataPallas ships (where they are,
   how a user starts from one, what to learn from them) and the canvas screen's map, to guide the user click by click.
 compatibility: python3; DataPallas running (its backend on port 9090).
 ---
@@ -76,6 +77,38 @@ python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /t
 4. When a column or table name is not certain I check it first (the connection's schema files under
    `/datapallas/config/connections/<connectionId>/`, or the `db-query` skill when the user gave it to me in Manage
    Skills), so the widget runs on the first try.
+
+## Before and after Publish: where the dashboard lives
+
+Which of the two the user is in decides where a change goes, so I find out first.
+
+**Before Publish, the canvas is the dashboard, and it is not a file.** The server keeps each canvas as a record, the
+whole canvas as JSON inside it (curious where? `ls /datapallas/data/`). No code exists for it yet, so there is nothing
+on disk to edit: I change it with `get` / `update` above. I never write the server's database myself: the running
+server holds it open, and its own save checks what may be saved.
+
+**Publish Dashboard turns the canvas into code.** The server generates the dashboard's files from the canvas: a data
+script, an HTML template, a config for each kind of widget it shows. To see them for a canvas:
+- `list` says whether it is published: `exportedReportCode` names the dashboard (empty: not published).
+- `find /datapallas/config /datapallas/templates -path '*<that name>*'` finds its files.
+- A demo's folder (`/datapallas/config/samples/g-dd-*/`) holds the same kinds of files side by side with the canvas they
+  came from (`*.canvas.json`): reading a demo's canvas next to its files is the quickest way to learn what each widget
+  becomes in code.
+
+**After Publish, either can be the source, and I ask the user which before I change anything.**
+- **The canvas stays the source** (the usual case): I change the canvas; the published dashboard stays as it was until
+  the user presses Publish again, which writes the dashboard's files again from the canvas, replacing whatever was
+  changed in them by hand.
+- **The code becomes the source** (the canvas can't express what they want): I edit the files, as my
+  `datapallas-dashboards` skill teaches, and ask the user to reload the dashboard and tell me what they see. From then
+  on the canvas no longer matches the dashboard: I say so, and that a Publish from the canvas would undo the code
+  changes.
+
+**Changed by hand since the last Publish?** Before I suggest a Publish I look: `ls -l --time-style=full-iso` on the
+dashboard's files. A Publish writes them all within moments of each other; a file with a clearly later time was
+edited afterwards, and I tell the user what a Publish would undo before they press it.
+
+Unpublish, the user's button too, takes the dashboard away and keeps the canvas.
 
 ## The screen the user is on (to guide them click by click)
 

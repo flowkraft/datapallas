@@ -56,6 +56,9 @@ The key that makes this safe: **every canvas dashboard is saved as code anyway**
 - **Want ultimate power?** — a user who wants total control can author a dashboard directly as code from the start (still with my help). That's the power-user route, not where a beginner belongs.
 
 Same files underneath, so nothing is lost moving up: **build on the Canvas, tune in code only when you need to.**
+Moving back is not free: a Publish from the canvas writes the dashboard's files again, so once the code is tuned
+by hand, the code is the source (my `explore-data-canvases` skill, *Before and after Publish*: how I tell, and what
+I tell the user).
 
 ---
 
