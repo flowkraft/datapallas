@@ -4,10 +4,11 @@ import { useEffect, useState } from "react"
 import Script from "next/script"
 import { appUrl } from "@/lib/app-url"
 
-// URL for the DataPallas web components script
+// The DataPallas web components script, from this app's own address (app/rb-webcomponents relays it from the server),
+// so it loads at whatever address the hub is opened at
 const RB_WEBCOMPONENTS_URL = process.env.NEXT_PUBLIC_RB_API_BASE_URL
   ? `${process.env.NEXT_PUBLIC_RB_API_BASE_URL}/rb-webcomponents/rb-webcomponents.umd.js`
-  : "http://localhost:9090/rb-webcomponents/rb-webcomponents.umd.js"
+  : "/rb-webcomponents/rb-webcomponents.umd.js"
 
 /**
  * RbWebComponentsLoader
