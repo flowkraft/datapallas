@@ -5,6 +5,7 @@ import { closeSession, findKnownAgentByKey, openLifelongConversation, releaseStu
 import { LeftTheQueue, withAgentTurn, type Door } from "./queue";
 import { ownTurn } from "./ownRun";
 import { noteActiveRunRefused } from "./live";
+import { withSavedPictures } from "./pictures";
 
 /*
  * The OpenAI-compatible endpoint of each agent, on top of the Letta Code SDK:
@@ -27,6 +28,8 @@ import { noteActiveRunRefused } from "./live";
  *     helper calls (title, summary, compaction, prompt enhancing) are answered here and never reach the agent;
  *   - the text part Kilo adds with the editor state (<environment_details>) is dropped from the user message;
  *   - a retry (same session, same number of user messages, same last message) gets the stored answer, not a second turn.
+ * The AI Hub window sends `X-AI-Hub-Door: window`: its turn waits in the queue as the window's, and the pictures of its message are also
+ * saved in the agent's office (pictures.ts), the agent told where.
  * The App Server token is never sent to a client and never accepted from one.
  */
 
@@ -184,6 +187,8 @@ export async function handleChatCompletions(req: Request, pathAgent: string): Pr
 
   const parsed = newestUserMessage(body?.messages, kilo);
   if ("error" in parsed) { log(400); return sendError(400, parsed.error, "invalid_request_error", "invalid_messages"); }
+  const fromWindow = !kilo && (req.headers.get("x-ai-hub-door") || "").toLowerCase() === "window";
+  if (fromWindow) parsed.send = withSavedPictures(agentKey, parsed.send);
 
   const model = modelName(agentKey);
   // a Kilo retry: same session, same number of user messages, same last message -> the stored answer
@@ -202,7 +207,7 @@ export async function handleChatCompletions(req: Request, pathAgent: string): Pr
   // A client that leaves aborts the turn (or takes it out of the agent's queue).
   const gone = new AbortController();
   req.signal?.addEventListener("abort", () => gone.abort(), { once: true });
-  const door: Door = kilo ? "kilo" : "api";
+  const door: Door = kilo ? "kilo" : fromWindow ? "window" : "api";
   const id = `chatcmpl-${randomUUID()}`, created = Math.floor(Date.now() / 1000);
   const chunk = (delta: object, finish: string | null = null) => ({ id, object: "chat.completion.chunk", created, model, choices: [{ index: 0, delta, finish_reason: finish }] });
   const outcome = (e: any): TurnOutcome | null => (e instanceof LeftTheQueue ? null : { text: "", failed: e?.message || String(e), usage: zeroUsage() });

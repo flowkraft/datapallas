@@ -6,6 +6,7 @@ import { AINavbar } from "@/components/layout/AINavbar";
 import { RbWebComponentsLoader } from "@/components/layout/RbWebComponentsLoader";
 import { SignInGate } from "@/components/layout/SignInNotice";
 import { DpSessionProvider } from "@/components/layout/DpSession";
+import { HubWindowHost } from "@/components/hub-window/HubWindowHost";
 import { Toaster } from "sonner";
 
 const inter = Inter({
@@ -74,6 +75,8 @@ export default function RootLayout({
               <SignInGate>{children}</SignInGate>
             </div>
           </main>
+          {/* The AI Hub window and its chat box (G anywhere), on every page */}
+          <HubWindowHost />
         </DpSessionProvider>
         <div id="app-toaster"><Toaster position="top-right" richColors /></div>
       </body>

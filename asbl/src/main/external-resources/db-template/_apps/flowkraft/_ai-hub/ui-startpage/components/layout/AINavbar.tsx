@@ -8,6 +8,7 @@ import { BrandLogo } from "@/components/shared/BrandLogo"
 import { IconXMark, IconHamburger, IconSettings, IconEmail } from "@/components/shared/Icons"
 import { useDpSession } from "@/components/layout/DpSession"
 import { DashboardSwitcher } from "@/components/layout/DashboardSwitcher"
+import { openHubWindow } from "@/lib/hub-window/windowStore"
 
 /**
  * The gear's menu, "Administration": the pages that are not for the users who chat with the agents. Agents Events & Debug is
@@ -98,6 +99,20 @@ export function AINavbar() {
             <IconEmail />
             support@datapallas.com
           </a>
+
+          {/* The AI Hub window (G anywhere): the agents' boards and their chat box, on Athena's tab first. */}
+          {!needsSignIn && !dashboardsOnly && canUseAi && (
+            <button
+              id="navbar-hub-window-button"
+              type="button"
+              onClick={() => openHubWindow()}
+              className="btn btn-ghost btn-sm normal-case gap-1"
+              title="The AI Hub window, on Athena's tab (G anywhere; Alt+G while typing)"
+              aria-keyshortcuts="G"
+            >
+              AI Hub <kbd className="kbd kbd-xs">G</kbd>
+            </button>
+          )}
 
           {/* Settings gear — administration, so it goes with the navigation. */}
           {!needsSignIn && !dashboardsOnly && canUseAi && (

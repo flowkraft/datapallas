@@ -1,0 +1,76 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useDpSession } from "@/components/layout/DpSession";
+import { CHAT_AGENTS } from "@/lib/chat/agents";
+import { typingIn } from "@/lib/hub-window/keys";
+import { currentLooking } from "@/lib/hub-window/lookingAt";
+import { windowKey, type KeyAction } from "@/lib/hub-window/windowKeys";
+import { chatInline, closeChat, hubWindow, openHubWindow, toggleChatBox, toggleMinimized, useHubWindow } from "@/lib/hub-window/windowStore";
+import { ChatPanel } from "./ChatPanel";
+import { HubWindow } from "./HubWindow";
+import { Key } from "./Key";
+
+/*
+ * The AI Hub window and its chat box, in the app's layout: on every page, so the window (open or minimized) and the chat box stay while the user
+ * goes to another page. For the users who may use the agents (the same ones who see the AI links of the navbar). The keys that work anywhere:
+ * G opens the window on Athena's tab (Alt+G while typing), Alt+1 minimizes it or brings it back, Alt+2 shows or minimizes the chat box; the
+ * window's own keys go to it while it is shown (windowKeys.ts).
+ */
+type Box = { w: number; h: number };
+const BOX: Box = { w: 420, h: 560 }, BOX_STORE = "hub-chat-box", STEP = 60;
+const fit = (b: Box): Box => ({ w: Math.round(Math.min(Math.max(b.w, 300), window.innerWidth - 32)), h: Math.round(Math.min(Math.max(b.h, 260), window.innerHeight - 32)) });
+const kept = (): Box => { try { const v = JSON.parse(localStorage.getItem(BOX_STORE) || "null"); return v?.w > 0 && v?.h > 0 ? v : BOX; } catch { return BOX; } };
+
+export function HubWindowHost() {
+  const { needsSignIn, canUseAi, dashboardsOnly } = useDpSession();
+  const on = !!canUseAi && !needsSignIn && !dashboardsOnly;
+  const w = useHubWindow();
+  const pathname = usePathname() || "/";
+  const path = useRef(pathname);
+  useEffect(() => { path.current = pathname; }, [pathname]);
+  const block = () => currentLooking(path.current);
+  const windowKeys = useRef<((a: KeyAction) => void) | null>(null);
+  const [box, setBox] = useState<Box>(() => (typeof window === "undefined" ? BOX : fit(kept()))); // the box shows only in the browser
+  const resize = (by: number) => setBox((b) => { const n = fit({ w: b.w + by * STEP, h: b.h + by * STEP }); try { localStorage.setItem(BOX_STORE, JSON.stringify(n)); } catch { /* no storage */ } return n; });
+
+  useEffect(() => {
+    if (!on) return;
+    const f = (e: KeyboardEvent) => {
+      const s = hubWindow(), t = e.target as Element | null;
+      const a = windowKey(e, {
+        open: s.open, shown: s.open && !s.min, typing: typingIn(e.target), inChat: !!t?.closest?.("[data-testid=hub-chat]"),
+        dialog: !!document.querySelector("[aria-modal='true']"),
+      });
+      if (!a) return;
+      e.preventDefault();
+      if (a === "open") openHubWindow();
+      else if (a === "toggle-min") toggleMinimized();
+      else if (a === "chat-box") toggleChatBox();
+      else if (a === "bigger" || a === "smaller") resize(a === "bigger" ? 1 : -1);
+      else windowKeys.current?.(a);
+    };
+    window.addEventListener("keydown", f, true);
+    return () => window.removeEventListener("keydown", f, true);
+  }, [on]);
+
+  if (!on) return null;
+  const c = w.chat, floating = !!c && !chatInline(c.agent, w), cfg = c ? CHAT_AGENTS[c.agent] : undefined;
+  return (
+    <>
+      <HubWindow keysRef={windowKeys} block={block} />
+      {floating && c && !c.hidden && (
+        <div className="fixed right-4 bottom-4 z-[65] bg-base-100 text-base-content border border-base-300 rounded-box shadow-2xl overflow-hidden flex flex-col"
+          style={{ width: box.w, height: box.h }} data-testid="hub-chat-box" data-agent={c.agent}>
+          <ChatPanel agent={c.agent} block={block} onHide={() => toggleChatBox()} onClose={closeChat} />
+        </div>
+      )}
+      {floating && c && c.hidden && (
+        <button type="button" className="btn btn-sm shadow rounded-full fixed right-4 bottom-4 z-[65]" data-testid="hub-chat-bar" title="Show the chat box again (Alt+2)" onClick={() => toggleChatBox()}>
+          💬 {cfg?.name ?? c.agent}<Key k="Alt+2" />
+        </button>
+      )}
+    </>
+  );
+}

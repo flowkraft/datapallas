@@ -1,0 +1,67 @@
+import { useSyncExternalStore } from "react";
+import { FIRST_TAB, agentOfTab, tabOfAgent, type HubTabKey } from "./tabs";
+
+/*
+ * The AI Hub window's state, one for the whole app (the layout's HubWindowHost shows it on every page): open or not, minimized to its bar, full
+ * screen, the tab, whose board the Grails / Next.js tab shows, and the chat box (whose, shown or minimized). Closing the window leaves the chat
+ * box as it is: a turn on its way goes on.
+ */
+export type ChatBoxState = { agent: string; hidden: boolean };
+export type HubWindowState = {
+  open: boolean; min: boolean; max: boolean; tab: HubTabKey; builder: string;
+  chat: ChatBoxState | null;
+  /** A plan TODO asked for from a board card's tag: the Plans tab shows it. */
+  plan: { path: string; todo?: number } | null;
+  /** The Kanban boards' screens are switched off (/api/agent-boards answered 404): the tabs show the chat box in place of the slides. */
+  boardsOff: boolean;
+};
+
+let state: HubWindowState = { open: false, min: false, max: false, tab: FIRST_TAB, builder: "hermes", chat: null, plan: null, boardsOff: false };
+const subs = new Set<() => void>();
+const set = (patch: Partial<HubWindowState>) => { state = { ...state, ...patch }; subs.forEach((f) => f()); };
+export const hubWindow = () => state;
+export const subscribeHubWindow = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
+export const useHubWindow = () => useSyncExternalStore(subscribeHubWindow, hubWindow, hubWindow);
+
+/** Opens the window, shown (not minimized): on `agent`'s tab when it has one, else on `tab`, else on Athena's (G always opens Athena's). */
+export function openHubWindow(o: { tab?: HubTabKey; agent?: string } = {}) {
+  const byAgent = o.agent ? tabOfAgent(o.agent) : undefined;
+  const tab = byAgent ?? o.tab ?? FIRST_TAB;
+  set({ open: true, min: false, tab, ...(byAgent === "builders" && o.agent ? { builder: o.agent } : {}) });
+}
+export const closeHubWindow = () => set({ open: false, min: false });
+/** Alt+1: minimized to its bar, or back; not open: opened (on Athena's tab). */
+export function toggleMinimized() {
+  if (!state.open) openHubWindow();
+  else set({ min: !state.min });
+}
+export const setMinimized = (min: boolean) => set({ min });
+export const setFullScreen = (max: boolean) => set({ max });
+export const showTab = (tab: HubTabKey) => set({ tab });
+export const setBuilder = (builder: string) => set({ builder });
+/** A board card's plan tag: the Plans tab, on that TODO. */
+export const openPlanTodo = (path: string, todo?: number) => set({ tab: "plans", plan: { path, ...(todo ? { todo } : {}) } });
+
+/** The agent of the tab shown (none on Plans). */
+export const tabAgent = (s = state) => agentOfTab(s.tab, s.builder);
+
+/** A (and the avatar): the chat box with the tab's agent shown, or minimized when it is already shown; another agent's box makes way for it. */
+export function toggleChat(agent: string) {
+  const c = state.chat;
+  if (c && c.agent === agent) set({ chat: { agent, hidden: !c.hidden } });
+  else set({ chat: { agent, hidden: false } });
+}
+/** Alt+2: the chat box shown or minimized; with none yet, the tab's agent's (Athena's with the window closed). */
+export function toggleChatBox() {
+  const c = state.chat;
+  if (c) set({ chat: { ...c, hidden: !c.hidden } });
+  else set({ chat: { agent: tabAgent() ?? "athena", hidden: false } });
+}
+export const showChat = (agent: string) => set({ chat: { agent, hidden: false } });
+export const closeChat = () => set({ chat: null });
+
+/** For the tests: the window as it is at the start. */
+export const resetHubWindow = () => set({ open: false, min: false, max: false, tab: FIRST_TAB, builder: "hermes", chat: null, plan: null, boardsOff: false });
+export const setBoardsOff = (boardsOff: boolean) => { if (boardsOff !== state.boardsOff) set({ boardsOff }); };
+/** The chat box of `agent` is the window's tab itself (the boards switched off, its tab shown): no floating one then. */
+export const chatInline = (agent: string, s = state) => s.open && !s.min && s.boardsOff && tabAgent(s) === agent;
