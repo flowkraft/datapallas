@@ -6,6 +6,7 @@ import { kanbanBoardsOn } from "../agent-board/boardReader";
 import { listAppServerAgents } from "./client";
 import { contextWindowOf } from "./context";
 import { listMemory, readMemoryFile } from "./memoryApi";
+import { loadDoc, voiceLabel } from "../voice/voiceSettings";
 
 /*
  * What the hub's pages show of the agents: the team's cards (/agents) and an agent's page (its memory files), read from Letta
@@ -36,9 +37,11 @@ export function teamCards(defs: AgentDef[] = listShownAgentDefs()): TeamCard[] {
   }));
 }
 
-/** The cards with what Letta Code knows of each agent: created yet, its id and model. */
+/** The cards with what Letta Code knows of each agent: created yet, its id and model; and its voice (the Team & AI Settings window). */
 export async function teamOverview() {
   const cards = teamCards();
+  let voices: ReturnType<typeof loadDoc> | null = null;
+  try { voices = loadDoc(); } catch { /* the hub's database is not there (a script): no voices */ }
   let agents: any[] = [];
   let reachable = true;
   try { agents = await listAppServerAgents(); } catch { reachable = false; }
@@ -48,7 +51,7 @@ export async function teamOverview() {
     kanbanBoards: kanbanBoardsOn(),
     cards: cards.map((c) => {
       const a = agents.find((x) => x.name === c.key);
-      return { ...c, created: !!a, agentId: a?.id ?? null, model: a?.model ?? null };
+      return { ...c, created: !!a, agentId: a?.id ?? null, model: a?.model ?? null, voice: voices ? voiceLabel(voices, c.key) : "" };
     }),
   };
 }

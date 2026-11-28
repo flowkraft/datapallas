@@ -1,0 +1,17 @@
+{
+  "prompts": {
+    "teach-me-sql": {
+      "title": "Teach Me SQL From the Start",
+      "area": "Learning",
+      "description": "Mnemosyne finds out what you already know and takes you through the koans, one at a time.",
+      "tags": [
+        "sql",
+        "learning"
+      ],
+      "text": [
+        "Mnemosyne — I want to learn SQL from the very beginning. Ask me what I already know, then take me through the koans one at",
+        "a time, at my pace, and after each one tell me what I got right, what I missed, and why."
+      ]
+    }
+  }
+}

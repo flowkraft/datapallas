@@ -85,6 +85,7 @@ const AI_ROUTES = [
   '/api/workspace',
   '/api/llm-lc',
   '/api/voice',
+  '/api/prompts',
   '/agents',
   '/agents-debug',
   '/workspaces',

@@ -4,14 +4,14 @@
  * AgentPromptsPanel — a reusable "<Agent>'s Prompts" button + right-side slide-in panel.
  *
  * Rendered top-right of every ChatAgentPage. Clicking the button slides a full-height panel in
- * from the right (and back out to the right) listing the agent's ready-to-use AI Copilot prompts
- * as a one-open-at-a-time accordion. Each open item shows the prompt's description, category, tag
+ * from the right (and back out to the right) listing the agent's ready-to-use prompts as a
+ * one-open-at-a-time accordion. Each open item shows the prompt's description, category, tag
  * chips and full text (with `[UPPER]` placeholder tokens highlighted), plus a working Copy button.
  *
- * Data comes from the DataPallas Java REST API that already backs the AI Copilot — there is no
- * server-side by-category/by-tag filter, so we fetch the full metadata list once
- * (GET /system/ai-prompts), filter client-side, and lazy-load each prompt's text on expand
- * (GET /system/ai-prompts/{id}). Same RB_BASE the rest of the app uses.
+ * The prompts are the agent's own file and everyone's (GET /api/prompts: the same files as the
+ * Prompts tab of the Team & AI Settings window and Alt+P), then the AI Copilot's prompts that the
+ * filter picks from the DataPallas backend (GET /system/ai-prompts, whose text is loaded on expand,
+ * GET /system/ai-prompts/{id}); the backend's "Ask <Agent>" categories are these same files, left out.
  *
  * Every automatable element carries a stable semantic #id (chat-area kebab convention), so a
  * screens/e2e spec can open the panel, expand a prompt, read its text and copy it.
@@ -34,19 +34,23 @@ interface PromptMeta {
   description: string;
   tags: string[];
   category: string;
+  /** The text, when it came with the list (the hub's files); else it is loaded on expand (the AI Copilot's). */
+  text?: string;
 }
+type HubPrompt = { id: string; owner: string; title: string; text: string[]; area?: string; description?: string; tags?: string[] };
 
 /**
- * The default per-agent selection, keyed on the ChatAgentConfig slug:
- *   athena → the "Ask Athena" category + the two custom-schema seed/wipe scripts
+ * The AI Copilot prompts shown besides the agent's own files, keyed on the ChatAgentConfig slug:
+ *   athena → the two custom-schema seed/wipe scripts (her "Ask Athena" prompts are her file now)
  *   anyone else → prompts tagged with the agent's own slug (hermes, apollo, hephaestus, …)
  */
 export function defaultAgentPromptsFilter(slug: string): AgentPromptsFilter {
-  if (slug === "athena") return { categories: ["Ask Athena"], tags: ["custom-schema"] };
+  if (slug === "athena") return { tags: ["custom-schema"] };
   return { tags: [slug] };
 }
 
 function promptMatches(p: PromptMeta, f: AgentPromptsFilter): boolean {
+  if (/^Ask /.test(p.category || "")) return false; // the hub's own files, which come first from /api/prompts
   if (f.categories && p.category && f.categories.includes(p.category)) return true;
   if (f.tags && (p.tags || []).some((t) => f.tags!.includes(t))) return true;
   return false;
@@ -65,13 +69,15 @@ function renderPromptHtml(text: string): string {
 export interface AgentPromptsPanelProps {
   /** Agent display name — drives the default button label and the empty state. */
   agentName: string;
-  /** Which prompts belong to this agent (see defaultAgentPromptsFilter). */
+  /** The agent's key: its prompts file and everyone's. */
+  agent: string;
+  /** Which AI Copilot prompts belong to this agent too (see defaultAgentPromptsFilter). */
   filter: AgentPromptsFilter;
   /** Button label. Default: `${agentName}'s Prompts`. */
   buttonLabel?: string;
 }
 
-export function AgentPromptsPanel({ agentName, filter, buttonLabel }: AgentPromptsPanelProps) {
+export function AgentPromptsPanel({ agentName, agent, filter, buttonLabel }: AgentPromptsPanelProps) {
   const label = buttonLabel ?? `${agentName}'s Prompts`;
 
   const [open, setOpen] = useState(false);
@@ -87,21 +93,30 @@ export function AgentPromptsPanel({ agentName, filter, buttonLabel }: AgentPromp
   useEffect(() => {
     if (!open || prompts !== null) return;
     let alive = true;
-    fetch(`${RB_BASE}/system/ai-prompts`)
+    const files = fetch("/api/prompts", { cache: "no-store" })
       .then((r) => { if (!r.ok) throw new Error("Could not load prompts"); return r.json(); })
-      .then((all: PromptMeta[]) => {
+      .then((j: { prompts?: HubPrompt[] }) => (j.prompts || []).filter((p) => p.owner === agent || p.owner === "everyone").map((p): PromptMeta => ({
+        id: `${p.owner}-${p.id}`, title: p.title, description: p.description || "", tags: p.tags || [],
+        category: p.owner === "everyone" ? "Everyone" : `${agentName}${p.area ? ` › ${p.area}` : ""}`, text: p.text.join("\n"),
+      })));
+    const copilot = fetch(`${RB_BASE}/system/ai-prompts`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((all: PromptMeta[]) => (all || []).filter((p) => promptMatches(p, filter)))
+      .catch(() => [] as PromptMeta[]);
+    Promise.all([files.catch((e) => { if (alive) setError(e?.message || "Could not load prompts"); return [] as PromptMeta[]; }), copilot])
+      .then(([own, more]) => {
         if (!alive) return;
-        const mine = (all || []).filter((p) => promptMatches(p, filter));
+        const mine = [...own, ...more];
         setPrompts(mine);
+        setTextById(Object.fromEntries(own.map((p) => [p.id, p.text ?? ""])));
         if (mine.length) setExpandedId(mine[0].id); // first item open by default
-      })
-      .catch((e) => { if (alive) { setError(e?.message || "Could not load prompts"); setPrompts([]); } });
+      });
     return () => { alive = false; };
-  }, [open, prompts, filter]);
+  }, [open, prompts, filter, agent, agentName]);
 
   // Lazy-load the full prompt text whenever an item is expanded (cached, one request per prompt).
   useEffect(() => {
-    if (!expandedId || textById[expandedId] !== undefined) return;
+    if (!expandedId || textById[expandedId] !== undefined || !prompts?.some((p) => p.id === expandedId)) return;
     let alive = true;
     fetch(`${RB_BASE}/system/ai-prompts/${encodeURIComponent(expandedId)}`)
       .then((r) => { if (!r.ok) throw new Error("Could not load prompt"); return r.json(); })
@@ -110,7 +125,7 @@ export function AgentPromptsPanel({ agentName, filter, buttonLabel }: AgentPromp
       })
       .catch(() => { if (alive) setTextById((prev) => ({ ...prev, [expandedId]: "" })); });
     return () => { alive = false; };
-  }, [expandedId, textById]);
+  }, [expandedId, textById, prompts]);
 
   // Close on Escape while open.
   useEffect(() => {

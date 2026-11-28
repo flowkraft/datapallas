@@ -161,7 +161,7 @@ export async function runTurn(known: KnownAgent, message: Sendable, signal: Abor
       await closeSession(session);
     }
     return { text, failed, usage };
-  }, { signal, label: door === "kilo" ? "Kilo Code" : door === "voice" ? "a call" : "OpenAI endpoint" });
+  }, { signal, label: door === "kilo" ? "Kilo Code" : door === "voice" ? "a call" : door === "prompts" ? "a prompt sent from the Prompts tab" : "OpenAI endpoint" });
 }
 
 /** POST /api/openai/<agent>/v1/chat/completions. `pathAgent` is the path's agent (`kilo` for Kilo Code's one provider). */

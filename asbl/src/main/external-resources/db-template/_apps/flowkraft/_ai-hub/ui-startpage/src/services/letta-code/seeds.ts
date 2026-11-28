@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import type { AgentDef } from "../../agents-lc/common";
+import { teamMarkdown } from "../../agents-lc/team";
 
 /*
  * Where an agent's initial state comes from: its memory files (src/agents-lc/<key>/memory/ and the _shared/memory/ files it
- * lists) and its skills (the hub's one .skills/ folder). The hub container sees both through its /ai-hub mount; a developer
+ * lists; team.md is made from src/agents-lc/team.ts) and its skills (the hub's one .skills/ folder). The hub container sees both through its /ai-hub mount; a developer
  * running the scripts from ui-startpage/ sees them next to the code.
  */
 export type SeedFile = { path: string; content: string };
@@ -112,7 +113,7 @@ export function agentSeedFiles(def: AgentDef, overrides?: Overrides): SeedFile[]
   const own = loadSeedFiles(memoryFolder(def));
   const shared = (def.sharedMemory ?? []).filter((n) => !own.some((f) => f.path === n)).map((n) => ({
     path: n,
-    content: readFileSync(join(agentsLcDir(), "_shared", "memory", n), "utf8"),
+    content: n === "team.md" ? teamMarkdown() : readFileSync(join(agentsLcDir(), "_shared", "memory", n), "utf8"), // team.md: from the one team source
   }));
   const skills = skillNames(def, overrides).flatMap((n) => skillFiles(n));
   return [...own, ...shared, ...skills];

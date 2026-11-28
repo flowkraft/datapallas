@@ -1,0 +1,179 @@
+{
+  "prompts": {
+    "ask-athena-about-datapallas": {
+      "title": "Ask Athena About DataPallas",
+      "area": "Getting started",
+      "description": "New here? Ask what DataPallas can do and how to get started.",
+      "tags": [
+        "product-help"
+      ],
+      "text": [
+        "Athena — I'm new to DataPallas. In plain terms, **what can it do for me, and where should I start?**",
+        "Give me a short tour of the main things it's good at — exploring data, reports, dashboards, sending",
+        "documents out — and your advice on the first thing worth trying with my own data."
+      ]
+    },
+    "explore-my-data": {
+      "title": "Explore My Data in Plain English",
+      "area": "Exploring data",
+      "description": "Ask questions about your data in plain English — Athena writes the SQL and shows the answer as a table or a chart.",
+      "tags": [
+        "data-exploration"
+      ],
+      "text": [
+        "Athena — I'd like to **explore my data just by asking questions in plain English** — I don't want to",
+        "write SQL myself. For each question, show me the **SQL you ran** and the answer as a **table or a",
+        "chart**, whichever reads best. And when I run out of ideas, **suggest what's worth looking at next**."
+      ]
+    },
+    "diagram-my-data": {
+      "title": "Diagram My Data & Processes",
+      "area": "Exploring data",
+      "description": "Get a diagram of how your database tables connect, or a flowchart of a business process, drawn live in the chat.",
+      "tags": [
+        "diagrams"
+      ],
+      "text": [
+        "Athena — draw me a picture to help me understand things. For example: a **diagram of how my database",
+        "tables connect**, or a **flowchart of a business process** (like order → invoice → payment). Render it",
+        "right here in the chat so I can see it straight away."
+      ]
+    },
+    "mockup-screen-or-dashboard": {
+      "title": "Mock Up a Screen or Dashboard",
+      "area": "Exploring data",
+      "description": "See a clickable mockup of a screen or an analytics dashboard before anything's built.",
+      "tags": [
+        "mockups"
+      ],
+      "text": [
+        "Athena — before we build anything, **mock it up so I can react to it first**. Give me a clickable mockup",
+        "of a screen (say, a customer portal page) or an **analytics dashboard**, filled with realistic sample",
+        "content — and tell me which numbers and elements you'd put on it, and why."
+      ]
+    },
+    "build-pdf-report": {
+      "title": "Build a PDF Report",
+      "area": "Reports & distribution",
+      "description": "Design a new PDF report over your business data, end to end — from the data to the finished layout.",
+      "tags": [
+        "reporting"
+      ],
+      "text": [
+        "Athena — help me **build a new PDF report** over my business data, from start to finish. First suggest a",
+        "genuinely useful report my data can actually support, then **walk me through it step by step**: set up",
+        "the report, connect it to my data, and design how the finished PDF looks."
+      ]
+    },
+    "build-pivot-report": {
+      "title": "Build a Pivot / Analytics Report",
+      "area": "Reports & distribution",
+      "description": "Build an interactive pivot report over your analytics data — plan it, connect your data, test it, and share.",
+      "tags": [
+        "reporting",
+        "data-warehouse"
+      ],
+      "text": [
+        "Athena — help me build an **interactive pivot report** over my analytics data — the kind where I can",
+        "drag things around and slice the numbers different ways. Plan a useful one (what goes down the side,",
+        "across the top, and the figure in the middle), then **walk me through creating it, connecting my data,",
+        "and testing it** — and, if I want, putting it on a web page."
+      ]
+    },
+    "setup-document-distribution": {
+      "title": "Set Up Document Distribution",
+      "area": "Reports & distribution",
+      "description": "Athena walks you through sending your generated documents out — by email, to shared folders, and more.",
+      "tags": [
+        "distribution"
+      ],
+      "text": [
+        "Athena — help me **send my generated documents out to the right people** — by email, and to shared",
+        "folders or the cloud if I need it. Ask me what I've got (my data, or one big file, and what identifies",
+        "each recipient) and give me the **simplest setup that works**."
+      ]
+    },
+    "write-custom-processing-script": {
+      "title": "Write a Custom Processing Script",
+      "area": "Reports & distribution",
+      "description": "Have Athena write a custom script for a processing step — encrypt, transform, or reshape your documents or data.",
+      "tags": [
+        "scripting"
+      ],
+      "text": [
+        "Athena — I need a small **custom step** in how my documents are processed — for example, locking each",
+        "PDF with a per-person password, transforming the data, or reshaping the output. Ask me what you need to",
+        "know, then **write the script for me**, ready to drop in."
+      ]
+    },
+    "build-publish-dashboard": {
+      "title": "Build & Publish a Dashboard (Data Canvas)",
+      "area": "Dashboards",
+      "description": "Turn your exploration answers into KPI, chart and table widgets on a Data Canvas — arrange them, and publish a shareable dashboard with its own link.",
+      "tags": [
+        "dashboards"
+      ],
+      "text": [
+        "Athena — I've been exploring my data in chat, and now I want to **keep the best answers as a real",
+        "dashboard**. Walk me through laying them out as widgets — a few **headline numbers, a trend, a chart, a",
+        "table** — on a **Data Canvas**, arranging them neatly, and **publishing it as a shareable page with its",
+        "own link**."
+      ]
+    },
+    "replicate-data-to-warehouse": {
+      "title": "Replicate My Data to a Warehouse (Real-Time)",
+      "area": "Data warehouse",
+      "description": "Athena sets up live replication from your everyday database into a fast ClickHouse analytics warehouse — so heavy reporting never slows your app.",
+      "tags": [
+        "data-warehouse",
+        "real-time-sync"
+      ],
+      "text": [
+        "Athena — I want my everyday database **mirrored into a fast analytics warehouse (ClickHouse)**, kept up",
+        "to date almost instantly, so heavy reports never slow down my live app. Explain how it works in plain",
+        "terms, then **walk me through setting it up** and checking that changes really do flow through."
+      ]
+    },
+    "shape-data-star-schema": {
+      "title": "Shape My Data into a Star Schema",
+      "area": "Data warehouse",
+      "description": "Use dbt to reshape raw analytics tables into a clean, report-ready star schema — so your reports stay simple and fast.",
+      "tags": [
+        "data-warehouse",
+        "star-schema"
+      ],
+      "text": [
+        "Athena — the tables in my analytics warehouse are **raw and awkward to report on**. Help me use **dbt**",
+        "to reshape them into a **clean, report-ready star schema** so my reports stay simple and fast. Explain",
+        "the approach first, then **walk me through building, running, and checking a small one**."
+      ]
+    },
+    "setup-cloudbeaver": {
+      "title": "Set Up CloudBeaver (SQL Workbench)",
+      "area": "Data warehouse",
+      "description": "Set up CloudBeaver — a visual, in-browser SQL workbench to browse and query your databases — reusing the connections you already have in DataPallas.",
+      "tags": [
+        "sql-browser"
+      ],
+      "text": [
+        "Athena — I'd like **CloudBeaver**, a visual point-and-click SQL workbench in my browser, to explore and",
+        "manage my databases. Help me set it up, **reuse the connection details I already have in DataPallas**,",
+        "and confirm it works by browsing my tables and running a query."
+      ]
+    },
+    "write-requirements-doc": {
+      "title": "Write a Requirements Doc for a New App",
+      "area": "Requirements",
+      "description": "Turn a rough idea into a clear requirements document — with a data diagram, the key screens, and what users can do — ready to hand to the build team.",
+      "tags": [
+        "requirements"
+      ],
+      "text": [
+        "Athena — I've got a **rough idea for a new app** and I want a **clear requirements document** before",
+        "anyone starts building. Interview me about what I actually need, play it back so we agree, then write it",
+        "up — with a simple **diagram of the data**, the **key screens**, and a list of **what users can do** —",
+        "ready to hand to the team who'll build it."
+      ]
+    }
+  }
+}

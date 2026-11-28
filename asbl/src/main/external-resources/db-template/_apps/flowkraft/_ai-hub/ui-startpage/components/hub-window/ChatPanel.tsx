@@ -12,6 +12,7 @@ import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/c
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
 import { clearCall, endCall, sendTyped, setCallMode, startCall, stopTalking, useCall, type CallState, type Pose } from "@/lib/voice/callStore";
 import { Key } from "./Key";
+import { usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 
 /*
  * The AI Hub window's chat box with one agent: the lines of the agent's lifelong conversation said here, voice or typed (a call: the bar
@@ -103,6 +104,8 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const lastText = lines[lines.length - 1]?.text;
   useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [lines.length, lastText]);
   useEffect(() => { input.current?.focus({ preventScroll: true }); }, [agent]);
+  // the Prompts window (Alt+P) opens on this agent, and its Insert puts the prompt in this box
+  usePromptsContext({ agent, insert: (t) => { setText((x) => withPrompt(x, t)); setTimeout(() => input.current?.focus({ preventScroll: true }), 0); } });
 
   const add = (got: string[]) => {
     if (!got.length) return;

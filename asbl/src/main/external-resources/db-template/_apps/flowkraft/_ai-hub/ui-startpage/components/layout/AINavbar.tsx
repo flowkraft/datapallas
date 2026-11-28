@@ -9,10 +9,11 @@ import { IconXMark, IconHamburger, IconSettings, IconEmail } from "@/components/
 import { useDpSession } from "@/components/layout/DpSession"
 import { DashboardSwitcher } from "@/components/layout/DashboardSwitcher"
 import { openHubWindow } from "@/lib/hub-window/windowStore"
+import { openTeamSettings } from "@/lib/team/teamSettings"
 
 /**
- * The gear's menu, "Administration": the pages that are not for the users who chat with the agents. Agents Events & Debug is
- * opened from here only; nothing on /agents or an agent's page links to it.
+ * The gear's menu, "Administration": the Team & AI Settings window (prompts, the team, AI providers) and the pages that are not for
+ * the users who chat with the agents. Agents Events & Debug is opened from here only; nothing on /agents or an agent's page links to it.
  */
 export const GEAR_ITEMS = [
   { id: "settings-agents-debug-button", href: "/agents-debug", label: "Agents Events & Debug" },
@@ -138,6 +139,15 @@ export function AINavbar() {
                   <div className="px-4 py-2">
                     <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">Administration</span>
                   </div>
+                  <button
+                    id="settings-team-ai-button"
+                    type="button"
+                    onClick={() => { setShowSettings(false); openTeamSettings("prompts") }}
+                    className="w-full text-left px-4 py-2.5 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
+                  >
+                    <IconSettings className="w-4 h-4 text-base-content/60" />
+                    Team &amp; AI Settings
+                  </button>
                   {GEAR_ITEMS.map((item) => (
                     <Link
                       key={item.id}

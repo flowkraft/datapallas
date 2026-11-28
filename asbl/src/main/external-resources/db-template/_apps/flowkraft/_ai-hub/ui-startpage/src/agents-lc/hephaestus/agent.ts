@@ -11,6 +11,6 @@ export const hephaestus: AgentDef = {
   permissionMode: "unrestricted",
   sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md"],
   memoryDir: "memory",
-  skills: [...COMMON_SKILLS, "building-custom-apps", "datapallas-scripting", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board"],
+  skills: [...COMMON_SKILLS, "building-custom-apps", "datapallas-scripting", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
   voice: { vocabulary: ["Hephaestus", "DataPallas", "Spring Boot", "Groovy", "Apache Beam", "Quartz", "cron", "dbt", "ClickHouse", "Supabase", "Keycloak", "Rundeck"] },
 };

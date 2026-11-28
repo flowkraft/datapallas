@@ -1,0 +1,17 @@
+{
+  "prompts": {
+    "plan-a-nextjs-app": {
+      "title": "Plan a Portal or Dashboard App (Next.js)",
+      "area": "Apps",
+      "description": "A portal or dashboard app on Next.js: Apollo asks what it needs and writes the plan.",
+      "tags": [
+        "apps",
+        "nextjs"
+      ],
+      "text": [
+        "Apollo — I want a web app on Next.js for [WHO] to [WHAT THEY DO WITH IT, FOR EXAMPLE SEE THEIR INVOICES OR A SALES DASHBOARD].",
+        "Ask me what you need to know, then write the plan with its TODOs and show me a mockup of the main screen first."
+      ]
+    }
+  }
+}

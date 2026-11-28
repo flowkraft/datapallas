@@ -1,0 +1,36 @@
+"use client";
+
+import { HubModal } from "@/components/shared/HubModal";
+import { AIProviders } from "@/components/agents-lc/AIProviders";
+import { PromptsTab } from "@/components/prompts/PromptsTab";
+import { closeTeamSettings, openTeamSettings, useTeamSettingsOpen, type SettingsTab } from "@/lib/team/teamSettings";
+import { TeamTab } from "./TeamTab";
+
+/*
+ * The Team & AI Settings window, opened from the navbar's gear menu and from /agents (Settings): Prompts (every agent's and everyone's, the AI
+ * Copilot's read-only), The Team (the chart and the cards) and AI Providers (the accounts and the agents' main model). For administrators
+ * only, as the AI is.
+ */
+const TABS: { key: SettingsTab; label: string }[] = [
+  { key: "prompts", label: "Prompts" },
+  { key: "team", label: "The Team" },
+  { key: "providers", label: "AI Providers" },
+];
+
+export function TeamSettingsModal({ enabled }: { enabled: boolean }) {
+  const open = useTeamSettingsOpen();
+  if (!open || !enabled) return null;
+  return (
+    <HubModal title="Team & AI Settings" onClose={closeTeamSettings} testId="team-settings-modal">
+      <div role="tablist" className="tabs tabs-bordered mb-3" data-testid="team-settings-tabs">
+        {TABS.map((t) => (
+          <button key={t.key} type="button" role="tab" aria-selected={open.tab === t.key} className={`tab ${open.tab === t.key ? "tab-active" : ""}`}
+            data-testid={`team-settings-tab-${t.key}`} onClick={() => openTeamSettings(t.key)}>{t.label}</button>
+        ))}
+      </div>
+      {open.tab === "prompts" && <PromptsTab />}
+      {open.tab === "team" && <TeamTab />}
+      {open.tab === "providers" && <AIProviders />}
+    </HubModal>
+  );
+}

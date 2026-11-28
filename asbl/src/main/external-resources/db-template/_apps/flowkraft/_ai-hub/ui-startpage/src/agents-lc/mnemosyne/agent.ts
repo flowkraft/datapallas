@@ -11,6 +11,6 @@ export const mnemosyne: AgentDef = {
   permissionMode: "unrestricted",
   sharedMemory: ["office.md"],
   memoryDir: "memory",
-  skills: [...COMMON_SKILLS, "datazeus-tutor", "data-modelling", "rendering-diagrams-charts-mockups-in-chat"],
+  skills: [...COMMON_SKILLS, "datazeus-tutor", "data-modelling", "rendering-diagrams-charts-mockups-in-chat", "my-prompts"],
   voice: { vocabulary: ["Mnemosyne", "DataZeus", "koan", "Northwind", "DuckDB", "PostgreSQL", "CloudBeaver", "SQL"] },
 };

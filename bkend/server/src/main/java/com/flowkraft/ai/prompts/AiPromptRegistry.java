@@ -51,21 +51,7 @@ public final class AiPromptRegistry {
             JasperLegacyJrxmlTemplateGenerator.create(),
             PdfHtmlTemplateGenerator.create(),
             PdfSampleA4PayslipXslfo.create(),
-            SlicerDslConfigure.create(),
-            // Ask Athena — Athena's data & analytics flows
-            AskAthenaAboutDataPallas.create(),
-            ExploreMyData.create(),
-            DiagramMyData.create(),
-            MockupScreenOrDashboard.create(),
-            WriteCustomProcessingScript.create(),
-            SetupDocumentDistribution.create(),
-            BuildPdfReport.create(),
-            BuildPivotReport.create(),
-            WriteRequirementsDoc.create(),
-            ReplicateDataToWarehouse.create(),
-            ShapeDataStarSchema.create(),
-            SetupCloudBeaver.create(),
-            BuildPublishDashboard.create()
+            SlicerDslConfigure.create()
         );
     }
 }

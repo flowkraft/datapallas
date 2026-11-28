@@ -1,0 +1,16 @@
+{
+  "prompts": {
+    "what-can-you-do": {
+      "title": "What Can You Do for Me?",
+      "area": "Getting started",
+      "description": "Any agent says what it is best at in the team and the first thing it could do for you.",
+      "tags": [
+        "getting-started"
+      ],
+      "text": [
+        "Tell me in a few lines what you are best at in this team, and the first thing you could do for me with my own data.",
+        "If a colleague is better placed for what I need ([WHAT I NEED]), tell me who and why."
+      ]
+    }
+  }
+}

@@ -124,4 +124,11 @@ export function loadDoc(): VoiceDoc {
   saveDoc(doc);
   return doc;
 }
+/** An agent's voice as the settings say it now ("piper · en_US-amy-medium"), for the team's cards; "" when it has none. */
+export function voiceLabel(doc: VoiceDoc, key: string): string {
+  const v = doc.voices[key], e = doc.tts.engine;
+  if (!v) return "";
+  const name = e === "piper" ? v.piper?.en : e === "cloud" ? v.cloud : v.espeak;
+  return name ? `${e} · ${name}` : e;
+}
 export function saveDoc(doc: VoiceDoc): void { setConfig(KEY, JSON.stringify(doc), "The voice settings: the engine and each agent's voice (calls, Read it aloud)"); }

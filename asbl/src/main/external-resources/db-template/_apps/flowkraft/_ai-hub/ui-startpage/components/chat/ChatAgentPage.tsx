@@ -46,6 +46,7 @@ import { markdownComponents } from "@/components/chat/MarkdownCode";
 import { PlantUmlDiagram } from "@/components/chat/PlantUmlDiagram";
 import { HtmlIframe } from "@/components/chat/HtmlIframe";
 import { AgentPromptsPanel, defaultAgentPromptsFilter } from "@/components/chat/AgentPromptsPanel";
+import { usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 import { krokiUrl, openHtmlInBrowser, openImageInBrowser } from "@/lib/chat/kroki";
 import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { useChatQueue } from "@/lib/chat/useChatQueue";
@@ -226,6 +227,8 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
   const AvatarFull = cfg.AvatarFull;
   // Stable per-agent prompt filter — memoized so the header button doesn't refetch on re-render.
   const promptsFilter = useMemo(() => defaultAgentPromptsFilter(cfg.slug), [cfg.slug]);
+  // the Prompts window (Alt+P) opens on this page's agent, and its Insert puts the prompt in the input
+  usePromptsContext({ agent: cfg.slug, insert: (t) => setInput((x) => withPrompt(x, t)) });
   const placeholder = busy
     ? "Queue another question…"
     : cfg.showDbConnection
@@ -244,7 +247,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
           <span className={`text-sm font-semibold ${cfg.accentClass}`}>{cfg.brandTitle}</span>
           <span className="text-xs text-base-content/60">{cfg.headerTagline}</span>
           <div className="ml-auto flex items-center gap-3">
-            <AgentPromptsPanel agentName={cfg.name} filter={promptsFilter} />
+            <AgentPromptsPanel agentName={cfg.name} agent={cfg.slug} filter={promptsFilter} />
           </div>
         </div>
 

@@ -18,7 +18,7 @@ export type AgentDef = {
   permissionMode: PermissionMode;
   /** Context window of the model in tokens; applied to the agent when set. */
   contextWindowLimit?: number;
-  /** Files of src/agents-lc/_shared/memory/ (by file name) seeded into this agent's memory too; its own file of the same name wins. */
+  /** Files of src/agents-lc/_shared/memory/ (by file name) seeded into this agent's memory too (team.md is made from team.ts); its own file of the same name wins. */
   sharedMemory?: string[];
   /** Folder (relative to src/agents-lc/<key>/) whose files seed the agent's memory. */
   memoryDir: string;

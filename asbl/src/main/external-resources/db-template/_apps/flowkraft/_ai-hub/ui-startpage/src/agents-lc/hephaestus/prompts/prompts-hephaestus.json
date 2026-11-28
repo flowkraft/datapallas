@@ -1,0 +1,18 @@
+{
+  "prompts": {
+    "plan-a-scheduled-job": {
+      "title": "Plan a Scheduled Job",
+      "area": "Jobs",
+      "description": "A job that runs by itself on a schedule (an export, a sync, an ETL step): Hephaestus asks what it needs and writes the plan.",
+      "tags": [
+        "jobs",
+        "etl"
+      ],
+      "text": [
+        "Hephaestus — I need a job that runs by itself on a schedule: [WHAT THE JOB DOES AND HOW OFTEN].",
+        "Ask me what you need to know (where the data comes from, where it goes, what happens when it fails), then write the plan",
+        "with its TODOs, and tell me how I will see that each run worked."
+      ]
+    }
+  }
+}

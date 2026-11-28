@@ -1,0 +1,17 @@
+{
+  "prompts": {
+    "plan-a-document-portal": {
+      "title": "Plan a Self-Service Document Portal (Grails)",
+      "area": "Portals",
+      "description": "A portal where people sign in and see their own documents, on Grails: Hermes asks what it needs and writes the plan.",
+      "tags": [
+        "portals",
+        "grails"
+      ],
+      "text": [
+        "Hermes — I want a self-service portal where [WHO, FOR EXAMPLE EMPLOYEES OR CUSTOMERS] sign in and see their own documents",
+        "([WHICH DOCUMENTS]). Ask me what you need to know, then write the plan with its TODOs and tell me what I will get at the end."
+      ]
+    }
+  }
+}

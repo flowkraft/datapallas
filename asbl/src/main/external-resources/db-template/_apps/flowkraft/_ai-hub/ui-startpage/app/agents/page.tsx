@@ -1,13 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AgentCards, TeamChips, TeamViews, type CardView, type TeamView } from '@/components/agents-lc/AgentCards';
 import { useBoards } from '@/components/agent-board/BoardsTab';
 import { TeamKanban } from '@/components/agent-board/BoardCard';
 import { SyncStatus, type SyncStatusView } from '@/components/agents-lc/SyncStatus';
 import { PlansView } from '@/components/agents-lc/PlansView';
-import { AIProviders } from '@/components/agents-lc/AIProviders';
+import { openTeamSettings } from '@/lib/team/teamSettings';
 import { MeetingsPanel } from '@/components/agents-lc/MeetingsPanel';
 import { openAgentChat } from '@/lib/hub-window/windowStore';
 
@@ -15,15 +14,14 @@ import { openAgentChat } from '@/lib/hub-window/windowStore';
  * The Agents page on Letta Code: The Team (a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the shared
  * lobby and of the selected agents' offices, each opening on the AI Hub window's Plans tab; Kanban View, the selected
  * agents' boards as one; Meetings, a call with an agent, which a card's Talk or /agents?talk=<agent> starts) and, above it, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
- * switch AGENTS_KANBAN_BOARDS is on. No Provision: the agents are created and refreshed without a button. Settings holds
- * AI Providers (accounts and the agents' main model).
+ * switch AGENTS_KANBAN_BOARDS is on. No Provision: the agents are created and refreshed without a button. Settings opens
+ * the Team & AI Settings window on AI Providers (accounts and the agents' main model), as the navbar's gear does.
  */
 export default function AgentsLcPage() {
   const [cards, setCards] = useState<CardView[]>([]);
   const [sync, setSync] = useState<SyncStatusView | null>(null);
   const [reachable, setReachable] = useState(true);
   const [selected, setSelected] = useState<Set<string> | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [kanban, setKanban] = useState(false);
   const [view, setView] = useState<TeamView>('agents');
   const [talk, setTalk] = useState<{ agent: string; n: number } | null>(null);
@@ -82,7 +80,7 @@ export default function AgentsLcPage() {
               from the plans; Mnemosyne teaches.
             </p>
           </div>
-          <button id="agents-settings-button" type="button" className="btn btn-sm" onClick={() => setSettingsOpen(true)}>Settings</button>
+          <button id="agents-settings-button" type="button" className="btn btn-sm" onClick={() => openTeamSettings('providers')}>Settings</button>
         </div>
 
         <SyncStatus sync={sync} />
@@ -105,13 +103,6 @@ export default function AgentsLcPage() {
           <AgentCards cards={shown} boards={kanban ? boards.data : undefined} now={boards.at} onTalk={talkTo} />
         )}
       </div>
-
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Settings: AI Providers</DialogTitle></DialogHeader>
-          <AIProviders />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
