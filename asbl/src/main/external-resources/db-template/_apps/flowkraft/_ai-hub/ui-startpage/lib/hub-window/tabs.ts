@@ -42,13 +42,5 @@ export function linksOf(key: HubTabKey, agent: string | undefined, name: (k: str
   const code = (folder: string, label: string): HubLink => ({ url: app(codeServerOn(folder)), label, note: "Code Server" });
   if (key === "plans") return [code(CODE_SERVER_HQ, "The agents' headquarters")];
   if (!agent) return [];
-  if (key === "athena") {
-    return [
-      { url: app("http://localhost:9090"), label: "DataPallas" },
-      { url: "/chat2db", label: "Chat2DB" },
-      { url: "/explore-data", label: "Explore Data" },
-      code(officeFolder(agent), `${name(agent)}'s office`),
-    ];
-  }
   return [code(officeFolder(agent), `${name(agent)}'s office`), ...(PROJECTS[agent] ? [code(PROJECTS[agent], `${name(agent)}'s project`)] : [])];
 }

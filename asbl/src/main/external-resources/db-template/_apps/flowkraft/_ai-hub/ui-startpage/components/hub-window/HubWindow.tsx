@@ -93,10 +93,6 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   const [frameReloads, setFrameReloads] = useState<Record<string, number>>({});
   const body = bodyOf({ tab: w.tab, agent, codeFront, boardsOff: boards.off, loading: boards.loading, error: boards.error, hasData: !!boards.data, slides: slides.length });
   const inline = body === "chat"; // the boards switched off: the chat box in their place
-  const empty = body === "empty" && keeps;
-  // no board yet, or an empty one: the chat box open
-  const chatAgent = w.chat?.agent;
-  useEffect(() => { if (shown && agent && empty && chatAgent !== agent) showChat(agent); }, [shown, agent, empty, chatAgent]);
   useEffect(() => { if (shown) setBoardsOff(boards.off); }, [shown, boards.off]);
 
   // what the user is looking at, for each line typed (lookingAt.ts): said again after every render while the window is open
@@ -189,7 +185,7 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
             ) : body === "empty" && agent ? (
               <div className="m-auto text-center opacity-80 max-w-md" data-testid="hub-board-empty">
                 <div className="text-lg">{board ? `${nameOf(agent)}'s board has no card yet.` : `${nameOf(agent)} has no Kanban board yet.`}</div>
-                <div className="text-sm mt-1 opacity-80">{nameOf(agent)} makes a card for each task you give: ask in the chat box, or send /board-add with a list of tasks.</div>
+                <div className="text-sm mt-1 opacity-80">{nameOf(agent)} makes a card for each task you give: ask in the chat box (Alt+2), or send /board-add with a list of tasks.</div>
               </div>
             ) : (
               <>
