@@ -18,6 +18,37 @@ def base_url():
     return os.environ.get("CHAT2DB_URL", "http://flowkraft-ai-hub-chat2db:8888").rstrip("/")
 
 
+def private_url():
+    return os.environ.get("PRIVATE_QUERY_URL", "http://127.0.0.1:8080/_private-query")
+
+
+def private_query(code, sql, title, keep):
+    """--private: the key-proxy runs it and sends the rows to the user's sensitive-data pad; back come the row count and the columns."""
+    body = {"title": title, "connection_code": code, "query": sql}
+    if keep:
+        body["keep"] = keep
+    req = urllib.request.Request(private_url(), data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            out = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = (json.loads(e.read().decode("utf-8")).get("error") or {}).get("message")
+        except Exception:
+            msg = None
+        print(f"Private query refused (HTTP {e.code}): {msg or e.reason}", file=sys.stderr)
+        return 1
+    except (urllib.error.URLError, OSError) as e:
+        print(f"Could not reach the private query at {private_url()}: {e}", file=sys.stderr)
+        return 1
+    cols = ", ".join(out.get("columns") or []) or "(none)"
+    print(f"On the user's sensitive-data pad: {out.get('rows', 0)} row(s); columns: {cols}. The values are not shown here.")
+    if keep:
+        print("The user picks one row on the pad; then " + ", ".join(f"${n}" for n in keep) + " can be used in the next private queries.")
+    return 0
+
+
 def call(path, body=None, timeout=60):
     data = None if body is None else json.dumps(body).encode("utf-8")
     req = urllib.request.Request(base_url() + path, data=data, headers={"Content-Type": "application/json"},
@@ -60,6 +91,9 @@ def main(argv=None):
     ap.add_argument("--list", action="store_true", help="list the connection codes Chat2DB has connected")
     ap.add_argument("--format", choices=["table", "json", "csv"], default="table")
     ap.add_argument("--max-rows", type=int, default=50)
+    ap.add_argument("--private", metavar="TITLE", help="the rows go to the user's sensitive-data pad, not here (a call or meeting only)")
+    ap.add_argument("--keep", action="append", default=[], metavar="NAME=column",
+                    help="with --private: the user picks a row; its column becomes the private value $NAME")
     a = ap.parse_args(argv)
     try:
         if a.list:
@@ -72,6 +106,16 @@ def main(argv=None):
         if word:
             print(f"BLOCKED: destructive SQL detected ({word}). This skill is READ-ONLY: only SELECT queries.", file=sys.stderr)
             return 2
+        if a.keep and a.private is None:
+            ap.error("--keep goes with --private")
+        if a.private is not None:
+            keep = {}
+            for k in a.keep:
+                name, sep, col = k.partition("=")
+                if not sep or not re.fullmatch(r"[A-Z][A-Z0-9_]{0,39}", name) or not col:
+                    ap.error(f"--keep {k}: NAME=column, NAME in upper case letters, digits and _")
+                keep[name] = col
+            return private_query(a.connection_code, a.sql, a.private, keep)
         payload = call("/api/sql", {"query": a.sql, "connection_code": a.connection_code})
     except urllib.error.HTTPError as e:
         try:

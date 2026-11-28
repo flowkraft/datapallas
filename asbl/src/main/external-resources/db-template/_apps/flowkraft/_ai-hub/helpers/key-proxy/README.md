@@ -85,6 +85,24 @@ level. Never the text of a message, a key or a token. The last 5,000 calls and t
 Both are open only to the container callers `config.json` lists in `usage.callers` (the hub writes `["ai-hub"]` and its own token
 in `keys.json`), never to a caller inside the namespace (Letta Code or an agent).
 
+## The private query: `/_private-query`
+
+The sensitive-data pad of calls and meetings (`AGENTS_SENSITIVE_PAD=on`; the hub's `src/services/sensitive/pad.ts`). The db-query
+skill's `--private "<title>"` sends `POST /_private-query` with `{ title, connection_code, query, keep? }`; the proxy runs the query on
+Chat2DB and hands the rows to the hub, for the pad of the call or meeting that agent is in, and answers the agent only
+`{ ok, rows, columns }`: the row count and the column names, never a value.
+
+- Only an agent's own Linux user may ask: the kernel names the uid, `/etc/agent-users.conf` (the compose mounts
+  `helpers/letta-code/patches/agent-users.conf`) says which agent it is. Letta Code itself, `agent-none` and the containers are refused.
+- Read-only: the db-query skill's own list of words is refused (`DELETE`, `UPDATE`, `DROP`, ...).
+- `$NAME` in the query is a private value the user picked earlier in the same call or meeting; the proxy fills it in as quoted text.
+  `keep: { NAME: "column" }` makes the answer a choice: the user picks a row on the pad and its columns become those values.
+- Refused: the pad off (404: `privateQuery` missing from the two files, or the hub answers 404); the agent in no call or meeting (409
+  "no call", nothing is run). A failed query's error goes to the pad (it may quote data); the agent is told only that it failed.
+
+The hub writes `privateQuery { hub, chat2db }` into `config.json` and `privateQuery { key }` (the tools key the hub checks) into
+`keys.json` while the pad is on, and takes them out when it is off.
+
 ## The two files
 
 On the `key-proxy-files` volume, mounted read-only at `/etc/key-proxy`. No agent container mounts it. The hub writes both from

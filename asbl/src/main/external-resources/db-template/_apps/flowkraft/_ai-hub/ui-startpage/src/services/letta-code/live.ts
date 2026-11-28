@@ -5,6 +5,7 @@ import { transcriptFacts, type EventItem } from "./events";
 import { agentRecordOf, debugAgentKeys } from "./lettaData";
 import { lifelongConversationId } from "./lifelong";
 import { queueNow } from "./queue";
+import { roomWith } from "../voice/rooms";
 import { lastModelCallOf, refreshUsage } from "./usageLog";
 
 /*
@@ -126,6 +127,13 @@ export type Step = { tool: string; what: string; status: string; at: number };
 export type LiveRow = {
   key: string; state: LiveState; doing: string | null; loop: string | null; since: number | null;
   now: Step | null; last: Step | null; queued: number; why: string | null;
+  /** The call or meeting it is in now (its turns come through the queue's door "voice" or "meeting"). */
+  room: { kind: "call" | "meeting"; title: string; room: string } | null;
+};
+const roomOfAgent = (key: string): LiveRow["room"] => {
+  const r = roomWith(key);
+  if (!r) return null;
+  return r.kind === "meeting" ? { kind: "meeting", title: r.meeting.title, room: r.room } : { kind: "call", title: "a call with the user", room: r.room };
 };
 
 const DOOR: Record<string, string> = { chat: "a chat message", window: "a message in the AI Hub window", voice: "a call", meeting: "a meeting", api: "a message from an app", kilo: "a Kilo Code message", prompts: "a prompt sent from the Prompts tab", a2a: "a message of another agent", sync: "the sync", system: "a system task" };
@@ -154,6 +162,7 @@ export async function liveRows(): Promise<LiveRow[]> {
       now: busy && lastCall?.status === "pending" ? stepOf(lastCall) : null,
       last: lastCall && lastCall.status !== "pending" ? stepOf(lastCall) : null,
       queued: (q.get(key)?.waiting ?? 0) + t.queued,
+      room: roomOfAgent(key),
     };
   }));
 }

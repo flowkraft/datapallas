@@ -9,7 +9,7 @@ export const apollo: AgentDef = {
   tags: ["web-apps", "admin-panels", "self-service-document-portals", "analytics-dashboards", "stack:nextjs-with-tailwind"],
   workdir: "/agents-hq/office-apollo",
   permissionMode: "unrestricted",
-  sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md"],
+  sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md", "meetings.md", "spelling.md"],
   memoryDir: "memory",
   skills: [...COMMON_SKILLS, "frontend-design", "building-custom-apps", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
   voice: { vocabulary: ["Apollo", "DataPallas", "Next.js", "React", "TypeScript", "Tailwind", "shadcn", "Drizzle"] },

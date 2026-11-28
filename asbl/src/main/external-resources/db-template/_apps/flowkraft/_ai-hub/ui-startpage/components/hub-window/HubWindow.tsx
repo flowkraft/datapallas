@@ -81,7 +81,7 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   const reader = useReadAloud(`board:${agent}#${slides[i]?.key ?? ""}`, shown ? agent : undefined, cardSpoken, nextCardSpoken);
   // a call with the tab's agent: asked first (Yes / No), then in the chat box
   const call = useCall();
-  const talking = !!talk && !!call && call.agent === talk && call.status !== "ended";
+  const talking = !!talk && !!call && call.kind === "call" && call.agent === talk && call.status !== "ended";
   const [asking, setAsking] = useState(false);
   const go = (n: number) => { if (agent) setAt((m) => ({ ...m, [agent]: Math.max(0, Math.min(slides.length - 1, n)) })); };
   // the Code Server inner tab (the builders' tabs): shown and in front, per tab

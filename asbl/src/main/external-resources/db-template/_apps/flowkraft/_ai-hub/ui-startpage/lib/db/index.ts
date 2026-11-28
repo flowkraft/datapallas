@@ -55,6 +55,25 @@ function ensureDb() {
     )
   `);
 
+  // The calls and meetings (src/services/voice/history.ts): their log, one row per event, and per room its title, minutes and pad
+  _sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS voice_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room TEXT NOT NULL,
+      ts INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      agent TEXT NOT NULL,
+      data TEXT NOT NULL
+    )
+  `);
+  _sqlite.exec(`CREATE INDEX IF NOT EXISTS voice_log_room ON voice_log (room, id)`);
+  _sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS voice_room (
+      room TEXT PRIMARY KEY,
+      data TEXT NOT NULL
+    )
+  `);
+
   // Seed defaults (INSERT OR IGNORE — atomic, no race condition)
   const now = new Date().toISOString();
   for (const [key, data] of Object.entries(schema.DEFAULT_CONFIG)) {
@@ -157,6 +176,46 @@ export function updateCanvas(id: string, data: Partial<Pick<schema.Canvas, 'name
 export function deleteCanvas(id: string): void {
   const { db } = ensureDb();
   db.delete(schema.canvases).where(eq(schema.canvases.id, id)).run();
+}
+
+// --- Calls and meetings (src/services/voice/history.ts) ---
+
+export type VoiceLogRow = { ts: number; type: string; agent: string; data: string };
+
+export function appendVoiceLog(room: string, ts: number, type: string, agent: string, data: string): void {
+  ensureDb().sqlite.prepare("INSERT INTO voice_log (room, ts, type, agent, data) VALUES (?, ?, ?, ?, ?)").run(room, ts, type, agent, data);
+}
+
+/** The log of one room, oldest first. */
+export function voiceLogOf(room: string): VoiceLogRow[] {
+  return ensureDb().sqlite.prepare("SELECT ts, type, agent, data FROM voice_log WHERE room = ? ORDER BY id").all(room) as VoiceLogRow[];
+}
+
+/** Every room with a log: its first and last moment, newest first. */
+export function voiceLogRooms(): { room: string; first: number; last: number }[] {
+  return ensureDb().sqlite.prepare("SELECT room, MIN(ts) AS first, MAX(ts) AS last FROM voice_log GROUP BY room ORDER BY last DESC").all() as { room: string; first: number; last: number }[];
+}
+
+export function getVoiceRoom(room: string): string | null {
+  const r = ensureDb().sqlite.prepare("SELECT data FROM voice_room WHERE room = ?").get(room) as { data: string } | undefined;
+  return r?.data ?? null;
+}
+
+export function setVoiceRoom(room: string, data: string): void {
+  ensureDb().sqlite.prepare("INSERT INTO voice_room (room, data) VALUES (?, ?) ON CONFLICT(room) DO UPDATE SET data = excluded.data").run(room, data);
+}
+
+/** Removes the rooms named (all of them without a list): their log, title, minutes and pad. How many rooms were removed. */
+export function deleteVoiceRooms(rooms?: string[]): number {
+  const { sqlite } = ensureDb();
+  if (!rooms) {
+    const n = (sqlite.prepare("SELECT COUNT(*) AS n FROM (SELECT room FROM voice_log UNION SELECT room FROM voice_room)").get() as { n: number }).n;
+    sqlite.exec("DELETE FROM voice_log; DELETE FROM voice_room;");
+    return n;
+  }
+  const del = sqlite.transaction((list: string[]) => { for (const r of list) { sqlite.prepare("DELETE FROM voice_log WHERE room = ?").run(r); sqlite.prepare("DELETE FROM voice_room WHERE room = ?").run(r); } });
+  del(rooms);
+  return rooms.length;
 }
 
 // Export db path for debugging

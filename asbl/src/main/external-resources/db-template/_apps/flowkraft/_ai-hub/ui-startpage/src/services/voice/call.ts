@@ -1,6 +1,9 @@
 import { SpokenForm } from "../../../lib/voice/spokenForm";
 import { splitMessage } from "../../../lib/voice/parts";
 import { withLookingAt } from "../../../lib/hub-window/lookingAt";
+import { namedOutside } from "./meeting/addressing";
+import type { AgentInfo } from "./meeting/types";
+import { ProtocolFilter, type Protocol } from "./protocol";
 
 /*
  * The brain of one call: the user and one agent, in a LiveKit room. The voice worker hears and speaks; this decides. It holds what the user
@@ -12,17 +15,32 @@ import { withLookingAt } from "../../../lib/hub-window/lookingAt";
  * is let go after TALK_MS). The user's words over the agent's voice cut it off: the worker says up to which turn (barge), and the rest of
  * those turns is no longer said, only shown.
  *
+ * The lines of the agents' protocol (protocol.ts) are taken out of the reply: NoReply says nothing, an autocorrection and a "Did you mean?"
+ * show as tags, and InviteToMeeting, when the user's own words named that colleague, turns the call into a meeting in the same room
+ * (meetingRoom.ts). Every line said and answered goes to the History (history.ts) through `log`.
+ *
  * Messages: to the worker on topic "voice-ctl" (speak, listen, mode, stop, drop-voice); to the page on "voice-ui" (user, thinking, reply,
- * reply-end, played, cut, mode, notice, ended); a long one in parts (lib/voice/parts.ts).
+ * reply-end, played, cut, mode, notice, autocorrect, did-you-mean, meeting, ended); a long one in parts (lib/voice/parts.ts).
  */
 export type Mode = "voice" | "text";
 export type TurnResult = { text: string; failed: string | null };
 export type CallDeps = {
   send: (room: string, topic: "voice-ctl" | "voice-ui", m: Record<string, unknown>) => Promise<void> | void;
-  turn: (agent: string, message: string, signal: AbortSignal, onText: (t: string) => void) => Promise<TurnResult>;
+  /** One turn through the agent's queue: door "voice" for a call, "meeting" for a meeting. */
+  turn: (agent: string, message: string, signal: AbortSignal, onText: (t: string) => void, door?: "voice" | "meeting") => Promise<TurnResult>;
   close: (room: string) => Promise<void> | void;
+  /** The History's row for an event of this room (history.ts writeEvent); none in a test. */
+  log?: (room: string, event: { type: string; agent: string; [k: string]: unknown }) => void;
+  /** The hub's agents (not the dormant ones): the colleagues a call can bring in. */
+  agents?: () => AgentInfo[];
+  /** Brings `who` into this call, which becomes a meeting (meetingRoom.ts); the reason when it cannot. */
+  invite?: (call: VoiceCall, who: string, by: string) => string | null;
+  /** The sensitive-data pad's note for the agent, while the pad is on ("" off). */
+  padNote?: () => string;
 };
 type Slot = { ticket?: number; text?: string; typed?: boolean; ready: boolean };
+/** A line of the call, as a meeting that it becomes reads it. */
+export type CallLine = { speaker: string; text: string; via?: "spoken" | "typed" };
 
 export const TALK_MS = 20_000;
 const REPLY_EVERY_MS = 120;
@@ -37,6 +55,7 @@ export const mediumLine = (mode: Mode, spoken: boolean, typed: boolean) =>
         : "Medium: a voice call, typed";
 
 export class VoiceCall {
+  readonly kind = "call" as const;
   readonly room: string;
   readonly agent: string;
   readonly voiceId: string;
@@ -45,6 +64,9 @@ export class VoiceCall {
   block = "";
   turnNo = 0;
   ended = false;
+  readonly startedAt = Date.now();
+  /** What was said in the call, in order (the user's lines and the agent's replies). */
+  readonly lines: CallLine[] = [];
   private inbox: Slot[] = [];
   private speakingSince = 0;
   private running: AbortController | null = null;
@@ -55,12 +77,15 @@ export class VoiceCall {
   private deps: CallDeps;
   private hushTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(o: { room: string; agent: string; voiceId?: string; mode?: Mode; device?: "phone" | "laptop"; block?: string }, deps: CallDeps) {
+  constructor(o: { room: string; agent: string; voiceId?: string; mode?: Mode; device?: "phone" | "laptop"; block?: string; continued?: boolean }, deps: CallDeps) {
     this.room = o.room; this.agent = o.agent; this.voiceId = o.voiceId || o.agent;
     this.mode = o.mode ?? "voice"; this.device = o.device ?? "laptop"; this.block = o.block ?? "";
     this.deps = deps;
+    this.log({ type: o.continued ? "call.continue" : "call.start", agent: this.agent, mode: this.mode });
   }
 
+  /** The agents in it (the registry: one call or meeting per agent). */
+  get agents() { return [this.agent]; }
   get busy() { return !!this.running; }
   get waiting() { return this.inbox.length; }
   get speaking() { return this.speakingSince > 0 && Date.now() - this.speakingSince < TALK_MS; }
@@ -69,6 +94,9 @@ export class VoiceCall {
     for (const p of splitMessage(m, `${this.room}-${++this.partSeq}`)) void Promise.resolve(this.deps.send(this.room, "voice-ui", p)).catch(() => {});
   }
   private ctl(m: Record<string, unknown>) { void Promise.resolve(this.deps.send(this.room, "voice-ctl", m)).catch(() => {}); }
+  private log(e: { type: string; agent: string; [k: string]: unknown }) { try { this.deps.log?.(this.room, e); } catch { /* the History is best effort */ } }
+  /** A message to the page from elsewhere in the hub (the sensitive-data pad changed). */
+  tell(m: Record<string, unknown>) { this.ui(m); }
 
   // ---- from the worker
   /** The worker joined: what to listen for, and the mode the page chose. */
@@ -90,6 +118,8 @@ export class VoiceCall {
       if (!text) { if (slot) this.inbox.splice(this.inbox.indexOf(slot), 1); continue; }
       if (slot) { slot.text = text; slot.ready = true; } else this.inbox.push({ ticket: l.ticket, text, ready: true });
       this.ui({ t: "user", text, spoken: true });
+      this.lines.push({ speaker: "user", text, via: "spoken" });
+      this.log({ type: "user.spoken", agent: this.agent, text });
     }
     this.pump();
   }
@@ -112,8 +142,16 @@ export class VoiceCall {
     if (!t) return false;
     if (block !== undefined) this.block = block;
     this.inbox.push({ text: t, typed: true, ready: true });
+    this.lines.push({ speaker: "user", text: t, via: "typed" });
+    this.log({ type: "user.typed", agent: this.agent, text: t });
     this.pump();
     return true;
+  }
+  /** /invite in the call: the colleague comes in and the call becomes a meeting. The reason when it cannot. */
+  inviteNow(who: string): string | null {
+    if (this.ended) return "This call is over.";
+    if (this.running) return "Wait until the agent has answered, then invite.";
+    return this.deps.invite ? this.deps.invite(this, who, "user") : "Meetings are not available here.";
   }
   looking(block: string) { this.block = block; }
   setMode(mode: Mode) {
@@ -131,8 +169,17 @@ export class VoiceCall {
     this.ended = true;
     if (this.hushTimer) clearTimeout(this.hushTimer);
     this.running?.abort();
+    this.log({ type: "call.end", agent: this.agent, reason });
     this.ui({ t: "ended", reason });
     await Promise.resolve(this.deps.close(this.room)).catch(() => {});
+  }
+  /** The call became a meeting in the same room: this brain stops, the room stays; the lines still waiting go to the meeting. */
+  handOver(): { text: string; typed?: boolean }[] {
+    this.ended = true;
+    if (this.hushTimer) clearTimeout(this.hushTimer);
+    const left = this.inbox.filter((s) => s.ready && s.text).map((s) => ({ text: s.text!, ...(s.typed ? { typed: true } : {}) }));
+    this.inbox = [];
+    return left;
   }
 
   // ---- the agent's turns
@@ -150,7 +197,7 @@ export class VoiceCall {
   messageOf(lines: Slot[]): string {
     const spoken = lines.some((l) => !l.typed), typed = lines.some((l) => l.typed);
     const body = lines.map((l) => (spoken && typed && l.typed ? `(typed) ${l.text}` : l.text)).join("\n");
-    return withLookingAt([mediumLine(this.mode, spoken, typed), this.block].filter(Boolean).join("\n"), body);
+    return withLookingAt([mediumLine(this.mode, spoken, typed), this.deps.padNote?.() ?? "", this.block].filter(Boolean).join("\n"), body);
   }
 
   private async run(lines: Slot[]) {
@@ -158,38 +205,55 @@ export class VoiceCall {
     const ac = new AbortController();
     this.running = ac;
     this.ui({ t: "thinking", turn });
-    const form = new SpokenForm();
-    let delta = "", timer: ReturnType<typeof setTimeout> | null = null;
+    const form = new SpokenForm(), filter = new ProtocolFilter(), found: Protocol[] = [];
+    let reply = "", delta = "", timer: ReturnType<typeof setTimeout> | null = null;
     const flushText = () => { if (timer) { clearTimeout(timer); timer = null; } if (delta) { this.ui({ t: "reply", turn, delta }); delta = ""; } };
     const say = (items: { text: string }[]) => {
       if (this.mode !== "voice" || turn <= this.mutedUpTo || this.ended) return;
       for (const s of items) { const id = ++this.speakSeq; this.spoken.set(id, turn); this.ctl({ t: "speak", id, turn, text: s.text, voiceId: this.voiceId, lang: "en" }); }
     };
+    const take = (r: { text: string; found: Protocol[] }) => {
+      found.push(...r.found);
+      if (!r.text) return;
+      reply += r.text; delta += r.text;
+      if (!timer) timer = setTimeout(flushText, REPLY_EVERY_MS);
+      say(form.push(r.text));
+    };
+    const message = this.messageOf(lines);
     let result: TurnResult;
     try {
-      result = await this.deps.turn(this.agent, this.messageOf(lines), ac.signal, (t) => {
-        delta += t;
-        if (!timer) timer = setTimeout(flushText, REPLY_EVERY_MS);
-        say(form.push(t));
-      });
+      result = await this.deps.turn(this.agent, message, ac.signal, (t) => take(filter.push(t)), "voice");
     } catch (e) {
       result = { text: "", failed: (e as Error)?.message || String(e) };
     }
+    take(filter.flush());
     flushText();
     say(form.flush());
-    this.ui({ t: "reply-end", turn, ...(result.failed ? { failed: result.failed } : {}) });
+    for (const p of found) this.protocol(p);
+    if (reply.trim()) { this.lines.push({ speaker: this.agent, text: reply.trim() }); this.log({ type: "agent.reply", agent: this.agent, text: reply.trim() }); }
+    this.ui({ t: "reply-end", turn, ...(result.failed ? { failed: result.failed } : {}), ...(!reply.trim() && !result.failed ? { silent: true } : {}) });
     if (this.running === ac) this.running = null;
+    const invites = found.filter((p): p is Extract<Protocol, { kind: "invite" }> => p.kind === "invite");
+    if (invites.length && !this.ended) { this.invited(invites.map((p) => p.who), lines.map((l) => l.text ?? "").join("\n")); if (this.ended) return; }
     this.pump();
   }
-}
 
-// ---- the calls of this hub (one per agent: a new call with an agent ends its earlier one)
-const G = globalThis as unknown as { __aiHubVoiceCalls?: Map<string, VoiceCall> };
-const calls = () => (G.__aiHubVoiceCalls ??= new Map());
-export const callOf = (room: string) => calls().get(room);
-export const callWith = (agent: string) => Array.from(calls().values()).find((c) => c.agent === agent && !c.ended);
-export function addCall(c: VoiceCall) {
-  for (const old of Array.from(calls().values())) if (old.agent === c.agent && old.room !== c.room) { void old.end("another call with this agent started"); calls().delete(old.room); }
-  calls().set(c.room, c);
+  /** A protocol line of the agent's: the page shows it, the History keeps it. */
+  private protocol(p: Protocol) {
+    if (p.kind === "autocorrect") { this.ui({ t: "autocorrect", agent: this.agent, phrase: p.phrase }); this.log({ type: "agent.autocorrected", agent: this.agent, phrase: p.phrase }); }
+    else if (p.kind === "did-you-mean") { this.ui({ t: "did-you-mean", agent: this.agent, heard: p.heard, options: p.options }); this.log({ type: "agent.did-you-mean", agent: this.agent, heard: p.heard, options: p.options }); }
+  }
+
+  /** The agent's InviteToMeeting lines: the colleague comes in only when the user's own words named them; else the user is told how. */
+  private invited(who: string[], said: string) {
+    const all = this.deps.agents?.() ?? [];
+    const named = namedOutside(said, all.filter((a) => a.key !== this.agent));
+    for (const w of who) {
+      const a = named.find((x) => [x.displayName, x.key, ...(x.aliases ?? [])].some((n) => n.toLowerCase() === w.toLowerCase()));
+      if (!a) { this.ui({ t: "notice", text: `The agent wanted to bring ${w} in, but your words did not name them: type /invite ${w.toLowerCase()} to bring them in.` }); continue; }
+      const why = this.deps.invite ? this.deps.invite(this, a.key, this.agent) : "Meetings are not available here.";
+      if (why) this.ui({ t: "notice", text: why });
+      if (this.ended) return;
+    }
+  }
 }
-export function dropCall(room: string) { calls().delete(room); }

@@ -32,6 +32,24 @@ python3 <skill directory>/scripts/db_query.py <connection code> "SELECT ..." --f
   refused before it is sent (exit code 2). Changing data is not this skill's job.
 - `CHAT2DB_URL` overrides the engine's address (default `http://flowkraft-ai-hub-chat2db:8888`).
 
+## Private rows: `--private` (only when a call or meeting says the pad is on)
+
+When the message of a call or meeting says "The sensitive-data pad is on", the user can see rows I never see:
+
+```bash
+python3 <skill directory>/scripts/db_query.py <connection code> "SELECT ..." --private "<a short title>"
+python3 <skill directory>/scripts/db_query.py <connection code> "SELECT CustomerID, CompanyName, City FROM Customers WHERE City = 'London'" \
+  --private "London customers" --keep CUSTOMER=CustomerID
+python3 <skill directory>/scripts/db_query.py <connection code> 'SELECT * FROM Orders WHERE CustomerID = $CUSTOMER' --private "Their orders"
+```
+
+- The rows go to the sensitive-data pad on the user's screen; I get back only how many rows there are and the column names.
+- `--keep NAME=column` makes the answer a choice: the user picks a row on the pad, and `$NAME` in my next private queries of
+  the same call or meeting stands for that row's value (filled in as quoted text, which I never see). A query with `$NAME`
+  goes in single quotes, so the shell leaves it alone.
+- Refused when the pad is off, or when I am in no call or meeting. A failed query's error goes to the pad too.
+- I never ask the user to read the pad's values to me, and I never repeat a private query without `--private` to see them.
+
 ## How I use it
 
 1. The user asks a data question: I find the database (`--list`, or the connection the user names), read its schema

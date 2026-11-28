@@ -20,7 +20,7 @@ export type GlanceRow = {
   compactions: number; lastCompaction: number | null; toolCalls: number; failed: number; lastToolCall: number | null;
 };
 type Step = { tool: string; what: string; status: string; at: number };
-export type Live = { key: string; state: "idle" | "working" | "waiting" | "stuck" | "unknown"; doing: string | null; loop: string | null; since: number | null; now: Step | null; last: Step | null; queued: number; why: string | null };
+export type Live = { key: string; state: "idle" | "working" | "waiting" | "stuck" | "unknown"; doing: string | null; loop: string | null; since: number | null; now: Step | null; last: Step | null; queued: number; why: string | null; room?: { kind: "call" | "meeting"; title: string; room: string } | null };
 
 export const CHIP: Record<Live["state"], { cls: string; text: string; edge: string }> = {
   working: { cls: "badge-warning", text: "Working", edge: "border-l-warning" }, waiting: { cls: "badge-info", text: "Waiting for you", edge: "border-l-info" },
@@ -56,9 +56,20 @@ function StatusBadge({ r, l }: { r: GlanceRow; l: Live | undefined }) {
   );
 }
 
-/** Under the name: what it does now, why it is stuck, or its last action. */
+/** The call or meeting the agent is in now: a meeting's name links to it on the Meetings tab. */
+const InRoom = ({ r }: { r: NonNullable<Live["room"]> }) => (
+  <div className="text-xs mt-1 truncate max-w-56" data-testid="glance-room" data-kind={r.kind}>
+    {r.kind === "meeting" ? <>👥 in a meeting: <a className="link" href={`/agents?meeting=${encodeURIComponent(r.room)}`}>{r.title}</a></> : <>📞 in a call</>}
+  </div>
+);
+
+/** Under the name: what it does now, why it is stuck, or its last action; the call or meeting it is in. */
 export function StatusDetail({ l, now }: { l: Live | undefined; now: number }) {
   if (!l) return null;
+  return <>{l.room && <InRoom r={l.room} />}<Detail l={l} now={now} /></>;
+}
+
+function Detail({ l, now }: { l: Live; now: number }) {
   if (l.state === "stuck" || l.state === "unknown") return <div className="text-xs text-error mt-1" data-testid="glance-doing">{l.why}</div>;
   const doing = l.now ? `${l.now.tool}: ${l.now.what}` : l.loop && l.state !== "idle" ? l.loop : null;
   if (l.state !== "idle") return (

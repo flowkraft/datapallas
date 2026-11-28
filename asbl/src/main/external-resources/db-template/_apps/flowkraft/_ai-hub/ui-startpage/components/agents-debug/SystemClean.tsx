@@ -6,8 +6,9 @@ import SkillsMap from "./SkillsMap";
 
 /*
  * The "Manage Skills & Clean The System (Across All Agents)" menu. It has no Agent2Agent item (the hub's agents do not
- * message each other). Delete All Meetings and Calls joins it with the meetings. Every action first asks the server what it
- * would do (nothing is changed), says it plainly, and only Yes does it, one agent after the other (all six, Pythia too).
+ * message each other). Every action first asks the server what it would do (nothing is changed), says it plainly, and only Yes
+ * does it, one agent after the other (all six, Pythia too). Delete All Meetings and Calls empties the History of calls and
+ * meetings (their transcripts, minutes and pads) in one go, never while one is on.
  */
 export type Action = "history" | "memory" | "helpers";
 export const MENU = "Manage Skills & Clean The System (Across All Agents)";
@@ -17,7 +18,8 @@ export const TITLE: Record<Action, string> = {
   helpers: "Delete The Helper Agents",
 };
 const ALL_NAME = "Clean The System (Across all Agents)";
-export const MENU_ITEMS = ["Manage Skills", TITLE.history, TITLE.memory, TITLE.helpers, ALL_NAME];
+const MEETINGS_NAME = "Delete All Meetings and Calls";
+export const MENU_ITEMS = ["Manage Skills", TITLE.history, TITLE.memory, TITLE.helpers, ALL_NAME, MEETINGS_NAME];
 
 type Row = { key: string; error?: string; total?: number; summaries?: number; conversations?: number; removed?: number; toolOutputs?: number; rewrite?: number; remove?: number; same?: number; wiped?: boolean; helpers?: number; working?: number; deleted?: number };
 const sum = (rows: Row[], f: (r: Row) => number | undefined) => rows.reduce((n, r) => n + (f(r) ?? 0), 0);
@@ -161,10 +163,40 @@ function CleanAll({ keys, onClose }: { keys: string[]; onClose: () => void }) {
   );
 }
 
-/** The large orange dropdown: Manage Skills, the cleaning actions, and all of them in one go. */
+/** Delete All Meetings and Calls: how many there are first, then Yes deletes them all (refused while one is on). */
+function DeleteMeetings({ onClose }: { onClose: () => void }) {
+  const [info, setInfo] = useState<{ rooms: number; live: unknown[] } | null>(null);
+  const [done, setDone] = useState<number | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { fetch("/api/agents-debug/meetings-clean", { cache: "no-store" }).then((r) => r.json()).then(setInfo, () => setErr("Could not reach the AI Hub.")); }, []);
+  const go = async () => {
+    setBusy(true); setErr("");
+    try { const j = await postJson<{ deleted: number }>("/api/agents-debug/meetings-clean", {}); setDone(j.deleted); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
+  const live = info?.live.length ?? 0;
+  return (
+    <Modal testId="meetings-clean-modal" title={MEETINGS_NAME} busy={busy} onClose={onClose}
+      footer={done !== null ? <button type="button" className="btn btn-sm btn-ghost" data-testid="meetings-clean-close" onClick={onClose}>Close</button> : <YesNoFooter testId="meetings-clean" busy={busy} yesDisabled={!info || !info.rooms || live > 0} onYes={go} onNo={onClose} />}>
+      {done !== null ? <div data-testid="meetings-clean-done">Done: {done} call(s) and meeting(s) deleted.</div> : (
+        <>
+          <div>Are you sure? This <b>permanently deletes the History of every call and meeting</b>: their transcripts, Minutes of Meeting, names and sensitive-data pads. The agents&apos; own conversations keep what they heard and said.</div>
+          <div className="text-xs mt-3 border-t border-base-300 pt-2" data-testid="meetings-clean-info">
+            {!info ? "Counting…" : live ? <b className="text-error">{live} call(s) or meeting(s) are on now: end them first.</b> : info.rooms ? <>{info.rooms} call(s) and meeting(s) in the History.</> : <b>Nothing to do.</b>}
+          </div>
+        </>
+      )}
+      {err && <div className="text-error text-xs mt-2" data-testid="meetings-clean-error">{err}</div>}
+    </Modal>
+  );
+}
+
+/** The large orange dropdown: Manage Skills, the cleaning actions, all of them in one go, and Delete All Meetings and Calls. */
 export default function SystemClean({ agents }: { agents: string[] }) {
   const [menu, setMenu] = useState(false);
-  const [action, setAction] = useState<Action | "all" | "skills" | null>(null);
+  const [action, setAction] = useState<Action | "all" | "skills" | "meetings" | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu) return;
@@ -172,7 +204,7 @@ export default function SystemClean({ agents }: { agents: string[] }) {
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
   }, [menu]);
-  const pick = (a: Action | "all" | "skills") => { setMenu(false); setAction(a); };
+  const pick = (a: Action | "all" | "skills" | "meetings") => { setMenu(false); setAction(a); };
   return (
     <div className="relative my-6" ref={ref} data-testid="system-clean">
       <button type="button" className="btn btn-lg w-full bg-[#f08a24] border-[#f08a24] hover:bg-[#d97a1e] text-white" aria-expanded={menu} data-testid="system-clean-button" onClick={() => setMenu(!menu)}>{MENU} ▾</button>
@@ -183,11 +215,14 @@ export default function SystemClean({ agents }: { agents: string[] }) {
           {(["history", "memory", "helpers"] as Action[]).map((a) => <li key={a}><button type="button" data-testid={`system-clean-${a}`} onClick={() => pick(a)}>{TITLE[a]}</button></li>)}
           <li className="menu-title" />
           <li><button type="button" className="font-semibold" data-testid="system-clean-all" onClick={() => pick("all")}>{ALL_NAME}</button></li>
+          <li className="menu-title" />
+          <li><button type="button" data-testid="system-clean-meetings" onClick={() => pick("meetings")}>{MEETINGS_NAME}</button></li>
         </ul>
       )}
       {action === "skills" && <SkillsMap onClose={() => setAction(null)} />}
       {action === "all" && <CleanAll keys={agents} onClose={() => setAction(null)} />}
-      {action && action !== "all" && action !== "skills" && <Confirm action={action} keys={agents} onClose={() => setAction(null)} />}
+      {action === "meetings" && <DeleteMeetings onClose={() => setAction(null)} />}
+      {action && action !== "all" && action !== "skills" && action !== "meetings" && <Confirm action={action} keys={agents} onClose={() => setAction(null)} />}
     </div>
   );
 }

@@ -21,6 +21,7 @@
 //   GET /_usage?after=<seq>  the usage log since <seq>, GET /_debug/requests the shapes of the last calls: for the container
 //                            callers config.json names in usage.callers (the hub) only
 //   PUT|GET /_route          where the agents' own GPU is, and what the llm service did with it (the same callers only; below)
+//   POST /_private-query     an agent's read-only query whose rows go to the user's sensitive-data pad, not to the agent (below)
 //
 // The hub writes both files (AI Providers); the proxy reads them again when either changes (and on SIGHUP). Missing files mean
 // nothing is set up yet: every service answers 503 until they come. A bad file is logged and the files read before are kept.
@@ -105,7 +106,16 @@ function load(configPath, keysPath) {
     }
     services.set(name, { name, url: u, base: u.pathname.replace(/\/$/, ''), auth, callers: new Set(callers), key });
   }
-  return { hosts, port, services, tokens, usageCallers: new Set(usageCallers) };
+  // the private query (the sensitive-data pad): where to ask the hub and Chat2DB, and the tools key; absent while the pad is off
+  let privateQuery = null;
+  if (config.privateQuery !== undefined || keys.privateQuery !== undefined) {
+    const pq = config.privateQuery, pk = keys.privateQuery;
+    if (!obj(pq) || !obj(pk)) fail('config: privateQuery { hub, chat2db } and keys: privateQuery { key } come together');
+    const url = (v, what) => { let u; try { u = new URL(v); } catch { fail(`config: privateQuery.${what} is not a URL`); } if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) fail(`config: privateQuery.${what} is an http(s) address`); return u; };
+    if (typeof pk.key !== 'string' || pk.key.length < 32) fail('keys: privateQuery.key is a string of at least 32 characters');
+    privateQuery = { hub: url(pq.hub, 'hub'), chat2db: url(pq.chat2db, 'chat2db'), key: pk.key };
+  }
+  return { hosts, port, services, tokens, usageCallers: new Set(usageCallers), privateQuery };
 }
 
 // ---------------------------------------------------------------- who is on the other end: the uid of its socket
@@ -422,6 +432,134 @@ function dropStaleThinking(headers, j) {
   return true;
 }
 
+// ---------------------------------------------------------------- the private query (the sensitive-data pad)
+//
+// POST /_private-query { title, connection_code, query, keep? } -> { ok, rows, columns }: the db-query skill's --private. An agent's query
+// whose rows the user sees and the agent (and so the AI vendor behind it) does not: the rows go to the sensitive-data pad of the call or
+// meeting the agent is in (the hub's /api/sensitive/tools, ui-startpage/src/services/sensitive/pad.ts); the agent gets back how many rows
+// there are and their columns. Only an agent's own Linux user may ask (the kernel names the uid of the connection; agent-users.conf says
+// whose it is, never what the agent says); Letta Code itself, agent-none and the containers outside are refused. Refused too: a query
+// that is not read-only (the db-query skill's own check), the pad switched off (AGENTS_SENSITIVE_PAD: no privateQuery in the files, or the
+// hub answers 404), the agent in no call or meeting (409 "no call"). The tools key goes to the hub only; the query's error (it may quote
+// data) goes to the pad too, the agent is told only that it failed.
+// Private values: "$NAME" in the query (upper case, digits, _) is filled here with the value the user picked earlier in the same call or
+// meeting, as a quoted SQL text ('...'); the agent never sees it. keep { NAME: "column" } makes the answer a choice: the user picks a row
+// on the pad and its columns become those values for the queries after.
+const PQ_BODY_MAX = 1024 * 1024;
+const PQ_TIMEOUT_MS = 120000;
+const READ_ONLY = ['DELETE', 'DROP', 'TRUNCATE', 'UPDATE', 'ALTER', 'INSERT', 'CREATE', 'GRANT', 'REVOKE', 'EXEC', 'EXECUTE'];
+const notReadOnly = (sql) => READ_ONLY.find((w) => new RegExp(`\\b${w}\\b`, 'i').test(sql));
+const VALUE_REF = /\$([A-Z][A-Z0-9_]{0,39})\b/g;
+const valuesIn = (sql) => [...new Set([...sql.matchAll(VALUE_REF)].map((m) => m[1]))];
+const fillValues = (sql, values) => sql.replace(VALUE_REF, (_, n) => `'${String(values[n]).replace(/'/g, "''")}'`);
+
+// agent-users.conf (<user> <uid> per line, # comments): uid -> the agent's key; read again when it changes
+function agentUsers(file) {
+  let seen = null, map = new Map();
+  return (uid) => {
+    let st;
+    try { st = fs.statSync(file); } catch { return undefined; }
+    const stamp = `${st.mtimeMs}:${st.size}`;
+    if (stamp !== seen) {
+      seen = stamp; map = new Map();
+      try {
+        for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+          const m = /^\s*([a-z][a-z0-9-]{0,40})\s+(\d{1,6})\s*(?:#.*)?$/.exec(line);
+          if (m) map.set(Number(m[2]), m[1]);
+        }
+      } catch { /* unreadable: nobody */ }
+    }
+    return map.get(uid);
+  };
+}
+
+// a JSON POST (http or https), its status and answer; never throws
+function postJson(url, body, headers = {}) {
+  return new Promise((resolve) => {
+    const data = Buffer.from(JSON.stringify(body));
+    const mod = url.protocol === 'https:' ? https : http;
+    const req = mod.request(url, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': data.length, ...headers }, timeout: PQ_TIMEOUT_MS }, (res) => {
+      const parts = [];
+      res.on('data', (d) => parts.push(d));
+      res.on('end', () => { let j = null; try { j = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { /* not JSON */ } resolve({ status: res.statusCode, json: j }); });
+      res.on('error', () => resolve({ status: 0, json: null }));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', () => resolve({ status: 0, json: null }));
+    req.end(data);
+  });
+}
+
+function privateQuery(state, req, res, info, done) {
+  const answer = (status, v) => { const body = JSON.stringify(v); res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'cache-control': 'no-store' }); res.end(body); };
+  const uid = info.uidOf(req.socket);
+  const agent = uid !== undefined && uid >= AGENT_UIDS[0] && uid <= AGENT_UIDS[1] ? info.agentOf(uid) : undefined;
+  if (!agent || agent === 'agent-none') { req.resume(); refuse(res, 403, 'only an agent may run a private query'); return done(403, { refused: uid === undefined ? 'a container' : `uid ${uid}` }); }
+  if (req.method !== 'POST') { req.resume(); refuse(res, 405, 'POST'); return done(405, { agent }); }
+  const pq = state.privateQuery;
+  if (!pq) { req.resume(); refuse(res, 404, 'the sensitive-data pad is off in this installation (AGENTS_SENSITIVE_PAD)'); return done(404, { agent }); }
+  const parts = [];
+  let size = 0;
+  req.on('data', (d) => { size += d.length; if (size <= PQ_BODY_MAX) parts.push(d); });
+  req.on('end', async () => {
+    let x;
+    try { x = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { refuse(res, 400, 'not JSON'); return done(400, { agent }); }
+    const title = typeof x?.title === 'string' ? x.title.trim() : '';
+    if (size > PQ_BODY_MAX || !title || title.length > 200 || typeof x.query !== 'string' || !x.query.trim() || typeof x.connection_code !== 'string') {
+      refuse(res, 400, 'a private query is { title (1 to 200 characters), connection_code, query }'); return done(400, { agent });
+    }
+    const word = notReadOnly(x.query);
+    if (word) { refuse(res, 400, `BLOCKED: destructive SQL detected (${word}); a private query is read-only`); return done(400, { agent, blocked: word }); }
+    const hub = (body) => postJson(pq.hub, { agent, ...body }, { 'x-sensitive-key': pq.key });
+    const room = await hub({ op: 'room' });
+    if (room.status === 404) { refuse(res, 404, 'the sensitive-data pad is off in this installation (AGENTS_SENSITIVE_PAD)'); return done(404, { agent }); }
+    if (room.status === 409) { refuse(res, 409, 'no call: you are not in a call or meeting with the user now, and private rows go only to its pad; nothing was run'); return done(409, { agent }); }
+    if (room.status !== 200) { refuse(res, 502, 'the AI Hub did not take the private query'); return done(502, { agent, hub: room.status }); }
+    const keepAsked = x.keep !== undefined && x.keep !== null;
+    if (keepAsked && (typeof x.keep !== 'object' || Array.isArray(x.keep) || !Object.entries(x.keep).every(([n, c]) => /^[A-Z][A-Z0-9_]{0,39}$/.test(n) && typeof c === 'string'))) {
+      refuse(res, 400, 'keep is { NAME: "column" }: names of upper case letters, digits and _'); return done(400, { agent });
+    }
+    let sql = x.query;
+    const names = valuesIn(sql);
+    if (names.length) {
+      const v = await hub({ op: 'values', get: names });
+      const have = v.json && v.json.values && typeof v.json.values === 'object' ? v.json.values : {};
+      const missing = names.filter((n) => typeof have[n] !== 'string');
+      if (v.status !== 200 || missing.length) {
+        const known = v.json && Array.isArray(v.json.names) ? v.json.names.join(', ') : '';
+        refuse(res, 400, `no private value ${missing.map((n) => `$${n}`).join(', ')} in this call or meeting (${known ? `there are: ${known}` : 'there are none yet'}); nothing was run`);
+        return done(400, { agent });
+      }
+      sql = fillValues(sql, have);
+    }
+    const out = await postJson(new URL('/api/sql', pq.chat2db), { query: sql, connection_code: x.connection_code });
+    const pad = { title, source: 'db-query', sql };
+    if (out.status !== 200 || !out.json) {
+      const detail = out.json && (out.json.detail || out.json.error) ? String(out.json.detail || out.json.error) : `Chat2DB answered ${out.status || 'nothing'}`;
+      await hub({ op: 'write', pad: { ...pad, title: `${title} (failed)`, kind: 'text', text: detail.slice(0, 100000) } });
+      refuse(res, 502, 'the query failed: its error is on the user\'s pad (it may quote data), ask the user what it says if you need to');
+      return done(502, { agent, chat2db: out.status });
+    }
+    const data = Array.isArray(out.json.data) ? out.json.data : [];
+    const columns = data.length && data[0] && typeof data[0] === 'object' ? Object.keys(data[0]) : [];
+    const rows = data.map((r) => columns.map((c) => (r == null || r[c] === null || r[c] === undefined ? null : typeof r[c] === 'object' ? JSON.stringify(r[c]) : String(r[c]))));
+    let keep;
+    if (keepAsked) {
+      keep = {};
+      for (const [n, c] of Object.entries(x.keep)) {
+        const at = columns.indexOf(c);
+        if (at < 0) { refuse(res, 400, `keep: no column "${String(c).slice(0, 80)}" in the answer (its columns: ${columns.join(', ')}); nothing is kept`); return done(400, { agent }); }
+        keep[n] = at;
+      }
+    }
+    const wrote = await hub({ op: 'write', pad: { ...pad, kind: 'table', columns, rows, ...(keep ? { keep } : {}) } });
+    if (wrote.status === 409) { refuse(res, 409, 'no call: the call or meeting ended before the rows came; nothing is kept'); return done(409, { agent }); }
+    if (wrote.status !== 200) { refuse(res, 502, `the AI Hub did not keep the rows${wrote.json && wrote.json.error ? `: ${String(wrote.json.error).slice(0, 200)}` : ''}`); return done(502, { agent, hub: wrote.status }); }
+    answer(200, { ok: true, rows: typeof out.json.row_count === 'number' ? out.json.row_count : rows.length, columns, pad: 'written: the user sees the rows on the sensitive-data pad; you do not' });
+    done(200, { agent, rows: rows.length });
+  });
+}
+
 // ---------------------------------------------------------------- HTTP: /<service>/<path of the service's API>
 
 function refuse(res, status, message) {
@@ -463,6 +601,7 @@ function handleHttp(getState, req, res, info) {
     return usageAnswer(state, req, res, info, done);
   }
   if (bare === '/_route') { entry.service = '-'; entry.path = bare; return routeAnswer(state, req, res, info, done); }
+  if (bare === '/_private-query') { entry.service = '-'; entry.path = bare; return privateQuery(state, req, res, info, done); }
   if (req.url === '/-/health') {
     const body = JSON.stringify({ ok: true, services: state.services.size });
     res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
@@ -637,11 +776,12 @@ function closed(ctx, info) {
 // ---------------------------------------------------------------- start, reload, the two commands
 
 // uidOf (socket -> uid) and port are for the tests; the server always asks the kernel (peerUid) and listens where config.json says.
+// paths.agents: agent-users.conf, whose uid is which agent (the private query).
 function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   let state;
   try { state = load(paths.config, paths.keys); } catch (e) {
     log({ start: 'bad files', error: e.message, kept: 'nothing set up' });
-    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map(), usageCallers: new Set() };
+    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map(), usageCallers: new Set(), privateQuery: null };
   }
   const stamp = () => [paths.config, paths.keys].map((p) => { try { const st = fs.statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; } }).join('|');
   let seen = stamp();
@@ -652,7 +792,7 @@ function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   };
   // the hub rewrites the files: read them again when either changed, before the request that follows
   const getState = () => { if (stamp() !== seen) reload('changed'); return state; };
-  const info = { uidOf, meter: createMeter(), router: createRouter() };
+  const info = { uidOf, meter: createMeter(), router: createRouter(), agentOf: agentUsers(paths.agents || '/etc/agent-users.conf') };
   const servers = state.hosts.map((host) => {
     const h = http.createServer((req, res) => handleHttp(getState, req, res, info));
     h.on('clientError', (e, socket) => socket.destroy());
@@ -669,6 +809,7 @@ function main(argv) {
   const paths = {
     config: process.env.KEY_PROXY_CONFIG || '/etc/key-proxy/config.json',
     keys: process.env.KEY_PROXY_KEYS || '/etc/key-proxy/keys.json',
+    agents: process.env.KEY_PROXY_AGENT_USERS || '/etc/agent-users.conf',
   };
   const [cmd] = argv;
   if (cmd === 'check') {
@@ -680,6 +821,7 @@ function main(argv) {
     if (!state.services.size) console.log('no services yet');
     console.log(`container callers with a token: ${[...state.tokens.keys()].join(', ') || 'none'}`);
     console.log(`usage log open to: ${[...state.usageCallers].join(', ') || 'nobody'}`);
+    console.log(`private query (the sensitive-data pad): ${state.privateQuery ? `on, through ${state.privateQuery.hub.origin}` : 'off'}`);
     return;
   }
   if (cmd) { console.error('usage: node server.js [check]'); process.exit(2); }
@@ -689,5 +831,5 @@ function main(argv) {
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { srv.close(); setTimeout(() => process.exit(0), 2000).unref(); });
 }
 
-module.exports = { load, start, peerUid, callerOf, shapeOf, usageScanner, createRouter, dropStaleThinking };
+module.exports = { load, start, peerUid, callerOf, shapeOf, usageScanner, createRouter, dropStaleThinking, notReadOnly };
 if (require.main === module) main(process.argv.slice(2));

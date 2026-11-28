@@ -123,6 +123,8 @@ export function addCallLine(agent: string, l: Omit<WindowLine, "id">): string {
   return id;
 }
 export const patchCallLine = (agent: string, id: string, p: Partial<WindowLine>) => patchLine(agent, id, p);
+/** A call's answer that said nothing (NoReply): its line goes. */
+export function dropCallLine(agent: string, id: string) { const s = sessionOf(agent); s.lines = s.lines.filter((l) => l.id !== id); changed(); }
 /** Stops the turn on its way (the lines waiting still go). */
 export const stopTurn = (agent: string) => sessions.get(agent)?.abort?.abort();
 /** For the tests. */

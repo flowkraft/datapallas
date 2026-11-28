@@ -9,7 +9,7 @@ export const hermes: AgentDef = {
   tags: ["web-apps", "admin-panels", "self-service-document-portals", "analytics-dashboards", "stack:grails"],
   workdir: "/agents-hq/office-hermes",
   permissionMode: "unrestricted",
-  sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md"],
+  sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md", "meetings.md", "spelling.md"],
   memoryDir: "memory",
   skills: [...COMMON_SKILLS, "frontend-design", "building-custom-apps", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
   voice: { vocabulary: ["Hermes", "DataPallas", "Grails", "Groovy", "GSP", "GORM", "daisyUI", "Tailwind"] },

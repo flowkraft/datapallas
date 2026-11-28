@@ -1,33 +1,56 @@
 import { randomBytes } from 'node:crypto';
-import { getAgentDef } from '../../../../src/agents-lc/registry';
-import { addCall, VoiceCall, type Mode } from '../../../../src/services/voice/call';
-import { liveDeps } from '../../../../src/services/voice/callDeps';
+import type { Mode } from '../../../../src/services/voice/call';
+import { hubAgents, liveDeps } from '../../../../src/services/voice/callDeps';
 import { callToken, deviceOf, liveKitKeys, publicUrl } from '../../../../src/services/voice/livekit';
+import { continueRoom, startCall, startMeeting } from '../../../../src/services/voice/start';
+import { syncPadToProxy } from '../../../../src/services/sensitive/pad';
 
 /**
- * POST /api/voice/token { agent, block?, mode? } -> { url, token, room, agent }
- * A new call with an agent (the window's avatar, a Talk button): its room, the page's token for it (the room sends the voice worker in), and
- * the call's brain (src/services/voice/call.ts). `block` is what the user is looking at, in front of each of the call's messages; `mode`
- * "text" starts it with the microphone off. A call with the same agent that was still on ends.
+ * POST /api/voice/token -> { url, token, room, agent, kind, meeting? }
+ *   { agent, block?, mode? }                                            a call with one agent (the window's avatar, a Talk button)
+ *   { agents: [..], observers?, topic?, facilitator?, mode?, block? }   a meeting: two to four agents (not dormant Pythia), observers aside
+ *   { continue: room, block?, mode? }                                   Continue from the History: the same room again
+ * Its room, the page's token for it (the room sends the voice worker in), and the room's brain (src/services/voice/call.ts or
+ * meetingRoom.ts). `block` is what the user is looking at; `mode` "text" starts it with the microphone off. An agent's call that was still on
+ * ends; an agent in another meeting is refused.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 40)).slice(0, 10) : undefined);
+
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
-  const agent = String(body?.agent ?? '');
-  const def = getAgentDef(agent);
-  if (!def) return Response.json({ error: `There is no agent "${agent.slice(0, 40)}".` }, { status: 400 });
   const keys = liveKitKeys();
   if (!keys) return Response.json({ error: 'Calls are not ready: LiveKit has not started (or made its keys) yet.' }, { status: 503 });
-  const room = `voice-${Date.now()}-${randomBytes(4).toString('hex')}`;
+  void syncPadToProxy();
+  const all = hubAgents();
   const device = deviceOf(req);
-  const mode: Mode = body?.mode === 'text' ? 'text' : 'voice';
+  const where = { device, block: typeof body?.block === 'string' ? body.block.slice(0, 20000) : '' };
+  const mode: Mode | undefined = body?.mode === 'text' ? 'text' : body?.mode === 'voice' ? 'voice' : undefined;
+  let room: string;
+  let started;
+  if (typeof body?.continue === 'string') {
+    room = body.continue;
+    started = continueRoom(room, { ...where, ...(mode ? { mode } : {}) }, all, liveDeps);
+  } else {
+    room = `voice-${Date.now()}-${randomBytes(4).toString('hex')}`;
+    const agents = list(body?.agents);
+    if (agents) {
+      started = startMeeting(room, { agents, observers: list(body?.observers), topic: typeof body?.topic === 'string' ? body.topic : undefined, facilitator: typeof body?.facilitator === 'string' && body.facilitator ? body.facilitator : undefined, mode: mode ?? 'voice' }, where, all, liveDeps);
+    } else {
+      const agent = all.find((a) => a.key === String(body?.agent ?? ''));
+      if (!agent) return Response.json({ error: `There is no agent "${String(body?.agent ?? '').slice(0, 40)}".` }, { status: 400 });
+      started = startCall(room, agent, mode ?? 'voice', where, liveDeps);
+    }
+  }
+  if (!started.ok) return Response.json({ error: started.error }, { status: started.status });
+  const live = started.live;
   try {
-    const token = await callToken(keys, { room, identity: `user-${randomBytes(4).toString('hex')}`, agent, device });
-    addCall(new VoiceCall({ room, agent, voiceId: def.voice?.voiceId || agent, mode, device, block: typeof body?.block === 'string' ? body.block.slice(0, 20000) : '' }, liveDeps));
-    return Response.json({ url: publicUrl(req), token, room, agent }, { headers: { 'Cache-Control': 'no-store' } });
+    const token = await callToken(keys, { room, identity: `user-${randomBytes(4).toString('hex')}`, agent: live.agents[0], device });
+    return Response.json({ url: publicUrl(req), token, room, agent: live.agents[0], kind: live.kind, ...(live.kind === 'meeting' ? { meeting: live.state() } : {}) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
+    void live.end('the call could not start');
     return Response.json({ error: `The call could not start: ${(e as Error)?.message || e}` }, { status: 500 });
   }
 }
