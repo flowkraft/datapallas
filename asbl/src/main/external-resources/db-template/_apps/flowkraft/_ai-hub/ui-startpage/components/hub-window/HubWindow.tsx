@@ -140,13 +140,11 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
     <>
       <div hidden={w.min}>
         <div className="fixed inset-0 bg-black/40 z-[55]" /* a click here does nothing: only ✕ or Esc closes the window */ />
-        <div role="dialog" aria-modal={false} aria-labelledby="hub-window-title" data-testid="hub-window" data-tab={w.tab} data-max={w.max ? "true" : "false"}
+        <div role="dialog" aria-modal={false} aria-label="AI Hub" data-testid="hub-window" data-tab={w.tab} data-max={w.max ? "true" : "false"}
           className="bg-base-100 text-base-content shadow-2xl flex flex-col z-[60] fixed"
           style={w.max ? { inset: 0 } : { top: "50%", left: "50%", transform: `translate(calc(-50% + ${off.x}px), calc(-50% + ${off.y}px))`, width: "min(1140px, calc(100vw - 16px))", height: "min(90vh, 900px)", borderRadius: 8 }}>
           <div className="flex items-center gap-2 border-b border-base-300 px-3 py-2 select-none" style={{ cursor: w.max ? undefined : "move" }} onPointerDown={onHead} data-testid="hub-window-head">
-            <h2 id="hub-window-title" className="text-sm font-semibold flex-1 truncate">
-              AI Hub<span className="opacity-60 font-normal"> · {tab.title}{talk ? ` · ${nameOf(talk)}` : ""}{codeFront && project ? ` · Code Server · ${project}` : ""}</span>
-            </h2>
+            <div className="flex-1" />
             <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-refresh" aria-keyshortcuts="U" title={codeFront ? "Reload the Code Server (U)" : plans ? "Read the plans again now (U)" : "Read the board again now (U)"} onClick={refresh}>↻<Key k="U" /></button>
             <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-min" aria-keyshortcuts="Alt+1" title="Minimize (Alt+1, anywhere): a bar at the bottom left keeps the window as it is; a click on it or Alt+1 brings it back" onClick={() => setMinimized(true)}>▁<Key k="Alt+1" /></button>
             <button type="button" className="btn btn-outline btn-xs" data-testid="hub-window-max" aria-pressed={w.max} aria-keyshortcuts="M" title={w.max ? "Normal size (M)" : "Full screen (M)"} onClick={() => setFullScreen(!w.max)}>{w.max ? "❐" : "⛶"}<Key k="M" /></button>
