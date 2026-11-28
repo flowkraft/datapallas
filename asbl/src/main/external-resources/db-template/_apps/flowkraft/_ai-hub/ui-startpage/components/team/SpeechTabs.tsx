@@ -276,7 +276,7 @@ export function VoicesTab() {
       <div className="flex flex-wrap items-center gap-2 p-2 rounded-box border border-base-300" data-testid="voices-engine-switch">
         <span className="font-semibold text-sm">Speech engine</span>
         <div className="join" role="group" aria-label="Speech engine">
-          {["espeak", "piper", "cloud"].map((e) => <button key={e} type="button" disabled={doc === null} aria-pressed={engine === e} data-testid={`voices-engine-${e}`} className={`btn btn-sm join-item ${engine === e ? "btn-success" : "btn-outline"}`} onClick={() => { if (engine !== e) setEngine(e); }}>{engine === e ? "✓ " : ""}{ENGINE_LABEL[e]}</button>)}
+          {["piper", "espeak", "cloud"].map((e) => <button key={e} type="button" disabled={doc === null} aria-pressed={engine === e} data-testid={`voices-engine-${e}`} className={`btn btn-sm join-item ${engine === e ? "btn-success" : "btn-outline"}`} onClick={() => { if (engine !== e) setEngine(e); }}>{engine === e ? "✓ " : ""}{ENGINE_LABEL[e]}</button>)}
         </div>
         <span className="text-xs text-base-content/60">Switching changes only the engine; each agent keeps its voice. From the next call.</span>
       </div>
