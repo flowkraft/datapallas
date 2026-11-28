@@ -1,4 +1,5 @@
 import { SpokenForm } from "../../../lib/voice/spokenForm";
+import type { SpeakLang } from "../../../lib/voice/speakLang";
 import { splitMessage } from "../../../lib/voice/parts";
 import { TALK_MS, type CallDeps, type Mode, type VoiceCall } from "./call";
 import { droppedAt, editedText, type Row } from "./history";
@@ -42,6 +43,10 @@ export class MeetingRoom implements TodoHost {
   device: "phone" | "laptop";
   block = "";
   ended = false;
+  /** The language the user speaks ("I speak"): the speech to text is told it. */
+  lang: SpeakLang = "en";
+  /** Continued from the History: its earlier part is kept, so it cannot be cancelled (only ended). */
+  continued = false;
   private inbox: Slot[] = [];
   private speakingSince = 0;
   private hushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -80,6 +85,7 @@ export class MeetingRoom implements TodoHost {
       limits: LIMITS,
     }, { topic: o.topic, mode: o.mode, observers: o.observers ? [...o.observers] : [], facilitator: o.facilitator, ...(o.restore ? { restore: true, startedAt: o.restore.startedAt } : {}) });
     if (o.restore) {
+      this.continued = true;
       this.meeting.restore(o.restore.lines, o.restore.cursors);
       this.meeting.resume(o.restore.endedAt, o.restore.minutes, o.restore.left.map((k) => this.nameOf(k)));
     }
@@ -135,7 +141,7 @@ export class MeetingRoom implements TodoHost {
   // ---- from the worker
   hello(device?: "phone" | "laptop") {
     if (device) this.device = device;
-    this.ctl({ t: "listen", lang: "en" }); this.ctl({ t: "mode", mode: this.mode });
+    this.ctl({ t: "listen", lang: this.lang }); this.ctl({ t: "mode", mode: this.mode });
     this.ui({ t: "ready" }); this.ui({ t: "meeting", ...this.state() });
     this.todo.show();
   }
@@ -211,6 +217,21 @@ export class MeetingRoom implements TodoHost {
     const a = byName(this.meeting.members, who);
     if (!a) return { ok: false, reason: `${who.slice(0, 40)} is not in the meeting.` };
     return this.meeting.leave(a, "user");
+  }
+  /** "I speak": the speech to text is told this language from now on (and again when the worker joins anew). */
+  listen(lang: SpeakLang) { this.lang = lang; this.ctl({ t: "listen", lang }); }
+  /** Cancel meeting: over, and nothing of it is kept: no minutes, no closing catch-up (the caller deletes its History). */
+  async cancel() {
+    if (this.ended) return;
+    this.ended = true;
+    if (this.hushTimer) clearTimeout(this.hushTimer);
+    this.mutedUpTo = this.turnNo;
+    this.inbox = [];
+    this.releaseHolders();
+    this.releaseSpeech();
+    this.meeting.cancel();
+    this.todo.close();
+    await Promise.resolve(this.deps.close(this.room)).catch(() => {});
   }
   /** The meeting is over: nothing more is said, the room closes, the minutes are written and every member gets its closing catch-up. */
   async end(reason = "ended") {

@@ -1,4 +1,6 @@
 import { callWith, dropRoom, meetingWith, roomOf } from "./rooms";
+import { forgetRooms } from "./history";
+import { isSpeakLang } from "../../../lib/voice/speakLang";
 
 /** What the page asks of a live call or meeting (/api/voice/room), answered as { status, body }. */
 export async function roomAction(b: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -18,6 +20,13 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       live.setMode(b.mode); return ok;
     case "stop": live.stop(); return ok;
     case "end": await live.end(); dropRoom(live.room); return ok;
+    case "lang":
+      if (!isSpeakLang(b.lang)) return no('lang is "en", "fr" or "ro".');
+      live.listen(b.lang); return ok;
+    case "cancel":
+      if (live.kind !== "meeting") return no("Only a meeting is cancelled: a call is ended.");
+      if (live.continued) return no("A continued meeting is not cancelled (its earlier part is kept): end it.", 409);
+      await live.cancel(); dropRoom(live.room); forgetRooms([live.room]); return ok;
     case "invite": {
       const other = meetingWith(who);
       if (other && other.room !== live.room) return no("That agent is in another meeting now.", 409);
@@ -29,7 +38,7 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       return ok;
     }
   }
-  if (live.kind !== "meeting") return no("action is typed, looking, mode, stop, end or invite.");
+  if (live.kind !== "meeting") return no("action is typed, looking, mode, stop, end, lang or invite.");
   switch (b.action) {
     case "pick": return live.pick(who) ? ok : no("That agent is not in the meeting, or is already the one you speak with.", 409);
     case "skip": return (await live.skip(who)) ? ok : no("Nobody is answering now.", 409);
@@ -45,6 +54,6 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       return r.ok ? ok : no(r.reason, 409);
     }
     case "leave": { const r = live.leave(who); return r.ok ? ok : no(r.reason, 409); }
-    default: return no("action is typed, looking, mode, stop, end, invite, pick, skip, edit, drop or leave.");
+    default: return no("action is typed, looking, mode, stop, end, lang, cancel, invite, pick, skip, edit, drop or leave.");
   }
 }

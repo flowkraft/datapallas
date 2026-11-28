@@ -1,4 +1,5 @@
 import { SpokenForm } from "../../../lib/voice/spokenForm";
+import type { SpeakLang } from "../../../lib/voice/speakLang";
 import { splitMessage } from "../../../lib/voice/parts";
 import { withLookingAt } from "../../../lib/hub-window/lookingAt";
 import { namedOutside } from "./meeting/addressing";
@@ -67,6 +68,8 @@ export class VoiceCall implements TodoHost {
   block = "";
   turnNo = 0;
   ended = false;
+  /** The language the user speaks ("I speak"): the speech to text is told it. */
+  lang: SpeakLang = "en";
   readonly startedAt = Date.now();
   /** What was said in the call, in order (the user's lines and the agent's replies). */
   readonly lines: CallLine[] = [];
@@ -128,7 +131,9 @@ export class VoiceCall implements TodoHost {
 
   // ---- from the worker
   /** The worker joined: what to listen for, and the mode the page chose. */
-  hello(device?: "phone" | "laptop") { if (device) this.device = device; this.ctl({ t: "listen", lang: "en" }); this.ctl({ t: "mode", mode: this.mode }); this.ui({ t: "ready" }); this.todo.show(); }
+  hello(device?: "phone" | "laptop") { if (device) this.device = device; this.ctl({ t: "listen", lang: this.lang }); this.ctl({ t: "mode", mode: this.mode }); this.ui({ t: "ready" }); this.todo.show(); }
+  /** "I speak": the speech to text is told this language from now on (and again when the worker joins anew). */
+  listen(lang: SpeakLang) { this.lang = lang; this.ctl({ t: "listen", lang }); }
   /** The user's voice started or stopped: nothing goes to the agent meanwhile. */
   speakingNow(on: boolean) {
     this.speakingSince = on ? Date.now() : 0;

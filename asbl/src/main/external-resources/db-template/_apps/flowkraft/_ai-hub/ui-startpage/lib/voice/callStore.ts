@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { SpeakLang } from "./speakLang";
 import { addCallLine, dropCallLine, patchCallLine } from "../hub-window/chatSessions";
 import { guessMs, planWords, type TimedWord } from "./karaoke";
 import { partJoiner } from "./parts";
@@ -36,7 +37,9 @@ export type CallState = { agent: string; room: string; status: "connecting" | "o
   /** When the sensitive-data pad last changed (0: not yet): the page fetches it again. */
   padAt?: number;
   /** The todo list of the call or meeting (none until the user types /todolist); `todoOpen`: its window is shown (☑ d/t, Alt+3). */
-  todo?: TodoView; todoOpen?: boolean };
+  todo?: TodoView; todoOpen?: boolean;
+  /** The microphone off in voice mode (Mute); `lang`: the language the user speaks (I speak); `continued`: from the History (no Cancel). */
+  muted?: boolean; lang?: SpeakLang; continued?: boolean };
 
 type LkRoom = {
   connect: (url: string, token: string) => Promise<void>; disconnect: () => Promise<void>;
@@ -219,14 +222,14 @@ export const startMeeting = (o: { agents: string[]; observers?: string[]; topic?
 
 /** Continue from the History: the same call or meeting again (a meeting rebuilt from its log). */
 export const continueRoom = (room: string, kind: "call" | "meeting", agent: string, block: string, mode?: Mode) =>
-  connect({ continue: room, block, ...(mode ? { mode } : {}) }, agent, mode ?? "voice", kind);
+  connect({ continue: room, block, ...(mode ? { mode } : {}) }, agent, mode ?? "voice", kind, true);
 
 /** The agents' voices (key by voice id), for the read-along. */
 export const knowVoices = (map: Record<string, string>) => { voices = map; };
 
-async function connect(body: Record<string, unknown>, agent: string, mode: Mode, kind: "call" | "meeting"): Promise<boolean> {
+async function connect(body: Record<string, unknown>, agent: string, mode: Mode, kind: "call" | "meeting", continued = false): Promise<boolean> {
   if (state) await endCall();
-  state = { agent, room: "", status: "connecting", mode, pose: "connecting", note: "", kind }; set({});
+  state = { agent, room: "", status: "connecting", mode, pose: "connecting", note: "", kind, continued }; set({});
   agentSpeaking = false; thinking = 0; hearing = false; turnLine.clear(); toSay = [];
   try {
     const r = await fetch("/api/voice/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -293,7 +296,7 @@ export const lookingChanged = (block: string) => { if (state?.status === "on") v
 /** Voice (the microphone on, the answers said) or text (typed only, the answers shown). */
 export async function setCallMode(mode: Mode) {
   if (!state || state.status === "ended") return;
-  set({ mode });
+  set({ mode, muted: false });
   await room?.localParticipant.setMicrophoneEnabled(mode === "voice").catch(() => {});
   await post({ room: state.room, action: "mode", mode });
 }
@@ -304,10 +307,37 @@ export async function endCall(tell = true, reason = "") {
   const s = state, rm = room;
   room = null;
   if (s && tell && s.room) await post({ room: s.room, action: "end" });
+  await hangUp(rm);
+  if (s) set({ status: "ended", pose: "listening", note: reason || s.note, ...(s.meeting ? { meeting: { ...s.meeting, saying: null, queue: [], lanes: {} } } : {}) });
+}
+/** Leaves the room: its audio gone, nothing more heard. */
+async function hangUp(rm: LkRoom | null) {
   await rm?.disconnect().catch(() => {});
   for (const el of audios) el.remove();
   audios = []; agentSpeaking = false; thinking = 0; hearing = false; turnLine.clear(); toSay = [];
-  if (s) set({ status: "ended", pose: "listening", note: reason || s.note, ...(s.meeting ? { meeting: { ...s.meeting, saying: null, queue: [], lanes: {} } } : {}) });
+}
+/** Mute: the microphone off (voice mode) until unmuted; the agents hear nothing meanwhile. */
+export async function setMuted(muted: boolean) {
+  if (state?.status !== "on" || state.mode !== "voice") return;
+  set({ muted });
+  await room?.localParticipant.setMicrophoneEnabled(!muted).catch(() => {});
+}
+/** I speak: the speech to text is told this language. The error, or null. */
+export async function setSpeakLang(lang: SpeakLang): Promise<string | null> {
+  if (state?.status !== "on") return "The call is over.";
+  set({ lang });
+  return post({ room: state.room, action: "lang", lang });
+}
+/** Cancel meeting: it is over and nothing of it is kept (no minutes, no History row): back to New call. The error, or null. */
+export async function cancelMeeting(): Promise<string | null> {
+  const s = state, rm = room;
+  if (!s || s.status === "ended" || s.kind !== "meeting") return "The meeting is over.";
+  room = null; // the room closing is not an end (no History)
+  const e = await post({ room: s.room, action: "cancel" });
+  if (e) { room = rm; return e; }
+  await hangUp(rm);
+  set(null);
+  return null;
 }
 /** Forgets an ended call (the box back to typed chat). */
 export const clearCall = () => { if (state?.status === "ended") set(null); };
