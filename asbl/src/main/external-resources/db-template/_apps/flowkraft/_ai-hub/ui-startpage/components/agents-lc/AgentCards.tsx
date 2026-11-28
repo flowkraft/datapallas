@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
+import type { Boards } from "@/lib/agent-board/boardTypes";
+import { BoardBody, BoardUpdated } from "@/components/agent-board/BoardCard";
+import { NoBoard } from "@/components/agent-board/BoardsTab";
 
 export type CardView = {
   key: string;
@@ -38,8 +41,29 @@ export function TeamChips({ cards, selected, onChange }: { cards: CardView[]; se
   );
 }
 
-/** The Agents View: one card per selected agent, Chat on each (Mnemosyne's is her page, the others' open the AI Hub window). */
-export function AgentCards({ cards }: { cards: CardView[] }) {
+export type TeamView = "agents" | "kanban";
+
+/** The views of The Team: Agents View (the cards) and Kanban View (the selected agents' boards as one; only while the boards are on). */
+export function TeamViews({ view, onView, kanban }: { view: TeamView; onView: (v: TeamView) => void; kanban: boolean }) {
+  const views: [TeamView, string][] = kanban ? [["agents", "Agents View"], ["kanban", "Kanban View"]] : [["agents", "Agents View"]];
+  if (views.length < 2) return null;
+  return (
+    <div className="flex items-center gap-4" role="radiogroup" aria-label="View" id="team-views">
+      {views.map(([v, label]) => (
+        <label key={v} className="flex items-center gap-2 cursor-pointer text-sm">
+          <input type="radio" className="radio radio-sm radio-primary" name="team-view" checked={view === v} onChange={() => onView(v)} id={`team-view-${v}`} />
+          <span className={view === v ? "font-semibold" : ""}>{label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The Agents View: one card per selected agent, Chat on each (Mnemosyne's is her page, the others' open the AI Hub window). With `boards`
+ * (the Kanban boards are on): when the agent's board changed, and its board inside the card; Mnemosyne's card says she keeps none.
+ */
+export function AgentCards({ cards, boards, now = 0 }: { cards: CardView[]; boards?: Boards | null; now?: number }) {
   if (!cards.length) return <div className="text-sm text-base-content/60 py-8 text-center">No agent selected.</div>;
   return (
     <div id="agent-cards" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -61,7 +85,8 @@ export function AgentCards({ cards }: { cards: CardView[] }) {
             </div>
           </div>
           <p className="text-sm text-base-content/70 flex-1">{c.description}</p>
-          {!c.hasBoard && <p className="text-xs text-base-content/50">No Kanban board: she teaches, she does not build.</p>}
+          {boards && c.hasBoard && boards.boards[c.key] && <BoardUpdated b={boards.boards[c.key]} now={now} />}
+          {boards !== undefined && (c.hasBoard ? (boards && <div className="border-t border-base-300 pt-2"><BoardBody agent={c.key} b={boards.boards[c.key]} now={now} /></div>) : <NoBoard agent={c.key} compact />)}
           <div className="flex gap-2">
             <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-primary">Chat</Link>
           </div>

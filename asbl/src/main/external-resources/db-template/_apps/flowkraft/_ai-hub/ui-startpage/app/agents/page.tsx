@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AgentCards, TeamChips, type CardView } from '@/components/agents-lc/AgentCards';
+import { AgentCards, TeamChips, TeamViews, type CardView, type TeamView } from '@/components/agents-lc/AgentCards';
+import { useBoards } from '@/components/agent-board/BoardsTab';
+import { TeamKanban } from '@/components/agent-board/BoardCard';
 import { SyncStatus, type SyncStatusView } from '@/components/agents-lc/SyncStatus';
 import { AIProviders } from '@/components/agents-lc/AIProviders';
 
 /**
- * The Agents page on Letta Code: The Team (a chip per agent, the Agents View cards) and, above it, the state of the sync the hub
- * runs by itself whenever Letta Code starts. No Provision: the agents are created and refreshed without a button. Settings holds
+ * The Agents page on Letta Code: The Team (a chip per agent; Agents View, the cards with their Kanban boards; Kanban View, the selected
+ * agents' boards as one) and, above it, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
+ * switch AGENTS_KANBAN_BOARDS is on. No Provision: the agents are created and refreshed without a button. Settings holds
  * AI Providers (accounts and the agents' main model).
  */
 export default function AgentsLcPage() {
@@ -17,6 +20,9 @@ export default function AgentsLcPage() {
   const [reachable, setReachable] = useState(true);
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [kanban, setKanban] = useState(false);
+  const [view, setView] = useState<TeamView>('agents');
+  const boards = useBoards(kanban);
 
   const load = useCallback(async () => {
     try {
@@ -25,6 +31,7 @@ export default function AgentsLcPage() {
       setCards(j.cards ?? []);
       setSync(j.sync ?? null);
       setReachable(j.reachable !== false);
+      setKanban(j.kanbanBoards === true);
       setSelected((s) => s ?? new Set((j.cards ?? []).map((c: CardView) => c.key)));
     } catch { setReachable(false); }
   }, []);
@@ -57,8 +64,16 @@ export default function AgentsLcPage() {
           <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">Letta Code is not reachable yet.</div>
         )}
 
-        <TeamChips cards={cards} selected={selected ?? new Set()} onChange={setSelected} />
-        <AgentCards cards={shown} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <TeamChips cards={cards} selected={selected ?? new Set()} onChange={setSelected} />
+          <TeamViews view={kanban ? view : 'agents'} onView={setView} kanban={kanban} />
+        </div>
+        {kanban && boards.error && <div className="alert alert-error text-sm" role="alert">Could not load the Kanban boards: {boards.error}</div>}
+        {kanban && view === 'kanban' ? (
+          boards.data ? <TeamKanban boards={boards.data.boards} agents={shown.map((c) => c.key)} now={boards.at} /> : <div className="py-6 text-center"><span className="loading loading-spinner" /></div>
+        ) : (
+          <AgentCards cards={shown} boards={kanban ? boards.data : undefined} now={boards.at} />
+        )}
       </div>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>

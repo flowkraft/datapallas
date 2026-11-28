@@ -79,6 +79,7 @@ const AI_ROUTES = [
   '/api/chat2db',
   '/api/agents-lc',
   '/api/agents-debug',
+  '/api/agent-boards',
   '/api/openai',
   '/api/workspace',
   '/api/llm-lc',

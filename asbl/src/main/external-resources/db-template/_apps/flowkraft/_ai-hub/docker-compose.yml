@@ -49,6 +49,9 @@ services:
       - KEY_PROXY_URL=http://flowkraft-ai-hub-letta-code:8080
       # Letta Code's data (the volume below): the agents' conversation files, read and edited by Agents Events & Debug.
       - LETTA_DATA_DIR=/letta-data
+      # The agents' Kanban boards on the screens (the Agents cards, the Kanban View, each agent's Kanban board tab): on.
+      # AGENTS_KANBAN_BOARDS=off in this folder's .env hides them from the next start; the agents keep their boards anyway.
+      - AGENTS_KANBAN_BOARDS=${AGENTS_KANBAN_BOARDS:-on}
     ports:
       - "8440:3000"  # AI Hub Dashboard UI
     volumes:

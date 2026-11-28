@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
 import type { AgentDef } from "../../agents-lc/common";
 import { getAgentDef, listShownAgentDefs } from "../../agents-lc/registry";
+import { BOARD_AGENTS } from "../../../lib/agent-board/boardFormat";
+import { kanbanBoardsOn } from "../agent-board/boardReader";
 import { listAppServerAgents } from "./client";
 import { contextWindowOf } from "./context";
 import { listMemory, readMemoryFile } from "./memoryApi";
@@ -16,7 +18,7 @@ export type TeamCard = {
   description: string;
   /** Mnemosyne's Chat is her own page; the others' opens the AI Hub window on their tab. */
   chatHref: string;
-  /** Mnemosyne has no Kanban board. */
+  /** The agent keeps a Kanban board (Mnemosyne does not). */
   hasBoard: boolean;
   /** The agent's page. */
   pageHref: string;
@@ -29,7 +31,7 @@ export function teamCards(defs: AgentDef[] = listShownAgentDefs()): TeamCard[] {
     name: d.displayName,
     description: d.description,
     chatHref: d.key === "mnemosyne" ? "/chat2mnemo" : `/agents?chat=${d.key}`,
-    hasBoard: d.key !== "mnemosyne",
+    hasBoard: BOARD_AGENTS.includes(d.key),
     pageHref: `/agents/${d.key}`,
   }));
 }
@@ -42,6 +44,8 @@ export async function teamOverview() {
   try { agents = await listAppServerAgents(); } catch { reachable = false; }
   return {
     reachable,
+    /** The switch AGENTS_KANBAN_BOARDS: off, no screen shows a board. */
+    kanbanBoards: kanbanBoardsOn(),
     cards: cards.map((c) => {
       const a = agents.find((x) => x.name === c.key);
       return { ...c, created: !!a, agentId: a?.id ?? null, model: a?.model ?? null };
@@ -66,7 +70,7 @@ export async function agentDetail(key: string) {
   return {
     key: def.key, name: def.displayName, description: def.description, workdir: def.workdir, dormant: !!def.dormant,
     created: !!agent, agentId: agent?.id ?? null, model: agent?.model ?? null, contextWindow: contextWindowOf(agent),
-    files,
+    hasBoard: BOARD_AGENTS.includes(def.key), kanbanBoards: kanbanBoardsOn(), files,
   };
 }
 

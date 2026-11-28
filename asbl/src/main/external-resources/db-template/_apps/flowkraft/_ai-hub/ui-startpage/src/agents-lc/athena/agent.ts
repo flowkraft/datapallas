@@ -9,9 +9,9 @@ export const athena: AgentDef = {
   tags: ["DataPallas", "reporting", "sql", "data-modeling", "analytics", "data-warehousing", "olap", "business-analysis"],
   workdir: "/agents-hq/office-athena",
   permissionMode: "unrestricted",
-  sharedMemory: ["team.md", "office.md"],
+  sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md"],
   memoryDir: "memory",
-  skills: [...COMMON_SKILLS, "datapallas-quickstart-setup-installation", "datapallas-configuration", "datapallas-report-bursting", "datapallas-report-distribution", "datapallas-variables", "datapallas-quality-assurance", "datapallas-database-connections", "datapallas-semantic-layer-cubes", "datapallas-data-exploration", "datapallas-report-generation", "datapallas-dashboards", "datapallas-dashboard-patterns", "datapallas-scripting", "datapallas-self-service-document-web-portal", "datapallas-server", "troubleshooting-datapallas", "datapallas-ui-and-docs-navigation", "datapallas-cookbook", "data-modelling", "business-analysis", "sql-queries-plain-english-queries-expert", "chat2db-jupyter-interface", "olap-data-warehouse-analytics", "troubleshoot-cloudbeaver", "rendering-diagrams-charts-mockups-in-chat", "plan-writing"],
+  skills: [...COMMON_SKILLS, "datapallas-quickstart-setup-installation", "datapallas-configuration", "datapallas-report-bursting", "datapallas-report-distribution", "datapallas-variables", "datapallas-quality-assurance", "datapallas-database-connections", "datapallas-semantic-layer-cubes", "datapallas-data-exploration", "datapallas-report-generation", "datapallas-dashboards", "datapallas-dashboard-patterns", "datapallas-scripting", "datapallas-self-service-document-web-portal", "datapallas-server", "troubleshooting-datapallas", "datapallas-ui-and-docs-navigation", "datapallas-cookbook", "data-modelling", "business-analysis", "sql-queries-plain-english-queries-expert", "chat2db-jupyter-interface", "olap-data-warehouse-analytics", "troubleshoot-cloudbeaver", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board"],
   optionalSkills: ["db-query"],
   voice: { vocabulary: ["Athena", "DataPallas", "bursting", "Chat2DB", "CloudBeaver", "DuckDB", "ClickHouse", "OLAP", "Groovy", "Northwind"] },
 };
