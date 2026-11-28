@@ -7,7 +7,7 @@ import { AgentAvatar, AgentAvatarFull } from "@/components/chat/AgentAvatar";
  * Per-agent display config for the unified ChatAgentPage. This is the ONLY thing that
  * differs between the six chat pages — everything else (queue engine, streaming, renderer)
  * is shared. It is intentionally lightweight (no Letta system prompts / memory blocks): the
- * heavy agent definitions live in `src/agents/*` and must never enter the client bundle.
+ * heavy agent definitions live in `src/agents-lc/*` and must never enter the client bundle.
  *
  * `showDbConnection` is the one load-bearing flag: true ⇒ the page shows the DB connection
  * bar AND routes turns through the chat2db execution engine (Athena, the only agent that
@@ -34,8 +34,6 @@ export interface ChatAgentConfig {
   placeholderIdle: string;
   /** Athena only — placeholder once a database is connected. */
   placeholderConnected?: string;
-  /** Optional "Chat in Element (Matrix)" secondary surface shown in the header. */
-  elementRoomUrl?: string;
 }
 
 // Adapters so every agent exposes the identical {size}/{height} avatar call shape.
@@ -92,7 +90,6 @@ export const CHAT_AGENTS: Record<string, ChatAgentConfig> = {
     emptyDescription:
       "Learn data by doing it — not by watching. I'm your DataZeus tutor: ask me to walk you through a lesson, review a query you wrote, or explain a concept — then practice with the hands-on koans until it sticks. SQL first, data modeling next. I don't run your queries for you; you write them, and that's how it becomes yours.",
     placeholderIdle: "Ask Mnemosyne to explain a concept, review your SQL, or walk you through a koan…",
-    elementRoomUrl: "http://localhost:8441/#/room/%23mnemosyne:localhost",
   },
   hermes: CREW(
     "hermes",

@@ -17,8 +17,6 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { Browser, Page } from '@playwright/test';
-import * as path from 'path';
-import * as fs from 'fs';
 
 import { Constants } from '../utils/constants';
 import { FluentTester } from './fluent-tester';
@@ -49,148 +47,109 @@ export const dp = (base: string) => `${base}-dp.png`;
 /** What to wait for after a prompt: plain text, or a rendered PlantUML/chart/table. */
 export type Settle = 'text' | 'diagram' | 'chart' | 'table';
 
-// ── Provisioning helpers ────────────────────────────────────────────────────────
+// ── Setting up the agents ───────────────────────────────────────────────────────
+// The agents run on Letta Code: the AI Hub creates and refreshes them by itself each time Letta Code is ready (no
+// Provision button), and a provider key is saved in AI Providers (Settings on /agents), where the AI Hub's key-proxy
+// keeps it (no `.env`, never shown again).
 
-/**
- * Ensure the AI Hub starts like a FRESH install — remove any persisted `.env` — so
- * Letta boots WITHOUT a provider key and its model list is empty, forcing the
- * provisioning flow's restart-after-key path to actually run.
- * MUST be called before SelfServicePortalsTestHelper.startApp.
- */
-export function clearAiHubEnv(): void {
-  const envPath = path.resolve(
-    process.env.PORTABLE_EXECUTABLE_DIR || '.',
-    '_apps', 'flowkraft', '_ai-hub', '.env',
-  );
-  if (fs.existsSync(envPath)) {
-    fs.rmSync(envPath, { force: true });
-    console.log(`[clean] removed stale .env so Letta boots keyless @ ${envPath}`);
-  } else {
-    console.log('[clean] no stale .env — Letta will boot keyless (fresh-install state)');
-  }
-}
-
-/**
- * Open the Settings dialog (#dialog-update-confirm) and report whether it opened.
- * MUST be on /agents — agents/page.tsx listens for the `trigger-update-agents`
- * window event (dispatched directly here; clicking the gear dropdown is flaky).
- */
+/** Open Settings on /agents (AI Providers) and report whether it opened. MUST be on /agents. */
 export async function openSettingsDialog(page: Page): Promise<boolean> {
-  await page.evaluate(() => window.dispatchEvent(new Event('trigger-update-agents')));
+  await page.locator('#agents-settings-button').click({ timeout: 10_000 }).catch(() => {});
   return page
-    .locator('#dialog-update-confirm')
+    .locator('#ai-providers')
     .waitFor({ state: 'visible', timeout: 10_000 })
     .then(() => true)
     .catch(() => {
-      console.warn('[cfg] Settings dialog did not open (is the page on /agents?)');
+      console.warn('[cfg] Settings did not open (is the page on /agents?)');
       return false;
     });
 }
 
 /**
- * With the Settings dialog open: switch to the "API Provider" tab, select the z.ai
- * provider, paste ZAI_API_KEY, fetch + pick ZAI_MODEL, then Save. Throws on any step
- * that doesn't take when a real key is set. Leaves the dialog open.
+ * With Settings open: save ZAI_API_KEY on the Z.ai account, then make ZAI_MODEL the agents' main model. Throws on
+ * any step that doesn't take when a real key is set. Leaves the dialog open.
  */
 export async function configureZaiProvider(page: Page, model: string = ZAI_MODEL): Promise<void> {
   const strict = !!ZAI_API_KEY;
   const t0 = Date.now();
   const mark = (label: string) => console.log(`[cfg +${((Date.now() - t0) / 1000).toFixed(1)}s] ${label}`);
 
-  await page.locator('#tab-api-provider').click({ timeout: 8000 });
-  await page.locator('#llm-provider-select').waitFor({ state: 'visible', timeout: 8000 });
-  mark('API Provider tab active');
-
-  await page.locator('#llm-provider-select').selectOption(ZAI_PROVIDER_ID, { timeout: 6000 });
-  const got = await page.locator('#llm-provider-select').inputValue().catch(() => '');
-  if (got !== ZAI_PROVIDER_ID) {
-    const msg = `provider not selected — wanted "${ZAI_PROVIDER_ID}", select shows "${got}"`;
-    if (strict) throw new Error(`[cfg] ${msg}`);
-    console.warn(`[cfg] ${msg} (no key — continuing)`);
-  }
-  mark(`provider = ${got || ZAI_PROVIDER_ID}`);
+  const account = page.locator(`#ai-account-${ZAI_PROVIDER_ID}`);
+  await account.waitFor({ state: 'visible', timeout: 8000 });
+  await account.scrollIntoViewIfNeeded().catch(() => {});
+  mark(`account ${ZAI_PROVIDER_ID} shown`);
 
   if (!strict) {
-    console.warn('[cfg] ZAI_API_KEY empty — skipping key/model/save.');
+    console.warn('[cfg] ZAI_API_KEY empty — skipping key/model.');
     return;
   }
 
-  const keyInput = page.locator('#llm-api-key-input');
-  await keyInput.waitFor({ state: 'visible', timeout: 6000 });
+  const keyInput = page.locator(`#ai-account-key-${ZAI_PROVIDER_ID}`);
   await keyInput.fill(ZAI_API_KEY);
   if (!(await keyInput.inputValue())) throw new Error('[cfg] API key field did not populate');
-  mark('API key filled');
+  await page.locator(`#ai-account-save-${ZAI_PROVIDER_ID}`).click({ timeout: 6000 });
+  await page
+    .locator(`#ai-account-status-${ZAI_PROVIDER_ID}[data-connected="true"]`)
+    .waitFor({ state: 'visible', timeout: 20_000 })
+    .catch(() => { throw new Error('[cfg] the Z.ai account did not show "connected" after Save.'); });
+  mark('key saved (kept by the key-proxy)');
 
-  await page.locator('#btn-fetch-models').click({ timeout: 6000 });
+  await page.locator('#ai-main-model-account').selectOption(ZAI_PROVIDER_ID, { timeout: 6000 });
+  await page.locator('#ai-main-model-input').fill(model);
+  await page.locator('#ai-main-model-apply').click({ timeout: 6000 });
   await page
     .waitForFunction(
-      () => document.querySelector('#llm-model-input')?.getAttribute('placeholder') === 'Search models...',
-      undefined,
-      { timeout: 45_000 },
+      (m) => (document.querySelector('#ai-main-model-current')?.textContent || '').includes(m),
+      model,
+      { timeout: 120_000 },
     )
-    .catch(() => {
-      throw new Error('[cfg] "Fetch Models" returned no models — check the z.ai key / provider (Coding Plan vs API Credits).');
-    });
-  mark('models fetched');
-
-  const modelInput = page.locator('#llm-model-input');
-  await modelInput.click();
-  await modelInput.fill(model);
-  const optionId = `#llm-model-option-${model.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-  await page.locator(optionId).waitFor({ state: 'visible', timeout: 15_000 })
-    .catch(() => { throw new Error(`[cfg] model "${model}" not in the fetched list.`); });
-  await page.locator(optionId).click({ timeout: 4000 });
-  const chosen = await modelInput.inputValue().catch(() => '');
-  if (!chosen.includes(model)) throw new Error(`[cfg] model not selected — input shows "${chosen}"`);
-  mark(`model = ${chosen}`);
-
-  await page.waitForTimeout(500);
-  if (await page.locator('#btn-save-llm-provider').isEnabled().catch(() => false)) {
-    await page.locator('#btn-save-llm-provider').click({ timeout: 6000 });
-    await page
-      .waitForFunction(() => {
-        const b = document.querySelector('#btn-save-llm-provider') as HTMLButtonElement | null;
-        return !!b && b.disabled && !(b.textContent || '').includes('Saving');
-      }, undefined, { timeout: 20_000 })
-      .catch(() => { throw new Error('[cfg] Save did not complete (still dirty after 20s).'); });
-    mark('saved (provider config persisted)');
-  } else {
-    const p = await page.locator('#llm-provider-select').inputValue().catch(() => '');
-    const m = await page.locator('#llm-model-input').inputValue().catch(() => '');
-    if (p !== ZAI_PROVIDER_ID || !m.includes(model)) {
-      throw new Error(`[cfg] Save disabled but persisted config differs — provider="${p}", model="${m}".`);
-    }
-    mark('provider already configured (form clean) — Save skipped');
-  }
+    .catch(() => { throw new Error(`[cfg] the agents' main model did not become "${model}".`); });
+  mark(`main model = ${model}`);
 }
 
-/** Uncheck "Give db_query tool to Athena" if checked (the doc keeps it OFF). */
-export async function ensureDbQueryOff(page: Page): Promise<void> {
-  const dbQuery = page.locator('#checkbox-give-db-query');
-  if (await dbQuery.isVisible({ timeout: 1500 }).catch(() => false)) {
-    if (await dbQuery.isChecked().catch(() => false)) {
-      await dbQuery.uncheck().catch(() => {});
+/** What /api/agents-lc answers: the shown agents' cards and the state of the sync. */
+export type AgentsOverview = {
+  cards: { key: string; created: boolean }[];
+  sync: { phase: string; ready: boolean; errors: { key: string; error: string }[] } | null;
+};
+
+/**
+ * Wait until the AI Hub has set up its agents on Letta Code (the sync it runs by itself when Letta Code is ready):
+ * the sync done, Letta Code ready, every shown agent created. Throws when the sync failed or time ran out.
+ */
+export async function waitForAgentsSetUp(page: Page, timeoutMs = 300_000): Promise<AgentsOverview> {
+  const until = Date.now() + timeoutMs;
+  let last: AgentsOverview | null = null;
+  while (Date.now() < until) {
+    const r = await page.request.get(`${AI_HUB_BASE_URL}/api/agents-lc`).catch(() => null);
+    if (r?.ok()) {
+      last = (await r.json()) as AgentsOverview;
+      if (last.sync?.phase === 'failed') {
+        throw new Error(`Setting up the agents failed: ${last.sync.errors.map((e) => `${e.key}: ${e.error}`).join('; ')}`);
+      }
+      if (last.sync?.phase === 'done' && last.sync.ready && last.cards.length && last.cards.every((c) => c.created)) {
+        return last;
+      }
     }
+    await page.waitForTimeout(3000);
   }
-  await page.waitForTimeout(300);
+  throw new Error(`The agents were not set up within ${timeoutMs / 1000}s (last sync state: ${JSON.stringify(last?.sync ?? null)})`);
 }
 
 /**
- * Boot the AI Hub (Electron app → external :8440 browser) and provision the whole
- * crew once. Returns the external browser + the :8440 page. Requires ZAI_API_KEY.
+ * Boot the AI Hub (Electron app → external :8440 browser), connect the z.ai key as the agents' main model and wait
+ * for the agents. Returns the external browser + the :8440 page. Requires ZAI_API_KEY.
  * Does NOT capture the 000_* setup shots — those already come from chat2db.screens.ts.
  */
-export async function bootAndProvisionAiHub(
+export async function bootAiHubWithAgents(
   firstPage: Page,
 ): Promise<{ externalBrowser: Browser; page: Page }> {
   if (!ZAI_API_KEY) {
     throw new Error(
-      'ZAI_API_KEY is not set — provisioning + the agent conversations cannot run. ' +
+      'ZAI_API_KEY is not set — the agent conversations cannot run. ' +
       'Re-run with ZAI_API_KEY=<key> (ZAI_MODEL/ZAI_PROVIDER_ID optional).',
     );
   }
-
-  clearAiHubEnv();
 
   // Start the AI Hub app from the DataPallas desktop UI (Apps screen).
   await SelfServicePortalsTestHelper.startApp(
@@ -203,41 +162,15 @@ export async function bootAndProvisionAiHub(
   const page = ext.page;
   await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
 
-  // Provision on /agents (the only page where the Settings dialog's provisioning
-  // listener is mounted).
   await page.goto(AGENTS_URL, { waitUntil: 'networkidle' });
   await page.locator('#agents-page-heading').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
 
   if (!(await openSettingsDialog(page))) {
-    throw new Error('Settings dialog did not open on /agents — cannot provision.');
+    throw new Error('Settings did not open on /agents — cannot connect the z.ai key.');
   }
   await configureZaiProvider(page);
-
-  await page.locator('#tab-update-agents').click({ timeout: 4000 }).catch(() => {});
-  await page.locator('#checkbox-force-recreate').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
-  await page.waitForTimeout(500);
-  await ensureDbQueryOff(page);
-  const forceRecreate = page.locator('#checkbox-force-recreate');
-  if (!(await forceRecreate.isChecked().catch(() => false))) {
-    await forceRecreate.check().catch(() => {});
-  }
-
-  await page.locator('#btn-update-confirm-yes').click({ timeout: 5000 }).catch(() => {});
-  const logAppeared = await page
-    .locator('#log-panel')
-    .waitFor({ state: 'visible', timeout: 20_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!logAppeared) {
-    throw new Error('Provisioning never started — the SSE log panel (#log-panel) never appeared.');
-  }
-  await page.locator('#provision-status').waitFor({ state: 'attached', timeout: 300_000 }).catch(() => {});
-  await page.waitForTimeout(1000);
-  const provisioned = (await page.locator('#provision-status').getAttribute('data-status').catch(() => null)) === 'success';
-  if (!provisioned) {
-    throw new Error('Agent provisioning did NOT reach success — check the z.ai key/model.');
-  }
-  await page.locator('#log-panel-close-button').click({ timeout: 3000 }).catch(() => {});
+  await page.keyboard.press('Escape').catch(() => {});
+  await waitForAgentsSetUp(page);
 
   return { externalBrowser: ext.browser, page };
 }

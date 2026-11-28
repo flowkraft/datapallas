@@ -1137,16 +1137,13 @@ public class ServicesManager {
 	 * re-reads .env.
 	 *
 	 * We deliberately do NOT pass --no-deps: docker compose then honors depends_on, so a
-	 * dependent (e.g. baibot) is only (re)started AFTER its dependency (letta) is healthy
-	 * again — exactly like a manual whole-app restart, which is why the bot rejoins its
-	 * Matrix rooms cleanly. --force-recreate replaces ONLY the listed containers; already
-	 * healthy dependencies (ollama, matrix-synapse, matrix-db) are left running because we
-	 * do not pass --always-recreate-deps. So the UI (ai-hub-frend), the Matrix server and
-	 * Element all keep running — only the named services cycle, in dependency order.
+	 * dependent is only (re)started AFTER its dependencies are up again — exactly like a manual
+	 * whole-app restart. --force-recreate replaces ONLY the listed containers; already running
+	 * dependencies are left running because we do not pass --always-recreate-deps. So the AI
+	 * Hub's UI (ai-hub-frend) keeps running — only the named services cycle, in dependency order.
 	 *
-	 * Used by the AI Hub provisioning flow as 'app restart letta baibot' after the provider
-	 * API key is saved: letta re-reads .env and enumerates the models, then baibot re-couples
-	 * to the fresh letta so kraftbot can join the oracle rooms.
+	 * Used by the AI Hub's AI Providers as 'app restart letta-code' when connecting Letta Code
+	 * again after a model change did not work.
 	 */
 	private static void handleAppRestart(String serviceName, String args) throws Exception {
 		String composePath = getComposePath(serviceName);
@@ -1156,7 +1153,7 @@ public class ServicesManager {
 		Path workingDir = composeFilePath.getParent();
 		String composeFileName = composeFilePath.getFileName().toString();
 
-		// Services to recreate: the primary one + any extra names in args (e.g. 'letta baibot').
+		// Services to recreate: the primary one + any extra names in args (e.g. 'letta-code key-proxy').
 		List<String> services = new ArrayList<>();
 		services.add(serviceName);
 		if (args != null && !args.isBlank()) {
@@ -1211,9 +1208,10 @@ public class ServicesManager {
 		if ("ai-hub-frend".equals(serviceName)) {
 			return appsFolderPath + "flowkraft/_ai-hub/docker-compose.yml";
 		}
-		// AI Hub internal services (letta, chat2db, ...) share the _ai-hub compose — used by
-		// 'app restart letta' to bounce Letta so it re-reads .env after a provider key change.
-		if ("letta".equals(serviceName) || "ai-hub-letta".equals(serviceName)
+		// AI Hub internal services (letta-code, key-proxy, chat2db) share the _ai-hub
+		// compose — used by AI Providers' 'app restart letta-code'.
+		if ("letta-code".equals(serviceName) || "ai-hub-letta-code".equals(serviceName)
+				|| "key-proxy".equals(serviceName) || "ai-hub-key-proxy".equals(serviceName)
 				|| "chat2db".equals(serviceName) || "ai-hub-chat2db".equals(serviceName)) {
 			return appsFolderPath + "flowkraft/_ai-hub/docker-compose.yml";
 		}

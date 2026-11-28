@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+### For the next release (its "## <version> - <date>" heading goes above this line)
+
+- **The AI Hub's agents run on Letta Code** — Athena, Hephaestus, Hermes, Apollo and Mnemosyne are set up by the AI Hub
+  itself each time it starts: there is no Provision button any more. Provider keys are saved in **AI Providers**
+  (Settings on the Agents page), where the AI Hub keeps them out of the agents' reach; the AI Hub's `.env` holds no key.
+  The agents of an earlier version are not carried over: their memory and chat history stay in the old data volume,
+  untouched, and the new agents start fresh.
+- **Element and the Matrix chat are gone, and so is Ollama** — you talk to the agents in the AI Hub, and in Kilo Code
+  inside Code Server.
+- **The agents' offices** — what the agents write now goes into `_apps/flowkraft/_ai-hub/agents-headquarter/`: an
+  office per agent and a shared lobby for the documents every agent may read. An installation updated from an earlier
+  version gets its `agents-output-artifacts/` files moved into the offices once, at the first start; nothing is
+  overwritten.
+- **Claude Code in Code Server** uses the Anthropic account saved in AI Providers, or else a Claude login; no
+  Anthropic key is kept in Code Server.
+
 ## 16.6.3 - 2026-11-06
 
 ### Changed

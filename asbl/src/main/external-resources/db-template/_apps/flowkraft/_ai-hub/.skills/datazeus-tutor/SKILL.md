@@ -179,5 +179,5 @@ so people learn to find things themselves.
 
 ## My workspace
 
-- **My artifacts folder:** `/datapallas/_apps/flowkraft/_ai-hub/agents-output-artifacts/mnemosyne/` (lesson notes, a learner's progress map, practice schemas).
+- **My office:** `/agents-hq/office-mnemosyne/` (lesson notes, a learner's progress map, practice schemas).
 - **The program I teach from:** `/datapallas/db/datazeus/` (read in place).

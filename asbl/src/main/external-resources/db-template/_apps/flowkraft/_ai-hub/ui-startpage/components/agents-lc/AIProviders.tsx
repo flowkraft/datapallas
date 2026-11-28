@@ -63,16 +63,16 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
     <div id={`ai-account-${a.id}`} className="border border-base-300 rounded-lg p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <div className="font-semibold">{a.label}</div>
-        <span className={`badge badge-sm ${a.connected ? "badge-success" : "badge-ghost"}`}>{a.connected ? "connected" : "not connected"}</span>
+        <span id={`ai-account-status-${a.id}`} data-connected={a.connected ? "true" : "false"} className={`badge badge-sm ${a.connected ? "badge-success" : "badge-ghost"}`}>{a.connected ? "connected" : "not connected"}</span>
       </div>
       {a.editableBaseUrl && (
         <input className="input input-bordered input-sm w-full" placeholder="https://provider.example.com/v1 (its OpenAI-compatible address)"
           value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
       )}
       <div className="flex gap-2">
-        <input type="password" autoComplete="off" className="input input-bordered input-sm flex-1"
+        <input id={`ai-account-key-${a.id}`} type="password" autoComplete="off" className="input input-bordered input-sm flex-1"
           placeholder={a.connected ? "Key saved. Type a new one to replace it." : "API key"} value={key} onChange={(e) => setKey(e.target.value)} />
-        <button type="button" className="btn btn-sm btn-primary" disabled={busy || (!key && !(a.editableBaseUrl && a.connected))} onClick={save}>Save</button>
+        <button id={`ai-account-save-${a.id}`} type="button" className="btn btn-sm btn-primary" disabled={busy || (!key && !(a.editableBaseUrl && a.connected))} onClick={save}>Save</button>
         <button type="button" className="btn btn-sm" disabled={busy || !a.connected} onClick={test}>Test</button>
         {a.connected && <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={forget}>Forget</button>}
       </div>
@@ -131,15 +131,15 @@ export function AIProviders() {
     <div id="ai-providers" className="flex flex-col gap-4">
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">The agents&apos; main model</h3>
-        <p className="text-sm text-base-content/70">
+        <p id="ai-main-model-current" className="text-sm text-base-content/70">
           {view.main ? <>The agents use <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}.</> : "No main model chosen yet: connect an account below, then choose its model."}
         </p>
         <div className="flex gap-2 flex-wrap">
-          <select className="select select-bordered select-sm" value={account} onChange={(e) => { setAccount(e.target.value); setModel(""); }} disabled={!connected.length}>
+          <select id="ai-main-model-account" className="select select-bordered select-sm" value={account} onChange={(e) => { setAccount(e.target.value); setModel(""); }} disabled={!connected.length}>
             <option value="">Account</option>
             {connected.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
           </select>
-          <input list="ai-provider-models" className="input input-bordered input-sm flex-1 min-w-56" placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} disabled={!account} />
+          <input id="ai-main-model-input" list="ai-provider-models" className="input input-bordered input-sm flex-1 min-w-56" placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} disabled={!account} />
           <datalist id="ai-provider-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
           <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim()} onClick={apply}>
             {applying ? <span className="loading loading-spinner loading-xs" /> : "Use for the agents"}

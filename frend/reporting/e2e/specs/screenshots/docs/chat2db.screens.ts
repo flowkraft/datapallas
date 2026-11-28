@@ -17,8 +17,9 @@
 //
 //   chat2db-ai.mdx — Chat2DB setup screens (THIS spec, BLOCK A) under artificial-intelligence/:
 //     000_00 / 000_01 goto-chat2db-app · 000_02 start-chat2db-app · 000_03 api_key ·
-//     000_05 update-agents · 000_10 provisioning-complete · 000_20 flowkrafts-ai-crew ·
-//     000_02a ai-hub-launched · 000_02b chat2db-initial · 000_02c llm-providers
+//     000_20 flowkrafts-ai-crew · 000_02a ai-hub-launched · 000_02b chat2db-initial ·
+//     000_02c llm-providers (AI Providers). No 000_05 / 000_10 any more: the agents are set up
+//     by the AI Hub itself (no Update Agents tab, no provisioning log).
 //
 //   chat2db-ai.mdx + index.mdx — Chat2DB conversations (THIS spec, BLOCK B):
 //     The 11 <ChatDemo variant="explore-*"> turns are currently inline React/SVG
@@ -33,20 +34,20 @@
 // same convention as samples.screens.ts / quickstart.screens.ts.
 //
 // ── z.ai (Athena's model) ───────────────────────────────────────────────────────
-// Athena is provisioned through the AI Hub's "API Provider" form with a z.ai
+// Athena's model is set in the AI Hub's AI Providers (Settings on /agents) with a z.ai
 // (GLM, OpenAI-compatible) key. Provide it via env at run time — NEVER hard-code it:
 //     cross-env ZAI_API_KEY=<key> ZAI_MODEL=glm-5.2 ZAI_PROVIDER_ID=zai ...
-// (db_query stays OFF — Athena reasons over the schema only; the Chat2DB UI runs the
+// (the db-query skill stays OFF, as shipped — Athena reasons over the schema only; the Chat2DB UI runs the
 // SQL it writes against your connection, so results still render. That's the privacy
 // model the doc describes.)
 //
-// HOW TO RUN (two tests live here, an ORDERED PAIR — the first provisions the shared AI Hub
+// HOW TO RUN (two tests live here, an ORDERED PAIR — the first sets up the shared AI Hub
 // once and the second reuses it, so they must run together in order; both need a REAL
 // ZAI_API_KEY for the live Chat2DB conversations):
 //   cd frend/reporting
 //   npm run custom:start-server-and-e2e-electron-screens-grep   # E2E_GREP="Leo adaptive exploration|Northwind two-act"
-//   Run the PAIR — the two-act test on its own finds 0 agents (the setup test is the sole
-//   provisioner). Set ZAI_API_KEY before running.
+//   Run the PAIR — the two-act test on its own finds no main model (the setup test is the one
+//   that connects the key). Set ZAI_API_KEY before running.
 //
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -83,11 +84,11 @@ import {
   AGENTS_URL,
   VIEWPORT,
   ZAI_API_KEY,
+  ZAI_PROVIDER_ID,
   dp,
-  clearAiHubEnv,
   openSettingsDialog,
   configureZaiProvider,
-  ensureDbQueryOff,
+  waitForAgentsSetUp,
   type Settle,
 } from '../../../helpers/chat-capture-helper';
 
@@ -151,7 +152,7 @@ interface Turn {
 }
 
 electronBeforeAfterAllTest(
-  'Data Exploration — Chat2DB setup, provisioning + Leo adaptive exploration (with memory)',
+  'Data Exploration — Chat2DB setup, agents + Leo adaptive exploration (with memory)',
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
@@ -160,10 +161,8 @@ electronBeforeAfterAllTest(
     const connCode = SAMPLE_DUCKDB_CONNECTION_CODE;
 
     try {
-      // Sole provisioner of the ordered suite: start from a FRESH AI Hub .env (no persisted key)
-      // so Letta boots WITHOUT the key and the force-recreate below exercises the letta-restart
-      // that loads it. Tests 2 & 3 then reuse the agents this test provisions (no re-provision).
-      clearAiHubEnv();
+      // The ordered suite's setup: this test connects the z.ai key as the agents' main model
+      // and waits for the agents; tests 2 & 3 then reuse them.
 
       // ───────────────────────────────────────────────────────────────────────
       // BLOCK 0 — canvas.mdx walkthrough (captured by canvas.screens.ts, NOT here).
@@ -251,92 +250,40 @@ electronBeforeAfterAllTest(
       await captureDocsScreenshot(page, dp('000_02b_chat2db-initial'), AI_DIR);
       console.log(`[A] artificial-intelligence/${dp('000_02b_chat2db-initial')}`);
 
-      // ── Navigate to /agents FIRST — the ONLY page where the Settings dialog's
-      //    provisioning listener is mounted (agents/page.tsx listens for the
-      //    `trigger-update-agents` window event the navbar gear dispatches). On
-      //    /explore-data the gear does nothing → the dialog never opens. THAT was the
-      //    hang. apps-ai-hub.spec.ts navigates to /agents for the same reason.
+      // ── /agents: its Settings button opens AI Providers (accounts and the agents' main model).
       await page.goto(AGENTS_URL, { waitUntil: 'networkidle' });
       await page.locator('#agents-page-heading').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
 
-      // ── Open the Settings dialog by dispatching the event directly (reliable),
-      //    then capture the API-key + Update-Agents forms.
       const settingsOpen = await openSettingsDialog(page);
       if (settingsOpen) {
-        // ── 000_02c — showcase ALL supported LLM providers (OpenAI, Anthropic, Google, Ollama,
-        //    OpenRouter, Z.ai…) in the modal BEFORE we pick z.ai, so readers see the full choice.
-        await showAllLlmProviders(page);
+        // ── 000_02c — every supported account (OpenCode Go, OpenRouter, OpenAI, Anthropic, Gemini,
+        //    Z.ai, Other) in AI Providers BEFORE the z.ai key, so readers see the full choice.
         await captureDocsScreenshot(page, dp('000_02c_llm-providers'), AI_DIR);
         console.log(`[A] artificial-intelligence/${dp('000_02c_llm-providers')}`);
-        await collapseLlmProviders(page);
 
-        // ── 000_03 — API Provider tab: z.ai provider + key (masked) + model, Save.
+        // ── 000_03 — the z.ai key saved (the field never shows it back) and glm as the main model.
         await configureZaiProvider(page);
         await redactApiKeyForShot(page);
         await captureDocsScreenshot(page, dp('000_03_api_key'), AI_DIR);
         await unredactApiKey(page);
         console.log(`[A] artificial-intelligence/${dp('000_03_api_key')}`);
-
-        // ── 000_05 — back on the Update Agents tab (db_query OFF; force-recreate ON, per the doc).
-        await page.locator('#tab-update-agents').click({ timeout: 4000 }).catch(() => {});
-        await page.locator('#checkbox-force-recreate').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
-        await page.waitForTimeout(500);
-        await ensureDbQueryOff(page);
-        await ensureForceRecreateOn(page);
-        await captureDocsScreenshot(page, dp('000_05_update-agents'), AI_DIR);
-        console.log(`[A] artificial-intelligence/${dp('000_05_update-agents')}`);
+        await page.keyboard.press('Escape').catch(() => {});
+        await page.waitForTimeout(300);
 
         if (ZAI_API_KEY) {
-          // Force-recreate MUST be on so provisioning rebuilds a clean crew (not a no-op update).
-          if (!(await page.locator('#checkbox-force-recreate').isChecked().catch(() => false))) {
-            throw new Error('Force-recreate is not checked — refusing to provision without a clean rebuild.');
-          }
-          // ── Provision + 000_10 — "Yes, Update Agents" → wait for the SSE log panel
-          //    to reach success. With a key set, provisioning MUST work — so we ASSERT
-          //    each milestone (throw, don't warn) rather than let a broken provision
-          //    slip through as a green pass.
-          await page.locator('#btn-update-confirm-yes').click({ timeout: 5000 }).catch(() => {});
-          const logAppeared = await page
-            .locator('#log-panel')
-            .waitFor({ state: 'visible', timeout: 20_000 })
-            .then(() => true)
-            .catch(() => false);
-          if (!logAppeared) {
-            throw new Error(
-              'Provisioning never started — the SSE log panel (#log-panel) never appeared ' +
-              'after clicking "Yes, Update Agents". The Settings dialog / z.ai config is broken.',
-            );
-          }
-          await page
-            .locator('#provision-status')
-            .waitFor({ state: 'attached', timeout: 300_000 })
-            .catch(() => {});
-          await page.waitForTimeout(1000);
-          // Capture 000_10 BEFORE asserting, so a failed run still leaves the error
-          // screenshot for debugging.
-          await captureDocsScreenshot(page, dp('000_10_provisioning-complete'), AI_DIR);
-          console.log(`[A] artificial-intelligence/${dp('000_10_provisioning-complete')}`);
-          const provisioned = (await page.locator('#provision-status').getAttribute('data-status').catch(() => null)) === 'success';
-          if (!provisioned) {
-            throw new Error(
-              'Agent provisioning did NOT reach success (error or timeout) — check the z.ai ' +
-              'key/model. Athena is unavailable, so the Chat2DB conversations cannot run.',
-            );
-          }
-          await page.locator('#log-panel-close-button').click({ timeout: 3000 }).catch(() => {});
+          // With a key set, the agents MUST come up — so we ASSERT (throw, don't warn) rather
+          // than let a broken setup slip through as a green pass.
+          await waitForAgentsSetUp(page);
         } else {
-          // No key → provisioning would fail. We captured the 000_03/000_05 forms;
-          // close the dialog and let the hard failure land at Block B below (so the
-          // run can't report a misleading green pass without a key).
-          console.warn('[A] ZAI_API_KEY empty — captured 000_03/000_05 forms; provisioning skipped.');
-          await page.keyboard.press('Escape').catch(() => {});
-          await page.waitForTimeout(300);
+          // No key → no main model. We captured the 000_02c/000_03 forms; the hard failure
+          // lands at Block B below (so the run can't report a misleading green pass without a key).
+          console.warn('[A] ZAI_API_KEY empty — captured 000_02c/000_03 forms; no main model set.');
         }
       } else {
-        console.warn('[A] Settings dialog did not open — skipping 000_03/000_05/000_10.');
+        console.warn('[A] Settings did not open — skipping 000_02c/000_03.');
       }
 
-      // ── 000_20 — the AI Crew (populated only if provisioning succeeded above) ──
+      // ── 000_20 — the AI Crew (The Team: a card per agent) ──
       await page.goto(AGENTS_URL, { waitUntil: 'networkidle' });
       await page.locator('#agents-page-heading').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
       await page.waitForTimeout(1500);
@@ -351,9 +298,9 @@ electronBeforeAfterAllTest(
       // never report a green pass for a run that skipped them.
       if (!ZAI_API_KEY) {
         throw new Error(
-          'ZAI_API_KEY is not set — provisioning + the 11 Chat2DB conversations (the entire ' +
-          'point of this spec) did NOT run. The setup shots (000_00–000_05) were captured; ' +
-          're-run with ZAI_API_KEY=<key> (ZAI_MODEL/ZAI_PROVIDER_ID optional) to provision ' +
+          'ZAI_API_KEY is not set — the main model + the 11 Chat2DB conversations (the entire ' +
+          'point of this spec) did NOT run. The setup shots (000_00–000_03) were captured; ' +
+          're-run with ZAI_API_KEY=<key> (ZAI_MODEL/ZAI_PROVIDER_ID optional) to set up ' +
           'Athena and capture the 250_* conversations.',
         );
       }
@@ -477,7 +424,7 @@ electronBeforeAfterAllTest(
           console.error('[CLEANUP] close browser:', e),
         );
       }
-      // NO nuclear teardown here — this is the FIRST test of the ordered pair; it provisions the
+      // NO nuclear teardown here — this is the FIRST test of the ordered pair; it sets up the
       // shared AI Hub once and must LEAVE it (agents + volumes) intact for the two-act test that
       // follows. Only that final test tears the containers down.
       // No test DB connection to delete — the bundled DuckDB sample is not created by this test.
@@ -492,9 +439,9 @@ electronBeforeAfterAllTest(
 
     if (!ZAI_API_KEY) {
       throw new Error(
-        'ZAI_API_KEY is not set — the two-act video test provisions Athena and holds a live ' +
-        'Chat2DB conversation, both of which need a REAL z.ai key. Re-run with ZAI_API_KEY=<key> ' +
-        '(the placeholder 123 will fail provisioning).',
+        'ZAI_API_KEY is not set — the two-act video test holds a live Chat2DB conversation ' +
+        'with Athena, which needs a REAL z.ai key. Re-run with ZAI_API_KEY=<key> ' +
+        '(the placeholder 123 will fail).',
       );
     }
 
@@ -516,9 +463,9 @@ electronBeforeAfterAllTest(
       const chat = ext.page;
       await SelfServicePortalsTestHelper.waitForServerReady(chat, AI_HUB_BASE_URL);
 
-      // Athena is provisioned ONCE by the first test (Data Exploration setup) and reused across
-      // this ordered suite — the three tests share a single AI Hub — so we skip provisioning and
-      // go straight to the conversation. (Running this test on its own would find 0 agents.)
+      // Athena's main model is set ONCE by the first test (Data Exploration setup) and reused across
+      // this ordered suite — the three tests share a single AI Hub — so we go straight to the
+      // conversation. (Running this test on its own would find no main model.)
 
       // Connect the chat to the bundled DuckDB Northwind sample + capture the obvious
       // "pick DuckDB + press Connect" shot (just those two controls).
@@ -814,7 +761,7 @@ electronBeforeAfterAllTest(
 // two broken shots; the context turns are asked but NEVER captured, so none of your
 // existing good screenshots are overwritten.
 //
-// SELF-CONTAINED: it provisions Athena itself (the setup test's block, minus the
+// SELF-CONTAINED: it sets up Athena itself (the setup test's block, minus the
 // 000_* screenshots), so you run ONLY this — no Session-1 re-capture. Needs a REAL
 // Coding-Plan key. Run it (PowerShell, from frend/reporting):
 //
@@ -829,7 +776,7 @@ electronBeforeAfterAllTest(
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     if (!ZAI_API_KEY) {
-      throw new Error('ZAI_API_KEY is not set — needed to provision Athena and answer the queries.');
+      throw new Error('ZAI_API_KEY is not set — needed to set up Athena and answer the queries.');
     }
 
     // The EXACT prompts the two-act test asks — verbatim, so the re-captured shots AND the
@@ -858,13 +805,6 @@ electronBeforeAfterAllTest(
 
     let externalBrowser: Browser | null = null;
     try {
-      // Do NOT clear the AI Hub .env here. Letta reads its provider key ONLY at container
-      // boot. Wiping the key makes Letta boot keyless — and the provisioning's auto-restart
-      // gate (/api/agents/provider-ready) can STILL report "ready", because the patched Letta
-      // /v1/models lists the model handle even when the key does not actually work. So the
-      // restart is SKIPPED and every chat 401s ("token expired or incorrect"). Leaving the
-      // existing valid key in place lets Letta boot WITH it — exactly as a normal (non-fresh)
-      // app would — so no restart is needed and provisioning proceeds cleanly.
       await new FluentTester(firstPage)
         .gotoDataCanvas()
         .waitOnElementToBecomeVisible(`#appName_${AI_HUB_APP_ID}`);
@@ -876,26 +816,15 @@ electronBeforeAfterAllTest(
       const chat = ext.page;
       await SelfServicePortalsTestHelper.waitForServerReady(chat, AI_HUB_BASE_URL);
 
-      // ── Provision Athena (lifted from the setup test, WITHOUT the 000_* screenshots) ──
+      // ── Set up Athena (lifted from the setup test, WITHOUT the 000_* screenshots) ──
       await chat.goto(AGENTS_URL, { waitUntil: 'networkidle' });
       await chat.locator('#agents-page-heading').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
       if (!(await openSettingsDialog(chat))) {
-        throw new Error('Settings dialog did not open on /agents — cannot provision Athena.');
+        throw new Error('Settings did not open on /agents — cannot set up Athena.');
       }
       await configureZaiProvider(chat);
-      await chat.locator('#tab-update-agents').click({ timeout: 4000 }).catch(() => {});
-      await chat.locator('#checkbox-force-recreate').waitFor({ state: 'visible', timeout: 8000 }).catch(() => {});
-      await ensureDbQueryOff(chat);
-      await ensureForceRecreateOn(chat);
-      await chat.locator('#btn-update-confirm-yes').click({ timeout: 5000 }).catch(() => {});
-      await chat.locator('#log-panel').waitFor({ state: 'visible', timeout: 20_000 });
-      await chat.locator('#provision-status').waitFor({ state: 'attached', timeout: 300_000 }).catch(() => {});
-      await chat.waitForTimeout(1000);
-      const provisioned = (await chat.locator('#provision-status').getAttribute('data-status').catch(() => null)) === 'success';
-      if (!provisioned) {
-        throw new Error('Athena provisioning did NOT reach success — check the z.ai key/model.');
-      }
-      await chat.locator('#log-panel-close-button').click({ timeout: 3000 }).catch(() => {});
+      await chat.keyboard.press('Escape').catch(() => {});
+      await waitForAgentsSetUp(chat);
 
       // Connect the chat to the bundled DuckDB Northwind sample.
       await connectChat2db(chat, SAMPLE_DUCKDB_CONNECTION_CODE);
@@ -993,43 +922,9 @@ electronBeforeAfterAllTest(
 // helpers in learn.screens.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 
-// openSettingsDialog, clearAiHubEnv, configureZaiProvider and ensureDbQueryOff are
-// imported from chat-capture-helper (shared with chat2agents.screens.ts).
+// openSettingsDialog, configureZaiProvider and waitForAgentsSetUp are imported from
+// chat-capture-helper (shared with chat2agents.screens.ts).
 
-/**
- * Docs helper — expand the provider <select> into a visible listbox so a screenshot shows
- * EVERY supported provider (OpenAI, Anthropic, Google Gemini, Ollama, plus the OpenAI-
- * Compatible group: OpenRouter, Z.ai Coding Plan, Z.ai API Credits, Other). A native
- * <select>'s dropdown is an OS popup Playwright can't capture, so we set `size` to the row
- * count — the browser then renders all options inline in the page.
- */
-async function showAllLlmProviders(page: Page): Promise<void> {
-  await page.locator('#tab-api-provider').click({ timeout: 8000 }).catch(() => {});
-  await page.locator('#llm-provider-select').waitFor({ state: 'visible', timeout: 8000 });
-  await page.evaluate(() => {
-    const sel = document.querySelector('#llm-provider-select') as HTMLSelectElement | null;
-    if (!sel) return;
-    sel.setAttribute('data-orig-size', String(sel.size));
-    const optgroups = Array.from(sel.children).filter((c) => c instanceof HTMLOptGroupElement).length;
-    const rows = sel.options.length + optgroups;
-    sel.size = Math.max(rows, 8);
-    sel.scrollIntoView({ block: 'center' });
-  });
-  await page.waitForTimeout(400);
-}
-
-/** Docs helper — collapse the provider <select> back to a normal dropdown after the shot. */
-async function collapseLlmProviders(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const sel = document.querySelector('#llm-provider-select') as HTMLSelectElement | null;
-    if (!sel) return;
-    sel.size = Number(sel.getAttribute('data-orig-size') || '0') || 0;
-    sel.removeAttribute('data-orig-size');
-  });
-  await page.waitForTimeout(200);
-}
-
-// configureZaiProvider + ensureDbQueryOff are imported from chat-capture-helper.
 
 /** Chat2DB: select the DB connection (by code when known), ensure Send Tables ON, Connect. */
 /**
@@ -1355,20 +1250,11 @@ function extractOptions(text: string): string[] {
   return [...new Set(opts)];
 }
 
-/** Check the "Force recreate" box on the Update Agents tab (#checkbox-force-recreate). */
-async function ensureForceRecreateOn(page: Page): Promise<void> {
-  const force = page.locator('#checkbox-force-recreate');
-  if (await force.isVisible({ timeout: 1500 }).catch(() => false)) {
-    if (!(await force.isChecked().catch(() => false))) await force.check().catch(() => {});
-  }
-  await page.waitForTimeout(200);
-}
-
-/** Grey-out the API-key field before a screenshot so the real key NEVER lands in a doc
- *  image (the input is type=password already, but this is belt-and-suspenders). */
+/** Grey-out the z.ai account's key field before a screenshot so the real key NEVER lands in a doc
+ *  image (the input is type=password and emptied after Save already, but this is belt-and-suspenders). */
 async function redactApiKeyForShot(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    const el = document.querySelector('#llm-api-key-input') as HTMLElement | null;
+  await page.evaluate((id) => {
+    const el = document.querySelector(`#ai-account-key-${id}`) as HTMLElement | null;
     if (!el) return;
     const r = el.getBoundingClientRect();
     const ov = document.createElement('div');
@@ -1379,7 +1265,7 @@ async function redactApiKeyForShot(page: Page): Promise<void> {
       `padding:0 10px;box-sizing:border-box;color:#374151;font-size:12px;font-family:monospace;`;
     ov.textContent = '••••••••••••••  (API key hidden)';
     document.body.appendChild(ov);
-  });
+  }, ZAI_PROVIDER_ID);
 }
 async function unredactApiKey(page: Page): Promise<void> {
   await page.evaluate(() => document.getElementById('__api-key-redaction')?.remove());

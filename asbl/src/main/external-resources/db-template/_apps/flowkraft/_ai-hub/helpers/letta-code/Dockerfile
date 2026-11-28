@@ -36,6 +36,7 @@ RUN set -eux; \
     node /patches/agent-run.mjs "$(npm root -g)/@letta-ai/letta-code/letta.js"
 
 COPY --chmod=755 helpers/letta-code/start.sh /usr/local/bin/letta-code-start
+COPY --chmod=755 helpers/letta-code/move-old-artifacts.sh /usr/local/bin/move-old-artifacts.sh
 
 EXPOSE 4500
 CMD ["/usr/local/bin/letta-code-start"]

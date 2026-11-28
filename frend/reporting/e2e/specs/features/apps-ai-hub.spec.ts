@@ -5,30 +5,31 @@ import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { Helpers } from '../../utils/helpers';
+import { waitForAgentsSetUp } from '../../helpers/chat-capture-helper';
 
 /**
  * E2E tests for the FlowKraft AI Hub application.
  *
  * T14: Scaffold + VISIBLE_APPS (done in apps-test-helper.ts)
- * T15: Home page + Workspace navigation
- * T16: Agent provisioning via UI (SSE log panel)
- * T17: Matrix (Synapse) + Element Web verification
+ * T15: Home page + The Team + the agents' offices (Workspaces)
+ * T16: The agents set up by the AI Hub itself on Letta Code (no Provision button)
+ * T17: Code Server
  * T18: Chat2DB progressive queries (NLQ → SQL → results)
  *
  * All sub-tests run within a single test (AI Hub start/stop once).
- * T16 and T18 require OPENAI_API_KEY — graceful skip if unavailable.
+ * T18 needs the agents' main model (AI Providers) — graceful skip if Athena cannot answer.
  */
 
 const AI_HUB_APP_ID = 'flowkraft-data-canvas';
 const AI_HUB_BASE_URL = 'http://localhost:8440';
-const ELEMENT_WEB_URL = 'http://localhost:8441';  // Matrix Element Web client
 const CODE_SERVER_URL = 'http://localhost:8442';  // VS Code Server (code-server)
-const SYNAPSE_HEALTH_URL = 'http://localhost:8008/health';
+// The Team's cards: every agent but Pythia (dormant, not shown).
+const SHOWN_AGENTS = ['athena', 'hephaestus', 'hermes', 'apollo', 'mnemosyne'];
 
 test.describe('AI Hub Tests', () => {
 
   electronBeforeAfterAllTest(
-    'AI Hub: Full test suite (home, provisioning, Matrix, Chat2DB)',
+    'AI Hub: Full test suite (home, agents, Code Server, Chat2DB)',
     async ({ beforeAfterEach: firstPage }) => {
       test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
@@ -82,18 +83,18 @@ test.describe('AI Hub Tests', () => {
         console.log('T15: Home and workspace navigation passed.');
 
         // ============================================================
-        // T16: Agent provisioning via UI
+        // T16: The agents set up by the AI Hub on Letta Code
         // ============================================================
-        console.log('\n=== T16: Agent provisioning via UI ===\n');
-        await assertAgentProvisioning(page);
-        console.log('T16: Agent provisioning passed.');
+        console.log('\n=== T16: The agents set up on Letta Code ===\n');
+        await assertAgentsSetUp(page);
+        console.log('T16: The agents are set up.');
 
         // ============================================================
-        // T17: Matrix (Synapse) + Element Web verification
+        // T17: Code Server
         // ============================================================
-        console.log('\n=== T17: Matrix + Element Web verification ===\n');
-        await assertMatrixAndElementWeb(page);
-        console.log('T17: Matrix and Element Web verification passed.');
+        console.log('\n=== T17: Code Server ===\n');
+        await assertCodeServer(page);
+        console.log('T17: Code Server verification passed.');
 
         // ============================================================
         // T18: Chat2DB progressive queries
@@ -165,20 +166,22 @@ async function assertHomeAndWorkspaceNavigation(page: Page): Promise<void> {
   const headingText = await heading.textContent();
   console.log(`[T15] Agents heading: "${headingText}"`);
 
-  const agentRows = page.locator('[id^="agent-row-"]');
-  const provisionButton = page.locator('#btn-provision-agents');
-  const hasAgents = await agentRows.first().isVisible().catch(() => false);
-  const hasProvisionButton = await provisionButton.isVisible().catch(() => false);
-  expect(hasAgents || hasProvisionButton).toBe(true);
-  console.log(`[T15] Agents page state: ${hasAgents ? 'agents present' : 'empty (provision button visible)'}`);
+  // The Team: a card per shown agent from the first load (the cards come from the agents' definitions; one not
+  // created on Letta Code yet says so), Pythia not among them, and no Provision button.
+  for (const agent of SHOWN_AGENTS) {
+    await expect(page.locator(`#agent-card-${agent}`)).toBeVisible({ timeout: 10000 });
+  }
+  await expect(page.locator('#agent-card-pythia')).toHaveCount(0);
+  await expect(page.locator('#btn-provision-agents')).toHaveCount(0);
+  console.log('[T15] The Team: five agent cards, no Pythia, no Provision button');
 
   // Navigate to workspaces (accessible directly, back link returns to agents)
   await page.goto(`${AI_HUB_BASE_URL}/workspaces`);
   await page.waitForLoadState('networkidle');
 
   const wsHeading = page.locator('#workspaces-page-heading');
-  await expect(wsHeading).toContainText('Oracle Output Artifacts', { timeout: 10000 });
-  console.log('[T15] Workspaces heading verified: "Oracle Output Artifacts"');
+  await expect(wsHeading).toContainText("The Agents' Offices", { timeout: 10000 });
+  console.log('[T15] Workspaces heading verified: "The Agents\' Offices"');
 
   const filePanel = page.locator('#file-explorer-panel');
   await expect(filePanel).toBeVisible({ timeout: 5000 });
@@ -194,147 +197,39 @@ async function assertHomeAndWorkspaceNavigation(page: Page): Promise<void> {
 }
 
 // ============================================================
-// T16: Agent provisioning via UI
+// T16: The agents set up by the AI Hub on Letta Code
 // ============================================================
 
-async function assertAgentProvisioning(page: Page): Promise<void> {
+async function assertAgentsSetUp(page: Page): Promise<void> {
+  // The hub creates and refreshes the agents by itself each time Letta Code is ready: wait for that sync (max 5 min).
+  console.log('[T16] Waiting for the AI Hub to set up its agents on Letta Code...');
+  const overview = await waitForAgentsSetUp(page);
+  expect(overview.cards.map((c) => c.key).sort()).toEqual([...SHOWN_AGENTS].sort());
+  console.log(`[T16] Sync done; created on Letta Code: ${overview.cards.filter((c) => c.created).map((c) => c.key).join(', ')}`);
+
+  // The page agrees: no sync box (it shows only while waiting, syncing or failed), no "not created yet" badge.
   await page.goto(`${AI_HUB_BASE_URL}/agents`);
   await page.waitForLoadState('networkidle');
+  await expect(page.locator('#agent-card-athena')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#agents-sync-status')).toHaveCount(0);
+  await expect(page.locator('#agent-cards')).not.toContainText('not created yet');
+  console.log('[T16] The Team shows every agent created');
 
-  // Check if agents already exist or need provisioning
-  const agentRows = page.locator('[id^="agent-row-"]');
-  const hasAgents = await agentRows.first().isVisible().catch(() => false);
-
-  if (!hasAgents) {
-    // No agents: click "Provision FlowKraft's AI Crew Agents" button
-    console.log('[T16] No agents found — triggering initial provisioning');
-    const provisionBtn = page.locator('#btn-provision-agents');
-    await expect(provisionBtn).toBeVisible({ timeout: 5000 });
-    await provisionBtn.click();
-
-    // Confirm dialog
-    const confirmBtn = page.locator('#btn-provision-confirm-yes');
-    await expect(confirmBtn).toBeVisible({ timeout: 5000 });
-    await confirmBtn.click();
-  } else {
-    // Agents exist: use Settings gear → "Update Agents"
-    console.log('[T16] Agents exist — triggering update via Settings');
-    const settingsBtn = page.locator('#navbar-settings-button');
-    await expect(settingsBtn).toBeVisible({ timeout: 5000 });
-    await settingsBtn.click();
-
-    const updateBtn = page.locator('#settings-update-agents-button');
-    await expect(updateBtn).toBeVisible({ timeout: 5000 });
-    await updateBtn.click();
-
-    // Confirm update dialog
-    const confirmUpdateBtn = page.locator('#btn-update-confirm-yes');
-    await expect(confirmUpdateBtn).toBeVisible({ timeout: 5000 });
-    await confirmUpdateBtn.click();
-  }
-
-  // Wait for SSE log panel to appear
-  console.log('[T16] Waiting for SSE log panel...');
-  const logPanel = page.locator('#log-panel');
-  await expect(logPanel).toBeVisible({ timeout: 15000 });
-  console.log('[T16] SSE log panel appeared');
-
-  // Wait for provisioning to complete (success or error) — timeout up to 5 minutes
-  const successIcon = logPanel.locator('#provision-status-success');
-  const errorIcon = logPanel.locator('#provision-status-error');
-  const closeBtn = logPanel.locator('#log-panel-close-button');
-  const finished = async (): Promise<boolean> =>
-    (await successIcon.isVisible()) || (await errorIcon.isVisible())
-    || (await closeBtn.isEnabled({ timeout: 1_000 }).catch(() => false));
-
-  // Wait for success, error, or the Close button enabled again (max 5 min)
-  try {
-    await expect.poll(finished, { timeout: 300000, intervals: [2_000] }).toBe(true);
-    console.log('[T16] Provisioning completed');
-  } catch (e) {
-    console.warn('[T16] Provisioning timed out — may still be running');
-  }
-
-  // Close the log panel if possible
-  const closeable = await closeBtn.isEnabled().catch(() => false);
-  if (closeable) {
-    await closeBtn.click();
-    await page.waitForTimeout(1000);
-  }
-
-  // Verify agents appear (allow reload)
-  await page.goto(`${AI_HUB_BASE_URL}/agents`);
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(3000);
-
-  // Check for expected agents (Athena should always be first)
-  const expectedAgents = ['Athena', 'Hephaestus', 'Hermes', 'Apollo', 'Pythia'];
-  let foundCount = 0;
-  for (const agent of expectedAgents) {
-    if ((await page.locator(`#agent-row-${agent.toLowerCase()}`).count()) > 0) {
-      foundCount++;
-    }
-  }
-
-  if (foundCount >= 3) {
-    console.log(`[T16] Found ${foundCount}/5 expected agents`);
-  } else {
-    console.warn(`[T16] Only found ${foundCount}/5 agents — provisioning may have failed (API key missing?)`);
-  }
-
-  // Verify Athena appears first and is highlighted (cyan left border)
-  const athenaRow = page.locator('#agent-row-athena');
-  const athenaVisible = await athenaRow.isVisible().catch(() => false);
-  if (athenaVisible) {
-    const athenaText = await athenaRow.textContent();
-    expect(athenaText).toContain('Athena');
-    console.log('[T16] Athena is present in the agent list');
-
-    const athenaHighlighted = await athenaRow.getAttribute('data-highlighted');
-    expect(athenaHighlighted).toBe('true');
-    console.log('[T16] Athena row is highlighted');
-  }
-
-  // Verify no sleeptime agents visible: no agent row is named after one
-  await expect(page.locator('[id^="agent-row-"][id*="sleeptime"]')).toHaveCount(0);
-  console.log('[T16] No sleeptime agents visible (correctly filtered)');
+  // Chat: the AI Hub window on the agent's tab (/agents?chat=<agent>), Mnemosyne's own page for her.
+  await expect(page.locator('#agent-chat-athena')).toHaveAttribute('href', '/agents?chat=athena');
+  await expect(page.locator('#agent-chat-mnemosyne')).toHaveAttribute('href', '/chat2mnemo');
 }
 
 // ============================================================
-// T17: Matrix (Synapse) + Element Web verification
+// T17: Code Server
 // ============================================================
 
-async function assertMatrixAndElementWeb(page: Page): Promise<void> {
-  // Synapse health check (Matrix homeserver)
-  console.log('[T17] Checking Synapse health...');
-  const healthResponse = await page.request.get(SYNAPSE_HEALTH_URL);
-  expect(healthResponse.status()).toBe(200);
-  console.log('[T17] Synapse health check: 200 OK');
-
-  // Element Web HTTP check (Matrix web client)
-  console.log('[T17] Checking Element Web...');
-  const elementResponse = await page.request.get(ELEMENT_WEB_URL);
-  expect(elementResponse.status()).toBe(200);
-  console.log('[T17] Element Web HTTP 200 OK');
-
+async function assertCodeServer(page: Page): Promise<void> {
   // Code Server HTTP check (VS Code in browser)
   console.log('[T17] Checking Code Server (VS Code web)...');
   const codeServerResponse = await page.request.get(CODE_SERVER_URL);
   expect(codeServerResponse.status()).toBe(200);
   console.log('[T17] Code Server HTTP 200 OK');
-
-  /*
-  // Optional: Full DOM verification (commented for performance)
-  await page.goto(ELEMENT_WEB_URL);
-  await page.waitForLoadState('networkidle');
-  const elementBody = await page.locator('body').textContent();
-  const elementLoaded = elementBody?.includes('Element') ||
-    elementBody?.includes('Sign in') ||
-    elementBody?.includes('Log in') ||
-    elementBody?.includes('Welcome');
-  expect(elementLoaded).toBe(true);
-  console.log('[T17] Element Web loaded successfully');
-  */
 }
 
 // ============================================================

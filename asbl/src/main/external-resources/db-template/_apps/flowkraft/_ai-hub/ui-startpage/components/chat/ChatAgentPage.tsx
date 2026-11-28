@@ -51,7 +51,6 @@ import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { useChatQueue } from "@/lib/chat/useChatQueue";
 import { chat2dbStreamOne, openaiStreamOne, type StreamOne } from "@/lib/chat/transports";
 import type { ChatAgentConfig } from "@/lib/chat/agents";
-import { appUrl } from "@/lib/app-url";
 import type { DbConnection } from "@/lib/chat/types";
 
 /** Highlight SQL with inline styles — no CSS dependency. Used for Athena's executed-SQL
@@ -239,28 +238,13 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
     <div className="flex h-[calc(100vh-64px)] flex-col overflow-hidden">
       {/* ====== Header ====== */}
       <div id="chat-header" className="flex-shrink-0 border-b bg-base-100 px-4 py-2 space-y-1.5">
-        {/* Line 1: Brand (+ optional Element link) */}
+        {/* Line 1: Brand */}
         <div className="flex items-center gap-2">
           <Avatar size={32} />
           <span className={`text-sm font-semibold ${cfg.accentClass}`}>{cfg.brandTitle}</span>
           <span className="text-xs text-base-content/60">{cfg.headerTagline}</span>
           <div className="ml-auto flex items-center gap-3">
             <AgentPromptsPanel agentName={cfg.name} filter={promptsFilter} />
-            {cfg.elementRoomUrl && (
-              <a
-                id="btn-chat-element"
-                href={cfg.elementRoomUrl}
-                onClick={(e) => {
-                  e.preventDefault();
-                  window.open(appUrl(cfg.elementRoomUrl!), "_blank", "noopener,noreferrer");
-                }}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs text-base-content/60 underline hover:text-base-content"
-              >
-                Chat in Element (Matrix)
-              </a>
-            )}
           </div>
         </div>
 
@@ -445,22 +429,23 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                       </>
                     )}
 
-                    {/* Error — actionable CTA when the crew isn't provisioned, else the friendly box. One id per
+                    {/* Error — actionable CTA when the agents aren't set up yet, else the friendly box. One id per
                         box: the newest answer's is chat-last-error, an older one's chat-error-<message id>. */}
                     {r?.error &&
                       (isNoAgentsError(r.error) ? (
                         <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
-                          <div className="text-base font-semibold">{cfg.name}&apos;s agents aren&apos;t provisioned yet</div>
+                          <div className="text-base font-semibold">{cfg.name} isn&apos;t set up yet</div>
                           <div className="mt-1 text-amber-800">
-                            To start chatting, provision the DataPallas AI Crew. If you haven&apos;t added your LLM API key
-                            yet, open <span className="font-medium">Settings</span> (the gear, top-right) → <span className="font-medium">API Provider</span> first.
+                            The AI Hub sets its agents up by itself as soon as Letta Code is ready, a minute or two after the
+                            AI Hub starts. The Agents page shows how far it got; its <span className="font-medium">Settings</span> →{" "}
+                            <span className="font-medium">AI Providers</span> is where you connect the account the agents use.
                           </div>
                           <a
-                            id="btn-provision-agents"
+                            id="btn-open-agents-page"
                             href="/agents"
                             className="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
                           >
-                            Provision Agents
+                            Open the Agents page
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
                           </a>
                         </div>

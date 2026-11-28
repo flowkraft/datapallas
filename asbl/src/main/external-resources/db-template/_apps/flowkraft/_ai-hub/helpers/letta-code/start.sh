@@ -26,6 +26,9 @@ letta connect openai-compatible \
   --api-key "${LETTA_LLM_PLACEHOLDER_KEY:-key-proxy-adds-the-real-key}" \
   --backend local
 
+# An installation updated from a version before the offices: the old agents-output-artifacts/<agent>/ into the offices, once.
+sh /usr/local/bin/move-old-artifacts.sh || true
+
 # Letta Code's data private, each agent's own folders its own, group agents on the installation (patches/README.md).
 sh /patches/agent-perms.sh
 

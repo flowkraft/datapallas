@@ -2,7 +2,7 @@
 // SCREENSHOTS — AI Crew real conversations (for the ai-crew docs)
 // ═══════════════════════════════════════════════════════════════════════════════
 //
-// Captures REAL Q/A pairs with the provisioned AI Crew agents, from OUR OWN AI Hub
+// Captures REAL Q/A pairs with the AI Crew agents (on Letta Code), from OUR OWN AI Hub
 // chat pages (:8440/chat2<agent>) — replacing the hand-authored simulated
 // <ChatDemo>/<MatrixChatDemo>/<HermesChatDemo>/<ApolloChatDemo> components in
 // content/docs/ai-crew/{athena,hephaestus,hermes,apollo,chat-client-apps}.mdx with
@@ -11,7 +11,7 @@
 //
 // NO Element Web / VS Code / any external app — every agent has its own chat page
 // in our app, all sharing components/chat/ChatAgentPage.tsx (same semantic ids the
-// chat2db capture machinery already uses). The provisioning + ask/capture machinery
+// chat2db capture machinery already uses). The boot + ask/capture machinery
 // lives in e2e/helpers/chat-capture-helper.ts (extracted from chat2db.screens.ts).
 //
 // CLEAN DIRECT QUESTIONS (user preference): the simulated demos stage a "wrong
@@ -22,10 +22,10 @@
 //
 // NON-DESTRUCTIVE: the agents chat + provide code snippets (the user writes the
 // playground code); the only disk writes are additive artifacts (PRD.org, diagrams)
-// into the agent's own agents-output-artifacts/ folder. No existing app files change.
+// into the agent's own office (agents-headquarter/office-<agent>/). No existing app files change.
 //
 // ATHENA is still the requirements/PRD front door (her billing-* turns write the PRD to
-// agents-output-artifacts/athena/). But the specialists no longer depend on it: Hermes, Apollo
+// agents-headquarter/office-athena/). But the specialists no longer depend on it: Hermes, Apollo
 // and Hephaestus each run a self-contained "make it mine" session — the user comes DIRECT (saw
 // the Seed-Data video), copies the shipped billing-portal _custom example, and changes only their
 // data model + brand. So specialist runs are independent; Athena-first is no longer required.
@@ -46,7 +46,7 @@ import { electronBeforeAfterAllTest } from '../../../utils/common-setup';
 import { Constants } from '../../../utils/constants';
 import { DOCS_IMAGES_DIR } from '../../../utils/docs-screenshot-helper';
 import {
-  bootAndProvisionAiHub,
+  bootAiHubWithAgents,
   teardownAiHub,
   agentChatUrl,
   connectChat2db,
@@ -207,9 +207,9 @@ electronBeforeAfterAllTest(
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
-    let externalBrowser: Awaited<ReturnType<typeof bootAndProvisionAiHub>>['externalBrowser'] | null = null;
+    let externalBrowser: Awaited<ReturnType<typeof bootAiHubWithAgents>>['externalBrowser'] | null = null;
     try {
-      const boot = await bootAndProvisionAiHub(firstPage);
+      const boot = await bootAiHubWithAgents(firstPage);
       externalBrowser = boot.externalBrowser;
       const page = boot.page;
 

@@ -2403,8 +2403,8 @@ CustomerCustomerDemo }|--|| CustomerDemographics : "CustomerTypeID"
         .waitOnElementToBecomeVisible('#appSpinner_flowkraft-data-canvas')
         .waitOnElementToContainText('#appState_flowkraft-data-canvas', 'starting')
         .consoleLog('[T19] AI Hub is starting...')
-        // Wait for running state. The first start builds the AI Hub images (baibot compiles Rust: ~10 min
-        // measured on a cold host), exactly what a real user waits for, so the wait is the app's own
+        // Wait for running state. The first start builds the AI Hub images (minutes on a cold host; the
+        // old Rust bot took ~10 min alone), exactly what a real user waits for, so the wait is the app's own
         // budget - the one startApp uses - not the 100 s default of a warm start.
         .waitOnElementToBecomeEnabled('#btnStartStop_flowkraft-data-canvas', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
         .waitOnElementToContainText('#appState_flowkraft-data-canvas', 'running', Constants.DELAY_FIVE_THOUSANDS_SECONDS)

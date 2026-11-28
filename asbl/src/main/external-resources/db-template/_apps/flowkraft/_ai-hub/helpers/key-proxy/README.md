@@ -6,8 +6,9 @@ library only.
 
 ## Who may call
 
-The proxy shares the `letta-code` container's network namespace (`network_mode: "service:letta-code"`) and listens on `127.0.0.1`
-there. For a connection from inside that namespace, the kernel says which uid opened it (`/proc/net/tcp`, `/proc/net/tcp6`; a
+The proxy shares the `letta-code` container's network namespace (`network_mode: "service:letta-code"`) and listens there on
+`listen.hosts` from `config.json`, else on `KEY_PROXY_LISTEN_HOSTS` (comma separated; the compose sets `0.0.0.0`, so the callers in
+other containers reach it from its first start), else on `127.0.0.1`. For a connection from inside that namespace, the kernel says which uid opened it (`/proc/net/tcp`, `/proc/net/tcp6`; a
 process cannot make a socket for another uid), and each agent's commands run as the agent's own Linux user
 (`../letta-code/patches/README.md`). A service lists its callers:
 
@@ -16,8 +17,16 @@ process cannot make a socket for another uid), and each agent's commands run as 
 - any other name (`code-server`, `voice`, the hub, ...): a container outside the namespace, which cannot be told apart by uid. It shows
   its own per-install token from `keys.json` as its key (`Authorization: Bearer <token>`, or `x-api-key: <token>`). A connection from
   inside the namespace never counts as one of these, so an agent with a token is still refused. These callers reach the proxy only
-  when `listen.hosts` also holds an address of the container's network (the Part 2 services: `stt`, `tts`, `vast`, and the `llm`
-  calls of code-server).
+  when it listens on an address of the container's network (above).
+
+The services the hub writes:
+
+- `llm`: the agents' main model (AI Providers), for `letta-code`.
+- `anthropic`: while the Anthropic account is connected, `https://api.anthropic.com` with the key as `x-api-key`, for `code-server`
+  only: Claude Code there calls `http://flowkraft-ai-hub-letta-code:8080/anthropic` with code-server's token as its API key
+  (`__devcontainer/code-server/claude-key-proxy.sh`). The hub writes that token, plain text, into the `code-server-key-proxy`
+  volume, which code-server mounts read-only; it never holds the key. Forgetting the account removes the service, and the token
+  too unless another service still names `code-server`.
 
 Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped and the real one
 set), forward the request and the answer unchanged and streamed, log one line: caller, service, method, path without the query,
@@ -47,4 +56,5 @@ placeholder key (`../letta-code/start.sh`; the hub connects it again the same wa
 then written by the hub; Letta Code's call with its placeholder swapped for the key; every agent uid, `agent-none` and other uids
 refused, also with a token, and nothing reaching the provider; container callers by token, only on their services; streaming; 404,
 502 and health; a service without a key; a bad file keeping the old ones; nothing secret in the log; the uid of a real kernel
-connection and the `/proc/net/tcp` lines; file errors that never show a value.
+connection and the `/proc/net/tcp` lines; file errors that never show a value; the listen addresses from `KEY_PROXY_LISTEN_HOSTS`
+when `config.json` names none.

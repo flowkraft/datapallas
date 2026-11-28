@@ -234,5 +234,11 @@ test('bad files: each error names the place, never a value', () => {
     write(p.config, ok); write(p.keys, { services: { llm: { key: 'k' } } });
     const s = load(p.config, p.keys);
     assert.deepStrictEqual([s.hosts, s.port, [...s.services.keys()]], [['127.0.0.1'], 8080, ['llm']]);
+    process.env.KEY_PROXY_LISTEN_HOSTS = '0.0.0.0';
+    try {
+      assert.deepStrictEqual(load(p.config, p.keys).hosts, ['0.0.0.0'], 'no listen in config.json: the compose default');
+      write(p.config, { ...ok, listen: { hosts: ['127.0.0.1'] } });
+      assert.deepStrictEqual(load(p.config, p.keys).hosts, ['127.0.0.1'], 'config.json says: it wins');
+    } finally { delete process.env.KEY_PROXY_LISTEN_HOSTS; }
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

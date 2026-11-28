@@ -12,7 +12,8 @@
 // set), forward the request and the answer unchanged and streamed, log one line (never a key, a body or a query).
 // No npm packages: Node's own http, https and fs. See README.md.
 //
-//   node server.js           run (files from KEY_PROXY_CONFIG and KEY_PROXY_KEYS, default /etc/key-proxy/{config,keys}.json)
+//   node server.js           run (files from KEY_PROXY_CONFIG and KEY_PROXY_KEYS, default /etc/key-proxy/{config,keys}.json;
+//                            where to listen when config.json does not say: KEY_PROXY_LISTEN_HOSTS, comma separated, else 127.0.0.1)
 //   node server.js check     read both files, print each service, its upstream and who may call it (never a value)
 //
 // The hub writes both files (AI Providers); the proxy reads them again when either changes (and on SIGHUP). Missing files mean
@@ -36,6 +37,10 @@ const UPSTREAM_IDLE_MS = 600000;
 
 // ---------------------------------------------------------------- the two files
 
+// Where to listen when config.json does not say. The compose sets KEY_PROXY_LISTEN_HOSTS to 0.0.0.0, so the callers in other
+// containers reach the proxy from its first start, before the hub has written any file (listen is read at start only).
+const defaultHosts = () => (process.env.KEY_PROXY_LISTEN_HOSTS || '127.0.0.1').split(',').map((h) => h.trim()).filter(Boolean);
+
 // config.json (no secrets): where to listen, the services (upstream, how the key goes on, who may call). keys.json: each service's
 // key and each container caller's token. Every error names the file, service or caller, never a value.
 function load(configPath, keysPath) {
@@ -50,7 +55,7 @@ function load(configPath, keysPath) {
   if (!obj(config) || !obj(keys)) fail('config.json and keys.json are JSON objects');
 
   const l = config.listen || {};
-  const hosts = l.hosts === undefined ? ['127.0.0.1'] : l.hosts;
+  const hosts = l.hosts === undefined ? defaultHosts() : l.hosts;
   if (!Array.isArray(hosts) || !hosts.length || !hosts.every((h) => typeof h === 'string' && /^[0-9a-fA-F.:]+$/.test(h))) fail('config: listen.hosts is a list of addresses');
   const port = l.port === undefined ? 8080 : l.port;
   if (!Number.isInteger(port) || port < 0 || port > 65535) fail('config: listen.port is a port number');
@@ -227,7 +232,7 @@ function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   let state;
   try { state = load(paths.config, paths.keys); } catch (e) {
     log({ start: 'bad files', error: e.message, kept: 'nothing set up' });
-    state = { hosts: ['127.0.0.1'], port: 8080, services: new Map(), tokens: new Map() };
+    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map() };
   }
   const stamp = () => [paths.config, paths.keys].map((p) => { try { const st = fs.statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; } }).join('|');
   let seen = stamp();

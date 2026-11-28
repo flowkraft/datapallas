@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getLettaCodeClient, listAppServerAgents } from "./client";
 import { withClient } from "./memoryApi";
@@ -17,6 +18,8 @@ import { DEFAULT_MODEL } from "../../agents-lc/common";
  * What is not secret (the accounts connected, the main model) is in the hub's data folder, ai-providers.json.
  * Letta Code reaches the provider only through the proxy, as `openai-compatible` at http://127.0.0.1:8080/llm with a placeholder
  * key: a change of key or account needs no change in Letta Code; a new main model is set on the agents that use the main model.
+ * While the Anthropic account is connected, the proxy also has an `anthropic` service for Claude Code in code-server: code-server
+ * shows its own token (keys.json callers.code-server, also written to the code-server-key-proxy volume for it) and never the key.
  */
 
 export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other";
@@ -49,12 +52,13 @@ const readJson = (f: string): Json => {
   catch { throw new Error(`${f} is not valid JSON`); }
 };
 /** Written whole and then renamed, so the proxy never reads half a file; mode 600 (the proxy runs as the hub's user). */
-function writeJson(f: string, data: unknown, mode = 0o600) {
+function writeText(f: string, text: string, mode = 0o600) {
   mkdirSync(dirname(f), { recursive: true });
   const tmp = `${f}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode });
+  writeFileSync(tmp, text, { mode });
   renameSync(tmp, f);
 }
+const writeJson = (f: string, data: unknown, mode = 0o600) => writeText(f, JSON.stringify(data, null, 2) + "\n", mode);
 
 function readSettings(): Settings {
   const j = readJson(settingsFile());
@@ -63,6 +67,9 @@ function readSettings(): Settings {
 const writeSettings = (s: Settings) => writeJson(settingsFile(), s, 0o644);
 const keysFile = () => join(keyProxyDir(), "keys.json");
 const configFile = () => join(keyProxyDir(), "config.json");
+export const codeServerTokenFile = () => join(process.env.CODE_SERVER_KEY_PROXY_DIR || "/code-server-key-proxy", "code-server.token");
+/** Anthropic's own API, as Claude Code calls it (`<base>/v1/messages`, the key in x-api-key). */
+const ANTHROPIC_SERVICE = { upstream: "https://api.anthropic.com", auth: { type: "header", name: "x-api-key" }, callers: ["code-server"] };
 
 export function accountDef(id: string): AccountDef {
   const a = ACCOUNTS.find((x) => x.id === id);
@@ -122,6 +129,38 @@ function writeLlmService(s: Settings) {
   writeJson(keysFile(), { ...keys, services: { ...(keys.services || {}), llm: { key } } });
 }
 
+/**
+ * The proxy's `anthropic` service for Claude Code in code-server, on while the Anthropic account is connected: the account's key,
+ * code-server's token (made once, kept while any service names code-server) and the token's copy for code-server. Off: all gone,
+ * and Claude Code in code-server goes back to a Claude login. The keys first when on and last when off, so the proxy never reads a
+ * service without what it needs.
+ */
+function writeAnthropicService(on: boolean) {
+  const config = readJson(configFile());
+  const keys = readJson(keysFile());
+  const services: Json = { ...(config.services || {}) };
+  const keyServices: Json = { ...(keys.services || {}) };
+  const callers: Json = { ...(keys.callers || {}) };
+  if (on) {
+    services.anthropic = ANTHROPIC_SERVICE;
+    keyServices.anthropic = { key: keyOf("anthropic") };
+    if (typeof callers["code-server"] !== "string" || callers["code-server"].length < 24) callers["code-server"] = randomBytes(24).toString("hex");
+    writeJson(keysFile(), { ...keys, services: keyServices, callers });
+    writeJson(configFile(), { ...config, services });
+  } else {
+    delete services.anthropic;
+    delete keyServices.anthropic;
+    if (!Object.values(services).some((x: any) => Array.isArray(x?.callers) && x.callers.includes("code-server"))) delete callers["code-server"];
+    writeJson(configFile(), { ...config, services });
+    writeJson(keysFile(), { ...keys, services: keyServices, callers });
+  }
+  // code-server's copy of its token; an AI Hub without code-server's volume (local development) has no code-server to tell
+  try {
+    if (on) writeText(codeServerTokenFile(), callers["code-server"]);
+    else rmSync(codeServerTokenFile(), { force: true });
+  } catch { /* no code-server volume here */ }
+}
+
 /** Connects an account: its key (when given) into keys.json, its address (Other only) into the settings. */
 export function saveAccount(id: string, input: { key?: string; baseUrl?: string }) {
   const a = accountDef(id);
@@ -142,6 +181,7 @@ export function saveAccount(id: string, input: { key?: string; baseUrl?: string 
   s.accounts[a.id] = entry;
   writeSettings(s);
   if (s.main?.account === a.id) writeLlmService(s);
+  if (a.id === "anthropic") writeAnthropicService(true);
   return providersView();
 }
 
@@ -152,6 +192,7 @@ export function forgetAccount(id: string) {
   if (s.main?.account === a.id) throw new Error(`${a.label} runs the agents' main model: choose another main model first.`);
   const keys = readJson(keysFile());
   if (keys.accounts?.[a.id]) { delete keys.accounts[a.id]; writeJson(keysFile(), keys); }
+  if (a.id === "anthropic") writeAnthropicService(false);
   delete s.accounts[a.id];
   writeSettings(s);
   return providersView();

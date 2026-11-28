@@ -57,8 +57,8 @@ export class SelfServicePortalsTestHelper {
 
   static dockerComposeDownRmi(stack: string): void {
     // Dev-iteration escape hatch: E2E_KEEP_DATA=1 → `down` only (keep named volumes + built
-    // image), so the Ollama embedding model (~670MB), provisioned agents, and Matrix registration
-    // SURVIVE between runs — fast, deterministic reruns without re-pulling/re-provisioning. Unset
+    // image), so the agents on Letta Code (their memory and conversations) and the AI Providers
+    // settings SURVIVE between runs — fast, deterministic reruns without rebuilding or setting up again. Unset
     // (the default, and CI) → the full nuclear `down -v --rmi local` wipe for clean isolation.
     const kd = process.env.E2E_KEEP_DATA;
     const keepData = !!kd && kd !== '0' && kd.toLowerCase() !== 'false';

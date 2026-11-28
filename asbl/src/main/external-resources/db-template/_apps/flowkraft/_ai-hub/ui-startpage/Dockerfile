@@ -73,6 +73,8 @@ RUN adduser --system --uid 1001 nextjs
 RUN mkdir -p ./data && chown nextjs:nodejs ./data
 # The key-proxy-files volume (AI Providers writes the key-proxy's files there); this user's, as in helpers/key-proxy/Dockerfile.
 RUN mkdir -p /key-proxy && chown nextjs:nodejs /key-proxy
+# The code-server-key-proxy volume (code-server's token for the key-proxy, written by AI Providers); this user's too.
+RUN mkdir -p /code-server-key-proxy && chown nextjs:nodejs /code-server-key-proxy
 
 # Create public directory (may be empty)
 RUN mkdir -p ./public

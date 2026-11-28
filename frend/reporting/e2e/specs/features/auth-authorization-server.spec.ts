@@ -4475,10 +4475,10 @@ test.describe('Auth — Server: the AI Hub door', () => {
 
   test.beforeAll(async ({ browser }) => {
     // A hook inherits the 180s test timeout, and this one can be starting the AI Hub for the first
-    // time on a machine — which means docker BUILDING letta, chat2db, baibot, code-server and the
+    // time on a machine — which means docker BUILDING letta-code, key-proxy, chat2db, code-server and the
     // frontend before a single container starts. That is minutes, not seconds, and when the hook
     // times out mid-build teardown tears down a half-started stack: the run this replaces died with
-    // `dependency failed to start: container flowkraft-ai-hub-letta exited (137)`.
+    // `dependency failed to start: container flowkraft-ai-hub-letta exited (137)` (the old Letta server).
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     const page = await browser.newPage();

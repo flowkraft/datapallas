@@ -8,4 +8,6 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   globalIgnores([".next/**", ".build/**", "out/**", "build/**", "next-env.d.ts"]),
+  // The agents on the old Letta server, kept as reference only: not built, not shipped (the AI Hub runs on Letta Code)
+  globalIgnores(["src/agents/**", "src/services/letta/**", "src/services/matrix/**", "src/model/**", "src/utils/**", "scripts/**"]),
 ]);

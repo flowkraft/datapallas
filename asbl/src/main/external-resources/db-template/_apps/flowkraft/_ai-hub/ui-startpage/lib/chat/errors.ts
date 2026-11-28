@@ -1,6 +1,6 @@
-/** True when the error is the adapter's "0 agents provisioned" signal — the AI Crew was never
- *  created. The chat turns this into a "Provision Agents" call-to-action linking to /agents,
- *  instead of the generic red error box. */
+/** True when the error is the endpoint's AGENTS_NOT_PROVISIONED signal: the agent is not on Letta
+ *  Code yet (the hub's sync has not run). The chat turns this into a call-to-action linking to
+ *  /agents, where the sync's progress shows, instead of the generic red error box. */
 export function isNoAgentsError(raw?: string): boolean {
   const s = (raw || "").toUpperCase();
   return s.includes("AGENTS_NOT_PROVISIONED") || s.includes("NO AI AGENTS ARE PROVISIONED");

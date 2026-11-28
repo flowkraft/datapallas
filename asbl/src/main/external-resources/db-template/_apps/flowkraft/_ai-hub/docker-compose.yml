@@ -12,24 +12,18 @@ services:
     build:
       context: ./ui-startpage
       dockerfile: Dockerfile
-    # Now that element-web, chat2db and code-server report health, wait for the real thing instead
-    # of for a container merely existing: the hub proxies chat2db server-side and links straight into
-    # the other two, so service_started was never the condition it actually needed. These are all
-    # parallel branches of the graph, not extra links in the chain - element-web was already behind
-    # matrix-synapse being healthy, and code-server has no dependencies at all - so this sharpens the
-    # condition without lengthening the critical path. baibot is the deliberate exception; see the
-    # note on its healthcheck.
+    # chat2db and code-server report health, so wait for the real thing: the hub proxies chat2db server-side and links straight
+    # into code-server. Letta Code and its key-proxy only need to be started: the hub waits for Letta Code itself (its /readyz)
+    # and sets the agents up when it is ready. The Apps card starts this service, so everything the AI Hub runs is listed here.
     depends_on:
-      letta:
-        condition: service_healthy
-      element-web:
-        condition: service_healthy
       chat2db:
         condition: service_healthy
-      baibot:
-        condition: service_started
       code-server:
         condition: service_healthy
+      letta-code:
+        condition: service_started
+      key-proxy:
+        condition: service_started
     # The AI Hub now reaches the DataPallas backend from its own server side (the /api/dp proxy)
     # instead of from the user's browser, so the CONTAINER has to be able to resolve the host.
     # Docker Desktop provides host.docker.internal automatically; plain Linux Docker does not, and
@@ -38,48 +32,34 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - NODE_ENV=production
-      - LETTA_BASE_URL=http://flowkraft-ai-hub-letta:8283
-      - LETTA_API_KEY=${LETTA_API_KEY:-}
-      - NEXT_PUBLIC_AGENTS_CHAT_URL=${NEXT_PUBLIC_AGENTS_CHAT_URL:-http://localhost:8441}
-      - ELEMENT_URL=http://flowkraft-ai-hub-element-web:80
       - CODE_SERVER_URL=http://localhost:8442
       - CHAT2DB_URL=http://flowkraft-ai-hub-chat2db:8888
       # Where the DataPallas backend is, AS SEEN FROM THIS CONTAINER — a container's own localhost
       # is the container, not the host. This is the only DataPallas setting the AI Hub needs: it
       # holds no credential of its own and forwards the caller's session instead.
       - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
-      # LLM provider config (needed by provision route env check)
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - OPENAI_API_BASE=${OPENAI_API_BASE:-}
-      # Matrix provisioner config (for automated room setup)
-      - MATRIX_HOMESERVER_URL=http://flowkraft-ai-hub-matrix-synapse:8008
-      - MATRIX_SERVER_NAME=localhost
-      # Empty by default: the provisioner uses the DataPallas API key file, which Synapse also reads as
-      # its registration_shared_secret. Set it only for an AI Hub that runs without config/_internal.
-      - MATRIX_REGISTRATION_SECRET=${MATRIX_REGISTRATION_SECRET:-}
       # Letta Code's App Server (the agents): its address and the token file from the letta-code-token volume.
       - LETTA_APP_SERVER_URL=http://flowkraft-ai-hub-letta-code:4500
       - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token
       # AI Providers writes the key-proxy's config.json and keys.json here (helpers/key-proxy/README.md).
       - KEY_PROXY_DIR=/key-proxy
+      # ...and code-server's token for the key-proxy here, while the Anthropic account is connected (Claude Code in code-server).
+      - CODE_SERVER_KEY_PROXY_DIR=/code-server-key-proxy
     ports:
       - "8440:3000"  # AI Hub Dashboard UI
     volumes:
       # Persist SQLite database across container restarts
       - ai-hub-data:/app/data
-      # Custom tools needed by agent provisioner (Python files registered in Letta)
-      - ./custom-tools:/custom-tools:ro
-      # Agent output artifacts — browsed by the workspace UI (read-only)
-      - ./agents-output-artifacts:/app/workspace/agents-output-artifacts:ro
-      # DataPallas config/_internal, read-only - lib/datapallas-api-key.ts reads api-key.txt from it to
-      # register the Matrix bot account (the same file is Synapse's registration secret).
-      - ../../../config/_internal:/app/config/_internal:ro
-      # Mount _ai-hub/ so update-env can read .env.example and write .env to host
-      - .:/ai-hub
+      # The agents' offices and the shared lobby, browsed by the Workspaces page
+      - ./agents-headquarter:/app/workspace/agents-headquarter
+      # _ai-hub/ read-only: the agents' definitions (ui-startpage/src/agents-lc) and skills (.skills) the sync gives Letta Code
+      - .:/ai-hub:ro
       # Letta Code's App Server token, read-only (written by helpers/letta-code/start.sh for this container's user).
       - letta-code-token:/run/letta:ro
       # The key-proxy's files; the hub is the only writer, no agent container mounts this volume.
       - key-proxy-files:/key-proxy
+      # code-server's token for the key-proxy (written by the hub, read by code-server only)
+      - code-server-key-proxy:/code-server-key-proxy
     restart: unless-stopped
     networks:
       - ai-hub-network
@@ -99,12 +79,12 @@ services:
     container_name: flowkraft-ai-hub-tools
     working_dir: /app
     environment:
-      - LETTA_BASE_URL=http://flowkraft-ai-hub-letta:8283
-      - LETTA_API_KEY=${LETTA_API_KEY:-}
+      - LETTA_APP_SERVER_URL=http://flowkraft-ai-hub-letta-code:4500
+      - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token
     volumes:
-      - ./custom-tools:/custom-tools
-      - ./agents-output-artifacts:/agent-output-artifacts
-    # No entrypoint - for running CLI commands like: docker compose run --rm ai-hub-tools npm run agents:list
+      - letta-code-token:/run/letta:ro
+      - ai-hub-data:/app/data
+    # No entrypoint - for running CLI commands like: docker compose run --rm ai-hub-tools npm run agents-lc:list
     #
     # Which is also why this one gets no healthcheck: it is a CLI toolbox, not a service. There is
     # nothing to probe and nothing depends on it. `profiles` keeps it out of a plain
@@ -122,76 +102,12 @@ services:
   # AI Backend Services
   # ============================================
 
-  letta:
-    build:
-      context: .
-      dockerfile: helpers/letta/Dockerfile
-    container_name: flowkraft-ai-hub-letta
-    depends_on:
-      ollama:
-        condition: service_healthy
-    environment:
-      # LLM provider API keys (each activates its native Letta provider)
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      # Default MUST be the real OpenAI URL, not empty: pydantic takes an empty env var over
-      # its default, and Letta flips the handle prefix to "openai-proxy" (and GETs ""/models,
-      # which fails) whenever base_url != "https://api.openai.com/v1" — so an empty value
-      # kills the plain-OpenAI provider entirely. ":-" also covers the set-but-empty case.
-      - OPENAI_API_BASE=${OPENAI_API_BASE:-https://api.openai.com/v1}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - ZAI_API_KEY=${ZAI_API_KEY:-}
-      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
-      - OLLAMA_BASE_URL=http://flowkraft-ai-hub-ollama:11434
-      # Letta clamps every agent's context window to this ceiling at creation
-      # (ModelSettings.global_max_context_window_limit — no env_prefix, so the field
-      # name is the env var verbatim). Set to glm-5.2's real 200K window; Letta's
-      # built-in 32000 default would otherwise cap both the main and sleeptime agents.
-      - GLOBAL_MAX_CONTEXT_WINDOW_LIMIT=200000
-      - AUTO_APPROVE_SHELL_COMMANDS=false
-      - POSTGRES_USER=letta
-      - POSTGRES_PASSWORD=${LETTA_DB_PASSWORD:-letta}
-      - POSTGRES_DB=letta
-    volumes:
-      - letta-data:/var/lib/postgresql/data
-      # DataPallas installation root - all agent resources accessed from here
-      # Set DATAPALLAS_INSTALLATION_FOLDER to your DataPallas installation path
-      # Example: DATAPALLAS_INSTALLATION_FOLDER=C:\datapallas or /opt/datapallas
-      #
-      # Agents access everything via /datapallas:
-      # - Skills: /datapallas/_apps/flowkraft/_ai-hub/.skills
-      # - Agent output artifacts: /datapallas/_apps/flowkraft/_ai-hub/agents-output-artifacts
-      # - WordPress portal: /datapallas/_apps/cms-webportal-playground
-      # - Grails playground: /datapallas/_apps/flowkraft/grails-playground
-      # - Next.js playground: /datapallas/_apps/flowkraft/next-playground
-      # - Backend playground: /datapallas/_apps/flowkraft/bkend-boot-groovy-playground
-      - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
-    # Ports commented - internal services accessed via ai-hub-network
-    # Uncomment only if you need direct external access for debugging
-    # ports:
-    #   - "8283:8283"  # Letta API
-    #   - "5432:5432"  # PostgreSQL
-    #   - "6379:6379"  # Redis
-    restart: unless-stopped
-    networks:
-      - ai-hub-network
-      - default
-    healthcheck:
-      # Use /v1/providers/ endpoint since /health doesn't exist in current Letta version
-      test: ["CMD-SHELL", "curl -sf http://localhost:8283/v1/providers/ || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 300s
-
-  # Letta Code App Server for the agents (the move off the old letta service above). Behind the "letta-code" profile
-  # until the hub switches to it, so a plain `docker compose up` still runs only the old one.
+  # Letta Code App Server: the agents (helpers/letta-code).
   letta-code:
     build:
       context: .
       dockerfile: helpers/letta-code/Dockerfile
     container_name: flowkraft-ai-hub-letta-code
-    profiles: ["letta-code"]
     environment:
       - DISABLE_AUTOUPDATER=1
       # Provider calls go through the key-proxy in this container's network namespace; no provider key here.
@@ -201,7 +117,7 @@ services:
       - letta-code-data:/root/.letta
       # The App Server token, generated at first start; the hub mounts this volume read-only.
       - letta-code-token:/run/letta
-      # DataPallas installation root, as for the old letta service.
+      # DataPallas installation root: every agent reads and writes the whole installation, as before.
       - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
       # The agents' offices (each agent's workdir is /agents-hq/office-<agent>).
       - ./agents-headquarter:/agents-hq
@@ -226,226 +142,35 @@ services:
     build:
       context: helpers/key-proxy
     container_name: flowkraft-ai-hub-key-proxy
-    profiles: ["letta-code"]
     network_mode: "service:letta-code"
     depends_on:
       - letta-code
+    environment:
+      # Listens on letta-code's network too (until config.json says otherwise), for the callers in other containers with their
+      # token (code-server); in the namespace the kernel still names every caller's uid, so an agent stays refused.
+      - KEY_PROXY_LISTEN_HOSTS=0.0.0.0
     volumes:
       # config.json and keys.json, written by the hub (AI Providers); no agent container mounts this volume
       - key-proxy-files:/etc/key-proxy:ro
     restart: unless-stopped
-
-  ollama:
-    image: ollama/ollama:0.13.5
-    container_name: flowkraft-ai-hub-ollama
-    volumes:
-      - ollama-data:/root/.ollama
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        # Start Ollama server in background
-        /bin/ollama serve &
-        OLLAMA_PID=$$!
-
-        # Wait for Ollama API to be ready (max 30 seconds)
-        echo "Waiting for Ollama to start..."
-        for i in $$(seq 1 30); do
-          if /bin/ollama list >/dev/null 2>&1; then
-            echo "Ollama is ready!"
-            break
-          fi
-          sleep 1
-        done
-
-        # Verify Ollama is actually running
-        if ! /bin/ollama list >/dev/null 2>&1; then
-          echo "ERROR: Ollama failed to start"
-          exit 1
-        fi
-
-        # Pull embedding model (skips if already present)
-        echo "Ensuring mxbai-embed-large is available..."
-        if /bin/ollama pull mxbai-embed-large; then
-          echo "Model ready: mxbai-embed-large"
-        else
-          echo "WARNING: Failed to pull model, but continuing if model exists locally"
-        fi
-
-        # Keep container running and wait for Ollama process
-        echo "Ollama container ready"
-        wait $$OLLAMA_PID
-    restart: unless-stopped
-    # Gate health on the EMBEDDING MODEL being pulled, not just the server answering. `ollama
-    # list` succeeds the moment the server is up (with an empty list), so the old check reported
-    # "healthy" while the 670MB pull was still running — and Letta (depends_on: service_healthy)
-    # would boot, sync an EMPTY ollama model list, register 0 embedding models, and every agent
-    # provision then failed "Embedding model ollama/mxbai-embed-large:latest not found". Grepping
-    # for the model makes "healthy" mean "model is actually ready", so Letta only syncs once it's
-    # present. start_period covers the pull on a fresh (wiped) volume before it counts as failed.
-    healthcheck:
-      test: ["CMD-SHELL", "/bin/ollama list | grep -q mxbai-embed-large"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 300s
-    networks:
-      - ai-hub-network
-      - default
-
-  # ============================================
-  # Chat & Collaboration Services
-  # ============================================
-
-  baibot:
-    build:
-      context: ./helpers/baibot
-      dockerfile: Dockerfile
-    container_name: flowkraft-ai-hub-baibot
-    depends_on:
-      letta:
-        condition: service_healthy
-      matrix-synapse:
-        condition: service_healthy
-    environment:
-      - BAIBOT_SEND_N_NEWEST_MESSAGES=1
-      - BAIBOT_CONFIG_FILE_PATH=/app/config.yml
-      - BAIBOT_PERSISTENCE_DATA_DIR_PATH=/data
-      # kraftbot's password is the installation's API key, read from the file at every start; the AI Hub
-      # makes the account with the same key (lib/kraftbot-account.ts). Nothing published in config.yml.
-      - BAIBOT_USER_PASSWORD_FILE=/app/config/_internal/api-key.txt
-    volumes:
-      - ./config/baibot/config.yml:/app/config.yml:ro
-      # DataPallas config/_internal, read-only — where the agents' api_key_file points
-      # (config/_internal/api-key.txt). Without it baibot calls the AI Hub without the API key and
-      # every agent answers 401. Only _internal, not all of config/: the bot takes input from chat
-      # rooms and has no business seeing the database connections.
-      - ../../../config/_internal:/app/config/_internal:ro
-      - baibot-data:/data
-    restart: unless-stopped
-    networks:
-      - ai-hub-network
-      - default
-    # baibot is a Matrix CLIENT: it dials out and listens on nothing, so there is no endpoint to
-    # curl. Two things are still worth asserting, both checked against a live v1.13.0 container on
-    # 2026-09-22.
-    #   1. The process is alive. ENTRYPOINT is ["/bin/sh","-c"] with CMD ["/app/baibot"] and sh does
-    #      NOT exec it - PID 1 is the shell, baibot is a child - so the bot can die while the
-    #      container stays up and "started". Matching on /proc/*/exe rather than /proc/*/cmdline is
-    #      deliberate: cmdline would also match the probe shell running this very string, and pass
-    #      forever.
-    #   2. /data/session.json exists, which baibot writes once it has logged in to the homeserver.
-    # ai-hub-frend still depends on this one with service_started, not service_healthy: the dashboard
-    # renders perfectly well before the bot has logged in, and gating on it would serialise a Matrix
-    # login into the hub start-up for no gain.
-    healthcheck:
-      test: ["CMD-SHELL", "ls -l /proc/*/exe 2>/dev/null | grep -q /app/baibot && test -f /data/session.json"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 120s
-
-  matrix-synapse:
-    image: ghcr.io/element-hq/synapse:v1.131.0
-    container_name: flowkraft-ai-hub-matrix-synapse
-    depends_on:
-      matrix-synapsedb-postgres:
-        condition: service_healthy
-    environment:
-      - SYNAPSE_CONFIG_PATH=/data/homeserver.yaml
-      # Run as root inside the container: /data is the bind-mounted ./config/synapse, which on Linux belongs to whoever
-      # unpacked DataPallas (not Synapse's default uid 991), so Synapse could not write its log and restarted forever.
-      # Docker Desktop (Windows/macOS) does not enforce bind-mount ownership, so there nothing changes.
-      - UID=0
-      - GID=0
-      - DB_USER=${DB_USER:-synapse}
-      - DB_PASSWORD=${DB_PASSWORD:-synapse}
-    volumes:
-      - ./config/synapse:/data
-      # DataPallas config/_internal, read-only - homeserver.yaml takes its registration_shared_secret
-      # from api-key.txt, so every installation has its own and none is published in the repository.
-      - ../../../config/_internal:/datapallas-config/_internal:ro
-      - synapse-data:/data/media_store
-    # Element Web runs in the browser, so the browser needs to reach Synapse
-    # via localhost — this port MUST be exposed for Element Web to work
-    ports:
-      - "8008:8008"  # Matrix Synapse API (required by Element Web in browser)
-    restart: unless-stopped
-    networks:
-      - ai-hub-network
-      - default
-    healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8008/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 240s
-
-  element-web:
-    image: vectorim/element-web:v1.11.102
-    container_name: flowkraft-ai-hub-element-web
-    depends_on:
-      matrix-synapse:
-        condition: service_healthy
-    volumes:
-      - ./config/element/config.json:/app/config.json:ro
-    ports:
-      - "8441:80"  # Element Web Chat UI
-    restart: unless-stopped
-    networks:
-      - ai-hub-network
-      - default
-    # A static nginx bundle: it is either serving config.json or it is broken. wget is what this
-    # image ships (busybox, no curl). This is the same probe the long-running element-web on
-    # internalsystems passes, checked against that container on 2026-09-22.
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost:80/config.json"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-
-  # ============================================
-  # Database Services
-  # ============================================
-
-  matrix-synapsedb-postgres:
-    image: postgres:17-alpine
-    container_name: flowkraft-ai-hub-matrix-db
-    # A database gets a real shutdown window. Compose defaults to 10s and then SIGKILLs, and a
-    # hard-killed server replays its write-ahead log on the NEXT boot - so every rushed stop makes
-    # the following start slower, which makes the next stop more likely to be rushed. The e2e suite
-    # stops and starts these apps repeatedly, so the loop compounds across a run.
-    stop_grace_period: 60s
-    volumes:
-      - synapse-db-data:/var/lib/postgresql/data
-    environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-synapse}
-      POSTGRES_USER: ${DB_USER:-synapse}
-      POSTGRES_DB: matrix-synapsedb
-      PGDATA: /var/lib/postgresql/data/pgdata
-      POSTGRES_INITDB_ARGS: '--lc-collate=C --lc-ctype=C --encoding=UTF8'
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-synapse} -d matrix-synapsedb"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 120s
-    restart: unless-stopped
-    networks:
-      - ai-hub-network
-      - default
 
   code-server:
     container_name: flowkraft-ai-hub-code-server
     build:
       context: ../__devcontainer
       dockerfile: Dockerfile.code-server
+    # Git commits made here carry CODE_SERVER_GIT_USER_NAME / CODE_SERVER_GIT_USER_EMAIL from the AI Hub's .env (neutral defaults).
     command: >-
-      bash -c "git config --global user.name 'flowkraft' &&
-               git config --global user.email 'virgil.trasca@gmail.com' &&
+      bash -c ". /etc/profile.d/claude-key-proxy.sh &&
+               git config --global user.name \"$${CODE_SERVER_GIT_USER_NAME}\" &&
+               git config --global user.email \"$${CODE_SERVER_GIT_USER_EMAIL}\" &&
                code-server --bind-addr 0.0.0.0:8443 --auth none"
+    # No provider key here (any terminal of this code-server could print it): Claude Code reaches Anthropic through the
+    # key-proxy with this install's token while the Anthropic account is connected in AI Providers, else it uses a Claude login
+    # (../__devcontainer/code-server/claude-key-proxy.sh, sourced above for the Claude Code extension and in every terminal).
     environment:
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - CODE_SERVER_GIT_USER_NAME=${CODE_SERVER_GIT_USER_NAME:-flowkraft}
+      - CODE_SERVER_GIT_USER_EMAIL=${CODE_SERVER_GIT_USER_EMAIL:-code-server@localhost}
     volumes:
       # DataPallas project (full repo)
       - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
@@ -453,8 +178,12 @@ services:
       # Workspace files with color configurations
       - ../__devcontainer/workspaces:/workspaces
 
-      # Claude authentication persistence (survives docker compose down -v)
-      - /var/kraft-internalsystems/apps/cvs/shelf-code-server/config/.claude:/root/.claude
+      # Claude Code's login and settings: a named volume (survives a recreate; `docker compose down -v` removes it), out of the
+      # agents' reach. CODE_SERVER_CLAUDE_DIR in the AI Hub's .env puts it in a folder of your own instead.
+      - ${CODE_SERVER_CLAUDE_DIR:-code-server-claude}:/root/.claude
+
+      # The token Claude Code shows the key-proxy (see environment above), read-only
+      - code-server-key-proxy:/run/key-proxy:ro
     ports:
       - "8442:8443"  # Code Server (VS Code in browser)
     restart: unless-stopped
@@ -479,11 +208,8 @@ services:
       context: ./helpers/chat2db
       dockerfile: Dockerfile
     container_name: flowkraft-ai-hub-chat2db
-    depends_on:
-      letta:
-        condition: service_healthy
     environment:
-      # Athena AI via OpenAI-compatible adapter (ai-hub-frend wraps Letta agents)
+      # Athena through the hub's OpenAI-compatible endpoint (ai-hub-frend, the agents on Letta Code)
       - OPENAI_API_BASE=http://flowkraft-ai-hub-frend:3000/api/openai/athena/v1
       - OPENAI_MODEL=letta:athena
     volumes:
@@ -517,12 +243,9 @@ networks:
 
 volumes:
   ai-hub-data:
-  letta-data:
-  ollama-data:
-  baibot-data:
-  synapse-data:
-  synapse-db-data:
   letta-code-data:
   letta-code-token:
   key-proxy-files:
+  code-server-claude:
+  code-server-key-proxy:
 

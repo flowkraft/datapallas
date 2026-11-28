@@ -32,7 +32,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * talking to them, so letting an author talk to them would hand the author an administrator's reach.
  * The test is the backend's {@code useAi} capability (AuthController.capabilitiesOf), and
  * {@link AI_ROUTES} is the list of doors it stands for. The navbar hides the same links by the same
- * flag, but hiding is not the rule: this is. The Matrix bot passes because its key is the ADMIN
+ * flag, but hiding is not the rule: this is. Kilo Code passes because its key is the ADMIN
  * machine identity.
  *
  * WHY THERE IS NOTHING TO CONFIGURE
@@ -43,16 +43,15 @@ import { NextRequest, NextResponse } from 'next/server';
  * in through this app's own form, which posts to the same backend. The same code produces both
  * behaviours because it asks the backend instead of being told.
  *
- * THE MATRIX BOT
+ * KILO CODE
  *
- * baibot calls the agents at /api/openai/<agent>/v1 as an OpenAI client, so it has no cookie; it
- * sends the DataPallas installation API key as `Authorization: Bearer <key>` (read from
- * config/_internal/api-key.txt through api_key_file in config/baibot/config.yml). On those routes the
- * bearer is passed to /auth/me as X-API-Key and the backend decides, exactly as for the playgrounds:
- * a valid key is the machine identity, anything else is anonymous and refused. Nothing is compared
- * here, so this file never needs the key. /api/openai-lc/<agent>/v1 (the same endpoint on Letta Code,
- * also called by Kilo Code in code-server) is treated the same way. Other routes ignore the header, so a stray Authorization
- * header can never stand in for a browser session.
+ * Kilo Code in code-server calls the agents at /api/openai/<agent>/v1 as an OpenAI client, so it has
+ * no cookie; it sends the DataPallas installation API key as `Authorization: Bearer <key>` (read from
+ * config/_internal/api-key.txt, __devcontainer/kilo/kilo.jsonc). On those routes the bearer is passed
+ * to /auth/me as X-API-Key and the backend decides, exactly as for the playgrounds: a valid key is
+ * the machine identity, anything else is anonymous and refused. Nothing is compared here, so this
+ * file never needs the key. Other routes ignore the header, so a stray Authorization header can never
+ * stand in for a browser session.
  *
  * WHAT THIS PROTECTS
  *
@@ -77,18 +76,12 @@ const ALWAYS_PUBLIC = ['/api/dp/auth', '/api/health', '/_next', '/favicon.ico', 
  * a path and everything under it; {@code /chat2} is a prefix, for every agent's chat page.
  */
 const AI_ROUTES = [
-  '/api/chat',
   '/api/chat2db',
-  '/api/agents',
   '/api/agents-lc',
   '/api/openai',
-  '/api/openai-lc',
-  '/api/tools',
   '/api/workspace',
-  '/api/llm',
   '/api/llm-lc',
   '/agents',
-  '/agents-lc',
   '/workspaces',
 ];
 const AI_PAGE_PREFIX = '/chat2';
@@ -142,13 +135,13 @@ export async function middleware(request: NextRequest) {
 }
 
 /**
- * What /auth/me is asked with: the browser's cookie, plus, on the bot's /api/openai routes only, its
- * bearer token as X-API-Key (see THE MATRIX BOT above).
+ * What /auth/me is asked with: the browser's cookie, plus, on the /api/openai routes only, Kilo
+ * Code's bearer token as X-API-Key (see KILO CODE above).
  */
 function identityHeaders(request: NextRequest): Record<string, string> {
   const headers: Record<string, string> = { Cookie: request.headers.get('cookie') ?? '' };
 
-  if (/^\/api\/openai(-lc)?\//.test(request.nextUrl.pathname)) {
+  if (/^\/api\/openai\//.test(request.nextUrl.pathname)) {
     const bearer = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]?.trim();
     if (bearer) headers['X-API-Key'] = bearer;
   }

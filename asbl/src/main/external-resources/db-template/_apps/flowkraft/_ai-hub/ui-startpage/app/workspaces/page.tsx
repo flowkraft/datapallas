@@ -213,7 +213,7 @@ export default function WorkspacesPage() {
     }
   };
 
-  // Convert display path to filesystem-relative path (relative to agents-output-artifacts/)
+  // Convert display path to filesystem-relative path (relative to agents-headquarter/)
   const displayPathToFsRel = (displayPath: string): string | null => {
     if (!displayPath.startsWith('Agents/')) return null;
     const rest = displayPath.slice('Agents/'.length);
@@ -379,7 +379,7 @@ export default function WorkspacesPage() {
             <Link id="btn-back-to-agents" href="/agents" className="text-primary hover:underline">
               &larr; Back
             </Link>
-            <h1 id="workspaces-page-heading" className="text-xl font-bold">Oracle Output Artifacts</h1>
+            <h1 id="workspaces-page-heading" className="text-xl font-bold">The Agents&apos; Offices</h1>
           </div>
 
           {/* Mobile Panel Selector */}
@@ -454,7 +454,7 @@ export default function WorkspacesPage() {
 
                 {files.length === 0 && (
                   <p className="text-xs text-base-content/60 px-3 mt-2">
-                    No output artifacts found. Files will appear here as the oracles work on projects.
+                    No files yet. The agents&apos; offices and the shared lobby fill as the agents work.
                   </p>
                 )}
 

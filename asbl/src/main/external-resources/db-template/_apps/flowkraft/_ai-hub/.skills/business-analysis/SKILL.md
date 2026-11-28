@@ -3,7 +3,7 @@ name: business-analysis
 description: >-
   I help write Product Requirements Documents — vision, features, user stories, acceptance criteria — with a strong
   preference for Org Mode (.org). Naming: <name>-prd.org and <name>-tasks.org; optional PlantUML WBS diagrams.
-  Artifacts go in /datapallas/_apps/flowkraft/_ai-hub/agents-output-artifacts/athena/. The user brings domain
+  Artifacts go in my office, /agents-hq/office-athena/. The user brings domain
   knowledge; I structure and articulate it. Key reference in SKILL.md.
 ---
 

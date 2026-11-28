@@ -91,6 +91,14 @@ RUN install-ext kilocode.Kilo-Code@7.8.40
 COPY kilo/ /root/.config/kilo/
 COPY code-server/User/settings.json /root/.local/share/code-server/User/settings.json
 
+# Claude Code: no provider key in this container. While the Anthropic account is connected in the AI Hub's AI Providers it goes
+# through the key-proxy with this install's token, else it uses a Claude login (code-server/claude-key-proxy.sh says how).
+COPY code-server/claude-key-proxy.sh /etc/profile.d/claude-key-proxy.sh
+RUN echo '. /etc/profile.d/claude-key-proxy.sh' >> /etc/bash.bashrc
+# The code-server-key-proxy volume's folder belongs to the AI Hub's user (1001), which writes the token there: code-server
+# starts first, so the empty volume takes this folder's owner.
+RUN mkdir -p /run/key-proxy && chown 1001:1001 /run/key-proxy
+
 # Commented out (uncomment if needed)
 # RUN code-server --install-extension Gruntfuggly.todo-tree
 # RUN code-server --install-extension tootone.org-mode
