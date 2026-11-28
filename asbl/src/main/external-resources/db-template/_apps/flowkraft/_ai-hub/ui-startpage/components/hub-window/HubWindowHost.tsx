@@ -6,6 +6,7 @@ import { useDpSession } from "@/components/layout/DpSession";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { altDigit, typingIn } from "@/lib/hub-window/keys";
 import { currentLooking, subscribePageContext } from "@/lib/hub-window/lookingAt";
+import { pageEntered } from "@/lib/hub-window/pageProblems";
 import { windowKey, type KeyAction } from "@/lib/hub-window/windowKeys";
 import { chatInline, closeChat, hubWindow, openHubWindow, showChat, toggleChatBox, toggleMinimized, useHubWindow } from "@/lib/hub-window/windowStore";
 import { callOn, currentCall, lookingChanged, setTodoOpen, useCall } from "@/lib/voice/callStore";
@@ -32,7 +33,7 @@ export function HubWindowHost() {
   const w = useHubWindow();
   const pathname = usePathname() || "/";
   const path = useRef(pathname);
-  useEffect(() => { path.current = pathname; }, [pathname]);
+  useEffect(() => { path.current = pathname; pageEntered(pathname); }, [pathname]); // the errors of the page before are not this one's
   const block = () => currentLooking(path.current);
   // a call on: what the page says about itself changed (a canvas's widget got its rows): the call's spoken lines get the block as it is now
   useEffect(() => subscribePageContext(() => { if (callOn()) lookingChanged(block()); }), []);
