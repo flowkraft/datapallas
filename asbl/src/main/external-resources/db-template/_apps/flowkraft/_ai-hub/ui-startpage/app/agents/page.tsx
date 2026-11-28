@@ -52,7 +52,7 @@ export default function AgentsLcPage() {
     return () => { clearTimeout(first); clearInterval(t); };
   }, [load, sync?.phase, sync?.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // /agents?chat=<agent> (a card's Chat link, the builders' old chat pages): the AI Hub window on that agent's tab, with its chat box
+  // /agents?chat=<agent> (a card's Chat link, the builders' old chat pages): that agent's chat box
   useEffect(() => {
     const u = new URL(window.location.href);
     if (!openAgentChat(u.searchParams.get('chat'))) return;

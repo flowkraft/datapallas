@@ -30,7 +30,7 @@ export const CHAT2DB_URL = `${AI_HUB_BASE_URL}/chat2db`;
 export const AGENTS_URL = `${AI_HUB_BASE_URL}/agents`;
 /** URL of an agent's own chat page in the AI Hub, e.g. agentChatUrl('mnemo'). */
 export const agentChatUrl = (slug: string) => `${AI_HUB_BASE_URL}/chat2${slug}`;
-/** URL that opens the AI Hub window on an agent's tab with its chat box (Athena, Hephaestus, Hermes, Apollo), e.g. windowChatUrl('hermes'). */
+/** URL that opens an agent's chat box (Athena, Hephaestus, Hermes, Apollo), e.g. windowChatUrl('hermes'). */
 export const windowChatUrl = (agent: string) => `${AI_HUB_BASE_URL}/agents?chat=${agent}`;
 /** The newest Q/A pair of the AI Hub window's chat box (components/hub-window/ChatPanel.tsx), for captureQAPair. */
 export const WINDOW_QA = {

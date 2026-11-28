@@ -200,13 +200,10 @@ async function runTurns(page: Page, turns: Turn[]): Promise<void> {
   }
 }
 
-/** The AI Hub window on the agent's tab with its chat box: /agents?chat=<agent> opens both. */
+/** The agent's chat box: /agents?chat=<agent> opens it (only it, not the AI Hub window). */
 async function openWindowChat(page: Page, agent: string): Promise<void> {
   await page.goto(windowChatUrl(agent), { waitUntil: 'networkidle' });
-  await page.locator('[data-testid="hub-window"]').waitFor({ state: 'visible', timeout: 20_000 });
   const chat = page.locator(`[data-testid="hub-chat"][data-agent="${agent}"]`);
-  // not shown yet: Alt+2 shows the tab's agent's chat box (the avatar, A, now asks to start a call)
-  if (!(await chat.isVisible({ timeout: 5_000 }).catch(() => false))) await page.keyboard.press('Alt+2');
   await chat.locator('[data-testid="hub-chat-input"]').waitFor({ state: 'visible', timeout: 20_000 });
   await page.waitForTimeout(1000);
 }

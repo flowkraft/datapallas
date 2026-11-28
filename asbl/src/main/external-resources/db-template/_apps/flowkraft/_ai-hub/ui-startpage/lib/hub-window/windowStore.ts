@@ -32,13 +32,13 @@ export function openHubWindow(o: { tab?: HubTabKey; agent?: string } = {}) {
   const tab = byAgent ?? o.tab ?? FIRST_TAB;
   set({ open: true, min: false, tab, ...(byAgent === "builders" && o.agent ? { builder: o.agent } : {}) });
 }
-/** The agent whose chat opens the window (one with a tab: Athena, Hephaestus, Hermes, Apollo), or null (/agents?chat=<agent>, a card's Chat). */
+/** The agent whose Chat is the hub's chat box (one with a tab: Athena, Hephaestus, Hermes, Apollo), or null (/agents?chat=<agent>, a card's Chat). */
 export const windowAgent = (agent: string | null | undefined) => (agent && tabOfAgent(agent) ? agent : null);
-/** A chat with `agent` in the window: on its tab, with its chat box shown. False for an agent with no tab (its Chat is its own page). */
+/** A chat with `agent`: its chat box shown, the AI Hub window left as it is (P opens that). False for an agent with no tab (its Chat is its
+ * own page). */
 export function openAgentChat(agent: string | null | undefined): boolean {
   const a = windowAgent(agent);
   if (!a) return false;
-  openHubWindow({ agent: a });
   set({ chat: { agent: a, hidden: false } });
   return true;
 }
