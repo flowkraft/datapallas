@@ -33,21 +33,21 @@
 // (next to any existing original) so you compare/approve before dropping the suffix —
 // same convention as samples.screens.ts / quickstart.screens.ts.
 //
-// ── z.ai (Athena's model) ───────────────────────────────────────────────────────
-// Athena's model is set in the AI Hub's AI Providers (Settings on /agents) with a z.ai
-// (GLM, OpenAI-compatible) key. Provide it via env at run time — NEVER hard-code it:
-//     cross-env ZAI_API_KEY=<key> ZAI_MODEL=glm-5.2 ZAI_PROVIDER_ID=zai ...
+// ── The AI account (Athena's model) ─────────────────────────────────────────────
+// Athena's model is set in the AI Hub's AI Providers (Settings on /agents) with an account's
+// key (OpenCode Go by default). Provide it via env at run time — NEVER hard-code it:
+//     cross-env E2E_AI_API_KEY=<key> E2E_AI_MODEL=<model> [E2E_AI_ACCOUNT=opencode-go] ...
 // (the db-query skill stays OFF, as shipped — Athena reasons over the schema only; the Chat2DB UI runs the
 // SQL it writes against your connection, so results still render. That's the privacy
 // model the doc describes.)
 //
 // HOW TO RUN (two tests live here, an ORDERED PAIR — the first sets up the shared AI Hub
 // once and the second reuses it, so they must run together in order; both need a REAL
-// ZAI_API_KEY for the live Chat2DB conversations):
+// E2E_AI_API_KEY and E2E_AI_MODEL for the live Chat2DB conversations):
 //   cd frend/reporting
 //   npm run custom:start-server-and-e2e-electron-screens-grep   # E2E_GREP="Leo adaptive exploration|Northwind two-act"
 //   Run the PAIR — the two-act test on its own finds no main model (the setup test is the one
-//   that connects the key). Set ZAI_API_KEY before running.
+//   that connects the key). Set E2E_AI_API_KEY and E2E_AI_MODEL before running.
 //
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -83,17 +83,17 @@ import {
   CHAT2DB_URL,
   AGENTS_URL,
   VIEWPORT,
-  ZAI_API_KEY,
-  ZAI_PROVIDER_ID,
+  E2E_AI_API_KEY,
+  E2E_AI_ACCOUNT,
   dp,
   openSettingsDialog,
-  configureZaiProvider,
+  configureAiProvider,
   waitForAgentsSetUp,
   type Settle,
 } from '../../../helpers/chat-capture-helper';
 
 // AI-Hub constants (AI_HUB_APP_ID, AI_HUB_BASE_URL, CHAT2DB_URL, AGENTS_URL,
-// VIEWPORT), the z.ai provider config (ZAI_PROVIDER_ID/MODEL/API_KEY) and dp() are
+// VIEWPORT), the AI account config (E2E_AI_ACCOUNT/MODEL/API_KEY) and dp() are
 // imported from chat-capture-helper above (shared with chat2agents.screens.ts).
 
 // ── OUTPUT DIRS ───────────────────────────────────────────────────────────────
@@ -161,7 +161,7 @@ electronBeforeAfterAllTest(
     const connCode = SAMPLE_DUCKDB_CONNECTION_CODE;
 
     try {
-      // The ordered suite's setup: this test connects the z.ai key as the agents' main model
+      // The ordered suite's setup: this test connects the AI account's key as the agents' main model
       // and waits for the agents; tests 2 & 3 then reuse them.
 
       // ───────────────────────────────────────────────────────────────────────
@@ -256,13 +256,13 @@ electronBeforeAfterAllTest(
 
       const settingsOpen = await openSettingsDialog(page);
       if (settingsOpen) {
-        // ── 000_02c — every supported account (OpenCode Go, OpenRouter, OpenAI, Anthropic, Gemini,
-        //    Z.ai, Other) in AI Providers BEFORE the z.ai key, so readers see the full choice.
+        // ── 000_02c — AI Providers BEFORE the key: the Connect an account dropdown (OpenCode Go
+        //    first, then OpenRouter, OpenAI, Anthropic, Gemini, Z.ai, Other, Vast.ai).
         await captureDocsScreenshot(page, dp('000_02c_llm-providers'), AI_DIR);
         console.log(`[A] artificial-intelligence/${dp('000_02c_llm-providers')}`);
 
-        // ── 000_03 — the z.ai key saved (the field never shows it back) and glm as the main model.
-        await configureZaiProvider(page);
+        // ── 000_03 — the account's key saved (the field never shows it back) and E2E_AI_MODEL as the main model.
+        await configureAiProvider(page);
         await redactApiKeyForShot(page);
         await captureDocsScreenshot(page, dp('000_03_api_key'), AI_DIR);
         await unredactApiKey(page);
@@ -270,14 +270,14 @@ electronBeforeAfterAllTest(
         await page.keyboard.press('Escape').catch(() => {});
         await page.waitForTimeout(300);
 
-        if (ZAI_API_KEY) {
+        if (E2E_AI_API_KEY) {
           // With a key set, the agents MUST come up — so we ASSERT (throw, don't warn) rather
           // than let a broken setup slip through as a green pass.
           await waitForAgentsSetUp(page);
         } else {
           // No key → no main model. We captured the 000_02c/000_03 forms; the hard failure
           // lands at Block B below (so the run can't report a misleading green pass without a key).
-          console.warn('[A] ZAI_API_KEY empty — captured 000_02c/000_03 forms; no main model set.');
+          console.warn('[A] E2E_AI_API_KEY empty — captured 000_02c/000_03 forms; no main model set.');
         }
       } else {
         console.warn('[A] Settings did not open — skipping 000_02c/000_03.');
@@ -296,11 +296,11 @@ electronBeforeAfterAllTest(
       // ───────────────────────────────────────────────────────────────────────
       // The conversations ARE the point of this spec. If we can't run them, FAIL —
       // never report a green pass for a run that skipped them.
-      if (!ZAI_API_KEY) {
+      if (!E2E_AI_API_KEY) {
         throw new Error(
-          'ZAI_API_KEY is not set — the main model + the 11 Chat2DB conversations (the entire ' +
+          'E2E_AI_API_KEY is not set — the main model + the 11 Chat2DB conversations (the entire ' +
           'point of this spec) did NOT run. The setup shots (000_00–000_03) were captured; ' +
-          're-run with ZAI_API_KEY=<key> (ZAI_MODEL/ZAI_PROVIDER_ID optional) to set up ' +
+          're-run with E2E_AI_API_KEY=<key> E2E_AI_MODEL=<model> (E2E_AI_ACCOUNT optional) to set up ' +
           'Athena and capture the 250_* conversations.',
         );
       }
@@ -314,7 +314,7 @@ electronBeforeAfterAllTest(
       });
       await captureQAPair(page, '250_00_chat2db-er-diagram-light', false); // 1st exchange → full app (grounds the reader)
       if (!answered) {
-        throw new Error("Athena did not answer Leo's ER-diagram question — check glm-5.2 provisioning / the z.ai key.");
+        throw new Error("Athena did not answer Leo's ER-diagram question — check the main model (E2E_AI_MODEL) / the AI account key.");
       }
 
       // ── 2 · First ask + the SQL worry — Leo would rather not write SQL. Expand "Show SQL" on
@@ -437,10 +437,10 @@ electronBeforeAfterAllTest(
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
-    if (!ZAI_API_KEY) {
+    if (!E2E_AI_API_KEY) {
       throw new Error(
-        'ZAI_API_KEY is not set — the two-act video test holds a live Chat2DB conversation ' +
-        'with Athena, which needs a REAL z.ai key. Re-run with ZAI_API_KEY=<key> ' +
+        'E2E_AI_API_KEY is not set — the two-act video test holds a live Chat2DB conversation ' +
+        'with Athena, which needs a REAL AI account key. Re-run with E2E_AI_API_KEY=<key> E2E_AI_MODEL=<model> ' +
         '(the placeholder 123 will fail).',
       );
     }
@@ -763,9 +763,9 @@ electronBeforeAfterAllTest(
 //
 // SELF-CONTAINED: it sets up Athena itself (the setup test's block, minus the
 // 000_* screenshots), so you run ONLY this — no Session-1 re-capture. Needs a REAL
-// Coding-Plan key. Run it (PowerShell, from frend/reporting):
+// AI account key. Run it (PowerShell, from frend/reporting):
 //
-//   $env:ZAI_API_KEY="<coding-plan-key>"; npm run custom:e2e-screens-recapture-error-shots
+//   $env:E2E_AI_API_KEY="<key>"; $env:E2E_AI_MODEL="<model>"; npm run custom:e2e-screens-recapture-error-shots
 //
 // If a run still errors after 8 tries, just run it again (each run is a fresh
 // generation → a new chance at clean SQL). DELETE this whole block once the shots
@@ -775,8 +775,8 @@ electronBeforeAfterAllTest(
   'Chat2DB — Error-shots re-capture (throwaway: 270_17 + 280_40)',
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    if (!ZAI_API_KEY) {
-      throw new Error('ZAI_API_KEY is not set — needed to set up Athena and answer the queries.');
+    if (!E2E_AI_API_KEY) {
+      throw new Error('E2E_AI_API_KEY is not set — needed to set up Athena and answer the queries.');
     }
 
     // The EXACT prompts the two-act test asks — verbatim, so the re-captured shots AND the
@@ -822,7 +822,7 @@ electronBeforeAfterAllTest(
       if (!(await openSettingsDialog(chat))) {
         throw new Error('Settings did not open on /agents — cannot set up Athena.');
       }
-      await configureZaiProvider(chat);
+      await configureAiProvider(chat);
       await chat.keyboard.press('Escape').catch(() => {});
       await waitForAgentsSetUp(chat);
 
@@ -922,7 +922,7 @@ electronBeforeAfterAllTest(
 // helpers in learn.screens.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 
-// openSettingsDialog, configureZaiProvider and waitForAgentsSetUp are imported from
+// openSettingsDialog, configureAiProvider and waitForAgentsSetUp are imported from
 // chat-capture-helper (shared with chat2agents.screens.ts).
 
 
@@ -1250,7 +1250,7 @@ function extractOptions(text: string): string[] {
   return [...new Set(opts)];
 }
 
-/** Grey-out the z.ai account's key field before a screenshot so the real key NEVER lands in a doc
+/** Grey-out the AI account's key field before a screenshot so the real key NEVER lands in a doc
  *  image (the input is type=password and emptied after Save already, but this is belt-and-suspenders). */
 async function redactApiKeyForShot(page: Page): Promise<void> {
   await page.evaluate((id) => {
@@ -1265,7 +1265,7 @@ async function redactApiKeyForShot(page: Page): Promise<void> {
       `padding:0 10px;box-sizing:border-box;color:#374151;font-size:12px;font-family:monospace;`;
     ov.textContent = '••••••••••••••  (API key hidden)';
     document.body.appendChild(ov);
-  }, ZAI_PROVIDER_ID);
+  }, E2E_AI_ACCOUNT);
 }
 async function unredactApiKey(page: Page): Promise<void> {
   await page.evaluate(() => document.getElementById('__api-key-redaction')?.remove());

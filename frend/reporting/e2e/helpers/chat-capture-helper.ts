@@ -11,7 +11,7 @@
 // for Athena (Chat2DB) AND Hephaestus/Hermes/Apollo/Pythia/Mnemosyne (their own
 // chat2<agent> pages in OUR app — no Element Web / Matrix automation).
 //
-// Requires ZAI_API_KEY at run time (+ Docker for the AI Hub). Same posture as the
+// Requires E2E_AI_API_KEY and E2E_AI_MODEL at run time (+ Docker for the AI Hub). Same posture as the
 // original: best-effort against the live :8440 UI; run headed and adjust if a step
 // misses.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -40,10 +40,10 @@ export const WINDOW_QA = {
 
 export const VIEWPORT = { width: 1500, height: 980 };
 
-// ── z.ai PROVIDER (the agents' LLM) ─────────────────────────────────────────────
-export const ZAI_PROVIDER_ID = process.env.ZAI_PROVIDER_ID || 'zai';
-export const ZAI_MODEL = process.env.ZAI_MODEL || 'glm-5.2';
-export const ZAI_API_KEY = process.env.ZAI_API_KEY || ''; // supply at run time; empty = skip
+// ── The AI account (the agents' LLM): OpenCode Go unless E2E_AI_ACCOUNT names another (an id of AI Providers) ──
+export const E2E_AI_ACCOUNT = process.env.E2E_AI_ACCOUNT || 'opencode-go';
+export const E2E_AI_MODEL = process.env.E2E_AI_MODEL || ''; // one of the account's models; set it with the key
+export const E2E_AI_API_KEY = process.env.E2E_AI_API_KEY || ''; // supply at run time; empty = skip
 
 /** Every error box of the chat: the newest answer's (#chat-last-error) and the older ones' (chat-error-<msg id>). */
 export const CHAT_ERROR_BOXES = '[id^="chat-error-"], #chat-last-error';
@@ -73,35 +73,38 @@ export async function openSettingsDialog(page: Page): Promise<boolean> {
 }
 
 /**
- * With Settings open: save ZAI_API_KEY on the Z.ai account, then make ZAI_MODEL the agents' main model. Throws on
+ * With Settings open: save E2E_AI_API_KEY on the E2E_AI_ACCOUNT account, then make E2E_AI_MODEL the agents' main model. Throws on
  * any step that doesn't take when a real key is set. Leaves the dialog open.
  */
-export async function configureZaiProvider(page: Page, model: string = ZAI_MODEL): Promise<void> {
-  const strict = !!ZAI_API_KEY;
+export async function configureAiProvider(page: Page, model: string = E2E_AI_MODEL): Promise<void> {
+  const strict = !!E2E_AI_API_KEY;
   const t0 = Date.now();
   const mark = (label: string) => console.log(`[cfg +${((Date.now() - t0) / 1000).toFixed(1)}s] ${label}`);
 
-  const account = page.locator(`#ai-account-${ZAI_PROVIDER_ID}`);
+  // the accounts not connected yet are one dropdown: the account picked there shows its key form (connected already: no option, its line is there)
+  await page.locator('#ai-account-pick').selectOption(E2E_AI_ACCOUNT, { timeout: 6000 }).catch(() => {});
+  const account = page.locator(`#ai-account-${E2E_AI_ACCOUNT}`);
   await account.waitFor({ state: 'visible', timeout: 8000 });
   await account.scrollIntoViewIfNeeded().catch(() => {});
-  mark(`account ${ZAI_PROVIDER_ID} shown`);
+  mark(`account ${E2E_AI_ACCOUNT} shown`);
 
   if (!strict) {
-    console.warn('[cfg] ZAI_API_KEY empty — skipping key/model.');
+    console.warn('[cfg] E2E_AI_API_KEY empty — skipping key/model.');
     return;
   }
 
-  const keyInput = page.locator(`#ai-account-key-${ZAI_PROVIDER_ID}`);
-  await keyInput.fill(ZAI_API_KEY);
+  if (!model) throw new Error('[cfg] E2E_AI_MODEL is not set: name one of the account\'s models (Settings > AI Providers lists them).');
+  const keyInput = page.locator(`#ai-account-key-${E2E_AI_ACCOUNT}`);
+  await keyInput.fill(E2E_AI_API_KEY);
   if (!(await keyInput.inputValue())) throw new Error('[cfg] API key field did not populate');
-  await page.locator(`#ai-account-save-${ZAI_PROVIDER_ID}`).click({ timeout: 6000 });
+  await page.locator(`#ai-account-save-${E2E_AI_ACCOUNT}`).click({ timeout: 6000 });
   await page
-    .locator(`#ai-account-status-${ZAI_PROVIDER_ID}[data-connected="true"]`)
+    .locator(`#ai-account-status-${E2E_AI_ACCOUNT}[data-connected="true"]`)
     .waitFor({ state: 'visible', timeout: 20_000 })
-    .catch(() => { throw new Error('[cfg] the Z.ai account did not show "connected" after Save.'); });
+    .catch(() => { throw new Error(`[cfg] the ${E2E_AI_ACCOUNT} account did not show "connected" after Save.`); });
   mark('key saved (kept by the key-proxy)');
 
-  await page.locator('#ai-main-model-account').selectOption(ZAI_PROVIDER_ID, { timeout: 6000 });
+  await page.locator('#ai-main-model-account').selectOption(E2E_AI_ACCOUNT, { timeout: 6000 });
   await page.locator('#ai-main-model-input').fill(model);
   await page.locator('#ai-main-model-apply').click({ timeout: 6000 });
   await page
@@ -144,17 +147,17 @@ export async function waitForAgentsSetUp(page: Page, timeoutMs = 300_000): Promi
 }
 
 /**
- * Boot the AI Hub (Electron app → external :8440 browser), connect the z.ai key as the agents' main model and wait
- * for the agents. Returns the external browser + the :8440 page. Requires ZAI_API_KEY.
+ * Boot the AI Hub (Electron app → external :8440 browser), connect the AI account's key and model as the agents' main
+ * model and wait for the agents. Returns the external browser + the :8440 page. Requires E2E_AI_API_KEY and E2E_AI_MODEL.
  * Does NOT capture the 000_* setup shots — those already come from chat2db.screens.ts.
  */
 export async function bootAiHubWithAgents(
   firstPage: Page,
 ): Promise<{ externalBrowser: Browser; page: Page }> {
-  if (!ZAI_API_KEY) {
+  if (!E2E_AI_API_KEY || !E2E_AI_MODEL) {
     throw new Error(
-      'ZAI_API_KEY is not set — the agent conversations cannot run. ' +
-      'Re-run with ZAI_API_KEY=<key> (ZAI_MODEL/ZAI_PROVIDER_ID optional).',
+      'E2E_AI_API_KEY or E2E_AI_MODEL is not set — the agent conversations cannot run. ' +
+      'Re-run with E2E_AI_API_KEY=<key> E2E_AI_MODEL=<model> (E2E_AI_ACCOUNT optional, OpenCode Go by default).',
     );
   }
 
@@ -173,9 +176,9 @@ export async function bootAiHubWithAgents(
   await page.locator('#agents-page-heading').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
 
   if (!(await openSettingsDialog(page))) {
-    throw new Error('Settings did not open on /agents — cannot connect the z.ai key.');
+    throw new Error('Settings did not open on /agents — cannot connect the AI account key.');
   }
-  await configureZaiProvider(page);
+  await configureAiProvider(page);
   await page.keyboard.press('Escape').catch(() => {});
   await waitForAgentsSetUp(page);
 

@@ -33,9 +33,9 @@
 // the Seed-Data video), copies the shipped billing-portal _custom example, and changes only their
 // data model + brand. So specialist runs are independent; Athena-first is no longer required.
 //
-// HOW TO RUN: needs Docker (AI Hub) + a z.ai Coding-Plan key.
+// HOW TO RUN: needs Docker (AI Hub) + an AI account key and model (OpenCode Go by default).
 //   cd frend/reporting
-//   # E2E_SPEC="chat2agents.screens.ts", E2E_GREP="AI Crew — chat2agents", ZAI_API_KEY=<key>
+//   # E2E_SPEC="chat2agents.screens.ts", E2E_GREP="AI Crew — chat2agents", E2E_AI_API_KEY=<key>, E2E_AI_MODEL=<model>
 //   # optional: CHAT2AGENTS_ONLY=athena|hephaestus|hermes|apollo  (run one agent at a time —
 //   #           the full ~90-pair run against a small model is long)
 //   npm run custom:start-server-and-e2e-electron-screens-grep
