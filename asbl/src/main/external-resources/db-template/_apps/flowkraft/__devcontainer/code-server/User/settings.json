@@ -1,0 +1,5 @@
+{
+  "telemetry.telemetryLevel": "off",
+  "kilo-code.new.autocomplete.enableAutoTrigger": false,
+  "kilo-code.new.agentManager.worktreePool": false
+}

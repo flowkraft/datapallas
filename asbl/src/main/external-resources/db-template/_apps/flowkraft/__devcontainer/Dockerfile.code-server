@@ -71,7 +71,10 @@ RUN install-ext humao.rest-client
 RUN install-ext emmanuelbeziat.vscode-great-icons
 
 # Java/Maven/Python development
-RUN install-ext vscjava.vscode-java-pack
+# The Java pack is not installed: it builds the opened Maven projects into their target/classes by itself, which can
+# restart an app running from them. For Java support uncomment the line and rebuild the image (Java 17 and Maven
+# stay installed above: the agents build with them).
+# RUN install-ext vscjava.vscode-java-pack
 #RUN code-server --install-extension ms-python.python
 
 RUN install-ext jebbs.plantuml
@@ -79,7 +82,14 @@ RUN install-ext jebbs.plantuml
 # Org Mode
 RUN install-ext realDestroyer.org-vscode
 
-RUN install-ext RooVeterinaryInc.roo-cline
+# Kilo Code: a chat with the AI Hub's agents, through the hub's OpenAI-compatible endpoint (its Kilo mode).
+# Preconfigured, so a fresh install works with no setup: kilo/ is Kilo's own config (one provider for every agent,
+# an agent file per agent with Kilo's own tools denied, its compaction and snapshots off), and code-server's User
+# settings turn off what would run by itself (the autocomplete backend at startup, the pool of spare git worktrees)
+# and telemetry.
+RUN install-ext kilocode.Kilo-Code@7.8.40
+COPY kilo/ /root/.config/kilo/
+COPY code-server/User/settings.json /root/.local/share/code-server/User/settings.json
 
 # Commented out (uncomment if needed)
 # RUN code-server --install-extension Gruntfuggly.todo-tree

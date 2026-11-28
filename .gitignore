@@ -128,11 +128,6 @@ bkend/server/config/
 playground
 testground
 
-.roo
-.roomodes
-!.roo-config/**
-memory-bank
-
 .venv
 
 **/backup/**/*.csv

@@ -1,0 +1,46 @@
+// Kilo Code configuration for the AI Hub's agents (copied into the code-server image at ~/.config/kilo/kilo.jsonc).
+// ONE provider for all agents: the hub's OpenAI-compatible endpoint. The header X-Client: kilo tells it the request comes
+// from Kilo, so it takes the agent from the sentinel of the agent file, keeps only the newest user message and answers
+// Kilo's helper calls itself (ui-startpage/src/services/letta-code/openaiHandler.ts).
+// The key is the installation's API key, read at run time from the installation mounted at /datapallas: it is never
+// written into the image or into this file.
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "provider": {
+    "datapallas": {
+      "name": "DataPallas AI Hub agents",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": {
+        "baseURL": "http://flowkraft-ai-hub-frend:3000/api/openai/kilo/v1",
+        "apiKey": "{file:/datapallas/config/_internal/api-key.txt}",
+        "headers": { "X-Client": "kilo" }
+      },
+      "models": {
+        "agents": {
+          "name": "AI Hub agents",
+          "limit": { "context": 1000000, "output": 32000 },
+          "modalities": { "input": ["text", "image"], "output": ["text"] },
+          "attachment": true
+        }
+      }
+    }
+  },
+  "model": "datapallas/agents",
+  "default_agent": "athena",
+  // Letta Code owns the conversation, its memory and its compaction: Kilo must not compact or prune on its own.
+  "compaction": { "auto": false, "prune": false },
+  // Kilo never edits files here (its tools are denied in every agent file): no snapshots of the workspace.
+  "snapshot": false,
+  "lsp": false,
+  "agent": {
+    // hide Kilo's own agents so the picker lists only the AI Hub's
+    "code": { "disable": true },
+    "build": { "disable": true },
+    "plan": { "disable": true },
+    "ask": { "disable": true },
+    "debug": { "disable": true },
+    "orchestrator": { "disable": true },
+    // no session titles: they would be a model call
+    "title": { "disable": true }
+  }
+}

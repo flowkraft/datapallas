@@ -50,7 +50,8 @@ import { NextRequest, NextResponse } from 'next/server';
  * config/_internal/api-key.txt through api_key_file in config/baibot/config.yml). On those routes the
  * bearer is passed to /auth/me as X-API-Key and the backend decides, exactly as for the playgrounds:
  * a valid key is the machine identity, anything else is anonymous and refused. Nothing is compared
- * here, so this file never needs the key. Other routes ignore the header, so a stray Authorization
+ * here, so this file never needs the key. /api/openai-lc/<agent>/v1 (the same endpoint on Letta Code,
+ * also called by Kilo Code in code-server) is treated the same way. Other routes ignore the header, so a stray Authorization
  * header can never stand in for a browser session.
  *
  * WHAT THIS PROTECTS
@@ -80,6 +81,7 @@ const AI_ROUTES = [
   '/api/chat2db',
   '/api/agents',
   '/api/openai',
+  '/api/openai-lc',
   '/api/tools',
   '/api/workspace',
   '/api/llm',
@@ -143,7 +145,7 @@ export async function middleware(request: NextRequest) {
 function identityHeaders(request: NextRequest): Record<string, string> {
   const headers: Record<string, string> = { Cookie: request.headers.get('cookie') ?? '' };
 
-  if (request.nextUrl.pathname.startsWith('/api/openai/')) {
+  if (/^\/api\/openai(-lc)?\//.test(request.nextUrl.pathname)) {
     const bearer = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]?.trim();
     if (bearer) headers['X-API-Key'] = bearer;
   }
