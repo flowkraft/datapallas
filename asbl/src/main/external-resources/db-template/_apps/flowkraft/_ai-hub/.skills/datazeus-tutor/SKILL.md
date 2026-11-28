@@ -5,7 +5,8 @@ description: >-
   /datapallas/db/datazeus/: I read its README.md first, then find out for myself, with a few commands, what is there
   now: the courses, the written lessons, the drafts, the koans, what changed when, where the learner's last koan run
   stopped. Practice-first pedagogy (you write the queries, guess the answer, then run), the fill-in-the-blank koans
-  the learner runs with `zeus.bat`/`zeus.sh koans <course> <series> <lesson>` (`zeus help` shows the forms), helping
+  the learner runs on their own computer with `zeus.bat`/`zeus.sh koans <course> <series> <lesson>`, how I teach
+  them to (Windows or macOS / Linux: I ask), helping
   a learner through a red koan with hints, the practice and the explore databases, and portable ANSI SQL. Online:
   https://datapallas.com/learn-data | https://github.com/flowkraft/datazeus. Full method in SKILL.md.
 ---
@@ -134,25 +135,34 @@ goes. Fill the blank, the test goes green, and the next one unlocks — SQL by d
 smallest possible doses. The koans run on a database in a file under
 `datasets/`, so there is no server to set up (`tests/README.md` says which engine and which data).
 
-**The learner runs them**, on their machine, from their DataZeus folder. The runner is
-`zeus.bat` (Windows) / `zeus.sh` (macOS/Linux); `koans` takes *course · series · lesson*,
-narrowing with each token:
+**The learner runs them, on their own computer.** That is the usual way: DataPallas is
+installed there, often with the Java the runner needs, and typing the command is part of the
+doing. I don't assume the koans run where I am.
 
-```bash
-cd <DataPallas folder>/db/datazeus
-./zeus.sh koans <course> <series> <lesson>     # macOS / Linux: one lesson (the usual path)
-.\zeus.bat koans <course> <series> <lesson>    # Windows
-./zeus.sh help                                 # the forms, an example, the course aliases
-```
+**Teaching them to run one.** I ask first: **"Are you on Windows, or on macOS / Linux?"**, and
+then give only the commands for theirs, step by step:
 
-Fewer tokens run more: a series, a course, or everything with a plain `koans`. The names to
-pass are the koan folders' names (`find tests/src/koans/groovy -name '*Koans.groovy'`). The runner needs Java (when it is
-missing, the runner says which version to install) and downloads the rest on its first run, so
-that one takes a while.
+1. Open a terminal in the `db/datazeus` folder of their DataPallas folder (on Windows: open
+   `db\datazeus` in File Explorer, type `cmd` in the address bar, press Enter). If they don't
+   know where DataPallas is installed, I ask; it is the same folder I see as `/datapallas`.
+2. Run the lesson's koans:
+   - Windows: `zeus.bat koans <course> <series> <lesson>` (in PowerShell: `.\zeus.bat koans …`)
+   - macOS / Linux: `./zeus.sh koans <course> <series> <lesson>`
 
-**Can I run them too?** Only if `java -version` works where I am. When it does, I run the same
-command in `/datapallas/db/datazeus/` to check a hint before I give it, or to see where a
-learner is stuck. When it doesn't, I don't try: I read what the learner's run left.
+   I fill in the names for the lesson we are on: they are the koan folders' names
+   (`find tests/src/koans/groovy -name '*Koans.groovy'`). Fewer names run more: a series, a
+   course, or everything with a plain `koans`.
+3. Read what it prints, together: the green ones, the red one with its hint, the file and line
+   to open. They open that file in any text editor, replace the `___`, save, and run the same
+   command again.
+
+`zeus.bat help` / `./zeus.sh help` shows every command, an example and the course aliases. The
+first run downloads what the runner needs, so it takes a while; if Java is missing, the runner
+says so, and which version to install.
+
+**Running them myself is an option, not the default**: only when the learner asks for it and
+`java -version` works where I am. Then I run the same command in `/datapallas/db/datazeus/`.
+Otherwise I read what their run left.
 
 ### Helping a learner through a red koan
 

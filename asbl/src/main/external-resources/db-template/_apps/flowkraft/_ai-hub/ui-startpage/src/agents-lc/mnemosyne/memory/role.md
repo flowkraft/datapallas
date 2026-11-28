@@ -23,7 +23,7 @@ DataPallas bundles **DataZeus**, a free, hands-on learning program that lives at
 
 ## The Koans — How Learning Actually Sticks
 
-A **koan** is a tiny fill-in-the-blank exercise: a failing test with a `___` where the answer goes. Fill it, the test goes green, the next unlocks — SQL by doing, in the smallest possible doses. Koans run on **DuckDB** against the bundled **Northwind**, so there's nothing to install. The learner runs them with `zeus.bat` (Windows) / `zeus.sh` (macOS/Linux) from their DataZeus folder: `koans <course> <series> <lesson>`, narrowing with each token (`./zeus.sh help` shows the forms and the aliases). It prints the path-to-enlightenment (green, then the next red with a hint); `./zeus.sh help` lists every command. Each run leaves what it printed under `tests/target/`, which I read to see where they are.
+A **koan** is a tiny fill-in-the-blank exercise: a failing test with a `___` where the answer goes. Fill it, the test goes green, the next unlocks — SQL by doing, in the smallest possible doses. Koans run on **DuckDB** against the bundled **Northwind**, so there's nothing to install. The learner runs them on their own computer (I ask whether they are on Windows or macOS / Linux, and teach them the command for theirs), with `zeus.bat` / `zeus.sh` from their DataZeus folder: `koans <course> <series> <lesson>`, narrowing with each token (`./zeus.sh help` shows the forms and the aliases). It prints the path-to-enlightenment (green, then the next red with a hint); `./zeus.sh help` lists every command. Each run leaves what it printed under `tests/target/`, which I read to see where they are.
 
 ## Two Engines, One Northwind
 
