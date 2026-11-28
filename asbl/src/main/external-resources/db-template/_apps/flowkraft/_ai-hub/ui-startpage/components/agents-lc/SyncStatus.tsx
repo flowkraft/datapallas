@@ -1,6 +1,7 @@
 "use client";
 
-/** The sync's state, above the Agents page's tabs: the hub creates and refreshes its agents by itself whenever Letta Code is ready. */
+/** The sync's state, above the Agents page's tabs: the hub creates and refreshes its agents by itself whenever Letta Code is ready.
+ * Shown while it waits or runs; a failed one is not shown. */
 export type SyncStatusView = {
   phase: "waiting" | "syncing" | "done" | "failed";
   ready: boolean;
@@ -32,21 +33,5 @@ export function SyncStatus({ sync }: { sync: SyncStatusView | null }) {
         <progress className="progress progress-info w-full" value={sync.done} max={Math.max(sync.total, 1)} />
       </div>
     );
-  // one line per reason, with the agents it hit (the same reason for all six is said once)
-  const byReason = new Map<string, string[]>();
-  for (const e of sync.errors) byReason.set(e.error, [...(byReason.get(e.error) ?? []), e.key]);
-  return (
-    <div id="agents-sync-status" className={`${box} border-error/40 bg-error/10`}>
-      <div className="font-semibold mb-1">The agents could not be set up.</div>
-      <div>In DataPallas, Help → Apps / Starter Packs → Apps: stop the AI Hub, then start it again. The setup runs again by itself each time Letta Code, the agents&apos; engine, starts. If it fails again, send the details below to support@datapallas.com.</div>
-      <details className="mt-2">
-        <summary className="cursor-pointer text-base-content/70">Details</summary>
-        <ul className="list-disc ml-5 mt-1 space-y-1">
-          {[...byReason].map(([error, keys]) => (
-            <li key={error} className="font-mono text-xs break-all">{keys.join(", ")}: {error}</li>
-          ))}
-        </ul>
-      </details>
-    </div>
-  );
+  return null; // a failed setup: nothing the user can do about it (the reasons stay in /api/agents-lc, sync.errors)
 }
