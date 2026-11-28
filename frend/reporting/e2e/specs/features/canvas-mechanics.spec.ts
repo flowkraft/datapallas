@@ -3618,18 +3618,20 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
     let createdId: string | undefined;
 
     try {
-      // − With a canvas on the list (answered on purpose) there is no "create your first" button.
+      // − With a canvas on the list (answered on purpose) there is no empty state.
       await g3AnswerCanvasList(page, [g3FakeCanvas()]);
       await page.goto(CANVAS_LIST_URL);
       await expect(page.locator('#canvasCard-e2e-mech-m45-fake')).toBeVisible({ timeout: 30_000 });
-      await expect(page.locator('#btnNewCanvasEmpty')).toHaveCount(0);
+      await expect(page.getByText('No canvases yet')).toHaveCount(0);
       await page.unroute(/\/explorations$/);
 
-      // + With nothing on the list (answered on purpose) the empty state offers it, and it creates a canvas and opens it.
+      // + With nothing on the list (answered on purpose) the empty state says so, with no second New Canvas button: the one
+      //   New Canvas at the top creates a canvas and opens it.
       await g3AnswerCanvasList(page, []);
       await page.goto(CANVAS_LIST_URL);
-      await expect(page.locator('#btnNewCanvasEmpty')).toBeVisible({ timeout: 30_000 });
-      await page.locator('#btnNewCanvasEmpty').click();
+      await expect(page.getByText('No canvases yet')).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('#btnNewCanvasEmpty')).toHaveCount(0);
+      await page.locator('#btnNewCanvas').click();
       await page.waitForURL(/\/explore-data\/[^/]+$/, { timeout: 30_000 });
       createdId = canvasIdOf(page);
       await expect(page.locator('#btnCanvasName')).toHaveText('Untitled Canvas', { timeout: 30_000 });
@@ -6980,8 +6982,8 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
       await expect.poll(async () => (await saved(dup!.id)).name,
         { message: 'the new name is saved', timeout: 20_000, intervals: [500] }).toBe(`${name} renamed`);
 
-      // + New from a demo: the shipped demo canvases, and a copy of one, opened at once. Every one is
-      //   offered, the 25 originals and their "(low-code)" twins, each by its folder in the samples.
+      // + New from a demo (under New Canvas's ▾): the shipped demo canvases, one version of each, and a copy of one, opened at
+      //   once. A demo with a "(low-code)" twin is offered as the twin only (named without the suffix); each by its folder.
       const fs = await import('fs');
       const path = await import('path');
       const { E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH } = await import('../../utils/paths');
@@ -6990,18 +6992,22 @@ test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search ca
         .filter((d) => d.startsWith('g-dd-') && fs.existsSync(path.join(samples, d, `${d}.canvas.json`)))
         .sort();
       expect(demoCanvases.filter((d) => !d.endsWith('-low-code')).length, 'the 25 demos ship').toBe(25);
+      const oneEach = demoCanvases.filter((d) => !demoCanvases.includes(`${d}-low-code`));
+      await page.locator('#btnNewCanvasMore').click();
       await page.locator('#btnNewFromDemo').click();
       await expect(page.locator('#dlgNewFromDemo')).toBeVisible();
       await expect.poll(async () => (await page.locator('[id^="btnDemoCanvas-"]').evaluateAll(
         (els) => els.map((el) => el.id.slice('btnDemoCanvas-'.length)))).sort(),
-        { message: 'every shipped demo canvas is offered', timeout: 10_000 }).toEqual(demoCanvases);
-      await page.locator('#btnDemoCanvas-g-dd-fulfillment').click();
+        { message: 'one version of each shipped demo is offered', timeout: 10_000 }).toEqual(oneEach);
+      await expect(page.locator('#dlgNewFromDemo'), 'no "(low-code)" in the names').not.toContainText('(low-code)');
+      await page.locator('#btnDemoCanvas-g-dd-fulfillment-low-code').click();
       await page.waitForURL(/\/explore-data\/canvas-/, { timeout: 30_000 });
       const fromDemo = page.url().split('/explore-data/')[1].split(/[?#]/)[0];
       made.push(fromDemo);
-      const shipped = JSON.parse(fs.readFileSync(path.join(samples, 'g-dd-fulfillment/g-dd-fulfillment.canvas.json'), 'utf8'));
+      const shipped = JSON.parse(fs.readFileSync(path.join(samples, 'g-dd-fulfillment-low-code/g-dd-fulfillment-low-code.canvas.json'), 'utf8'));
+      await expect.poll(async () => (await saved(fromDemo)).name,
+        { message: 'named as the demo, without "(low-code)"', timeout: 20_000, intervals: [500] }).toBe(shipped.name.replace(/ \(low-code\)$/, ''));
       const opened = await saved(fromDemo);
-      expect(opened.name, 'named as the demo').toBe(shipped.name);
       expect(opened.connectionId, 'on the demo\'s connection').toBe(shipped.connection_id);
       expect(opened.exportedReportCode, 'published nowhere: the demo\'s dashboard stays the demo\'s').toBeFalsy();
       expect((JSON.parse(opened.state).widgets as Array<{ id: string }>).map((w) => w.id), 'the demo\'s widgets')

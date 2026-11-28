@@ -15,6 +15,10 @@ import { ShareDialog } from "@/components/explore-data/export/ShareDialog";
 const publishedCodeOf = (canvas: Canvas | null): string =>
   (canvas as { exportedReportCode?: string | null } | null)?.exportedReportCode ?? "";
 
+/** A demo's "(low-code)" twin: its id (the folder) ends so, its name too. */
+const LOW_CODE_ID = "-low-code";
+const LOW_CODE_NAME = / \(low-code\)$/;
+
 export default function DataCanvasListPage() {
   const router = useRouter();
   const [canvases, setCanvases] = useState<Canvas[]>([]);
@@ -34,6 +38,7 @@ export default function DataCanvasListPage() {
   const [renameText, setRenameText] = useState("");
   const [demos, setDemos] = useState<{ id: string; name: string; description?: string | null }[] | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
+  const [newMenu, setNewMenu] = useState(false); // New Canvas's ▾: New from a demo
 
   const fetchCanvases = async () => {
     const data = await listCanvases();
@@ -72,15 +77,20 @@ export default function DataCanvasListPage() {
     await updateCanvas(canvas.id, { name });
   };
 
+  /** One version of each demo: where a demo has a "(low-code)" twin, the twin (it builds visually where it can, in SQL where it must,
+   *  which is what people look at to learn), named without the suffix. */
   const openDemos = async () => {
-    setDemos(await listDemoCanvases());
+    setNewMenu(false);
+    const all = await listDemoCanvases();
+    setDemos(all.filter((d) => !all.some((o) => o.id === `${d.id}${LOW_CODE_ID}`)).map((d) => ({ ...d, name: d.name.replace(LOW_CODE_NAME, "") })));
   };
 
   /** A new canvas, a copy of the demo's, opened at once (#36). */
-  const createFromDemo = async (demoId: string) => {
+  const createFromDemo = async (demoId: string, name: string) => {
     setDemoBusy(true);
     try {
       const canvas = await createCanvasFromDemo(demoId);
+      if (demoId.endsWith(LOW_CODE_ID)) await updateCanvas(canvas.id, { name }); // the copy named as listed, without "(low-code)"
       router.push(`/explore-data/${canvas.id}`);
     } finally {
       setDemoBusy(false);
@@ -158,23 +168,40 @@ export default function DataCanvasListPage() {
             Build interactive dashboards visually
           </p>
         </div>
-        <div className="flex items-center gap-2">
-        <button
-          id="btnNewFromDemo"
-          onClick={openDemos}
-          title="Start from a copy of one of the shipped dashboard demos"
-          className="px-4 py-2 rounded-lg border border-base-300 text-base-content text-sm font-medium hover:bg-base-200 transition-colors"
-        >
-          New from a demo
-        </button>
+        <div className="relative flex items-center">
         <button
           id="btnNewCanvas"
           onClick={handleCreate}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-content text-sm font-medium hover:bg-primary/90 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 rounded-l-lg bg-primary text-primary-content text-sm font-medium hover:bg-primary/90 transition-colors"
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
           New Canvas
         </button>
+        <button
+          id="btnNewCanvasMore"
+          type="button"
+          onClick={() => setNewMenu(!newMenu)}
+          aria-label="More ways to start a canvas"
+          aria-expanded={newMenu}
+          title="More ways to start a canvas"
+          className="px-2 py-2 rounded-r-lg bg-primary text-primary-content border-l border-primary-content/25 hover:bg-primary/90 transition-colors"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4" aria-hidden="true"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg>
+        </button>
+        {newMenu && <>
+          <div className="fixed inset-0 z-30" onClick={() => setNewMenu(false)} />
+          <div className="absolute right-0 top-full mt-1 z-40 w-64 bg-base-100 border border-base-300 rounded-box shadow-lg py-1">
+            <button
+              id="btnNewFromDemo"
+              type="button"
+              onClick={openDemos}
+              className="w-full text-left px-4 py-2 hover:bg-base-200"
+            >
+              <span className="block text-sm text-base-content">New from a demo…</span>
+              <span className="block text-xs text-base-content/60">A copy of a shipped dashboard demo, to change or learn from</span>
+            </button>
+          </div>
+        </>}
         </div>
       </div>
 
@@ -197,16 +224,8 @@ export default function DataCanvasListPage() {
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-12 h-12 mx-auto mb-4 text-base-content/30"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" /></svg>
           <h3 className="text-lg font-medium text-base-content mb-1">No canvases yet</h3>
           <p className="text-sm text-base-content/60 mb-4">
-            Create your first canvas to start building a dashboard
+            Create your first canvas with New Canvas, above, to start building a dashboard
           </p>
-          <button
-            id="btnNewCanvasEmpty"
-            onClick={handleCreate}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-primary-content text-sm font-medium hover:bg-primary/90 transition-colors"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
-            New Canvas
-          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -401,7 +420,7 @@ export default function DataCanvasListPage() {
                   key={demo.id}
                   type="button"
                   disabled={demoBusy}
-                  onClick={() => createFromDemo(demo.id)}
+                  onClick={() => createFromDemo(demo.id, demo.name)}
                   className="w-full text-left px-3 py-2 rounded-md border border-base-300 hover:border-primary/40 hover:bg-primary/5 disabled:opacity-50"
                 >
                   <span className="block text-sm font-medium text-base-content">{demo.name}</span>
