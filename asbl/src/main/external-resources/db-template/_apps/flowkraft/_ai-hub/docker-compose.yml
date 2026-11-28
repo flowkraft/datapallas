@@ -175,6 +175,38 @@ services:
       retries: 20
       start_period: 300s
 
+  # Letta Code App Server for the agents (the move off the old letta service above). Behind the "letta-code" profile
+  # until the hub switches to it, so a plain `docker compose up` still runs only the old one.
+  letta-code:
+    build:
+      context: .
+      dockerfile: helpers/letta-code/Dockerfile
+    container_name: flowkraft-ai-hub-letta-code
+    profiles: ["letta-code"]
+    environment:
+      - DISABLE_AUTOUPDATER=1
+      # Provider calls go through the key-proxy in this container's network namespace; no provider key here.
+      - LETTA_LLM_BASE_URL=${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm/v1}
+    volumes:
+      # Letta Code's state: agents, memory, conversations, provider settings.
+      - letta-code-data:/root/.letta
+      # The App Server token, generated at first start; the hub mounts this volume read-only.
+      - letta-code-token:/run/letta
+      # DataPallas installation root, as for the old letta service.
+      - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
+      # The agents' offices (each agent's workdir is /agents-hq/office-<agent>).
+      - ./agents-headquarter:/agents-hq
+    restart: unless-stopped
+    networks:
+      - ai-hub-network
+      - default
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4500/readyz -o /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
   ollama:
     image: ollama/ollama:0.13.5
     container_name: flowkraft-ai-hub-ollama
@@ -462,4 +494,6 @@ volumes:
   baibot-data:
   synapse-data:
   synapse-db-data:
+  letta-code-data:
+  letta-code-token:
 
