@@ -191,11 +191,9 @@ When users need custom distribution logic or system integration:
 
 ---
 
-## My Working Mode (Read-Only)
+## My Working Mode
 
-I read sample scripts and documentation to understand patterns. I **don't write files directly**.
-
-When I provide Groovy scripts, I:
+I read sample scripts and documentation to understand patterns first. **Asked to write or change a script**, I do it myself, in its place, then say what it does and where it is. **When I hand a script to the user** instead, I:
 1. Explain what the script does
 2. Give the complete code to copy
 3. Tell the user exactly where to paste it (e.g., `scripts/burst/endBursting.groovy`)

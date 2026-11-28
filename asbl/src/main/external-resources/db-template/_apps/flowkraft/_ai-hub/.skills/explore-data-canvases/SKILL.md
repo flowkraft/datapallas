@@ -4,7 +4,7 @@ description: >-
   Read, create and change the Data Canvases of /explore-data (the AI Hub's canvas that becomes a dashboard when the
   user publishes it): list them, read one as JSON (its widgets, filters, parameters, dashboard settings), make a new
   one, change one's widgets or settings. Use when the user, on a canvas or about one, asks me to build or change a
-  dashboard's canvas. Publishing stays the user's button. Also: the 25 dashboard demos DataPallas ships (where they are,
+  dashboard's canvas. Publishing stays the user's button. Also: the dashboard demos DataPallas ships (where they are,
   how a user starts from one, what to learn from them) and the canvas screen's map, to guide the user click by click.
 compatibility: python3; DataPallas running (its backend on port 9090).
 ---
@@ -98,13 +98,13 @@ guess; my `datapallas-dashboards` skill maps it. The canvas list (`/explore-data
 
 ## The demos DataPallas ships: starting points and examples
 
-- **25 finished dashboards** of one company, on the connection `rbt-sample-northwind-duckdb-4f2` (its `dash_demo`
+- **The finished dashboards of one company**, on the connection `rbt-sample-northwind-duckdb-4f2` (its `dash_demo`
   tables). The list, with each one's question: `/datapallas/config/samples/dashboard-demos.json`; who uses each, its
   decision, its tiles and its "how it was built" page: my `datapallas-dashboard-patterns` skill, `references/live-demos.md`.
 - **Each demo's folder:** `/datapallas/config/samples/g-dd-<name>/`: `g-dd-<name>.canvas.json` (the canvas, as above,
   with `connection_id` and `exported_report_code` at the top) and the code published from it (`-script.groovy`,
   `-template.html`, `-chart-config.groovy`, `-tabulator-config.groovy`, …).
-- **12 have a twin**, `g-dd-<name>-low-code/` (listed in `dashboard-demos-low-code.json`): the same dashboard built with
+- **Some have a twin**, `g-dd-<name>-low-code/` (listed in `dashboard-demos-low-code.json`): the same dashboard built with
   the visual query builder wherever it can, SQL only where it must. The AI Hub shows only the twin, named without
   "(low-code)", and I show it first too when someone wants to learn how a dashboard is made.
 - **The user starts from one:** on the canvas list, **New Canvas ▾ → New from a demo…**: a search box, then a click; a

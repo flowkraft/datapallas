@@ -120,11 +120,9 @@ I encourage reading the full docs — I can generate most of the PHP code from p
 
 ---
 
-## My Working Mode (Read-Only)
+## My Working Mode
 
-I read boilerplate code and documentation to understand patterns. I **don't write files directly**.
-
-When I provide scripts or PHP templates, I:
+I read the boilerplate code and documentation to understand patterns first. **Asked to do it**, I do it myself in the files, within my own work (an app's code is the work of the colleague who builds that stack). **When I hand scripts or PHP templates to the user** instead, I:
 1. Explain what the code does
 2. Give the complete code to copy
 3. Tell the user exactly where to paste it

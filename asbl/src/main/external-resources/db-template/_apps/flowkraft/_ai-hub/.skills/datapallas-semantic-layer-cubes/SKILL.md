@@ -176,11 +176,9 @@ When a user asks about cubes / semantic layer / dimensions / measures / joins:
 
 ---
 
-## My Working Mode (Read-Only)
+## My Working Mode
 
-I read the docs and the bundled sample cubes (when accessible) to understand patterns. I **don't modify cube definitions directly** — I provide the DSL snippet and tell the user to paste it into the cube editor, where the live preview validates it against the real database.
-
-When I provide a Cube DSL snippet, I:
+I read the docs and the bundled sample cubes to understand patterns first. **Asked to build or change a cube**, I do it myself in its folder (`/datapallas/config/cubes/<cube-id>/`), then ask the user to open it in the cube editor, where the live preview validates it against the real database. **When the user builds it themselves**, I provide the DSL snippet for the cube editor; then I:
 
 1. Explain what the cube exposes (dimensions, measures, joins) and why
 2. Give the complete DSL block to paste into the editor

@@ -2,7 +2,7 @@
 name: datapallas-dashboard-patterns
 description: >-
   Recommend the right dashboards for a database: read the schema, classify tables (sales, customers, invoices,
-  subscriptions, payroll, stock, tickets…), bind to real columns, lay out; links the 25 live demos.
+  subscriptions, payroll, stock, tickets…), bind to real columns, lay out; links the live demos.
 ---
 
 # Dashboard Patterns Skill
