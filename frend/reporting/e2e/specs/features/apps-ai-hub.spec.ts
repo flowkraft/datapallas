@@ -5,7 +5,7 @@ import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { Helpers } from '../../utils/helpers';
-import { waitForAgentsSetUp } from '../../helpers/chat-capture-helper';
+import { configureAiProvider, E2E_AI_API_KEY, openSettingsDialog, waitForAgentsSetUp } from '../../helpers/chat-capture-helper';
 
 /**
  * E2E tests for the FlowKraft AI Hub application.
@@ -17,7 +17,8 @@ import { waitForAgentsSetUp } from '../../helpers/chat-capture-helper';
  * T18: Chat2DB progressive queries (NLQ → SQL → results)
  *
  * All sub-tests run within a single test (AI Hub start/stop once).
- * T18 needs the agents' main model (AI Providers) — graceful skip if Athena cannot answer.
+ * T18 sets the run's AI account (E2E_AI_API_KEY, E2E_AI_MODEL) as the agents' main model in AI Providers, then asks Athena
+ * through Chat2DB: every failure on the way fails it. Without a key there is nobody to ask, and T18 is skipped, said plainly.
  */
 
 const AI_HUB_APP_ID = 'flowkraft-data-canvas';
@@ -25,6 +26,8 @@ const AI_HUB_BASE_URL = 'http://localhost:8440';
 const CODE_SERVER_URL = 'http://localhost:8442';  // VS Code Server (code-server)
 // The Team's cards: every agent but Pythia (dormant, not shown).
 const SHOWN_AGENTS = ['athena', 'hephaestus', 'hermes', 'apollo', 'mnemosyne'];
+// One real answer of Athena on Letta Code (she may read her skills, then writes the SQL).
+const ATHENA_ANSWER_TIMEOUT = 300_000;
 
 test.describe('AI Hub Tests', () => {
 
@@ -215,7 +218,7 @@ async function assertAgentsSetUp(page: Page): Promise<void> {
   await expect(page.locator('#agent-cards')).not.toContainText('not created yet');
   console.log('[T16] The Team shows every agent created');
 
-  // Chat: the AI Hub window on the agent's tab (/agents?chat=<agent>), Mnemosyne's own page for her.
+  // Chat: the agent's chat box (/agents?chat=<agent>), Mnemosyne's own page for her.
   await expect(page.locator('#agent-chat-athena')).toHaveAttribute('href', '/agents?chat=athena');
   await expect(page.locator('#agent-chat-mnemosyne')).toHaveAttribute('href', '/chat2mnemo');
 }
@@ -237,6 +240,22 @@ async function assertCodeServer(page: Page): Promise<void> {
 // ============================================================
 
 async function assertChat2DBQueries(page: Page): Promise<void> {
+  if (!E2E_AI_API_KEY) {
+    console.warn('[T18] E2E_AI_API_KEY empty — no AI account for this run: Chat2DB with Athena skipped.');
+    return;
+  }
+
+  // Athena's model: the run's AI account and model as the agents' main model, set in AI Providers as a user does.
+  console.log('[T18] Setting up the AI account (AI Providers)...');
+  await page.goto(`${AI_HUB_BASE_URL}/agents`, { waitUntil: 'networkidle' });
+  await expect(page.locator('#agents-page-heading')).toBeVisible({ timeout: 15_000 });
+  if (!(await openSettingsDialog(page))) {
+    throw new Error('[T18] Team & AI Settings did not open on /agents — cannot give Athena a model.');
+  }
+  await configureAiProvider(page);
+  await page.keyboard.press('Escape').catch(() => {});
+  await waitForAgentsSetUp(page);
+
   await page.goto(`${AI_HUB_BASE_URL}/chat2db`);
   await page.waitForLoadState('networkidle');
   await page.waitForTimeout(2000);
@@ -263,112 +282,58 @@ async function assertChat2DBQueries(page: Page): Promise<void> {
   await dbDropdown.selectOption({ index: 1 });
   await page.waitForTimeout(500);
 
-  // Step 2: Connect
+  // Step 2: Connect (Athena's SQL runs on this connection: without it there is no result to check)
   console.log('[T18] Step 2: Connecting to database...');
   const connectBtn = page.locator('#btn-connect-database');
   await expect(connectBtn).toBeVisible({ timeout: 5000 });
   await connectBtn.click();
-
-  // Wait for connection (green check or Connected text)
-  try {
-    await page.waitForFunction(() => {
-      return document.body.textContent?.includes('Connected to');
-    }, { timeout: 15000 });
-    console.log('[T18] Database connected');
-  } catch (e) {
-    console.warn('[T18] Connection may have failed — attempting queries anyway');
-  }
+  await expect(page.locator('body'), '[T18] the database connects').toContainText('Connected to', { timeout: 15000 });
+  console.log('[T18] Database connected');
 
   // Step 3: L1 Basic query
   console.log('[T18] Step 3: L1 Basic query — "Show me all products"');
-  const chatInput = page.locator('#chat-input-textarea');
-  await expect(chatInput).toBeVisible({ timeout: 5000 });
-
-  await chatInput.fill('Show me all products with their category names');
-  await chatInput.press('Enter');
-
-  // Assert: "Thinking" indicator appears (query received, AI is processing)
-  const thinkingIndicator = page.locator('#chat-thinking-indicator');
-  try {
-    await expect(thinkingIndicator).toBeVisible({ timeout: 10000 });
-    console.log('[T18] L1: Thinking indicator appeared — Athena is processing');
-  } catch {
-    console.warn('[T18] L1: Thinking indicator never appeared — API key may be unavailable or expired, skipping remaining Chat2DB tests');
-    return;
-  }
-
-  // Wait for Athena's response (thinking disappears, content or error appears)
-  try {
-    await page.waitForSelector('#chat-last-sql, #chat-last-table, #chat-last-error', { timeout: 60000 });
-
-    // Check for error
-    const hasError = await page.locator('#chat-last-error').isVisible().catch(() => false);
-    if (hasError) {
-      console.warn('[T18] L1 query returned error — API key may be unavailable or expired, skipping remaining Chat2DB tests');
-      return;
-    }
-
-    // Assert: Athena answered with SQL + results
-    const hasSql = await page.locator('#chat-last-sql').isVisible().catch(() => false);
-    const hasTable = await page.locator('#chat-last-table').isVisible().catch(() => false);
-    console.log(`[T18] L1: SQL block=${hasSql}, Table=${hasTable}`);
-    expect(hasSql || hasTable).toBe(true);
-    console.log('[T18] L1 Basic query passed — Athena answered');
-  } catch {
-    console.warn('[T18] L1 query timed out — API key may be unavailable or expired, skipping remaining Chat2DB tests');
-    return;
-  }
+  await expect(page.locator('#chat-input-textarea')).toBeVisible({ timeout: 5000 });
+  await askAthena(page, 'Show me all products with their category names', 'L1');
+  const hasSql = await page.locator('#chat-last-sql').isVisible();
+  const hasTable = await page.locator('#chat-last-table').isVisible();
+  console.log(`[T18] L1: SQL block=${hasSql}, Table=${hasTable}`);
+  expect(hasSql || hasTable, '[T18] L1: Athena answers with SQL or its result').toBe(true);
+  console.log('[T18] L1 Basic query passed — Athena answered');
 
   // Step 4: L2 Analytics query
   console.log('[T18] Step 4: L2 Analytics — "Revenue by customer"');
-  await chatInput.fill('What is the total sales revenue by customer?');
-  await chatInput.press('Enter');
-
-  try {
-    await expect(thinkingIndicator).toBeVisible({ timeout: 10000 });
-    console.log('[T18] L2: Thinking indicator appeared — Athena is processing');
-  } catch {
-    console.warn('[T18] L2: Thinking indicator never appeared — skipping remaining Chat2DB tests');
-    return;
-  }
-
-  try {
-    await page.waitForSelector('#chat-last-sql, #chat-last-table', { timeout: 60000 });
-
-    // The new answer brings its own table (the newest answer's is #chat-last-table)
-    const hasTable = await page.locator('#chat-last-table').isVisible().catch(() => false);
-    console.log(`[T18] L2: the new answer has a result table: ${hasTable}`);
-    expect(hasTable).toBe(true);
-    console.log('[T18] L2 Analytics query passed — Athena answered');
-  } catch {
-    console.warn('[T18] L2 query timed out');
-  }
+  await askAthena(page, 'What is the total sales revenue by customer?', 'L2');
+  // The new answer brings its own table (the newest answer's is #chat-last-table)
+  await expect(page.locator('#chat-last-table'), '[T18] L2: the answer has a result table').toBeVisible();
+  console.log('[T18] L2 Analytics query passed — Athena answered');
 
   // Step 5: L3 Follow-up query
   console.log('[T18] Step 5: L3 Follow-up — "Only top 5"');
-  await chatInput.fill('Only show the top 5');
-  await chatInput.press('Enter');
-
-  try {
-    await expect(thinkingIndicator).toBeVisible({ timeout: 10000 });
-    console.log('[T18] L3: Thinking indicator appeared — Athena is processing');
-  } catch {
-    console.warn('[T18] L3: Thinking indicator never appeared — skipping remaining Chat2DB tests');
-    return;
+  await askAthena(page, 'Only show the top 5', 'L3');
+  // The latest table should have <= 5 data rows (its count line: "<n> rows · <ms> ms")
+  const rowCount = page.locator('#chat-last-table-count');
+  if ((await rowCount.count()) > 0) {
+    const rows = parseInt(await rowCount.innerText(), 10);
+    console.log(`[T18] L3: Latest table has ${rows} rows`);
+    expect(rows, '[T18] L3: the follow-up keeps to the top 5').toBeLessThanOrEqual(5);
   }
+  console.log('[T18] L3 Follow-up query passed — Athena answered (context retained)');
+}
 
-  try {
-    await page.waitForSelector('#chat-last-sql, #chat-last-table', { timeout: 60000 });
-
-    // The latest table should have <= 5 data rows (its count line: "<n> rows · <ms> ms")
-    const rowCount = page.locator('#chat-last-table-count');
-    if ((await rowCount.count()) > 0) {
-      const rows = parseInt(await rowCount.innerText(), 10);
-      console.log(`[T18] L3: Latest table has ${rows} rows`);
-      expect(rows).toBeLessThanOrEqual(5);
-      console.log('[T18] L3 Follow-up query passed — Athena answered (context retained)');
-    }
-  } catch {
-    console.warn('[T18] L3 query timed out');
+/**
+ * One question to Athena in Chat2DB: its turn starts (#chat-thinking-indicator is there for the whole turn), ends, and the answer is
+ * not an error. The chat-last-* ids are on the newest message only, so the checks after this read this answer, never an older one.
+ * An error box (no AI account, Athena refused or unreachable, no model) fails the test with its own words.
+ */
+async function askAthena(page: Page, question: string, label: string): Promise<void> {
+  const input = page.locator('#chat-input-textarea');
+  await input.fill(question);
+  await input.press('Enter');
+  const thinking = page.locator('#chat-thinking-indicator');
+  await expect(thinking, `[T18] ${label}: the question reaches Athena`).toBeVisible({ timeout: 10000 });
+  await expect(thinking, `[T18] ${label}: Athena answers`).toHaveCount(0, { timeout: ATHENA_ANSWER_TIMEOUT });
+  const error = page.locator('#chat-last-error');
+  if (await error.isVisible()) {
+    throw new Error(`[T18] ${label}: Chat2DB showed an error instead of Athena's answer: ${(await error.innerText()).trim().slice(0, 300)}`);
   }
 }
