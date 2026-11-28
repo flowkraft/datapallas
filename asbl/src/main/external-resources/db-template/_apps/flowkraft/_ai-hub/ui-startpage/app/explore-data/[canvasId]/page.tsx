@@ -19,6 +19,7 @@ import { FilterBar } from "@/components/explore-data/FilterBar";
 import { SelectionBar } from "@/components/explore-data/SelectionBar";
 import { toast } from "sonner";
 import { setPageContext } from "@/lib/hub-window/lookingAt";
+import { offerPageShot } from "@/lib/hub-window/tabShot";
 import { setTurnHooks } from "@/lib/hub-window/chatSessions";
 import { canvasAbout, canvasTurnHooks, type CanvasRecord } from "@/lib/explore-data/canvas-door";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
@@ -131,6 +132,12 @@ export default function CanvasEditorPage({ params }: PageProps) {
     if (!loading) setPageContext(canvasAbout({ id: canvasId, name, connectionId, widgets, selectedWidgetId, results: queryResults, filterValues, componentsReady }));
   }, [loading, canvasId, name, connectionId, widgets, selectedWidgetId, queryResults, filterValues, componentsReady]);
   useEffect(() => () => setPageContext(""), []);
+  // the chat box's camera: the canvas as the user sees it (its toolbar, filters, widgets and panels)
+  useEffect(() => {
+    if (loading) return;
+    offerPageShot({ what: "the canvas", el: () => document.getElementById("canvasBuilderRoot") });
+    return () => offerPageShot(null);
+  }, [loading]);
   useEffect(() => {
     if (loading) return;
     setTurnHooks(canvasTurnHooks({

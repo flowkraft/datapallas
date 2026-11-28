@@ -21,7 +21,11 @@ export function addPictures(waiting: string[], added: string[]): { pictures: str
 
 /** A picture as a JPEG data: URL, shrunk (in the browser: createImageBitmap and a canvas; on white, as a JPEG has no transparency). */
 export async function shrinkPicture(file: Blob): Promise<string> {
-  const bmp = await createImageBitmap(file);
+  return shrinkImage(await createImageBitmap(file));
+}
+
+/** A picture already read (a file's, a screenshot's: tabShot.ts) as a JPEG data: URL, shrunk; the bitmap is closed. */
+export function shrinkImage(bmp: ImageBitmap): string {
   const { width, height } = fitWithin(bmp.width, bmp.height);
   const c = document.createElement("canvas");
   c.width = width; c.height = height;

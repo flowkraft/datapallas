@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ClipboardEvent, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -10,6 +10,7 @@ import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/chatSessions";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
+import { canShootTab, pageShot, subscribePageShot, tabShot } from "@/lib/hub-window/tabShot";
 import { clearCall, endCall, sendCommand, sendTyped, setCallMode, setTodoOpen, startCall, stopTalking, useCall, type CallState, type Pose } from "@/lib/voice/callStore";
 import { isTodolist, NO_TODOLIST_HERE } from "@/components/meetings/slashCommands";
 import { StickyNote, TodoChip } from "@/components/meetings/TodoListModal";
@@ -19,8 +20,8 @@ import { openPrompts, usePromptsContext, withPrompt } from "@/lib/prompts/prompt
 /*
  * The AI Hub window's chat box with one agent: the lines of the agent's lifelong conversation said here, voice or typed (a call: the bar
  * under the head, lib/voice/callStore.ts; a line typed while the call is on goes to the call), its answers rendered as the chat pages render them (markdown, PlantUML, html), a line typed while the agent answers waits for its turn,
- * Stop ends the turn on its way. Pictures: pasted, dropped or picked with the gallery button, shrunk, at most 4, sent with the line (the hub
- * saves them in the agent's office). `block()` is what the user is looking at, put in front of each line. Floating at the bottom right (Alt+2
+ * Stop ends the turn on its way. Pictures: pasted, dropped or picked with the gallery button, or, on a page that offers it (a canvas), the
+ * camera's screenshot of the page as the user sees it (tabShot.ts); shrunk, at most 4, sent with the line (the hub saves them in the agent's office). `block()` is what the user is looking at, put in front of each line. Floating at the bottom right (Alt+2
  * shows or minimizes it; in a call, A too) or `inline` in the window's tab (the Kanban boards switched off).
  */
 const GalleryIcon = () => (
@@ -28,6 +29,12 @@ const GalleryIcon = () => (
     <rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="10" r="1.8" /><path d="M21 16l-5-5-8 9" />
   </svg>
 );
+const CameraIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="13" r="3.5" />
+  </svg>
+);
+const noSubscribe = () => () => {};
 
 export const POSE: Record<Pose, { word: string; ink: string }> = {
   connecting: { word: "connecting…", ink: "#6b7280" }, listening: { word: "listening", ink: "#15803d" }, hearing: { word: "hearing you", ink: "#0d9488" },
@@ -104,6 +111,10 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const [pictures, setPictures] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const gallery = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const shot = useSyncExternalStore(subscribePageShot, pageShot, () => null); // what the page offers to screenshot (a canvas), if anything
+  const canShoot = useSyncExternalStore(noSubscribe, canShootTab, () => false);
+  const [shooting, setShooting] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const lastText = lines[lines.length - 1]?.text;
@@ -118,6 +129,20 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
     setPictures((was) => { const r = addPictures(was, got); setNote(r.dropped ? `At most ${MAX_PICTURES} pictures with a line: ${r.dropped} left out.` : ""); return r.pictures; });
   };
   const fromFiles = async (files: Iterable<File>) => add(await picturesFrom(files));
+  // the camera: the page as the user sees it, the chat box hidden for the picture (floating over the page)
+  const shoot = async () => {
+    const el = shot?.el();
+    if (!el || shooting) return;
+    if (inCall) { setNote("Pictures go with typed lines, not in a call."); return; }
+    setShooting(true); setNote("");
+    try {
+      const box = root.current?.closest<HTMLElement>('[data-testid="hub-chat-box"]');
+      add([await tabShot(el, box ? [box] : [])]);
+    } catch (e) {
+      const m = e as Error;
+      setNote(m?.name === "NotAllowedError" ? "No screenshot: sharing this tab was not allowed (the browser asks once)." : `No screenshot: ${m?.message || m}`);
+    } finally { setShooting(false); }
+  };
   const onPaste = (e: ClipboardEvent) => { const f = Array.from(e.clipboardData?.files ?? []).filter((x) => x.type.startsWith("image/")); if (!f.length) return; e.preventDefault(); void fromFiles(f); };
   const onDrop = (e: DragEvent) => { const f = Array.from(e.dataTransfer?.files ?? []).filter((x) => x.type.startsWith("image/")); if (!f.length) return; e.preventDefault(); void fromFiles(f); };
   const send = () => {
@@ -131,7 +156,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const onKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } };
 
   return (
-    <div className={`flex flex-col min-h-0 ${inline ? "flex-1 border border-base-300 rounded-box" : "h-full"}`} data-testid="hub-chat" data-agent={agent} data-inline={inline ? "true" : "false"}
+    <div ref={root} className={`flex flex-col min-h-0 ${inline ? "flex-1 border border-base-300 rounded-box" : "h-full"}`} data-testid="hub-chat" data-agent={agent} data-inline={inline ? "true" : "false"}
       onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
       <div className="flex items-center gap-2 px-3 py-2 border-b border-base-300">
         {Avatar && <Avatar size={28} />}
@@ -163,6 +188,11 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       <div className="flex items-end gap-2 p-2 border-t border-base-300" data-hub-chat-input>
         <input ref={gallery} type="file" accept="image/*" multiple hidden data-testid="hub-chat-gallery-input" onChange={(e) => { const f = e.target.files; e.target.value = ""; if (f) void fromFiles(Array.from(f)); }} />
         <button type="button" className="btn btn-ghost btn-sm btn-square" data-testid="hub-chat-gallery" disabled={inCall} title={inCall ? "Pictures go with typed lines, not in a call" : `Attach a picture (or paste or drop one; at most ${MAX_PICTURES})`} aria-label="Attach a picture" onClick={() => gallery.current?.click()}><GalleryIcon /></button>
+        {shot && (
+          <button type="button" className="btn btn-ghost btn-sm btn-square" data-testid="hub-chat-screenshot" disabled={inCall || shooting || !canShoot}
+            title={inCall ? "Pictures go with typed lines, not in a call" : !canShoot ? "This browser cannot share the tab here (it needs https, or localhost)" : `Attach a screenshot of ${shot.what}, as you see it (the browser asks once to share this tab)`}
+            aria-label={`Attach a screenshot of ${shot.what}`} onClick={() => void shoot()}>{shooting ? <span className="loading loading-spinner loading-xs" /> : <CameraIcon />}</button>
+        )}
         <textarea ref={input} rows={2} className="textarea textarea-bordered textarea-sm flex-1 min-w-0 resize-none" data-testid="hub-chat-input" placeholder={inCall ? `Type to ${name} in the call…` : `Message ${name}…`}
           value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onPaste={onPaste} />
         {busy
