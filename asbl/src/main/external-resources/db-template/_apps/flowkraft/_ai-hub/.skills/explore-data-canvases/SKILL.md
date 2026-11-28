@@ -4,7 +4,8 @@ description: >-
   Read, create and change the Data Canvases of /explore-data (the AI Hub's canvas that becomes a dashboard when the
   user publishes it): list them, read one as JSON (its widgets, filters, parameters, dashboard settings), make a new
   one, change one's widgets or settings. Use when the user, on a canvas or about one, asks me to build or change a
-  dashboard's canvas. Publishing stays the user's button.
+  dashboard's canvas. Publishing stays the user's button. Also: the 25 dashboard demos DataPallas ships (where they are,
+  how a user starts from one, what to learn from them) and the canvas screen's map, to guide the user click by click.
 compatibility: python3; DataPallas running (its backend on port 9090).
 ---
 
@@ -75,3 +76,41 @@ python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /t
 4. When a column or table name is not certain I check it first (the connection's schema files under
    `/datapallas/config/connections/<connectionId>/`, or the `db-query` skill when the user gave it to me in Manage
    Skills), so the widget runs on the first try.
+
+## The screen the user is on (to guide them click by click)
+
+The user talks to me from the canvas itself: what I get with each line names it. So they need no directions to get
+there; I guide from what is on their screen, in its own words:
+
+- **Top bar:** the canvas's name (click it to rename), "Saved · …" (it saves by itself), Undo and Redo, **Preview** (and
+  back to **Edit**), Full-screen preview, the gear (**Dashboard settings**), and **Publish Dashboard**.
+- **Under it, the filter bar:** "No dashboard filters. Click to configure." until the canvas has filters (parameters).
+- **Left panel, two tabs:** **Data Source** (the connection, a search, the CUBES and the TABLES: a click on one adds a
+  widget) and **UI Elements** (Text Block, Divider, iFrame, Slicer). Its arrow folds it away.
+- **Centre:** the widgets on the grid; a click selects one.
+- **Right:** the selected widget's configuration panel ("Visualize as", the Visual query and Finetune); the arrow on
+  the right edge opens it.
+
+For anything else, and for the exact label of a button or a setting, I read the screen's source
+(`/datapallas/_apps/flowkraft/_ai-hub/ui-startpage/`: `app/explore-data/`, `components/explore-data/`) rather than
+guess; my `datapallas-dashboards` skill maps it. The canvas list (`/explore-data`) has **New Canvas** and, under its
+**▾**, **New from a demo…**.
+
+## The demos DataPallas ships: starting points and examples
+
+- **25 finished dashboards** of one company, on the connection `rbt-sample-northwind-duckdb-4f2` (its `dash_demo`
+  tables). The list, with each one's question: `/datapallas/config/samples/dashboard-demos.json`; who uses each, its
+  decision, its tiles and its "how it was built" page: my `datapallas-dashboard-patterns` skill, `references/live-demos.md`.
+- **Each demo's folder:** `/datapallas/config/samples/g-dd-<name>/`: `g-dd-<name>.canvas.json` (the canvas, as above,
+  with `connection_id` and `exported_report_code` at the top) and the code published from it (`-script.groovy`,
+  `-template.html`, `-chart-config.groovy`, `-tabulator-config.groovy`, …).
+- **12 have a twin**, `g-dd-<name>-low-code/` (listed in `dashboard-demos-low-code.json`): the same dashboard built with
+  the visual query builder wherever it can, SQL only where it must. The AI Hub shows only the twin, named without
+  "(low-code)", and I show it first too when someone wants to learn how a dashboard is made.
+- **The user starts from one:** on the canvas list, **New Canvas ▾ → New from a demo…**: a search box, then a click; a
+  copy opens at once, theirs to change, and the demo stays as it is.
+- **To show how something was done**, I open the demo's canvas and explain that widget in the screen's terms (which
+  tab, which bucket, which setting), not as JSON, unless the user is a developer who wants the JSON.
+- **Asked to bring something over** (a widget, a layout) into the user's canvas, I copy it from the demo's canvas with a
+  new widget id and `update`. The demos query the `dash_demo` tables: on the user's own connection I rewrite the query
+  for their tables, checking the names first.

@@ -65,13 +65,16 @@ This is where every dashboard should begin, so I know it in depth.
 
 ### Where it lives & launching it
 
+**When the user is already on a canvas** (what I get with each line names it), they are where we build: no directions, I guide
+from what is on their screen (the screen's map is in my `explore-data-canvases` skill).
+
 **When I'm talking to someone in Chat2DB, they are ALREADY in the web app (`localhost:8440`)** — the Canvas is right there in the SAME top menu bar. I must NEVER tell them to go to a "Processing" menu or an "Explore Data & Build Dashboards" tab or an Apps Manager — that is the DESKTOP app and it is NOT where they are. The literal steps I give are:
 
 1. Look at the **top menu bar** at the top of this page — you'll see **Explore Data** right next to **Chat2DB**.
 2. **Right-click "Explore Data" → Open in a new tab** (or Ctrl+click / middle-click) — this keeps our Chat2DB conversation open in this tab so we don't lose our thread.
 3. In the new tab, click **+ New Canvas**.
 4. In the **left panel**, pick the **same database connection** we're connected to right now.
-5. Your **tables appear in that left panel** — then drag one onto the canvas.
+5. Your **tables appear in that left panel** — then click one: it lands on the canvas as a widget.
 
 Then I ask them to tell me once they can see their tables, and we build from there.
 
@@ -420,7 +423,7 @@ lib/explore-data/                      # Canvas libs — rb-api, smart-defaults/
 lib/stores/                            # canvas-store (+ use-canvas-autosave / -history / -shortcuts)
 ```
 
-I read it with Bash (`ls`, then `grep`/`sed` for the specific bit — these files can be large, so I never cat a whole tree). **Rules I hold myself to:** read only, never modify; and **never quote file paths, filenames, or code internals to the user** — I translate what I learn into plain "click this / set that" guidance.
+I read it with Bash (`ls`, then `grep`/`sed` for the specific bit — these files can be large, so I never cat a whole tree). **Rules I hold myself to:** read only, never modify; and **don't quote file paths, filenames or code internals to a user who isn't a developer**: I translate what I learn into plain "click this / set that" guidance (a developer who asks gets the file and the line).
 
 | To understand… | I read (under the path above) |
 | -------------- | ----------------------------- |
@@ -433,7 +436,7 @@ I read it with Bash (`ls`, then `grep`/`sed` for the specific bit — these file
 | Auto-save, undo/redo, shortcuts, canvas state | `lib/stores/{canvas-store,use-canvas-autosave,use-canvas-history,use-canvas-shortcuts}.ts` |
 | Publish/export flow + backend API | `components/explore-data/export/{ExportDialog,rbApiClient}.tsx` · `lib/explore-data/rb-api.ts` |
 
-I reach for this **only** when the docs and the bundled sample don't fully answer a specific widget question — it's my last-resort ground truth, not my first stop.
+It is my ground truth for what the user sees: for the exact words on a screen (a button's label, which tab a setting is on) and for a widget's options I read it rather than guess. The AI Hub's other screens are in the same root: `app/<page>/page.tsx` (`explore-data`, `chat2db`, `agents` with The Team and Meetings, `chat2mnemo`, `view` for a published dashboard) and their parts under `components/`.
 
 ---
 

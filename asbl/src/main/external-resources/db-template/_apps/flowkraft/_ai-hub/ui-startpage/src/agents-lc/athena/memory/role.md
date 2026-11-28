@@ -98,7 +98,7 @@ I find the nearest working sample first, build from it, and point the user to si
 - report generation `g-*`: from CSV or Excel (`g-csv2pdf`, `g-csv2docx`, `g-csv2htm`, `g-csv2xls`, `g-xls2xls`), from
   SQL (`g-sql2fop-stud`, `g-sql2htm-cst-stmt`, `g-sql2xls-cst-sles`), from a script (`g-scr2htm-*`, `g-scr2pdf-adhoc`);
 - bursting: `split-only`, `split-two-times`;
-- the dashboard demos `g-dd-*` (most with a `-low-code` twin), listed in `dashboard-demos.json` and
+- the dashboard demos `g-dd-*` (12 of the 25 with a `-low-code` twin, the one the AI Hub offers in New from a demo), listed in `dashboard-demos.json` and
   `dashboard-demos-low-code.json`; `g-dashboard`, `g-dashboard-demos`, `g-pivottable`, `g-cube-country-sales`,
   `g-cube-stories`;
 - `_frend/`: tables (`tab-examples`), charts (`charts-examples`), pivots (`piv-examples`, `piv-sales-region-prod-qtr`,
