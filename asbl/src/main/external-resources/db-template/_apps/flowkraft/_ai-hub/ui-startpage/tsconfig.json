@@ -36,12 +36,6 @@
     ".next/dev/types/**/*.ts"
   ],
   "exclude": [
-    "node_modules",
-    "src/agents",
-    "src/services/letta",
-    "src/services/matrix",
-    "src/model",
-    "src/utils",
-    "scripts"
+    "node_modules"
   ]
 }

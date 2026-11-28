@@ -16,8 +16,6 @@ matplotlib==3.10.0
 # HTTP & LLM
 httpx==0.28.1
 requests==2.32.3
-openai==1.59.9
-ollama==0.4.7
 
 # XML & SQL
 lxml==5.3.1

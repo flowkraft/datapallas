@@ -12,10 +12,3 @@ data
 tsconfig.tsbuildinfo
 .git
 *.log
-# The agents on the old Letta server, kept in git as reference only: not built, not shipped
-src/agents
-src/services/letta
-src/services/matrix
-src/model
-src/utils
-scripts

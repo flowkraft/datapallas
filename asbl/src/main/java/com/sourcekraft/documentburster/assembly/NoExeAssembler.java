@@ -1970,22 +1970,6 @@ public class NoExeAssembler extends AbstractAssembler {
 			}
 
 			// ===========================================
-			// _AI-HUB: the old Letta agents' code stays in the repository as a reference only
-			// (the agents run on Letta Code now): it is never built or run, so it does not ship
-			// ===========================================
-			if (path.contains("/flowkraft/_ai-hub/")) {
-				String[] oldAgentsCode = { "/_ai-hub/custom-tools", "/_ai-hub/helpers/letta",
-						"/_ai-hub/ui-startpage/src/agents", "/_ai-hub/ui-startpage/src/services/letta",
-						"/_ai-hub/ui-startpage/src/services/matrix", "/_ai-hub/ui-startpage/src/model",
-						"/_ai-hub/ui-startpage/src/utils", "/_ai-hub/ui-startpage/scripts" };
-				for (String old : oldAgentsCode) {
-					if (path.endsWith(old) || path.contains(old + "/")) {
-						return false;
-					}
-				}
-			}
-
-			// ===========================================
 			// CMS-WEBPORTAL-PLAYGROUND: Additional exclusions
 			// ===========================================
 			if (path.contains("/cms-webportal-playground/")) {
