@@ -142,7 +142,7 @@ export function AINavbar() {
                   <button
                     id="settings-team-ai-button"
                     type="button"
-                    onClick={() => { setShowSettings(false); openTeamSettings("prompts") }}
+                    onClick={() => { setShowSettings(false); openTeamSettings("providers") }}
                     className="w-full text-left px-4 py-2.5 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
                   >
                     <IconSettings className="w-4 h-4 text-base-content/60" />

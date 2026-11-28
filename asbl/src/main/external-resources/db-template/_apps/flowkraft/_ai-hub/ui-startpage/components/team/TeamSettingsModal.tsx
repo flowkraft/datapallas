@@ -8,14 +8,14 @@ import { TeamTab } from "./TeamTab";
 import { SttTab, VoicesTab } from "./SpeechTabs";
 
 /*
- * The Team & AI Settings window, opened from the navbar's gear menu and from /agents (Settings): Prompts (every agent's and everyone's, the AI
- * Copilot's read-only), The Team (the chart and the cards), AI Providers (what runs where, the accounts, the own GPUs), Speech to Text and
- * Voices. For administrators only, as the AI is.
+ * The Team & AI Settings window, opened from the navbar's gear menu and from /agents (Settings): AI Providers first (what runs where, the
+ * accounts, the own GPUs: the agents answer only once an account is connected), Prompts (every agent's and everyone's, the AI Copilot's
+ * read-only), The Team (the chart), Speech to Text and Voices. For administrators only, as the AI is.
  */
 const TABS: { key: SettingsTab; label: string }[] = [
+  { key: "providers", label: "AI Providers" },
   { key: "prompts", label: "Prompts" },
   { key: "team", label: "The Team" },
-  { key: "providers", label: "AI Providers" },
   { key: "stt", label: "Speech to Text" },
   { key: "voices", label: "Voices" },
 ];
