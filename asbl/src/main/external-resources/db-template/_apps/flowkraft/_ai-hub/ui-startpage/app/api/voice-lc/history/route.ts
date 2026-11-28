@@ -6,7 +6,7 @@ import { roomOf } from '../../../../src/services/voice/rooms';
  *   GET ?page=&q=        -> { page, pages, total, items }: five a page, newest first; q searches the transcripts
  *   GET ?room=R          -> { item }: one call or meeting (its lines, minutes; live: it is on now)
  *   PATCH { room, title } -> { title }: renamed ("" takes the original name back)
- *   DELETE ?room=R       -> { ok }: its log, title, minutes and pad deleted (not while it is on)
+ *   DELETE ?room=R       -> { ok }: its log, title, minutes, pad and todo list deleted (not while it is on)
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

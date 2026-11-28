@@ -4,6 +4,7 @@ import { withLookingAt } from "../../../lib/hub-window/lookingAt";
 import { namedOutside } from "./meeting/addressing";
 import type { AgentInfo } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
+import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } from "./todo";
 
 /*
  * The brain of one call: the user and one agent, in a LiveKit room. The voice worker hears and speaks; this decides. It holds what the user
@@ -39,6 +40,8 @@ export type CallDeps = {
   padNote?: () => string;
 };
 type Slot = { ticket?: number; text?: string; typed?: boolean; ready: boolean };
+/** A turn the todo list asks for (todo.ts prompt): its words made when it goes, after the user's lines. */
+type Job = { note: () => string | undefined; onTurn?: (turnId: string) => void; done: () => void };
 /** A line of the call, as a meeting that it becomes reads it. */
 export type CallLine = { speaker: string; text: string; via?: "spoken" | "typed" };
 
@@ -54,7 +57,7 @@ export const mediumLine = (mode: Mode, spoken: boolean, typed: boolean) =>
         ? "Medium: a voice call, spoken (speech to text: words and names may be misheard)"
         : "Medium: a voice call, typed";
 
-export class VoiceCall {
+export class VoiceCall implements TodoHost {
   readonly kind = "call" as const;
   readonly room: string;
   readonly agent: string;
@@ -76,13 +79,38 @@ export class VoiceCall {
   private partSeq = 0;
   private deps: CallDeps;
   private hushTimer: ReturnType<typeof setTimeout> | null = null;
+  private runningId = "";
+  private jobs: Job[] = [];
+  /** The call's todo list (/todolist, todo.ts): none until the user makes one; a meeting this call becomes takes it on. */
+  readonly todoBox: HostedTodo;
+  get todo() { return this.todoBox.todo; }
 
   constructor(o: { room: string; agent: string; voiceId?: string; mode?: Mode; device?: "phone" | "laptop"; block?: string; continued?: boolean }, deps: CallDeps) {
     this.room = o.room; this.agent = o.agent; this.voiceId = o.voiceId || o.agent;
     this.mode = o.mode ?? "voice"; this.device = o.device ?? "laptop"; this.block = o.block ?? "";
     this.deps = deps;
+    this.todoBox = hostedTodo(this.room, deps.log);
+    this.todoBox.attach(this);
     this.log({ type: o.continued ? "call.continue" : "call.start", agent: this.agent, mode: this.mode });
   }
+
+  // ---- the todo list's side of the call (todo.ts TodoHost)
+  private get info(): AgentInfo {
+    const a = this.deps.agents?.().find((x) => x.key === this.agent);
+    return a ?? { key: this.agent, displayName: this.agent.charAt(0).toUpperCase() + this.agent.slice(1), description: "", voiceId: this.voiceId };
+  }
+  todoMembers() { return [this.info]; }
+  todoKeeper() { return this.info; }
+  todoTitle() { return `Call with ${this.info.displayName}`; }
+  /** A turn the todo list asks for: after the user's lines that wait (one item a turn, so theirs get in between). */
+  todoPrompt(agent: string, note: () => string | undefined, o: { onTurn?: (turnId: string) => void }): Promise<unknown> {
+    if (this.ended || agent !== this.agent) return Promise.resolve(undefined);
+    return new Promise<void>((done) => { this.jobs.push({ note, onTurn: o.onTurn, done }); this.pump(); });
+  }
+  stopAt(agent: string, turnId: string) { if (agent === this.agent && this.runningId === turnId) this.running?.abort(); }
+  private dropJobs() { const j = this.jobs; this.jobs = []; for (const x of j) x.done(); }
+  /** What was said in the call so far, for "/todolist make todos for everything we discussed". */
+  private conversation() { return this.lines.map((l) => `${l.speaker === "user" ? "The user" : this.info.displayName}: ${l.text}`).join("\n"); }
 
   /** The agents in it (the registry: one call or meeting per agent). */
   get agents() { return [this.agent]; }
@@ -100,7 +128,7 @@ export class VoiceCall {
 
   // ---- from the worker
   /** The worker joined: what to listen for, and the mode the page chose. */
-  hello(device?: "phone" | "laptop") { if (device) this.device = device; this.ctl({ t: "listen", lang: "en" }); this.ctl({ t: "mode", mode: this.mode }); this.ui({ t: "ready" }); }
+  hello(device?: "phone" | "laptop") { if (device) this.device = device; this.ctl({ t: "listen", lang: "en" }); this.ctl({ t: "mode", mode: this.mode }); this.ui({ t: "ready" }); this.todo.show(); }
   /** The user's voice started or stopped: nothing goes to the agent meanwhile. */
   speakingNow(on: boolean) {
     this.speakingSince = on ? Date.now() : 0;
@@ -141,6 +169,11 @@ export class VoiceCall {
     const t = text.trim();
     if (!t) return false;
     if (block !== undefined) this.block = block;
+    const todo = TODOLIST.exec(t);
+    if (todo) { // the call's own command: no agent gets the line itself
+      todoCommand(this.todo, todo[1]?.trim(), { meeting: false, nameOf: () => this.info.displayName, conversation: () => this.conversation(), notice: (text) => this.ui({ t: "notice", text }) });
+      return true;
+    }
     this.inbox.push({ text: t, typed: true, ready: true });
     this.lines.push({ speaker: "user", text: t, via: "typed" });
     this.log({ type: "user.typed", agent: this.agent, text: t });
@@ -162,13 +195,18 @@ export class VoiceCall {
     this.ui({ t: "mode", mode });
   }
   /** Stop: the agent stops talking and what is still in the speech to text is dropped; the turn running is left to finish, unsaid. */
-  stop() { this.mutedUpTo = this.turnNo; this.ctl({ t: "stop" }); this.ctl({ t: "drop-voice" }); this.inbox = this.inbox.filter((s) => s.ready); }
+  stop() { this.mutedUpTo = this.turnNo; this.ctl({ t: "stop" }); this.ctl({ t: "drop-voice" }); this.inbox = this.inbox.filter((s) => s.ready); this.todo.halt(); this.dropJobs(); }
   /** The call is over (the user ended it, or the worker left): the turn running is left, the room closed. */
   async end(reason = "ended") {
     if (this.ended) return;
     this.ended = true;
     if (this.hushTimer) clearTimeout(this.hushTimer);
     this.running?.abort();
+    this.dropJobs();
+    // the call's todo list closes with it: its agent is told, in one last message that is not said or shown
+    const note = this.todo.list && !this.todo.list.closedAt ? this.todo.closingNote(this.agent) : "";
+    if (note) void Promise.resolve().then(() => this.deps.turn(this.agent, `(From the call, not from the user: the call has ended.)\n${note}`, new AbortController().signal, () => {}, "voice")).catch(() => {});
+    this.todo.close();
     this.log({ type: "call.end", agent: this.agent, reason });
     this.ui({ t: "ended", reason });
     await Promise.resolve(this.deps.close(this.room)).catch(() => {});
@@ -179,31 +217,44 @@ export class VoiceCall {
     if (this.hushTimer) clearTimeout(this.hushTimer);
     const left = this.inbox.filter((s) => s.ready && s.text).map((s) => ({ text: s.text!, ...(s.typed ? { typed: true } : {}) }));
     this.inbox = [];
+    this.dropJobs(); // the todo list asks again in the meeting (todo.ts moved)
     return left;
   }
 
   // ---- the agent's turns
-  /** Everything ready at the front of the inbox, in one turn; none while the user speaks or a turn runs. */
+  /** Everything ready at the front of the inbox, in one turn; none while the user speaks or a turn runs. With no line of theirs waiting, the
+   * todo list's next turn. */
   pump() {
     if (this.ended || this.running || this.speaking) return;
     let n = 0;
     while (n < this.inbox.length && this.inbox[n].ready) n++;
-    if (!n) return;
-    const lines = this.inbox.splice(0, n);
-    void this.run(lines);
+    if (n) { void this.run(this.inbox.splice(0, n)); return; }
+    if (this.inbox.length) return; // a spoken line still in the speech to text goes first
+    while (this.jobs.length) {
+      const job = this.jobs.shift()!;
+      const note = job.note();
+      if (note) { void this.run([], { note, job }); return; }
+      job.done();
+    }
   }
 
-  /** The message the agent gets for these lines. */
-  messageOf(lines: Slot[]): string {
-    const spoken = lines.some((l) => !l.typed), typed = lines.some((l) => l.typed);
+  /** The message the agent gets for these lines (or for a turn the todo list asks for: `note`), with the todo list while one is on. */
+  messageOf(lines: Slot[], note?: string): string {
+    const spoken = lines.some((l) => !l.typed), typed = lines.some((l) => l.typed) || !lines.length;
+    const head = [mediumLine(this.mode, spoken, typed), this.deps.padNote?.() ?? "", note ? "" : this.block].filter(Boolean).join("\n");
+    const todo = this.todo.block(this.agent);
+    if (note) return [head, todo, note].filter(Boolean).join("\n\n");
     const body = lines.map((l) => (spoken && typed && l.typed ? `(typed) ${l.text}` : l.text)).join("\n");
-    return withLookingAt([mediumLine(this.mode, spoken, typed), this.deps.padNote?.() ?? "", this.block].filter(Boolean).join("\n"), body);
+    return [withLookingAt(head, body), todo].filter(Boolean).join("\n\n");
   }
 
-  private async run(lines: Slot[]) {
+  private async run(lines: Slot[], app?: { note: string; job: Job }) {
     const turn = ++this.turnNo;
     const ac = new AbortController();
     this.running = ac;
+    this.runningId = `${this.room}-c${turn}`;
+    app?.job.onTurn?.(this.runningId);
+    if (!app) this.todo.ownerSaid([this.agent]); // the user spoke to the agent: an item it stopped asking for goes on, behind their lines
     this.ui({ t: "thinking", turn });
     const form = new SpokenForm(), filter = new ProtocolFilter(), found: Protocol[] = [];
     let reply = "", delta = "", timer: ReturnType<typeof setTimeout> | null = null;
@@ -219,7 +270,7 @@ export class VoiceCall {
       if (!timer) timer = setTimeout(flushText, REPLY_EVERY_MS);
       say(form.push(r.text));
     };
-    const message = this.messageOf(lines);
+    const message = this.messageOf(lines, app?.note);
     let result: TurnResult;
     try {
       result = await this.deps.turn(this.agent, message, ac.signal, (t) => take(filter.push(t)), "voice");
@@ -233,6 +284,8 @@ export class VoiceCall {
     if (reply.trim()) { this.lines.push({ speaker: this.agent, text: reply.trim() }); this.log({ type: "agent.reply", agent: this.agent, text: reply.trim() }); }
     this.ui({ t: "reply-end", turn, ...(result.failed ? { failed: result.failed } : {}), ...(!reply.trim() && !result.failed ? { silent: true } : {}) });
     if (this.running === ac) this.running = null;
+    this.todo.turnEnded(this.agent); // what it finished goes to the keeper to check
+    app?.job.done();
     const invites = found.filter((p): p is Extract<Protocol, { kind: "invite" }> => p.kind === "invite");
     if (invites.length && !this.ended) { this.invited(invites.map((p) => p.who), lines.map((l) => l.text ?? "").join("\n")); if (this.ended) return; }
     this.pump();
@@ -240,7 +293,8 @@ export class VoiceCall {
 
   /** A protocol line of the agent's: the page shows it, the History keeps it. */
   private protocol(p: Protocol) {
-    if (p.kind === "autocorrect") { this.ui({ t: "autocorrect", agent: this.agent, phrase: p.phrase }); this.log({ type: "agent.autocorrected", agent: this.agent, phrase: p.phrase }); }
+    if (p.kind === "todo") this.todo.apply(this.agent, p); // nothing without a list (todo.ts)
+    else if (p.kind === "autocorrect") { this.ui({ t: "autocorrect", agent: this.agent, phrase: p.phrase }); this.log({ type: "agent.autocorrected", agent: this.agent, phrase: p.phrase }); }
     else if (p.kind === "did-you-mean") { this.ui({ t: "did-you-mean", agent: this.agent, heard: p.heard, options: p.options }); this.log({ type: "agent.did-you-mean", agent: this.agent, heard: p.heard, options: p.options }); }
   }
 

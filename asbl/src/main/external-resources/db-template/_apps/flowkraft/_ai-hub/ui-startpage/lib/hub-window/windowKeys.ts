@@ -5,7 +5,7 @@ import { altDigit, shortcutLetter, sizeKey } from "./keys";
  *   G            opens the window on Athena's tab, on every page (shown or minimized, it comes back on her tab)
  *   Alt+1        minimizes the window to its bar, or brings it back; not open: opens it
  *   Alt+2        shows or minimizes the chat box (none yet: the tab's agent's)
- *   Alt+3        kept for a call's todo list
+ *   Alt+3        the todo list of the call or meeting on now (HubWindowHost)
  * and while the window is shown:
  *   A            a call with the tab's agent: "Start a call …? Yes No" (Y yes, Esc no); once it is on, its chat box shown or minimized
  *   R            read the slide shown aloud (a Plans slide, an agent tab's card), in the agent's voice; again: pause and go on

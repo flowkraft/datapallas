@@ -7,6 +7,10 @@
  *   InviteToMeeting: <Name>    (the user asked to bring that colleague in: they join at once; a call becomes a meeting)
  *   LeaveMeeting               (alone on its line: the user told the agent it can leave the meeting)
  *   NoReply                    (alone on its line: the message was not for the agent, or it has nothing to add: nothing is said or shown)
+ * The todo list of the call or meeting (todo.ts), only while the user made one with /todolist; never spoken or shown:
+ *   TodoAdd: <task>   TodoAdd for <Name>: <task>   TodoEdit <n>: <words>   TodoRemove <n>   TodoAssign <n>: <Name>   TodoStart <n>
+ *   TodoFinished <n>   TodoDone <n>   TodoReopen <n>   TodoNote <n>: <words>   TodoGo <n>   TodoGo <n>: <Name>
+ *   TodoSticky: <words>   TodoSticky <n>: <words>   TodoUnstick <n>
  */
 export type Protocol =
   | { kind: "autocorrect"; by: string; phrase: string }
@@ -14,7 +18,9 @@ export type Protocol =
   | { kind: "handoff"; to: string }
   | { kind: "invite"; who: string }
   | { kind: "leave" }
-  | { kind: "silence" };
+  | { kind: "silence" }
+  | { kind: "todo"; op: TodoOp; ids: number[]; text?: string; who?: string };
+export type TodoOp = "add" | "edit" | "remove" | "assign" | "start" | "finished" | "done" | "reopen" | "note" | "go" | "sticky" | "unstick";
 
 const AUTO = /^UserAutocorrectedBy([\p{L}]+):\s*(\S.*)$/u;
 const DYM = /^DidYouMean:\s*(\{.*\})\s*$/;
@@ -22,12 +28,42 @@ const HANDOFF = /^HandOffTo:\s*([\p{L}][\p{L} '-]{0,30})\.?$/u;
 const INVITE = /^InviteToMeeting:\s*([\p{L}][\p{L} '-]{0,30})\.?$/u;
 const SILENCE = /^NoReply\.?$/i;
 const LEAVE = /^LeaveMeeting\.?$/;
-const MARKERS = ["UserAutocorrectedBy", "DidYouMean:", "HandOffTo:", "InviteToMeeting:", "LeaveMeeting", "NoReply"];
+const TODO = /^(?:[-*]\s+)?Todo(Add|Edit|Remove|Assign|Start|Finished|Done|Reopen|Note|Go|Sticky|Unstick)\b\s*(.*)$/;
+/** A colleague's name in a todo line (the agents' names are Latin letters). */
+const NAME = "[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F '-]{0,30}";
+const TODO_WORDS = ["Add", "Edit", "Remove", "Assign", "Start", "Finished", "Done", "Reopen", "Note", "Go", "Sticky", "Unstick"];
+const MARKERS = ["UserAutocorrectedBy", "DidYouMean:", "HandOffTo:", "InviteToMeeting:", "LeaveMeeting", "NoReply", ...["", "- ", "* "].flatMap((b) => TODO_WORDS.map((w) => `${b}Todo${w}`))];
+
+/** A todo line (todo.ts): the numbers it names (#4, 4, 5 and 6) and its words; null when it is not one after all. */
+function todoLine(l: string): Protocol | null {
+  const m = TODO.exec(l);
+  if (!m) return null;
+  const op = m[1].toLowerCase() as TodoOp, rest = m[2].trim();
+  if (op === "add") {
+    const a = new RegExp(`^(?:for\\s+(${NAME}?)\\s*)?:\\s*(\\S.*)$`).exec(rest);
+    return a ? { kind: "todo", op, ids: [], text: a[2].trim().slice(0, 500), ...(a[1] ? { who: a[1].trim() } : {}) } : null;
+  }
+  if (op === "sticky") { // a sticky note of the list: without a number the first one (TodoSticky: Next Action: ...)
+    const s = /^(?:#?(\d+)\s*:|:)?\s*(\S.*)$/.exec(rest);
+    return s ? { kind: "todo", op, ids: s[1] ? [Number(s[1])] : [], text: s[2].trim().slice(0, 300) } : null;
+  }
+  if (op === "unstick" && !rest) return { kind: "todo", op, ids: [1] };
+  const n = /^:?\s*#?(\d+(?:\s*(?:,|and|&)\s*#?\d+)*)\s*(?:(?::|\bto\b|\u2014|-)\s*(.*?))?\s*\.?$/.exec(rest);
+  if (!n) return null;
+  const ids = n[1].split(/\s*(?:,|and|&)\s*/).map((x) => Number(x.replace("#", ""))).filter((x) => Number.isInteger(x) && x > 0);
+  const text = (n[2] ?? "").replace(/^["\u201c\u00ab]|["\u201d\u00bb]$/g, "").trim();
+  if (!ids.length) return null;
+  if (op === "assign") return new RegExp(`^${NAME}$`).test(text) ? { kind: "todo", op, ids, who: text } : null;
+  if (op === "go") return { kind: "todo", op, ids, ...(new RegExp(`^${NAME}$`).test(text) ? { who: text } : {}) }; // whom the user named, if they did
+  if (op === "edit" || op === "note") return text ? { kind: "todo", op, ids: ids.slice(0, 1), text: text.slice(0, op === "edit" ? 500 : 200) } : null;
+  return { kind: "todo", op, ids, ...(text ? { text: text.slice(0, 200) } : {}) };
+}
 
 export function parseProtocolLine(line: string): Protocol | null {
   const l = line.trim();
   if (SILENCE.test(l)) return { kind: "silence" };
   if (LEAVE.test(l)) return { kind: "leave" };
+  if (TODO.test(l)) return todoLine(l);
   const h = HANDOFF.exec(l);
   if (h) return { kind: "handoff", to: h[1].trim() };
   const inv = INVITE.exec(l);

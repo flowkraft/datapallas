@@ -10,7 +10,9 @@ import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/chatSessions";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
-import { clearCall, endCall, sendTyped, setCallMode, startCall, stopTalking, useCall, type CallState, type Pose } from "@/lib/voice/callStore";
+import { clearCall, endCall, sendCommand, sendTyped, setCallMode, setTodoOpen, startCall, stopTalking, useCall, type CallState, type Pose } from "@/lib/voice/callStore";
+import { isTodolist, NO_TODOLIST_HERE } from "@/components/meetings/slashCommands";
+import { StickyNote, TodoChip } from "@/components/meetings/TodoListModal";
 import { Key } from "./Key";
 import { usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 
@@ -32,7 +34,7 @@ export const POSE: Record<Pose, { word: string; ink: string }> = {
   thinking: { word: "thinking", ink: "#d97706" }, speaking: { word: "speaking", ink: "#2563eb" },
 };
 
-/** The call's bar: the agent's pose, Voice or Text, End call; once over, why, and Close. */
+/** The call's bar: the agent's pose, Voice or Text, End call; once over, why, and Close. With a todo list: "☑ d/t" (Alt+3) and its sticky note. */
 function CallBar({ call, name }: { call: CallState; name: string }) {
   const over = call.status === "ended", p = POSE[call.pose];
   return (
@@ -41,6 +43,8 @@ function CallBar({ call, name }: { call: CallState; name: string }) {
       {!over && <span className="badge badge-sm text-white border-0" style={{ background: p.ink }} data-testid="hub-call-pose">{p.word}</span>}
       {(call.error || call.note) && <span className={call.error ? "text-error" : "opacity-70"} data-testid="hub-call-note">{call.error || call.note}</span>}
       <span className="flex-1" />
+      {call.todo && <StickyNote list={call.todo} onOpen={() => setTodoOpen(true)} />}
+      {call.todo && <TodoChip count={call.todo} testid="hub-call-todo" onOpen={() => setTodoOpen(true)} />}
       {!over && (
         <div className="join" role="radiogroup" aria-label="Voice or text">
           {(["voice", "text"] as const).map((m) => (
@@ -119,7 +123,8 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const send = () => {
     const t = text.trim();
     if (!t && !pictures.length) return;
-    if (inCall) { if (!t) return; void sendTyped(t, block()).then((e) => setNote(e ?? "")); setText(""); return; }
+    if (inCall) { if (!t) return; void (isTodolist(t) ? sendCommand(t, block()) : sendTyped(t, block())).then((e) => setNote(e ?? "")); setText(""); return; }
+    if (isTodolist(t)) { setNote(NO_TODOLIST_HERE); setText(""); return; }
     void sendLine(agent, t || "(a picture)", pictures, block());
     setText(""); setPictures([]); setNote("");
   };

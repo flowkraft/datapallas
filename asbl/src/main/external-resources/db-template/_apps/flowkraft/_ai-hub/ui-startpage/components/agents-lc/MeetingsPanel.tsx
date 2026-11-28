@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { currentLooking } from "@/lib/hub-window/lookingAt";
-import { closeDidYouMean, continueRoom, currentCall, endCall, meetingAction, sendTyped, setCallMode, startCall, startMeeting, stopTalking, useCall, type CallState, type MeetingView, type Mode } from "@/lib/voice/callStore";
+import { closeDidYouMean, continueRoom, currentCall, endCall, meetingAction, sendCommand, sendTyped, setCallMode, setTodoOpen, startCall, startMeeting, stopTalking, useCall, type CallState, type MeetingView, type Mode } from "@/lib/voice/callStore";
 import { altDigit } from "@/lib/hub-window/keys";
 import { ChatPanel } from "@/components/hub-window/ChatPanel";
 import { Modal } from "@/components/agents-debug/common";
@@ -15,6 +15,8 @@ import { SlashMenu } from "@/components/meetings/SlashMenu";
 import { useSlashBox } from "@/components/meetings/useSlashBox";
 import { commandsOf, parseCommand } from "@/components/meetings/slashCommands";
 import { fetchPad, PadChip, SensitivePadModal, type PadView } from "@/components/meetings/SensitivePadModal";
+import { fetchTodo, StickyNote, TodoChip, TodoListModal } from "@/components/meetings/TodoListModal";
+import type { TodoView } from "@/src/services/voice/todo";
 import type { CardView } from "./AgentCards";
 
 /*
@@ -24,7 +26,8 @@ import type { CardView } from "./AgentCards";
  *  - A meeting: two to four agents picked here (New meeting), a topic, a facilitator if wanted, voice or text. One transcript, a tile per
  *    agent (a click on it: the next line that names nobody goes to that agent), each agent's waiting lines (a line nobody has read yet can be
  *    corrected or removed), the sentence being said lit word by word, the "Did you mean?" window, the slash commands (/invite, /leave, /skip,
- *    /stop, /end). A call becomes a meeting when the user brings a colleague in.
+ *    /todolist, /stop, /end). A call becomes a meeting when the user brings a colleague in.
+ *  - The todo list of a call or meeting (/todolist): "☑ 3/21" in its bar and on its History row, Alt+3 anywhere (TodoListModal.tsx).
  *  - The History of both: rename (press and hold the name), the transcript, the Minutes of Meeting (corrected by hand, or written when they
  *    were not), Continue (the same room again), Delete.
  *  - The sensitive-data pad (when AGENTS_SENSITIVE_PAD is on): "🔒 <title>" and Alt+4, for the rows of a private query of the call or meeting.
@@ -174,6 +177,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
     if (c.command.name === "/invite") void act(meetingAction("invite", { agent: who }));
     else if (c.command.name === "/leave") void act(meetingAction("leave", { agent: who }));
     else if (c.command.name === "/skip") void act(meetingAction("skip", { agent: who }));
+    else if (c.command.name === "/todolist") void act(sendCommand(t, block()));
     else if (c.command.name === "/stop") stopTalking();
     else if (c.command.name === "/end") void endCall();
   };
@@ -184,6 +188,8 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
         <div className="font-semibold text-lg truncate" id="meeting-title">{m.title}</div>
         <span className={`badge badge-sm ${on ? "badge-success" : "badge-ghost"}`}>{call.status === "connecting" ? "connecting" : on ? "on" : "over"}</span>
         <span className="flex-1" />
+        {call.todo && <StickyNote list={call.todo} onOpen={() => setTodoOpen(true)} />}
+        {call.todo && <TodoChip count={call.todo} testid="meeting-todo" onOpen={() => setTodoOpen(true)} />}
         {on && <div className="join">{(["voice", "text"] as Mode[]).map((x) => <button key={x} type="button" id={`meeting-live-mode-${x}`} className={`btn btn-xs join-item ${call.mode === x ? "btn-active" : ""}`} onClick={() => void setCallMode(x)}>{x === "voice" ? "🎙 Voice" : "⌨ Text"}</button>)}</div>}
         {on && <button type="button" className="btn btn-xs btn-outline" id="meeting-stop" title="Nobody talks any more (the lines nobody has read yet are gone)" onClick={stopTalking}>■ Stop</button>}
         {on && <button type="button" className="btn btn-xs btn-error" id="meeting-end" title="Ends the meeting: its minutes are written" onClick={() => void endCall()}>End meeting</button>}
@@ -261,7 +267,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
 
 // ---------------------------------------------------------------- the History
 
-type Item = { room: string; kind: "call" | "meeting"; agents: string[]; topic?: string; renamed: boolean; mode: Mode; startedAt: number; endedAt?: number; lastAt: number; messages: number; snippet?: string; minutes: { state: string } | null };
+type Item = { room: string; kind: "call" | "meeting"; agents: string[]; topic?: string; renamed: boolean; mode: Mode; startedAt: number; endedAt?: number; lastAt: number; messages: number; snippet?: string; minutes: { state: string } | null; todo?: { done: number; total: number } };
 const titleOf = (i: { kind: "call" | "meeting"; agents: string[]; topic?: string }) => i.topic || (i.kind === "meeting" ? `Meeting with ${i.agents.map(nameOf).join(", ")}` : `Call with ${nameOf(i.agents[0] ?? "")}`);
 const when = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -271,6 +277,8 @@ function History({ n, onOpen }: { n: number; onOpen: (room: string) => void }) {
   const [data, setData] = useState<{ page: number; pages: number; total: number; items: Item[] } | null>(null);
   const [err, setErr] = useState("");
   const [k, setK] = useState(0);
+  const [todo, setTodo] = useState<TodoView | null>(null);
+  const openTodo = (room: string) => { void fetchTodo(room).then((l) => { if (l) setTodo(l); else setErr("That todo list is gone."); }); };
   useEffect(() => {
     let on = true;
     const t = setTimeout(() => {
@@ -297,8 +305,10 @@ function History({ n, onOpen }: { n: number; onOpen: (room: string) => void }) {
             <div className="text-sm font-semibold truncate"><HistoryTitle room={i.room} title={titleOf(i)} onSaved={() => setK((x) => x + 1)} onError={setErr} /></div>
             <div className="text-xs opacity-60 truncate">{when(i.startedAt)} · {i.messages} line(s){i.endedAt ? "" : " · on, or not ended"}{i.minutes?.state === "ok" ? " · minutes" : ""}{i.snippet ? ` · “${i.snippet}”` : ""}</div>
           </div>
+          {i.todo && <TodoChip count={i.todo} testid="history-todo" onOpen={(e) => { e.stopPropagation(); openTodo(i.room); }} />}
         </div>
       ))}
+      {todo && <TodoListModal list={todo} nameOf={nameOf} onClose={() => setTodo(null)} />}
       {data && data.pages > 1 && (
         <div className="join self-center">
           <button type="button" className="btn btn-xs join-item" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
@@ -344,7 +354,7 @@ function Details({ room, onClose, onChanged }: { room: string; onClose: () => vo
     <Modal testId="history-details" wide busy={busy} onClose={onClose} title={d ? <span className="truncate">{d.kind === "meeting" ? "👥" : "📞"} {titleOf(d)}</span> : "History"}
       footer={d && <>
         {ask === "continue" ? <Sure text={d.kind === "meeting" ? "Continue this meeting now?" : "Continue this call now?"} onYes={() => { setAsk(null); void goOn(); }} onNo={() => setAsk(null)} />
-          : ask === "delete" ? <Sure text="Delete it for good (its transcript, minutes and pad)?" onYes={() => { setAsk(null); void remove(); }} onNo={() => setAsk(null)} />
+          : ask === "delete" ? <Sure text="Delete it for good (its transcript, minutes, pad and todo list)?" onYes={() => { setAsk(null); void remove(); }} onNo={() => setAsk(null)} />
           : <>
             <button type="button" className="btn btn-sm btn-ghost text-error" id="history-delete" disabled={busy || d.live} onClick={() => setAsk("delete")}>Delete</button>
             <button type="button" className="btn btn-sm btn-primary" id="history-continue" disabled={busy || d.live} title={d.live ? "It is on now" : "The same call or meeting again; the agents get a recap"} onClick={() => setAsk("continue")}>Continue</button>

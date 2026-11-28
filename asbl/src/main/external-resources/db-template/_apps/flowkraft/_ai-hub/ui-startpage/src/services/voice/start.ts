@@ -46,6 +46,8 @@ export function continueRoom(room: string, where: Where & { mode?: Mode }, all: 
     const facilitator = r.facilitator ? participants.find((p) => p.key === r.facilitator) : undefined;
     const live = new MeetingRoom({ room, participants, observers, facilitator, topic: r.topic, mode: where.mode ?? r.mode, all, device: where.device, block: where.block, restore: { ...r, left } }, deps);
     addRoom(live);
+    live.todo.load(); // its todo list goes on, if it had one
+    if (live.todo.list) live.todo.resume("the meeting ended");
     return { ok: true, live };
   }
   const start = rows.find((e) => e.type === "call.start");
@@ -55,6 +57,8 @@ export function continueRoom(room: string, where: Where & { mode?: Mode }, all: 
   const mode: Mode = where.mode ?? (start?.data?.mode === "text" ? "text" : "voice");
   const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, device: where.device, block: where.block, continued: true }, deps);
   addRoom(live);
+  live.todo.load(); // its todo list goes on, if it had one
+  if (live.todo.list) live.todo.resume();
   return { ok: true, live };
 }
 

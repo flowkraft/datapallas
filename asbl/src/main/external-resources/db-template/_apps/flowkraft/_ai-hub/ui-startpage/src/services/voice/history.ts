@@ -9,7 +9,7 @@ import { appendVoiceLog, deleteVoiceRooms, getVoiceRoom, setVoiceRoom, voiceLogO
  */
 export type Row = { ts: number; type: string; agent: string; data: any };
 export type MinutesDoc = { state: "writing" | "ok" | "failed"; at: number; text?: string; writer?: string; edited?: boolean; error?: string };
-export type RoomDoc = { title?: string; minutes?: MinutesDoc; pad?: unknown; values?: Record<string, string> };
+export type RoomDoc = { title?: string; minutes?: MinutesDoc; pad?: unknown; values?: Record<string, string>; todo?: { items?: { state?: string }[] } };
 /** The rooms the hub itself opens (the token route: `voice-<ms>-<8 hex>`). */
 export const REAL_ROOM = /^voice-\d{10,}-[0-9a-f]{8}$/;
 export const TITLE_MAX = 200;
@@ -95,7 +95,11 @@ export function toLines(rows: Row[]): Line[] {
 export type Described = {
   room: string; kind: "call" | "meeting"; agents: string[]; observers: string[]; facilitator?: string; topic?: string; renamed: boolean;
   mode: "voice" | "text"; startedAt: number; endedAt?: number; lines: Line[]; minutes: MinutesDoc | null;
+  /** How far its todo list got (/todolist, todo.ts), when it had one: the History's "☑ 3/21". */
+  todo?: { done: number; total: number };
 };
+/** The count of a kept todo list (todo.ts countOf, here without its import). */
+const todoCount = (t: RoomDoc["todo"]) => (t && Array.isArray(t.items) ? { done: t.items.filter((i) => i?.state === "done").length, total: t.items.length } : undefined);
 
 /** One call or meeting as the History shows it: kind, who was in it (a meeting: in the invitation order, then who joined), its lines and minutes. */
 export function describe(room: string, rows = rowsOf(room)): Described | null {
@@ -108,7 +112,7 @@ export function describe(room: string, rows = rowsOf(room)): Described | null {
   const observers = start ? keys(start.data.observers).filter((o) => !invited.includes(o)) : [];
   const callAgents = rows.filter((e) => e.type === "call.start").map((e) => String(e.agent));
   const agents = start ? [...invited, ...observers] : callAgents.filter((a, i) => callAgents.indexOf(a) === i);
-  const doc = roomDoc(room), own = doc.title?.trim();
+  const doc = roomDoc(room), own = doc.title?.trim(), todo = todoCount(doc.todo);
   const topic = own || (typeof start?.data.topic === "string" && start.data.topic.trim() ? start.data.topic.trim() : undefined);
   const lastIndex = (types: string[]) => rows.reduce((at, e, i) => (types.includes(e.type) ? i : at), -1);
   const endAt = lastIndex(["meeting.end", "call.end"]), openAt = lastIndex(["meeting.start", "meeting.continue", "call.start", "call.continue"]);
@@ -116,7 +120,7 @@ export function describe(room: string, rows = rowsOf(room)): Described | null {
   return {
     room, kind: start ? "meeting" : "call", agents, observers, ...(typeof start?.data.facilitator === "string" ? { facilitator: start.data.facilitator } : {}),
     ...(topic ? { topic } : {}), renamed: !!own, mode: opened?.data.mode === "text" ? "text" : "voice", startedAt: rows[0].ts,
-    ...(endAt > openAt ? { endedAt: rows[endAt].ts } : {}), lines: toLines(rows), minutes: shownMinutes(doc.minutes),
+    ...(endAt > openAt ? { endedAt: rows[endAt].ts } : {}), lines: toLines(rows), minutes: shownMinutes(doc.minutes), ...(todo ? { todo } : {}),
   };
 }
 
@@ -151,7 +155,7 @@ export function rename(room: string, title: string): { ok: true; title: string |
   return { ok: true, title: t || null };
 }
 
-/** Removes the rooms named, or every one: their log, title, minutes and pad. */
+/** Removes the rooms named, or every one: their log, title, minutes, pad and todo list. */
 export const forgetRooms = (rooms?: string[]) => deleteVoiceRooms(rooms);
 /** How many calls and meetings the History holds (Delete All Meetings and Calls asks first). */
 export const historySize = () => { try { return voiceLogRooms().length; } catch { return 0; } };

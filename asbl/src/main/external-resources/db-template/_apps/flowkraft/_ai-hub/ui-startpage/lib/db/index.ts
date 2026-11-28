@@ -55,7 +55,7 @@ function ensureDb() {
     )
   `);
 
-  // The calls and meetings (src/services/voice/history.ts): their log, one row per event, and per room its title, minutes and pad
+  // The calls and meetings (src/services/voice/history.ts): their log, one row per event, and per room its title, minutes, pad and todo list
   _sqlite.exec(`
     CREATE TABLE IF NOT EXISTS voice_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -205,7 +205,7 @@ export function setVoiceRoom(room: string, data: string): void {
   ensureDb().sqlite.prepare("INSERT INTO voice_room (room, data) VALUES (?, ?) ON CONFLICT(room) DO UPDATE SET data = excluded.data").run(room, data);
 }
 
-/** Removes the rooms named (all of them without a list): their log, title, minutes and pad. How many rooms were removed. */
+/** Removes the rooms named (all of them without a list): their log, title, minutes, pad and todo list. How many rooms were removed. */
 export function deleteVoiceRooms(rooms?: string[]): number {
   const { sqlite } = ensureDb();
   if (!rooms) {

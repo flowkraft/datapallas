@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { addCallLine, dropCallLine, patchCallLine } from "../hub-window/chatSessions";
 import { guessMs, planWords, type TimedWord } from "./karaoke";
 import { partJoiner } from "./parts";
+import type { TodoView } from "../../src/services/voice/todo";
 
 /*
  * The page's side of a call (one at a time): the LiveKit room (livekit-client, loaded when a call starts), the microphone, the agent's voice
@@ -13,6 +14,7 @@ import { partJoiner } from "./parts";
  * A meeting (two to four agents, the Meetings tab) uses the same room and messages: its lines are not the chat box's but the meeting's own
  * (`meeting`: who is in it, their lanes, the transcript, the "Did you mean?", the minutes being written, the line being said word by word).
  * A call that becomes a meeting (InviteToMeeting, /invite) goes on in the same room as that meeting.
+ * Its todo list (/todolist, src/services/voice/todo.ts), once the user made one: `todo`, sent again as it changes; `todoOpen`, its window.
  */
 export type Mode = "voice" | "text";
 export type Pose = "connecting" | "listening" | "hearing" | "thinking" | "speaking";
@@ -32,7 +34,9 @@ export type MeetingView = {
 };
 export type CallState = { agent: string; room: string; status: "connecting" | "on" | "ended"; mode: Mode; pose: Pose; note: string; error?: string; kind: "call" | "meeting"; meeting?: MeetingView;
   /** When the sensitive-data pad last changed (0: not yet): the page fetches it again. */
-  padAt?: number };
+  padAt?: number;
+  /** The todo list of the call or meeting (none until the user types /todolist); `todoOpen`: its window is shown (☑ d/t, Alt+3). */
+  todo?: TodoView; todoOpen?: boolean };
 
 type LkRoom = {
   connect: (url: string, token: string) => Promise<void>; disconnect: () => Promise<void>;
@@ -89,6 +93,12 @@ function sayingNow() {
   setMeeting({ saying: { agent: head.agent, turn: head.turn, sentence: head.text, words: planWords(head.text, guessMs(head.text)), since: Date.now() } });
 }
 
+/** The todo list as the room sends it ({ t: "todo", list, open? }: `open`, /todolist without words, shows it). */
+function todoFrom(m: Record<string, unknown>) {
+  const list = m.list as TodoView | undefined;
+  if (list && Array.isArray(list.items)) set({ todo: list, ...(m.open ? { todoOpen: true } : {}) });
+}
+
 /** One message of a meeting. Exported for the tests. */
 export function onMeetingMessage(m: Record<string, unknown>) {
   const v = state?.meeting;
@@ -136,6 +146,7 @@ export function onMeetingMessage(m: Record<string, unknown>) {
     case "did-you-mean": setMeeting({ dym: { agent, heard: String(m.heard ?? ""), options: strs(m.options).slice(0, 2) } }); addLine({ who: agent, text: `Did you mean “${strs(m.options)[0]}” or “${strs(m.options)[1]}”? (heard: “${String(m.heard ?? "")}”)`, tag: "did-you-mean" }); break;
     case "minutes": setMeeting({ minutes: { state: m.state === "ok" ? "ok" : m.state === "failed" ? "failed" : "writing", writer: String(m.writer ?? "") } }); break;
     case "sensitive": set({ padAt: Number(m.at ?? Date.now()) }); break;
+    case "todo": todoFrom(m); break;
     case "played": toSay = toSay.filter((x) => x.id !== Number(m.id)); sayingNow(); break;
     case "cut": toSay = toSay.filter((x) => x.turn > Number(m.upTo)); sayingNow(); break;
     case "notice": addLine({ who: "note", text: String(m.text ?? ""), tag: "notice" }); break;
@@ -192,6 +203,7 @@ export function onCallMessage(agent: string, m: Record<string, unknown>) {
     case "notice": set({ note: String(m.text ?? "") }); break;
     case "autocorrect": set({ note: `Understood as: ${String(m.phrase ?? "")}` }); break;
     case "sensitive": set({ padAt: Number(m.at ?? Date.now()) }); break;
+    case "todo": todoFrom(m); break;
     case "did-you-mean": set({ note: `Did you mean “${strs(m.options)[0]}” or “${strs(m.options)[1]}”? (heard: “${String(m.heard ?? "")}”)` }); break;
     case "ended": void endCall(false, String(m.reason ?? "")); return;
   }
@@ -267,6 +279,13 @@ export function meetingAction(action: "pick" | "skip" | "edit" | "drop" | "invit
   if (action === "edit" || action === "drop") setMeeting({ lanes: { ...state.meeting?.lanes } });
   return post({ room: state.room, action, ...o });
 }
+/** A command of the room typed in its box (/todolist …): sent as typed, not shown as a line (the room answers with a notice). */
+export function sendCommand(text: string, block: string): Promise<string | null> {
+  if (!state || state.status === "ended") return Promise.resolve("The call is over.");
+  return post({ room: state.room, action: "typed", text, block });
+}
+/** The todo list's window shown or closed (☑ d/t, Alt+3): only when the call or meeting has a list. */
+export const setTodoOpen = (open: boolean) => { if (state?.todo || !open) set({ todoOpen: open }); };
 /** The "Did you mean?" window was answered or closed. */
 export const closeDidYouMean = () => setMeeting({ dym: null });
 /** What the user looks at changed (another slide, another tab). */

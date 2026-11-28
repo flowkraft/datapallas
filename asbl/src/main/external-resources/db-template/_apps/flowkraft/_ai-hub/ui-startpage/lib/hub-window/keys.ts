@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 /*
  * The AI Hub's one-letter shortcuts, in one way everywhere: the letter alone while not typing, Alt+the letter anywhere (while typing too, as
- * Alt never types a letter). Alt+1, Alt+2 and Alt+3 work anywhere: the AI Hub window (Alt+1), its chat box (Alt+2), a call's todo list (Alt+3).
+ * Alt never types a letter). Alt+1, Alt+2 and Alt+3 work anywhere: the AI Hub window (Alt+1), its chat box (Alt+2), the todo list of a call or meeting (Alt+3).
  */
 
 /** What takes typing: a page's letter keys leave it alone. */

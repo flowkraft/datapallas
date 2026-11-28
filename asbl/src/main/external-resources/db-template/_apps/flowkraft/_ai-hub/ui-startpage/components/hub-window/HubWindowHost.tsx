@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useDpSession } from "@/components/layout/DpSession";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
-import { typingIn } from "@/lib/hub-window/keys";
+import { altDigit, typingIn } from "@/lib/hub-window/keys";
 import { currentLooking } from "@/lib/hub-window/lookingAt";
 import { windowKey, type KeyAction } from "@/lib/hub-window/windowKeys";
 import { chatInline, closeChat, hubWindow, openHubWindow, toggleChatBox, toggleMinimized, useHubWindow } from "@/lib/hub-window/windowStore";
+import { currentCall, setTodoOpen, useCall } from "@/lib/voice/callStore";
+import { TodoListModal } from "@/components/meetings/TodoListModal";
 import { ChatPanel } from "./ChatPanel";
 import { HubWindow } from "./HubWindow";
 import { Key } from "./Key";
@@ -16,7 +18,8 @@ import { Key } from "./Key";
  * The AI Hub window and its chat box, in the app's layout: on every page, so the window (open or minimized) and the chat box stay while the user
  * goes to another page. For the users who may use the agents (the same ones who see the AI links of the navbar). The keys that work anywhere:
  * G opens the window on Athena's tab (Alt+G while typing), Alt+1 minimizes it or brings it back, Alt+2 shows or minimizes the chat box; the
- * window's own keys go to it while it is shown (windowKeys.ts).
+ * window's own keys go to it while it is shown (windowKeys.ts). Alt+3 shows or closes the todo list of the call or meeting on now (/todolist), on
+ * every page too.
  */
 type Box = { w: number; h: number };
 const BOX: Box = { w: 420, h: 560 }, BOX_STORE = "hub-chat-box", STEP = 60;
@@ -32,12 +35,18 @@ export function HubWindowHost() {
   useEffect(() => { path.current = pathname; }, [pathname]);
   const block = () => currentLooking(path.current);
   const windowKeys = useRef<((a: KeyAction) => void) | null>(null);
+  const call = useCall();
   const [box, setBox] = useState<Box>(() => (typeof window === "undefined" ? BOX : fit(kept()))); // the box shows only in the browser
   const resize = (by: number) => setBox((b) => { const n = fit({ w: b.w + by * STEP, h: b.h + by * STEP }); try { localStorage.setItem(BOX_STORE, JSON.stringify(n)); } catch { /* no storage */ } return n; });
 
   useEffect(() => {
     if (!on) return;
     const f = (e: KeyboardEvent) => {
+      if (!e.repeat && altDigit(e) === 3) { // the todo list of the call or meeting, when it has one
+        const c = currentCall();
+        if (c?.todo) { e.preventDefault(); setTodoOpen(!c.todoOpen); }
+        return;
+      }
       const s = hubWindow(), t = e.target as Element | null;
       const a = windowKey(e, {
         open: s.open, shown: s.open && !s.min, typing: typingIn(e.target), inChat: !!t?.closest?.("[data-testid=hub-chat]"), inEditor: !!t?.closest?.("[data-plan-editor]"),
@@ -71,6 +80,7 @@ export function HubWindowHost() {
           💬 {cfg?.name ?? c.agent}<Key k="Alt+2" />
         </button>
       )}
+      {call?.todo && call.todoOpen && <TodoListModal list={call.todo} nameOf={(k) => CHAT_AGENTS[k]?.name ?? k} onClose={() => setTodoOpen(false)} />}
     </>
   );
 }

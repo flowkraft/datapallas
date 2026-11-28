@@ -7,6 +7,7 @@ import { Meeting, type Change, type Line } from "./meeting/meeting";
 import { getMinutes } from "./meeting/minutes";
 import { LIMITS, type AgentInfo, type TurnResult } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
+import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } from "./todo";
 
 /*
  * The brain of one meeting in a LiveKit room: the user and two to four agents (and observers). Meeting (meeting/meeting.ts) decides who
@@ -29,10 +30,12 @@ export type MeetingSetup = {
   device?: "phone" | "laptop"; block?: string; all: AgentInfo[];
   /** A meeting rebuilt from its log (Continue). */
   restore?: Restored;
+  /** The todo list of the call this meeting was (meetingFromCall): it goes on here. */
+  todo?: HostedTodo;
 };
 export type Restored = { lines: Line[]; cursors: Record<string, number>; startedAt: number; endedAt: number; minutes?: string; left: string[] };
 
-export class MeetingRoom {
+export class MeetingRoom implements TodoHost {
   readonly kind = "meeting" as const;
   readonly room: string;
   readonly meeting: Meeting;
@@ -49,14 +52,19 @@ export class MeetingRoom {
   private speakSeq = 0;
   private spoken = new Map<number, { turn: number; agent: string }>();
   private playing = new Map<number, () => void>();
-  private running = new Map<string, { ac: AbortController; turn: number }>();
+  private running = new Map<string, { ac: AbortController; turn: number; turnId?: string }>();
   private partSeq = 0;
   private deps: CallDeps;
   readonly all: AgentInfo[];
+  /** The room's todo list (/todolist, todo.ts): none until the user makes one; kept with the room (Continue brings it back). */
+  readonly todoBox: HostedTodo;
+  get todo() { return this.todoBox.todo; }
 
   constructor(o: MeetingSetup, deps: CallDeps) {
     this.room = o.room; this.deps = deps; this.all = o.all;
     this.device = o.device ?? "laptop"; this.block = o.block ?? "";
+    this.todoBox = o.todo ?? hostedTodo(o.room, deps.log);
+    this.todoBox.attach(this);
     this.meeting = new Meeting([...o.participants], {
       runTurn: (agent, text, opts) => this.turnOf(agent, text, opts),
       hold: () => this.hold(),
@@ -68,6 +76,7 @@ export class MeetingRoom {
       room: o.room,
       context: () => this.block,
       medium: () => [this.mediumLine(), this.deps.padNote?.() ?? ""].filter(Boolean).join("\n"),
+      todo: { block: (a, x) => this.todo.block(a, x), watcher: () => this.todo.watcher(), forMinutes: () => this.todo.forMinutes() },
       limits: LIMITS,
     }, { topic: o.topic, mode: o.mode, observers: o.observers ? [...o.observers] : [], facilitator: o.facilitator, ...(o.restore ? { restore: true, startedAt: o.restore.startedAt } : {}) });
     if (o.restore) {
@@ -81,6 +90,15 @@ export class MeetingRoom {
   get agents() { return this.meeting.keys; }
   get speaking() { return this.speakingSince > 0 && Date.now() - this.speakingSince < TALK_MS; }
   private nameOf(key: string) { return this.all.find((a) => a.key === key)?.displayName ?? key; }
+
+  // ---- the todo list's side of the meeting (todo.ts TodoHost)
+  todoMembers() { return this.meeting.members; }
+  todoKeeper() { return this.meeting.writer; }
+  todoTitle() { return this.meeting.title; }
+  todoPrompt(agent: string, note: () => string | undefined, o: { onTurn?: (turnId: string) => void }) { return this.meeting.prompt(agent, note, o); }
+  stopAt(agent: string, turnId: string) { if (this.running.get(agent)?.turnId === turnId) this.stopTurn(agent); }
+  /** What was said in the meeting so far, for "/todolist make todos for everything we discussed". */
+  private conversation() { return this.meeting.transcript.filter((l) => l.speaker !== "app").map((l) => `${l.speaker === "user" ? "The user" : this.nameOf(l.speaker)}: ${l.text}`).join("\n"); }
 
   /** What the page shows of the meeting. */
   state() {
@@ -119,6 +137,7 @@ export class MeetingRoom {
     if (device) this.device = device;
     this.ctl({ t: "listen", lang: "en" }); this.ctl({ t: "mode", mode: this.mode });
     this.ui({ t: "ready" }); this.ui({ t: "meeting", ...this.state() });
+    this.todo.show();
   }
   speakingNow(on: boolean) {
     this.speakingSince = on ? Date.now() : 0;
@@ -152,6 +171,11 @@ export class MeetingRoom {
     const t = text.trim();
     if (!t || this.ended) return false;
     if (block !== undefined) this.block = block;
+    const todo = TODOLIST.exec(t);
+    if (todo) { // the room's own command: no agent gets the line itself
+      todoCommand(this.todo, todo[1]?.trim(), { meeting: true, nameOf: (k) => this.nameOf(k), conversation: () => this.conversation(), notice: (text) => this.ui({ t: "notice", text }) });
+      return true;
+    }
     this.inbox.push({ text: t, typed: true, ready: true, target: this.meeting.tag(t) });
     this.pump();
     return true;
@@ -169,6 +193,7 @@ export class MeetingRoom {
     this.ctl({ t: "stop" }); this.ctl({ t: "drop-voice" });
     this.inbox = this.inbox.filter((s) => s.ready);
     this.releaseSpeech();
+    this.todo.halt(); // the todo list asks nothing more by itself until the user speaks again
     void this.meeting.stop();
   }
   pick(key: string) { return this.meeting.pick(key); }
@@ -197,6 +222,7 @@ export class MeetingRoom {
     this.releaseHolders();
     this.releaseSpeech();
     this.meeting.end(reason);
+    this.todo.close(); // it stays with the meeting, read only (the closing catch-ups tell every agent)
     this.ui({ t: "ended", reason });
     await Promise.resolve(this.deps.close(this.room)).catch(() => {});
   }
@@ -207,7 +233,7 @@ export class MeetingRoom {
     if (this.ended || this.speaking) return;
     while (this.inbox.length && this.inbox[0].ready) {
       const s = this.inbox.shift()!;
-      void this.meeting.userSaid(s.text!, s.target, !!s.typed);
+      void this.meeting.userSaid(s.text!, s.target, !!s.typed).then((to) => this.todo.ownerSaid(to), () => {});
     }
     if (!this.inbox.length) this.releaseHolders();
   }
@@ -240,9 +266,9 @@ export class MeetingRoom {
   }
 
   /** One agent's turn through its queue: the reply to the page (and the voice), the protocol lines to the meeting. */
-  private async turnOf(agent: AgentInfo, message: string, opts: { speak: boolean; text: boolean }): Promise<TurnResult> {
+  private async turnOf(agent: AgentInfo, message: string, opts: { speak: boolean; text: boolean; turnId?: string }): Promise<TurnResult> {
     const turn = ++this.turnNo, ac = new AbortController(), show = opts.text && !this.ended;
-    this.running.set(agent.key, { ac, turn });
+    this.running.set(agent.key, { ac, turn, turnId: opts.turnId });
     if (show) this.ui({ t: "thinking", turn, agent: agent.key });
     const form = new SpokenForm(), filter = new ProtocolFilter(), found: Protocol[] = [], ids: number[] = [];
     let reply = "", delta = "", timer: ReturnType<typeof setTimeout> | null = null;
@@ -269,13 +295,15 @@ export class MeetingRoom {
     const out: TurnResult = { reply: reply.trim(), speech: this.speechOf(ids) };
     if (ac.signal.aborted) out.failed = "stopped"; else if (failed) out.failed = failed;
     for (const p of found) {
-      if (p.kind === "handoff") out.handoff ??= p.to;
+      if (p.kind === "todo") this.todo.apply(agent.key, p); // nothing without a list (todo.ts)
+      else if (p.kind === "handoff") out.handoff ??= p.to;
       else if (p.kind === "invite") (out.invite ??= []).push(p.who);
       else if (p.kind === "leave") out.leave = true;
       else if (p.kind === "autocorrect" && show) { this.ui({ t: "autocorrect", agent: agent.key, phrase: p.phrase }); this.log({ type: "agent.autocorrected", agent: agent.key, phrase: p.phrase }); }
       else if (p.kind === "did-you-mean" && show) { this.ui({ t: "did-you-mean", agent: agent.key, heard: p.heard, options: p.options }); this.log({ type: "agent.did-you-mean", agent: agent.key, heard: p.heard, options: p.options }); }
     }
     if (show) this.ui({ t: "reply-end", turn, agent: agent.key, ...(out.failed ? { failed: out.failed } : {}), ...(!out.reply && !out.failed ? { silent: true } : {}) });
+    this.todo.turnEnded(agent.key); // what it finished goes to the keeper to check
     return out;
   }
 }
@@ -285,12 +313,13 @@ export function meetingFromCall(call: VoiceCall, invitee: AgentInfo, by: string,
   const first = all.find((a) => a.key === call.agent);
   if (!first) return "The agent of this call cannot be in a meeting.";
   if (invitee.key === first.key) return `${first.displayName} is already in this call.`;
-  const m = new MeetingRoom({ room: call.room, participants: [first, invitee], mode: call.mode, device: call.device, block: call.block, all }, deps);
+  const m = new MeetingRoom({ room: call.room, participants: [first, invitee], mode: call.mode, device: call.device, block: call.block, all, todo: call.todoBox }, deps);
   const waiting = call.handOver();
   m.meeting.seed(call.lines.map((l) => ({ speaker: l.speaker, text: l.text, ...(l.via ? { via: l.via } : {}) })), first, invitee, by);
   m.hello(call.device);
   m.joinedNotice(invitee.key, by);
   for (const w of waiting) m.typed(w.text);
+  m.todo.moved(); // the call's todo list goes on in the meeting, kept by the same agent
   return m;
 }
 

@@ -571,7 +571,7 @@ export class Meeting {
   async idle(): Promise<void> { while (this.active.size) await Promise.all(Array.from(this.active)); }
 
   /** A turn the meeting itself starts with `key` (the todo list): on its lane, its message the lines it missed and `note()` (undefined: nothing to do, no turn). */
-  prompt(key: string, note: () => string | undefined): Promise<TurnResult | undefined> {
+  prompt(key: string, note: () => string | undefined, o: { onTurn?: (turnId: string) => void } = {}): Promise<TurnResult | undefined> {
     const agent = this.members.find((m) => m.key === key);
     if (this.ended || !agent) return Promise.resolve(undefined);
     const round: Round = { cancelled: false, skipped: new Set(), multi: false };
@@ -579,17 +579,18 @@ export class Meeting {
       if (this.ended || !this.isIn(key)) return undefined;
       const ask = note();
       return ask ? this.message(agent, { note: ask }) : undefined;
-    }));
+    }, { onTurn: o.onTurn }));
   }
 
   /** One turn: its message made now (undefined: nothing to send), the agent's cursor moved past what it carries, the reply into the transcript. */
-  private async turnOf(agent: AgentInfo, compose: () => string | undefined, o: { talking?: boolean } = {}): Promise<TurnResult | undefined> {
+  private async turnOf(agent: AgentInfo, compose: () => string | undefined, o: { talking?: boolean; onTurn?: (turnId: string) => void } = {}): Promise<TurnResult | undefined> {
     const message = compose();
     if (!message) return undefined;
     this.seen(agent.key, this.transcript.length);
     this.showLanes();
     this.show({ t: "turn", agent: agent.key });
     const turnId = `${this.uid}m${++this.turnIds}`;
+    o.onTurn?.(turnId); // the todo list knows which turn works on its item (it stops that one only)
     const out = await this.d.runTurn(agent, message, { speak: this.mode === "voice", text: true, turnId });
     if (out.reply) { this.add(agent.key, out.reply); if (saysNothing(out.reply)) this.show({ t: "passed", agent: agent.key }); else if (o.talking) this.setTalking(agent.key); }
     else if (!out.failed) this.show({ t: "passed", agent: agent.key }); // NoReply: silence, the tile shrugs

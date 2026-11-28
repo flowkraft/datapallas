@@ -19,6 +19,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "@/lib/chat/prism-setup";
@@ -43,6 +44,7 @@ import { Button } from "@/components/ui/button";
 import { fetchConnections } from "@/lib/explore-data/rb-api";
 
 import { markdownComponents } from "@/components/chat/MarkdownCode";
+import { isTodolist, NO_TODOLIST_HERE } from "@/components/meetings/slashCommands";
 import { PlantUmlDiagram } from "@/components/chat/PlantUmlDiagram";
 import { HtmlIframe } from "@/components/chat/HtmlIframe";
 import { AgentPromptsPanel, defaultAgentPromptsFilter } from "@/components/chat/AgentPromptsPanel";
@@ -104,7 +106,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
     if (!cfg.showDbConnection) return;
     fetchConnections()
       .then((list) => {
-        const mapped: DbConnection[] = (list || []).map((c: any) => ({
+        const mapped: DbConnection[] = (list || []).map((c) => ({
           code: c.connectionCode,
           name: c.connectionName,
           db_type: c.dbserver?.type || "",
@@ -150,9 +152,9 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
           content: `Connected to ${conn?.name || selectedCode} (${conn?.db_type || ""}). Ask me anything!`,
         },
       ]);
-    } catch (e: any) {
+    } catch (e) {
       setConnStatus("error");
-      setConnError(e.message || "Connection failed");
+      setConnError((e as Error)?.message || "Connection failed");
     }
   }, [selectedCode, connections, setMessages, nextId]);
 
@@ -163,6 +165,11 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
       // No DB required: with no connection, questions route to the agent as product/help
       // questions (the backend detects the missing connection for Athena).
       if (!question) return;
+      if (isTodolist(question)) { // a call or meeting's command: the notice, nothing sent
+        setInput("");
+        setMessages((prev) => [...prev, { id: nextId(), role: "system", content: NO_TODOLIST_HERE }]);
+        return;
+      }
       setHistory((prev) => {
         const next = prev[prev.length - 1] === question ? prev : [...prev, question];
         return next.length > 50 ? next.slice(1) : next;
@@ -173,7 +180,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
       enqueue(question);
       inputRef.current?.focus();
     },
-    [enqueue],
+    [enqueue, setMessages, nextId],
   );
 
   const handleClear = () => {
@@ -443,14 +450,14 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                             AI Hub starts. The Agents page shows how far it got; its <span className="font-medium">Settings</span> →{" "}
                             <span className="font-medium">AI Providers</span> is where you connect the account the agents use.
                           </div>
-                          <a
+                          <Link
                             id="btn-open-agents-page"
                             href="/agents"
                             className="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
                           >
                             Open the Agents page
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
-                          </a>
+                          </Link>
                         </div>
                       ) : (
                         <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} className="rounded-2xl px-4 py-3 text-sm bg-red-50 text-red-700">
