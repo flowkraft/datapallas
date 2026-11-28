@@ -2,17 +2,20 @@
 // SCREENSHOTS — AI Crew real conversations (for the ai-crew docs)
 // ═══════════════════════════════════════════════════════════════════════════════
 //
-// Captures REAL Q/A pairs with the AI Crew agents (on Letta Code), from OUR OWN AI Hub
-// chat pages (:8440/chat2<agent>) — replacing the hand-authored simulated
+// Captures REAL Q/A pairs with the AI Crew agents (on Letta Code), from OUR OWN AI Hub:
+// Athena on her chat page (:8440/chat2db), Hephaestus, Hermes and Apollo in the AI Hub
+// window's chat box (:8440/agents?chat=<agent>: the window on their tab; their old
+// /chat2<agent> pages redirect there) — replacing the hand-authored simulated
 // <ChatDemo>/<MatrixChatDemo>/<HermesChatDemo>/<ApolloChatDemo> components in
 // content/docs/ai-crew/{athena,hephaestus,hermes,apollo,chat-client-apps}.mdx with
 // authentic screenshots. Each shot is `<variant>-dp.png`, dropped BELOW its
 // simulated component in the mdx (old-vs-new side by side).
 //
-// NO Element Web / VS Code / any external app — every agent has its own chat page
-// in our app, all sharing components/chat/ChatAgentPage.tsx (same semantic ids the
-// chat2db capture machinery already uses). The boot + ask/capture machinery
-// lives in e2e/helpers/chat-capture-helper.ts (extracted from chat2db.screens.ts).
+// NO Element Web / VS Code / any external app — Athena's page is components/chat/ChatAgentPage.tsx
+// (the semantic ids the chat2db capture machinery uses); the builders' chat box is
+// components/hub-window/ChatPanel.tsx (data-testid hub-chat-*; the newest pair marked
+// data-last). The boot + ask/capture machinery lives in e2e/helpers/chat-capture-helper.ts
+// (extracted from chat2db.screens.ts); the window's ask is askInWindow below.
 //
 // CLEAN DIRECT QUESTIONS (user preference): the simulated demos stage a "wrong
 // answer, then I correct it" to feel real — we skip that. Each variant is asked as
@@ -48,7 +51,8 @@ import { DOCS_IMAGES_DIR } from '../../../utils/docs-screenshot-helper';
 import {
   bootAiHubWithAgents,
   teardownAiHub,
-  agentChatUrl,
+  windowChatUrl,
+  WINDOW_QA,
   connectChat2db,
   askUntilClean,
   captureQAPair,
@@ -137,7 +141,7 @@ const ATHENA_TURNS: Turn[] = [
   { variant: 'chat-mermaid-flow', prompt: 'Create a Mermaid flowchart of our order fulfillment process.' },
 ];
 
-// ── HEPHAESTUS — Backend / payment reminders (chat2hephaestus) ──────────────────
+// ── HEPHAESTUS — Backend / payment reminders (the AI Hub window, his tab) ─────────
 // Model-B "make it mine", backend flavor — the user already has a billing portal and wants the
 // automation (overdue-marker cron, later reminders) via the shipped billing-portal-bkend example.
 // Same seven beats; the "data model" beat becomes the cron rule + schedule, "branding" becomes the
@@ -152,7 +156,7 @@ const HEPH_TURNS: Turn[] = [
   { variant: 'heph-bye', prompt: 'Perfect — thank you!' },
 ];
 
-// ── HERMES — Grails admin panel + customer portal UI (chat2hermes) ───────────────
+// ── HERMES — Grails admin panel + customer portal UI (the AI Hub window, Grails / Next.js tab) ──
 // Model-B "make it mine": the user comes DIRECT (saw the Seed-Data video), wants the shipped
 // billing-portal example with their own data model + brand. No PRD hand-off, no pair-programming,
 // no cleaning session — copy the _custom bundle, change two things, run it from Seed Data.
@@ -166,7 +170,7 @@ const HERMES_TURNS: Turn[] = [
   { variant: 'hermes-bye', prompt: 'That is exactly what I wanted — thank you!' },
 ];
 
-// ── APOLLO — Next.js admin dashboard + customer portal UI (chat2apollo) ──────────
+// ── APOLLO — Next.js admin dashboard + customer portal UI (the AI Hub window, Grails / Next.js tab) ──
 // Model-B "make it mine", Next.js flavor — the 101% mirror of the Hermes arc (Drizzle schema +
 // Next branding instead of GORM + GSP). Same seven beats, same Acme Freight persona.
 const APOLLO_TURNS: Turn[] = [
@@ -196,10 +200,51 @@ async function runTurns(page: Page, turns: Turn[]): Promise<void> {
   }
 }
 
-async function openAgentChat(page: Page, slug: string): Promise<void> {
-  await page.goto(agentChatUrl(slug), { waitUntil: 'networkidle' });
-  await page.locator('#chat-input-textarea').waitFor({ state: 'visible', timeout: 20_000 });
+/** The AI Hub window on the agent's tab with its chat box: /agents?chat=<agent> opens both. */
+async function openWindowChat(page: Page, agent: string): Promise<void> {
+  await page.goto(windowChatUrl(agent), { waitUntil: 'networkidle' });
+  await page.locator('[data-testid="hub-window"]').waitFor({ state: 'visible', timeout: 20_000 });
+  const chat = page.locator(`[data-testid="hub-chat"][data-agent="${agent}"]`);
+  if (!(await chat.isVisible({ timeout: 5_000 }).catch(() => false))) await page.locator('[data-testid="hub-avatar"]').click();
+  await chat.locator('[data-testid="hub-chat-input"]').waitFor({ state: 'visible', timeout: 20_000 });
   await page.waitForTimeout(1000);
+}
+
+/**
+ * Ask in the window's chat box until a clean answer lands (the window's twin of askUntilClean): the newest answer's
+ * data-status leaves queued/streaming; "done" is clean, "error" backs off and asks again (no clearing: the window
+ * shows the agent's lifelong conversation; the captured pair is the newest one).
+ */
+async function askInWindow(page: Page, agent: string, label: string, prompt: string, maxTries = 5): Promise<boolean> {
+  const chat = page.locator(`[data-testid="hub-chat"][data-agent="${agent}"]`);
+  const last = chat.locator('[data-testid="hub-chat-line"][data-role="assistant"][data-last="true"]');
+  for (let attempt = 1; attempt <= maxTries; attempt++) {
+    await chat.locator('[data-testid="hub-chat-input"]').fill(prompt);
+    await chat.locator('[data-testid="hub-chat-input"]').press('Enter');
+    await page.waitForTimeout(500);
+    await page.waitForFunction(
+      (sel) => { const s = document.querySelector(sel)?.getAttribute('data-status'); return s === 'done' || s === 'error' || s === 'stopped'; },
+      `[data-testid="hub-chat"][data-agent="${agent}"] [data-testid="hub-chat-line"][data-role="assistant"][data-last="true"]`,
+      { timeout: 300_000 },
+    ).catch(() => {});
+    const status = await last.getAttribute('data-status').catch(() => null);
+    console.log(`[window:${label}] try ${attempt}/${maxTries}: ${status}`);
+    if (status === 'done') return true;
+    const errText = await last.locator('[data-testid="hub-chat-error"]').innerText({ timeout: 2_000 }).catch(() => '');
+    const providerErr = /went wrong|too many|rate|timeout|try again|unavailable|overloaded/i.test(errText);
+    await page.waitForTimeout(providerErr ? 60_000 : 8_000);
+  }
+  console.warn(`[window:${label}] STILL not clean after ${maxTries} tries.`);
+  return false;
+}
+
+/** The builders' turns, in the window's chat box: one conversation, the newest Q/A pair captured after each. */
+async function runWindowTurns(page: Page, agent: string, turns: Turn[]): Promise<void> {
+  for (const t of turns) {
+    await askInWindow(page, agent, t.variant, t.prompt);
+    await captureQAPair(page, t.variant, AI_CREW_DIR, WINDOW_QA);
+    console.log(`[chat2agents] captured ai-crew/${t.variant}-dp.png (the AI Hub window)`);
+  }
 }
 
 electronBeforeAfterAllTest(
@@ -222,20 +267,20 @@ electronBeforeAfterAllTest(
 
       // ── HEPHAESTUS ──
       if (wants('hephaestus')) {
-        await openAgentChat(page, 'hephaestus');
-        await runTurns(page, HEPH_TURNS);
+        await openWindowChat(page, 'hephaestus');
+        await runWindowTurns(page, 'hephaestus', HEPH_TURNS);
       }
 
       // ── HERMES ──
       if (wants('hermes')) {
-        await openAgentChat(page, 'hermes');
-        await runTurns(page, HERMES_TURNS);
+        await openWindowChat(page, 'hermes');
+        await runWindowTurns(page, 'hermes', HERMES_TURNS);
       }
 
       // ── APOLLO ──
       if (wants('apollo')) {
-        await openAgentChat(page, 'apollo');
-        await runTurns(page, APOLLO_TURNS);
+        await openWindowChat(page, 'apollo');
+        await runWindowTurns(page, 'apollo', APOLLO_TURNS);
       }
 
       console.log('[chat2agents] DONE — captured all requested agent Q/A pairs.');

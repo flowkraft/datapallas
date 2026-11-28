@@ -28,8 +28,15 @@ export const AI_HUB_APP_ID = 'flowkraft-data-canvas';
 export const AI_HUB_BASE_URL = 'http://localhost:8440';
 export const CHAT2DB_URL = `${AI_HUB_BASE_URL}/chat2db`;
 export const AGENTS_URL = `${AI_HUB_BASE_URL}/agents`;
-/** URL of an agent's own chat page in the AI Hub, e.g. agentChatUrl('hephaestus'). */
+/** URL of an agent's own chat page in the AI Hub, e.g. agentChatUrl('mnemo'). */
 export const agentChatUrl = (slug: string) => `${AI_HUB_BASE_URL}/chat2${slug}`;
+/** URL that opens the AI Hub window on an agent's tab with its chat box (Athena, Hephaestus, Hermes, Apollo), e.g. windowChatUrl('hermes'). */
+export const windowChatUrl = (agent: string) => `${AI_HUB_BASE_URL}/agents?chat=${agent}`;
+/** The newest Q/A pair of the AI Hub window's chat box (components/hub-window/ChatPanel.tsx), for captureQAPair. */
+export const WINDOW_QA = {
+  user: '[data-testid="hub-chat"] [data-testid="hub-chat-line"][data-role="user"][data-last="true"]',
+  assistant: '[data-testid="hub-chat"] [data-testid="hub-chat-line"][data-role="assistant"][data-last="true"]',
+};
 
 export const VIEWPORT = { width: 1500, height: 980 };
 
@@ -288,12 +295,18 @@ export async function clearChat(page: Page): Promise<void> {
  * Capture the latest Q/A pair (last user + last assistant message) as a tight
  * element screenshot — wraps them in a temporary #__qa-shot div, un-clips clipping
  * ancestors, hides the fixed navbar/toaster so scroll-stitching doesn't stripe the
- * image, shoots, then restores everything. Works on any chat2<agent> page.
+ * image, shoots, then restores everything. Works on any chat2<agent> page, and in the AI Hub window's chat box
+ * with `sel` = WINDOW_QA.
  */
-export async function captureQAPair(page: Page, name: string, dir?: string): Promise<void> {
-  const wrapped = await page.evaluate(() => {
-    const u = document.querySelector('#chat-user-last') as HTMLElement | null;
-    const a = document.querySelector('#chat-assistant-last') as HTMLElement | null;
+export async function captureQAPair(
+  page: Page,
+  name: string,
+  dir?: string,
+  sel: { user: string; assistant: string } = { user: '#chat-user-last', assistant: '#chat-assistant-last' },
+): Promise<void> {
+  const wrapped = await page.evaluate((s) => {
+    const u = document.querySelector(s.user) as HTMLElement | null;
+    const a = document.querySelector(s.assistant) as HTMLElement | null;
     if (!u || !a || !u.parentNode) return false;
     const uFirst = (u.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     const start = uFirst ? u : a;
@@ -321,7 +334,7 @@ export async function captureQAPair(page: Page, name: string, dir?: string): Pro
       if (el) { el.dataset.qaPrevDisplay = el.style.display; el.style.display = 'none'; }
     });
     return true;
-  });
+  }, sel);
 
   if (!wrapped) {
     console.warn(`[shot] ${name}: last Q/A pair not found — skipped`);

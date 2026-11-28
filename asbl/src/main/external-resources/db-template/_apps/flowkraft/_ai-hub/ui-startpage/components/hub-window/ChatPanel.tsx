@@ -25,10 +25,11 @@ const GalleryIcon = () => (
   </svg>
 );
 
-function Line({ l, name }: { l: WindowLine; name: string }) {
+function Line({ l, name, last }: { l: WindowLine; name: string; last: boolean }) {
+  const lastMark = last ? { "data-last": "true" } : {}; // the newest line of its side (the docs' screenshots take the newest pair)
   if (l.role === "user") {
     return (
-      <div className="chat chat-end" data-testid="hub-chat-line" data-role="user">
+      <div className="chat chat-end" data-testid="hub-chat-line" data-role="user" {...lastMark}>
         <div className="chat-bubble chat-bubble-primary whitespace-pre-wrap break-words text-sm">
           {l.text}
           {!!l.pictures?.length && <div className="flex gap-1 mt-1 flex-wrap">{l.pictures.map((u, i) => (
@@ -41,7 +42,7 @@ function Line({ l, name }: { l: WindowLine; name: string }) {
   }
   const waiting = l.status === "queued" || (l.status === "streaming" && !l.text);
   return (
-    <div className="chat chat-start" data-testid="hub-chat-line" data-role="assistant" data-status={l.status}>
+    <div className="chat chat-start" data-testid="hub-chat-line" data-role="assistant" data-status={l.status} {...lastMark}>
       <div className="chat-header text-xs opacity-60">{name}</div>
       <div className="chat-bubble bg-base-200 text-base-content max-w-full">
         {waiting && <span className="text-xs opacity-70">{l.status === "queued" ? "waits for its turn…" : "thinking…"} <span className="loading loading-dots loading-xs" /></span>}
@@ -96,7 +97,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       </div>
       <div className="flex-1 min-h-0 overflow-auto px-3 py-2" data-testid="hub-chat-lines">
         {!lines.length && <div className="text-sm opacity-60 py-4 text-center" data-testid="hub-chat-empty">Write to {name}. With each line {name} gets what you are looking at here.</div>}
-        {lines.map((l) => <Line key={l.id} l={l} name={name} />)}
+        {lines.map((l, i) => <Line key={l.id} l={l} name={name} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
         <div ref={end} />
       </div>
       {pictures.length > 0 && (

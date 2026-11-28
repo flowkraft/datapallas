@@ -7,6 +7,7 @@ import { useBoards } from '@/components/agent-board/BoardsTab';
 import { TeamKanban } from '@/components/agent-board/BoardCard';
 import { SyncStatus, type SyncStatusView } from '@/components/agents-lc/SyncStatus';
 import { AIProviders } from '@/components/agents-lc/AIProviders';
+import { openAgentChat } from '@/lib/hub-window/windowStore';
 
 /**
  * The Agents page on Letta Code: The Team (a chip per agent; Agents View, the cards with their Kanban boards; Kanban View, the selected
@@ -42,6 +43,14 @@ export default function AgentsLcPage() {
     const t = setInterval(load, sync && sync.phase === 'done' && sync.ready ? 30000 : 3000);
     return () => { clearTimeout(first); clearInterval(t); };
   }, [load, sync?.phase, sync?.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // /agents?chat=<agent> (a card's Chat link, the builders' old chat pages): the AI Hub window on that agent's tab, with its chat box
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (!openAgentChat(u.searchParams.get('chat'))) return;
+    u.searchParams.delete('chat');
+    window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+  }, []);
 
   const shown = useMemo(() => cards.filter((c) => selected?.has(c.key)), [cards, selected]);
 

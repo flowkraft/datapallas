@@ -22,6 +22,13 @@ const changed = () => { version += 1; subs.forEach((f) => f()); };
 const sessionOf = (agent: string) => { let s = sessions.get(agent); if (!s) { s = { lines: [], busy: false, queue: [], abort: null }; sessions.set(agent, s); } return s; };
 const patchLine = (agent: string, id: string, p: Partial<WindowLine>) => { const s = sessionOf(agent); s.lines = s.lines.map((l) => (l.id === id ? { ...l, ...p } : l)); changed(); };
 
+/** What the page behind the window does around a turn (the /explore-data canvas: saves its pending autosave before the turn, shows the
+ * canvas again after a turn that changed it). `before` gives a mark that `after` gets back; a failing hook never stops the turn. */
+export type TurnHooks = { before: (agent: string) => Promise<unknown>; after: (agent: string, mark: unknown) => Promise<void> };
+let hooks: TurnHooks | null = null;
+/** The page's hooks (null when it leaves). */
+export const setTurnHooks = (h: TurnHooks | null) => { hooks = h; };
+
 export const chatLines = (agent: string) => sessions.get(agent)?.lines ?? [];
 export const chatBusy = (agent: string) => !!sessions.get(agent)?.busy;
 export const subscribeChats = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
@@ -88,8 +95,12 @@ async function pump(agent: string, fetcher: typeof fetch) {
       const w = s.queue.shift()!;
       s.abort = new AbortController();
       patchLine(agent, w.id, { status: "streaming" });
+      const h = hooks;
+      let mark: unknown;
+      if (h) { try { mark = await h.before(agent); } catch { /* the turn goes anyway */ } }
       await streamTurn(agent, w, s.abort.signal, fetcher);
       s.abort = null;
+      if (h) { try { await h.after(agent, mark); } catch { /* nothing to show again */ } }
     }
   } finally { s.busy = false; changed(); }
 }

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback, use } from "react";
 import { useRouter } from "next/navigation";
 // heroicons replace lucide ChevronRight / ChevronLeft
-import { useCanvasStore, type DashboardSettings, type ParametersConfig } from "@/lib/stores/canvas-store";
+import { persistedStateOf, useCanvasStore, type DashboardSettings, type ParametersConfig } from "@/lib/stores/canvas-store";
 import { useSaveStatusStore } from "@/lib/stores/save-status-store";
 import { usePublishStatusStore, publishSignature, editedSincePublish } from "@/lib/stores/publish-status-store";
 import { usePublishDirty } from "@/lib/stores/use-publish-dirty";
@@ -18,6 +18,10 @@ import { CanvasToolbar } from "@/components/explore-data/CanvasToolbar";
 import { FilterBar } from "@/components/explore-data/FilterBar";
 import { SelectionBar } from "@/components/explore-data/SelectionBar";
 import { toast } from "sonner";
+import { setPageContext } from "@/lib/hub-window/lookingAt";
+import { setTurnHooks } from "@/lib/hub-window/chatSessions";
+import { canvasAbout, canvasTurnHooks, type CanvasRecord } from "@/lib/explore-data/canvas-door";
+import { CHAT_AGENTS } from "@/lib/chat/agents";
 
 /**
  * Read defaults straight from the canonical parametersConfig Map. Used to
@@ -31,6 +35,36 @@ function seedFilterValuesFromParameters(parameters: Array<{ id: string; defaultV
     if (p.defaultValue != null && String(p.defaultValue) !== "") out[p.id] = String(p.defaultValue);
   }
   return out;
+}
+
+/** A canvas as the backend answers it, into the store (on load, and again after an agent's turn changed it: the selected widget stays
+ * selected while it is still there). */
+function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, keepSelected: string | null = null) {
+  const state = JSON.parse((canvas.state as string) || "{}");
+  const parametersConfig = (state.parametersConfig as ParametersConfig | undefined) ?? { parameters: [] };
+  // Pre-seed filterValues from param defaults so Visual-mode widgets bound
+  // to ${param} fire their preview query with the right defaults from the start.
+  const seededFilterValues = seedFilterValuesFromParameters(parametersConfig.parameters ?? []);
+  const widgets = state.widgets || [];
+  useCanvasStore.getState().loadCanvas({
+    id: canvas.id as string,
+    name: canvas.name as string,
+    description: (canvas.description as string) || "",
+    connectionId: (canvas.connectionId as string) || null,
+    widgets,
+    parametersConfig,
+    dashboardSettings: (state.dashboardSettings as DashboardSettings | undefined) ?? {},
+    filterValues: seededFilterValues,
+    filterVersion: 0,
+    selectedWidgetId: keepSelected && widgets.some((w: { id?: string }) => w.id === keepSelected) ? keepSelected : null,
+    editMode: true,
+    exportedReportCode: (canvas.exportedReportCode as string) || null,
+    exploreSelections: [],
+    exploreFieldStates: {},
+    exploreVersion: 0,
+  });
+  const signature = publishSignature(canvas.name as string, (canvas.connectionId as string) || null, (canvas.state as string) || "{}");
+  usePublishStatusStore.getState().reset(!!canvas.exportedReportCode && !editedSincePublish(canvasId, signature));
 }
 
 interface PageProps {
@@ -78,30 +112,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
         router.push("/explore-data");
         return;
       }
-      const state = JSON.parse((canvas.state as string) || "{}");
-      const parametersConfig = (state.parametersConfig as ParametersConfig | undefined) ?? { parameters: [] };
-      // Pre-seed filterValues from param defaults so Visual-mode widgets bound
-      // to ${param} fire their preview query with the right defaults from the start.
-      const seededFilterValues = seedFilterValuesFromParameters(parametersConfig.parameters ?? []);
-      store.loadCanvas({
-        id: canvas.id as string,
-        name: canvas.name as string,
-        description: (canvas.description as string) || "",
-        connectionId: (canvas.connectionId as string) || null,
-        widgets: state.widgets || [],
-        parametersConfig,
-        dashboardSettings: (state.dashboardSettings as DashboardSettings | undefined) ?? {},
-        filterValues: seededFilterValues,
-        filterVersion: 0,
-        selectedWidgetId: null,
-        editMode: true,
-        exportedReportCode: (canvas.exportedReportCode as string) || null,
-        exploreSelections: [],
-        exploreFieldStates: {},
-        exploreVersion: 0,
-      });
-      const signature = publishSignature(canvas.name as string, (canvas.connectionId as string) || null, (canvas.state as string) || "{}");
-      usePublishStatusStore.getState().reset(!!canvas.exportedReportCode && !editedSincePublish(canvasId, signature));
+      canvasIntoStore(canvasId, canvas);
       setLoading(false);
     };
     load();
@@ -109,6 +120,30 @@ export default function CanvasEditorPage({ params }: PageProps) {
   }, [canvasId]);
 
   const handleSave = useCallback(() => { void flushSave(); }, [flushSave]);
+
+  // The AI Hub window on this canvas (canvas-door.ts): the "looking at" block names the canvas and the selected widget; Athena's turn
+  // finds the pending autosave saved, and the canvas she changed is shown as she left it.
+  const { name, connectionId, widgets } = store;
+  useEffect(() => {
+    if (!loading) setPageContext(canvasAbout({ id: canvasId, name, connectionId, widgets, selectedWidgetId }));
+  }, [loading, canvasId, name, connectionId, widgets, selectedWidgetId]);
+  useEffect(() => () => setPageContext(""), []);
+  useEffect(() => {
+    if (loading) return;
+    setTurnHooks(canvasTurnHooks({
+      flush: flushSave,
+      fetch: async () => (await fetchCanvas(canvasId)) as CanvasRecord,
+      local: () => {
+        const s = useCanvasStore.getState();
+        return { name: s.name, description: s.description, connectionId: s.connectionId, state: persistedStateOf(s.widgets, s.parametersConfig, s.dashboardSettings) };
+      },
+      reload: (c) => {
+        canvasIntoStore(canvasId, c as Record<string, unknown>, useCanvasStore.getState().selectedWidgetId);
+        toast.info(`${CHAT_AGENTS.athena?.name ?? "Athena"} changed this canvas: it is shown as she left it.`);
+      },
+    }));
+    return () => setTurnHooks(null);
+  }, [loading, canvasId, flushSave]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

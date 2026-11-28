@@ -1,7 +1,13 @@
 import type { NextConfig } from "next";
 
+/** The builders' old chat pages: their chat is the AI Hub window's, on their tab (/agents?chat=<agent> opens it there). */
+export const OLD_CHAT_PAGES = ["hephaestus", "hermes", "apollo"];
+
 const nextConfig: NextConfig = {
   output: "standalone",
+  async redirects() {
+    return OLD_CHAT_PAGES.map((agent) => ({ source: `/chat2${agent}`, destination: `/agents?chat=${agent}`, permanent: false }));
+  },
   typescript: {
     ignoreBuildErrors: false,
   },

@@ -36,7 +36,7 @@ async function pushToServer(canvasId: string): Promise<void> {
  * emission after `loadCanvas` is ignored so we don't save right after loading.
  *
  * Returns `flushSave` — call it to cancel the debounce and persist now
- * (used by Ctrl/Cmd+S and the manual Save button).
+ * (used by Ctrl/Cmd+S, the manual Save button and before an agent's turn).
  */
 export function useCanvasAutosave(canvasId: string, enabled: boolean): { flushSave: () => Promise<void> } {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -88,6 +88,9 @@ export function useCanvasAutosave(canvasId: string, enabled: boolean): { flushSa
       clearTimeout(timer.current);
       timer.current = null;
     }
+    // A save on its way is waited for (and the one it starts after it), so the canvas is on the server when this returns: an agent's
+    // turn reads it right after (the AI Hub window's chat box on a canvas).
+    while (inFlightRef.current) await inFlightRef.current.catch(() => {});
     await doSave();
   };
 

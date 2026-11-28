@@ -5,6 +5,7 @@ import { CHAT_AGENTS } from "@/lib/chat/agents";
 import type { Boards } from "@/lib/agent-board/boardTypes";
 import { BoardBody, BoardUpdated } from "@/components/agent-board/BoardCard";
 import { NoBoard } from "@/components/agent-board/BoardsTab";
+import { openAgentChat } from "@/lib/hub-window/windowStore";
 
 export type CardView = {
   key: string;
@@ -88,7 +89,9 @@ export function AgentCards({ cards, boards, now = 0 }: { cards: CardView[]; boar
           {boards && c.hasBoard && boards.boards[c.key] && <BoardUpdated b={boards.boards[c.key]} now={now} />}
           {boards !== undefined && (c.hasBoard ? (boards && <div className="border-t border-base-300 pt-2"><BoardBody agent={c.key} b={boards.boards[c.key]} now={now} /></div>) : <NoBoard agent={c.key} compact />)}
           <div className="flex gap-2">
-            <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-primary">Chat</Link>
+            {/* Athena, Hephaestus, Hermes, Apollo: the AI Hub window on their tab (the address too, /agents?chat=<agent>); Mnemosyne: her page */}
+            <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-primary"
+              onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && openAgentChat(c.key)) e.preventDefault(); }}>Chat</Link>
           </div>
         </div>
       ))}
