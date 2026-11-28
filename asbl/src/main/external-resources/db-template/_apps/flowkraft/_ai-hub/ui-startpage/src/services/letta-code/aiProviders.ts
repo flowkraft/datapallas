@@ -20,6 +20,8 @@ import { DEFAULT_MODEL } from "../../agents-lc/common";
  * key: a change of key or account needs no change in Letta Code; a new main model is set on the agents that use the main model.
  * While the Anthropic account is connected, the proxy also has an `anthropic` service for Claude Code in code-server: code-server
  * shows its own token (keys.json callers.code-server, also written to the code-server-key-proxy volume for it) and never the key.
+ * The hub reads the proxy's usage log (the Agents Events & Debug page) with its own token: keys.json callers.ai-hub, named in
+ * config.json usage.callers.
  */
 
 export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other";
@@ -117,16 +119,38 @@ export function mainModelHandle(): string | null {
   try { const m = readSettings().main; return m ? `${LETTA_PROVIDER}/${m.model}` : null; } catch { return null; }
 }
 
-/** The main account's upstream and key into the proxy's `llm` service (other services and callers kept). */
+/** The account of the agents' main model, or null when none is chosen yet. */
+export function mainAccount(): AccountId | null {
+  try { return readSettings().main?.account ?? null; } catch { return null; }
+}
+
+const HUB_CALLER = "ai-hub";
+
+/**
+ * The main account's upstream and key into the proxy's `llm` service (other services and callers kept), and the hub's own token for
+ * the proxy's usage log (made once). The keys first, so the proxy never reads a caller it has no token for.
+ */
 function writeLlmService(s: Settings) {
   if (!s.main) return;
   const upstream = baseUrlOf(s.main.account, s);
   const key = keyOf(s.main.account);
   if (!upstream || !key) throw new Error(`${accountDef(s.main.account).label} is not connected.`);
-  const config = readJson(configFile());
-  writeJson(configFile(), { ...config, services: { ...(config.services || {}), llm: { upstream, auth: { type: "bearer" }, callers: ["letta-code"] } } });
   const keys = readJson(keysFile());
-  writeJson(keysFile(), { ...keys, services: { ...(keys.services || {}), llm: { key } } });
+  const callers: Json = { ...(keys.callers || {}) };
+  if (typeof callers[HUB_CALLER] !== "string" || callers[HUB_CALLER].length < 24) callers[HUB_CALLER] = randomBytes(24).toString("hex");
+  writeJson(keysFile(), { ...keys, services: { ...(keys.services || {}), llm: { key } }, callers });
+  const config = readJson(configFile());
+  writeJson(configFile(), { ...config, services: { ...(config.services || {}), llm: { upstream, auth: { type: "bearer" }, callers: ["letta-code"] } }, usage: { callers: [HUB_CALLER] } });
+}
+
+/** Where the hub reads the proxy's usage log and with which token; null before a main model is set (no token yet). */
+export function usageLogAccess(): { url: string; token: string } | null {
+  // an installation whose main model was set before the usage log came: its token is made now
+  try { const s = readSettings(); if (s.main && typeof readJson(keysFile()).callers?.[HUB_CALLER] !== "string") writeLlmService(s); } catch { /* not connected */ }
+  let token: unknown;
+  try { token = readJson(keysFile()).callers?.[HUB_CALLER]; } catch { return null; }
+  if (typeof token !== "string" || token.length < 24) return null;
+  return { url: (process.env.KEY_PROXY_URL || "http://flowkraft-ai-hub-letta-code:8080").replace(/\/+$/, ""), token };
 }
 
 /**

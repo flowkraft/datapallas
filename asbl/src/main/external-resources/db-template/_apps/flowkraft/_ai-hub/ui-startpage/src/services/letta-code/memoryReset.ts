@@ -3,14 +3,17 @@ import { findKnownAgentByKey } from "./conversations";
 import { deleteMemoryFile, listMemory, memoryHistory, readMemoryFile, recompileLifelong, writeMemoryFile } from "./memoryApi";
 import { withAgentTurn } from "./queue";
 import { agentSeedFiles } from "./seeds";
+import { forgetNewborn } from "./context";
+import { wipeHistory } from "./memoryGit";
 
 /*
  * "Reset the memory to its initial state": what the sync seeds from the agent's definition (its memory folder, the shared
  * files it lists, its skills with the Manage Skills choices). Files that differ are written back, files added on top are
  * removed, then the lifelong conversation is compiled again. The conversation history is not touched. Nothing is lost for
- * good: the memory is a git repository and every change is a commit; `before` names the commit to go back to.
+ * good: the memory is a git repository and every change is a commit; `before` names the commit to go back to. Unless `wipe`
+ * (Agents Events & Debug): then the repository becomes one commit and the transcripts and history backups go (memoryGit.ts).
  */
-export type ResetPlan = { key: string; before: string | null; rewrite: string[]; remove: string[]; same: number; applied: boolean };
+export type ResetPlan = { key: string; before: string | null; rewrite: string[]; remove: string[]; same: number; applied: boolean; wiped?: boolean };
 
 const removalOrder = (paths: string[]) => {
   const isIndex = (p: string) => (p.endsWith("/MEMORY.md") ? 1 : 0);
@@ -18,7 +21,7 @@ const removalOrder = (paths: string[]) => {
 };
 
 /** `apply` false: only says what would change. The reset waits in the agent's queue, so it never runs beside a turn. */
-export async function resetMemory(key: string, apply: boolean): Promise<ResetPlan> {
+export async function resetMemory(key: string, apply: boolean, wipe = false): Promise<ResetPlan> {
   const def = getAgentDef(key);
   if (!def) throw new Error(`There is no agent "${key}".`);
   const known = await findKnownAgentByKey(key);
@@ -40,8 +43,10 @@ export async function resetMemory(key: string, apply: boolean): Promise<ResetPla
     const msg = "reset to the initial state from the agent definition";
     for (const f of seed) if (rewrite.includes(f.path)) await writeMemoryFile(agentId, f.path, f.content, msg);
     for (const p of removalOrder(remove)) await deleteMemoryFile(agentId, p, msg);
-    if (rewrite.length || remove.length) await recompileLifelong(agentId);
-    return { ...plan, applied: true };
+    if (wipe) wipeHistory(agentId, key);
+    if (rewrite.length || remove.length || wipe) await recompileLifelong(agentId);
+    forgetNewborn(key);
+    return { ...plan, applied: true, ...(wipe ? { wiped: true } : {}) };
   };
   return apply ? withAgentTurn(key, "system", work, { label: "memory reset" }) : work();
 }

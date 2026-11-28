@@ -78,10 +78,12 @@ const ALWAYS_PUBLIC = ['/api/dp/auth', '/api/health', '/_next', '/favicon.ico', 
 const AI_ROUTES = [
   '/api/chat2db',
   '/api/agents-lc',
+  '/api/agents-debug',
   '/api/openai',
   '/api/workspace',
   '/api/llm-lc',
   '/agents',
+  '/agents-debug',
   '/workspaces',
 ];
 const AI_PAGE_PREFIX = '/chat2';

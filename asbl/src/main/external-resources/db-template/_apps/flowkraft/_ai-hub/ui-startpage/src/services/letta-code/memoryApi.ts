@@ -28,6 +28,18 @@ export async function readMemoryFile(agentId: string, path: string): Promise<str
   });
 }
 
+/** Several files over one connection: each one's text, or null where it does not exist. */
+export async function readMemoryFiles(agentId: string, paths: string[]): Promise<Record<string, string | null>> {
+  return withClient(async (c) => {
+    const out: Record<string, string | null> = {};
+    for (const path of paths) {
+      const r = await c.request<any>("read_memory_file", { agent_id: agentId, path }) as FileResponse;
+      out[path] = r.success && typeof r.content === "string" ? r.content : null;
+    }
+    return out;
+  });
+}
+
 /** Writes the file into the agent's memory repository and commits it (the prompt compiles only committed files). */
 export async function writeMemoryFile(agentId: string, path: string, content: string, commitMessage: string): Promise<string | undefined> {
   return withClient(async (c) => {

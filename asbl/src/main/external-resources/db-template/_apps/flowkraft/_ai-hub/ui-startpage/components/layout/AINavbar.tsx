@@ -1,13 +1,21 @@
 "use client"
 
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { Suspense, useState, useEffect } from "react"
 import { DAISY_THEMES, setTheme } from "@/lib/daisy-themes"
 import { BrandLogo } from "@/components/shared/BrandLogo"
-import { IconXMark, IconHamburger, IconSettings, IconRocketLaunch, IconEmail } from "@/components/shared/Icons"
+import { IconXMark, IconHamburger, IconSettings, IconEmail } from "@/components/shared/Icons"
 import { useDpSession } from "@/components/layout/DpSession"
 import { DashboardSwitcher } from "@/components/layout/DashboardSwitcher"
+
+/**
+ * The gear's menu, "Administration": the pages that are not for the users who chat with the agents. Agents Events & Debug is
+ * opened from here only; nothing on /agents or an agent's page links to it.
+ */
+export const GEAR_ITEMS = [
+  { id: "settings-agents-debug-button", href: "/agents-debug", label: "Agents Events & Debug" },
+] as const
 
 export function AINavbar() {
   // Same rule as the main application: the navigation disappears while a server waits for a sign-in,
@@ -15,11 +23,10 @@ export function AINavbar() {
   // — they are not navigation into the app.
   // A dashboard viewer is the other case with no navigation: everything in it authors something,
   // which is the one thing their account does not do. They get the dashboard switcher instead.
-  // The AI links (and the gear, whose only entry updates the agents) are for administrators; the
+  // The AI links (and the gear, whose menu is GEAR_ITEMS) are for administrators; the
   // middleware refuses those routes to anybody else by the same useAi flag.
   const { needsSignIn, username, roleLabel, dashboardsOnly, canUseAi } = useDpSession()
   const pathname = usePathname()
-  const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
 
@@ -35,18 +42,6 @@ export function AINavbar() {
 
   const isActive = (path: string) =>
     pathname === path || pathname?.startsWith(path + "/")
-
-  const handleUpdateAgents = () => {
-    setShowSettings(false)
-    // The provisioning dialog and its listener live inside the /agents page.
-    // On /agents, fire the in-page event; from anywhere else, navigate there
-    // and let the page auto-open the dialog from the ?action flag.
-    if (pathname?.startsWith('/agents')) {
-      window.dispatchEvent(new Event('trigger-update-agents'))
-    } else {
-      router.push('/agents?action=update-agents')
-    }
-  }
 
   const navLinks = [
     { href: "/explore-data", label: "Explore Data" },
@@ -128,15 +123,18 @@ export function AINavbar() {
                   <div className="px-4 py-2">
                     <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">Administration</span>
                   </div>
-                  <button
-                    id="settings-update-agents-button"
-                    type="button"
-                    onClick={handleUpdateAgents}
-                    className="w-full text-left px-4 py-2.5 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
-                  >
-                    <IconRocketLaunch />
-                    Update Agents
-                  </button>
+                  {GEAR_ITEMS.map((item) => (
+                    <Link
+                      key={item.id}
+                      id={item.id}
+                      href={item.href}
+                      onClick={() => setShowSettings(false)}
+                      className="w-full text-left px-4 py-2.5 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
+                    >
+                      <IconSettings className="w-4 h-4 text-base-content/60" />
+                      {item.label}
+                    </Link>
+                  ))}
                 </div>
               </>
             )}

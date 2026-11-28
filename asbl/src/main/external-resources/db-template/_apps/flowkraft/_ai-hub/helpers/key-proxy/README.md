@@ -32,12 +32,28 @@ Per request it does five things and nothing more: who are you, may you, swap the
 set), forward the request and the answer unchanged and streamed, log one line: caller, service, method, path without the query,
 status, time. It never logs a key, a token, a query or a body.
 
+## The usage log
+
+For the hub's Agents Events & Debug page, the proxy notes every model call (a `POST` to a service's `.../chat/completions` or
+`.../messages`) in memory: when, the service, the model, the agent (the Letta Code agent id its system prompt names), the answer's
+status and its own usage (prompt tokens with the cache, answer tokens, cache reads and writes; OpenAI-style or Anthropic-style,
+streamed or not; a compressed answer is passed on and left uncounted), and the request's shape: how many characters the system
+prompt, each role's messages and the tool definitions take, the tools' names and descriptions, the skills it lists, the thinking
+level. Never the text of a message, a key or a token. The last 5,000 calls and the last 20 shapes; a restart starts it again.
+
+- `GET /_usage?after=<seq>`: `{ seq, lastCall, entries }`, the calls after `seq`.
+- `GET /_debug/requests`: the last shapes.
+
+Both are open only to the container callers `config.json` lists in `usage.callers` (the hub writes `["ai-hub"]` and its own token
+in `keys.json`), never to a caller inside the namespace (Letta Code or an agent).
+
 ## The two files
 
 On the `key-proxy-files` volume, mounted read-only at `/etc/key-proxy`. No agent container mounts it. The hub writes both from
 AI Providers: its own user (1001), mode 600; the proxy runs as that user. The `*.example.json` files show their shape.
 
-- `config.json` holds no secrets: `listen` (`hosts`, `port`; a change needs a restart), and per service `upstream` (the provider's
+- `config.json` holds no secrets: `listen` (`hosts`, `port`; a change needs a restart), `usage.callers` (who may read the usage log),
+  and per service `upstream` (the provider's
   OpenAI-compatible base URL as AI Providers lists it, e.g. `https://openrouter.ai/api/v1`: `/llm/chat/completions` goes to
   `<upstream>/chat/completions`), `auth` (`bearer`, `header` with its
   `name`, or `none`) and `callers`.
@@ -57,4 +73,5 @@ then written by the hub; Letta Code's call with its placeholder swapped for the 
 refused, also with a token, and nothing reaching the provider; container callers by token, only on their services; streaming; 404,
 502 and health; a service without a key; a bad file keeping the old ones; nothing secret in the log; the uid of a real kernel
 connection and the `/proc/net/tcp` lines; file errors that never show a value; the listen addresses from `KEY_PROXY_LISTEN_HOSTS`
-when `config.json` names none.
+when `config.json` names none; the usage log (tokens, model and agent of OpenAI-style and Anthropic-style calls, streamed or not,
+for the hub's token only, never a message's text).

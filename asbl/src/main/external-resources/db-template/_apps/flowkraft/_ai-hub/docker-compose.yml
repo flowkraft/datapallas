@@ -45,6 +45,10 @@ services:
       - KEY_PROXY_DIR=/key-proxy
       # ...and code-server's token for the key-proxy here, while the Anthropic account is connected (Claude Code in code-server).
       - CODE_SERVER_KEY_PROXY_DIR=/code-server-key-proxy
+      # The key-proxy's usage log (Agents Events & Debug), read with the hub's own token from keys.json.
+      - KEY_PROXY_URL=http://flowkraft-ai-hub-letta-code:8080
+      # Letta Code's data (the volume below): the agents' conversation files, read and edited by Agents Events & Debug.
+      - LETTA_DATA_DIR=/letta-data
     ports:
       - "8440:3000"  # AI Hub Dashboard UI
     volumes:
@@ -60,6 +64,10 @@ services:
       - key-proxy-files:/key-proxy
       # code-server's token for the key-proxy (written by the hub, read by code-server only)
       - code-server-key-proxy:/code-server-key-proxy
+      # Letta Code's data, for Agents Events & Debug: the hub's user reads and edits the conversations, the agent records, the memory
+      # repositories and the transcripts there (helpers/letta-code/patches/agent-perms.sh gives it those folders only; the rest stays
+      # root's). Its backups of what it removes go into ai-hub-data.
+      - letta-code-data:/letta-data
     restart: unless-stopped
     networks:
       - ai-hub-network

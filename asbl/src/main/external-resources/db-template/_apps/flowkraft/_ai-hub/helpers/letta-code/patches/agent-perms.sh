@@ -8,6 +8,8 @@
 # - per agent: memfs/<id>, transcripts/<id> and projects/agents-hq_office-<user> (its memory, its reflection payloads, its truncated
 #   tool output) owned by the agent, 700, with a default ACL so what root (Letta Code) creates there later stays the agent's;
 # - /run/agent-git 711, one folder per user (700, the user's), for agent-git.sh's index files;
+# - the hub's user (HUB_UID, 1001; it mounts the data volume for Agents Events & Debug): reads and writes the conversations, the agent
+#   records, every agent's memory repository and transcripts (ACL plus default ACL), and nothing else of Letta Code's data;
 # - the installation (/datapallas, and /agents-hq when it is mounted on its own): group agents reads and writes everything, existing
 #   and new (ACL plus default ACL), so every agent works on the whole installation (decision 4). Set once: skipped when the folder's
 #   default ACL already has it. On a file system without ACLs (a Windows bind mount) it prints a note and goes on: there every
@@ -18,6 +20,7 @@ HERE=$(dirname "$0")
 CONF="${AGENT_USERS_CONF:-$HERE/agent-users.conf}"
 DATA="${LETTA_DATA:-/root/.letta}"
 LB="$DATA/lc-local-backend"
+HUB_UID="${HUB_UID:-1001}"
 fail() { echo "agent-perms: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || fail "must run as root"
 
@@ -26,6 +29,13 @@ own_tree() {  # <dir> <uid>: the agent's, 700, root's later files there stay the
   [ "$(stat -c %u -- "$1")" = "$2" ] && return 0
   chown -R -h "$2:$2" "$1" && chmod 700 "$1" &&
     find "$1" -type d -exec setfacl -m "d:u::rwx,d:u:$2:rwx,d:g::---,d:o::---" {} + || fail "own $1"
+  hub_access "$1"
+}
+hub_access() {  # <dir>...: the hub's user reads and writes it, and what is made there later (again after a chmod, which narrows the mask)
+  for d in "$@"; do
+    [ -d "$d" ] || continue
+    setfacl -R -m "u:$HUB_UID:rwX" "$d" && find "$d" -type d -exec setfacl -m "d:u:$HUB_UID:rwX" {} + || fail "hub access $d"
+  done
 }
 own_agent() {  # <agent id> <user> <uid>
   case "$1" in agent-local-*) ;; *) fail "bad agent id" ;; esac
@@ -48,6 +58,9 @@ for d in "$DATA" "$LB" "$LB/memfs" "$DATA/transcripts" "$DATA/projects"; do
 done
 # the folders Letta Code passes through to reach an agent's own ones stay open for passing
 chmod 711 "$LB" "$LB/memfs" "$DATA/transcripts" "$DATA/projects" || fail "reopen"
+# the hub (Agents Events & Debug): the conversations and the agent records; the memory and transcripts follow per agent (own_tree)
+mkdir -p "$LB/conversations" "$LB/agents" || fail "hub folders"
+hub_access "$LB/conversations" "$LB/agents"
 
 mkdir -p /run/agent-git && chown root:root /run/agent-git && chmod 711 /run/agent-git || fail "/run/agent-git"
 n=0
@@ -66,7 +79,11 @@ for rec in "$LB"/agents/agent-local-*.json; do
   name=$(jq -r '.name // empty' "$rec" 2>/dev/null | tr 'A-Z' 'a-z')
   [ -n "$name" ] && [ "$name" != agent-none ] || continue
   uid=$(awk -v n="$name" '$1 !~ /^#/ && $1 == n { print $2; exit }' "$CONF")
-  if [ -n "$uid" ]; then own_agent "$id" "$name" "$uid"; fi
+  if [ -n "$uid" ]; then
+    own_agent "$id" "$name" "$uid"
+    # the hub's access again: the closing above narrowed the mask of the folders it touched
+    hub_access "$LB/memfs/$id" "$DATA/transcripts/$id" "$DATA/projects/agents-hq_office-$name"
+  fi
 done
 
 for d in /datapallas /agents-hq; do

@@ -4,6 +4,7 @@ import { getAgentDef, listAgentDefs } from "../../agents-lc/registry";
 import { closeSession, findKnownAgentByKey, openLifelongConversation, releaseStuckRun, type KnownAgent } from "./conversations";
 import { LeftTheQueue, withAgentTurn, type Door } from "./queue";
 import { ownTurn } from "./ownRun";
+import { noteActiveRunRefused } from "./live";
 
 /*
  * The OpenAI-compatible endpoint of each agent, on top of the Letta Code SDK:
@@ -140,6 +141,7 @@ async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal
             break;
           }
         }
+        if (typeof failed === "string" && /already has an active run/i.test(failed)) noteActiveRunRefused(known.def.key, failed); // Agents Events & Debug: a run nobody works on
         const held = typeof failed === "string" && /already has an active run/i.test(failed) && !text && !signal.aborted && Date.now() - started < HELD.maxMs;
         if (!held) break;
         console.log(`[openai] ${known.def.key}: another run holds the conversation, waiting`);

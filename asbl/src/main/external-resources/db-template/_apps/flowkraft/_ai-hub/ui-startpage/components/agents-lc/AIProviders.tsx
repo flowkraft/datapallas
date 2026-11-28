@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { restartLettaCode } from "@/lib/agents-debug/restartLettaCode";
 
 /*
  * AI Providers: the accounts (a key entered once, kept by the key-proxy, never shown again) and the agents' main model.
@@ -17,17 +18,6 @@ const post = async (body: unknown) => {
   if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`);
   return j;
 };
-
-/** Restarts Letta Code through the DataPallas backend, when connecting it again from here did not work. */
-async function restartLettaCode(): Promise<boolean> {
-  try {
-    const r = await fetch("/api/dp/system/services/execute", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ command: "system service app restart letta-code" }),
-    });
-    return r.ok;
-  } catch { return false; }
-}
 
 function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) {
   const [key, setKey] = useState("");

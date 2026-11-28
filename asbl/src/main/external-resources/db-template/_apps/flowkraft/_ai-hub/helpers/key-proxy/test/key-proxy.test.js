@@ -7,14 +7,14 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { load, start, peerUid } = require('../server.js');
+const { load, start, peerUid, shapeOf } = require('../server.js');
 
 // the uid the proxy sees on the next connection (the server asks the kernel; the tests say it through start's uidOf).
 // undefined: a connection from another container.
 let who;
 const ROOT = 0, ATHENA = 2001, AGENT_NONE = 2099, HUB_USER = 1001;
 const REAL = { llm: 'REAL-LLM-KEY-0123456789', anthropic: 'REAL-ANTHROPIC-KEY-0123456789' };
-const TOKENS = { 'code-server': 'code-server-token-0123456789abcdef', 'voice': 'voice-token-0123456789abcdef0123' };
+const TOKENS = { 'code-server': 'code-server-token-0123456789abcdef', 'voice': 'voice-token-0123456789abcdef0123', 'ai-hub': 'ai-hub-token-0123456789abcdef0123' };
 
 // a fake provider: answers with what it received; /v1/stream sends a first event, waits, then the rest
 function fakeUpstream() {
@@ -28,6 +28,16 @@ function fakeUpstream() {
         res.writeHead(200, { 'content-type': 'text/event-stream' });
         res.write('data: first\n\n');
         setTimeout(() => res.end('data: [DONE]\n\n'), 300);
+      } else if (req.url.startsWith('/api/v1/chat/completions')) {
+        // an OpenAI-style answer with its usage (the prompt counts the cache)
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, model: 'm', usage: { prompt_tokens: 1200, completion_tokens: 30, prompt_tokens_details: { cached_tokens: 1000 } } }));
+      } else if (req.url.startsWith('/anthropic/v1/messages') && body.includes('"stream":true')) {
+        // an Anthropic-style stream: the input side first, the answer's tokens at the end, an event split over two writes
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.write('event: message_start\ndata: {"type":"message_start","message":{"model":"claude-x","usage":{"input_tokens":100,"cache_read_input_tokens":900,');
+        res.write('"cache_creation_input_tokens":50,"output_tokens":1}}}\n\n');
+        res.end('event: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":40}}\n\ndata: [DONE]\n\n');
       } else {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ ok: true }));
@@ -70,6 +80,7 @@ test.before(async () => {
       anthropic: { upstream: `http://127.0.0.1:${upPort}/anthropic`, auth: { type: 'header', name: 'x-api-key' }, callers: ['code-server'] },
       down: { upstream: 'http://127.0.0.1:1', auth: { type: 'bearer' }, callers: ['letta-code'] },
     },
+    usage: { callers: ['ai-hub'] },
   };
   keys = { services: { llm: { key: REAL.llm }, anthropic: { key: REAL.anthropic }, down: { key: 'x' } }, callers: TOKENS };
   logs = [];
@@ -179,6 +190,53 @@ test('the log never holds a key, a token, a query or a body', async () => {
   assert.ok(/caller=letta-code/.test(all));
 });
 
+test('the usage log: each model call\'s tokens, model and agent, open to the hub\'s token only, never a message\'s text', async () => {
+  const before = JSON.parse((await request(port, { url: '/_usage', headers: { authorization: `Bearer ${TOKENS['ai-hub']}` } })).body).seq;
+  const system = 'You are athena. Memory: /root/.letta/lc-local-backend/memfs/agent-local-0a1b-2c3d/memory\n<available_skills>\n- `db-query`: query a database\n- `plan-writing`: plans\n</available_skills>';
+  const openai = {
+    model: 'm', reasoning_effort: 'low',
+    messages: [{ role: 'system', content: system }, { role: 'user', content: 'SECRET-USER-TEXT' }, { role: 'assistant', content: 'SECRET-ANSWER', tool_calls: [{ id: 't1' }] }, { role: 'tool', content: 'SECRET-RESULT' }],
+    tools: [{ type: 'function', function: { name: 'Bash', description: 'runs a command' } }],
+  };
+  assert.strictEqual((await request(port, { method: 'POST', url: '/llm/v1/chat/completions', uid: ROOT, body: JSON.stringify(openai) })).status, 200);
+  const anthropic = { model: 'claude-x', stream: true, system: [{ type: 'text', text: 'agent-local-9z9z' }], messages: [{ role: 'user', content: [{ type: 'tool_result', tool_use_id: 'x', content: 'SECRET-TOOL-OUTPUT' }] }] };
+  assert.strictEqual((await request(port, { method: 'POST', url: '/anthropic/v1/messages', headers: { 'x-api-key': TOKENS['code-server'] }, body: JSON.stringify(anthropic) })).status, 200);
+  await request(port, { url: '/llm/v1/models', uid: ROOT });  // not a model call: not in the log
+
+  const hub = { authorization: `Bearer ${TOKENS['ai-hub']}` };
+  const u = JSON.parse((await request(port, { url: `/_usage?after=${before}`, headers: hub })).body);
+  assert.strictEqual(u.entries.length, 2);
+  const [a, b] = u.entries;
+  assert.deepStrictEqual([a.service, a.model, a.agent, a.status, a.prompt, a.completion, a.cached, a.cacheWrite], ['llm', 'm', 'agent-local-0a1b-2c3d', 200, 1200, 30, 1000, 0]);
+  assert.deepStrictEqual([b.service, b.model, b.agent, b.prompt, b.completion, b.cached, b.cacheWrite], ['anthropic', 'claude-x', 'agent-local-9z9z', 1050, 40, 900, 50]);
+  assert.ok(u.lastCall >= a.t && u.seq === b.seq);
+  assert.strictEqual(JSON.parse((await request(port, { url: `/_usage?after=${b.seq}`, headers: hub })).body).entries.length, 0);
+
+  const recent = JSON.parse((await request(port, { url: '/_debug/requests', headers: hub })).body);
+  const shape = recent.find((r) => r.seq === a.seq);
+  assert.deepStrictEqual(shape.tools.map((t) => t.name), ['Bash']);
+  assert.deepStrictEqual(shape.skills.map((x) => x.name), ['db-query', 'plan-writing']);
+  assert.strictEqual(shape.effort, 'low');
+  assert.strictEqual(shape.chars.system, system.length);
+  assert.strictEqual(shape.chars.user, 'SECRET-USER-TEXT'.length);
+  assert.strictEqual(shape.chars.toolResults, 'SECRET-RESULT'.length);
+  assert.strictEqual(recent.find((r) => r.seq === b.seq).chars.toolResults, 'SECRET-TOOL-OUTPUT'.length);
+  const served = JSON.stringify(recent) + JSON.stringify(u) + logs.join('');
+  for (const v of ['SECRET-USER-TEXT', 'SECRET-ANSWER', 'SECRET-RESULT', 'SECRET-TOOL-OUTPUT', 'You are athena', REAL.llm, TOKENS['ai-hub']]) assert.ok(!served.includes(v), `holds ${v.slice(0, 12)}`);
+
+  // nobody else reads it: Letta Code, an agent, another container's token, no token
+  assert.strictEqual((await request(port, { url: '/_usage', uid: ROOT })).status, 403);
+  assert.strictEqual((await request(port, { url: '/_usage', uid: ATHENA, headers: hub })).status, 401);
+  assert.strictEqual((await request(port, { url: '/_debug/requests', headers: { authorization: `Bearer ${TOKENS['code-server']}` } })).status, 403);
+  assert.strictEqual((await request(port, { url: '/_debug/requests' })).status, 401);
+});
+
+test('shapeOf: a body that is not JSON has no shape; a request without a system prompt names no agent', () => {
+  assert.strictEqual(shapeOf('not json'), null);
+  const s = shapeOf(JSON.stringify({ model: 'm', messages: [{ role: 'user', content: [{ type: 'text', text: 'agent-local-1' }, { type: 'image_url', image_url: 'x' }] }] }));
+  assert.deepStrictEqual([s.agent, s.chars.user, s.tools.length, s.skills.length], [null, 'agent-local-1'.length, 0, 0]);
+});
+
 test('peerUid: the kernel names the uid of the client\'s end of a real connection', async () => {
   const srv = net.createServer();
   await listen(srv);
@@ -223,6 +281,7 @@ test('bad files: each error names the place, never a value', () => {
     [ok, { services: { llm: { key: 42 } } }, /keys: service llm/],
     [ok, { callers: { 'letta-code': 'SECRETTOKEN-0123456789abcdefgh' } }, /keys: caller name 'letta-code'/],
     [ok, { callers: { hub: 'SHORTSECRET' } }, /keys: caller hub: its token/],
+    [{ ...ok, usage: { callers: ['letta-code'] } }, {}, /usage.callers is a list/],
   ];
   try {
     for (const [c, k, want] of cases) {

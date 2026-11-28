@@ -6,5 +6,6 @@
       "auth": { "type": "bearer" },
       "callers": ["letta-code"]
     }
-  }
+  },
+  "usage": { "callers": ["ai-hub"] }
 }

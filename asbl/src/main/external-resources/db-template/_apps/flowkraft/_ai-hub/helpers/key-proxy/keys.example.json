@@ -3,6 +3,7 @@
     "llm": { "key": "<the provider account's API key>" }
   },
   "callers": {
-    "code-server": "<a random per-install token, 24 characters or more>"
+    "code-server": "<a random per-install token, 24 characters or more>",
+    "ai-hub": "<the hub's own random per-install token, for the usage log>"
   }
 }

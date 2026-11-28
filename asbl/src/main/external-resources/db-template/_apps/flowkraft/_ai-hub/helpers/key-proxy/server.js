@@ -9,12 +9,15 @@
 //   per-install token from keys.json as its key (Authorization: Bearer, or x-api-key). A connection from inside the namespace never
 //   counts as one of these, so an agent cannot use a token even if it had one.
 // Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped, the real one
-// set), forward the request and the answer unchanged and streamed, log one line (never a key, a body or a query).
+// set), forward the request and the answer unchanged and streamed, log one line (never a key, a body or a query). For a model call
+// it also notes in memory what the call used (the usage log, below), for the hub's Agents Events & Debug page.
 // No npm packages: Node's own http, https and fs. See README.md.
 //
 //   node server.js           run (files from KEY_PROXY_CONFIG and KEY_PROXY_KEYS, default /etc/key-proxy/{config,keys}.json;
 //                            where to listen when config.json does not say: KEY_PROXY_LISTEN_HOSTS, comma separated, else 127.0.0.1)
 //   node server.js check     read both files, print each service, its upstream and who may call it (never a value)
+//   GET /_usage?after=<seq>  the usage log since <seq>, GET /_debug/requests the shapes of the last calls: for the container
+//                            callers config.json names in usage.callers (the hub) only
 //
 // The hub writes both files (AI Providers); the proxy reads them again when either changes (and on SIGHUP). Missing files mean
 // nothing is set up yet: every service answers 503 until they come. A bad file is logged and the files read before are kept.
@@ -23,8 +26,14 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
+const { StringDecoder } = require('node:string_decoder');
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
+// the usage log: how many calls it keeps, how many call shapes, and how much of a request or a whole (not streamed) answer it reads
+const LEDGER_MAX = 5000;
+const RECENT_MAX = 20;
+const BODY_MAX = 8 * 1024 * 1024;
+const ANSWER_MAX = 4 * 1024 * 1024;
 const AUTH_TYPES = ['bearer', 'header', 'none'];
 // headers that belong to one connection, never forwarded either way (RFC 9110 7.6.1), plus host (set to the upstream's)
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'proxy-connection', 'te',
@@ -60,6 +69,11 @@ function load(configPath, keysPath) {
   const port = l.port === undefined ? 8080 : l.port;
   if (!Number.isInteger(port) || port < 0 || port > 65535) fail('config: listen.port is a port number');
 
+  const usage = config.usage === undefined ? {} : config.usage;
+  if (!obj(usage)) fail('config: usage is an object');
+  const usageCallers = usage.callers === undefined ? [] : usage.callers;
+  if (!Array.isArray(usageCallers) || !usageCallers.every((c) => typeof c === 'string' && NAME.test(c) && c !== 'letta-code')) fail('config: usage.callers is a list of container callers named in keys.json');
+
   const tokens = new Map();
   for (const [caller, t] of Object.entries(keys.callers || {})) {
     if (!NAME.test(caller) || caller === 'letta-code') fail(`keys: caller name '${caller}' must be lower case letters, digits and -, not letta-code`);
@@ -88,7 +102,7 @@ function load(configPath, keysPath) {
     }
     services.set(name, { name, url: u, base: u.pathname.replace(/\/$/, ''), auth, callers: new Set(callers), key });
   }
-  return { hosts, port, services, tokens };
+  return { hosts, port, services, tokens, usageCallers: new Set(usageCallers) };
 }
 
 // ---------------------------------------------------------------- who is on the other end: the uid of its socket
@@ -152,6 +166,146 @@ function log(fields) {
   process.stdout.write(parts.join(' ') + '\n');
 }
 
+// ---------------------------------------------------------------- the usage log
+
+// A model call is a POST to <service>/.../chat/completions (OpenAI-style) or .../messages (Anthropic-style). For each one the proxy
+// keeps, in memory only, what the answer's own usage says (prompt tokens with the cache, answer tokens, cache reads and writes), the
+// model, the agent (the Letta Code agent id the request's system prompt names) and the request's shape: how many characters the
+// system prompt, each role's messages and the tool definitions take, the tools' names and descriptions, the skills listed. Never the
+// text of a message, a key or a token. A restart starts the log again.
+
+// Text of a message's content: a string, or the text of its parts (an image counts as nothing).
+const textOf = (c) => typeof c === 'string' ? c : Array.isArray(c)
+  ? c.map((p) => (typeof p === 'string' ? p : p && typeof p.text === 'string' ? p.text : p && p.type && !/image/.test(p.type) ? JSON.stringify(p) : '')).join('')
+  : c == null ? '' : JSON.stringify(c);
+const AGENT_ID = /agent-local-[A-Za-z0-9-]+/;
+
+// The shape of a request body (null when it is not JSON).
+function shapeOf(raw) {
+  let j;
+  try { j = JSON.parse(raw); } catch { return null; }
+  if (!j || typeof j !== 'object') return null;
+  const chars = { system: 0, user: 0, assistant: 0, toolResults: 0, tools: 0 };
+  let system = j.system === undefined ? '' : textOf(j.system);
+  const messages = Array.isArray(j.messages) ? j.messages : [];
+  for (const m of messages) {
+    const role = m && m.role;
+    const t = textOf(m && m.content) + (m && m.tool_calls ? JSON.stringify(m.tool_calls) : '');
+    if (role === 'system' || role === 'developer') system += t;
+    else if (role === 'assistant') chars.assistant += t.length;
+    else if (role === 'tool') chars.toolResults += t.length;
+    else if (role === 'user' && Array.isArray(m.content)) {
+      // an Anthropic-style tool result is a part of a user message
+      for (const p of m.content) (p && p.type === 'tool_result' ? (chars.toolResults += textOf(p.content).length) : (chars.user += textOf([p]).length));
+    } else if (role === 'user') chars.user += t.length;
+  }
+  chars.system = system.length;
+  const tools = Array.isArray(j.tools) ? j.tools.map((t) => ({
+    name: String((t && t.function && t.function.name) || (t && t.name) || '?'),
+    description: String((t && t.function && t.function.description) || (t && t.description) || '').slice(0, 2000),
+    chars: JSON.stringify(t).length,
+  })) : [];
+  chars.tools = Array.isArray(j.tools) ? JSON.stringify(j.tools).length : 0;
+  const list = /<available_skills>\n([\s\S]*?)<\/available_skills>/.exec(system);
+  const skills = list ? list[1].split('\n').map((l) => ({ name: (/^- `([^`]+)`/.exec(l) || [])[1], chars: l.length + 1 })).filter((x) => x.name) : [];
+  const effort = typeof j.reasoning_effort === 'string' ? j.reasoning_effort : (j.reasoning && typeof j.reasoning.effort === 'string' ? j.reasoning.effort : null);
+  return {
+    model: typeof j.model === 'string' ? j.model : null, agent: (AGENT_ID.exec(system) || [])[0] || null, effort,
+    messages: messages.length, chars, tools, skills,
+  };
+}
+
+// Reads the usage out of an answer as it passes (an event stream line by line, a JSON answer whole); null for a compressed answer.
+function usageScanner(headers) {
+  const enc = String(headers['content-encoding'] || 'identity').toLowerCase();
+  if (enc !== 'identity') return null;
+  const sse = /event-stream/i.test(String(headers['content-type'] || ''));
+  const dec = new StringDecoder('utf8');
+  const u = { seen: false, prompt: 0, completion: 0, cached: 0, cacheWrite: 0, model: null };
+  const take = (o) => {
+    if (!o || typeof o !== 'object') return;
+    if (typeof o.model === 'string') u.model = o.model;
+    if (o.message && typeof o.message.model === 'string') u.model = o.message.model;
+    const x = o.usage || (o.message && o.message.usage);
+    if (!x || typeof x !== 'object') return;
+    if (typeof x.prompt_tokens === 'number') {  // OpenAI-style: the prompt counts the cache already
+      u.prompt = x.prompt_tokens; u.completion = Number(x.completion_tokens) || 0;
+      u.cached = Number(x.prompt_tokens_details && x.prompt_tokens_details.cached_tokens) || 0; u.cacheWrite = Number(x.cache_write_tokens) || 0;
+      u.seen = true;
+      return;
+    }
+    if (typeof x.input_tokens === 'number') {  // Anthropic-style: input leaves the cache out
+      const r = Number(x.cache_read_input_tokens) || 0, w = Number(x.cache_creation_input_tokens) || 0;
+      u.prompt = x.input_tokens + r + w; u.cached = r; u.cacheWrite = w; u.seen = true;
+    }
+    if (typeof x.output_tokens === 'number') { u.completion = x.output_tokens; u.seen = true; }
+  };
+  let tail = '', whole = '', size = 0;
+  const line = (l) => { const m = /^data:\s*(\{.*\})\s*$/.exec(l); if (m) { try { take(JSON.parse(m[1])); } catch { /* not JSON */ } } };
+  return {
+    push(chunk) {
+      size += chunk.length;
+      if (sse) {
+        tail += dec.write(chunk);
+        const lines = tail.split('\n');
+        tail = lines.pop();
+        lines.forEach(line);
+        if (tail.length > ANSWER_MAX) tail = '';
+      } else if (size <= ANSWER_MAX) whole += dec.write(chunk);
+    },
+    end() {
+      if (sse) line(tail + dec.end());
+      else if (size <= ANSWER_MAX) { try { take(JSON.parse(whole + dec.end())); } catch { /* not JSON */ } }
+      return u.seen ? u : null;
+    },
+  };
+}
+
+// The log of one proxy process.
+function createMeter() {
+  const ledger = [], recent = [];
+  let seq = 0, lastCall = 0;
+  return {
+    // a model call starts: returns what follows it (its body, its answer, its end)
+    begin(service) {
+      lastCall = Date.now();
+      const t = lastCall, chunks = [];
+      let size = 0, scanner = null;
+      return {
+        body(req) { req.on('data', (d) => { size += d.length; if (size <= BODY_MAX) chunks.push(d); }); },
+        answer(ures) { scanner = usageScanner(ures.headers); if (scanner) ures.on('data', (d) => scanner.push(d)); },
+        end(status) {
+          const shape = size <= BODY_MAX ? shapeOf(Buffer.concat(chunks).toString('utf8')) : null;
+          const u = scanner ? scanner.end() : null;
+          const e = {
+            seq: ++seq, t, service, model: (shape && shape.model) || (u && u.model) || null, agent: shape ? shape.agent : null, status,
+            prompt: u ? u.prompt : null, completion: u ? u.completion : null, cached: u ? u.cached : null, cacheWrite: u ? u.cacheWrite : null,
+          };
+          ledger.push(e);
+          while (ledger.length > LEDGER_MAX) ledger.shift();
+          if (shape) {
+            recent.push({ ...shape, seq: e.seq, time: new Date(t).toISOString(), service, status, model: e.model, usage: u ? { prompt: u.prompt, completion: u.completion, cached: u.cached, cacheWrite: u.cacheWrite } : null });
+            while (recent.length > RECENT_MAX) recent.shift();
+          }
+        },
+      };
+    },
+    usage(after) { return { seq, lastCall, entries: ledger.filter((e) => e.seq > after) }; },
+    recent() { return recent.slice(); },
+  };
+}
+
+function usageAnswer(state, req, res, info, done) {
+  const who = callerOf(state, req, info.uidOf(req.socket));
+  if (!who.name) { refuse(res, 401, 'not accepted'); return done(401, { refused: who.refused }); }
+  if (!state.usageCallers.has(who.name)) { refuse(res, 403, `the usage log is not open to ${who.name}`); return done(403, { caller: who.name }); }
+  const q = /[?&]after=(\d+)/.exec(req.url || '');
+  const body = JSON.stringify(req.url.startsWith('/_usage') ? info.meter.usage(q ? Number(q[1]) : 0) : info.meter.recent());
+  res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'cache-control': 'no-store' });
+  res.end(body);
+  done(200, { caller: who.name });
+}
+
 // ---------------------------------------------------------------- HTTP: /<service>/<path of the service's API>
 
 function refuse(res, status, message) {
@@ -167,6 +321,12 @@ function handleHttp(getState, req, res, info) {
   const entry = { http: req.method, service: m ? m[1] : undefined, path: m ? (m[2] || '/') : '(bad path)' };
   const done = (status, extra) => log({ ...entry, status, ms: Date.now() - t0, ...extra });
 
+  const bare = String(req.url || '').split('?')[0];
+  if (req.method === 'GET' && (bare === '/_usage' || bare === '/_debug/requests')) {
+    entry.service = '-'; entry.path = bare;
+    req.resume();
+    return usageAnswer(state, req, res, info, done);
+  }
   if (req.url === '/-/health') {
     const body = JSON.stringify({ ok: true, services: state.services.size });
     res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
@@ -195,11 +355,12 @@ function handleHttp(getState, req, res, info) {
   headers.host = s.url.host;
   if (s.auth.type === 'bearer') headers.authorization = `Bearer ${s.key}`;
   else if (s.auth.type === 'header') headers[s.auth.name.toLowerCase()] = s.key;
-  forward(s, req, res, headers, m, entry, done);
+  const call = req.method === 'POST' && /\/(chat\/completions|messages)$/.test(m[2] || '') ? info.meter.begin(s.name) : null;
+  forward(s, req, res, headers, m, entry, done, call);
 }
 
 // Sends the request on to the service and its answer back, both streamed (a model's answer arrives token by token).
-function forward(s, req, res, headers, m, entry, done) {
+function forward(s, req, res, headers, m, entry, done, call) {
   const lib = s.url.protocol === 'https:' ? https : http;
   const up = lib.request({
     protocol: s.url.protocol, hostname: s.url.hostname, port: s.url.port || undefined,
@@ -209,6 +370,7 @@ function forward(s, req, res, headers, m, entry, done) {
     for (const [k, v] of Object.entries(ures.headers)) if (!HOP.has(k)) out[k] = v;
     res.writeHead(ures.statusCode, ures.statusMessage, out);
     if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    if (call) call.answer(ures);
     ures.pipe(res);
     ures.on('error', () => res.destroy());
   });
@@ -219,10 +381,12 @@ function forward(s, req, res, headers, m, entry, done) {
     entry.error = e.code || 'error';
   });
   res.on('close', () => {
+    if (call) call.end(res.headersSent ? res.statusCode : 0);
     if (!res.writableFinished) { up.destroy(); return done(res.headersSent ? res.statusCode : 0, { aborted: 'yes' }); }
     done(res.statusCode);
   });
   req.pipe(up);
+  if (call) call.body(req);
 }
 
 // ---------------------------------------------------------------- start, reload, the two commands
@@ -232,7 +396,7 @@ function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   let state;
   try { state = load(paths.config, paths.keys); } catch (e) {
     log({ start: 'bad files', error: e.message, kept: 'nothing set up' });
-    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map() };
+    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map(), usageCallers: new Set() };
   }
   const stamp = () => [paths.config, paths.keys].map((p) => { try { const st = fs.statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; } }).join('|');
   let seen = stamp();
@@ -243,7 +407,7 @@ function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   };
   // the hub rewrites the files: read them again when either changed, before the request that follows
   const getState = () => { if (stamp() !== seen) reload('changed'); return state; };
-  const info = { uidOf };
+  const info = { uidOf, meter: createMeter() };
   const servers = state.hosts.map((host) => {
     const h = http.createServer((req, res) => handleHttp(getState, req, res, info));
     h.on('clientError', (e, socket) => socket.destroy());
@@ -270,6 +434,7 @@ function main(argv) {
     }
     if (!state.services.size) console.log('no services yet');
     console.log(`container callers with a token: ${[...state.tokens.keys()].join(', ') || 'none'}`);
+    console.log(`usage log open to: ${[...state.usageCallers].join(', ') || 'nobody'}`);
     return;
   }
   if (cmd) { console.error('usage: node server.js [check]'); process.exit(2); }
@@ -279,5 +444,5 @@ function main(argv) {
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { srv.close(); setTimeout(() => process.exit(0), 2000).unref(); });
 }
 
-module.exports = { load, start, peerUid, callerOf };
+module.exports = { load, start, peerUid, callerOf, shapeOf, usageScanner };
 if (require.main === module) main(process.argv.slice(2));
