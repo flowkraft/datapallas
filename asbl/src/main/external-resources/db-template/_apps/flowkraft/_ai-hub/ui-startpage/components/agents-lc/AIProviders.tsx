@@ -185,7 +185,6 @@ export function AIProviders() {
     <div id="ai-providers" className="flex flex-col gap-5">
       <section className="flex flex-col gap-3">
         <h3 className="font-semibold">Accounts</h3>
-        <p className="text-xs text-base-content/60">A key is kept by the AI Hub&apos;s key-proxy, out of the agents&apos; reach, and never shown again.</p>
         {linked.length > 0 && <div className="rounded-lg border border-base-300 px-3">{linked.map((a) => <AccountRow key={`${a.id}:${a.baseUrl}`} a={a} onSaved={setView} />)}</div>}
         {picked && <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">

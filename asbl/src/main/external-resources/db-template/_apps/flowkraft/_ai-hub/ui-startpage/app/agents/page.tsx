@@ -98,7 +98,6 @@ export default function AgentsLcPage() {
               </button>
             ))}
           </div>
-          <button id="agents-settings-button" type="button" className="btn btn-sm mb-2" onClick={() => openTeamSettings('providers')}>Settings</button>
         </div>
         {tab === 'team' && (
           <p className="text-base-content/60 -mt-2">

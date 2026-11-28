@@ -447,8 +447,8 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                           <div className="text-base font-semibold">{cfg.name} isn&apos;t set up yet</div>
                           <div className="mt-1 text-amber-800">
                             The AI Hub sets its agents up by itself as soon as Letta Code is ready, a minute or two after the
-                            AI Hub starts. The Agents page shows how far it got; its <span className="font-medium">Settings</span> →{" "}
-                            <span className="font-medium">AI Providers</span> is where you connect the account the agents use.
+                            AI Hub starts. The Agents page shows how far it got; the settings gear →{" "}
+                            <span className="font-medium">Team &amp; AI Settings</span> → <span className="font-medium">AI Providers</span> is where you connect the account the agents use.
                           </div>
                           <Link
                             id="btn-open-agents-page"

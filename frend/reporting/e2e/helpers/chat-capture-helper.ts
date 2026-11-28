@@ -56,12 +56,13 @@ export type Settle = 'text' | 'diagram' | 'chart' | 'table';
 
 // ── Setting up the agents ───────────────────────────────────────────────────────
 // The agents run on Letta Code: the AI Hub creates and refreshes them by itself each time Letta Code is ready (no
-// Provision button), and a provider key is saved in AI Providers (Settings on /agents), where the AI Hub's key-proxy
+// Provision button), and a provider key is saved in AI Providers (the navbar gear, Team & AI Settings), where the AI Hub's key-proxy
 // keeps it (no `.env`, never shown again).
 
-/** Open Settings on /agents (AI Providers) and report whether it opened. MUST be on /agents. */
+/** Open Team & AI Settings (AI Providers) from the navbar gear and report whether it opened. MUST be on /agents. */
 export async function openSettingsDialog(page: Page): Promise<boolean> {
-  await page.locator('#agents-settings-button').click({ timeout: 10_000 }).catch(() => {});
+  await page.locator('#navbar-settings-button').click({ timeout: 10_000 }).catch(() => {});
+  await page.locator('#settings-team-ai-button').click({ timeout: 10_000 }).catch(() => {});
   return page
     .locator('#ai-providers')
     .waitFor({ state: 'visible', timeout: 10_000 })
