@@ -9,9 +9,9 @@ import type { SttModelInfo, TryResult } from "@/src/services/voice/sttModels";
 
 /*
  * The Speech to Text and Voices tabs of the Team & AI Settings window.
- * Speech to Text: the model on the voice account (OpenRouter), from its live list with the prices; the hints (the agents' names, the words, the
- * words added here, the greetings, the prompt exactly as sent) and which models take them; "Try them": one recording sent to the models ticked,
- * side by side; the own GPU Whisper's state in one line (its card is in Own GPUs). Every change applies from the next utterance on.
+ * Speech to Text: the model on the voice account (OpenRouter), from its live list with the prices, and whether it takes the hints; the hints
+ * on or off, the words added here, the prompt exactly as sent (folded); "Try the models side by side" (folded): one recording sent to the
+ * models ticked; the own GPU Whisper's state in one line while it has one. Every change applies from the next utterance on.
  * Voices: the voice settings document (engine and each agent's voice), saved by itself; the Excludes view; random voices; the catalogue.
  */
 type Lang = "en" | "ro" | "fr";
@@ -48,74 +48,74 @@ export function SttTab() {
   };
   const h = view?.hints;
   const chosen = models.list.find((m) => m.id === h?.model);
-  const list = (title: string, xs: string[], id: string) => (
-    <div className="mb-2" data-testid={id}><div className="text-sm font-semibold">{title}</div>
-      <div className="flex flex-wrap gap-1 mt-1">{xs.length ? xs.map((x) => <span key={x} className="badge badge-ghost badge-sm">{x}</span>) : <span className="text-xs text-base-content/60">none</span>}</div></div>
-  );
+  const gpuLine = whisperGpuLine(gpu);
+  const noAccount = !!view && !view.account.connected;
+  const refresh = () => { setModels((m) => ({ ...m, loading: true })); void loadModels(true); };
   return (
-    <div id="stt-settings" className="flex flex-col gap-4">
-      <div>
-        <p id="stt-now" className="text-sm">
-          {err && !view ? <span className="text-error">{err}</span> : !h ? <span className="loading loading-spinner loading-xs" /> : <>Calls use <b>{chosen?.name ?? h.model}</b> on {view.account.label}.</>}
-        </p>
-        <p className="text-xs text-base-content/60" id="stt-gpu-line">
-          {whisperGpuLine(gpu) || "Own GPU Whisper: off."}{gpu?.onFallback && gpu.fallbackWhy ? ` Calls use ${view?.account.label ?? "OpenRouter"} meanwhile: ${gpu.fallbackWhy}.` : ""}{" "}
-          <button type="button" className="btn btn-link btn-xs px-0 align-baseline" data-testid="stt-gpu-open" onClick={() => openTeamSettings("providers", "own-gpus")}>Own GPUs</button>
-        </p>
-        <p className="text-xs text-base-content/60">What the agents hear in calls and meetings: every utterance is written down by this model once the voice detection hears its end, before an agent reads it. While the own GPU Whisper is ready it is tried first, and this model answers whatever it does not.</p>
-      </div>
-      {view && !view.account.connected && (
-        <div className="alert alert-warning py-2 text-sm" data-testid="stt-no-account">
-          <span>No OpenRouter account is connected, so calls cannot hear anything yet. Connect it in AI Providers (Accounts): its key serves Speech to Text and the cloud voices.</span>
-          <button type="button" className="btn btn-sm" onClick={() => openTeamSettings("providers")}>AI Providers</button>
+    <div id="stt-settings" className="flex flex-col gap-8 py-2">
+      <p className="text-sm text-base-content/60">What the agents hear in calls and meetings: each thing you say is written down by this model before an agent reads it.</p>
+      {err && !view && <div className="text-sm text-error">{err}</div>}
+      {!view && !err && <span className="loading loading-spinner loading-sm" />}
+      {noAccount && (
+        <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="stt-no-account">
+          <span>No OpenRouter account is connected yet, so calls cannot hear anything.</span>
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => openTeamSettings("providers")}>Connect one in AI Providers</button>
         </div>
       )}
-      {h && <section className="flex flex-col gap-1" data-testid="stt-model-section">
-        <label className="text-sm font-semibold" htmlFor="stt-model">Model</label>
-        <div className="flex flex-wrap gap-2 items-center">
-          <select id="stt-model" data-testid="stt-model" className="select select-bordered select-sm flex-1 min-w-64" value={h.model} disabled={models.loading && !models.list.length} onChange={(e) => void put({ model: e.target.value })}>
+      {h && <section className="flex flex-col gap-2" data-testid="stt-model-section">
+        <label className="font-semibold" htmlFor="stt-model">Model</label>
+        <div className="flex items-center gap-3">
+          <select id="stt-model" data-testid="stt-model" className="select select-bordered w-full max-w-2xl" value={h.model} disabled={models.loading && !models.list.length} onChange={(e) => void put({ model: e.target.value })}>
             {!models.list.some((m) => m.id === h.model) && <option value={h.model}>{h.model}</option>}
             {models.list.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === view?.defaultModel ? " (default)" : ""}: {m.price}</option>)}
           </select>
-          <button type="button" className="btn btn-xs btn-outline" data-testid="stt-models-refresh" onClick={() => { setModels((m) => ({ ...m, loading: true })); void loadModels(true); }}>Refresh list</button>
           {models.loading && <span className="loading loading-spinner loading-xs" />}
         </div>
-        {models.err && <div className="text-xs text-error" data-testid="stt-models-error">The list could not be loaded: {models.err}</div>}
-        {models.stale && <div className="text-xs text-warning">{models.stale}</div>}
-        <div className="text-xs text-base-content/60" data-testid="stt-model-note">
-          {chosen ? <>{chosen.price}{chosen.perSecond ? ` ($${chosen.perSecond.toPrecision(2)} per second)` : ""}. </> : null}
-          {h.takesPrompt ? "It takes the hints (as its prompt)." : "It does not take a prompt: the hints below go only to the own GPU Whisper (and to OpenAI and Qwen models)."}
-          {h.verbose ? "" : " It gives the text only (no segments or word times): each utterance is sent on its own."}
-        </div>
+        {models.err && !noAccount && <div className="text-sm text-error" data-testid="stt-models-error">The list of models could not be loaded: {models.err} <button type="button" className="link" data-testid="stt-models-refresh" onClick={refresh}>Try again</button></div>}
+        {models.stale && <div className="text-sm text-base-content/60">{models.stale}</div>}
+        <div className="text-sm text-base-content/60" data-testid="stt-model-note">{chosen ? `${chosen.price}. ` : ""}{h.takesPrompt ? "It takes the hints below." : "It does not take the hints below."}</div>
+        {gpuLine && <div className="text-sm text-base-content/60" id="stt-gpu-line">
+          {gpuLine}{gpu?.onFallback && gpu.fallbackWhy ? ` Calls use ${view?.account.label ?? "OpenRouter"} meanwhile: ${gpu.fallbackWhy}.` : ""}{" "}
+          <button type="button" className="link" data-testid="stt-gpu-open" onClick={() => openTeamSettings("providers", "own-gpus")}>Own GPUs</button>
+        </div>}
       </section>}
-      {h && <section data-testid="stt-hints">
-        <h4 className="font-semibold text-sm mb-1">Hints</h4>
-        <label className="label cursor-pointer justify-start gap-2 py-0"><input type="checkbox" className="checkbox checkbox-sm" id="stt-send-hints" data-testid="stt-send-hints" checked={h.enabled} onChange={(e) => void put({ enabled: e.target.checked })} /><span className="text-sm">Send the hints to the models that take them</span></label>
-        <div className="text-xs text-base-content/60 mb-2">The agents&apos; names and words help a model spell them right. Applies from the very next utterance, in every call and meeting.</div>
-        {list("Agent names", h.names, "stt-hints-names")}
-        {list("Words", h.words, "stt-hints-words")}
-        <div className="mb-2" data-testid="stt-hints-learned">
-          <div className="text-sm font-semibold">Added words <span className="font-normal text-xs text-base-content/60">(names and terms the model gets wrong; the newest 25 are sent)</span></div>
-          <div className="flex flex-wrap gap-1 mt-1">
-            {h.learned.length === 0 && <span className="text-xs text-base-content/60">None yet.</span>}
-            {h.learned.map((l) => <span key={l.word} className="badge badge-warning badge-sm gap-1">{l.word}<button type="button" className="text-xs" aria-label={`Remove ${l.word}`} onClick={() => void put({ remove: l.word }, "Removed.")}>×</button></span>)}
+      {h && <section className="flex flex-col gap-4" data-testid="stt-hints">
+        <label className="flex flex-wrap items-center gap-3 cursor-pointer">
+          <input type="checkbox" className="checkbox checkbox-sm" id="stt-send-hints" data-testid="stt-send-hints" checked={h.enabled} onChange={(e) => void put({ enabled: e.target.checked })} />
+          <span className="font-semibold">Send hints</span>
+          <span className="text-sm text-base-content/60">the agents&apos; names and the words of the work, so the model spells them right</span>
+        </label>
+        {h.enabled && <>
+          <div className="flex flex-col gap-2" data-testid="stt-hints-learned">
+            <div className="text-sm font-semibold">Added words <span className="font-normal text-base-content/60">names and terms the model gets wrong</span></div>
+            {h.learned.length > 0 && <div className="flex flex-wrap gap-2">
+              {h.learned.map((l) => <span key={l.word} className="badge badge-outline gap-1 py-3">{l.word}<button type="button" className="opacity-60 hover:opacity-100" aria-label={`Remove ${l.word}`} onClick={() => void put({ remove: l.word }, "Removed.")}>×</button></span>)}
+            </div>}
+            <form className="flex gap-2 max-w-2xl" onSubmit={(e) => { e.preventDefault(); const w = word.trim(); if (!w) return; setWord(""); void put({ add: w }, "Added."); }}>
+              <input className="input input-bordered input-sm flex-1" data-testid="stt-add-word" placeholder="Add a word or name" value={word} onChange={(e) => setWord(e.target.value)} />
+              <button type="submit" className="btn btn-sm btn-ghost">Add</button>
+            </form>
           </div>
-          <form className="flex gap-2 mt-1" onSubmit={(e) => { e.preventDefault(); const w = word.trim(); if (!w) return; setWord(""); void put({ add: w }, "Added."); }}>
-            <input className="input input-bordered input-sm flex-1" data-testid="stt-add-word" placeholder="Add a word or name" value={word} onChange={(e) => setWord(e.target.value)} />
-            <button type="submit" className="btn btn-sm btn-outline">Add</button>
-          </form>
-        </div>
-        {list("Usual greetings", h.greetings, "stt-hints-greetings")}
-        <div className="flex items-center gap-2 text-sm font-semibold">Exactly as sent
-          <select className="select select-bordered select-xs font-normal" aria-label="Language of the call" data-testid="stt-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-            {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
-          </select>
-        </div>
-        <div className="text-xs border border-base-300 rounded p-2 mt-1" data-testid="stt-prompt">{h.enabled ? h.prompt : "Nothing: the hints are switched off, the model gets the audio only."}</div>
+          <details className="text-sm" data-testid="stt-prompt-box">
+            <summary className="cursor-pointer text-base-content/70">Exactly what is sent</summary>
+            <div className="flex items-center gap-2 mt-3">
+              <span className="text-base-content/60">In</span>
+              <select className="select select-bordered select-xs" aria-label="Language of the call" data-testid="stt-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+                {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l]}</option>)}
+              </select>
+            </div>
+            <div className="mt-2 leading-relaxed text-base-content/70" data-testid="stt-prompt">{h.prompt}</div>
+          </details>
+        </>}
       </section>}
-      {saved && <div className="text-xs text-success" data-testid="stt-saved">{saved}</div>}
-      {err && view && <div role="alert" className="text-xs text-error" data-testid="stt-error">{err}</div>}
-      {h && view.account.connected && <TryThem models={models.list} current={h.model} lang={lang} gpuReady={!!gpu?.plugged} gpuLabel={gpu?.modelLabel ?? ""} onUse={(m) => void put({ model: m }, `${m} is the model now. Used from the next utterance on.`)} />}
+      {saved && <div className="text-sm text-success" data-testid="stt-saved">{saved}</div>}
+      {err && view && <div role="alert" className="text-sm text-error" data-testid="stt-error">{err}</div>}
+      {h && view.account.connected && (
+        <details className="text-sm" data-testid="stt-try-box">
+          <summary className="cursor-pointer text-base-content/70">Try the models side by side</summary>
+          <div className="mt-3"><TryThem models={models.list} current={h.model} lang={lang} gpuReady={!!gpu?.plugged} gpuLabel={gpu?.modelLabel ?? ""} onUse={(m) => void put({ model: m }, `${m} is the model now. Used from the next utterance on.`)} /></div>
+        </details>
+      )}
     </div>
   );
 }
@@ -165,8 +165,7 @@ function TryThem({ models, current, lang, gpuReady, gpuLabel, onUse }: { models:
   const name = (id: string) => models.find((m) => m.id === id)?.name ?? id;
   const toggle = (id: string, on: boolean) => setTicked((t) => (on ? [...t, id].slice(-8) : t.filter((x) => x !== id)));
   return (
-    <section className="rounded-box border border-base-300 p-3" data-testid="stt-try">
-      <h4 className="font-semibold text-sm">Try them</h4>
+    <section data-testid="stt-try">
       <p className="text-xs text-base-content/60 mb-2">Record a few seconds (at most 15) and send the same recording to the models ticked: each one&apos;s text, how long it took and what it cost, side by side. These are real calls on the account, made only when you press Try.</p>
       <div className="flex flex-wrap items-center gap-2 mb-2">
         {rec ? <button type="button" className="btn btn-sm btn-error" data-testid="stt-try-stop" onClick={stop}>Stop recording</button>
