@@ -91,7 +91,7 @@ export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView
           {boards !== undefined && (c.hasBoard ? (boards && <div className="border-t border-base-300 pt-2"><BoardBody agent={c.key} b={boards.boards[c.key]} now={now} /></div>) : <NoBoard agent={c.key} compact />)}
           <div className="flex gap-2">
             {/* Athena, Hephaestus, Hermes, Apollo: the AI Hub window on their tab (the address too, /agents?chat=<agent>); Mnemosyne: her page */}
-            <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-primary"
+            <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-outline"
               onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && openAgentChat(c.key)) e.preventDefault(); }}>Chat</Link>
             <Link id={`agent-talk-${c.key}`} href={`/agents?talk=${c.key}`} className="btn btn-sm btn-outline" title={`A call with ${c.name}, voice or typed, on the Meetings tab`}
               onClick={(e) => { if (onTalk && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); onTalk(c.key); } }}>📞 Talk</Link>
