@@ -39,6 +39,7 @@ export default function DataCanvasListPage() {
   const [demos, setDemos] = useState<{ id: string; name: string; description?: string | null }[] | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const [newMenu, setNewMenu] = useState(false); // New Canvas's ▾: New from a demo
+  const [demoQ, setDemoQ] = useState(""); // the demos' search: every word, in the name or the description
 
   const fetchCanvases = async () => {
     const data = await listCanvases();
@@ -81,6 +82,7 @@ export default function DataCanvasListPage() {
    *  which is what people look at to learn), named without the suffix. */
   const openDemos = async () => {
     setNewMenu(false);
+    setDemoQ("");
     const all = await listDemoCanvases();
     setDemos(all.filter((d) => !all.some((o) => o.id === `${d.id}${LOW_CODE_ID}`)).map((d) => ({ ...d, name: d.name.replace(LOW_CODE_NAME, "") })));
   };
@@ -97,6 +99,8 @@ export default function DataCanvasListPage() {
     }
   };
 
+  const demoWords = demoQ.toLowerCase().split(/\s+/).filter(Boolean);
+  const demosShown = (demos ?? []).filter((d) => demoWords.every((w) => `${d.name} ${d.description ?? ""}`.toLowerCase().includes(w)));
   const shown = canvases.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   const handleDeleteClick = (canvas: Canvas, e: React.MouseEvent) => {
@@ -412,9 +416,22 @@ export default function DataCanvasListPage() {
           >
             <h2 className="text-sm font-semibold text-base-content">New from a demo</h2>
             <p className="text-xs text-base-content/60 mt-1">A copy of the demo&apos;s canvas, yours to change; the demo itself stays as it is.</p>
+            {demos.length > 0 && (
+              <input
+                id="inputSearchDemos"
+                type="search"
+                autoFocus
+                value={demoQ}
+                onChange={(e) => setDemoQ(e.target.value)}
+                placeholder={`Search the ${demos.length} demos…`}
+                aria-label="Search the demos"
+                className="input input-bordered input-sm w-full mt-3"
+              />
+            )}
             <div className="mt-3 overflow-auto space-y-1">
               {demos.length === 0 && <p className="text-xs text-base-content/60">No demo canvases are installed.</p>}
-              {demos.map((demo) => (
+              {demos.length > 0 && !demosShown.length && <p className="text-xs text-base-content/60">No demo matches.</p>}
+              {demosShown.map((demo) => (
                 <button
                   id={`btnDemoCanvas-${demo.id}`}
                   key={demo.id}
