@@ -302,6 +302,19 @@ class LettaChat2DB:
         yield from self.stream_message(prompt, include_context_tag=True)
 
     @staticmethod
+    def _installation_key_header() -> Dict[str, str]:
+        """The hub's AI answers only a signed-in user or the installation itself (ui-startpage/middleware.ts), so,
+        like Kilo Code, Chat2DB sends the installation's API key as a Bearer token. Read from its file (the DataPallas
+        config, mounted read-only) at each call and never logged; no file, no header, and the hub says "Not authenticated"."""
+        path = os.environ.get("DATAPALLAS_API_KEY_FILE", "/datapallas/config/_internal/api-key.txt")
+        try:
+            with open(path, encoding="utf-8") as f:
+                key = f.read().strip()
+        except OSError:
+            key = ""
+        return {"Authorization": f"Bearer {key}"} if key else {}
+
+    @staticmethod
     def _extract_adapter_error(response) -> str:
         """Pull the adapter's structured ``{"error": {"message", "code"}}`` body out of a
         4xx/5xx so a specific, actionable cause (e.g. ``AGENTS_NOT_PROVISIONED`` — the AI Crew
@@ -334,7 +347,7 @@ class LettaChat2DB:
             "stream": True,
         }
         with self._client.stream(
-            "POST", url, json=payload, headers={"Content-Type": "application/json"}
+            "POST", url, json=payload, headers={"Content-Type": "application/json", **self._installation_key_header()}
         ) as response:
             if response.status_code >= 400:
                 # Surface the adapter's structured error (e.g. no agents provisioned) rather than
@@ -385,7 +398,7 @@ class LettaChat2DB:
             response = self._client.post(
                 url,
                 json=payload,
-                headers={"Content-Type": "application/json"},
+                headers={"Content-Type": "application/json", **self._installation_key_header()},
             )
             if response.status_code >= 400:
                 raise ConnectionError(self._extract_adapter_error(response))
@@ -531,6 +544,7 @@ class LettaChat2DB:
         try:
             response = self._client.get(
                 f"{self.base_url}/models",
+                headers=self._installation_key_header(),
                 timeout=5.0,
             )
             return response.status_code == 200
