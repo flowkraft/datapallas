@@ -183,10 +183,10 @@ export function AINavbar() {
                     onClick={() => { setCurrentTheme(document.documentElement.getAttribute('data-theme') || 'dark'); setThemeOpen(!themeOpen) }}>
                     <div id="themeSwatchTrigger" data-theme={currentTheme || undefined} style={{display:'inline-grid',gridTemplateColumns:'4px 4px',gridTemplateRows:'4px 4px',gap:'2px',padding:'2px',borderRadius:'3px',border:'1px solid var(--color-base-300)',backgroundColor:'var(--color-base-100)',flexShrink:0}}><div style={{backgroundColor:'var(--color-base-content)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-primary)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-secondary)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-accent)',borderRadius:'50%'}}></div></div>
                     Theme
-                    <span className="ml-auto text-base-content/50">{themeOpen ? "▴" : "▾"}</span>
+                    <span className="ml-auto text-xs text-base-content/50">{DAISY_THEMES.length} themes {themeOpen ? "▴" : "▾"}</span>
                   </button>
                   {themeOpen && (
-                    <ul id="daisyThemePickerList" className="max-h-64 overflow-y-auto px-2 pb-1">
+                    <ul id="daisyThemePickerList" className="max-h-[50vh] overflow-y-auto px-2 pb-1">
                       {DAISY_THEMES.map((t) => (
                         <li key={t}>
                           <button
