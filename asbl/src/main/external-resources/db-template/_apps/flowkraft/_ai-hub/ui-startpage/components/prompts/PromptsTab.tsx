@@ -10,7 +10,7 @@ import { JsonEditor } from "./JsonEditor";
  * window and by the Prompts window (Alt+P, PromptsModal.tsx).
  *   Left: All prompts, Everyone (the prompts for every agent), then each agent; the agent picked opens its areas of work. Last, the AI Copilot's
  *   prompts (DataPallas's own, read-only here). On a phone: one dropdown.
- *   Right: search (all words, in title, description, area, tags and text), tag chips, the prompts. A prompt: Insert (into the chat box it was
+ *   Right: search (all words, in title, description, area, tags and text), the prompts. A prompt: Insert (into the chat box it was
  *   opened from), Copy (the text, its lines joined), Send (to an agent, as a turn of its own through its queue; "Sure? Yes No", Y / Esc).
  *   Keys (while the list is in front): Up/Down pick a prompt, Enter inserts it (or copies it), Ctrl+C copies it (unless text is selected),
  *   Alt+1…9 insert (or copy) the 1st…9th prompt of the list on screen; they are taken here before the AI Hub window's Alt+1 and Alt+2.
@@ -63,7 +63,6 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
     return {};
   });
   const [q, setQ] = useState("");
-  const [tagPicked, setTag] = useState("");
   const [hi, setHi] = useState(0);
   const [openIds, setOpenIds] = useState<Set<string>>(new Set());
   const [copied, setCopied] = useState("");
@@ -108,12 +107,10 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
   const inSel = (p: P) => inAgent(p, sel.agent) && (!area || areaOf(p) === area);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (p: P) => { const hay = [p.id, p.title, p.description ?? "", p.area ?? "", ...(p.tags ?? []), ...p.text].join("\n").toLowerCase(); return words.every((w) => hay.includes(w)); };
-  const tags = Array.from(new Set(all.filter(inSel).flatMap((p) => p.tags ?? []))).sort();
-  const tag = tagPicked && tags.includes(tagPicked) ? tagPicked : "";
-  const list = all.filter((p) => inSel(p) && (!tag || p.tags?.includes(tag)) && matches(p)).sort((a, b) => byArea(areaOf(a), areaOf(b)) || a.title.localeCompare(b.title));
+  const list = all.filter((p) => inSel(p) && matches(p)).sort((a, b) => byArea(areaOf(a), areaOf(b)) || a.title.localeCompare(b.title));
   const elsewhere = words.length && (sel.agent !== undefined || area) ? all.filter((p) => !p.copilot && !inSel(p) && matches(p)).length : 0;
   // the pick starts on the prompt used last here (Enter uses it again), else on the first: -1 = to be placed
-  const at = hi >= 0 && hi < list.length ? hi : Math.max(0, q || tag ? 0 : list.findIndex((p) => p.key === recall(lastKey(sel))));
+  const at = hi >= 0 && hi < list.length ? hi : Math.max(0, q ? 0 : list.findIndex((p) => p.key === recall(lastKey(sel))));
   useEffect(() => { listRef.current?.querySelector(`[data-index="${at}"]`)?.scrollIntoView({ block: "nearest" }); }, [at]);
 
   // ---- what a prompt does
@@ -247,16 +244,15 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
   const item = (s: Sel, label: ReactNode, n: number, sub = false) => {
     const on = sel.agent === s.agent && (area ?? "") === (s.area ?? "");
     return (
-      <button type="button" key={`${s.agent ?? ""}|${s.area ?? ""}`} className={`flex items-center gap-2 w-full text-left rounded px-2 py-1 hover:bg-base-200 ${sub ? "pl-8 text-sm" : ""} ${on ? "bg-primary/10 font-semibold" : ""}`}
-        style={on ? { boxShadow: "inset 3px 0 0 #0d6efd" } : undefined}
+      <button type="button" key={`${s.agent ?? ""}|${s.area ?? ""}`} className={`flex items-center gap-3 w-full text-left rounded-lg px-3 py-2 hover:bg-base-200 ${sub ? "pl-10 text-sm" : ""} ${on ? "bg-base-200 font-semibold" : "text-base-content/80"}`}
         data-testid="prompts-menu-item" data-agent={s.agent ?? ""} data-area={s.area ?? ""} aria-current={on ? "true" : undefined} onClick={() => setSel(s)}>
-        {label}<span className="ml-auto text-xs opacity-60 font-normal">{n}</span>
+        {label}<span className="ml-auto text-xs opacity-40 font-normal">{n}</span>
       </button>
     );
   };
   const avatar = (k: string) => { const A = CHAT_AGENTS[k]?.Avatar; return A ? <A size={22} /> : null; };
   const menu = (
-    <nav className="hidden md:block w-56 shrink-0 border-r border-base-300 pr-2 overflow-y-auto" data-testid="prompts-menu" aria-label="Prompts by agent">
+    <nav className="hidden md:flex md:flex-col gap-1 w-60 shrink-0 border-r border-base-300 pr-4 overflow-y-auto" data-testid="prompts-menu" aria-label="Prompts by agent">
       {item({}, "All prompts", count())}
       {item({ agent: "*" }, "Everyone", count("*"))}
       {sel.agent === "*" && areasOf("*").map(([ar, n]) => item({ agent: "*", area: ar }, ar, n, true))}
@@ -264,7 +260,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
         {item({ agent: a }, <>{avatar(a)}{nameOf(a)}</>, count(a))}
         {sel.agent === a && areasOf(a).map(([ar, n]) => item({ agent: a, area: ar }, ar, n, true))}
       </Fragment>)}
-      {!!copilot?.length && item({ agent: COPILOT }, "AI Copilot (read-only)", count(COPILOT))}
+      {!!copilot?.length && item({ agent: COPILOT }, "AI Copilot", count(COPILOT))}
       {sel.agent === COPILOT && areasOf(COPILOT).map(([ar, n]) => item({ agent: COPILOT, area: ar }, ar, n, true))}
     </nav>
   );
@@ -281,42 +277,37 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
   );
   const where = `${sel.agent === undefined ? "All prompts" : sel.agent === "*" ? "Everyone" : sel.agent === COPILOT ? "AI Copilot" : nameOf(sel.agent)}${area ? ` › ${area}` : ""}`;
 
-  /** A button with its "Alt + N" under it (the first nine of the list on screen: the key Alt+N uses that prompt). */
-  const keyed = (button: ReactNode, i: number) => <span className="inline-flex flex-col items-center">{button}{i < 9 && <span className="text-[10px] opacity-60 whitespace-nowrap hidden md:inline" data-testid="prompt-alt">Alt + {i + 1}</span>}</span>;
   const card = (p: P, i: number) => {
     const open = openIds.has(p.key);
     const toggle = () => { if (p.copilot && !open) void textOf(p); setOpenIds((s) => { const n = new Set(s); if (n.has(p.key)) n.delete(p.key); else n.add(p.key); return n; }); };
     const who = p.copilot ? "" : shared(p) ? (fixedTo ? "everyone" : "") : sel.agent === undefined ? nameOf(p.owner) : "";
     const s = sent[p.key];
     const shownText = p.copilot ? texts[p.key] : p.text.join("\n");
-    const copyBtn = <button type="button" className={`btn btn-xs ${copied === p.key ? "btn-success" : "btn-outline"}`} data-testid="prompt-copy" title="Copy the text (Ctrl+C on the picked one)" onClick={() => void copy(p)}>{copied === p.key ? "Copied ✓" : <>Copy{!onInsert && i === at && <span className="hidden md:inline" data-testid="prompt-key"> ↵</span>}</>}</button>;
+    const copyBtn = <button type="button" className={`btn btn-sm ${copied === p.key ? "btn-success btn-outline" : "btn-ghost"}`} data-testid="prompt-copy" title={`Copy the text (${i < 9 && !onInsert ? `Alt+${i + 1}, ` : ""}Ctrl+C on the picked one)`} onClick={() => void copy(p)}>{copied === p.key ? "Copied ✓" : "Copy"}</button>;
     return (
-      <div key={p.key} className={`rounded-lg border p-3 mb-2 bg-base-100 ${i === at ? "border-primary ring-2 ring-primary/20" : "border-base-300"}`} data-testid="prompt-card" data-id={p.id} data-owner={p.owner} data-index={i} onMouseEnter={() => setHi(i)}>
-        <div className="flex items-start gap-2">
+      <div key={p.key} className={`group rounded-lg px-4 py-4 mb-1 ${i === at ? "bg-base-200/70" : ""}`} data-testid="prompt-card" data-id={p.id} data-owner={p.owner} data-index={i} onMouseEnter={() => setHi(i)}>
+        <div className="flex items-center gap-3">
           <div className="flex flex-wrap items-baseline gap-2 min-w-0">
-            {i < 9 && <span className="hidden md:inline-block min-w-5 text-center text-[11px] leading-5 border border-base-300 rounded opacity-70" data-testid="prompt-num" title={`Alt+${i + 1}`}>{i + 1}</span>}
-            <button type="button" className="text-left font-semibold link link-primary no-underline" data-testid="prompt-title" aria-expanded={open} onClick={toggle}>{p.title}</button>
-            {!area && <span className="badge badge-ghost badge-sm" data-testid="prompt-area">{areaOf(p)}</span>}
-            {who && <span className="badge badge-info badge-sm" data-testid="prompt-who">{who}</span>}
+            <button type="button" className="text-left font-semibold hover:underline" data-testid="prompt-title" aria-expanded={open} onClick={toggle}>{p.title}</button>
+            {who && <span className="text-sm opacity-50" data-testid="prompt-who">· {who}</span>}
           </div>
-          <div ref={sureBox} className="ml-auto flex flex-wrap justify-end items-start gap-1 shrink-0">
+          <div ref={sureBox} className={`ml-auto flex flex-wrap justify-end items-center gap-1 shrink-0 ${i === at || sendFor?.key === p.key ? "" : "md:invisible md:group-hover:visible"}`}>
             {sendFor?.key === p.key ? <>
               <span className="text-sm" data-testid="prompt-send-sure">Send to {fixedTo ? <strong>{nameOf(sendFor.to)}</strong> : (
                 <select className="select select-bordered select-xs" data-testid="prompt-send-to" aria-label="Send it to" value={sendFor.to} onChange={(e) => setSendFor({ key: p.key, to: e.target.value })}>
                   {agents.map((a) => <option key={a} value={a}>{nameOf(a)}</option>)}
                 </select>)}?</span>
-              <button type="button" className="btn btn-error btn-xs" data-testid="prompt-send-yes" {...YES} disabled={!sendFor.to} onClick={() => void send(p, sendFor.to)}>Yes<YesKey /></button>
-              <button type="button" className="btn btn-outline btn-xs" data-testid="prompt-send-no" {...NO} onClick={() => setSendFor(null)}>No<NoKey /></button>
+              <button type="button" className="btn btn-primary btn-sm" data-testid="prompt-send-yes" {...YES} disabled={!sendFor.to} onClick={() => void send(p, sendFor.to)}>Yes<YesKey /></button>
+              <button type="button" className="btn btn-ghost btn-sm" data-testid="prompt-send-no" {...NO} onClick={() => setSendFor(null)}>No<NoKey /></button>
             </> : <>
-              {onInsert && keyed(<button type="button" className="btn btn-primary btn-xs" data-testid="prompt-insert" title={`Put it in the chat box (${i < 9 ? `Alt+${i + 1}` : "Enter on the picked one"})`} onClick={() => void insert(p)}>Insert{i === at && <span className="hidden md:inline" data-testid="prompt-key"> ↵</span>}</button>, i)}
-              {!p.copilot && <button type="button" className="btn btn-outline btn-primary btn-xs" data-testid="prompt-send" title="Send it to an agent, as a turn of its own" disabled={s?.kind === "wait"} onClick={() => setSendFor({ key: p.key, to: sendTo(p) })}>Send</button>}
-              {onInsert ? copyBtn : keyed(copyBtn, i)}
+              {onInsert && <button type="button" className="btn btn-primary btn-sm" data-testid="prompt-insert" title={`Put it in the chat box (${i < 9 ? `Alt+${i + 1}` : "Enter on the picked one"})`} onClick={() => void insert(p)}>Insert</button>}
+              {!p.copilot && <button type="button" className="btn btn-ghost btn-sm" data-testid="prompt-send" title="Send it to an agent, as a turn of its own" disabled={s?.kind === "wait"} onClick={() => setSendFor({ key: p.key, to: sendTo(p) })}>Send</button>}
+              {copyBtn}
             </>}
           </div>
         </div>
-        <div className="text-sm opacity-70 cursor-pointer" onClick={toggle}>{p.description?.trim() || p.text[0] || ""}</div>
+        <div className="text-sm opacity-60 mt-1 cursor-pointer" onClick={toggle}>{p.description?.trim() || p.text[0] || ""}</div>
         {open && <pre className="whitespace-pre-wrap break-words bg-base-200 border border-base-300 rounded p-2 mt-2 text-xs max-h-[45vh] overflow-auto" data-testid="prompt-text">{shownText ?? "Loading…"}</pre>}
-        {open && !!p.tags?.length && <div className="flex flex-wrap gap-1 mt-1">{p.tags.map((t) => <button type="button" key={t} className={`badge badge-sm ${tag === t ? "badge-primary" : "badge-outline"}`} onClick={() => setTag(tag === t ? "" : t)}>{t}</button>)}</div>}
         {s && <div className={`text-sm mt-2 whitespace-pre-wrap ${s.kind === "bad" ? "text-error" : s.kind === "wait" ? "opacity-70" : "text-success"}`} data-testid="prompt-sent">{s.text}</div>}
       </div>
     );
@@ -348,22 +339,18 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
   const readOnly = sel.agent === COPILOT;
   return (
     <div className="flex flex-col gap-2 min-h-0 flex-1" data-testid="prompts-browse" ref={root}>
-      <div className="flex items-center gap-2">
-        <input ref={search} type="search" className="input input-bordered input-sm flex-1" data-testid="prompts-search" placeholder={`Search ${where === "All prompts" ? "all prompts" : `in ${where}`}…`} aria-label="Search the prompts"
+      <div className="flex items-center gap-3 mb-2">
+        <input ref={search} type="search" className="input input-bordered flex-1" data-testid="prompts-search" placeholder={`Search ${where === "All prompts" ? "all prompts" : `in ${where}`}…`} aria-label="Search the prompts"
           value={q} onChange={(e) => { setQ(e.target.value); setHi(-1); }} />
-        {!readOnly && <div className="flex flex-col items-center">
-          <button type="button" className="btn btn-sm btn-outline" data-testid="prompts-edit-open" title="Edit the prompts (add, change, remove)" onClick={() => void openFile(fileOfSel)}>Edit</button>
-          <span className="text-[10px] opacity-60 whitespace-nowrap" data-testid="prompts-file-name">{`prompts-${fileOfSel}.json`}</span>
-        </div>}
+        {!readOnly && <button type="button" className="btn btn-ghost" data-testid="prompts-edit-open" title={`Edit the prompts (add, change, remove): prompts-${fileOfSel}.json`} onClick={() => void openFile(fileOfSel)}>Edit</button>}
       </div>
       {picker}
-      <div className="flex gap-4 min-h-0 flex-1" style={{ maxHeight: inWindow ? "65vh" : "60vh" }}>
+      <div className="flex gap-8 min-h-0 flex-1" style={{ maxHeight: inWindow ? "65vh" : "60vh" }}>
         {menu}
         <div className="flex-1 min-w-0 overflow-y-auto" ref={listRef}>
-          <div className="flex flex-wrap items-center gap-1 mb-2">
-            <strong className="mr-2" data-testid="prompts-where">{where}</strong>
-            <span className="text-sm opacity-60 mr-2">{list.length} prompt{list.length === 1 ? "" : "s"}</span>
-            {tags.map((t) => <button type="button" key={t} className={`badge badge-sm ${tag === t ? "badge-primary" : "badge-outline"}`} data-testid="prompts-tag" aria-pressed={tag === t} onClick={() => { setTag(tag === t ? "" : t); setHi(-1); }}>{t}</button>)}
+          <div className="flex items-baseline gap-3 mb-3 px-4">
+            <strong className="text-lg" data-testid="prompts-where">{where}</strong>
+            <span className="text-sm opacity-50">{list.length} prompt{list.length === 1 ? "" : "s"}</span>
           </div>
           {readOnly && <div className="text-xs opacity-70 mb-2" data-testid="prompts-copilot-note">DataPallas&apos;s AI Copilot prompts, as its Angular screens show them: read-only here (Copy, Insert).</div>}
           {readOnly && copilotError && <div className="text-sm text-error mb-2">{copilotError}</div>}
@@ -373,9 +360,9 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
               {ownerName(f.owner)}&apos;s prompts file has an error, so not all of its prompts are here: {f.error} <button type="button" className="link" onClick={() => void openFile(f.owner)}>Fix it</button>
             </div>))}
           {list.map(card)}
-          {data && !list.length && <div className="opacity-60 text-sm" data-testid="prompts-none">{words.length || tag ? "No prompt matches." : "No prompts here yet."} {!words.length && !tag && !readOnly && <button type="button" className="link" onClick={() => void openFile(fileOfSel, addPrompt)}>Add one</button>}</div>}
+          {data && !list.length && <div className="opacity-60 text-sm" data-testid="prompts-none">{words.length ? "No prompt matches." : "No prompts here yet."} {!words.length && !readOnly && <button type="button" className="link" onClick={() => void openFile(fileOfSel, addPrompt)}>Add one</button>}</div>}
           {elsewhere > 0 && <button type="button" className="link text-sm" data-testid="prompts-elsewhere" onClick={() => setSel({})}>{elsewhere} more in all prompts</button>}
-          {list.length > 0 && <div className="text-xs opacity-60 mt-2 hidden md:block" data-testid="prompts-keys">{onInsert ? "↑ ↓ pick · Enter inserts it · Alt+1…9 inserts that one · Ctrl+C copies it · Esc closes" : "↑ ↓ pick · Enter or Ctrl+C copies it · Alt+1…9 copies that one"}</div>}
+          {list.length > 0 && <div className="text-xs opacity-40 mt-4 px-4 hidden md:block" data-testid="prompts-keys">{onInsert ? "↑ ↓ pick · Enter inserts it · Alt+1…9 inserts that one · Ctrl+C copies it · Esc closes" : "↑ ↓ pick · Enter or Ctrl+C copies it · Alt+1…9 copies that one"}</div>}
         </div>
       </div>
     </div>
