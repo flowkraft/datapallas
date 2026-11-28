@@ -10,7 +10,7 @@ agents' turns are the hub's: the worker never calls a model of its own.
   hints, sent only to the models that take them. While the own GPU Whisper (AI Providers, Own GPUs) is ready, the hub names it
   too and it is tried first; when it fails or is stopped, the account's model answers. The hub writes the worker's key-proxy
   token when an OpenRouter account is connected (AI Providers).
-- **Voices:** espeak (default), Piper (local, its voices downloaded into the `voice-worker-piper` volume on first use) or the cloud
+- **Voices:** Piper (the default; local, its voices downloaded into the `voice-worker-piper` volume on first use), espeak or the cloud
   (the key-proxy's `tts` service, `/audio/speech`). The engine and each agent's voice come from the hub's voice settings at each
   call's start.
 - **Read it aloud:** `POST /say { agent, text }` on port 8082 (inside the stack only, with the key the hub and the worker make from

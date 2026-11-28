@@ -4,7 +4,7 @@ import { getConfig, setConfig } from "../../../lib/db";
 /*
  * The voice settings document: ONE JSON document, kept in the hub's config (voice.settings), read by the voice worker at the start of every
  * call and by "Read it aloud". It is meant to grow: unknown keys are kept as they are. Until the Voices tab edits it, a fresh install gets
- * the defaults below (espeak, each agent its own variant of its gender).
+ * the defaults below (Piper, each agent its own voice of its gender).
  *
  * {
  *   "version": 1,
@@ -56,9 +56,9 @@ const pick = <T,>(xs: T[], used: Set<T>, rnd: () => number): T => {
   return from[Math.floor(rnd() * from.length)];
 };
 
-/** The document a fresh install starts with: espeak, each agent its own voice of its gender (no repeats while there are enough). */
+/** The document a fresh install starts with: Piper, each agent its own voice of its gender (no repeats while there are enough). */
 export function defaultDoc(rnd: () => number = Math.random): VoiceDoc {
-  return randomVoices({ version: 1, tts: { engine: "espeak", espeak: { speed: 150 }, cloud: { model: CLOUD_MODEL } }, voices: {} }, undefined, rnd);
+  return randomVoices({ version: 1, tts: { engine: "piper", espeak: { speed: 150 }, cloud: { model: CLOUD_MODEL } }, voices: {} }, undefined, rnd);
 }
 
 /** Other random voices, men's for the men and women's for the women. With `only`, just that engine's voices change. */
