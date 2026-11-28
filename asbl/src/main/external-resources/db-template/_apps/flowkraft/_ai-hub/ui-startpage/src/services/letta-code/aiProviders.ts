@@ -59,7 +59,7 @@ export const LETTA_PROVIDER = "openai-compatible";
 const LETTA_LLM_BASE_URL = () => process.env.LETTA_LLM_BASE_URL || "http://127.0.0.1:8080/llm";
 const PLACEHOLDER_KEY = "key-proxy-adds-the-real-key";
 
-type Settings = { accounts: Partial<Record<AccountId, { baseUrl?: string; savedAt: number }>>; main: { account: AccountId; model: string } | null };
+type Settings = { accounts: Partial<Record<AccountId, { baseUrl?: string; savedAt: number }>>; main: { account: AccountId; model: string; effort?: string | null } | null };
 type Json = Record<string, any>;
 
 export const keyProxyDir = () => process.env.KEY_PROXY_DIR || "/key-proxy";
@@ -142,6 +142,11 @@ export function mainModelHandle(): string | null {
 /** The account of the agents' main model, or null when none is chosen yet. */
 export function mainAccount(): AccountId | null {
   try { return readSettings().main?.account ?? null; } catch { return null; }
+}
+
+/** The default thinking effort (with the main model), or null: none chosen, or the model offers no levels. */
+export function mainEffort(): string | null {
+  try { return readSettings().main?.effort ?? null; } catch { return null; }
 }
 
 /** The agents' main model as the account names it, or null when none is chosen yet. */
@@ -416,9 +421,11 @@ export async function reconnectLettaCode(): Promise<{ ok: boolean; error?: strin
 
 /**
  * Sets the agents' main model: the settings, the proxy's `llm` service, then every registry agent that runs the main model (the
- * previous main, or none chosen yet) gets the new one. An agent given its own model (its debug page) keeps it.
+ * previous main, or none chosen yet) gets the new one. An agent given its own model (its debug page) keeps it, and so does one in `keep`
+ * (not ticked in AI Providers): on the previous main model it stays on it, under its account's own name when the main account changes.
+ * `effort`: the default thinking effort, saved with it (modelChoice.ts setDefaultModel gives it to the agents ticked).
  */
-export async function setMainModel(account: string, model: string): Promise<{ handle: string; updated: string[]; reconnected: { ok: boolean; error?: string } }> {
+export async function setMainModel(account: string, model: string, effort: string | null = null, keep: string[] = []): Promise<{ handle: string; updated: string[]; reconnected: { ok: boolean; error?: string } }> {
   const a = accountDef(account);
   if (!isLlmAccount(a.id)) throw new Error(`${a.label} has no models: choose a model account.`);
   const m = model.trim();
@@ -426,7 +433,8 @@ export async function setMainModel(account: string, model: string): Promise<{ ha
   if (!keyOf(a.id)) throw new Error(`${a.label} is not connected.`);
   const s = readSettings();
   const before = s.main ? `${LETTA_PROVIDER}/${s.main.model}` : null;
-  s.main = { account: a.id, model: m };
+  const stays = s.main && s.main.account !== a.id ? `${LETTA_PROVIDER}/${accountModel(s.main.account, s.main.model)}` : null; // the previous main model, for the ones kept
+  s.main = { account: a.id, model: m, effort };
   writeLlmService(s);
   writeSettings(s);
   writeAccountServices();
@@ -437,6 +445,10 @@ export async function setMainModel(account: string, model: string): Promise<{ ha
     const follows = new Set([before, DEFAULT_MODEL, `${LETTA_PROVIDER}/unset`, "", undefined, null]);
     for (const agent of await listAppServerAgents()) {
       if (!getAgentDef(agent.name) || !follows.has(agent.model) || agent.model === handle) continue;
+      if (keep.includes(agent.name) && agent.model === before) {
+        if (stays) await getLettaCodeClient().agents.update(agent.id, { model: stays } as any);
+        continue;
+      }
       await getLettaCodeClient().agents.update(agent.id, { model: handle } as any);
       updated.push(agent.name);
     }

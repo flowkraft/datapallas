@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's model list and agent records are untyped JSON */
-import { getAgentDef } from "../../agents-lc/registry";
-import { ACCOUNTS, accountModel, LETTA_PROVIDER, listAccountModels, mainAccount, mainModelHandle, providersView } from "./aiProviders";
-import { getLettaCodeClient, withTimeout } from "./client";
+import { getAgentDef, listShownAgentDefs } from "../../agents-lc/registry";
+import { ACCOUNTS, accountModel, LETTA_PROVIDER, listAccountModels, mainAccount, mainEffort, mainModelHandle, providersView, setMainModel } from "./aiProviders";
+import { getLettaCodeClient, listAppServerAgents, withTimeout } from "./client";
 import { isBusy } from "./queue";
 
 /*
@@ -121,4 +121,59 @@ export async function saveAgentModel(agentId: string, key: string, handle: strin
   const level = !levels.length ? null : before && levels.includes(before) ? before : levels[0];
   if (level) await saveAgentEffort(agentId, level);
   return { model: handle, level, kept: !!level && level === before };
+}
+
+// ---------------------------------------------------------------- the default (AI Providers, The agents' model)
+
+/** The registry's agents on Letta Code (not their helper agents). */
+const registryAgents = async (): Promise<any[]> =>
+  (await listAppServerAgents()).filter((a: any) => getAgentDef(a.name) && !(a.tags ?? []).includes("role:subagent"));
+
+export type AssignResult = { key: string; ok: boolean; error?: string };
+
+/**
+ * The default model and thinking effort: saved (a new agent gets them), then given to the agents in `agents` (those ticked; none: the
+ * default is only saved). The others keep their model and level. An effort the model does not offer is refused; a model with no levels
+ * has none.
+ */
+export async function setDefaultModel(account: string, model: string, effort: string | null, agents: string[]) {
+  const levels = await levelsOf(`${LETTA_PROVIDER}/${model.trim()}`);
+  if (effort && levels.length && !levels.includes(effort)) throw new Error(`${model.trim()} offers ${levels.join(", ")}, not "${effort}".`);
+  const level = levels.length ? effort : null;
+  const keep = listShownAgentDefs().map((d) => d.key).filter((k) => !agents.includes(k));
+  const r = await setMainModel(account, model, level, keep);
+  const results: AssignResult[] = r.reconnected.ok && agents.length ? await assignDefault(agents) : [];
+  return { ...r, level, results };
+}
+
+/** Each agent gets the default model and thinking effort. Per agent: done, or why not (busy, not set up yet). */
+async function assignDefault(keys: string[]): Promise<AssignResult[]> {
+  const handle = mainModelHandle(), level = mainEffort();
+  if (!handle) throw new Error("No default model is chosen yet.");
+  const agents = await registryAgents();
+  const out: AssignResult[] = [];
+  for (const key of keys) {
+    const a = agents.find((x) => x.name === key);
+    if (!a) { out.push({ key, ok: false, error: "not set up yet" }); continue; }
+    try {
+      await saveAgentModel(a.id, key, handle);
+      if (level && (await levelsOf(handle)).includes(level)) await saveAgentEffort(a.id, level);
+      out.push({ key, ok: true });
+    } catch (e: any) { out.push({ key, ok: false, error: e?.message || String(e) }); }
+  }
+  return out;
+}
+
+export type AgentModelRow = { key: string; name: string; created: boolean; model: string | null; thinking: Thinking | null; busy: boolean; onDefault: boolean };
+
+/** AI Providers' list of the agents: each shown agent's model and thinking effort (with the levels its model offers), whether it is on the
+ * default, and whether it is busy (its model is not changed then). */
+export async function agentModels(): Promise<AgentModelRow[]> {
+  const handle = mainModelHandle(), level = mainEffort();
+  const agents = await registryAgents();
+  return Promise.all(listShownAgentDefs().map(async (d) => {
+    const a = agents.find((x) => x.name === d.key);
+    const model = a ? handleOf(a) : null, thinking = a ? await thinkingOf(a).catch(() => null) : null;
+    return { key: d.key, name: d.displayName, created: !!a, model, thinking, busy: isBusy(d.key), onDefault: !!a && model === handle && (!level || thinking?.set === level) };
+  }));
 }

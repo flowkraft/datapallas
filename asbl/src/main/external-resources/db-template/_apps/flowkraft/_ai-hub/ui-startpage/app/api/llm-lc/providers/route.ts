@@ -1,11 +1,13 @@
-import { forgetAccount, providersView, saveAccount, setMainModel } from '../../../../src/services/letta-code/aiProviders';
+import { forgetAccount, providersView, saveAccount } from '../../../../src/services/letta-code/aiProviders';
+import { setDefaultModel } from '../../../../src/services/letta-code/modelChoice';
 import { sttModel } from '../../../../src/services/voice/hints';
 import { loadDoc } from '../../../../src/services/voice/voiceSettings';
 
 /**
  * AI Providers (accounts and the agents' main model).
  *   GET  -> the accounts (connected or not; never a key), the main model, and what runs where (`runs`: the speech to text model, the voices' engine)
- *   POST { action: "save", id, key?, baseUrl? } | { action: "forget", id } | { action: "main", account, model }
+ *   POST { action: "save", id, key?, baseUrl? } | { action: "forget", id } | { action: "main", account, model, effort?, agents? } (the
+ *        default model and thinking effort, given to `agents`: the ones ticked)
  * A key goes into the key-proxy's file and is never sent back.
  */
 export const runtime = 'nodejs';
@@ -32,7 +34,8 @@ export async function POST(request: Request) {
     if (body?.action === 'save') return Response.json(saveAccount(String(body.id || ''), { key: typeof body.key === 'string' ? body.key : undefined, baseUrl: typeof body.baseUrl === 'string' ? body.baseUrl : undefined }));
     if (body?.action === 'forget') return Response.json(forgetAccount(String(body.id || '')));
     if (body?.action === 'main') {
-      const r = await setMainModel(String(body.account || ''), String(body.model || ''));
+      const agents = Array.isArray(body.agents) ? body.agents.filter((k): k is string => typeof k === 'string' && /^[a-z0-9-]{1,40}$/.test(k)).slice(0, 10) : [];
+      const r = await setDefaultModel(String(body.account || ''), String(body.model || ''), typeof body.effort === 'string' && body.effort ? body.effort.slice(0, 20) : null, agents);
       return Response.json({ ...providersView(), applied: r });
     }
     return Response.json({ error: 'Unknown action.' }, { status: 400 });

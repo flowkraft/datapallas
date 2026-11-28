@@ -8,12 +8,15 @@ import { useLlmGpu } from "@/lib/gpu/llmGpuStore";
 import { LlmGpuCard } from "@/components/gpu/LlmGpuCard";
 import { useWhisperGpu } from "@/lib/gpu/whisperGpuStore";
 import { WhisperGpuCard, whisperGpuLine } from "@/components/gpu/WhisperGpuCard";
+import { ModelPicker, ThinkingEffort } from "./AgentModelPickers";
+import { CHAT_AGENTS } from "@/lib/chat/agents";
 
 /*
  * AI Providers, in the Team & AI Settings window:
  *   Accounts          a key entered once, kept by the key-proxy, never shown again (the model accounts, and Vast.ai where the own GPUs are rented):
  *                     the connected ones one line each (Test, Forget), the others in one Connect an account dropdown with one key form
- *   The agents' model the main model, chosen from the connected model accounts' models
+ *   The agents' model the default model, chosen from the connected model accounts' models, and its thinking effort, given in one click
+ *                     to the agents ticked (all at first: Use for all agents); each agent's own model and thinking effort on its row
  *   Own GPUs          the machines rented on Vast.ai: the agents' model GPU (and the Whisper GPU, in Speech to Text)
  *   What runs where   at the bottom: the agents' model (and its own GPU when one is rented), Speech to Text, Voices: one line each, with
  *                     where to change it
@@ -21,7 +24,15 @@ import { WhisperGpuCard, whisperGpuLine } from "@/components/gpu/WhisperGpuCard"
 
 type Account = { id: string; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; kind?: "llm" | "gpu"; connected: boolean; savedAt: number | null };
 type Runs = { stt: { model: string; account: string }; tts: { engine: string; model?: string } };
-type View = { accounts: Account[]; main: { account: string; model: string } | null; mainHandle: string | null; runs?: Runs };
+type View = { accounts: Account[]; main: { account: string; model: string; effort?: string | null } | null; mainHandle: string | null; runs?: Runs };
+type AgentRow = { key: string; name: string; created: boolean; model: string | null; thinking: { set: string | null; levels: string[] } | null; busy: boolean; onDefault: boolean };
+/** A model handle as people read it: the main account's model by its name, another account's with the account ("~openrouter/x": "x (openrouter)"). */
+const modelLabel = (handle: string | null) => {
+  if (!handle) return null;
+  const m = handle.slice(handle.indexOf("/") + 1);
+  return m.startsWith("~") && m.includes("/") ? `${m.slice(m.indexOf("/") + 1)} (${m.slice(1, m.indexOf("/"))})` : m;
+};
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 const isLlm = (a: Account) => (a.kind ?? "llm") === "llm";
 
 const post = async (body: unknown) => {
@@ -133,6 +144,10 @@ export function AIProviders() {
   const [model, setModel] = useState("");
   const [modelsOf, setModelsOf] = useState<{ account: string; list: string[] }>({ account: "", list: [] });
   const [applying, setApplying] = useState(false);
+  const [effort, setEffort] = useState("");
+  const [levels, setLevels] = useState<{ model: string; list: string[] } | null>(null);
+  const [agents, setAgents] = useState<AgentRow[] | null>(null);
+  const [unticked, setUnticked] = useState<string[]>([]); // all ticked at first
   const [pick, setPick] = useState("");
   const focus = useTeamSettingsOpen()?.focus;
 
@@ -143,7 +158,14 @@ export function AIProviders() {
     setView(j);
     setAccount((x) => x || j.main?.account || j.accounts.find((a: Account) => a.connected && isLlm(a))?.id || "");
     setModel((x) => x || j.main?.model || "");
+    setEffort((x) => x || j.main?.effort || "");
   }, []);
+  const loadAgents = useCallback(async () => {
+    const r = await fetch("/api/llm-lc/agents", { cache: "no-store" }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setAgents(r?.ok && Array.isArray(j.agents) ? j.agents : []);
+  }, []);
+  useEffect(() => { const t = setTimeout(loadAgents, 0); return () => clearTimeout(t); }, [loadAgents]);
   useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
   // Opened at one part (the GPU bar: Own GPUs): scrolled to it once the tab is there.
   const loaded = !!view;
@@ -157,15 +179,40 @@ export function AIProviders() {
       .catch(() => setModelsOf({ account, list: [] }));
   }, [account, accountConnected]);
   const models = modelsOf.account === account && accountConnected ? modelsOf.list : [];
+  // the thinking levels of the model typed or picked (a moment after the typing stops); the effort kept when it offers it, else Low or its least
+  const typed = model.trim();
+  useEffect(() => {
+    if (!typed) return;
+    let on = true;
+    const t = setTimeout(() => {
+      fetch(`/api/llm-lc/agents?levels=${encodeURIComponent(typed)}`).then((r) => r.json()).then((j) => {
+        if (!on) return;
+        const list: string[] = Array.isArray(j.levels) ? j.levels : [];
+        setLevels({ model: typed, list });
+        setEffort((x) => (list.includes(x) ? x : list.includes("low") ? "low" : list[0] ?? ""));
+      }, () => { if (on) setLevels({ model: typed, list: [] }); });
+    }, 400);
+    return () => { on = false; clearTimeout(t); };
+  }, [typed]);
+  const levelList = levels?.model === typed ? levels.list : [];
+  const ready = (agents ?? []).filter((a) => a.created);
+  const ticked = ready.filter((a) => !unticked.includes(a.key)).map((a) => a.key);
+  const applyLabel = ticked.length && ticked.length === ready.length ? "Use for all agents" : ticked.length ? `Use for ${ticked.length} agent${ticked.length === 1 ? "" : "s"}` : "Save as the default";
 
   const apply = async () => {
     setApplying(true);
     try {
-      const j = await post({ action: "main", account, model });
+      const j = await post({ action: "main", account, model, effort: levelList.length ? effort : null, agents: ticked });
       setView(j);
       const r = j.applied;
-      if (r.reconnected.ok) toast.success(`The agents use ${model} now${r.updated.length ? ` (${r.updated.join(", ")})` : ""}.`);
-      else {
+      const what = `${model}${r.level ? `, thinking ${capital(r.level)}` : ""}`;
+      const name = (k: string) => agents?.find((a) => a.key === k)?.name ?? k;
+      const done = (r.results as { key: string; ok: boolean; error?: string }[]).filter((x) => x.ok), failed = (r.results as { key: string; ok: boolean; error?: string }[]).filter((x) => !x.ok);
+      if (r.reconnected.ok) {
+        toast.success(done.length ? `${what}: given to ${done.map((x) => name(x.key)).join(", ")}.` : `${what} is the default now (for new agents).`);
+        if (failed.length) toast.error(`Not given to ${failed.map((x) => `${name(x.key)} (${x.error})`).join(", ")}.`);
+        void loadAgents();
+      } else {
         toast.warning(`Letta Code could not be connected again (${r.reconnected.error}). Restarting it...`);
         toast[(await restartLettaCode()) ? "success" : "error"](
           "Letta Code restarts with the new model; the agents are set up again when it is ready.",
@@ -198,16 +245,52 @@ export function AIProviders() {
       </section>
       <section id="ai-main-model" className="flex flex-col gap-2">
         <h3 className="font-semibold">The agents&apos; model</h3>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2 flex-wrap items-center">
           <select id="ai-main-model-account" className="select select-bordered select-sm" value={account} onChange={(e) => { setAccount(e.target.value); setModel(""); }} disabled={!connected.length}>
             <option value="">Account</option>
             {connected.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
           </select>
           <input id="ai-main-model-input" list="ai-provider-models" className="input input-bordered input-sm flex-1 min-w-56" placeholder="The agents' main model" value={model} onChange={(e) => setModel(e.target.value)} disabled={!account} />
           <datalist id="ai-provider-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
-          <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim()} onClick={apply}>
-            {applying ? <span className="loading loading-spinner loading-xs" /> : "Use for the agents"}
+          {levelList.length > 0 && <>
+            <label htmlFor="ai-main-effort" className="text-sm">Thinking effort</label>
+            <select id="ai-main-effort" className="select select-bordered select-sm" value={effort} onChange={(e) => setEffort(e.target.value)}>
+              {levelList.map((l) => <option key={l} value={l}>{capital(l)}</option>)}
+            </select>
+          </>}
+          {typed && levels?.model === typed && !levelList.length && <span className="text-sm text-base-content/60" id="ai-main-effort-none">no thinking levels</span>}
+        </div>
+        {agents && agents.length > 0 && (
+          <div id="ai-agents" className="rounded-lg border border-base-300 divide-y divide-base-300">
+            <label className="flex items-center gap-3 px-3 py-2 text-xs text-base-content/70 cursor-pointer">
+              <input type="checkbox" className="checkbox checkbox-sm" id="ai-agents-all" checked={ready.length > 0 && ticked.length === ready.length}
+                onChange={(e) => setUnticked(e.target.checked ? [] : ready.map((a) => a.key))} />
+              <span>The ticked agents get the model and thinking effort above. To give one its own, use Change and Thinking on its row.</span>
+            </label>
+            {agents.map((a) => {
+              const A = CHAT_AGENTS[a.key]?.Avatar;
+              return (
+                <div key={a.key} className="flex flex-wrap items-start gap-3 px-3 py-2" data-testid={`ai-agent-${a.key}`}>
+                  <input type="checkbox" className="checkbox checkbox-sm mt-1" aria-label={`Give ${a.name} the model above`} disabled={!a.created} checked={a.created && !unticked.includes(a.key)}
+                    onChange={(e) => setUnticked((x) => (e.target.checked ? x.filter((k) => k !== a.key) : [...x, a.key]))} />
+                  <div className="flex items-center gap-2 w-36 shrink-0">{A && <A size={28} />}<span className="font-semibold text-sm">{a.name}</span></div>
+                  {a.created
+                    ? <div className="flex flex-col gap-1 flex-1 min-w-0">
+                        <ModelPicker d={{ key: a.key, model: modelLabel(a.model), busy: a.busy }} onChanged={() => void loadAgents()} />
+                        <ThinkingEffort d={{ key: a.key, thinking: a.thinking ?? undefined }} onChanged={() => void loadAgents()} />
+                      </div>
+                    : <span className="text-sm text-base-content/60 flex-1">not set up yet</span>}
+                  {a.onDefault && <span className="badge badge-ghost badge-sm">the default</span>}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div className="flex gap-2 flex-wrap items-center">
+          <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim() || agents === null} onClick={apply}>
+            {applying ? <span className="loading loading-spinner loading-xs" /> : applyLabel}
           </button>
+          <span className="text-xs text-base-content/60">{ticked.length ? "Saved as the default too: a new agent gets it." : "No agent ticked: only saved as the default, for new agents."}</span>
         </div>
       </section>
       <section id="own-gpus" className="flex flex-col gap-2 scroll-mt-4">
@@ -221,7 +304,7 @@ export function AIProviders() {
         <div className="rounded-lg border border-base-300 px-3">
           <RunsRow id="ai-runs-agents" what="The agents' model">
             <p id="ai-main-model-current">
-              {view.main ? <>The agents use <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}.</> : "No main model chosen yet: connect a model account above, then choose its model."}
+              {view.main ? <>The default is <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}{view.main.effort ? <>, thinking <b>{capital(view.main.effort)}</b></> : null}{agents && agents.some((a) => a.created && !a.onDefault) ? `; ${agents.filter((a) => a.created && !a.onDefault).map((a) => a.name).join(", ")} ${agents.filter((a) => a.created && !a.onDefault).length === 1 ? "has its" : "have their"} own` : ""}.</> : "No main model chosen yet: connect a model account above, then choose its model."}
             </p>
             <OwnGpuLine />
           </RunsRow>

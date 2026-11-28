@@ -6,7 +6,8 @@ import { forgetLifelong } from "./lifelong";
 import { deleteMemoryFile, listMemory, readMemoryFile, recompileLifelong, writeMemoryFile } from "./memoryApi";
 import { withAgentTurn } from "./queue";
 import { agentSeedFiles, skillCatalog, type SeedFile } from "./seeds";
-import { mainModelHandle } from "./aiProviders";
+import { mainEffort, mainModelHandle } from "./aiProviders";
+import { saveAgentEffort } from "./modelChoice";
 
 export type SyncResult = {
   key: string;
@@ -64,6 +65,9 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
     // a new agent runs the main model chosen in AI Providers, else its definition's
     const id = await client.createAgent({ name: def.key, description: def.description, model: mainModelHandle() ?? def.model, tags: def.tags, memfs: true, baseTools: [] });
     forgetLifelong(id);
+    // and the default thinking effort (AI Providers), when it has the main model and the model offers that level
+    const level = mainEffort();
+    if (level && mainModelHandle()) await saveAgentEffort(id, level).catch(() => {});
     agent = await client.agents.retrieve(id);
   }
   const agentId: string = agent.id;
