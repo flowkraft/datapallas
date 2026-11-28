@@ -12,7 +12,8 @@ import { WhisperGpuCard, whisperGpuLine } from "@/components/gpu/WhisperGpuCard"
 /*
  * AI Providers, in the Team & AI Settings window:
  *   What runs where   the agents' model (and its own GPU when one is rented), Speech to Text, Voices: one line each, with where to change it
- *   Accounts          a key entered once, kept by the key-proxy, never shown again (the model accounts, and Vast.ai where the own GPUs are rented)
+ *   Accounts          a key entered once, kept by the key-proxy, never shown again (the model accounts, and Vast.ai where the own GPUs are rented):
+ *                     the connected ones one line each (Test, Forget), the others in one Connect an account dropdown with one key form
  *   Own GPUs          the machines rented on Vast.ai: the agents' model GPU (and the Whisper GPU, in Speech to Text)
  * The agents' main model is chosen under What runs where, from the model accounts' models.
  */
@@ -66,25 +67,30 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
     finally { setBusy(false); }
   };
 
+  if (a.connected) return (
+    <div id={`ai-account-${a.id}`} className="flex flex-wrap items-center gap-3 py-2 border-b border-base-300 last:border-b-0">
+      <span className="font-semibold">{a.label}</span>
+      {!isLlm(a) && <span className="text-xs text-base-content/60">own GPUs</span>}
+      {a.editableBaseUrl && <span className="text-xs text-base-content/60 truncate">{a.baseUrl}</span>}
+      <span id={`ai-account-status-${a.id}`} data-connected="true" className="text-xs text-success">connected</span>
+      <span className="flex-1" />
+      <button id={`ai-account-test-${a.id}`} type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={test}>Test</button>
+      <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={forget}>Forget</button>
+      {tested && <div id={`ai-account-tested-${a.id}`} className="basis-full text-xs text-base-content/60">{tested}</div>}
+    </div>
+  );
   return (
-    <div id={`ai-account-${a.id}`} className="border border-base-300 rounded-lg p-3 flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="font-semibold">{a.label} {!isLlm(a) && <span className="text-xs font-normal text-base-content/60">rents the own GPUs</span>}</div>
-        <span id={`ai-account-status-${a.id}`} data-connected={a.connected ? "true" : "false"} className={`badge badge-sm ${a.connected ? "badge-success" : "badge-ghost"}`}>{a.connected ? "connected" : "not connected"}</span>
-      </div>
+    <div id={`ai-account-${a.id}`} className="flex flex-col gap-2 max-w-2xl">
       {a.editableBaseUrl && (
         <input className="input input-bordered input-sm w-full" placeholder="https://provider.example.com/v1 (its OpenAI-compatible address)"
           value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
       )}
       <div className="flex gap-2">
         <input id={`ai-account-key-${a.id}`} type="password" autoComplete="off" className="input input-bordered input-sm flex-1"
-          placeholder={a.connected ? "Key saved. Type a new one to replace it." : "API key"} value={key} onChange={(e) => setKey(e.target.value)} />
-        <button id={`ai-account-save-${a.id}`} type="button" className="btn btn-sm btn-primary" disabled={busy || (!key && !(a.editableBaseUrl && a.connected))} onClick={save}>Save</button>
-        <button id={`ai-account-test-${a.id}`} type="button" className="btn btn-sm" disabled={busy || !a.connected} onClick={test}>Test</button>
-        {a.connected && <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={forget}>Forget</button>}
+          placeholder={`${a.label} API key`} value={key} onChange={(e) => setKey(e.target.value)} />
+        <button id={`ai-account-save-${a.id}`} type="button" className="btn btn-sm btn-primary" disabled={busy || !key || (!!a.editableBaseUrl && !baseUrl.trim())} onClick={save}>Save</button>
       </div>
-      {a.keyUrl && !a.connected && <a className="link text-xs text-base-content/60" href={a.keyUrl} target="_blank" rel="noreferrer">Where to get a key</a>}
-      {tested && <div id={`ai-account-tested-${a.id}`} className="text-xs text-base-content/60">{tested}</div>}
+      {a.keyUrl && <a className="link text-xs text-base-content/60 self-start" href={a.keyUrl} target="_blank" rel="noreferrer">Where to get a key</a>}
     </div>
   );
 }
@@ -126,6 +132,7 @@ export function AIProviders() {
   const [model, setModel] = useState("");
   const [modelsOf, setModelsOf] = useState<{ account: string; list: string[] }>({ account: "", list: [] });
   const [applying, setApplying] = useState(false);
+  const [pick, setPick] = useState("");
   const focus = useTeamSettingsOpen()?.focus;
 
   const load = useCallback(async () => {
@@ -170,6 +177,8 @@ export function AIProviders() {
   if (!view) return <div className="py-6 text-center"><span className="loading loading-spinner" /></div>;
   const connected = view.accounts.filter((a) => a.connected && isLlm(a));
   const vast = view.accounts.find((a) => !isLlm(a));
+  const linked = view.accounts.filter((a) => a.connected), unlinked = view.accounts.filter((a) => !a.connected);
+  const picked = unlinked.find((a) => a.id === pick) ?? unlinked[0];
   const runs = view.runs;
   return (
     <div id="ai-providers" className="flex flex-col gap-5">
@@ -202,10 +211,19 @@ export function AIProviders() {
           </button>
         </div>
       </section>
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-3">
         <h3 className="font-semibold">Accounts</h3>
-        <p className="text-xs text-base-content/60">A key is kept by the AI Hub&apos;s key-proxy, out of the agents&apos; reach, and never shown again. Every connected model account&apos;s models can be given to one agent (Debug); the main one is the agents&apos; default.</p>
-        {view.accounts.map((a) => <AccountRow key={`${a.id}:${a.baseUrl}`} a={a} onSaved={setView} />)}
+        <p className="text-xs text-base-content/60">A key is kept by the AI Hub&apos;s key-proxy, out of the agents&apos; reach, and never shown again.</p>
+        {linked.length > 0 && <div className="rounded-lg border border-base-300 px-3">{linked.map((a) => <AccountRow key={`${a.id}:${a.baseUrl}`} a={a} onSaved={setView} />)}</div>}
+        {picked && <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="ai-account-pick" className="text-sm font-semibold">Connect an account</label>
+            <select id="ai-account-pick" className="select select-bordered select-sm" value={picked.id} onChange={(e) => setPick(e.target.value)}>
+              {unlinked.map((a) => <option key={a.id} value={a.id}>{a.label}{isLlm(a) ? "" : " (GPU rental)"}</option>)}
+            </select>
+          </div>
+          <AccountRow key={`${picked.id}:${picked.baseUrl}`} a={picked} onSaved={setView} />
+        </div>}
       </section>
       <section id="own-gpus" className="flex flex-col gap-2 scroll-mt-4">
         <h3 className="font-semibold">Own GPUs <span className="text-xs font-normal text-base-content/60">rented on Vast.ai</span></h3>

@@ -77,7 +77,7 @@ export function MeetingsPanel({ cards, talk, open, pad }: { cards: CardView[]; t
 
 function NewCall({ cards }: { cards: CardView[] }) {
   const [picked, setPicked] = useState<string[]>([]);
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState("Today’s tasks and priorities"); // a default to change or clear
   const [facilitator, setFacilitator] = useState("");
   const [text, setText] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -111,10 +111,10 @@ function NewCall({ cards }: { cards: CardView[] }) {
         </div>
       </div>
       {meeting && (
-        <div className="flex flex-wrap gap-4 items-end">
-          <label className="form-control flex-1 min-w-64"><span className="label-text text-sm">Topic (optional; it is also the meeting&apos;s name)</span>
-            <input className="input input-bordered input-sm" id="meetings-topic" maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What the meeting is about" /></label>
-          <label className="form-control"><span className="label-text text-sm">Facilitator (optional: chairs it for you)</span>
+        <div className="flex flex-col gap-4 max-w-2xl">
+          <label className="form-control"><span className="label-text text-sm">Topic (optional)</span>
+            <input className="input input-bordered w-full" id="meetings-topic" maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What is the meeting about?" /></label>
+          <label className="form-control self-start"><span className="label-text text-sm">Facilitator (optional: chairs it for you)</span>
             <select className="select select-bordered select-sm" id="meetings-facilitator" value={fac} onChange={(e) => setFacilitator(e.target.value)}>
               <option value="">None: you chair it</option>{picked.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}
             </select></label>

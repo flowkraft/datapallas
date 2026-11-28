@@ -101,17 +101,17 @@ export function AINavbar() {
             support@datapallas.com
           </a>
 
-          {/* The AI Hub window (G anywhere): the agents' boards and their chat box, on Athena's tab first. */}
+          {/* Plans (P anywhere): the AI Hub window, on Athena's tab first; its tabs hold the agents' boards and the Plans. */}
           {!needsSignIn && !dashboardsOnly && canUseAi && (
             <button
               id="navbar-hub-window-button"
               type="button"
               onClick={() => openHubWindow()}
               className="btn btn-ghost btn-sm normal-case gap-1"
-              title="The AI Hub window, on Athena's tab (G anywhere; Alt+G while typing)"
-              aria-keyshortcuts="G"
+              title="The agents' boards and plans, in the AI Hub window (P; Alt+P while typing)"
+              aria-keyshortcuts="P"
             >
-              AI Hub <kbd className="kbd kbd-xs">G</kbd>
+              Plans <kbd className="kbd kbd-xs">P</kbd>
             </button>
           )}
 

@@ -2,7 +2,7 @@ import { altDigit, shortcutLetter, sizeKey } from "./keys";
 
 /*
  * The AI Hub window's keys (the letter alone while not typing, Alt+the letter anywhere; keys.ts):
- *   G            opens the window on Athena's tab, on every page (shown or minimized, it comes back on her tab)
+ *   P            opens the window on Athena's tab, on every page (shown or minimized, it comes back on her tab)
  *   Alt+1        minimizes the window to its bar, or brings it back; not open: opens it
  *   Alt+2        shows or minimizes the chat box (none yet: the tab's agent's)
  *   Alt+3        the todo list of the call or meeting on now (HubWindowHost)
@@ -34,7 +34,7 @@ export function windowKey(e: KeyLike, at: KeyPlace): KeyAction | null {
   if (digit) return null; // Alt+3 …: not the window's
   if (at.inEditor) return null; // the plan's editor: its own keys
   const letter = shortcutLetter(ev, at.typing);
-  if (letter === "g" && !e.repeat && !at.dialog && (!at.shown || !at.typing)) return "open";
+  if (letter === "p" && !e.repeat && !at.dialog && (!at.shown || !at.typing)) return "open";
   if (!at.shown || at.dialog) return null;
   if (at.inChat && !e.altKey) return null; // typed in the chat box
   if (e.key === "Escape" && !e.altKey && !e.ctrlKey && !e.metaKey) return "close";
