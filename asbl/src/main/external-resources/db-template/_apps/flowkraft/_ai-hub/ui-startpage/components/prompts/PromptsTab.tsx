@@ -10,8 +10,9 @@ import { JsonEditor } from "./JsonEditor";
  * window and by the Prompts window (Alt+P, PromptsModal.tsx).
  *   Left: All prompts, Everyone (the prompts for every agent), then each agent; the agent picked opens its areas of work. Last, the AI Copilot's
  *   prompts (DataPallas's own, read-only here). On a phone: one dropdown.
- *   Right: search (all words, in title, description, area, tags and text), the prompts. A prompt: Insert (into the chat box it was
- *   opened from), Copy (the text, its lines joined), Send (to an agent, as a turn of its own through its queue; "Sure? Yes No", Y / Esc).
+ *   Right: search (all words, in title, description, area, tags and text), Edit <whose> prompts (the agent's file on an agent, else everyone's),
+ *   the prompts. A prompt: Insert (into the chat box it was opened from), Copy (the text, its lines joined), Send (to an agent, as a turn of its
+ *   own through its queue; "Sure? Yes No", Y / Esc), Edit (its file, with it selected).
  *   Keys (while the list is in front): Up/Down pick a prompt, Enter inserts it (or copies it), Ctrl+C copies it (unless text is selected),
  *   Alt+1…9 insert (or copy) the 1st…9th prompt of the list on screen; they are taken here before the AI Hub window's Alt+1 and Alt+2.
  * The files: src/services/prompts/prompts.ts (one per agent, which the agent changes too when asked, and one for everyone; `area` missing = General).
@@ -303,6 +304,8 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
               {onInsert && <button type="button" className="btn btn-primary btn-sm" data-testid="prompt-insert" title={`Put it in the chat box (${i < 9 ? `Alt+${i + 1}` : "Enter on the picked one"})`} onClick={() => void insert(p)}>Insert</button>}
               {!p.copilot && <button type="button" className="btn btn-ghost btn-sm" data-testid="prompt-send" title="Send it to an agent, as a turn of its own" disabled={s?.kind === "wait"} onClick={() => setSendFor({ key: p.key, to: sendTo(p) })}>Send</button>}
               {copyBtn}
+              {!p.copilot && <button type="button" className="btn btn-ghost btn-sm" data-testid="prompt-edit" title={`Change it, in prompts-${p.owner}.json (${ownerName(p.owner)}'s prompts)`}
+                onClick={() => void openFile(p.owner, () => showAt(p.id))}>Edit</button>}
             </>}
           </div>
         </div>
@@ -342,7 +345,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
       <div className="flex items-center gap-3 mb-2">
         <input ref={search} type="search" className="input input-bordered flex-1" data-testid="prompts-search" placeholder={`Search ${where === "All prompts" ? "all prompts" : `in ${where}`}…`} aria-label="Search the prompts"
           value={q} onChange={(e) => { setQ(e.target.value); setHi(-1); }} />
-        {!readOnly && <button type="button" className="btn btn-ghost" data-testid="prompts-edit-open" title={`Edit the prompts (add, change, remove): prompts-${fileOfSel}.json`} onClick={() => void openFile(fileOfSel)}>Edit</button>}
+        {!readOnly && <button type="button" className="btn btn-ghost" data-testid="prompts-edit-open" title={`Add, change or remove prompts: prompts-${fileOfSel}.json`} onClick={() => void openFile(fileOfSel)}>Edit {ownerName(fileOfSel)}&apos;s prompts</button>}
       </div>
       {picker}
       <div className="flex gap-8 min-h-0 flex-1" style={{ maxHeight: inWindow ? "65vh" : "60vh" }}>
