@@ -31,13 +31,13 @@ export function TeamChips({ cards, selected, onChange }: { cards: CardView[]; se
   return (
     <div id="team-chips" className="flex flex-wrap items-center gap-2">
       {cards.map((c) => (
-        <button key={c.key} id={`team-chip-${c.key}`} type="button" onClick={() => toggle(c.key)}
-          className={`btn btn-sm rounded-full ${selected.has(c.key) ? "btn-primary" : "btn-ghost border border-base-300"}`}>
+        <button key={c.key} id={`team-chip-${c.key}`} type="button" onClick={() => toggle(c.key)} aria-pressed={selected.has(c.key)}
+          className={`btn btn-sm btn-ghost font-medium border ${selected.has(c.key) ? "border-base-content/30 bg-base-200 text-base-content" : "border-base-300 text-base-content/45"}`}>
           {c.name}
         </button>
       ))}
-      <button type="button" className="btn btn-sm btn-link" onClick={() => onChange(new Set(cards.map((c) => c.key)))}>Select all</button>
-      <button type="button" className="btn btn-sm btn-link" onClick={() => onChange(new Set())}>Deselect all</button>
+      <button type="button" className="ml-2 text-sm text-base-content/60 hover:text-base-content hover:underline" onClick={() => onChange(new Set(cards.map((c) => c.key)))}>Select all</button>
+      <button type="button" className="text-sm text-base-content/60 hover:text-base-content hover:underline" onClick={() => onChange(new Set())}>Deselect all</button>
     </div>
   );
 }
@@ -83,7 +83,7 @@ export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView
                   </ul>
                 </div>
               </div>
-              {!c.created && <span className="badge badge-warning badge-sm">not created yet</span>}
+              {!c.created && <span className="inline-flex items-center gap-1.5 text-xs text-base-content/60"><span className="w-1.5 h-1.5 rounded-full bg-warning" />not created yet</span>}
             </div>
           </div>
           <p className="text-sm text-base-content/70 flex-1">{c.description}</p>
