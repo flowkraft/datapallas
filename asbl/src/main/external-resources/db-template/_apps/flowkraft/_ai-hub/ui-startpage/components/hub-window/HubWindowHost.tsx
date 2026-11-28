@@ -19,7 +19,7 @@ import { Key } from "./Key";
  * goes to another page. For the users who may use the agents (the same ones who see the AI links of the navbar). The keys that work anywhere:
  * P opens the window on Athena's tab (not while typing: Alt+P is the Prompts window), Alt+1 minimizes it or brings it back, Alt+2 shows or minimizes the chat box; the
  * window's own keys go to it while it is shown (windowKeys.ts). Alt+3 shows or closes the todo list of the call or meeting on now (/todolist), on
- * every page too. On /explore-data, with no chat box and the window not in front, Athena's avatar at the bottom right opens her chat box.
+ * every page too. On /explore-data and its canvases, with no chat box and the window not in front, Athena's avatar at the bottom right opens her chat box.
  */
 type Box = { w: number; h: number };
 const BOX: Box = { w: 420, h: 560 }, BOX_STORE = "hub-chat-box", STEP = 60;
@@ -66,7 +66,7 @@ export function HubWindowHost() {
 
   if (!on) return null;
   const c = w.chat, floating = !!c && !chatInline(c.agent, w), cfg = c ? CHAT_AGENTS[c.agent] : undefined;
-  const Athena = CHAT_AGENTS.athena?.Avatar, bubble = pathname === "/explore-data" && !c && !(w.open && !w.min) && !!Athena;
+  const Athena = CHAT_AGENTS.athena?.Avatar, bubble = (pathname === "/explore-data" || pathname.startsWith("/explore-data/")) && !c && !(w.open && !w.min) && !!Athena;
   return (
     <>
       <HubWindow keysRef={windowKeys} block={block} />
