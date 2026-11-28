@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
 import { getLettaCodeClient, withTimeout } from "./client";
 
 /*

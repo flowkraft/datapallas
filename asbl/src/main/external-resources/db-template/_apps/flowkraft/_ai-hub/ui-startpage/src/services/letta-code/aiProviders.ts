@@ -1,0 +1,212 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { getLettaCodeClient, listAppServerAgents } from "./client";
+import { withClient } from "./memoryApi";
+import { hubDataDir } from "./seeds";
+import { getAgentDef } from "../../agents-lc/registry";
+import { DEFAULT_MODEL } from "../../agents-lc/common";
+
+/*
+ * AI Providers: the accounts the customer pays (a key entered once, never shown again nor sent to the browser) and the agents'
+ * main model. The keys go into the key-proxy's files (helpers/key-proxy/README.md), on the key-proxy-files volume that no agent
+ * container mounts:
+ *   config.json  services.llm = { upstream: the main account's OpenAI-compatible base URL, auth bearer, callers [letta-code] }
+ *   keys.json    services.llm.key = the main account's key; accounts.<id>.key = every connected account's key (the proxy reads
+ *                only `services` and `callers`, the hub keeps the rest)
+ * What is not secret (the accounts connected, the main model) is in the hub's data folder, ai-providers.json.
+ * Letta Code reaches the provider only through the proxy, as `openai-compatible` at http://127.0.0.1:8080/llm with a placeholder
+ * key: a change of key or account needs no change in Letta Code; a new main model is set on the agents that use the main model.
+ */
+
+export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other";
+export type AccountDef = { id: AccountId; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean };
+
+/** OpenCode Go first (the favourite), then Letta Code's providers, then any OpenAI-compatible address. All are reached as OpenAI-compatible. */
+export const ACCOUNTS: AccountDef[] = [
+  { id: "opencode-go", label: "OpenCode Go", baseUrl: "https://opencode.ai/zen/go/v1", keyUrl: "https://opencode.ai/auth" },
+  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys" },
+  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keyUrl: "https://platform.openai.com/api-keys" },
+  { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1", keyUrl: "https://console.anthropic.com/settings/keys" },
+  { id: "gemini", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey" },
+  { id: "zai", label: "Z.ai", baseUrl: "https://api.z.ai/api/paas/v4", keyUrl: "https://z.ai/manage-apikey/apikey-list" },
+  { id: "other", label: "Other (OpenAI-compatible)", baseUrl: "", editableBaseUrl: true },
+];
+
+/** How Letta Code is connected (helpers/letta-code/start.sh does the same at every start). */
+export const LETTA_PROVIDER = "openai-compatible";
+const LETTA_LLM_BASE_URL = () => process.env.LETTA_LLM_BASE_URL || "http://127.0.0.1:8080/llm";
+const PLACEHOLDER_KEY = "key-proxy-adds-the-real-key";
+
+type Settings = { accounts: Partial<Record<AccountId, { baseUrl?: string; savedAt: number }>>; main: { account: AccountId; model: string } | null };
+type Json = Record<string, any>;
+
+export const keyProxyDir = () => process.env.KEY_PROXY_DIR || "/key-proxy";
+const settingsFile = () => join(hubDataDir(), "ai-providers.json");
+const readJson = (f: string): Json => {
+  if (!existsSync(f)) return {};
+  try { const j = JSON.parse(readFileSync(f, "utf8")); return j && typeof j === "object" && !Array.isArray(j) ? j : {}; }
+  catch { throw new Error(`${f} is not valid JSON`); }
+};
+/** Written whole and then renamed, so the proxy never reads half a file; mode 600 (the proxy runs as the hub's user). */
+function writeJson(f: string, data: unknown, mode = 0o600) {
+  mkdirSync(dirname(f), { recursive: true });
+  const tmp = `${f}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(data, null, 2) + "\n", { mode });
+  renameSync(tmp, f);
+}
+
+function readSettings(): Settings {
+  const j = readJson(settingsFile());
+  return { accounts: j.accounts && typeof j.accounts === "object" ? j.accounts : {}, main: j.main?.account && j.main?.model ? j.main : null };
+}
+const writeSettings = (s: Settings) => writeJson(settingsFile(), s, 0o644);
+const keysFile = () => join(keyProxyDir(), "keys.json");
+const configFile = () => join(keyProxyDir(), "config.json");
+
+export function accountDef(id: string): AccountDef {
+  const a = ACCOUNTS.find((x) => x.id === id);
+  if (!a) throw new Error(`unknown account '${id}'`);
+  return a;
+}
+
+function baseUrlOf(id: AccountId, s: Settings = readSettings()): string {
+  const a = accountDef(id);
+  return (a.editableBaseUrl ? s.accounts[id]?.baseUrl : a.baseUrl) || "";
+}
+
+/** An address the proxy takes as upstream: http(s), no login, no query. */
+export function checkBaseUrl(raw: string): string {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { throw new Error("The address is not a URL."); }
+  if (!["http:", "https:"].includes(u.protocol)) throw new Error("The address starts with http:// or https://.");
+  if (u.username || u.password || u.search || u.hash) throw new Error("The address holds no login and no query: the key goes in its own field.");
+  return u.toString().replace(/\/$/, "");
+}
+
+const keyOf = (id: AccountId): string => {
+  const k = readJson(keysFile()).accounts?.[id]?.key;
+  return typeof k === "string" ? k : "";
+};
+
+/** What the browser may see: which accounts are connected, never a key. */
+export function providersView() {
+  const s = readSettings();
+  const keys = readJson(keysFile());
+  return {
+    accounts: ACCOUNTS.map((a) => ({
+      ...a,
+      baseUrl: baseUrlOf(a.id, s),
+      connected: typeof keys.accounts?.[a.id]?.key === "string" && keys.accounts[a.id].key.length > 0,
+      savedAt: s.accounts[a.id]?.savedAt ?? null,
+    })),
+    main: s.main,
+    mainHandle: mainModelHandle(),
+  };
+}
+
+/** The agents' main model as a Letta Code handle, or null when none is chosen yet. */
+export function mainModelHandle(): string | null {
+  try { const m = readSettings().main; return m ? `${LETTA_PROVIDER}/${m.model}` : null; } catch { return null; }
+}
+
+/** The main account's upstream and key into the proxy's `llm` service (other services and callers kept). */
+function writeLlmService(s: Settings) {
+  if (!s.main) return;
+  const upstream = baseUrlOf(s.main.account, s);
+  const key = keyOf(s.main.account);
+  if (!upstream || !key) throw new Error(`${accountDef(s.main.account).label} is not connected.`);
+  const config = readJson(configFile());
+  writeJson(configFile(), { ...config, services: { ...(config.services || {}), llm: { upstream, auth: { type: "bearer" }, callers: ["letta-code"] } } });
+  const keys = readJson(keysFile());
+  writeJson(keysFile(), { ...keys, services: { ...(keys.services || {}), llm: { key } } });
+}
+
+/** Connects an account: its key (when given) into keys.json, its address (Other only) into the settings. */
+export function saveAccount(id: string, input: { key?: string; baseUrl?: string }) {
+  const a = accountDef(id);
+  const s = readSettings();
+  const entry = { ...(s.accounts[a.id] || {}), savedAt: Date.now() };
+  if (a.editableBaseUrl) {
+    const given = input.baseUrl ?? s.accounts[a.id]?.baseUrl;
+    if (!given) throw new Error("Other needs the provider's address (its OpenAI-compatible base URL).");
+    entry.baseUrl = checkBaseUrl(given);
+  }
+  const key = (input.key ?? "").trim();
+  if (/\s/.test(key)) throw new Error("A key has no spaces or line breaks.");
+  if (!key && !keyOf(a.id)) throw new Error("Enter the account's API key.");
+  if (key) {
+    const keys = readJson(keysFile());
+    writeJson(keysFile(), { ...keys, accounts: { ...(keys.accounts || {}), [a.id]: { key } } });
+  }
+  s.accounts[a.id] = entry;
+  writeSettings(s);
+  if (s.main?.account === a.id) writeLlmService(s);
+  return providersView();
+}
+
+/** Forgets an account's key. The main model's account cannot go: another main model first. */
+export function forgetAccount(id: string) {
+  const a = accountDef(id);
+  const s = readSettings();
+  if (s.main?.account === a.id) throw new Error(`${a.label} runs the agents' main model: choose another main model first.`);
+  const keys = readJson(keysFile());
+  if (keys.accounts?.[a.id]) { delete keys.accounts[a.id]; writeJson(keysFile(), keys); }
+  delete s.accounts[a.id];
+  writeSettings(s);
+  return providersView();
+}
+
+/** The models of a connected account (the Test): its OpenAI-compatible `/models`, called by the hub with the stored key. */
+export async function listAccountModels(id: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  const a = accountDef(id);
+  const base = baseUrlOf(a.id), key = keyOf(a.id);
+  if (!base || !key) throw new Error(`${a.label} is not connected.`);
+  let r: Response;
+  try { r = await fetchImpl(`${base}/models`, { headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, signal: AbortSignal.timeout(15000) }); }
+  catch (e: any) { throw new Error(`${a.label} did not answer: ${e?.message || e}`); }
+  if (!r.ok) throw new Error(`${a.label} answered HTTP ${r.status}${r.status === 401 || r.status === 403 ? ": the key was refused" : ""}.`);
+  const j: any = await r.json().catch(() => ({}));
+  const list: any[] = Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [];
+  return [...new Set(list.map((m) => String(m?.id ?? m?.name ?? "")).filter(Boolean))].sort();
+}
+
+/** Letta Code connected again through the proxy (the App Server's connect_provider): it checks the key with a models call through the proxy and drops its model cache. */
+export async function reconnectLettaCode(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const r: any = await withClient((c) => c.request("connect_provider", {
+      target: "local", provider_id: LETTA_PROVIDER, fields: { apiKey: PLACEHOLDER_KEY, baseUrl: LETTA_LLM_BASE_URL() },
+    }));
+    return r?.success === false ? { ok: false, error: String(r.error || "connect_provider failed") } : { ok: true };
+  } catch (e: any) {
+    return { ok: false, error: e?.message || String(e) };
+  }
+}
+
+/**
+ * Sets the agents' main model: the settings, the proxy's `llm` service, then every registry agent that runs the main model (the
+ * previous main, or none chosen yet) gets the new one. An agent given its own model (its debug page) keeps it.
+ */
+export async function setMainModel(account: string, model: string): Promise<{ handle: string; updated: string[]; reconnected: { ok: boolean; error?: string } }> {
+  const a = accountDef(account);
+  const m = model.trim();
+  if (!m || /\s/.test(m)) throw new Error("Choose a model.");
+  if (!keyOf(a.id)) throw new Error(`${a.label} is not connected.`);
+  const s = readSettings();
+  const before = s.main ? `${LETTA_PROVIDER}/${s.main.model}` : null;
+  s.main = { account: a.id, model: m };
+  writeLlmService(s);
+  writeSettings(s);
+  const handle = `${LETTA_PROVIDER}/${m}`;
+  const reconnected = await reconnectLettaCode();
+  const updated: string[] = [];
+  if (reconnected.ok) {
+    const follows = new Set([before, DEFAULT_MODEL, `${LETTA_PROVIDER}/unset`, "", undefined, null]);
+    for (const agent of await listAppServerAgents()) {
+      if (!getAgentDef(agent.name) || !follows.has(agent.model) || agent.model === handle) continue;
+      await getLettaCodeClient().agents.update(agent.id, { model: handle } as any);
+      updated.push(agent.name);
+    }
+  }
+  return { handle, updated, reconnected };
+}

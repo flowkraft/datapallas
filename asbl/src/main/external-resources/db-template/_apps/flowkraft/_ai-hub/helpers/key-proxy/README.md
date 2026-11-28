@@ -29,7 +29,8 @@ On the `key-proxy-files` volume, mounted read-only at `/etc/key-proxy`. No agent
 AI Providers: its own user (1001), mode 600; the proxy runs as that user. The `*.example.json` files show their shape.
 
 - `config.json` holds no secrets: `listen` (`hosts`, `port`; a change needs a restart), and per service `upstream` (the provider's
-  address without `/v1`: `/llm/v1/chat/completions` goes to `<upstream>/v1/chat/completions`), `auth` (`bearer`, `header` with its
+  OpenAI-compatible base URL as AI Providers lists it, e.g. `https://openrouter.ai/api/v1`: `/llm/chat/completions` goes to
+  `<upstream>/chat/completions`), `auth` (`bearer`, `header` with its
   `name`, or `none`) and `callers`.
 - `keys.json`: `services.<name>.key`, and `callers.<name>`: each container caller's token.
 
@@ -37,8 +38,8 @@ The proxy reads them again when either changes, before the next request (and on 
 every service answers 503 "not set up yet". A bad file is logged (`reload=failed`, naming the file, service or caller, never a value)
 and the files read before are kept. `node server.js check` prints each service, its upstream and its callers.
 
-Letta Code connects to the provider through it: `letta connect openai-compatible --base-url http://127.0.0.1:8080/llm/v1` with a
-placeholder key (`../letta-code/start.sh`).
+Letta Code connects to the provider through it: `letta connect openai-compatible --base-url http://127.0.0.1:8080/llm` with a
+placeholder key (`../letta-code/start.sh`; the hub connects it again the same way when the main model changes).
 
 ## Tests
 

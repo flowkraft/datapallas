@@ -45,7 +45,7 @@ export function readOverrides(): Overrides {
   try {
     const j = JSON.parse(readFileSync(overridesFile(), "utf8"));
     const out: Overrides = {};
-    for (const [k, v] of Object.entries<any>(j && typeof j === "object" ? j : {})) {
+    for (const [k, v] of Object.entries<{ add?: unknown; remove?: unknown } | null>(j && typeof j === "object" ? j : {})) {
       out[k] = { add: Array.isArray(v?.add) ? v.add.map(String) : [], remove: Array.isArray(v?.remove) ? v.remove.map(String) : [] };
     }
     return out;

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
 import { createAppServerClient } from "@letta-ai/letta-code/app-server-client";
 import { appServerToken, appServerUrls } from "./client";
 import { lifelongConversationId } from "./lifelong";

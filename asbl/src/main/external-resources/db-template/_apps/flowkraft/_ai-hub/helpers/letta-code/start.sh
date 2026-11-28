@@ -22,7 +22,7 @@ letta backend local
 
 # Model calls go through the key-proxy (TODO 4), which adds the provider key; Letta Code itself holds a placeholder.
 letta connect openai-compatible \
-  --base-url "${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm/v1}" \
+  --base-url "${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm}" \
   --api-key "${LETTA_LLM_PLACEHOLDER_KEY:-key-proxy-adds-the-real-key}" \
   --backend local
 

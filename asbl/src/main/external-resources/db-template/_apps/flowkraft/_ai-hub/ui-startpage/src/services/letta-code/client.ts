@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
 import { readFileSync } from "node:fs";
 import { LettaAgentClient } from "@letta-ai/letta-agent-sdk";
 

@@ -12,8 +12,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { agentId } = await params;
   try {
     return await handleChatCompletions(request, agentId);
-  } catch (e: any) {
-    console.error('[openai] unexpected error:', e?.message || e);
+  } catch (e) {
+    console.error('[openai] unexpected error:', (e as Error)?.message || e);
     return Response.json({ error: { message: 'Internal error.', type: 'server_error', param: null, code: null } }, { status: 500 });
   }
 }

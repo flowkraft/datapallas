@@ -9,7 +9,7 @@ export type Door = "chat" | "window" | "voice" | "meeting" | "api" | "kilo" | "p
 export type Holder = { agent: string; door: Door; label: string; since: number };
 type Waiter = { agent: string; door: Door; since: number };
 
-const G = globalThis as any;
+const G = globalThis as unknown as { __agentQueueTails?: Map<string, Promise<void>>; __agentQueueState?: { holders: Map<string, Holder>; waiting: Waiter[] } };
 const tails: Map<string, Promise<void>> = (G.__agentQueueTails ??= new Map());
 const S: { holders: Map<string, Holder>; waiting: Waiter[] } = (G.__agentQueueState ??= { holders: new Map(), waiting: [] });
 

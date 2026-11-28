@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
 import { createHash, randomUUID } from "node:crypto";
 import { getAgentDef, listAgentDefs } from "../../agents-lc/registry";
 import { closeSession, findKnownAgentByKey, openLifelongConversation, releaseStuckRun, type KnownAgent } from "./conversations";
@@ -82,7 +83,7 @@ export function newestUserMessage(messages: unknown, kilo = false): { send: Send
     if (p?.type === "text" && p.text?.trim()) out.push({ type: "text", text: p.text });
     else if (p?.type === "image_url") {
       const url = typeof p.image_url === "string" ? p.image_url : p.image_url?.url || "";
-      const mt = /^data:(image\/(?:png|jpeg|gif|webp));base64,(.+)$/s.exec(url);
+      const mt = /^data:(image\/(?:png|jpeg|gif|webp));base64,([\s\S]+)$/.exec(url);
       if (!mt) return { error: "Image parts must be base64 data URLs (png, jpeg, gif or webp); http image URLs are not supported." };
       out.push({ type: "image", source: { type: "base64", media_type: mt[1], data: mt[2] } });
     }

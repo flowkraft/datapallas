@@ -71,6 +71,8 @@ RUN adduser --system --uid 1001 nextjs
 
 # Create data directory for SQLite database
 RUN mkdir -p ./data && chown nextjs:nodejs ./data
+# The key-proxy-files volume (AI Providers writes the key-proxy's files there); this user's, as in helpers/key-proxy/Dockerfile.
+RUN mkdir -p /key-proxy && chown nextjs:nodejs /key-proxy
 
 # Create public directory (may be empty)
 RUN mkdir -p ./public

@@ -5,7 +5,9 @@ WORKDIR /app
 COPY server.js ./
 
 # config.json and keys.json come from the key-proxy-files volume, read-only, at /etc/key-proxy; the hub writes them (its own user, 1001,
-# mode 600), so the proxy runs as that user too
+# mode 600), so the proxy runs as that user too. The folder is that user's, so the volume starts out as the hub's (whichever
+# container mounts it first).
+RUN mkdir -p /etc/key-proxy && chown 1001:1001 /etc/key-proxy
 USER 1001:1001
 
 EXPOSE 8080

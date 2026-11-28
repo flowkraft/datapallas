@@ -80,12 +80,15 @@ const AI_ROUTES = [
   '/api/chat',
   '/api/chat2db',
   '/api/agents',
+  '/api/agents-lc',
   '/api/openai',
   '/api/openai-lc',
   '/api/tools',
   '/api/workspace',
   '/api/llm',
+  '/api/llm-lc',
   '/agents',
+  '/agents-lc',
   '/workspaces',
 ];
 const AI_PAGE_PREFIX = '/chat2';

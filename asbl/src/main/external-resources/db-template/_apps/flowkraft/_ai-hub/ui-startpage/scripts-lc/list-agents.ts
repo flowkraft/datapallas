@@ -3,7 +3,7 @@ import { getAgentDef } from "../src/agents-lc/registry";
 import { listAppServerAgents } from "../src/services/letta-code/client";
 
 listAppServerAgents()
-  .then((agents: any[]) => {
+  .then((agents) => {
     if (!agents.length) console.log("No agents on the App Server.");
     for (const a of agents) {
       const def = getAgentDef(a.name);

@@ -12,7 +12,7 @@ if (!names.length || !process.argv.includes("--yes")) {
 (async () => {
   const agents = await listAppServerAgents();
   for (const name of names) {
-    const matches = agents.filter((a: any) => a.name === name);
+    const matches = agents.filter((a) => a.name === name);
     if (!matches.length) console.log(`${name}: no such agent`);
     for (const a of matches) {
       await getLettaCodeClient().agents.delete(a.id);

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
 import type { AgentDef } from "../../agents-lc/common";
 import { listAgentDefs } from "../../agents-lc/registry";
 import { getLettaCodeClient, listAppServerAgents } from "./client";
@@ -5,6 +6,7 @@ import { forgetLifelong } from "./lifelong";
 import { deleteMemoryFile, listMemory, readMemoryFile, recompileLifelong, writeMemoryFile } from "./memoryApi";
 import { withAgentTurn } from "./queue";
 import { agentSeedFiles, skillCatalog, type SeedFile } from "./seeds";
+import { mainModelHandle } from "./aiProviders";
 
 export type SyncResult = {
   key: string;
@@ -59,7 +61,8 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
   const created = !agent;
   if (!agent) {
     // baseTools []: no server-side web tools; the agents search and read the web with their better-web-search skill.
-    const id = await client.createAgent({ name: def.key, description: def.description, model: def.model, tags: def.tags, memfs: true, baseTools: [] });
+    // a new agent runs the main model chosen in AI Providers, else its definition's
+    const id = await client.createAgent({ name: def.key, description: def.description, model: mainModelHandle() ?? def.model, tags: def.tags, memfs: true, baseTools: [] });
     forgetLifelong(id);
     agent = await client.agents.retrieve(id);
   }

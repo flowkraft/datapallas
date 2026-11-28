@@ -1,0 +1,72 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AgentCards, TeamChips, type CardView } from '@/components/agents-lc/AgentCards';
+import { SyncStatus, type SyncStatusView } from '@/components/agents-lc/SyncStatus';
+import { AIProviders } from '@/components/agents-lc/AIProviders';
+
+/**
+ * The Agents page on Letta Code: The Team (a chip per agent, the Agents View cards) and, above it, the state of the sync the hub
+ * runs by itself whenever Letta Code starts. No Provision: the agents are created and refreshed without a button. Settings holds
+ * AI Providers (accounts and the agents' main model).
+ */
+export default function AgentsLcPage() {
+  const [cards, setCards] = useState<CardView[]>([]);
+  const [sync, setSync] = useState<SyncStatusView | null>(null);
+  const [reachable, setReachable] = useState(true);
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch('/api/agents-lc', { cache: 'no-store' });
+      const j = await r.json();
+      setCards(j.cards ?? []);
+      setSync(j.sync ?? null);
+      setReachable(j.reachable !== false);
+      setSelected((s) => s ?? new Set((j.cards ?? []).map((c: CardView) => c.key)));
+    } catch { setReachable(false); }
+  }, []);
+
+  useEffect(() => {
+    const first = setTimeout(load, 0);
+    // faster while the sync runs or waits, slower once all is set up
+    const t = setInterval(load, sync && sync.phase === 'done' && sync.ready ? 30000 : 3000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [load, sync?.phase, sync?.ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shown = useMemo(() => cards.filter((c) => selected?.has(c.key)), [cards, selected]);
+
+  return (
+    <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto flex flex-col gap-6">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 id="agents-page-heading" className="text-3xl font-bold text-base-content mb-2">The Team</h1>
+            <p className="text-base-content/60">
+              Athena leads: DataPallas and data modelling, and the plans&apos; goals. Hephaestus, Hermes and Apollo build the apps
+              from the plans; Mnemosyne teaches.
+            </p>
+          </div>
+          <button id="agents-settings-button" type="button" className="btn btn-sm" onClick={() => setSettingsOpen(true)}>Settings</button>
+        </div>
+
+        <SyncStatus sync={sync} />
+        {!reachable && (
+          <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">Letta Code is not reachable yet.</div>
+        )}
+
+        <TeamChips cards={cards} selected={selected ?? new Set()} onChange={setSelected} />
+        <AgentCards cards={shown} />
+      </div>
+
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Settings: AI Providers</DialogTitle></DialogHeader>
+          <AIProviders />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

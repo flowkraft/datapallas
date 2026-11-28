@@ -57,6 +57,11 @@ services:
       # Empty by default: the provisioner uses the DataPallas API key file, which Synapse also reads as
       # its registration_shared_secret. Set it only for an AI Hub that runs without config/_internal.
       - MATRIX_REGISTRATION_SECRET=${MATRIX_REGISTRATION_SECRET:-}
+      # Letta Code's App Server (the agents): its address and the token file from the letta-code-token volume.
+      - LETTA_APP_SERVER_URL=http://flowkraft-ai-hub-letta-code:4500
+      - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token
+      # AI Providers writes the key-proxy's config.json and keys.json here (helpers/key-proxy/README.md).
+      - KEY_PROXY_DIR=/key-proxy
     ports:
       - "8440:3000"  # AI Hub Dashboard UI
     volumes:
@@ -71,6 +76,10 @@ services:
       - ../../../config/_internal:/app/config/_internal:ro
       # Mount _ai-hub/ so update-env can read .env.example and write .env to host
       - .:/ai-hub
+      # Letta Code's App Server token, read-only (written by helpers/letta-code/start.sh for this container's user).
+      - letta-code-token:/run/letta:ro
+      # The key-proxy's files; the hub is the only writer, no agent container mounts this volume.
+      - key-proxy-files:/key-proxy
     restart: unless-stopped
     networks:
       - ai-hub-network
@@ -186,7 +195,7 @@ services:
     environment:
       - DISABLE_AUTOUPDATER=1
       # Provider calls go through the key-proxy in this container's network namespace; no provider key here.
-      - LETTA_LLM_BASE_URL=${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm/v1}
+      - LETTA_LLM_BASE_URL=${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm}
     volumes:
       # Letta Code's state: agents, memory, conversations, provider settings.
       - letta-code-data:/root/.letta

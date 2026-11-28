@@ -1,0 +1,72 @@
+"use client";
+
+import Link from "next/link";
+import { CHAT_AGENTS } from "@/lib/chat/agents";
+
+export type CardView = {
+  key: string;
+  name: string;
+  description: string;
+  chatHref: string;
+  hasBoard: boolean;
+  pageHref: string;
+  created: boolean;
+  model: string | null;
+};
+
+function Head({ agent, size = 56 }: { agent: string; size?: number }) {
+  const cfg = CHAT_AGENTS[agent];
+  if (!cfg) return null;
+  const Avatar = cfg.Avatar;
+  return <Avatar size={size} />;
+}
+
+/** A chip per agent with Select all / Deselect all: the cards below show the selected agents. */
+export function TeamChips({ cards, selected, onChange }: { cards: CardView[]; selected: Set<string>; onChange: (s: Set<string>) => void }) {
+  const toggle = (k: string) => { const s = new Set(selected); if (s.has(k)) s.delete(k); else s.add(k); onChange(s); };
+  return (
+    <div id="team-chips" className="flex flex-wrap items-center gap-2">
+      {cards.map((c) => (
+        <button key={c.key} id={`team-chip-${c.key}`} type="button" onClick={() => toggle(c.key)}
+          className={`btn btn-sm rounded-full ${selected.has(c.key) ? "btn-primary" : "btn-ghost border border-base-300"}`}>
+          {c.name}
+        </button>
+      ))}
+      <button type="button" className="btn btn-sm btn-link" onClick={() => onChange(new Set(cards.map((c) => c.key)))}>Select all</button>
+      <button type="button" className="btn btn-sm btn-link" onClick={() => onChange(new Set())}>Deselect all</button>
+    </div>
+  );
+}
+
+/** The Agents View: one card per selected agent, Chat on each (Mnemosyne's is her page, the others' open the AI Hub window). */
+export function AgentCards({ cards }: { cards: CardView[] }) {
+  if (!cards.length) return <div className="text-sm text-base-content/60 py-8 text-center">No agent selected.</div>;
+  return (
+    <div id="agent-cards" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {cards.map((c) => (
+        <div key={c.key} id={`agent-card-${c.key}`} className="bg-base-100 border border-base-300 rounded-lg p-4 flex flex-col gap-3">
+          <div className="flex items-start gap-3">
+            <Head agent={c.key} />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-lg font-semibold">{c.name}</h3>
+                <div className="dropdown dropdown-end">
+                  <button type="button" tabIndex={0} className="btn btn-ghost btn-xs" aria-label={`More for ${c.name}`}>...</button>
+                  <ul tabIndex={0} className="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-10 w-44 p-1 shadow">
+                    <li><Link href={c.pageHref}>{c.name}&apos;s page</Link></li>
+                  </ul>
+                </div>
+              </div>
+              {!c.created && <span className="badge badge-warning badge-sm">not created yet</span>}
+            </div>
+          </div>
+          <p className="text-sm text-base-content/70 flex-1">{c.description}</p>
+          {!c.hasBoard && <p className="text-xs text-base-content/50">No Kanban board: she teaches, she does not build.</p>}
+          <div className="flex gap-2">
+            <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-primary">Chat</Link>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

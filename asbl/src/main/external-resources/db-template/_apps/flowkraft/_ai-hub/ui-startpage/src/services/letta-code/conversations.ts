@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server messages and SDK records are untyped JSON */
 import type { AgentDef } from "../../agents-lc/common";
 import { getAgentDef } from "../../agents-lc/registry";
 import { getLettaCodeClient, listAppServerAgents, withTimeout } from "./client";
