@@ -190,20 +190,24 @@ services:
 
   # LiveKit, the calls' media server (helpers/livekit/start.sh): its key pair is made per install at the first start, its config from
   # LIVEKIT_NODE_IP (the address the browsers reach this machine at; not set: 127.0.0.1, a desktop install). The browsers reach it on 7880
-  # (signalling), TCP 7881 and UDP 50000-50100 (the media).
+  # (signalling), TCP 7881 and UDP 50000-50100 (the media). The media ports move with LIVEKIT_RTC_TCP_PORT, LIVEKIT_RTC_UDP_START and
+  # LIVEKIT_RTC_UDP_END when something else on the machine holds them: the same port inside and out, LiveKit tells the browsers.
   livekit:
     image: livekit/livekit-server:v1.13.7
     container_name: flowkraft-ai-hub-livekit
     entrypoint: ["/bin/sh", "/helpers/start.sh"]
     environment:
       - LIVEKIT_NODE_IP=${LIVEKIT_NODE_IP:-}
+      - LIVEKIT_RTC_TCP_PORT=${LIVEKIT_RTC_TCP_PORT:-7881}
+      - LIVEKIT_RTC_UDP_START=${LIVEKIT_RTC_UDP_START:-50000}
+      - LIVEKIT_RTC_UDP_END=${LIVEKIT_RTC_UDP_END:-50100}
     volumes:
       - ./helpers/livekit:/helpers:ro
       - livekit-keys:/livekit-keys
     ports:
       - "7880:7880"
-      - "7881:7881"
-      - "50000-50100:50000-50100/udp"
+      - "${LIVEKIT_RTC_TCP_PORT:-7881}:${LIVEKIT_RTC_TCP_PORT:-7881}"
+      - "${LIVEKIT_RTC_UDP_START:-50000}-${LIVEKIT_RTC_UDP_END:-50100}:${LIVEKIT_RTC_UDP_START:-50000}-${LIVEKIT_RTC_UDP_END:-50100}/udp"
     restart: unless-stopped
     networks:
       - ai-hub-network

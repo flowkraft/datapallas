@@ -8,11 +8,14 @@ volume (`livekit.env`), and keeps it from then on. The AI Hub reads it (read onl
 it to join the rooms. Nothing is configured by hand and the keys never leave the volume. To make new keys, remove the volume and
 start the stack again (the calls on the way end).
 
-The configuration is written at each start: signalling on 7880, media over TCP on 7881 and UDP on 50000-50100, no TURN.
+The configuration is written at each start: signalling on 7880, media over TCP on 7881 and UDP on 50000-50100 (unless moved, below),
+no TURN.
 
 | Setting | What it is |
 |---|---|
 | `LIVEKIT_NODE_IP` | The address the browsers reach this server at for the media, when it is not the machine's own (behind NAT). Default `127.0.0.1` (the browser on the same machine). |
 | `LIVEKIT_PUBLIC_URL` | (the hub's) Where the browsers reach LiveKit, for example `wss://calls.example.com`. Not set: the address the AI Hub was opened at, on port 7880. |
+| `LIVEKIT_RTC_TCP_PORT` | The media port over TCP. Default `7881`. |
+| `LIVEKIT_RTC_UDP_START`, `LIVEKIT_RTC_UDP_END` | The media ports over UDP. Default `50000` to `50100`. Move them, with the TCP one, when something else on the machine holds them (another LiveKit, a VoIP server): the compose publishes the same ports and LiveKit tells the browsers which ones to use. |
 
-Ports 7880, 7881 and 50000-50100/udp must be open to the browsers.
+Ports 7880, 7881 and 50000-50100/udp (or the ones set above) must be open to the browsers.
