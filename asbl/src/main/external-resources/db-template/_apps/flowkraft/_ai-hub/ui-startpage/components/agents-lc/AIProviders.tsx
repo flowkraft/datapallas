@@ -11,11 +11,12 @@ import { WhisperGpuCard, whisperGpuLine } from "@/components/gpu/WhisperGpuCard"
 
 /*
  * AI Providers, in the Team & AI Settings window:
- *   What runs where   the agents' model (and its own GPU when one is rented), Speech to Text, Voices: one line each, with where to change it
  *   Accounts          a key entered once, kept by the key-proxy, never shown again (the model accounts, and Vast.ai where the own GPUs are rented):
  *                     the connected ones one line each (Test, Forget), the others in one Connect an account dropdown with one key form
+ *   The agents' model the main model, chosen from the connected model accounts' models
  *   Own GPUs          the machines rented on Vast.ai: the agents' model GPU (and the Whisper GPU, in Speech to Text)
- * The agents' main model is chosen under What runs where, from the model accounts' models.
+ *   What runs where   at the bottom: the agents' model (and its own GPU when one is rented), Speech to Text, Voices: one line each, with
+ *                     where to change it
  */
 
 type Account = { id: string; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; kind?: "llm" | "gpu"; connected: boolean; savedAt: number | null };
@@ -182,35 +183,6 @@ export function AIProviders() {
   const runs = view.runs;
   return (
     <div id="ai-providers" className="flex flex-col gap-5">
-      <section id="ai-runs" className="flex flex-col gap-2">
-        <h3 className="font-semibold">What runs where</h3>
-        <div className="rounded-lg border border-base-300 px-3">
-          <RunsRow id="ai-runs-agents" what="The agents' model">
-            <p id="ai-main-model-current">
-              {view.main ? <>The agents use <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}.</> : "No main model chosen yet: connect a model account below, then choose its model."}
-            </p>
-            <OwnGpuLine />
-          </RunsRow>
-          <RunsRow id="ai-runs-stt" what="Speech to Text" go={() => openTeamSettings("stt")} goLabel="Speech to Text">
-            <p>{runs ? <>Calls use <b>{runs.stt.model || "not known"}</b> on {runs.stt.account}.</> : "not known"}</p>
-            <WhisperGpuLine />
-          </RunsRow>
-          <RunsRow id="ai-runs-voices" what="Voices" go={() => openTeamSettings("voices")} goLabel="Voices">
-            {runs ? (ENGINE[runs.tts.engine] ? ENGINE[runs.tts.engine] : <><b>{runs.tts.model || "a cloud voice model"}</b> on OpenRouter</>) : "not known"}
-          </RunsRow>
-        </div>
-        <div className="flex gap-2 flex-wrap mt-1">
-          <select id="ai-main-model-account" className="select select-bordered select-sm" value={account} onChange={(e) => { setAccount(e.target.value); setModel(""); }} disabled={!connected.length}>
-            <option value="">Account</option>
-            {connected.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-          </select>
-          <input id="ai-main-model-input" list="ai-provider-models" className="input input-bordered input-sm flex-1 min-w-56" placeholder="The agents' main model" value={model} onChange={(e) => setModel(e.target.value)} disabled={!account} />
-          <datalist id="ai-provider-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
-          <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim()} onClick={apply}>
-            {applying ? <span className="loading loading-spinner loading-xs" /> : "Use for the agents"}
-          </button>
-        </div>
-      </section>
       <section className="flex flex-col gap-3">
         <h3 className="font-semibold">Accounts</h3>
         <p className="text-xs text-base-content/60">A key is kept by the AI Hub&apos;s key-proxy, out of the agents&apos; reach, and never shown again.</p>
@@ -225,11 +197,43 @@ export function AIProviders() {
           <AccountRow key={`${picked.id}:${picked.baseUrl}`} a={picked} onSaved={setView} />
         </div>}
       </section>
+      <section id="ai-main-model" className="flex flex-col gap-2">
+        <h3 className="font-semibold">The agents&apos; model</h3>
+        <div className="flex gap-2 flex-wrap">
+          <select id="ai-main-model-account" className="select select-bordered select-sm" value={account} onChange={(e) => { setAccount(e.target.value); setModel(""); }} disabled={!connected.length}>
+            <option value="">Account</option>
+            {connected.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+          </select>
+          <input id="ai-main-model-input" list="ai-provider-models" className="input input-bordered input-sm flex-1 min-w-56" placeholder="The agents' main model" value={model} onChange={(e) => setModel(e.target.value)} disabled={!account} />
+          <datalist id="ai-provider-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
+          <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim()} onClick={apply}>
+            {applying ? <span className="loading loading-spinner loading-xs" /> : "Use for the agents"}
+          </button>
+        </div>
+      </section>
       <section id="own-gpus" className="flex flex-col gap-2 scroll-mt-4">
         <h3 className="font-semibold">Own GPUs <span className="text-xs font-normal text-base-content/60">rented on Vast.ai</span></h3>
         {vast && !vast.connected
           ? <p id="own-gpus-unconnected" className="text-sm text-base-content/70">Connect the Vast.ai account above (its API key) to rent a GPU of your own for the agents&apos; model, or for Speech to Text.</p>
           : <div className="grid gap-3 xl:grid-cols-2"><LlmGpuCard /><WhisperGpuCard /></div>}
+      </section>
+      <section id="ai-runs" className="flex flex-col gap-2">
+        <h3 className="font-semibold">What runs where</h3>
+        <div className="rounded-lg border border-base-300 px-3">
+          <RunsRow id="ai-runs-agents" what="The agents' model">
+            <p id="ai-main-model-current">
+              {view.main ? <>The agents use <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}.</> : "No main model chosen yet: connect a model account above, then choose its model."}
+            </p>
+            <OwnGpuLine />
+          </RunsRow>
+          <RunsRow id="ai-runs-stt" what="Speech to Text" go={() => openTeamSettings("stt")} goLabel="Speech to Text">
+            <p>{runs ? <>Calls use <b>{runs.stt.model || "not known"}</b> on {runs.stt.account}.</> : "not known"}</p>
+            <WhisperGpuLine />
+          </RunsRow>
+          <RunsRow id="ai-runs-voices" what="Voices" go={() => openTeamSettings("voices")} goLabel="Voices">
+            {runs ? (ENGINE[runs.tts.engine] ? ENGINE[runs.tts.engine] : <><b>{runs.tts.model || "a cloud voice model"}</b> on OpenRouter</>) : "not known"}
+          </RunsRow>
+        </div>
       </section>
     </div>
   );
