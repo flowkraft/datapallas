@@ -10,7 +10,7 @@ ARG AGENT_BROWSER_VERSION=0.45.0
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
-      ripgrep xmlstarlet perl gawk sed grep findutils python3-tabulate; \
+      ripgrep xmlstarlet perl gawk sed grep findutils python3-tabulate acl; \
     rm -rf /var/lib/apt/lists/*
 
 # agent-browser with its Chrome for Testing. It downloads the browser under root's home; move it to /opt so every agent
@@ -26,6 +26,14 @@ RUN set -eux; \
     chmod -R a+rX /opt/agent-browser; \
     rm -rf /var/lib/apt/lists/*
 ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/agent-browser/chrome/chrome
+
+# Each agent runs as its own Linux user (patches/README.md): the users, then the patch of Letta Code's bundle. The build stops when
+# the bundle is not the expected one.
+COPY helpers/letta-code/patches /patches
+RUN set -eux; \
+    chmod 755 /patches; chmod 644 /patches/*; chmod 755 /patches/*.sh; \
+    sh /patches/agent-users.sh; \
+    node /patches/agent-run.mjs "$(npm root -g)/@letta-ai/letta-code/letta.js"
 
 COPY --chmod=755 helpers/letta-code/start.sh /usr/local/bin/letta-code-start
 

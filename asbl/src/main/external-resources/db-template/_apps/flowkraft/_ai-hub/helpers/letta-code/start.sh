@@ -26,5 +26,8 @@ letta connect openai-compatible \
   --api-key "${LETTA_LLM_PLACEHOLDER_KEY:-key-proxy-adds-the-real-key}" \
   --backend local
 
+# Letta Code's data private, each agent's own folders its own, group agents on the installation (patches/README.md).
+sh /patches/agent-perms.sh
+
 # Never pass --computer-name, --org or --token: they also register the server with Letta Cloud.
 exec letta server --listen ws://0.0.0.0:4500 --ws-auth capability-token --ws-token-file "$TOKEN_FILE"
