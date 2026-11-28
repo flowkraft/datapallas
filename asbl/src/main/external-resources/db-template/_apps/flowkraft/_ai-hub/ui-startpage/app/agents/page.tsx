@@ -22,6 +22,7 @@ export default function AgentsLcPage() {
   const [cards, setCards] = useState<CardView[]>([]);
   const [sync, setSync] = useState<SyncStatusView | null>(null);
   const [reachable, setReachable] = useState(true);
+  const [hasModel, setHasModel] = useState(true);
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [kanban, setKanban] = useState(false);
   const [pad, setPad] = useState(false);
@@ -39,6 +40,7 @@ export default function AgentsLcPage() {
       setCards(j.cards ?? []);
       setSync(j.sync ?? null);
       setReachable(j.reachable !== false);
+      setHasModel(j.hasMainModel !== false);
       setKanban(j.kanbanBoards === true);
       setPad(j.sensitivePad === true);
       setSelected((s) => s ?? new Set((j.cards ?? []).map((c: CardView) => c.key)));
@@ -107,9 +109,17 @@ export default function AgentsLcPage() {
           </p>
         )}
 
+        {!hasModel && (
+          <div id="agents-no-ai-account" className="flex flex-wrap items-center gap-3 rounded-lg border border-base-300 px-4 py-3 text-sm">
+            <span>The agents need an AI account to answer: in AI Providers, save the API key of an AI account, then choose the agents&apos; model.</span>
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => openTeamSettings('providers')}>Open AI Providers</button>
+          </div>
+        )}
         <SyncStatus sync={sync} />
-        {!reachable && (
-          <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">Letta Code is not reachable yet.</div>
+        {!reachable && sync?.ready !== false && (
+          <div id="agents-not-reachable" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+            The AI Hub cannot reach Letta Code, the agents&apos; engine. Right after a start this passes by itself within a minute. If it stays: In DataPallas, Help → Apps / Starter Packs → Apps: stop the AI Hub, then start it again.
+          </div>
         )}
 
         {tab === 'meetings' ? (
