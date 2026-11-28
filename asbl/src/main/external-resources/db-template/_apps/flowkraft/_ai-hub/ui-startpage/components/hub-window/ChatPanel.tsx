@@ -14,7 +14,7 @@ import { clearCall, endCall, sendCommand, sendTyped, setCallMode, setTodoOpen, s
 import { isTodolist, NO_TODOLIST_HERE } from "@/components/meetings/slashCommands";
 import { StickyNote, TodoChip } from "@/components/meetings/TodoListModal";
 import { Key } from "./Key";
-import { usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
+import { openPrompts, usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 
 /*
  * The AI Hub window's chat box with one agent: the lines of the agent's lifelong conversation said here, voice or typed (a call: the bar
@@ -136,6 +136,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       <div className="flex items-center gap-2 px-3 py-2 border-b border-base-300">
         {Avatar && <Avatar size={28} />}
         <div className="flex-1 min-w-0 text-sm font-semibold truncate">{name}{busy && <span className="loading loading-dots loading-xs ml-2 align-middle" />}</div>
+        <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-prompts" title={`${name}'s prompts: Insert puts one in this box (Alt+P)`} onClick={() => openPrompts(agent)}>Prompts</button>
         {!inCall && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-call" title={`Start a call with ${name}: talk, or type, on the same conversation`} onClick={() => void startCall(agent, block())}>📞 Call</button>}
         {onHide && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-hide" title="Minimize the chat box (Alt+2; in a call, A on the agent's tab too)" aria-label="Minimize the chat box" onClick={onHide}>▁<Key k="Alt+2" /></button>}
         {onClose && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-close" title="Close the chat box (the conversation stays: Alt+2 opens it again)" aria-label="Close the chat box" onClick={onClose}>✕</button>}

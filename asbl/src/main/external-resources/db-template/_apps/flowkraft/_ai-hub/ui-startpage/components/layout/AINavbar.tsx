@@ -108,7 +108,7 @@ export function AINavbar() {
               type="button"
               onClick={() => openHubWindow()}
               className="btn btn-ghost btn-sm normal-case gap-1"
-              title="The agents' boards and plans (P; Alt+P while typing)"
+              title="The agents' boards and plans (P)"
               aria-keyshortcuts="P"
             >
               Plans <kbd className="kbd kbd-xs">P</kbd>
