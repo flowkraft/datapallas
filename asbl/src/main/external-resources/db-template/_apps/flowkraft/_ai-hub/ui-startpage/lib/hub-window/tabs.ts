@@ -1,13 +1,14 @@
 /*
  * The tabs of the AI Hub window, in their order (N shows the next one; after the last, the first): an agent tab shows its agent's Kanban board
  * as slides and its chat box; the Grails / Next.js tab has a switch for whose (Hermes for Grails, Apollo for Next.js); Plans shows the plans.
- * Athena's tab is the first and the one G opens. The builders' tabs have the Code Server inner tab, on the agent's project.
+ * Athena's tab is the first and the one P opens. Athena's and the builders' tabs have the Code Server inner tab: on the builder's project,
+ * on Athena's office (she has no project).
  */
 export type HubTabKey = "athena" | "hephaestus" | "builders" | "plans";
 export type HubTab = { key: HubTabKey; title: string; icon: string; agents: string[]; what: string; code?: boolean };
 
 export const HUB_TABS: HubTab[] = [
-  { key: "athena", title: "DataPallas & Data Modelling", icon: "📊", agents: ["athena"], what: "DataPallas and data modelling" },
+  { key: "athena", title: "DataPallas & Data Modelling", icon: "📊", agents: ["athena"], what: "DataPallas and data modelling", code: true },
   { key: "hephaestus", title: "Backend Apps/Jobs", icon: "⚙️", agents: ["hephaestus"], what: "the backend apps and jobs", code: true },
   { key: "builders", title: "Grails / Next.js UI Apps", icon: "🖥️", agents: ["hermes", "apollo"], what: "the UI apps", code: true },
   { key: "plans", title: "Plans", icon: "🗂️", agents: [], what: "the plans" },
@@ -33,6 +34,8 @@ export const PROJECTS: Record<string, string> = {
 /** The Code Server on one folder, written for this machine (lib/app-url.ts turns it into the viewer's address). */
 export const codeServerOn = (folder: string) => `http://localhost:8442/?folder=${encodeURIComponent(folder)}`;
 export const officeFolder = (agent: string) => `${CODE_SERVER_HQ}/office-${agent}`;
+/** The folder the Code Server inner tab opens for an agent: a builder's project, Athena's office; none for the others. */
+export const codeFolderOf = (agent: string): string | undefined => PROJECTS[agent] ?? (agent === "athena" ? officeFolder(agent) : undefined);
 
 /** A link of the 🔗 Links window: whose (before it), where it goes (a new tab), its words, and a note after it. */
 export type HubLink = { url: string; label: string; note?: string };

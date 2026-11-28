@@ -10,7 +10,7 @@ import { boardsFromResponse, bodyOf, windowLooking } from "@/lib/hub-window/wind
 import { setWindowLooking, type Looking } from "@/lib/hub-window/lookingAt";
 import { sendLine } from "@/lib/hub-window/chatSessions";
 import { implementLine } from "@/lib/hub-window/planView";
-import { BUILDER_LABEL, HUB_TABS, PROJECTS, codeServerOn, linksOf, nextTab, tabOf, type HubTabKey } from "@/lib/hub-window/tabs";
+import { BUILDER_LABEL, HUB_TABS, codeFolderOf, codeServerOn, linksOf, nextTab, tabOf, type HubTabKey } from "@/lib/hub-window/tabs";
 import { slideAfter, type KeyAction } from "@/lib/hub-window/windowKeys";
 import { closeHubWindow, openPlanTodo, setBoardsOff, setBuilder, setFullScreen, setMinimized, showChat, showTab, tabAgent, toggleChat, useHubWindow } from "@/lib/hub-window/windowStore";
 import { callOn, lookingChanged, startCall, useCall } from "@/lib/voice/callStore";
@@ -30,7 +30,7 @@ import { PlansTab } from "./PlansTab";
  * shows the plans (PlansTab.tsx), its chat box the agent of the plan shown. At the bottom: "🔗 Links" and the agent's avatar: a click or A asks
  * "Start a call with <agent> about <the tab>? Yes No" (Y, Esc), then the call runs in the chat box at the bottom right, voice or typed, and A
  * shows or hides it; the avatar's ring is the agent's pose in the call (listening, thinking, speaking). R reads the card shown aloud in the
- * agent's voice (the Plans tab: the slide, PlanPane.tsx). Earlier calls offered as Continue come with the meetings. The builders' tabs have "Show Code Server": a second inner tab with the Code Server on the agent's project.
+ * agent's voice (the Plans tab: the slide, PlanPane.tsx). Earlier calls offered as Continue come with the meetings. Athena's and the builders' tabs have "Show Code Server": a second inner tab with the Code Server on the builder's project, on Athena's office.
  */
 const nameOf = (k: string) => CHAT_AGENTS[k]?.name ?? k;
 
@@ -84,11 +84,11 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   const talking = !!talk && !!call && call.kind === "call" && call.agent === talk && call.status !== "ended";
   const [asking, setAsking] = useState(false);
   const go = (n: number) => { if (agent) setAt((m) => ({ ...m, [agent]: Math.max(0, Math.min(slides.length - 1, n)) })); };
-  // the Code Server inner tab (the builders' tabs): shown and in front, per tab
+  // the Code Server inner tab (Athena's and the builders' tabs): shown and in front, per tab
   const [code, setCode] = useState<Partial<Record<HubTabKey, { on: boolean; front: boolean }>>>({});
-  const codeOn = !!tab.code && !!agent && !!PROJECTS[agent] && !!code[w.tab]?.on, codeFront = codeOn && !!code[w.tab]?.front;
+  const codeOn = !!tab.code && !!agent && !!codeFolderOf(agent) && !!code[w.tab]?.on, codeFront = codeOn && !!code[w.tab]?.front;
   const [opened, setOpened] = useState<string[]>([]); // a Code Server frame, once shown, stays (hidden on the other tabs)
-  const project = agent ? PROJECTS[agent] : undefined;
+  const project = agent ? codeFolderOf(agent) : undefined;
   if (codeFront && project && !opened.includes(project)) setOpened([...opened, project]); // adjusted while rendering, as React advises
   const [frameReloads, setFrameReloads] = useState<Record<string, number>>({});
   const body = bodyOf({ tab: w.tab, agent, codeFront, boardsOff: boards.off, loading: boards.loading, error: boards.error, hasData: !!boards.data, slides: slides.length });
@@ -205,7 +205,7 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
               </div>
             )}
             {tab.code && project && (
-              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer" title={`A second tab: the Code Server on ${nameOf(agent!)}'s project (${project})`}>
+              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer" title={`A second tab: the Code Server on ${nameOf(agent!)}'s ${agent === "athena" ? "office" : "project"} (${project})`}>
                 <input type="checkbox" className="checkbox checkbox-xs" data-testid="hub-show-code" checked={codeOn} onChange={(e) => { const on = e.target.checked; setCode((m) => ({ ...m, [w.tab]: { on, front: on } })); e.currentTarget.blur(); }} />
                 Show Code Server
               </label>
