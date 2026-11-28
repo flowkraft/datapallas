@@ -8,7 +8,7 @@ import { JsonEditor } from "./JsonEditor";
 /*
  * The prompts: browse them (the default) or edit one of the JSON files they live in (Edit). Used by the Prompts tab of the Team & AI Settings
  * window and by the Prompts window (Alt+P, PromptsModal.tsx).
- *   Left: All prompts, Everyone (the prompts for every agent), then each agent; the agent picked opens its areas of work. Last, the AI Copilot's
+ *   Left: All prompts, Everyone (the prompts for every agent), then each agent; the agent picked opens its areas of work. Last, General: the AI Copilot's
  *   prompts (DataPallas's own, read-only here). On a phone: one dropdown.
  *   Right: search (all words, in title, description, area, tags and text), Edit <whose> prompts (the agent's file on an agent, else everyone's),
  *   the prompts. A prompt: Insert (into the chat box it was opened from), Copy (the text, its lines joined), Send (to an agent, as a turn of its
@@ -90,7 +90,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
       .then((all: CopilotMeta[]) => setCopilot((Array.isArray(all) ? all : []).filter((m) => !/^Ask /.test(m.category ?? "")).map((m) => ({
         id: m.id, owner: COPILOT, key: `${COPILOT}/${m.id}`, title: m.title, text: [], area: m.category || GENERAL, description: m.description, tags: m.tags, copilot: true,
       }))))
-      .catch((e) => { setCopilot([]); setCopilotError(`DataPallas did not give its AI Copilot prompts (${String(e.message || e)}).`); });
+      .catch((e) => { setCopilot([]); setCopilotError(`DataPallas did not give its general prompts (${String(e.message || e)}).`); });
     const t = window.matchMedia?.("(pointer: coarse)").matches ? undefined : setTimeout(() => search.current?.focus(), 50); // not on a phone: the keyboard would cover the list
     return () => { if (t) clearTimeout(t); if (timer.current) clearTimeout(timer.current); };
   }, []);
@@ -261,7 +261,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
         {item({ agent: a }, <>{avatar(a)}{nameOf(a)}</>, count(a))}
         {sel.agent === a && areasOf(a).map(([ar, n]) => item({ agent: a, area: ar }, ar, n, true))}
       </Fragment>)}
-      {!!copilot?.length && item({ agent: COPILOT }, "AI Copilot", count(COPILOT))}
+      {!!copilot?.length && item({ agent: COPILOT }, "General", count(COPILOT))}
       {sel.agent === COPILOT && areasOf(COPILOT).map(([ar, n]) => item({ agent: COPILOT, area: ar }, ar, n, true))}
     </nav>
   );
@@ -273,10 +273,10 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
       {areasOf("*").map(([ar, n]) => <option key={`*|${ar}`} value={`*|${ar}`}>{`  Everyone › ${ar} (${n})`}</option>)}
       {agents.map((a) => [<option key={a} value={`${a}|`}>{`${nameOf(a)} (${count(a)})`}</option>,
         ...areasOf(a).map(([ar, n]) => <option key={`${a}|${ar}`} value={`${a}|${ar}`}>{`  ${nameOf(a)} › ${ar} (${n})`}</option>)])}
-      {!!copilot?.length && <option value={`${COPILOT}|`}>AI Copilot ({count(COPILOT)})</option>}
+      {!!copilot?.length && <option value={`${COPILOT}|`}>General ({count(COPILOT)})</option>}
     </select>
   );
-  const where = `${sel.agent === undefined ? "All prompts" : sel.agent === "*" ? "Everyone" : sel.agent === COPILOT ? "AI Copilot" : nameOf(sel.agent)}${area ? ` › ${area}` : ""}`;
+  const where = `${sel.agent === undefined ? "All prompts" : sel.agent === "*" ? "Everyone" : sel.agent === COPILOT ? "General" : nameOf(sel.agent)}${area ? ` › ${area}` : ""}`;
 
   const card = (p: P, i: number) => {
     const open = openIds.has(p.key);
@@ -355,7 +355,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
             <strong className="text-lg" data-testid="prompts-where">{where}</strong>
             <span className="text-sm opacity-50">{list.length} prompt{list.length === 1 ? "" : "s"}</span>
           </div>
-          {readOnly && <div className="text-xs opacity-70 mb-2" data-testid="prompts-copilot-note">DataPallas&apos;s AI Copilot prompts, as its Angular screens show them: read-only here (Copy, Insert).</div>}
+          {readOnly && <div className="text-xs opacity-70 mb-2" data-testid="prompts-copilot-note">DataPallas&apos;s own prompts, as its screens show them: read-only here (Copy, Insert).</div>}
           {readOnly && copilotError && <div className="text-sm text-error mb-2">{copilotError}</div>}
           {!data && <div className={`text-sm ${loadError ? "text-error" : "opacity-60"}`}>{loadError || "Loading…"}</div>}
           {data?.files.filter((f) => f.error && !readOnly && (sel.agent === undefined || f.owner === fileOfSel || (sel.agent !== "*" && f.owner === EVERYONE))).map((f) => (
