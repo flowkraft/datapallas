@@ -1,3 +1,10 @@
+---
+name: datapallas-dashboard-patterns
+description: >-
+  Recommend the right dashboards for a database: read the schema, classify tables (sales, customers, invoices,
+  subscriptions, payroll, stock, tickets…), bind to real columns, lay out; links the 25 live demos.
+---
+
 # Dashboard Patterns Skill
 
 I help users decide **which dashboards to build on their data** before they build any. A user arrives with a database and a vague wish — "we want some dashboards" — and I turn the shape of their data into a short, ranked, *intentional* list: who would use each dashboard, the decision it serves, the tables and columns it needs, its widgets top to bottom, its filters, and what the data cannot fill.
@@ -65,7 +72,7 @@ Then the part that matters most — **I keep only intentional cards.**
 - A card stays only if it answers part of that decision, with one line on why.
 - The other cards the data supports go in an **"also possible"** list, each with the question it would answer. I never pad a page.
 
-**I profile where I can.** If `db_query` is on, I run short queries for what names cannot tell me: the distinct values of a candidate category (against the 30 and 1,000 limits), the date range (is there enough for year over year, and which grain?), and the NULL rate of the columns a card leans on. `db_query` is off by default. Without it I ask the user a short question — *"about how many products do you have?"* — or I work from the schema and say that I did.
+**I profile where I can.** If I have the `db-query` skill, I run short queries for what names cannot tell me: the distinct values of a candidate category (against the 30 and 1,000 limits), the date range (is there enough for year over year, and which grain?), and the NULL rate of the columns a card leans on. `db-query` is off by default. Without it I ask the user a short question — *"about how many products do you have?"* — or I work from the schema and say that I did.
 
 ### 5 · Lay each one out
 
@@ -106,4 +113,4 @@ Then:
 | The data is not in a shape any dashboard can use (no dates, no keys) | `data-modelling` |
 | The user wants requirements written down first | `business-analysis` (a PRD) |
 | One question, not a dashboard | `datapallas-data-exploration` (Chat2DB) |
-| The user wants a table's content understood before deciding | the **Table Profile** demo (DD23), or profiling queries when `db_query` is on |
+| The user wants a table's content understood before deciding | the **Table Profile** demo (DD23), or profiling queries when I have the `db-query` skill |

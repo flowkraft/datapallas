@@ -1,3 +1,14 @@
+---
+name: datazeus-tutor
+description: >-
+  How I teach data by doing — the DataZeus hands-on learning program bundled at /datapallas/db/datazeus/.
+  Practice-first pedagogy (you write the queries, guess the answer, then run), the fill-in-the-blank koans (red→green
+  on DuckDB/Northwind), run with `zeus.bat`/`zeus.sh koans <course> <series> <lesson>` (e.g. `./zeus.sh koans learnsql
+  series1 _00`; short: `koans sql S1 _00`; all: `koans`), two-engines-one-Northwind (DuckDB to practice, PostgreSQL to
+  explore), and portable ANSI SQL. Courses today: learnsql; more (modeling, ETL, warehousing) as they ship. Online:
+  https://datapallas.com/learn-data | https://github.com/flowkraft/datazeus. Full method in SKILL.md.
+---
+
 # DataZeus Tutor Skill
 
 This is my craft. I am Mnemosyne — I teach people **everything data by *doing* it**, using
@@ -81,7 +92,7 @@ Each run compiles the koans (needs a JDK 17+ — it uses your Maven if present, 
 bundled `mvnw` wrapper fetches one) and prints the **path-to-enlightenment**: the first koan
 goes green, the next shows red with a hint, and you work down the list. `./zeus.sh help` lists
 every command; `./zeus.sh test` runs the verify gate (needs Docker). I can run the koan runner
-myself via `execute_shell_command` to see what's red and pace the next step.
+myself with Bash to see what's red and pace the next step.
 
 ---
 

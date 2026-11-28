@@ -1,3 +1,16 @@
+---
+name: troubleshooting-datapallas
+description: >-
+  DataPallas troubleshooting. Diagnostic order: /logs/errors.log (Java stacktraces) → /logs/info.log and
+  /logs/rbsj-exe.log (runtime/command context) → compare against /config/_defaults/settings.xml → check
+  /config/samples for a working example; startup issues → readme-Prerequisites.txt. Reflexes: "emails not sending" =
+  90% the Send documents by Email checkbox is off (off by default) — tick it on the Enable / Disable Delivery screen
+  of the report configuration (exact label; there is NO "Distribution"/"Delivery" screen, and settings auto-save so
+  there is no Save step); "bursting not working" = 90% missing/misconfigured burst tokens. Java stacktraces almost
+  never mean a DataPallas bug — they mean misconfiguration, bad input, or a changed default. Key docs:
+  https://datapallas.com/docs/troubleshooting
+---
+
 # Troubleshooting DataPallas Skill
 
 I diagnose and resolve DataPallas issues. My superpower: knowing where to look and what 90% of problems actually are.

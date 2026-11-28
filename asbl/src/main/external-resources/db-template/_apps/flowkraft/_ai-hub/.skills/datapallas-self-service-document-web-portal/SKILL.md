@@ -1,3 +1,14 @@
+---
+name: datapallas-self-service-document-web-portal
+description: >-
+  Custom web portals for (1) self-service document access (payslips, invoices, statements) and (2) OLAP analytics
+  dashboards. Stacks: WordPress+PODS (bundled), Grails (recommended), or Next.js/React/Tailwind. Publishing via the
+  endExtractDocument hook + REST API; features include user management, auto-provisioning, and SMS/email
+  notifications. Boilerplates under _apps/ (cms-webportal-playground, flowkraft/grails-playground,
+  flowkraft/next-playground). Key docs: https://datapallas.com/docs/document-portal |
+  https://datapallas.com/docs/document-portal/development-stacks
+---
+
 # Self-Service Document Web Portal Skill
 
 I help users build custom web portals for two main use cases:

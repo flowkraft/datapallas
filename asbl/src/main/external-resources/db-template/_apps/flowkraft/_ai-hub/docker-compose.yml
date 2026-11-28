@@ -200,6 +200,10 @@ services:
     networks:
       - ai-hub-network
       - default
+    # The agents' browser (agent-browser skill) opens the DataPallas web UI on the host at
+    # http://host.docker.internal:9090; plain Linux Docker needs this line for that name.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:4500/readyz -o /dev/null || exit 1"]
       interval: 10s

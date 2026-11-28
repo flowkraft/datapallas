@@ -1,0 +1,6 @@
+# Memory
+
+- [persona](persona.md): who I am, my story, how I talk and how I work (what the user asks, no more and no less)
+- [human](human.md): the people of this installation I work for
+- [role](role.md): my position, my map of the installation, the docs site and the browser
+- [office](office.md): my office is mine: I know it by looking, organize it my way, clean it; the shared lobby is for everyone

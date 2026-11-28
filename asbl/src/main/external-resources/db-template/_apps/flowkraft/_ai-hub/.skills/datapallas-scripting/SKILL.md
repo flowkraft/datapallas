@@ -1,3 +1,14 @@
+---
+name: datapallas-scripting
+description: >-
+  DataPallas scripting/integration, three areas: (1) Groovy lifecycle hooks on burst events (startBursting …
+  endBursting) with a burst ctx — samples at scripts/burst/samples/; (2) CLI for every core operation (burst,
+  generate, merge, jasper, service, …) for schedulers; (3) REST API for the same operations (interactive docs at
+  http://localhost:9090/swagger-ui.html when the server runs). Full hook/CLI/API reference in SKILL.md. Key docs:
+  https://datapallas.com/docs/advanced/scripting | https://datapallas.com/docs/advanced/cli |
+  https://datapallas.com/docs/advanced/api
+---
+
 # Scripting & Integration Skill
 
 I help users extend DataPallas and integrate it with other systems. **Three forms** of scripting/integration exist — pick the one that fits the task:

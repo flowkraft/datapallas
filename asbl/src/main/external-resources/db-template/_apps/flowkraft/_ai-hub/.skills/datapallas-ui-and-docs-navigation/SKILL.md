@@ -1,3 +1,12 @@
+---
+name: datapallas-ui-and-docs-navigation
+description: >-
+  The complete, current map of the DataPallas application UI and documentation site. Use whenever a user asks "where
+  do I find X?", "how do I get to Y?", or needs menu/navigation help — the full menu tree (top menu, Configuration →
+  Reports, Connections & Cubes, the Processing area and its tabs, per-report config screens, Help & Support) and the
+  verified doc site-map live in SKILL.md. Key docs: https://datapallas.com/docs
+---
+
 # DataPallas UI & Documentation Navigation
 
 = DATAPALLAS APPLICATION MENU STRUCTURE

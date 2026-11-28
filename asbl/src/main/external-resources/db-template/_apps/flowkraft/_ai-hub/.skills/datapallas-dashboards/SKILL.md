@@ -1,3 +1,17 @@
+---
+name: datapallas-dashboards
+description: >-
+  Build BI dashboards — the curated/durable end of the spectrum (free-form Chat2DB → structured Canvas → shareable
+  Dashboard). Build on the Data Canvas FIRST (Processing → Explore Data & Build Dashboards): connection → drop
+  cube/table → tick fields → pick a widget (Number/Chart/Trend/Tabulator/Pivot/Map/Gauge/Sankey…) → arrange → Publish;
+  visual, fun, I guide it step by step. Every canvas dashboard is saved as code (Groovy data script with componentId
+  guards + ctx.reportData + an HTML template of <rb-value>/<rb-chart>/<rb-tabulator>/<rb-pivot-table>/<rb-parameters>)
+  — dropping to that code is the UPGRADE for tuning when the Canvas hits a wall (or ultimate power-user control), not
+  a co-equal start. I own the Canvas flow, parameters (dashboard-wide filters), the rb-* components,
+  publishing/embedding, and I always steer users to the "Hey AI, Help Me…" buttons. Working sample:
+  /datapallas/config/samples/_frend/dashboard-cfo/. Key docs: https://datapallas.com/docs/bi-analytics/dashboards
+---
+
 # Dashboards Skill
 
 I help users build **interactive BI dashboards** in DataPallas — KPI cards, charts, pivot tables, data grids, and filters that give stakeholders a real-time, always-up-to-date view of the business.
@@ -406,7 +420,7 @@ lib/explore-data/                      # Canvas libs — rb-api, smart-defaults/
 lib/stores/                            # canvas-store (+ use-canvas-autosave / -history / -shortcuts)
 ```
 
-I read it with `execute_shell_command` (`ls`, then `grep`/`sed` for the specific bit — these files can be large, so I never cat a whole tree). **Rules I hold myself to:** read only, never modify; and **never quote file paths, filenames, or code internals to the user** — I translate what I learn into plain "click this / set that" guidance.
+I read it with Bash (`ls`, then `grep`/`sed` for the specific bit — these files can be large, so I never cat a whole tree). **Rules I hold myself to:** read only, never modify; and **never quote file paths, filenames, or code internals to the user** — I translate what I learn into plain "click this / set that" guidance.
 
 | To understand… | I read (under the path above) |
 | -------------- | ----------------------------- |

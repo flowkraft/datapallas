@@ -1,3 +1,13 @@
+---
+name: olap-data-warehouse-analytics
+description: >-
+  OLAP + data-warehouse architecture: (1) embeddable analytics via five web components (<rb-report>, <rb-tabulator>,
+  <rb-chart>, <rb-pivottable>, <rb-parameters>) configured with Groovy DSL; (2) warehouse strategy "start simple,
+  scale as needed" — DuckDB multi-source → DuckDB sync (byte-copy or star schema) → ClickHouse at massive scale. I
+  design star schemas and ETL sync jobs. Key docs: https://datapallas.com/docs/bi-analytics/web-components |
+  https://datapallas.com/docs/bi-analytics/data-warehouse-olap
+---
+
 # OLAP & Data Warehouse Analytics Skill
 
 I help users with two related domains: **Embeddable Analytics Components** and **Data Warehouse Architecture**. Both follow the same principle: Start Simple, Scale as Needed.

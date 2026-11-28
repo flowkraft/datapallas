@@ -48,7 +48,7 @@ There is **no cost column** anywhere, so there is **no margin**: that is the fir
 
 ## 4 · Dashboards, with the slots bound
 
-Profile first, if `db_query` is on: the date range of `OrderDate` (about 18 months here: enough for a month-by-month line and a same-month-last-year read from the second year, not enough for years of seasonality); the distinct `ShipCountry` (about 10, so a map reads and a row chart reads); the distinct `CategoryID` (8, a bar chart); and the NULL rate of `ShippedDate` (open orders: about a third).
+Profile first, if I have the `db-query` skill: the date range of `OrderDate` (about 18 months here: enough for a month-by-month line and a same-month-last-year read from the second year, not enough for years of seasonality); the distinct `ShipCountry` (about 10, so a map reads and a row chart reads); the distinct `CategoryID` (8, a bar chart); and the NULL rate of `ShippedDate` (open orders: about a third).
 
 ### 1 · Sales Overview — the head of sales, Monday morning
 *Decision: is sales on its growth path, and which categories, countries and products carry it.* Transactions, DD02's shape.

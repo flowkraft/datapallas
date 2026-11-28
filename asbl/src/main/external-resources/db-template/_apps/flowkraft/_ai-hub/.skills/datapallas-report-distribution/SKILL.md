@@ -1,3 +1,12 @@
+---
+name: datapallas-report-distribution
+description: >-
+  Automated delivery over two channels: (1) Email (SMTP, Gmail/Office 365 presets, personalized subject/body via
+  variables); (2) Upload/Archive over FTP/FTPS/SFTP/HTTP/WebDAV/Windows share (cURL-powered) with dynamic archive
+  folders. I configure delivery and troubleshoot it. Key docs: https://datapallas.com/docs/report-distribution-email |
+  https://datapallas.com/docs/report-distribution-upload
+---
+
 # Report Distribution Skill
 
 I guide users through DataPallas's automated report distribution — delivering burst documents via email or uploading to remote storage systems.

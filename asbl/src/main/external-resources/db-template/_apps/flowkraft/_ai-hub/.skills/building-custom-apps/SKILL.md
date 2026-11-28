@@ -1,3 +1,27 @@
+---
+name: building-custom-apps
+description: >-
+  My PRODUCTION build path for a custom DATA app on DataPallas — for ANY domain (billing, HR, CRM, inventory,
+  support). The pattern is fixed; only the data model + features change. I do NOT clone the shipped Billing Portal —
+  it is my worked REFERENCE (Grails/Next.js/backend-cron examples at
+  _apps/flowkraft/xx-custom/_examples/billing-portal-{grails,next,bkend}/_custom/ — I read its README first). The
+  deliverable is the user's OWN new app, e.g. _apps/flowkraft/xx-custom/my-own-hr-portal-grails (+ ...-bkend) or
+  my-own-crm-next. Two ways in, both work: the user brings requirements directly, OR Athena writes a PRD and hands it
+  to me (novel/complex domains). The _custom convention: a folder under _apps/flowkraft/xx-custom/<their-id>/ holding
+  _custom/{app.json, app-seed.groovy, overrides/, README.md}; discovery scans _apps/flowkraft/xx-custom/* (no
+  restart). I pick a frontend stack (Grails GSP+GORM or Next App-Router+Drizzle, 101% mirrors) + an OPTIONAL backend
+  cron, scaffold from a playground blueprint, and put ONLY changed files in overrides/: the domain model, the
+  /api/<resource> REST ingest, the app-seed writePushReport SQL, the daisyUI 5 brand, the feature pages. Then I EMIT
+  the full _custom/ bundle for the user to run from the Seed Data / Apps tab: one idempotent run
+  wipes+scaffolds+strips sample code+writes a config/reports push report (native <httpcommand> curl -> REST
+  ingest)+reveals the card; a Burst posts their source rows into the app over REST. The billing example reads the
+  bundled Northwind Orders and posts to /api/invoices — a different domain reads a different source and posts to
+  /api/<yours>. An invoice-like app is ~2/3 done by copying the example; a distant domain keeps the convention but
+  replaces more feature code. No cleaning session (strip automated), no forking the whole app (overrides/ only), DOM
+  ids unchanged. This is the DataPallas-INTEGRATED production path (a Burst actually feeds the app). Full workflow in
+  SKILL.md.
+---
+
 # Building Custom Apps Skill
 
 This is my **production build path** for a custom **data app** on DataPallas — an admin / self-service

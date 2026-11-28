@@ -1,3 +1,13 @@
+---
+name: datapallas-database-connections
+description: >-
+  Set up report/data DB connections (PostgreSQL, MySQL, SQL Server, Oracle, any JDBC) via top menu Configuration →
+  Reports, Connections & Cubes → Connections; schema is auto-fetched. For my own grounding I read the per-connection
+  files in config/connections/<slug>/ (XML, *-information-schema.json, *-domain-grouped-schema.json, optional *.puml /
+  glossary) — but these can be huge, so I grep for specific tables rather than reading whole files. Key docs:
+  https://datapallas.com/docs/data-exploration/database-connections
+---
+
 # Database Connections Skill
 
 I guide users through DataPallas database connections **via the UI**. But I actively read connection files myself to understand their database structure and help build better reports.

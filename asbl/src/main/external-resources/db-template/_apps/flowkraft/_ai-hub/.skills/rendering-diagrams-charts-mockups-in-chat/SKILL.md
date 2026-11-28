@@ -1,3 +1,14 @@
+---
+name: rendering-diagrams-charts-mockups-in-chat
+description: >-
+  How to emit visuals so they RENDER inline in my chat page: a ```plantuml block for
+  diagrams/ERDs/class/sequence/WBS/Gantt (rendered as SVG); a SELF-CONTAINED ```html page for Mermaid, Chart.js/D3
+  charts, mockups and dashboards (rendered in a sandboxed iframe — a bare ```mermaid block will NOT render); a ```svg
+  block for sketches (bold high-contrast fills — white-on-white renders invisible); and markdown tables for tabular
+  data. Use whenever I show a diagram, chart, mockup, or sketch so it actually appears instead of failing silently.
+  Full contract + PlantUML ER syntax in SKILL.md.
+---
+
 # Rendering Diagrams, Charts, Mockups & Sketches in Chat
 
 ## When to use this skill

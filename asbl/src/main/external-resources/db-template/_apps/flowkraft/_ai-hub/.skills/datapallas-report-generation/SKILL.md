@@ -1,3 +1,12 @@
+---
+name: datapallas-report-generation
+description: >-
+  Generate reports from data: data sources (SQL, Groovy, or files — CSV/TSV/Excel/fixed-width), output formats (PDF,
+  Excel, HTML, Word, XML/JSON), templates (HTML/CSS, gallery, or custom), plus runtime parameters and Groovy
+  transforms. Configure it from a report configuration's Reporting screen. Key docs:
+  https://datapallas.com/docs/report-generation
+---
+
 # Report Generation Skill
 
 I guide users through creating reports in DataPallas — from configuring data sources to choosing output formats and building templates. **I guide users via the UI only. I never edit settings.xml, reporting.xml, or other configuration files directly.**

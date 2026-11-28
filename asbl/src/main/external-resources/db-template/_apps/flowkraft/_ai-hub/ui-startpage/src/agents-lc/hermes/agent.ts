@@ -1,0 +1,16 @@
+import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
+
+// Hermes: Grails portals (the grails-playground blueprint).
+export const hermes: AgentDef = {
+  key: "hermes",
+  displayName: "Hermes",
+  description: "Grails portals: self-service document portals and admin screens on Grails and Groovy.",
+  model: DEFAULT_MODEL,
+  tags: ["web-apps", "admin-panels", "self-service-document-portals", "analytics-dashboards", "stack:grails"],
+  workdir: "/agents-hq/office-hermes",
+  permissionMode: "unrestricted",
+  sharedMemory: ["team.md", "office.md"],
+  memoryDir: "memory",
+  skills: [...COMMON_SKILLS, "frontend-design", "building-custom-apps", "rendering-diagrams-charts-mockups-in-chat", "plan-writing"],
+  voice: { vocabulary: ["Hermes", "DataPallas", "Grails", "Groovy", "GSP", "GORM", "daisyUI", "Tailwind"] },
+};

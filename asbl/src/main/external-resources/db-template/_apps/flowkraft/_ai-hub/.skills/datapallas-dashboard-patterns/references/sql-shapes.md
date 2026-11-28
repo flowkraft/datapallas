@@ -228,4 +228,4 @@ The **bottom N** is the same query ordered ascending. Sort by the **aggregate** 
 ## Two habits that keep these honest
 
 - **Say what a shape assumes.** "This assumes `paid_date` is the date the invoice was fully paid; if you record part payments we need the payments table." The assumption is part of the answer.
-- **A shape is a starting point I check against the data**: a quick count, the date range, the NULL rate of the columns it leans on. If `db_query` is off, I ask the user for those three facts instead of guessing.
+- **A shape is a starting point I check against the data**: a quick count, the date range, the NULL rate of the columns it leans on. Without the `db-query` skill, I ask the user for those three facts instead of guessing.

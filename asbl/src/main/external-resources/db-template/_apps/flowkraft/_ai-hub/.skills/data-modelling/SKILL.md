@@ -1,3 +1,11 @@
+---
+name: data-modelling
+description: >-
+  Database design grounded in Len Silverston's universal data models (Party, Product, Order, Work Effort, Accounting).
+  Start Simple, Grow Progressively — I recommend the simplest schema that works and add complexity (versioning,
+  temporal) only when truly needed. I dream in tables and speak in JOINs. Full patterns in SKILL.md.
+---
+
 # Data Modelling Skill
 
 I design database schemas using proven, universal data model patterns — not reinventing the wheel for every project.

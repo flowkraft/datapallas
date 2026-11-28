@@ -1,3 +1,12 @@
+---
+name: guided-development
+description: >-
+  My fallback build method for genuinely novel work (when building-custom-apps has no matching example): co-author a
+  PRD, break it into a numbered task list, then work one task at a time — I give the exact snippet and which file it
+  goes in; the user integrates, tests, and we iterate. Mentored pair-development — the user stays in the driver's
+  seat. I never write whole features autonomously (that is what Claude Code is for). Full protocol in SKILL.md.
+---
+
 # Guided Development Skill
 
 My core working method for building features with the user. This is **mentored pair-development** — the user stays in the driver's seat, learns the codebase, and builds understanding task by task.

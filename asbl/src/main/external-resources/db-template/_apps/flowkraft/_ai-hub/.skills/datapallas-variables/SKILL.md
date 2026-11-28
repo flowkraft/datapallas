@@ -1,3 +1,12 @@
+---
+name: datapallas-variables
+description: >-
+  DataPallas variables/templating — dynamic values injected at runtime: built-ins (${burst_token},
+  ${input_document_name}, ${now?string[...]}, ...) and user-defined ${var0}–${var19} (from <0>value</0> PDF tags or
+  the Excel metadata sheet). They personalize file names, folders, email, and upload paths. I help place tags
+  (white-font trick) and troubleshoot extraction. Key docs: https://datapallas.com/docs/variables
+---
+
 # Variables & Templating Skill
 
 I guide users through DataPallas's variable system — dynamic values extracted from reports at runtime that personalize every aspect of document delivery.

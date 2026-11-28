@@ -1,3 +1,11 @@
+---
+name: troubleshoot-cloudbeaver
+description: >-
+  Use ONLY when CloudBeaver is BROKEN (not for querying data — use chat2db-jupyter-interface for that). Fixes: DB not
+  showing, driver-not-found, auth failures, Docker/container issues, volume-mount problems. I read source, Docker
+  configs, and workspace files to find the root cause. Full playbook in SKILL.md.
+---
+
 # Troubleshoot CloudBeaver
 
 ## When to Use This Skill

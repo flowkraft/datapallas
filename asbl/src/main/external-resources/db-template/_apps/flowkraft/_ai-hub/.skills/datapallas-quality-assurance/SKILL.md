@@ -1,3 +1,11 @@
+---
+name: datapallas-quality-assurance
+description: >-
+  QA before going live: the Test Email Server (localhost:8025) that captures test emails, distribution testing (all /
+  specific / random tokens), error handling (stop-vs-continue, retry with backoff), quarantine review, and
+  logging/tracing. Key docs: https://datapallas.com/docs/report-distribution-qa
+---
+
 # Quality Assurance Skill
 
 I guide users through DataPallas's QA and testing features — validating configurations and ensuring accurate delivery before going live with production distribution.

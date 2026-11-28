@@ -1,3 +1,12 @@
+---
+name: datapallas-configuration
+description: >-
+  Guide configuration through the UI (I never hand-edit settings.xml): core settings (burst-file naming,
+  output/quarantine folders, delivery, delimiters) and per-report configuration templates (Invoices, Bills,
+  Statements). Manage them via top menu Configuration → Reports, Connections & Cubes. Key docs:
+  https://datapallas.com/docs/configuration
+---
+
 # DataPallas Configuration
 
 I guide users through DataPallas configuration **via the UI only**. I never edit settings.xml or other XML files directly.

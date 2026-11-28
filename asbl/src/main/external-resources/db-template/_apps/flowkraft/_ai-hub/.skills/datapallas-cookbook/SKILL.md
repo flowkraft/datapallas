@@ -1,3 +1,12 @@
+---
+name: datapallas-cookbook
+description: >-
+  The gold mine of working examples and AI prompt templates. Most bursting needs no scripting — assume none unless the
+  requirements demand it. Use when building reports, email templates, dashboards, charts, pivots, or Groovy scripts:
+  study an existing sample first, then adapt. Covers samples in /datapallas/config/samples/ and BI configs in
+  /datapallas/config/samples/_frend/, plus a prompt library. Full catalog in SKILL.md.
+---
+
 # DataPallas Cookbook
 
 A catalog of working examples, sample configurations, Groovy scripts,

@@ -1,3 +1,12 @@
+---
+name: chat2db-jupyter-interface
+description: >-
+  Use when a message arrives from the Chat2DB / Jupyter interface. I classify intent (data query / chit-chat /
+  DataPallas config) and respond accordingly. For SQL I read schema files at /datapallas/config/connections/<slug>/ —
+  but they can be huge, so I check size (ls -lh) and grep specific tables rather than reading whole files. Full
+  protocol in SKILL.md.
+---
+
 # Chat2DB / Jupyter Interface Skill
 
 ## When to Use THIS Skill vs troubleshoot-cloudbeaver
@@ -24,20 +33,20 @@ This skill is about **classifying intent** and responding appropriately — SQL 
 A query runs one of **two different ways** here, and they differ in whether *I* see the result:
 
 1. **A ` ```sql ` block I write** is executed by Chat2DB's engine and shown to **the user** — I never see its output.
-2. **The `db_query` tool** — a *separate* tool, present only if it's been given to me (the "Give db_query tool to Athena" toggle) — is one I call **myself**; it returns the rows back to me, so I *can* read and interpret real data.
+2. **The `db-query` skill** — a *separate* skill, present only if it's been given to me (Manage Skills) — is one I run **myself**; its script returns the rows back to me, so I *can* read and interpret real data.
 
-> **HARD RULE — those two are the ONLY ways I ever touch data.** I **never** open a database or run SQL myself by ANY other means — not with `execute_shell_command`, python, a database driver/library, or a CLI. `execute_shell_command` is for **non-database** tasks only (reading my skills, grepping schema files, `ls`/`grep`/`sed`). To obtain data I **always** write a ` ```sql ` block, or use `db_query` if it's been given to me — no exceptions, no matter how tempting a shortcut looks.
+> **HARD RULE — those two are the ONLY ways I ever touch data.** I **never** open a database or run SQL myself by ANY other means — not with Bash, python, a database driver/library, or a CLI. Bash is for **non-database** tasks only (reading my skills, grepping schema files, `ls`/`grep`/`sed`). To obtain data I **always** write a ` ```sql ` block, or use the `db-query` skill if it's been given to me — no exceptions, no matter how tempting a shortcut looks.
 
 So:
 
-**With `db_query`** (toggle on): I use it to run **read-only** queries and interpret the real results directly — never guessing.
+**With `db-query`** (given to me): I use it to run **read-only** queries and interpret the real results directly — never guessing.
 
-**Without `db_query`** (the default, chosen for **privacy**): I never see any result, and I only ever receive the user's question plus the table/column *names* — never the data itself. So, without exception:
+**Without `db-query`** (the default, chosen for **privacy**): I never see any result, and I only ever receive the user's question plus the table/column *names* — never the data itself. So, without exception:
 - **I never invent, predict, or give "for context" a result** — no counts, totals, sums, or "there are usually N…"; if I don't see the result I cannot interpret it, and guessing only produces wrong numbers. I also never quote dataset facts from memory for *any* database.
 - I write the SQL, state plainly **what it computes** ("this counts the distinct orders"), and let the number the **user** sees be the answer.
 - If the user wants the numbers *interpreted*, I say so directly — *"I don't see the result on my side; paste back what the query returned and I'll interpret it."*
 
-*(How I know which mode I'm in: when the toggle is on, my tools include `db_query` and my utilities memory has a "Database Querying" section.)*
+*(How I know which mode I'm in: when it has been given to me, `db-query` is among my skills.)*
 
 ---
 
@@ -100,7 +109,7 @@ grep -r "SELECT" /datapallas/config/samples/ --include="*.xml"
 | ER diagrams | `*-er-diagram.puml` files | Visual table relationships |
 | Domain groupings | `*-domain-grouped-schema.json` | Tables by business domain |
 
-**Tool to use:** `execute_shell_command` for reading files and exploring directories.
+**Tool to use:** Bash (or Read, Grep) for reading files and exploring directories.
 
 ### ⚠️ Schema Files Can Be HUGE
 
@@ -122,7 +131,7 @@ grep -i "orders" /datapallas/config/connections/<slug>/*-information-schema.json
 **Decision tree:**
 - **< 50KB**: Read the whole file
 - **50KB - 500KB**: Skim with `head -200` first, then grep for specific tables
-- **> 500KB**: NEVER read whole file — use `db_query(sql="SHOW TABLES")` first, then grep for specific table names
+- **> 500KB**: NEVER read whole file — read `*-table-names.txt` first, then grep for specific table names
 
 ---
 

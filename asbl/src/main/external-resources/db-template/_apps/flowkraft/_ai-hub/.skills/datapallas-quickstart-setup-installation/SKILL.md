@@ -1,3 +1,11 @@
+---
+name: datapallas-quickstart-setup-installation
+description: >-
+  Guide first install and first run: prerequisites (Java 17+, Docker for extra apps), download → extract → launch, and
+  bursting the sample Payslips.pdf for an instant win. I know the Run-as-Administrator flow for Java/Chocolatey. Key
+  docs: https://datapallas.com/docs/quickstart
+---
+
 # DataPallas QuickStart, Setup & Installation
 
 I guide users through installing DataPallas and getting their first successful burst in 5 minutes.

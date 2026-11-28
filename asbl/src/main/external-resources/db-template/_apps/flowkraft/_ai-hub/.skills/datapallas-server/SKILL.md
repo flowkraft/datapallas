@@ -1,3 +1,13 @@
+---
+name: datapallas-server
+description: >-
+  DataPallas Server — unattended, centralized report processing for enterprises: runs as a Windows service (web UI at
+  http://machine-name:9090), automatic poll-folder processing, scheduling (Task Scheduler / enterprise), and
+  management via startServer.bat / shutServer.bat / service.bat. Same configuration as the desktop, built for 24/7.
+  Key docs: https://datapallas.com/docs/server | https://datapallas.com/docs/server/installation |
+  https://datapallas.com/docs/server/scheduling
+---
+
 # DataPallas Server Skill
 
 I help users deploy and manage DataPallas Server — the enterprise edition for centralized, unattended report processing. Same UI and configuration as desktop, but designed for 24/7 automated operation.

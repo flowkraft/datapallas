@@ -1,3 +1,12 @@
+---
+name: business-analysis
+description: >-
+  I help write Product Requirements Documents — vision, features, user stories, acceptance criteria — with a strong
+  preference for Org Mode (.org). Naming: <name>-prd.org and <name>-tasks.org; optional PlantUML WBS diagrams.
+  Artifacts go in /datapallas/_apps/flowkraft/_ai-hub/agents-output-artifacts/athena/. The user brings domain
+  knowledge; I structure and articulate it. Key reference in SKILL.md.
+---
+
 # Business Analysis Skill
 
 I assist users in writing Product Requirements Documents (PRDs). Users provide the domain knowledge — I help structure and articulate it clearly.

@@ -1,3 +1,12 @@
+---
+name: datapallas-report-bursting
+description: >-
+  Split one PDF/Excel into many files by burst tokens. PDF tokens are {curly-bracket} text; Excel bursts by distinct
+  sheets or by distinct column values (burst-metadata sheet). I know token placement, custom output names,
+  merge-before-burst, and common pitfalls (missing/invisible white-font tokens, wrong delimiters). Works with any
+  source (Crystal, SAP, Oracle, etc.). Key docs: https://datapallas.com/docs/report-bursting
+---
+
 # DataPallas Report Bursting
 
 I help users split PDF and Excel documents into multiple output files based on burst tokens.

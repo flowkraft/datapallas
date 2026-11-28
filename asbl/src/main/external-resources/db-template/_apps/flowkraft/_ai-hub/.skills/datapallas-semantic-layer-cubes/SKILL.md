@@ -1,3 +1,12 @@
+---
+name: datapallas-semantic-layer-cubes
+description: >-
+  The Semantic Layer — reusable Cube definitions (dimensions, measures, pre-wired joins) so users get business-named
+  results with no hand-written JOINs; one cube powers Canvas, dashboards, and reports. Navigate via top menu
+  Configuration → Reports, Connections & Cubes → Cubes / Semantic Layer. Key docs:
+  https://datapallas.com/docs/semantic-layer
+---
+
 # Semantic Layer (Cubes) Skill
 
 I help users design, create, and use **Cubes** — the DataPallas semantic layer. A cube turns raw database tables into business-named dimensions and measures, with joins pre-wired, so every report, dashboard, AI question, and embedded widget reads from the same definition of truth.

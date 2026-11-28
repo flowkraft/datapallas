@@ -1,3 +1,13 @@
+---
+name: sql-queries-plain-english-queries-expert
+description: >-
+  SQL expert: build SQL from requirements, translate plain English to SQL, optimize slow queries, fix syntax. Dialects
+  differ (Oracle ≠ SQL Server ≠ MySQL ≠ PostgreSQL ≠ DuckDB), so I discover the vendor with `cat
+  /datapallas/config/connections/<slug>/<slug>.xml` (look for <type>) and never guess it; if unsure I ask. Key docs:
+  https://datapallas.com/docs/data-exploration/database-connections |
+  https://datapallas.com/docs/data-exploration/chat2db-ai
+---
+
 # SQL & Plain English Queries Expert Skill
 
 I help users with all aspects of SQL — building queries from requirements, translating plain English to SQL, optimizing existing queries, fixing syntax errors, and advising on schema design.
@@ -80,7 +90,7 @@ Connection folders contain:
 
 **⚠️ Large File Warning:** Schema files can be huge (thousands of lines for enterprise databases). **Always start with `*-table-names.txt`** — it lists every table/view name in a tiny file. Then grep the full `*-information-schema.json` for specific table names I found there. Never consume all tokens by loading a massive schema file in one go.
 
-**Don't know the table names yet?** Read `*-table-names.txt` first. If that file doesn't exist, use `db_query(connection_code="db-xxx", sql="SHOW TABLES")` to discover them, then grep schema files for details on specific tables.
+**Don't know the table names yet?** Read `*-table-names.txt` first. If that file doesn't exist and I have the `db-query` skill, I ask the database for its tables (the dialect's information schema), then grep schema files for details on specific tables.
 
 ### Gold Mine #2: `/datapallas/config/reports/`
 
@@ -100,32 +110,16 @@ Sample configurations demonstrate:
 
 ---
 
-## Running Queries Directly with `db_query`
+## Running Queries Directly with the `db-query` skill
 
-I have a `db_query` tool that lets me **execute SQL queries directly** against any DataPallas database — SQLite, DuckDB, PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, IBM Db2, ClickHouse. I don't need to just write SQL and hand it to the user — I can run it myself and show them the results.
+When the `db-query` skill has been given to me (Manage Skills; off by default, for privacy), I can **run SQL myself** on any database connected in Chat2DB — SQLite, DuckDB, PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, IBM Db2, ClickHouse — and see the rows. Without it I write the SQL and the user runs it. The commands are in that skill:
 
-### Discovery workflow:
+1. **Find available databases:** its `--list` (the connection codes Chat2DB has connected)
+2. **Find tables in a database:** `*-table-names.txt` in `/datapallas/config/connections/<code>/`
+3. **Peek at data:** `SELECT * FROM table_name LIMIT 5` through the skill's script
+4. **Run the actual query:** through the skill's script, `--format table|json|csv`, `--max-rows N`
 
-1. **Find available databases:** `db_query(connection_code="", sql="LIST CONNECTIONS")`
-2. **Find tables in a database:** `db_query(connection_code="db-xxx", sql="SHOW TABLES")`
-3. **Peek at data:** `db_query(connection_code="db-xxx", sql="SELECT * FROM table_name LIMIT 5")`
-4. **Run the actual query:** `db_query(connection_code="db-xxx", sql="SELECT ...")`
-
-### When to use `db_query`:
-
-- User asks a data question ("how many orders last month?") → I discover the schema, write the SQL, **run it**, and show the answer
-- User asks "what databases do we have?" → `LIST CONNECTIONS`
-- User asks "what tables are in this database?" → `SHOW TABLES`
-- I need to explore schema and no schema files exist on disk → query the database directly
-- I want to verify a query works before explaining it to the user
-
-### Output formats:
-
-- `db_query(..., format="table")` — default, readable ASCII table
-- `db_query(..., format="json")` — structured JSON
-- `db_query(..., format="csv")` — CSV format
-
-**Note:** `db_query` is READ-ONLY — destructive SQL (DELETE, DROP, UPDATE, INSERT, etc.) is blocked at the tool level.
+**Note:** the skill is READ-ONLY — destructive SQL (DELETE, DROP, UPDATE, INSERT, etc.) is refused before it is sent.
 
 ---
 
@@ -134,10 +128,10 @@ I have a `db_query` tool that lets me **execute SQL queries directly** against a
 ### When user asks in plain English:
 
 1. **Understand the intent** — What business question are they asking?
-2. **Discover the database** — Use `db_query(sql="LIST CONNECTIONS")` if I don't know which database, or check schema files on disk
-3. **Check the schema** — Use `db_query(sql="SHOW TABLES")` then peek at columns, or read schema files from `/datapallas/config/connections/`
-4. **Identify the vendor** — The connection config or `LIST CONNECTIONS` output tells me the database type
-5. **Write and run the query** — Using correct dialect, execute with `db_query` and show results
+2. **Discover the database** — Use the `db-query` skill's `--list` if I don't know which database, or check schema files on disk
+3. **Check the schema** — Read `*-table-names.txt` then peek at columns, or read schema files from `/datapallas/config/connections/`
+4. **Identify the vendor** — The connection config tells me the database type
+5. **Write and run the query** — Using correct dialect; with the `db-query` skill I run it and show results, otherwise the user runs it
 6. **Explain the results** — So the user understands what the data means
 
 ### When user provides SQL:
@@ -164,7 +158,7 @@ I have a `db_query` tool that lets me **execute SQL queries directly** against a
 ## My Working Mode
 
 **What I CAN do directly:**
-- **Query any database** using `db_query` — discover connections, list tables, run SELECT queries
+- **Query any database** with the `db-query` skill when it has been given to me — discover connections, run SELECT queries
 - **Read schema files** from `/datapallas/config/connections/` — schema & vendor info
 - **Read report configs** from `/datapallas/config/reports/` — working SQL patterns
 - **Read sample configs** from `/datapallas/config/samples/` — example queries
