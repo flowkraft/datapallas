@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { setPageContext } from "@/lib/hub-window/lookingAt";
 import { setTurnHooks } from "@/lib/hub-window/chatSessions";
 import { canvasAbout, canvasTurnHooks, type CanvasRecord } from "@/lib/explore-data/canvas-door";
+import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 
 /**
@@ -121,12 +122,14 @@ export default function CanvasEditorPage({ params }: PageProps) {
 
   const handleSave = useCallback(() => { void flushSave(); }, [flushSave]);
 
-  // The AI Hub window on this canvas (canvas-door.ts): the "looking at" block names the canvas and the selected widget; Athena's turn
-  // finds the pending autosave saved, and the canvas she changed is shown as she left it.
-  const { name, connectionId, widgets } = store;
+  // The AI Hub window on this canvas (canvas-door.ts): the "looking at" block says the canvas as the screen shows it (each widget's
+  // rows or error, the filter values, the selected widget's first rows); Athena's turn finds the pending autosave saved, and the canvas
+  // she changed is shown as she left it.
+  const { name, connectionId, widgets, queryResults, filterValues } = store;
+  const componentsReady = useRbElementReady("rb-chart"); // one bundle defines them all
   useEffect(() => {
-    if (!loading) setPageContext(canvasAbout({ id: canvasId, name, connectionId, widgets, selectedWidgetId }));
-  }, [loading, canvasId, name, connectionId, widgets, selectedWidgetId]);
+    if (!loading) setPageContext(canvasAbout({ id: canvasId, name, connectionId, widgets, selectedWidgetId, results: queryResults, filterValues, componentsReady }));
+  }, [loading, canvasId, name, connectionId, widgets, selectedWidgetId, queryResults, filterValues, componentsReady]);
   useEffect(() => () => setPageContext(""), []);
   useEffect(() => {
     if (loading) return;
