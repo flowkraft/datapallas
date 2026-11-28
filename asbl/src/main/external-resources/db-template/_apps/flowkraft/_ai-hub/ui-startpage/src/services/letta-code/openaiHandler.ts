@@ -122,7 +122,7 @@ type TurnOutcome = { text: string; failed: string | null; usage: Usage };
  * HELD.releaseAfterMs the run is taken for a left-over and cancelled (releaseStuckRun). `signal` (the caller left) aborts the
  * turn, or takes the caller out of the queue (LeftTheQueue).
  */
-async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void): Promise<TurnOutcome> {
+export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void): Promise<TurnOutcome> {
   return withAgentTurn(known.def.key, door, async () => {
     const started = Date.now();
     let text = "", failed: string | null = null, usage = zeroUsage(), released = false;
@@ -161,7 +161,7 @@ async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal
       await closeSession(session);
     }
     return { text, failed, usage };
-  }, { signal, label: door === "kilo" ? "Kilo Code" : "OpenAI endpoint" });
+  }, { signal, label: door === "kilo" ? "Kilo Code" : door === "voice" ? "a call" : "OpenAI endpoint" });
 }
 
 /** POST /api/openai/<agent>/v1/chat/completions. `pathAgent` is the path's agent (`kilo` for Kilo Code's one provider). */

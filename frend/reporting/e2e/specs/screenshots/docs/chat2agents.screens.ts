@@ -205,7 +205,8 @@ async function openWindowChat(page: Page, agent: string): Promise<void> {
   await page.goto(windowChatUrl(agent), { waitUntil: 'networkidle' });
   await page.locator('[data-testid="hub-window"]').waitFor({ state: 'visible', timeout: 20_000 });
   const chat = page.locator(`[data-testid="hub-chat"][data-agent="${agent}"]`);
-  if (!(await chat.isVisible({ timeout: 5_000 }).catch(() => false))) await page.locator('[data-testid="hub-avatar"]').click();
+  // not shown yet: Alt+2 shows the tab's agent's chat box (the avatar, A, now asks to start a call)
+  if (!(await chat.isVisible({ timeout: 5_000 }).catch(() => false))) await page.keyboard.press('Alt+2');
   await chat.locator('[data-testid="hub-chat-input"]').waitFor({ state: 'visible', timeout: 20_000 });
   await page.waitForTimeout(1000);
 }

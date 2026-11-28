@@ -11,6 +11,8 @@ import { withLookingAt } from "./lookingAt";
 export type WindowLine = {
   id: string; role: "user" | "assistant"; text: string; pictures?: string[];
   status?: "queued" | "streaming" | "done" | "stopped" | "error"; error?: string;
+  /** A line of a call (lib/voice/callStore.ts): said or typed in it; an answer in a call. */
+  call?: "spoken" | "typed" | "answer";
 };
 type Waiting = { id: string; text: string; pictures: string[]; block: string };
 type Session = { lines: WindowLine[]; busy: boolean; queue: Waiting[]; abort: AbortController | null };
@@ -113,6 +115,14 @@ export function sendLine(agent: string, text: string, pictures: string[], block:
   changed();
   return pump(agent, fetcher);
 }
+/** A call's line in the agent's chat (lib/voice/callStore.ts): the box shows what was said and typed in the call, and the answers. */
+export function addCallLine(agent: string, l: Omit<WindowLine, "id">): string {
+  const s = sessionOf(agent), id = `c${++ids}`;
+  s.lines = [...s.lines, { id, ...l }];
+  changed();
+  return id;
+}
+export const patchCallLine = (agent: string, id: string, p: Partial<WindowLine>) => patchLine(agent, id, p);
 /** Stops the turn on its way (the lines waiting still go). */
 export const stopTurn = (agent: string) => sessions.get(agent)?.abort?.abort();
 /** For the tests. */

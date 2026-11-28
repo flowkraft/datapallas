@@ -10,14 +10,15 @@ import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/chatSessions";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
+import { clearCall, endCall, sendTyped, setCallMode, startCall, stopTalking, useCall, type CallState, type Pose } from "@/lib/voice/callStore";
 import { Key } from "./Key";
 
 /*
- * The AI Hub window's chat box with one agent (typed until calls come): the lines of the agent's lifelong conversation said
- * here, its answers rendered as the chat pages render them (markdown, PlantUML, html), a line typed while the agent answers waits for its turn,
+ * The AI Hub window's chat box with one agent: the lines of the agent's lifelong conversation said here, voice or typed (a call: the bar
+ * under the head, lib/voice/callStore.ts; a line typed while the call is on goes to the call), its answers rendered as the chat pages render them (markdown, PlantUML, html), a line typed while the agent answers waits for its turn,
  * Stop ends the turn on its way. Pictures: pasted, dropped or picked with the gallery button, shrunk, at most 4, sent with the line (the hub
- * saves them in the agent's office). `block()` is what the user is looking at, put in front of each line. Floating at the bottom right (A or
- * Alt+2 shows or minimizes it) or `inline` in the window's tab (the Kanban boards switched off).
+ * saves them in the agent's office). `block()` is what the user is looking at, put in front of each line. Floating at the bottom right (Alt+2
+ * shows or minimizes it; in a call, A too) or `inline` in the window's tab (the Kanban boards switched off).
  */
 const GalleryIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -25,12 +26,42 @@ const GalleryIcon = () => (
   </svg>
 );
 
+export const POSE: Record<Pose, { word: string; ink: string }> = {
+  connecting: { word: "connecting…", ink: "#6b7280" }, listening: { word: "listening", ink: "#15803d" }, hearing: { word: "hearing you", ink: "#0d9488" },
+  thinking: { word: "thinking", ink: "#d97706" }, speaking: { word: "speaking", ink: "#2563eb" },
+};
+
+/** The call's bar: the agent's pose, Voice or Text, End call; once over, why, and Close. */
+function CallBar({ call, name }: { call: CallState; name: string }) {
+  const over = call.status === "ended", p = POSE[call.pose];
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-base-300 text-xs flex-wrap" data-testid="hub-call-bar" data-status={call.status} data-pose={call.pose} data-mode={call.mode}>
+      <span className="font-semibold">📞 {over ? `The call with ${name} is over` : `In a call with ${name}`}</span>
+      {!over && <span className="badge badge-sm text-white border-0" style={{ background: p.ink }} data-testid="hub-call-pose">{p.word}</span>}
+      {(call.error || call.note) && <span className={call.error ? "text-error" : "opacity-70"} data-testid="hub-call-note">{call.error || call.note}</span>}
+      <span className="flex-1" />
+      {!over && (
+        <div className="join" role="radiogroup" aria-label="Voice or text">
+          {(["voice", "text"] as const).map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={call.mode === m} data-testid={`hub-call-${m}`} className={`btn btn-xs join-item ${call.mode === m ? "btn-primary" : "btn-outline"}`}
+              title={m === "voice" ? "Talk: the microphone on, the answers said" : "Type only: the microphone off, the answers shown"} onClick={() => void setCallMode(m)}>{m === "voice" ? "🎙 Voice" : "⌨ Text"}</button>
+          ))}
+        </div>
+      )}
+      {over
+        ? <button type="button" className="btn btn-outline btn-xs" data-testid="hub-call-clear" onClick={clearCall}>Close</button>
+        : <button type="button" className="btn btn-error btn-xs" data-testid="hub-call-end" onClick={() => void endCall()}>End call</button>}
+    </div>
+  );
+}
+
 function Line({ l, name, last }: { l: WindowLine; name: string; last: boolean }) {
   const lastMark = last ? { "data-last": "true" } : {}; // the newest line of its side (the docs' screenshots take the newest pair)
   if (l.role === "user") {
     return (
-      <div className="chat chat-end" data-testid="hub-chat-line" data-role="user" {...lastMark}>
+      <div className="chat chat-end" data-testid="hub-chat-line" data-role="user" data-call={l.call} {...lastMark}>
         <div className="chat-bubble chat-bubble-primary whitespace-pre-wrap break-words text-sm">
+          {l.call === "spoken" && <span aria-label="said" title="Said in the call" className="mr-1">🎙</span>}
           {l.text}
           {!!l.pictures?.length && <div className="flex gap-1 mt-1 flex-wrap">{l.pictures.map((u, i) => (
             // eslint-disable-next-line @next/next/no-img-element -- a data: URL in the browser, nothing to optimize
@@ -59,7 +90,9 @@ function Line({ l, name, last }: { l: WindowLine; name: string; last: boolean })
 }
 
 export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { agent: string; block: () => string; inline?: boolean; onHide?: () => void; onClose?: () => void }) {
-  const { lines, busy } = useChat(agent);
+  const { lines, busy: typedBusy } = useChat(agent);
+  const call = useCall(), ours = call?.agent === agent ? call : null, inCall = !!ours && ours.status !== "ended";
+  const busy = typedBusy || (inCall && ours.pose === "thinking");
   const cfg = CHAT_AGENTS[agent], name = cfg?.name ?? agent, Avatar = cfg?.Avatar;
   const [text, setText] = useState("");
   const [pictures, setPictures] = useState<string[]>([]);
@@ -73,6 +106,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
 
   const add = (got: string[]) => {
     if (!got.length) return;
+    if (inCall) { setNote("Pictures go with typed lines, not in a call."); return; }
     setPictures((was) => { const r = addPictures(was, got); setNote(r.dropped ? `At most ${MAX_PICTURES} pictures with a line: ${r.dropped} left out.` : ""); return r.pictures; });
   };
   const fromFiles = async (files: Iterable<File>) => add(await picturesFrom(files));
@@ -81,6 +115,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const send = () => {
     const t = text.trim();
     if (!t && !pictures.length) return;
+    if (inCall) { if (!t) return; void sendTyped(t, block()).then((e) => setNote(e ?? "")); setText(""); return; }
     void sendLine(agent, t || "(a picture)", pictures, block());
     setText(""); setPictures([]); setNote("");
   };
@@ -92,9 +127,11 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       <div className="flex items-center gap-2 px-3 py-2 border-b border-base-300">
         {Avatar && <Avatar size={28} />}
         <div className="flex-1 min-w-0 text-sm font-semibold truncate">{name}{busy && <span className="loading loading-dots loading-xs ml-2 align-middle" />}</div>
-        {onHide && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-hide" title="Minimize the chat box (Alt+2; A on the agent's tab)" aria-label="Minimize the chat box" onClick={onHide}>▁<Key k="Alt+2" /></button>}
-        {onClose && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-close" title="Close the chat box (the conversation stays: A opens it again)" aria-label="Close the chat box" onClick={onClose}>✕</button>}
+        {!inCall && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-call" title={`Start a call with ${name}: talk, or type, on the same conversation`} onClick={() => void startCall(agent, block())}>📞 Call</button>}
+        {onHide && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-hide" title="Minimize the chat box (Alt+2; in a call, A on the agent's tab too)" aria-label="Minimize the chat box" onClick={onHide}>▁<Key k="Alt+2" /></button>}
+        {onClose && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-close" title="Close the chat box (the conversation stays: Alt+2 opens it again)" aria-label="Close the chat box" onClick={onClose}>✕</button>}
       </div>
+      {ours && <CallBar call={ours} name={name} />}
       <div className="flex-1 min-h-0 overflow-auto px-3 py-2" data-testid="hub-chat-lines">
         {!lines.length && <div className="text-sm opacity-60 py-4 text-center" data-testid="hub-chat-empty">Write to {name}. With each line {name} gets what you are looking at here.</div>}
         {lines.map((l, i) => <Line key={l.id} l={l} name={name} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
@@ -114,11 +151,11 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       {note && <div className="px-3 pt-1 text-xs text-warning" data-testid="hub-chat-note">{note}</div>}
       <div className="flex items-end gap-2 p-2 border-t border-base-300" data-hub-chat-input>
         <input ref={gallery} type="file" accept="image/*" multiple hidden data-testid="hub-chat-gallery-input" onChange={(e) => { const f = e.target.files; e.target.value = ""; if (f) void fromFiles(Array.from(f)); }} />
-        <button type="button" className="btn btn-ghost btn-sm btn-square" data-testid="hub-chat-gallery" title={`Attach a picture (or paste or drop one; at most ${MAX_PICTURES})`} aria-label="Attach a picture" onClick={() => gallery.current?.click()}><GalleryIcon /></button>
-        <textarea ref={input} rows={2} className="textarea textarea-bordered textarea-sm flex-1 min-w-0 resize-none" data-testid="hub-chat-input" placeholder={`Message ${name}…`}
+        <button type="button" className="btn btn-ghost btn-sm btn-square" data-testid="hub-chat-gallery" disabled={inCall} title={inCall ? "Pictures go with typed lines, not in a call" : `Attach a picture (or paste or drop one; at most ${MAX_PICTURES})`} aria-label="Attach a picture" onClick={() => gallery.current?.click()}><GalleryIcon /></button>
+        <textarea ref={input} rows={2} className="textarea textarea-bordered textarea-sm flex-1 min-w-0 resize-none" data-testid="hub-chat-input" placeholder={inCall ? `Type to ${name} in the call…` : `Message ${name}…`}
           value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onPaste={onPaste} />
         {busy
-          ? <button type="button" className="btn btn-sm btn-outline" data-testid="hub-chat-stop" title="Stop the answer on its way (the lines waiting still go)" onClick={() => stopTurn(agent)}>■ Stop</button>
+          ? <button type="button" className="btn btn-sm btn-outline" data-testid="hub-chat-stop" title="Stop the answer on its way (the lines waiting still go)" onClick={() => (inCall ? stopTalking() : stopTurn(agent))}>■ Stop</button>
           : null}
         <button type="button" className="btn btn-sm btn-primary" data-testid="hub-chat-send" disabled={!text.trim() && !pictures.length} onClick={send}>Send</button>
       </div>

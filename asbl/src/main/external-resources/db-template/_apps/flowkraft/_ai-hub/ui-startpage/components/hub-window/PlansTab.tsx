@@ -112,7 +112,7 @@ export function PlansTab({ asked, shownPath, reload, active, boards, keysRef, on
       <div className="flex flex-col flex-1 min-w-0 min-h-0">
         {plan ? (
           <PlanPane key={plan.path} path={plan.path} todo={asked?.path === plan.path ? asked.todo : undefined} ask={asked?.path === plan.path ? asked.ask : undefined}
-            agentName={nameOf(plan.writer)} cards={cards} keysRef={keysRef} active={active}
+            agent={plan.writer} agentName={nameOf(plan.writer)} cards={cards} keysRef={keysRef} active={active}
             onView={(slide) => onView({ path: plan.path, ...(slide ? { slide } : {}) })} onImplement={(open) => onImplement(plan.writer, plan.path, open)} onGone={() => setList((n) => n + 1)} />
         ) : rows && !rows.length ? <div className="m-auto opacity-60" data-testid="plans-tab-none">No plan yet.</div>
           : !err && <div className="m-auto"><span className="loading loading-spinner" /></div>}

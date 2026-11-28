@@ -24,6 +24,10 @@ services:
         condition: service_started
       key-proxy:
         condition: service_started
+      livekit:
+        condition: service_started
+      voice-worker:
+        condition: service_started
     # The AI Hub now reaches the DataPallas backend from its own server side (the /api/dp proxy)
     # instead of from the user's browser, so the CONTAINER has to be able to resolve the host.
     # Docker Desktop provides host.docker.internal automatically; plain Linux Docker does not, and
@@ -52,6 +56,16 @@ services:
       # The agents' Kanban boards on the screens (the Agents cards, the Kanban View, each agent's Kanban board tab): on.
       # AGENTS_KANBAN_BOARDS=off in this folder's .env hides them from the next start; the agents keep their boards anyway.
       - AGENTS_KANBAN_BOARDS=${AGENTS_KANBAN_BOARDS:-on}
+      # Voice calls (helpers/livekit, helpers/voice-worker): the hub signs the call tokens with LiveKit's per-install keys (read-only volume)
+      # and runs every utterance and typed line of a call through the agent's queue. LIVEKIT_PUBLIC_URL is the address the browsers reach
+      # LiveKit at; empty: ws(s)://<the address the AI Hub was opened at>:7880.
+      - LIVEKIT_KEYS_FILE=/livekit-keys/livekit.env
+      - LIVEKIT_INTERNAL_URL=http://flowkraft-ai-hub-livekit:7880
+      - LIVEKIT_PUBLIC_URL=${LIVEKIT_PUBLIC_URL:-}
+      - VOICE_AGENT_NAME=ai-hub-voice
+      - VOICE_SAY_URL=http://flowkraft-ai-hub-voice-worker:8082/say
+      # ...and the voice worker's token for the key-proxy here, while an account that serves speech is connected (AI Providers).
+      - VOICE_WORKER_KEY_PROXY_DIR=/voice-worker-key-proxy
     ports:
       - "8440:3000"  # AI Hub Dashboard UI
     volumes:
@@ -71,6 +85,10 @@ services:
       # repositories and the transcripts there (helpers/letta-code/patches/agent-perms.sh gives it those folders only; the rest stays
       # root's). Its backups of what it removes go into ai-hub-data.
       - letta-code-data:/letta-data
+      # LiveKit's keys (made by the livekit service at its first start), read-only
+      - livekit-keys:/livekit-keys:ro
+      # the voice worker's token for the key-proxy (written by the hub, read by the voice worker only)
+      - voice-worker-key-proxy:/voice-worker-key-proxy
     restart: unless-stopped
     networks:
       - ai-hub-network
@@ -164,6 +182,54 @@ services:
       # config.json and keys.json, written by the hub (AI Providers); no agent container mounts this volume
       - key-proxy-files:/etc/key-proxy:ro
     restart: unless-stopped
+
+  # LiveKit, the calls' media server (helpers/livekit/start.sh): its key pair is made per install at the first start, its config from
+  # LIVEKIT_NODE_IP (the address the browsers reach this machine at; not set: 127.0.0.1, a desktop install). The browsers reach it on 7880
+  # (signalling), TCP 7881 and UDP 50000-50100 (the media).
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    container_name: flowkraft-ai-hub-livekit
+    entrypoint: ["/bin/sh", "/helpers/start.sh"]
+    environment:
+      - LIVEKIT_NODE_IP=${LIVEKIT_NODE_IP:-}
+    volumes:
+      - ./helpers/livekit:/helpers:ro
+      - livekit-keys:/livekit-keys
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+    restart: unless-stopped
+    networks:
+      - ai-hub-network
+      - default
+
+  # The voice worker (helpers/voice-worker): in each call it hears (voice detection, speech to text through the key-proxy's stt service), speaks
+  # in each agent's voice (espeak, Piper, or the cloud through the key-proxy's tts service) and stops when the user cuts in; the hub does the
+  # rest. Also "Read it aloud" (say, port 8082, for the hub only). No provider key here: its own token for the key-proxy only.
+  voice-worker:
+    build:
+      context: ./helpers/voice-worker
+    container_name: flowkraft-ai-hub-voice-worker
+    depends_on:
+      - livekit
+    environment:
+      - LIVEKIT_URL=ws://flowkraft-ai-hub-livekit:7880
+      - LIVEKIT_KEYS_FILE=/livekit-keys/livekit.env
+      - VOICE_AGENT_NAME=ai-hub-voice
+      - VOICE_APP_URL=http://flowkraft-ai-hub-frend:3000
+      - VOICE_STT_URL=http://flowkraft-ai-hub-letta-code:8080/stt
+      - VOICE_TTS_URL=http://flowkraft-ai-hub-letta-code:8080/tts
+      - VOICE_KEY_PROXY_TOKEN_FILE=/run/key-proxy/voice-worker.token
+    volumes:
+      - livekit-keys:/livekit-keys:ro
+      - voice-worker-key-proxy:/run/key-proxy:ro
+      # Piper's voices, downloaded on first use
+      - voice-worker-piper:/models/piper
+    restart: unless-stopped
+    networks:
+      - ai-hub-network
+      - default
 
   code-server:
     container_name: flowkraft-ai-hub-code-server
@@ -259,4 +325,7 @@ volumes:
   key-proxy-files:
   code-server-claude:
   code-server-key-proxy:
+  livekit-keys:
+  voice-worker-key-proxy:
+  voice-worker-piper:
 

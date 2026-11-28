@@ -75,6 +75,8 @@ RUN mkdir -p ./data && chown nextjs:nodejs ./data
 RUN mkdir -p /key-proxy && chown nextjs:nodejs /key-proxy
 # The code-server-key-proxy volume (code-server's token for the key-proxy, written by AI Providers); this user's too.
 RUN mkdir -p /code-server-key-proxy && chown nextjs:nodejs /code-server-key-proxy
+# The voice-worker-key-proxy volume (the voice worker's token for the key-proxy, written by AI Providers); this user's too.
+RUN mkdir -p /voice-worker-key-proxy && chown nextjs:nodejs /voice-worker-key-proxy
 
 # Create public directory (may be empty)
 RUN mkdir -p ./public

@@ -27,6 +27,11 @@ The services the hub writes:
   (`__devcontainer/code-server/claude-key-proxy.sh`). The hub writes that token, plain text, into the `code-server-key-proxy`
   volume, which code-server mounts read-only; it never holds the key. Forgetting the account removes the service, and the token
   too unless another service still names `code-server`.
+- `stt` and `tts`: while the OpenRouter account is connected, its API (`https://openrouter.ai/api/v1`, the key as a bearer token)
+  for `voice-worker` only: the voice worker of the calls sends speech to text to `http://flowkraft-ai-hub-letta-code:8080/stt`
+  (`/audio/transcriptions`) and, with the cloud voices, text to speech to `.../tts` (`/audio/speech`), with its own token, which the
+  hub writes into the `voice-worker-key-proxy` volume (read-only for the worker). Forgetting the account removes both, and the
+  token too.
 
 Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped and the real one
 set), forward the request and the answer unchanged and streamed, log one line: caller, service, method, path without the query,

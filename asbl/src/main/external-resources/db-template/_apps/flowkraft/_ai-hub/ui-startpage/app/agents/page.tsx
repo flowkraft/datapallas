@@ -8,12 +8,13 @@ import { TeamKanban } from '@/components/agent-board/BoardCard';
 import { SyncStatus, type SyncStatusView } from '@/components/agents-lc/SyncStatus';
 import { PlansView } from '@/components/agents-lc/PlansView';
 import { AIProviders } from '@/components/agents-lc/AIProviders';
+import { MeetingsPanel } from '@/components/agents-lc/MeetingsPanel';
 import { openAgentChat } from '@/lib/hub-window/windowStore';
 
 /**
  * The Agents page on Letta Code: The Team (a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the shared
  * lobby and of the selected agents' offices, each opening on the AI Hub window's Plans tab; Kanban View, the selected
- * agents' boards as one) and, above it, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
+ * agents' boards as one; Meetings, a call with an agent, which a card's Talk or /agents?talk=<agent> starts) and, above it, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
  * switch AGENTS_KANBAN_BOARDS is on. No Provision: the agents are created and refreshed without a button. Settings holds
  * AI Providers (accounts and the agents' main model).
  */
@@ -25,6 +26,8 @@ export default function AgentsLcPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [kanban, setKanban] = useState(false);
   const [view, setView] = useState<TeamView>('agents');
+  const [talk, setTalk] = useState<{ agent: string; n: number } | null>(null);
+  const talkTo = useCallback((agent: string) => { setView('meetings'); setTalk({ agent, n: Date.now() }); }, []);
   const boards = useBoards(kanban);
 
   const load = useCallback(async () => {
@@ -53,6 +56,17 @@ export default function AgentsLcPage() {
     u.searchParams.delete('chat');
     window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
   }, []);
+  // /agents?talk=<agent> (a card's Talk opened in a new tab, a link): the Meetings tab, the call with that agent started
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const u = new URL(window.location.href), agent = u.searchParams.get('talk');
+      if (!agent || !/^[a-z0-9-]{1,40}$/.test(agent)) return;
+      u.searchParams.delete('talk');
+      window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
+      talkTo(agent);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [talkTo]);
 
   const shown = useMemo(() => cards.filter((c) => selected?.has(c.key)), [cards, selected]);
   const shownView: TeamView = view === 'kanban' && !kanban ? 'agents' : view;
@@ -81,12 +95,14 @@ export default function AgentsLcPage() {
           <TeamViews view={shownView} onView={setView} kanban={kanban} />
         </div>
         {kanban && boards.error && <div className="alert alert-error text-sm" role="alert">Could not load the Kanban boards: {boards.error}</div>}
-        {shownView === 'plans' ? (
+        {shownView === 'meetings' ? (
+          <MeetingsPanel cards={shown} talk={talk} />
+        ) : shownView === 'plans' ? (
           <PlansView agents={shown.map((c) => c.key)} />
         ) : shownView === 'kanban' ? (
           boards.data ? <TeamKanban boards={boards.data.boards} agents={shown.map((c) => c.key)} now={boards.at} /> : <div className="py-6 text-center"><span className="loading loading-spinner" /></div>
         ) : (
-          <AgentCards cards={shown} boards={kanban ? boards.data : undefined} now={boards.at} />
+          <AgentCards cards={shown} boards={kanban ? boards.data : undefined} now={boards.at} onTalk={talkTo} />
         )}
       </div>
 

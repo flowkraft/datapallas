@@ -1,0 +1,20 @@
+# The voice worker (the AI Hub's calls)
+
+A LiveKit agent (`@livekit/agents`, pinned) that hears and speaks for the AI Hub in a call: the user's microphone goes through an
+echo gate and a voice activity detector (Silero), each utterance to speech to text, its words to the AI Hub; the hub gives them to
+the agent in a turn on its own queue and sends back the sentences to say, which the worker speaks in the agent's voice. The
+agents' turns are the hub's: the worker never calls a model of its own.
+
+- **Speech to text:** the key-proxy's `stt` service (an OpenAI-compatible `/audio/transcriptions`, OpenRouter by default), with
+  the model the hub names (`deepgram/nova-3` by default) and the agents' names and words as hints. The hub writes the worker's
+  key-proxy token when an OpenRouter account is connected (AI Providers).
+- **Voices:** espeak (default), Piper (local, its voices downloaded into the `voice-worker-piper` volume on first use) or the cloud
+  (the key-proxy's `tts` service, `/audio/speech`). The engine and each agent's voice come from the hub's voice settings at each
+  call's start.
+- **Read it aloud:** `POST /say { agent, text }` on port 8082 (inside the stack only, with the key the hub and the worker make from
+  the LiveKit secret) returns a WAV in the agent's voice: R in the AI Hub window.
+
+It reads the LiveKit keys from the `livekit-keys` volume (`start.sh` waits for them) and everything else from the environment the
+compose gives it (`src/config.ts`).
+
+Tests: `npm install && sh tests/run-unit-tests.sh` (fast, no network but a local stub, no model).

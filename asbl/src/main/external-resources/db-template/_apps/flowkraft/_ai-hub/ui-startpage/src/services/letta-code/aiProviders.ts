@@ -22,6 +22,9 @@ import { DEFAULT_MODEL } from "../../agents-lc/common";
  * shows its own token (keys.json callers.code-server, also written to the code-server-key-proxy volume for it) and never the key.
  * The hub reads the proxy's usage log (the Agents Events & Debug page) with its own token: keys.json callers.ai-hub, named in
  * config.json usage.callers.
+ * While the OpenRouter account is connected, the proxy also has the voice worker's two services: `stt` (speech to text, OpenRouter's
+ * `/audio/transcriptions`) and `tts` (the cloud voices, `/audio/speech`); the voice worker shows its own token (keys.json
+ * callers.voice-worker, also written to the voice-worker-key-proxy volume for it) and never the key.
  */
 
 export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other";
@@ -70,6 +73,10 @@ const writeSettings = (s: Settings) => writeJson(settingsFile(), s, 0o644);
 const keysFile = () => join(keyProxyDir(), "keys.json");
 const configFile = () => join(keyProxyDir(), "config.json");
 export const codeServerTokenFile = () => join(process.env.CODE_SERVER_KEY_PROXY_DIR || "/code-server-key-proxy", "code-server.token");
+export const voiceWorkerTokenFile = () => join(process.env.VOICE_WORKER_KEY_PROXY_DIR || "/voice-worker-key-proxy", "voice-worker.token");
+/** The account that serves the voice worker's speech to text and cloud voices (OpenRouter by default; the Speech to Text tab may change it). */
+export const VOICE_ACCOUNT: AccountId = "openrouter";
+const VOICE_CALLER = "voice-worker";
 /** Anthropic's own API, as Claude Code calls it (`<base>/v1/messages`, the key in x-api-key). */
 const ANTHROPIC_SERVICE = { upstream: "https://api.anthropic.com", auth: { type: "header", name: "x-api-key" }, callers: ["code-server"] };
 
@@ -185,6 +192,50 @@ function writeAnthropicService(on: boolean) {
   } catch { /* no code-server volume here */ }
 }
 
+/**
+ * The proxy's `stt` and `tts` services for the voice worker, on while the voice account (OpenRouter) is connected: its OpenAI-compatible base
+ * URL and key, the voice worker's token (made once, kept while any service names it) and the token's copy for the worker. Off: all gone,
+ * and a call hears nothing until an account is connected (the call screen says so). The keys first when on and last when off.
+ */
+export function writeVoiceServices(on: boolean) {
+  const config = readJson(configFile());
+  const keys = readJson(keysFile());
+  const services: Json = { ...(config.services || {}) };
+  const keyServices: Json = { ...(keys.services || {}) };
+  const callers: Json = { ...(keys.callers || {}) };
+  const upstream = on ? baseUrlOf(VOICE_ACCOUNT) : "", key = on ? keyOf(VOICE_ACCOUNT) : "";
+  if (on && upstream && key) {
+    for (const name of ["stt", "tts"]) {
+      services[name] = { upstream, auth: { type: "bearer" }, callers: [VOICE_CALLER] };
+      keyServices[name] = { key };
+    }
+    if (typeof callers[VOICE_CALLER] !== "string" || callers[VOICE_CALLER].length < 24) callers[VOICE_CALLER] = randomBytes(24).toString("hex");
+    writeJson(keysFile(), { ...keys, services: keyServices, callers });
+    writeJson(configFile(), { ...config, services });
+  } else {
+    delete services.stt; delete services.tts;
+    delete keyServices.stt; delete keyServices.tts;
+    if (!Object.values(services).some((x: any) => Array.isArray(x?.callers) && x.callers.includes(VOICE_CALLER))) delete callers[VOICE_CALLER];
+    writeJson(configFile(), { ...config, services });
+    writeJson(keysFile(), { ...keys, services: keyServices, callers });
+  }
+  // the voice worker's copy of its token; an AI Hub without the worker's volume (local development) has no worker to tell
+  try {
+    if (typeof callers[VOICE_CALLER] === "string") writeText(voiceWorkerTokenFile(), callers[VOICE_CALLER]);
+    else rmSync(voiceWorkerTokenFile(), { force: true });
+  } catch { /* no voice worker volume here */ }
+}
+
+/** An installation whose voice account was connected before the voice came gets its `stt` and `tts` services now; true when they are there. */
+export function ensureVoiceServices(): boolean {
+  try {
+    if (!keyOf(VOICE_ACCOUNT)) return false;
+    const services = readJson(configFile()).services || {};
+    if (!services.stt || !services.tts || !existsSync(voiceWorkerTokenFile())) writeVoiceServices(true);
+    return true;
+  } catch { return false; }
+}
+
 /** Connects an account: its key (when given) into keys.json, its address (Other only) into the settings. */
 export function saveAccount(id: string, input: { key?: string; baseUrl?: string }) {
   const a = accountDef(id);
@@ -206,6 +257,7 @@ export function saveAccount(id: string, input: { key?: string; baseUrl?: string 
   writeSettings(s);
   if (s.main?.account === a.id) writeLlmService(s);
   if (a.id === "anthropic") writeAnthropicService(true);
+  if (a.id === VOICE_ACCOUNT) writeVoiceServices(true);
   return providersView();
 }
 
@@ -217,6 +269,7 @@ export function forgetAccount(id: string) {
   const keys = readJson(keysFile());
   if (keys.accounts?.[a.id]) { delete keys.accounts[a.id]; writeJson(keysFile(), keys); }
   if (a.id === "anthropic") writeAnthropicService(false);
+  if (a.id === VOICE_ACCOUNT) writeVoiceServices(false);
   delete s.accounts[a.id];
   writeSettings(s);
   return providersView();

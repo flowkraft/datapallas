@@ -1,0 +1,17 @@
+{
+  "name": "ai-hub-voice-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The AI Hub's voice worker: the LiveKit worker of the agents' calls (voice detection, speech to text, speech in each agent's voice), audio only",
+  "scripts": {
+    "start": "node src/worker/main.ts start",
+    "test": "sh tests/run-unit-tests.sh"
+  },
+  "dependencies": {
+    "@livekit/agents": "1.9.1",
+    "@livekit/agents-plugin-silero": "1.9.1",
+    "@livekit/rtc-node": "1.1.0",
+    "undici": "7.30.0"
+  }
+}

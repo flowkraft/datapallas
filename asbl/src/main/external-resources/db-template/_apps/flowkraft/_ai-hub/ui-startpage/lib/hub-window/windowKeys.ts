@@ -7,7 +7,8 @@ import { altDigit, shortcutLetter, sizeKey } from "./keys";
  *   Alt+2        shows or minimizes the chat box (none yet: the tab's agent's)
  *   Alt+3        kept for a call's todo list
  * and while the window is shown:
- *   A            the chat box with the tab's agent, shown or minimized
+ *   A            a call with the tab's agent: "Start a call …? Yes No" (Y yes, Esc no); once it is on, its chat box shown or minimized
+ *   R            read the slide shown aloud (a Plans slide, an agent tab's card), in the agent's voice; again: pause and go on
  *   N            the next tab        M   full screen and back        U   read the board again now        Esc   close
  *   ← →          the slide before / after; Shift+← Shift+→ the first / last
  *   + -          the chat box bigger / smaller
@@ -18,7 +19,7 @@ import { altDigit, shortcutLetter, sizeKey } from "./keys";
  */
 export type KeyAction =
   | "open" | "toggle-min" | "chat-box" | "chat" | "next-tab" | "full-screen" | "refresh" | "close"
-  | "prev" | "next" | "first" | "last" | "bigger" | "smaller" | "plan-view" | "plan-edit";
+  | "prev" | "next" | "first" | "last" | "bigger" | "smaller" | "plan-view" | "plan-edit" | "read" | "yes";
 export type KeyLike = Pick<KeyboardEvent, "key" | "code" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "isComposing" | "repeat" | "defaultPrevented">;
 /** Where the key was pressed: `shown` the window is open and not minimized; `typing` in a field; `inChat` in the chat box; `inEditor` in a plan's
  * editor (Plans tab); `dialog` a dialog is over the window. */
@@ -45,6 +46,8 @@ export function windowKey(e: KeyLike, at: KeyPlace): KeyAction | null {
     case "u": return "refresh";
     case "s": return "plan-view";
     case "w": return "plan-edit";
+    case "r": return "read";
+    case "y": return "yes";
   }
   const size = sizeKey(ev, at.typing); // before the letters: + and - are one-character keys too
   if (size) return size > 0 ? "bigger" : "smaller";

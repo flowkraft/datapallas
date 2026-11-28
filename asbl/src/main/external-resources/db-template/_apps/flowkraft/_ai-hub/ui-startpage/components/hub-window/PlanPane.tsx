@@ -7,7 +7,9 @@ import type { PlanFile, TodoCard } from "@/lib/hub-window/planView";
 import { COLUMN_LOOK } from "@/lib/hub-window/boardSlides";
 import type { KeyAction } from "@/lib/hub-window/windowKeys";
 import { slideAfter } from "@/lib/hub-window/windowKeys";
+import { planSlideSpoken } from "@/lib/voice/readText";
 import { Stamp } from "./BoardDeck";
+import { ReadAloudBar, useReadAloud } from "./ReadAloud";
 import { Key } from "./Key";
 
 /*
@@ -17,7 +19,8 @@ import { Key } from "./Key";
  * of it) in place: "● Not saved" while it differs, Ctrl+S saves, Esc, Alt+W or ✎ ends the edit and saves; a plan an agent changed meanwhile
  * is not overwritten (the save says so). The plan as it is now shows within a few seconds when an agent changes it (it ticks a TODO), except
  * while it is edited. A TODO's slide has the Kanban cards that link it (their plan tags). "Implement" asks the plan's agent, in its chat box,
- * to implement the open TODOs (decision 39), after "Sure?". `onView` is told the slide shown, for the "looking at" block.
+ * to implement the open TODOs (decision 39), after "Sure?". R reads the slide shown aloud in the voice of the plan's agent (`agent`), its words
+ * lit (ReadAloud.tsx). `onView` is told the slide shown, for the "looking at" block.
  */
 const POLL_MS = 4000;
 const INLINE = /(`[^`]+`|\*\*[^*]+\*\*|__[^_]+__|\[[^\]]+\]\([^)\s]+\))/g;
@@ -60,8 +63,8 @@ function KindStamp({ slide }: { slide: Slide }) {
 type Edit = { part?: Part; draft: string; base: string };
 export type PlanPaneKeys = MutableRefObject<((a: KeyAction) => boolean) | null>;
 
-export function PlanPane({ path, todo, ask, agentName, cards, keysRef, active, onView, onImplement, onGone }: {
-  path: string; todo?: number; ask?: number; agentName: string; cards: Map<number, TodoCard[]>; keysRef: PlanPaneKeys; active: boolean;
+export function PlanPane({ path, todo, ask, agent, agentName, cards, keysRef, active, onView, onImplement, onGone }: {
+  path: string; todo?: number; ask?: number; agent: string; agentName: string; cards: Map<number, TodoCard[]>; keysRef: PlanPaneKeys; active: boolean;
   onView: (slide?: { n: number; of: number; text: string }) => void; onImplement: (open: number) => void; onGone: () => void;
 }) {
   const [file, setFile] = useState<PlanFile | null | undefined>(undefined); // undefined: loading; null: not there
@@ -106,6 +109,9 @@ export function PlanPane({ path, todo, ask, agentName, cards, keysRef, active, o
     if (k >= 0) { setSlide(k); setView("slides"); }
   }
   const shown = view === "slides" ? slides[at] : undefined;
+  const spoken = useMemo(() => (shown && !edit ? planSlideSpoken(shown.text) : ""), [shown, edit]);
+  const nextSpoken = useMemo(() => (shown && slides[at + 1] ? planSlideSpoken(slides[at + 1].text) : undefined), [shown, slides, at]);
+  const reader = useReadAloud(`plan:${path}#${at}:${view}`, agent, spoken, nextSpoken);
   useEffect(() => { onView(shown ? { n: at + 1, of: slides.length, text: shown.text } : undefined); }, [shown, at, slides.length, onView]);
   useEffect(() => { if (!editing) box.current?.scrollTo(0, 0); }, [at, view, editing]);
 
@@ -152,6 +158,7 @@ export function PlanPane({ path, todo, ask, agentName, cards, keysRef, active, o
       if (a === "plan-edit") { if (editing) void stopEdit(); else startEdit(); return true; }
       if (editing) return false;
       if (a === "plan-view") { toggleView(); return true; }
+      if (a === "read") { if (view === "slides") reader.toggle(); return true; }
       if (view === "slides" && (a === "prev" || a === "next" || a === "first" || a === "last")) { go(slideAfter(a, at, slides.length)); return true; }
       return false;
     };
@@ -224,6 +231,7 @@ export function PlanPane({ path, todo, ask, agentName, cards, keysRef, active, o
           <button type="button" className="btn btn-outline btn-xs" data-testid="plan-slide-next" disabled={editing || at >= last} onClick={() => go(at + 1)} title="The next part (→; Shift+→ the last)" aria-keyshortcuts="ArrowRight">Next ›</button>
         </div>
       )}
+      {view === "slides" && !editing && <ReadAloudBar r={reader} name={agentName} />}
       <div ref={box} data-testid={view === "slides" ? "plan-slide" : "plan-whole"} data-kind={shown?.kind} className="rounded-md overflow-auto flex-1 min-h-0 flex flex-col text-gray-900"
         style={view === "slides" && c ? { borderLeft: `6px solid ${c.ink}`, background: c.tint, padding: "16px 24px", lineHeight: 1.6 } : { border: "1px solid #dee2e6", background: "#fff", padding: "12px 16px", lineHeight: 1.6 }}>
         {editor ?? (view === "slides" ? (shown ? <div className="max-w-4xl"><PlanMd text={shown.text} /></div> : <p className="opacity-60">This plan has no parts to show.</p>)

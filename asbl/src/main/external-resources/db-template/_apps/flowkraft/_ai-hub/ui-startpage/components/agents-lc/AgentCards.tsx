@@ -42,12 +42,13 @@ export function TeamChips({ cards, selected, onChange }: { cards: CardView[]; se
   );
 }
 
-export type TeamView = "agents" | "kanban" | "plans";
+export type TeamView = "agents" | "kanban" | "plans" | "meetings";
 
-/** The views of The Team: Agents View (the cards), Kanban View (the selected agents' boards as one; only while the boards are on) and Plans
- * (the plans of the lobby and of the selected agents' offices; a click opens one on the AI Hub window's Plans tab). */
+/** The views of The Team: Agents View (the cards), Kanban View (the selected agents' boards as one; only while the boards are on), Plans
+ * (the plans of the lobby and of the selected agents' offices; a click opens one on the AI Hub window's Plans tab) and Meetings (a call with
+ * an agent; a card's Talk opens it). */
 export function TeamViews({ view, onView, kanban }: { view: TeamView; onView: (v: TeamView) => void; kanban: boolean }) {
-  const views: [TeamView, string][] = [["agents", "Agents View"], ...(kanban ? [["kanban", "Kanban View"] as [TeamView, string]] : []), ["plans", "Plans"]];
+  const views: [TeamView, string][] = [["agents", "Agents View"], ...(kanban ? [["kanban", "Kanban View"] as [TeamView, string]] : []), ["plans", "Plans"], ["meetings", "Meetings"]];
   return (
     <div className="flex items-center gap-4" role="radiogroup" aria-label="View" id="team-views">
       {views.map(([v, label]) => (
@@ -61,10 +62,11 @@ export function TeamViews({ view, onView, kanban }: { view: TeamView; onView: (v
 }
 
 /**
- * The Agents View: one card per selected agent, Chat on each (Mnemosyne's is her page, the others' open the AI Hub window). With `boards`
+ * The Agents View: one card per selected agent, Chat on each (Mnemosyne's is her page, the others' open the AI Hub window) and Talk (a call on
+ * the Meetings tab: `onTalk`, the address too, /agents?talk=<agent>). With `boards`
  * (the Kanban boards are on): when the agent's board changed, and its board inside the card; Mnemosyne's card says she keeps none.
  */
-export function AgentCards({ cards, boards, now = 0 }: { cards: CardView[]; boards?: Boards | null; now?: number }) {
+export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView[]; boards?: Boards | null; now?: number; onTalk?: (agent: string) => void }) {
   if (!cards.length) return <div className="text-sm text-base-content/60 py-8 text-center">No agent selected.</div>;
   return (
     <div id="agent-cards" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -92,6 +94,8 @@ export function AgentCards({ cards, boards, now = 0 }: { cards: CardView[]; boar
             {/* Athena, Hephaestus, Hermes, Apollo: the AI Hub window on their tab (the address too, /agents?chat=<agent>); Mnemosyne: her page */}
             <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-primary"
               onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && openAgentChat(c.key)) e.preventDefault(); }}>Chat</Link>
+            <Link id={`agent-talk-${c.key}`} href={`/agents?talk=${c.key}`} className="btn btn-sm btn-outline" title={`A call with ${c.name}, voice or typed, on the Meetings tab`}
+              onClick={(e) => { if (onTalk && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); onTalk(c.key); } }}>📞 Talk</Link>
           </div>
         </div>
       ))}

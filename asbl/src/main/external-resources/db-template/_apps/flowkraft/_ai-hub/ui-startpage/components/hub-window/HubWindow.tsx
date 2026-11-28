@@ -13,8 +13,11 @@ import { implementLine } from "@/lib/hub-window/planView";
 import { BUILDER_LABEL, HUB_TABS, PROJECTS, codeServerOn, linksOf, nextTab, tabOf, type HubTabKey } from "@/lib/hub-window/tabs";
 import { slideAfter, type KeyAction } from "@/lib/hub-window/windowKeys";
 import { closeHubWindow, openPlanTodo, setBoardsOff, setBuilder, setFullScreen, setMinimized, showChat, showTab, tabAgent, toggleChat, useHubWindow } from "@/lib/hub-window/windowStore";
+import { callOn, lookingChanged, startCall, useCall } from "@/lib/voice/callStore";
+import { boardCardSpoken } from "@/lib/voice/readText";
 import { BoardDeck } from "./BoardDeck";
-import { ChatPanel } from "./ChatPanel";
+import { ChatPanel, POSE } from "./ChatPanel";
+import { ReadAloudBar, useReadAloud } from "./ReadAloud";
 import { Key } from "./Key";
 import { Links } from "./Links";
 import { PlansTab } from "./PlansTab";
@@ -24,8 +27,10 @@ import { PlansTab } from "./PlansTab";
  * bottom left (▁ or Alt+1), full screen (M), closed by ✕ or Esc only (a click beside it does nothing). Its tabs: Athena's (the first, the one G
  * opens), Hephaestus's, the Grails / Next.js tab (a switch picks Hermes or Apollo) and Plans. An agent tab shows the agent's Kanban board as
  * slides (Doing, then To Do, then Done; read again every minute and on U); with the boards switched off, the chat box in their place. Plans
- * shows the plans (PlansTab.tsx), its chat box the agent of the plan shown. At the bottom: "🔗 Links" and the agent's avatar (A: the chat box
- * at the bottom right). The builders' tabs have "Show Code Server": a second inner tab with the Code Server on the agent's project.
+ * shows the plans (PlansTab.tsx), its chat box the agent of the plan shown. At the bottom: "🔗 Links" and the agent's avatar: a click or A asks
+ * "Start a call with <agent> about <the tab>? Yes No" (Y, Esc), then the call runs in the chat box at the bottom right, voice or typed, and A
+ * shows or hides it; the avatar's ring is the agent's pose in the call (listening, thinking, speaking). R reads the card shown aloud in the
+ * agent's voice (the Plans tab: the slide, PlanPane.tsx). Earlier calls offered as Continue come with the meetings. The builders' tabs have "Show Code Server": a second inner tab with the Code Server on the agent's project.
  */
 const nameOf = (k: string) => CHAT_AGENTS[k]?.name ?? k;
 
@@ -71,6 +76,13 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   const slides = useMemo(() => boardSlides(board), [board]);
   const [at, setAt] = useState<Record<string, number>>({});
   const i = Math.min(agent ? at[agent] ?? 0 : 0, Math.max(0, slides.length - 1));
+  const cardSpoken = useMemo(() => (slides[i] ? boardCardSpoken(slides[i]) : ""), [slides, i]);
+  const nextCardSpoken = useMemo(() => (slides[i + 1] ? boardCardSpoken(slides[i + 1]) : undefined), [slides, i]);
+  const reader = useReadAloud(`board:${agent}#${slides[i]?.key ?? ""}`, shown ? agent : undefined, cardSpoken, nextCardSpoken);
+  // a call with the tab's agent: asked first (Yes / No), then in the chat box
+  const call = useCall();
+  const talking = !!talk && !!call && call.agent === talk && call.status !== "ended";
+  const [asking, setAsking] = useState(false);
   const go = (n: number) => { if (agent) setAt((m) => ({ ...m, [agent]: Math.max(0, Math.min(slides.length - 1, n)) })); };
   // the Code Server inner tab (the builders' tabs): shown and in front, per tab
   const [code, setCode] = useState<Partial<Record<HubTabKey, { on: boolean; front: boolean }>>>({});
@@ -94,15 +106,22 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
   });
   useEffect(() => { setWindowLooking(w.open ? () => (plans && planLook.current ? { ...looking, plan: planLook.current } : looking) : null); });
   useEffect(() => () => setWindowLooking(null), []);
+  // a call on: the hub is told when what the user looks at changes (another tab, slide, plan)
+  const lookKey = JSON.stringify(looking);
+  useEffect(() => { if (callOn()) lookingChanged(block()); }, [lookKey]); // eslint-disable-line react-hooks/exhaustive-deps -- block(): the page's, read at the change
+  const askCall = () => { if (!talk) return; if (talking) toggleChat(talk); else setAsking(true); };
+  const yesCall = () => { setAsking(false); if (!talk) return; showChat(talk); void startCall(talk, block()); };
 
   const refresh = () => { if (codeFront && project) setFrameReloads((r) => ({ ...r, [project]: (r[project] ?? 0) + 1 })); else setReload((n) => n + 1); };
   const onKey = (a: KeyAction) => {
+    if (asking) { if (a === "yes") yesCall(); else if (a === "close" || a === "chat") setAsking(false); return; }
     if (plans && plansKeys.current?.(a)) return;
     if (a === "next-tab") showTab(nextTab(w.tab));
     else if (a === "full-screen") setFullScreen(!w.max);
     else if (a === "refresh") refresh();
     else if (a === "close") closeHubWindow();
-    else if (a === "chat") { if (talk) toggleChat(talk); }
+    else if (a === "chat") askCall();
+    else if (a === "read") { if (body === "slides" && agent) reader.toggle(); }
     else if (["prev", "next", "first", "last"].includes(a) && !codeFront && slides.length) go(slideAfter(a, i, slides.length));
   };
   useEffect(() => { keysRef.current = onKey; });
@@ -175,6 +194,7 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
             ) : (
               <>
                 {!!board?.problems.length && <div className="alert alert-warning text-xs py-1 mb-2" data-testid="hub-board-problems" title={board.problems.join("\n")}>The board file has {board.problems.length} problem{board.problems.length === 1 ? "" : "s"}: {nameOf(agent!)} fixes them with /board-org-lint.</div>}
+                <ReadAloudBar r={reader} name={nameOf(agent!)} />
                 <BoardDeck slides={slides} i={i} onGo={go} onPlan={openPlanTodo} />
               </>
             ))}
@@ -196,11 +216,19 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
             )}
             <div className="flex-1" />
             <Links links={linksOf(w.tab, agent, nameOf, appUrl)} />
+            {talk && !inline && asking && (
+              <div className="flex items-center gap-2 text-sm" data-testid="hub-call-ask">
+                <span>Start a call with {nameOf(talk)} about {plans ? "the plan shown" : tab.what}?</span>
+                <button type="button" className="btn btn-success btn-xs" data-testid="hub-call-yes" aria-keyshortcuts="Y" onClick={yesCall}>Yes<Key k="Y" /></button>
+                <button type="button" className="btn btn-outline btn-xs" data-testid="hub-call-no" aria-keyshortcuts="Escape" onClick={() => setAsking(false)}>No<Key k="Esc" /></button>
+              </div>
+            )}
             {talk && !inline && (
-              <button type="button" className="btn btn-ghost btn-sm p-0 gap-0" data-testid="hub-avatar" data-agent={talk} data-on={chatShown ? "true" : "false"} aria-pressed={chatShown} aria-keyshortcuts="A"
-                style={chatShown ? undefined : { filter: "grayscale(1)", opacity: 0.6 }}
-                title={chatShown ? `Minimize the chat box with ${nameOf(talk)} (A)` : `Chat with ${nameOf(talk)} about ${plans ? "the plan shown" : tab.what} (A): the chat box at the bottom right; with each line ${nameOf(talk)} gets the ${codeFront ? "Code Server's folder" : plans ? "plan file and the slide" : "card"} shown`}
-                onClick={() => toggleChat(talk)}>
+              <button type="button" className="btn btn-ghost btn-sm p-0 gap-0 rounded-full" data-testid="hub-avatar" data-agent={talk} data-on={chatShown ? "true" : "false"} aria-pressed={chatShown} aria-keyshortcuts="A"
+                data-call={talking ? "on" : "off"} data-pose={talking ? call.pose : undefined}
+                style={talking ? { boxShadow: `0 0 0 3px ${POSE[call.pose].ink}` } : chatShown ? undefined : { filter: "grayscale(1)", opacity: 0.6 }}
+                title={talking ? `In a call with ${nameOf(talk)}, ${POSE[call.pose].word}: A shows or hides its chat box` : `Talk with ${nameOf(talk)} about ${plans ? "the plan shown" : tab.what} (A): a call, voice or typed, in the chat box at the bottom right; with each line ${nameOf(talk)} gets the ${codeFront ? "Code Server's folder" : plans ? "plan file and the slide" : "card"} shown`}
+                onClick={askCall}>
                 {Avatar && <Avatar size={36} />}<Key k="A" />
               </button>
             )}
