@@ -12,8 +12,10 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: false,
   },
   transpilePackages: ["react-markdown"],
-  // Letta Code's client and its CLI (one large file that loads its own helpers at run time) stay in node_modules, not bundled.
-  serverExternalPackages: ["@letta-ai/letta-agent-sdk", "@letta-ai/letta-code"],
+  turbopack: {
+    // Only the bare name: the agent SDK looks up the Letta Code CLI, which the hub never runs (src/services/letta-code/cli-not-in-hub.js).
+    resolveAlias: { "@letta-ai/letta-code": "./src/services/letta-code/cli-not-in-hub.js" },
+  },
   experimental: {
     // Requests pass the middleware, which cuts their body at 10 MB by default: Kilo Code sends its whole transcript,
     // images as base64, on every turn to the OpenAI-compatible endpoint.
