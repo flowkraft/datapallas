@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { currentLooking } from "@/lib/hub-window/lookingAt";
-import { closeDidYouMean, continueRoom, currentCall, endCall, meetingAction, sendCommand, sendTyped, setCallMode, setTodoOpen, startCall, startMeeting, stopTalking, useCall, type CallState, type MeetingView, type Mode } from "@/lib/voice/callStore";
+import { clearCall, closeDidYouMean, continueRoom, currentCall, endCall, meetingAction, sendCommand, sendTyped, setCallMode, setTodoOpen, startCall, startMeeting, stopTalking, useCall, type CallState, type MeetingView, type Mode } from "@/lib/voice/callStore";
 import { altDigit } from "@/lib/hub-window/keys";
 import { ChatPanel } from "@/components/hub-window/ChatPanel";
 import { Modal } from "@/components/agents-debug/common";
@@ -20,10 +20,11 @@ import type { TodoView } from "@/src/services/voice/todo";
 import type { CardView } from "./AgentCards";
 
 /*
- * The Meetings tab of The Team.
+ * The Meetings tab of the Agents page: New call (who: one agent is a call, two to four a meeting; for a meeting a topic and a facilitator if
+ * wanted; voice, or text from the start) and History. While a call or meeting is on, it shows instead; once it ends, the History.
  *  - A call with one agent, voice or typed, on its lifelong conversation (the same one as its chat box). A card's Talk (or /agents?talk=<agent>)
- *    opens this tab and starts it; the agents' row picks whose chat box shows, its 📞 Call starts one.
- *  - A meeting: two to four agents picked here (New meeting), a topic, a facilitator if wanted, voice or text. One transcript, a tile per
+ *    opens this tab and starts it.
+ *  - A meeting: one transcript, a tile per
  *    agent (a click on it: the next line that names nobody goes to that agent), each agent's waiting lines (a line nobody has read yet can be
  *    corrected or removed), the sentence being said lit word by word, the "Did you mean?" window, the slash commands (/invite, /leave, /skip,
  *    /todolist, /stop, /end). A call becomes a meeting when the user brings a colleague in.
@@ -36,97 +37,100 @@ const block = () => currentLooking("/agents");
 const nameOf = (k: string) => (k === "you" ? "You" : CHAT_AGENTS[k]?.name ?? k.charAt(0).toUpperCase() + k.slice(1));
 const Face = ({ agent, size = 22 }: { agent: string; size?: number }) => { const A = CHAT_AGENTS[agent]?.Avatar; return A ? <A size={size} /> : <span className="badge badge-ghost">{agent.slice(0, 2)}</span>; };
 
-export function MeetingsPanel({ cards, shown, talk, open, pad }: { cards: CardView[]; shown: CardView[]; talk: { agent: string; n: number } | null; open: { room: string; n: number } | null; pad: boolean }) {
+export function MeetingsPanel({ cards, talk, open, pad }: { cards: CardView[]; talk: { agent: string; n: number } | null; open: { room: string; n: number } | null; pad: boolean }) {
   const call = useCall();
-  const [picked, setPicked] = useState<string | null>(null);
-  const [newMeeting, setNewMeeting] = useState(false);
+  const [tab, setTab] = useState<"new" | "history">("new");
   const [historyN, setHistoryN] = useState(0);
   const [details, setDetails] = useState<string | null>(null);
-  // another Talk: its agent shown (adjusted while rendering, as React advises)
-  const [seen, setSeen] = useState(talk?.n);
-  if (talk && talk.n !== seen) { setSeen(talk.n); setPicked(null); }
   const [openSeen, setOpenSeen] = useState(open?.n);
-  if (open && open.n !== openSeen) { setOpenSeen(open.n); if (open.room !== "on") setDetails(open.room); }
-  const inMeeting = call?.kind === "meeting" && !!call.meeting;
-  const agent = picked ?? talk?.agent ?? (call && call.status !== "ended" && call.kind === "call" ? call.agent : null) ?? shown[0]?.key ?? null;
+  if (open && open.n !== openSeen) { setOpenSeen(open.n); if (open.room !== "on") { setDetails(open.room); setTab("history"); } }
   useEffect(() => { if (talk) void startCall(talk.agent, block()); }, [talk]);
-  // a call or meeting that ended: the History shows it
+  // a call or meeting that ended: the History, with it on top
   const status = call?.status;
   const [statusSeen, setStatusSeen] = useState(status);
-  if (status !== statusSeen) { setStatusSeen(status); if (status === "ended") setHistoryN((n) => n + 1); }
+  if (status !== statusSeen) { setStatusSeen(status); if (status === "ended") { setHistoryN((n) => n + 1); setTab("history"); } }
 
   return (
     <div className="flex flex-col gap-4" id="meetings-panel">
-      {inMeeting && call.meeting ? <MeetingView call={call} m={call.meeting} pad={pad} /> : (
-        <>
-          <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="With whom">
-            {shown.map((c) => {
-              const on = c.key === agent, live = !!call && call.kind === "call" && call.agent === c.key && call.status !== "ended";
-              return (
-                <button key={c.key} type="button" role="radio" aria-checked={on} id={`meetings-agent-${c.key}`} className={`btn btn-sm gap-2 ${on ? "btn-primary" : "btn-outline"}`} onClick={() => setPicked(c.key)}>
-                  <Face agent={c.key} />{c.name}{live && <span title="In a call">📞</span>}
-                </button>
-              );
-            })}
-            <button type="button" id="meetings-new" className="btn btn-sm btn-secondary ml-auto" onClick={() => setNewMeeting(true)}>👥 New meeting</button>
-          </div>
-          {pad && call && call.kind === "call" && call.status !== "ended" && <PadBar room={call.room} padAt={call.padAt ?? 0} />}
-          {agent ? <div className="flex flex-col" style={{ height: "min(70vh, 640px)" }}><ChatPanel key={agent} agent={agent} block={block} inline /></div>
-            : <div className="text-sm text-base-content/60 py-8 text-center">No agent selected.</div>}
-        </>
-      )}
-      <History n={historyN} onOpen={setDetails} />
-      {newMeeting && <NewMeeting cards={cards} onClose={() => setNewMeeting(false)} />}
+      {call?.kind === "meeting" && call.meeting ? <MeetingView call={call} m={call.meeting} pad={pad} />
+        : call?.kind === "meeting" && call.status !== "ended" ? <div className="flex items-center gap-2 text-sm py-6"><span className="loading loading-spinner loading-sm" />The meeting is starting…</div>
+        : call?.kind === "call" ? (
+          <>
+            {pad && call.status !== "ended" && <PadBar room={call.room} padAt={call.padAt ?? 0} />}
+            <div className="flex flex-col" style={{ height: "min(70vh, 640px)" }}><ChatPanel key={call.agent} agent={call.agent} block={block} inline /></div>
+          </>
+        ) : (
+          <>
+            <div role="tablist" aria-label="New call or History" className="tabs tabs-bordered self-start">
+              <button type="button" role="tab" id="meetings-tab-new" aria-selected={tab === "new"} className={`tab ${tab === "new" ? "tab-active" : ""}`} onClick={() => setTab("new")}>New call</button>
+              <button type="button" role="tab" id="meetings-tab-history" aria-selected={tab === "history"} className={`tab ${tab === "history" ? "tab-active" : ""}`} onClick={() => setTab("history")}>History</button>
+            </div>
+            {tab === "new" ? <NewCall cards={cards} /> : <History n={historyN} onOpen={setDetails} />}
+          </>
+        )}
       {details && <Details room={details} onClose={() => setDetails(null)} onChanged={() => setHistoryN((n) => n + 1)} />}
     </div>
   );
 }
 
-// ---------------------------------------------------------------- a new meeting: who, the topic, the facilitator, voice or text
+// ---------------------------------------------------------------- New call: who (one agent a call, two to four a meeting), the topic, the facilitator, text from the start
 
-function NewMeeting({ cards, onClose }: { cards: CardView[]; onClose: () => void }) {
-  const [crew, setCrew] = useState<string[]>([]);
-  const [observers, setObservers] = useState<string[]>([]);
+function NewCall({ cards }: { cards: CardView[] }) {
+  const [picked, setPicked] = useState<string[]>([]);
   const [topic, setTopic] = useState("");
   const [facilitator, setFacilitator] = useState("");
-  const [mode, setMode] = useState<Mode>("voice");
-  const [err, setErr] = useState("");
+  const [text, setText] = useState(false);
   const [busy, setBusy] = useState(false);
-  const toggle = (k: string) => { setObservers((o) => o.filter((x) => x !== k)); setCrew((c) => (c.includes(k) ? c.filter((x) => x !== k) : c.length >= 4 ? c : [...c, k])); };
-  const watch = (k: string) => { setCrew((c) => c.filter((x) => x !== k)); setObservers((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k])); };
-  const fac = crew.includes(facilitator) ? facilitator : "";
-  const ok = crew.length >= 2 || (crew.length === 1 && observers.length > 0);
-  const go = async () => {
+  const [err, setErr] = useState("");
+  const toggle = (k: string) => setPicked((p) => (p.includes(k) ? p.filter((x) => x !== k) : p.length >= 4 ? p : [...p, k]));
+  const meeting = picked.length > 1;
+  const fac = picked.includes(facilitator) ? facilitator : "";
+  const start = async () => {
     setBusy(true); setErr("");
-    const done = await startMeeting({ agents: crew, observers, topic: topic.trim() || undefined, facilitator: fac || undefined, mode }, block());
+    const mode: Mode = text ? "text" : "voice";
+    const done = meeting
+      ? await startMeeting({ agents: picked, topic: topic.trim() || undefined, facilitator: fac || undefined, mode }, block())
+      : await startCall(picked[0], block(), mode);
     setBusy(false);
-    if (done) onClose(); else setErr(currentCall()?.error || "The meeting did not start.");
+    if (!done) setErr(currentCall()?.error || (meeting ? "The meeting did not start." : "The call did not start."));
   };
   return (
-    <Modal testId="meeting-new" title="New meeting" busy={busy} onClose={onClose}
-      footer={<><button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>Cancel</button><button type="button" className="btn btn-sm btn-primary" id="meeting-start" disabled={!ok || busy} onClick={() => void go()}>{busy && <span className="loading loading-spinner loading-xs" />}Start the meeting</button></>}>
-      <p className="mb-2">Who is in it (two to four agents). An observer listens and speaks only when named.</p>
-      <div className="flex flex-col gap-1 mb-3" id="meeting-crew">
-        {cards.map((c) => (
-          <div key={c.key} className="flex items-center gap-3">
-            <label className="flex items-center gap-2 cursor-pointer min-w-48"><input type="checkbox" className="checkbox checkbox-sm" id={`meeting-crew-${c.key}`} checked={crew.includes(c.key)} disabled={!crew.includes(c.key) && crew.length >= 4} onChange={() => toggle(c.key)} /><Face agent={c.key} />{c.name}</label>
-            <label className="flex items-center gap-1 text-xs cursor-pointer opacity-80"><input type="checkbox" className="checkbox checkbox-xs" id={`meeting-observer-${c.key}`} checked={observers.includes(c.key)} onChange={() => watch(c.key)} />observer</label>
-          </div>
-        ))}
-      </div>
-      <label className="form-control mb-2"><span className="label-text text-xs">Topic (optional; it is also the meeting&apos;s name)</span>
-        <input className="input input-bordered input-sm" id="meeting-topic" maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What the meeting is about" /></label>
-      <div className="flex flex-wrap gap-4 items-end">
-        <label className="form-control"><span className="label-text text-xs">Facilitator (optional: chairs it for you)</span>
-          <select className="select select-bordered select-sm" id="meeting-facilitator" value={fac} onChange={(e) => setFacilitator(e.target.value)}>
-            <option value="">None: you chair it</option>{crew.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}
-          </select></label>
-        <div className="join" role="radiogroup" aria-label="Voice or text">
-          {(["voice", "text"] as Mode[]).map((m) => <button key={m} type="button" role="radio" aria-checked={mode === m} id={`meeting-mode-${m}`} className={`btn btn-sm join-item ${mode === m ? "btn-active" : ""}`} onClick={() => setMode(m)}>{m === "voice" ? "🎙 Voice" : "⌨ Text"}</button>)}
+    <div className="flex flex-col gap-4" id="meetings-new-call">
+      <div>
+        <div className="font-medium">Who do you want to talk to? <span className="text-sm font-normal text-base-content/60">One agent is a call, two to four are a meeting.</span></div>
+        <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="Agents">
+          {cards.map((c) => {
+            const on = picked.includes(c.key);
+            return (
+              <button key={c.key} type="button" id={`meetings-pick-${c.key}`} aria-pressed={on} disabled={!on && picked.length >= 4} title={c.description} onClick={() => toggle(c.key)}
+                className={`btn rounded-full gap-2 pl-1 ${on ? "btn-primary" : "btn-outline border-base-300"}`}>
+                <Face agent={c.key} size={32} />{c.name}{on && meeting ? ` · ${picked.indexOf(c.key) + 1}` : ""}
+              </button>
+            );
+          })}
         </div>
       </div>
-      {err && <div className="text-error text-xs mt-2">{err}</div>}
-    </Modal>
+      {meeting && (
+        <div className="flex flex-wrap gap-4 items-end">
+          <label className="form-control flex-1 min-w-64"><span className="label-text text-sm">Topic (optional; it is also the meeting&apos;s name)</span>
+            <input className="input input-bordered input-sm" id="meetings-topic" maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What the meeting is about" /></label>
+          <label className="form-control"><span className="label-text text-sm">Facilitator (optional: chairs it for you)</span>
+            <select className="select select-bordered select-sm" id="meetings-facilitator" value={fac} onChange={(e) => setFacilitator(e.target.value)}>
+              <option value="">None: you chair it</option>{picked.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}
+            </select></label>
+        </div>
+      )}
+      <label className="flex items-center gap-2 cursor-pointer text-sm">
+        <input type="checkbox" className="checkbox checkbox-sm" id="meetings-text-start" checked={text} onChange={(e) => setText(e.target.checked)} />
+        Start in text mode instead (a {meeting ? "meeting" : "call"} starts in voice mode; you can talk or type at any time, and switch with one click)
+      </label>
+      <div className="flex items-center gap-3">
+        <button type="button" className="btn btn-primary" id="meetings-start" disabled={!picked.length || busy} onClick={() => void start()}>
+          {busy && <span className="loading loading-spinner loading-xs" />}{meeting ? "Start the meeting" : "Start the call"}
+        </button>
+        <span className="text-sm" aria-live="polite">{err ? <span className="text-error">{err}</span> : <span className="text-base-content/60">Not in a call</span>}</span>
+      </div>
+    </div>
   );
 }
 
@@ -193,6 +197,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
         {on && <div className="join">{(["voice", "text"] as Mode[]).map((x) => <button key={x} type="button" id={`meeting-live-mode-${x}`} className={`btn btn-xs join-item ${call.mode === x ? "btn-active" : ""}`} onClick={() => void setCallMode(x)}>{x === "voice" ? "🎙 Voice" : "⌨ Text"}</button>)}</div>}
         {on && <button type="button" className="btn btn-xs btn-outline" id="meeting-stop" title="Nobody talks any more (the lines nobody has read yet are gone)" onClick={stopTalking}>■ Stop</button>}
         {on && <button type="button" className="btn btn-xs btn-error" id="meeting-end" title="Ends the meeting: its minutes are written" onClick={() => void endCall()}>End meeting</button>}
+        {!on && <button type="button" className="btn btn-xs btn-outline" id="meeting-close" title="Back to New call and the History" onClick={clearCall}>Close</button>}
       </div>
       {pad && on && <PadBar room={m.room} padAt={call.padAt ?? 0} />}
       <div className="flex flex-wrap gap-2" id="meeting-tiles">

@@ -11,10 +11,10 @@ import { MeetingsPanel } from '@/components/agents-lc/MeetingsPanel';
 import { openAgentChat } from '@/lib/hub-window/windowStore';
 
 /**
- * The Agents page on Letta Code: The Team (a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the shared
- * lobby and of the selected agents' offices, each opening on the AI Hub window's Plans tab; Kanban View, the selected
- * agents' boards as one; Meetings, a call with an agent, which a card's Talk or /agents?talk=<agent> starts, the meetings of several agents
- * and the History of both, /agents?meeting=<room> opening one) and, above it, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
+ * The Agents page on Letta Code, two tabs. The Team: a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the
+ * shared lobby and of the selected agents' offices, each opening on the AI Hub window's Plans tab; Kanban View, the selected agents' boards as
+ * one. Meetings: a call with an agent (a card's Talk or /agents?talk=<agent> starts it), a meeting of several agents and the History of both
+ * (/agents?meeting=<room> opens one). Above both, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
  * switch AGENTS_KANBAN_BOARDS is on. No Provision: the agents are created and refreshed without a button. Settings opens
  * the Team & AI Settings window on AI Providers (accounts and the agents' main model), as the navbar's gear does.
  */
@@ -26,9 +26,10 @@ export default function AgentsLcPage() {
   const [kanban, setKanban] = useState(false);
   const [pad, setPad] = useState(false);
   const [openRoom, setOpenRoom] = useState<{ room: string; n: number } | null>(null);
+  const [tab, setTab] = useState<'team' | 'meetings'>('team');
   const [view, setView] = useState<TeamView>('agents');
   const [talk, setTalk] = useState<{ agent: string; n: number } | null>(null);
-  const talkTo = useCallback((agent: string) => { setView('meetings'); setTalk({ agent, n: Date.now() }); }, []);
+  const talkTo = useCallback((agent: string) => { setTab('meetings'); setTalk({ agent, n: Date.now() }); }, []);
   const boards = useBoards(kanban);
 
   const load = useCallback(async () => {
@@ -76,7 +77,7 @@ export default function AgentsLcPage() {
       if (!room || !/^(on|voice-\d{10,}-[0-9a-f]{8})$/.test(room)) return;
       u.searchParams.delete('meeting');
       window.history.replaceState(window.history.state, '', u.pathname + u.search + u.hash);
-      setView('meetings');
+      setTab('meetings');
       setOpenRoom({ room, n: Date.now() });
     }, 0);
     return () => clearTimeout(t);
@@ -88,36 +89,45 @@ export default function AgentsLcPage() {
   return (
     <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto flex flex-col gap-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 id="agents-page-heading" className="text-3xl font-bold text-base-content mb-2">The Team</h1>
-            <p className="text-base-content/60">
-              Athena leads: DataPallas and data modelling, and the plans&apos; goals. Hephaestus, Hermes and Apollo build the apps
-              from the plans; Mnemosyne teaches.
-            </p>
+        <div className="flex items-end justify-between gap-4 border-b border-base-300">
+          <div id="agents-page-heading" role="tablist" aria-label="The Team or Meetings" className="flex gap-2">
+            {([['team', 'The Team'], ['meetings', 'Meetings']] as const).map(([k, label]) => (
+              <button key={k} type="button" role="tab" id={`agents-tab-${k}`} aria-selected={tab === k} onClick={() => setTab(k)}
+                className={`px-4 pb-2 -mb-px border-b-2 text-2xl font-bold ${tab === k ? 'border-primary text-base-content' : 'border-transparent text-base-content/50 hover:text-base-content'}`}>
+                {label}
+              </button>
+            ))}
           </div>
-          <button id="agents-settings-button" type="button" className="btn btn-sm" onClick={() => openTeamSettings('providers')}>Settings</button>
+          <button id="agents-settings-button" type="button" className="btn btn-sm mb-2" onClick={() => openTeamSettings('providers')}>Settings</button>
         </div>
+        {tab === 'team' && (
+          <p className="text-base-content/60 -mt-2">
+            Athena leads: DataPallas and data modelling, and the plans&apos; goals. Hephaestus, Hermes and Apollo build the apps
+            from the plans; Mnemosyne teaches.
+          </p>
+        )}
 
         <SyncStatus sync={sync} />
         {!reachable && (
           <div className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">Letta Code is not reachable yet.</div>
         )}
 
+        {tab === 'meetings' ? (
+          <MeetingsPanel cards={cards} talk={talk} open={openRoom} pad={pad} />
+        ) : (<>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TeamChips cards={cards} selected={selected ?? new Set()} onChange={setSelected} />
           <TeamViews view={shownView} onView={setView} kanban={kanban} />
         </div>
         {kanban && boards.error && <div className="alert alert-error text-sm" role="alert">Could not load the Kanban boards: {boards.error}</div>}
-        {shownView === 'meetings' ? (
-          <MeetingsPanel cards={cards} shown={shown} talk={talk} open={openRoom} pad={pad} />
-        ) : shownView === 'plans' ? (
+        {shownView === 'plans' ? (
           <PlansView agents={shown.map((c) => c.key)} />
         ) : shownView === 'kanban' ? (
           boards.data ? <TeamKanban boards={boards.data.boards} agents={shown.map((c) => c.key)} now={boards.at} /> : <div className="py-6 text-center"><span className="loading loading-spinner" /></div>
         ) : (
           <AgentCards cards={shown} boards={kanban ? boards.data : undefined} now={boards.at} onTalk={talkTo} />
         )}
+        </>)}
       </div>
     </div>
   );

@@ -156,7 +156,7 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
             {HUB_TABS.map((t) => (
               <button key={t.key} type="button" role="tab" className={`tab ${w.tab === t.key ? "tab-active" : ""}`} aria-selected={w.tab === t.key} data-testid={`hub-tab-${t.key}`}
                 title={`${t.title}${t.agents.length ? ` (${t.agents.map(nameOf).join(" or ")})` : ""} (N: the tabs in turn)`} onClick={() => showTab(t.key)}>
-                {t.icon} {t.title}{w.tab === t.key && <Key k="N" />}
+                {t.icon} {t.title}{t.agents.length > 0 && ` (${t.agents.map(nameOf).join(", ")})`}{w.tab === t.key && <Key k="N" />}
               </button>
             ))}
           </div>
