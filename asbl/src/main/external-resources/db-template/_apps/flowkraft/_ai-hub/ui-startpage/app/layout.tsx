@@ -8,6 +8,7 @@ import { SignInGate } from "@/components/layout/SignInNotice";
 import { DpSessionProvider } from "@/components/layout/DpSession";
 import { HubWindowHost } from "@/components/hub-window/HubWindowHost";
 import { SettingsHost } from "@/components/team/SettingsHost";
+import { GpuBar } from "@/components/gpu/GpuBar";
 import { Toaster } from "sonner";
 
 const inter = Inter({
@@ -72,6 +73,8 @@ export default function RootLayout({
         <DpSessionProvider>
           <AINavbar />
           <main className="flex-1 pt-16 w-full">
+            {/* The one GPU bar: only while an own GPU bills or its job is on its fallback */}
+            <GpuBar />
             <div className="w-full">
               <SignInGate>{children}</SignInGate>
             </div>

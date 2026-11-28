@@ -7,17 +7,25 @@ import { withClient } from "./memoryApi";
 import { hubDataDir } from "./seeds";
 import { getAgentDef } from "../../agents-lc/registry";
 import { DEFAULT_MODEL } from "../../agents-lc/common";
+import { getConfig } from "../../../lib/db";
 
 /*
  * AI Providers: the accounts the customer pays (a key entered once, never shown again nor sent to the browser) and the agents'
  * main model. The keys go into the key-proxy's files (helpers/key-proxy/README.md), on the key-proxy-files volume that no agent
  * container mounts:
- *   config.json  services.llm = { upstream: the main account's OpenAI-compatible base URL, auth bearer, callers [letta-code] }
- *   keys.json    services.llm.key = the main account's key; accounts.<id>.key = every connected account's key (the proxy reads
- *                only `services` and `callers`, the hub keeps the rest)
+ *   config.json  services.llm = { upstream: the main account's OpenAI-compatible base URL, auth bearer, callers [letta-code] };
+ *                services.llm-<id> = the same for every connected LLM account (the main one too)
+ *   keys.json    services.llm.key = the main account's key; services.llm-<id>.key; accounts.<id>.key = every connected account's key
+ *                (the proxy reads only `services` and `callers`, the hub keeps the rest)
  * What is not secret (the accounts connected, the main model) is in the hub's data folder, ai-providers.json.
- * Letta Code reaches the provider only through the proxy, as `openai-compatible` at http://127.0.0.1:8080/llm with a placeholder
- * key: a change of key or account needs no change in Letta Code; a new main model is set on the agents that use the main model.
+ * Letta Code reaches the providers only through the proxy, as ONE `openai-compatible` provider at http://127.0.0.1:8080/llm with a
+ * placeholder key: a change of key or account needs no change in Letta Code; a new main model is set on the agents that use the main
+ * model. A model of the main account is named as it is ("openai-compatible/<model>"); a model of another connected account carries
+ * the account's mark ("openai-compatible/~<id>/<model>"), and the proxy's llm service sends it to that account's llm-<id> service
+ * (an agent given such a model in its debug page). OpenCode Go is reached the same way; the proxy adds the fixes it needs.
+ * The Vast.ai account (the own GPUs, src/services/gpu) is no model account: while it is connected the proxy has a `vast` service
+ * (https://console.vast.ai/api, the key as a bearer token) for the hub's own token only (callers.ai-hub), which the hub also uses for
+ * the proxy's usage log and its /_route (where the agents' model GPU is).
  * While the Anthropic account is connected, the proxy also has an `anthropic` service for Claude Code in code-server: code-server
  * shows its own token (keys.json callers.code-server, also written to the code-server-key-proxy volume for it) and never the key.
  * The hub reads the proxy's usage log (the Agents Events & Debug page) with its own token: keys.json callers.ai-hub, named in
@@ -27,10 +35,11 @@ import { DEFAULT_MODEL } from "../../agents-lc/common";
  * callers.voice-worker, also written to the voice-worker-key-proxy volume for it) and never the key.
  */
 
-export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other";
-export type AccountDef = { id: AccountId; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean };
+export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other" | "vast";
+/** kind: "llm" = a model account (OpenAI-compatible); "gpu" = Vast.ai, where the own GPUs are rented */
+export type AccountDef = { id: AccountId; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; kind?: "llm" | "gpu" };
 
-/** OpenCode Go first (the favourite), then Letta Code's providers, then any OpenAI-compatible address. All are reached as OpenAI-compatible. */
+/** OpenCode Go first (the favourite), then Letta Code's providers, then any OpenAI-compatible address (all reached as OpenAI-compatible); Vast.ai last. */
 export const ACCOUNTS: AccountDef[] = [
   { id: "opencode-go", label: "OpenCode Go", baseUrl: "https://opencode.ai/zen/go/v1", keyUrl: "https://opencode.ai/auth" },
   { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys" },
@@ -39,7 +48,11 @@ export const ACCOUNTS: AccountDef[] = [
   { id: "gemini", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey" },
   { id: "zai", label: "Z.ai", baseUrl: "https://api.z.ai/api/paas/v4", keyUrl: "https://z.ai/manage-apikey/apikey-list" },
   { id: "other", label: "Other (OpenAI-compatible)", baseUrl: "", editableBaseUrl: true },
+  { id: "vast", label: "Vast.ai", baseUrl: "https://console.vast.ai/api", keyUrl: "https://cloud.vast.ai/manage-keys/", kind: "gpu" },
 ];
+export const isLlmAccount = (id: string) => ACCOUNTS.some((a) => a.id === id && (a.kind ?? "llm") === "llm");
+/** Marks a model of another account than the main one (the key-proxy's llm service reads it). */
+export const accountModel = (account: string, model: string) => `~${account}/${model}`;
 
 /** How Letta Code is connected (helpers/letta-code/start.sh does the same at every start). */
 export const LETTA_PROVIDER = "openai-compatible";
@@ -131,7 +144,61 @@ export function mainAccount(): AccountId | null {
   try { return readSettings().main?.account ?? null; } catch { return null; }
 }
 
+/** The agents' main model as the account names it, or null when none is chosen yet. */
+export function mainModelName(): string | null {
+  try { return readSettings().main?.model ?? null; } catch { return null; }
+}
+
 const HUB_CALLER = "ai-hub";
+/** The hub's own token in keys.json (made once): the key-proxy's usage log, its /_route and its `vast` service. */
+function withHubCaller(keys: Json): Json {
+  const callers: Json = { ...(keys.callers || {}) };
+  if (typeof callers[HUB_CALLER] !== "string" || callers[HUB_CALLER].length < 24) callers[HUB_CALLER] = randomBytes(24).toString("hex");
+  return callers;
+}
+const VAST_SERVICE = { upstream: "https://console.vast.ai/api", auth: { type: "bearer" }, callers: [HUB_CALLER] };
+
+/**
+ * The services every connected account gives the proxy: llm-<id> for each LLM account (Letta Code reaches it through the llm service, by the
+ * model's account mark) and `vast` while Vast.ai is connected (the hub's token only). The keys first when a service comes (and kept until the
+ * config no longer names it), so the proxy never reads a service without its key; the hub's token is made with the first of them.
+ */
+function writeAccountServices() {
+  const keys = readJson(keysFile()), config = readJson(configFile());
+  const want: Record<string, { config: Json; key: string }> = {};
+  for (const a of ACCOUNTS) {
+    const key = typeof keys.accounts?.[a.id]?.key === "string" ? keys.accounts[a.id].key : "";
+    const upstream = key ? baseUrlOf(a.id) : "";
+    if (!key || !upstream) continue;
+    if ((a.kind ?? "llm") === "llm") want[`llm-${a.id}`] = { config: { upstream, auth: { type: "bearer" }, callers: ["letta-code"] }, key };
+    else if (a.id === "vast") want.vast = { config: VAST_SERVICE, key };
+  }
+  const ours = (name: string) => name === "vast" || (name.startsWith("llm-") && ACCOUNTS.some((a) => `llm-${a.id}` === name));
+  const keyServices: Json = { ...(keys.services || {}) }, services: Json = { ...(config.services || {}) };
+  for (const [name, w] of Object.entries(want)) keyServices[name] = { key: w.key };
+  const callers = Object.keys(want).length ? withHubCaller(keys) : { ...(keys.callers || {}) };
+  writeJson(keysFile(), { ...keys, services: keyServices, callers });
+  for (const name of Object.keys(services)) if (ours(name) && !want[name]) delete services[name];
+  for (const [name, w] of Object.entries(want)) services[name] = w.config;
+  const usage = Object.keys(want).length || config.usage ? { callers: [HUB_CALLER] } : undefined;
+  writeJson(configFile(), { ...config, services, ...(usage ? { usage } : {}) });
+  for (const name of Object.keys(keyServices)) if (ours(name) && !want[name]) delete keyServices[name];
+  writeJson(keysFile(), { ...keys, services: keyServices, callers });
+}
+
+/** An installation whose accounts were connected before their services came gets them now (the hub's start). */
+export function ensureAccountServices(): void {
+  try {
+    const keys = readJson(keysFile()), services = readJson(configFile()).services || {};
+    const missing = ACCOUNTS.some((a) => typeof keys.accounts?.[a.id]?.key === "string" && keys.accounts[a.id].key && !services[(a.kind ?? "llm") === "llm" ? `llm-${a.id}` : a.id] && baseUrlOf(a.id));
+    if (missing) writeAccountServices();
+  } catch (e) { console.warn(`[ai-providers] the key-proxy's account services could not be written: ${(e as Error).message}`); }
+}
+
+/** Whether the Vast.ai account is connected (the own GPUs can be rented). */
+export function vastConnected(): boolean {
+  try { return keyOf("vast").length > 0; } catch { return false; }
+}
 
 /**
  * The main account's upstream and key into the proxy's `llm` service (other services and callers kept), and the hub's own token for
@@ -143,8 +210,7 @@ function writeLlmService(s: Settings) {
   const key = keyOf(s.main.account);
   if (!upstream || !key) throw new Error(`${accountDef(s.main.account).label} is not connected.`);
   const keys = readJson(keysFile());
-  const callers: Json = { ...(keys.callers || {}) };
-  if (typeof callers[HUB_CALLER] !== "string" || callers[HUB_CALLER].length < 24) callers[HUB_CALLER] = randomBytes(24).toString("hex");
+  const callers = withHubCaller(keys);
   writeJson(keysFile(), { ...keys, services: { ...(keys.services || {}), llm: { key } }, callers });
   const config = readJson(configFile());
   writeJson(configFile(), { ...config, services: { ...(config.services || {}), llm: { upstream, auth: { type: "bearer" }, callers: ["letta-code"] } }, usage: { callers: [HUB_CALLER] } });
@@ -154,6 +220,14 @@ function writeLlmService(s: Settings) {
 export function usageLogAccess(): { url: string; token: string } | null {
   // an installation whose main model was set before the usage log came: its token is made now
   try { const s = readSettings(); if (s.main && typeof readJson(keysFile()).callers?.[HUB_CALLER] !== "string") writeLlmService(s); } catch { /* not connected */ }
+  let token: unknown;
+  try { token = readJson(keysFile()).callers?.[HUB_CALLER]; } catch { return null; }
+  if (typeof token !== "string" || token.length < 24) return null;
+  return { url: (process.env.KEY_PROXY_URL || "http://flowkraft-ai-hub-letta-code:8080").replace(/\/+$/, ""), token };
+}
+
+/** Where the hub reaches the key-proxy with its own token (the `vast` service, /_route); null before any account made the token. */
+export function hubProxyAccess(): { url: string; token: string } | null {
   let token: unknown;
   try { token = readJson(keysFile()).callers?.[HUB_CALLER]; } catch { return null; }
   if (typeof token !== "string" || token.length < 24) return null;
@@ -255,6 +329,7 @@ export function saveAccount(id: string, input: { key?: string; baseUrl?: string 
   }
   s.accounts[a.id] = entry;
   writeSettings(s);
+  writeAccountServices();
   if (s.main?.account === a.id) writeLlmService(s);
   if (a.id === "anthropic") writeAnthropicService(true);
   if (a.id === VOICE_ACCOUNT) writeVoiceServices(true);
@@ -266,18 +341,29 @@ export function forgetAccount(id: string) {
   const a = accountDef(id);
   const s = readSettings();
   if (s.main?.account === a.id) throw new Error(`${a.label} runs the agents' main model: choose another main model first.`);
+  if (a.id === "vast" && gpuRented()) throw new Error("A GPU machine is rented on Vast.ai: destroy it first (Own GPUs), or it keeps billing with no way to stop it from here.");
   const keys = readJson(keysFile());
   if (keys.accounts?.[a.id]) { delete keys.accounts[a.id]; writeJson(keysFile(), keys); }
   if (a.id === "anthropic") writeAnthropicService(false);
   if (a.id === VOICE_ACCOUNT) writeVoiceServices(false);
   delete s.accounts[a.id];
   writeSettings(s);
+  writeAccountServices();
   return providersView();
+}
+
+/** A machine of the own GPUs is rented (running or stopped): its state in the hub's config (src/services/gpu, gpu.<job>.state). */
+function gpuRented(): boolean {
+  for (const job of ["llm", "whisper"]) {
+    try { const st = JSON.parse(getConfig(`gpu.${job}.state`) || "{}"); if (st && st.instanceId && st.phase !== "off") return true; } catch { /* not JSON: none */ }
+  }
+  return false;
 }
 
 /** The models of a connected account (the Test): its OpenAI-compatible `/models`, called by the hub with the stored key. */
 export async function listAccountModels(id: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
   const a = accountDef(id);
+  if (!isLlmAccount(a.id)) throw new Error(`${a.label} has no models: it rents the own GPUs.`);
   const base = baseUrlOf(a.id), key = keyOf(a.id);
   if (!base || !key) throw new Error(`${a.label} is not connected.`);
   let r: Response;
@@ -307,6 +393,7 @@ export async function reconnectLettaCode(): Promise<{ ok: boolean; error?: strin
  */
 export async function setMainModel(account: string, model: string): Promise<{ handle: string; updated: string[]; reconnected: { ok: boolean; error?: string } }> {
   const a = accountDef(account);
+  if (!isLlmAccount(a.id)) throw new Error(`${a.label} has no models: choose a model account.`);
   const m = model.trim();
   if (!m || /\s/.test(m)) throw new Error("Choose a model.");
   if (!keyOf(a.id)) throw new Error(`${a.label} is not connected.`);
@@ -315,6 +402,7 @@ export async function setMainModel(account: string, model: string): Promise<{ ha
   s.main = { account: a.id, model: m };
   writeLlmService(s);
   writeSettings(s);
+  writeAccountServices();
   const handle = `${LETTA_PROVIDER}/${m}`;
   const reconnected = await reconnectLettaCode();
   const updated: string[] = [];

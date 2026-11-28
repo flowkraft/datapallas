@@ -2,10 +2,15 @@
  * Runs once when the AI Hub server starts (the Next.js instrumentation hook).
  *
  * The agents on Letta Code are set up from here: the sync runs each time Letta Code becomes ready
- * (src/services/letta-code/startupSync.ts), so there is no Provision button.
+ * (src/services/letta-code/startupSync.ts), so there is no Provision button. The own GPUs' loop starts here too (src/services/gpu).
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   const { startSyncLoop } = await import('./src/services/letta-code/startupSync');
   startSyncLoop();
+  // the key-proxy's services of every connected account (an installation from before they came), and the own GPUs' loop
+  const { ensureAccountServices } = await import('./src/services/letta-code/aiProviders');
+  ensureAccountServices();
+  const { ensureLoop } = await import('./src/services/gpu/llmGpu');
+  ensureLoop();
 }

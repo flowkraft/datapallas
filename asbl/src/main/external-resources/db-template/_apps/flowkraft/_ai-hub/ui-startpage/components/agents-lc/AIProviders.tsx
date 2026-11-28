@@ -3,14 +3,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { restartLettaCode } from "@/lib/agents-debug/restartLettaCode";
+import { openTeamSettings, useTeamSettingsOpen } from "@/lib/team/teamSettings";
+import { useLlmGpu } from "@/lib/gpu/llmGpuStore";
+import { LlmGpuCard } from "@/components/gpu/LlmGpuCard";
 
 /*
- * AI Providers: the accounts (a key entered once, kept by the key-proxy, never shown again) and the agents' main model.
- * Shown in the Agents page's Settings dialog for now; the Team & AI Settings window takes it over.
+ * AI Providers, in the Team & AI Settings window:
+ *   What runs where   the agents' model (and its own GPU when one is rented), Speech to Text, Voices: one line each, with where to change it
+ *   Accounts          a key entered once, kept by the key-proxy, never shown again (the model accounts, and Vast.ai where the own GPUs are rented)
+ *   Own GPUs          the machines rented on Vast.ai: the agents' model GPU (and the Whisper GPU, in Speech to Text)
+ * The agents' main model is chosen under What runs where, from the model accounts' models.
  */
 
-type Account = { id: string; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; connected: boolean; savedAt: number | null };
-type View = { accounts: Account[]; main: { account: string; model: string } | null; mainHandle: string | null };
+type Account = { id: string; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; kind?: "llm" | "gpu"; connected: boolean; savedAt: number | null };
+type Runs = { stt: { model: string; account: string }; tts: { engine: string; model?: string } };
+type View = { accounts: Account[]; main: { account: string; model: string } | null; mainHandle: string | null; runs?: Runs };
+const isLlm = (a: Account) => (a.kind ?? "llm") === "llm";
 
 const post = async (body: unknown) => {
   const r = await fetch("/api/llm-lc/providers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -23,7 +31,7 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
   const [key, setKey] = useState("");
   const [baseUrl, setBaseUrl] = useState(a.baseUrl);
   const [busy, setBusy] = useState(false);
-  const [models, setModels] = useState<string[] | null>(null);
+  const [tested, setTested] = useState<string | null>(null);
 
   const save = async () => {
     setBusy(true);
@@ -37,14 +45,21 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
       const r = await fetch(`/api/llm-lc/models?account=${encodeURIComponent(a.id)}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j?.error || `HTTP ${r.status}`);
-      setModels(j.models);
-      toast.success(`${a.label} works: ${j.models.length} models.`);
+      if (isLlm(a)) {
+        const models: string[] = j.models;
+        setTested(`${models.length} models, e.g. ${models.slice(0, 5).join(", ")}`);
+        toast.success(`${a.label} works: ${models.length} models.`);
+      } else {
+        const credit = typeof j.credit === "number" ? `$${j.credit.toFixed(2)} credit` : "credit not known";
+        setTested(`The key works: ${credit}.`);
+        toast.success(`${a.label} works: ${credit}.`);
+      }
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
   };
   const forget = async () => {
     setBusy(true);
-    try { onSaved(await post({ action: "forget", id: a.id })); setModels(null); }
+    try { onSaved(await post({ action: "forget", id: a.id })); setTested(null); }
     catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -52,7 +67,7 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
   return (
     <div id={`ai-account-${a.id}`} className="border border-base-300 rounded-lg p-3 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
-        <div className="font-semibold">{a.label}</div>
+        <div className="font-semibold">{a.label} {!isLlm(a) && <span className="text-xs font-normal text-base-content/60">rents the own GPUs</span>}</div>
         <span id={`ai-account-status-${a.id}`} data-connected={a.connected ? "true" : "false"} className={`badge badge-sm ${a.connected ? "badge-success" : "badge-ghost"}`}>{a.connected ? "connected" : "not connected"}</span>
       </div>
       {a.editableBaseUrl && (
@@ -63,12 +78,37 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
         <input id={`ai-account-key-${a.id}`} type="password" autoComplete="off" className="input input-bordered input-sm flex-1"
           placeholder={a.connected ? "Key saved. Type a new one to replace it." : "API key"} value={key} onChange={(e) => setKey(e.target.value)} />
         <button id={`ai-account-save-${a.id}`} type="button" className="btn btn-sm btn-primary" disabled={busy || (!key && !(a.editableBaseUrl && a.connected))} onClick={save}>Save</button>
-        <button type="button" className="btn btn-sm" disabled={busy || !a.connected} onClick={test}>Test</button>
+        <button id={`ai-account-test-${a.id}`} type="button" className="btn btn-sm" disabled={busy || !a.connected} onClick={test}>Test</button>
         {a.connected && <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={forget}>Forget</button>}
       </div>
       {a.keyUrl && !a.connected && <a className="link text-xs text-base-content/60" href={a.keyUrl} target="_blank" rel="noreferrer">Where to get a key</a>}
-      {models && <div className="text-xs text-base-content/60">{models.length} models, e.g. {models.slice(0, 5).join(", ")}</div>}
+      {tested && <div id={`ai-account-tested-${a.id}`} className="text-xs text-base-content/60">{tested}</div>}
     </div>
+  );
+}
+
+const ENGINE: Record<string, string> = { espeak: "eSpeak, on this server", piper: "Piper, on this server" };
+const GPU_PHASE: Record<string, string> = { off: "off", renting: "renting", loading: "loading", starting: "starting", ready: "ready", stopping: "stopping", stopped: "stopped", error: "a problem" };
+
+/** One line of What runs where: what, where it runs now, and where to change it. */
+function RunsRow({ id, what, children, go, goLabel }: { id: string; what: string; children: React.ReactNode; go?: () => void; goLabel?: string }) {
+  return (
+    <div id={id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1.5 border-b border-base-300 last:border-b-0">
+      <div className="w-36 shrink-0 font-semibold text-sm">{what}</div>
+      <div className="flex-1 min-w-48 text-sm text-base-content/80">{children}</div>
+      {go && <button type="button" className="btn btn-link btn-xs px-0" onClick={go}>{goLabel}</button>}
+    </div>
+  );
+}
+
+/** The agents' own GPU in one line (polled with the card: one poll for both). */
+function OwnGpuLine() {
+  const { st } = useLlmGpu();
+  if (!st || (st.phase === "off" && !st.route.onCloud)) return <span id="ai-runs-gpu" className="text-xs text-base-content/60">Own GPU: off.</span>;
+  return (
+    <span id="ai-runs-gpu" data-phase={st.phase} className={`text-xs ${st.route.onCloud ? "text-warning" : "text-base-content/60"}`}>
+      Own GPU: {GPU_PHASE[st.phase] ?? st.phase}{st.gpu ? ` (${st.gpu})` : ""}. The agents&apos; requests go to {st.route.answering}{st.route.onCloud && st.route.reason ? `: ${st.route.reason}` : ""}.
+    </span>
   );
 }
 
@@ -78,18 +118,22 @@ export function AIProviders() {
   const [model, setModel] = useState("");
   const [modelsOf, setModelsOf] = useState<{ account: string; list: string[] }>({ account: "", list: [] });
   const [applying, setApplying] = useState(false);
+  const focus = useTeamSettingsOpen()?.focus;
 
   const load = useCallback(async () => {
     const r = await fetch("/api/llm-lc/providers", { cache: "no-store" });
     const j = await r.json();
     if (!r.ok) { toast.error(j?.error || `HTTP ${r.status}`); return; }
     setView(j);
-    setAccount((x) => x || j.main?.account || j.accounts.find((a: Account) => a.connected)?.id || "");
+    setAccount((x) => x || j.main?.account || j.accounts.find((a: Account) => a.connected && isLlm(a))?.id || "");
     setModel((x) => x || j.main?.model || "");
   }, []);
   useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
+  // Opened at one part (the GPU bar: Own GPUs): scrolled to it once the tab is there.
+  const loaded = !!view;
+  useEffect(() => { if (loaded && focus) document.getElementById(focus)?.scrollIntoView({ block: "start", behavior: "smooth" }); }, [loaded, focus]);
 
-  const accountConnected = !!view?.accounts.find((a) => a.id === account)?.connected;
+  const accountConnected = !!view?.accounts.find((a) => a.id === account && isLlm(a))?.connected;
   useEffect(() => {
     if (!account || !accountConnected) return;
     fetch(`/api/llm-lc/models?account=${encodeURIComponent(account)}`).then((r) => r.json())
@@ -116,20 +160,33 @@ export function AIProviders() {
   };
 
   if (!view) return <div className="py-6 text-center"><span className="loading loading-spinner" /></div>;
-  const connected = view.accounts.filter((a) => a.connected);
+  const connected = view.accounts.filter((a) => a.connected && isLlm(a));
+  const vast = view.accounts.find((a) => !isLlm(a));
+  const runs = view.runs;
   return (
-    <div id="ai-providers" className="flex flex-col gap-4">
-      <section className="flex flex-col gap-2">
-        <h3 className="font-semibold">The agents&apos; main model</h3>
-        <p id="ai-main-model-current" className="text-sm text-base-content/70">
-          {view.main ? <>The agents use <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}.</> : "No main model chosen yet: connect an account below, then choose its model."}
-        </p>
-        <div className="flex gap-2 flex-wrap">
+    <div id="ai-providers" className="flex flex-col gap-5">
+      <section id="ai-runs" className="flex flex-col gap-2">
+        <h3 className="font-semibold">What runs where</h3>
+        <div className="rounded-lg border border-base-300 px-3">
+          <RunsRow id="ai-runs-agents" what="The agents' model">
+            <p id="ai-main-model-current">
+              {view.main ? <>The agents use <b>{view.main.model}</b> on {view.accounts.find((a) => a.id === view.main!.account)?.label}.</> : "No main model chosen yet: connect a model account below, then choose its model."}
+            </p>
+            <OwnGpuLine />
+          </RunsRow>
+          <RunsRow id="ai-runs-stt" what="Speech to Text" go={() => openTeamSettings("stt")} goLabel="Speech to Text">
+            {runs ? <><b>{runs.stt.model || "not known"}</b> on {runs.stt.account}</> : "not known"}
+          </RunsRow>
+          <RunsRow id="ai-runs-voices" what="Voices" go={() => openTeamSettings("voices")} goLabel="Voices">
+            {runs ? (ENGINE[runs.tts.engine] ? ENGINE[runs.tts.engine] : <><b>{runs.tts.model || "a cloud voice model"}</b> on OpenRouter</>) : "not known"}
+          </RunsRow>
+        </div>
+        <div className="flex gap-2 flex-wrap mt-1">
           <select id="ai-main-model-account" className="select select-bordered select-sm" value={account} onChange={(e) => { setAccount(e.target.value); setModel(""); }} disabled={!connected.length}>
             <option value="">Account</option>
             {connected.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
           </select>
-          <input id="ai-main-model-input" list="ai-provider-models" className="input input-bordered input-sm flex-1 min-w-56" placeholder="Model" value={model} onChange={(e) => setModel(e.target.value)} disabled={!account} />
+          <input id="ai-main-model-input" list="ai-provider-models" className="input input-bordered input-sm flex-1 min-w-56" placeholder="The agents' main model" value={model} onChange={(e) => setModel(e.target.value)} disabled={!account} />
           <datalist id="ai-provider-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
           <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim()} onClick={apply}>
             {applying ? <span className="loading loading-spinner loading-xs" /> : "Use for the agents"}
@@ -138,8 +195,14 @@ export function AIProviders() {
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Accounts</h3>
-        <p className="text-xs text-base-content/60">A key is kept by the AI Hub&apos;s key-proxy, out of the agents&apos; reach, and never shown again.</p>
+        <p className="text-xs text-base-content/60">A key is kept by the AI Hub&apos;s key-proxy, out of the agents&apos; reach, and never shown again. Every connected model account&apos;s models can be given to one agent (Debug); the main one is the agents&apos; default.</p>
         {view.accounts.map((a) => <AccountRow key={`${a.id}:${a.baseUrl}`} a={a} onSaved={setView} />)}
+      </section>
+      <section id="own-gpus" className="flex flex-col gap-2 scroll-mt-4">
+        <h3 className="font-semibold">Own GPUs <span className="text-xs font-normal text-base-content/60">rented on Vast.ai</span></h3>
+        {vast && !vast.connected
+          ? <p id="own-gpus-unconnected" className="text-sm text-base-content/70">Connect the Vast.ai account above (its API key) to rent a GPU of your own for the agents&apos; model, or for Speech to Text.</p>
+          : <LlmGpuCard />}
       </section>
     </div>
   );

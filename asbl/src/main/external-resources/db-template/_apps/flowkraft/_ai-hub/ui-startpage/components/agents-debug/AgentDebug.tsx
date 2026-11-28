@@ -7,7 +7,7 @@ import { AgentFace, CopyBlock, Modal, Sure, YesNoFooter, ago, getJson, postJson,
 import EventsTable from "./EventsTable";
 
 /*
- * An agent's debug page (/agents/<key>/debug), opened from Agents Events & Debug only: its model (the main account's models) and
+ * An agent's debug page (/agents/<key>/debug), opened from Agents Events & Debug only: its model (any connected account's models) and
  * thinking level; its context with the map of what the last request carried; the messages in its context (remove one, clean the
  * older ones); its sources (system prompt, memory files, skills, tools); its compactions; what it does right now; its tool calls;
  * Reset Memory to Its Initial State.
@@ -70,7 +70,7 @@ function ModelPicker({ d, onChanged }: { d: Debug; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
-  const [list, setList] = useState<{ rows: { handle: string; name: string; current: boolean; main: boolean }[]; page: number; pages: number; total: number; error?: string } | null>(null);
+  const [list, setList] = useState<{ rows: { handle: string; name: string; account: string; current: boolean; main: boolean }[]; page: number; pages: number; total: number; error?: string } | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   useEffect(() => {
@@ -88,11 +88,11 @@ function ModelPicker({ d, onChanged }: { d: Debug; onChanged: () => void }) {
       <div className="text-sm">Model: <b data-testid="debug-model">{d.model ?? "-"}</b> <button type="button" className="btn btn-xs btn-outline ml-2" data-testid="model-change" disabled={d.busy} title={d.busy ? "It is busy: change the model when it is free" : ""} onClick={() => setOpen(!open)}>{open ? "Close" : "Change"}</button> <span className="text-xs text-base-content/60">{msg}</span></div>
       {open && (
         <div className="mt-2 border border-base-300 rounded p-2">
-          <input type="search" className="input input-bordered input-sm w-full mb-2" placeholder="Search the main account's models" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+          <input type="search" className="input input-bordered input-sm w-full mb-2" placeholder="Search the connected accounts' models" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
           {list?.error && <div className="text-error text-xs">{list.error}</div>}
           <ul className="text-sm">{list?.rows.map((r) => (
             <li key={r.handle} className="flex items-center gap-2 py-1" data-testid="model-row">
-              <span className={r.current ? "font-bold" : ""}>{r.name}</span>{r.main && <span className="badge badge-xs badge-ghost">main</span>}{r.current && <span className="badge badge-xs badge-primary">its model</span>}
+              <span className={r.current ? "font-bold" : ""}>{r.name}</span><span className="badge badge-xs badge-outline">{r.account}</span>{r.main && <span className="badge badge-xs badge-ghost">main</span>}{r.current && <span className="badge badge-xs badge-primary">its model</span>}
               {!r.current && (pick === r.handle ? <Sure testId="model-sure" danger={false} onYes={() => save(r.handle)} onNo={() => setPick(null)} /> : <button type="button" className="btn btn-xs ml-auto" onClick={() => setPick(r.handle)}>Use</button>)}
             </li>))}</ul>
           {list && list.total > 0 && <div className="flex items-center gap-2 mt-1"><button type="button" className="btn btn-xs" disabled={list.page <= 1} onClick={() => setPage(list.page - 1)}>Previous</button><span className="text-xs">Page {list.page} of {list.pages} · {list.total} models</span><button type="button" className="btn btn-xs" disabled={list.page >= list.pages} onClick={() => setPage(list.page + 1)}>Next</button></div>}

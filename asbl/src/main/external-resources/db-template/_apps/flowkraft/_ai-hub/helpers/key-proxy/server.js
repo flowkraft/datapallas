@@ -10,7 +10,9 @@
 //   counts as one of these, so an agent cannot use a token even if it had one.
 // Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped, the real one
 // set), forward the request and the answer unchanged and streamed, log one line (never a key, a body or a query). For a model call
-// it also notes in memory what the call used (the usage log, below), for the hub's Agents Events & Debug page.
+// it also notes in memory what the call used (the usage log, below), for the hub's Agents Events & Debug page. The llm service alone
+// may send a model call elsewhere than its account (another connected account, the agents' own GPU) and fixes a few things on the way
+// (the GPU section below).
 // No npm packages: Node's own http, https and fs. See README.md.
 //
 //   node server.js           run (files from KEY_PROXY_CONFIG and KEY_PROXY_KEYS, default /etc/key-proxy/{config,keys}.json;
@@ -18,6 +20,7 @@
 //   node server.js check     read both files, print each service, its upstream and who may call it (never a value)
 //   GET /_usage?after=<seq>  the usage log since <seq>, GET /_debug/requests the shapes of the last calls: for the container
 //                            callers config.json names in usage.callers (the hub) only
+//   PUT|GET /_route          where the agents' own GPU is, and what the llm service did with it (the same callers only; below)
 //
 // The hub writes both files (AI Providers); the proxy reads them again when either changes (and on SIGHUP). Missing files mean
 // nothing is set up yet: every service answers 503 until they come. A bad file is logged and the files read before are kept.
@@ -274,11 +277,12 @@ function createMeter() {
       return {
         body(req) { req.on('data', (d) => { size += d.length; if (size <= BODY_MAX) chunks.push(d); }); },
         answer(ures) { scanner = usageScanner(ures.headers); if (scanner) ures.on('data', (d) => scanner.push(d)); },
-        end(status) {
+        // target: "gpu" when the agents' own GPU answered (its model then), else the account
+        end(status, target = 'cloud', gpuModel = null) {
           const shape = size <= BODY_MAX ? shapeOf(Buffer.concat(chunks).toString('utf8')) : null;
           const u = scanner ? scanner.end() : null;
           const e = {
-            seq: ++seq, t, service, model: (shape && shape.model) || (u && u.model) || null, agent: shape ? shape.agent : null, status,
+            seq: ++seq, t, service, target, model: gpuModel || (shape && shape.model) || (u && u.model) || null, agent: shape ? shape.agent : null, status,
             prompt: u ? u.prompt : null, completion: u ? u.completion : null, cached: u ? u.cached : null, cacheWrite: u ? u.cacheWrite : null,
           };
           ledger.push(e);
@@ -287,6 +291,7 @@ function createMeter() {
             recent.push({ ...shape, seq: e.seq, time: new Date(t).toISOString(), service, status, model: e.model, usage: u ? { prompt: u.prompt, completion: u.completion, cached: u.cached, cacheWrite: u.cacheWrite } : null });
             while (recent.length > RECENT_MAX) recent.shift();
           }
+          return u;
         },
       };
     },
@@ -306,12 +311,142 @@ function usageAnswer(state, req, res, info, done) {
   done(200, { caller: who.name });
 }
 
+// ---------------------------------------------------------------- the agents' own GPU, and the llm service's few fixes
+//
+// The hub rents a GPU machine on Vast.ai that serves an open model with vLLM (AI Providers, Own GPUs). Every few seconds it says on
+// PUT /_route where that machine is: its HTTPS address, the key vLLM asks for, the certificate the hub made for that machine (the only
+// one trusted: pinned, no name check), the model name it serves. While that route is fresh (ROUTE_TTL), every chat completion of the
+// `llm` service (the main account: a model without an account mark, below) goes to the GPU with the model name swapped; when the GPU
+// refuses it or cannot be reached before it answers, the same request goes to the main account instead (and an unreachable GPU rests
+// GPU_REST_MS). A route the hub stopped repeating is forgotten: everything goes to the account, as without a GPU. The answer of
+// PUT /_route (also GET /_route) says what really happened: where the next request goes, where the last one went, since when and why
+// the requests go to the account although the GPU is wanted, and the timing of each chat request (time to the first token, generation
+// time, tokens; no text) for the GPU's speed statistics. In memory only; for the container callers of usage.callers (the hub) only.
+// Only chat completions: an Anthropic-style call (.../messages) and every other path always go to the account.
+//
+// The llm service (the ports of the fixes the AI Hub's first agents needed for OpenCode Go):
+// - a model "~<account>/<model>" goes to the service llm-<account> (another connected account, written by the hub), as <model>: one
+//   Letta Code provider reaches every account (aiProviders.ts);
+// - an upstream on opencode.ai gets the x-opencode-session header it asks for (one per request);
+// - a path that repeats the upstream's /v1 (Letta Code's Anthropic-style client adds /v1/messages to a base that ends in /v1) loses one;
+// - a Claude call that thinks (.../messages, model claude-*) drops a thinking block whose signature no longer fits (the agent's memory is
+//   part of the prompt the signature is bound to; without this, every turn after a memory change is refused for good).
+const ROUTE_TTL = 20000;
+const GPU_REST_MS = 30000;
+const CONNECT_MS = 10000;
+const CALLS_MAX = 500;
+const LLM_BODY_MAX = 64 * 1024 * 1024;
+const BINDING_BETA = 'thinking-binding-controls-2026-08-01';
+const ACCOUNT_MARK = /^~([a-z0-9][a-z0-9-]{0,30})\/(.+)$/;
+
+function createRouter() {
+  const boot = crypto.randomBytes(4).toString('hex');
+  let route = { want: false, gpu: null, why: null, label: null, from: null, at: 0 };
+  let cloudSince = null, reason = null, last = null, lastGpuAt = 0, gpuDownUntil = 0, callSeq = 0;
+  const calls = [];
+  const live = () => Date.now() - route.at < ROUTE_TTL;
+  const wanted = () => live() && !!route.want;
+  const r = {
+    boot,
+    wanted,
+    /** the GPU a chat request goes to now, or null */
+    gpuNow: () => (wanted() && route.gpu && Date.now() >= gpuDownUntil ? route.gpu : null),
+    /** the requests go to the account although the GPU is wanted: since when and why (the first reason is kept until the GPU answers) */
+    onCloud(why) { if (wanted() && cloudSince === null) { cloudSince = Date.now(); reason = why; } },
+    rest() { gpuDownUntil = Date.now() + GPU_REST_MS; },
+    /** why a chat request goes to the account although the GPU is wanted */
+    whyNot: () => (route.gpu && Date.now() < gpuDownUntil ? 'the GPU could not be reached a moment ago (it is tried again every 30 s)' : route.why || 'the GPU is not ready'),
+    gpuAnswered(at) { lastGpuAt = at; cloudSince = null; reason = null; gpuDownUntil = 0; },
+    lastCall(c) { last = c; },
+    timed(c) { calls.push({ seq: ++callSeq, ...c }); while (calls.length > CALLS_MAX) calls.shift(); },
+    /** sets the route the hub says; true when where the requests go changed (wanted or not, the machine, the model), for the log. Another machine is tried at once (no rest). */
+    set(x) {
+      // a hub that does not want the GPU never takes the route from another one that does (two hubs on one proxy: development)
+      if (!x.want && wanted() && route.from && x.from !== route.from) return false;
+      const machine = (gpu) => (gpu ? `${gpu.baseUrl}|${gpu.model}|${gpu.ca}` : '');
+      const before = `${wanted()}|${machine(route.gpu)}`;
+      const was = wanted();
+      const g = x.gpu && typeof x.gpu === 'object' && typeof x.gpu.baseUrl === 'string' && /^https:\/\//.test(x.gpu.baseUrl) && typeof x.gpu.apiKey === 'string' &&
+        typeof x.gpu.ca === 'string' && typeof x.gpu.model === 'string' ? x.gpu : null;
+      route = { want: !!x.want, gpu: g, why: typeof x.why === 'string' ? x.why : null, label: typeof x.label === 'string' ? x.label : null, from: typeof x.from === 'string' ? x.from : null, at: Date.now() };
+      const changed = before !== `${route.want}|${machine(g)}`;
+      if (changed) gpuDownUntil = 0;
+      if (!route.want) { cloudSince = null; reason = null; gpuDownUntil = 0; return changed; }
+      if (!was) { cloudSince = null; reason = null; }
+      if (!route.gpu) r.onCloud(route.why || 'the GPU is not ready');
+      return changed;
+    },
+    status(after = '') {
+      const [b, n] = String(after).split(':');
+      const from = b === boot ? Number(n) || 0 : 0;
+      const w = wanted();
+      return {
+        boot, want: w, route: r.gpuNow() ? 'gpu' : 'cloud', label: route.label, gpuModel: route.gpu ? route.gpu.model : null,
+        cloudSince: w ? cloudSince : null, reason: w ? reason : null, last, lastGpuAt, gpuDownUntil, seq: callSeq, calls: calls.filter((c) => c.seq > from),
+      };
+    },
+  };
+  return r;
+}
+
+function routeAnswer(state, req, res, info, done) {
+  const who = callerOf(state, req, info.uidOf(req.socket));
+  const answer = (status, v) => { const body = JSON.stringify(v); res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'cache-control': 'no-store' }); res.end(body); };
+  if (!who.name) { req.resume(); refuse(res, 401, 'not accepted'); return done(401, { refused: who.refused }); }
+  if (!state.usageCallers.has(who.name)) { req.resume(); refuse(res, 403, `the route is not open to ${who.name}`); return done(403, { caller: who.name }); }
+  const q = /[?&]after=([^&]*)/.exec(req.url || '');
+  if (req.method === 'GET') { req.resume(); answer(200, info.router.status(q ? decodeURIComponent(q[1]) : '')); return done(200, { caller: who.name }); }
+  if (req.method !== 'PUT') { req.resume(); refuse(res, 405, 'GET or PUT'); return done(405, { caller: who.name }); }
+  const parts = [];
+  let size = 0;
+  req.on('data', (d) => { size += d.length; if (size <= 256 * 1024) parts.push(d); });
+  req.on('end', () => {
+    let x;
+    try { x = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { refuse(res, 400, 'not JSON'); return done(400, { caller: who.name }); }
+    if (!x || typeof x !== 'object' || size > 256 * 1024) { refuse(res, 400, 'a route is a JSON object'); return done(400, { caller: who.name }); }
+    const changed = info.router.set(x);
+    answer(200, info.router.status(x.after));
+    // the hub repeats its route every few seconds: one log line when where the requests go changes, not one per repeat
+    if (changed) done(200, { caller: who.name, route: info.router.gpuNow() ? 'gpu' : 'cloud' });
+  });
+}
+
+/** A Claude call that thinks: its stale thinking blocks dropped (Anthropic's own remedy, a beta header). Returns the body to send. */
+function dropStaleThinking(headers, j) {
+  if (typeof j.model !== 'string' || !j.model.startsWith('claude-')) return false;
+  const t = j.thinking;
+  if (t && t.type !== 'adaptive' && t.type !== 'enabled') return false;
+  j.thinking = { ...(t || { type: 'adaptive' }), block_binding: { prefix_mismatch_behavior: 'drop_block' } };
+  const have = String(headers['anthropic-beta'] || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (!have.includes(BINDING_BETA)) headers['anthropic-beta'] = [...have, BINDING_BETA].join(',');
+  return true;
+}
+
 // ---------------------------------------------------------------- HTTP: /<service>/<path of the service's API>
 
 function refuse(res, status, message) {
   const body = JSON.stringify({ error: { message } });
   res.writeHead(status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'x-refused-by': 'key-proxy' });
   res.end(body);
+}
+
+const isLlm = (s) => s.name === 'llm' || s.name.startsWith('llm-');
+
+/** The headers sent on to the service: whatever key or token came is dropped (authorization, x-api-key, the service's own key header), its key set. */
+function upstreamHeaders(s, req) {
+  const headers = {};
+  const dropped = new Set(String(req.headers.connection || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean));
+  for (const [k, v] of Object.entries(req.headers)) {
+    if (HOP.has(k) || dropped.has(k) || k === 'expect' || k === 'authorization' || k === 'x-api-key' ||
+      (s.auth.type === 'header' && k === s.auth.name.toLowerCase())) continue;
+    headers[k] = v;
+  }
+  headers.host = s.url.host;
+  if (s.auth.type === 'bearer') headers.authorization = `Bearer ${s.key}`;
+  else if (s.auth.type === 'header') headers[s.auth.name.toLowerCase()] = s.key;
+  // OpenCode Go asks every request for a session id
+  if (isLlm(s) && /(^|\.)opencode\.ai$/i.test(s.url.hostname)) headers['x-opencode-session'] = crypto.randomUUID();
+  return headers;
 }
 
 function handleHttp(getState, req, res, info) {
@@ -327,6 +462,7 @@ function handleHttp(getState, req, res, info) {
     req.resume();
     return usageAnswer(state, req, res, info, done);
   }
+  if (bare === '/_route') { entry.service = '-'; entry.path = bare; return routeAnswer(state, req, res, info, done); }
   if (req.url === '/-/health') {
     const body = JSON.stringify({ ok: true, services: state.services.size });
     res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
@@ -344,49 +480,158 @@ function handleHttp(getState, req, res, info) {
   if (!s.callers.has(who.name)) { refuse(res, 403, `${s.name} is not open to ${who.name}`); req.resume(); return done(403); }
   if (s.auth.type !== 'none' && !s.key) { refuse(res, 503, `${s.name} has no key yet: connect an account in the AI Hub (AI Providers)`); req.resume(); return done(503); }
 
-  const headers = {};
-  const dropped = new Set(String(req.headers.connection || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean));
-  for (const [k, v] of Object.entries(req.headers)) {
-    // whatever key or token came is dropped: authorization, x-api-key and the service's own key header
-    if (HOP.has(k) || dropped.has(k) || k === 'expect' || k === 'authorization' || k === 'x-api-key' ||
-      (s.auth.type === 'header' && k === s.auth.name.toLowerCase())) continue;
-    headers[k] = v;
-  }
-  headers.host = s.url.host;
-  if (s.auth.type === 'bearer') headers.authorization = `Bearer ${s.key}`;
-  else if (s.auth.type === 'header') headers[s.auth.name.toLowerCase()] = s.key;
-  const call = req.method === 'POST' && /\/(chat\/completions|messages)$/.test(m[2] || '') ? info.meter.begin(s.name) : null;
-  forward(s, req, res, headers, m, entry, done, call);
+  let path = m[2] || '/';
+  // Letta Code's Anthropic-style client adds /v1/messages to a base URL that already ends in /v1: one is dropped
+  if (isLlm(s) && s.base.endsWith('/v1') && path.startsWith('/v1/')) path = path.slice(3);
+  const isCall = req.method === 'POST' && /\/(chat\/completions|messages)$/.test(path);
+  const ctx = { s, req, res, entry, done, caller: who.name, path, query: m[3] || '', call: isCall ? info.meter.begin(s.name) : null, up: null, chat: false, target: 'cloud', gpu: null, model: null, t0, first: 0 };
+  res.on('close', () => closed(ctx, info));
+  if (ctx.call) ctx.call.body(req);
+  if (!(isLlm(s) && isCall)) return forward(ctx, s, upstreamHeaders(s, req));
+  // a model call of the llm service: read whole, as its model and its route depend on what it says
+  const parts = [];
+  let size = 0;
+  req.on('data', (d) => { size += d.length; if (size <= LLM_BODY_MAX) parts.push(d); });
+  req.on('end', () => {
+    if (size > LLM_BODY_MAX) { refuse(res, 413, 'the request is too large'); return; }
+    llmCall(ctx, info, state, Buffer.concat(parts));
+  });
 }
 
-// Sends the request on to the service and its answer back, both streamed (a model's answer arrives token by token).
-function forward(s, req, res, headers, m, entry, done, call) {
+/** One model call of the llm service: to another account (its mark), to the GPU (a chat completion of the main account while the route says so), or as it came. */
+function llmCall(ctx, info, state, body) {
+  let j = null;
+  try { j = JSON.parse(body.toString('utf8')); } catch { /* not JSON: sent on as it is */ }
+  if (!j || typeof j !== 'object' || Array.isArray(j)) j = null;
+  let s = ctx.s, changed = false;
+  const mark = j && typeof j.model === 'string' ? ACCOUNT_MARK.exec(j.model) : null;
+  if (mark && s.name === 'llm') {
+    const other = state.services.get(`llm-${mark[1]}`);
+    if (!other || !other.callers.has(ctx.caller)) { refuse(ctx.res, 404, `no connected account '${mark[1]}': connect it in the AI Hub (AI Providers)`); return; }
+    if (other.auth.type !== 'none' && !other.key) { refuse(ctx.res, 503, `${other.name} has no key yet: connect the account in the AI Hub (AI Providers)`); return; }
+    s = other; j.model = mark[2]; changed = true;
+    ctx.entry.to = s.name;
+  }
+  if (j && typeof j.model === 'string') ctx.model = j.model;
+  const headers = upstreamHeaders(s, ctx.req);
+  if (j && ctx.path.endsWith('/messages') && dropStaleThinking(headers, j)) changed = true;
+  const out = changed ? Buffer.from(JSON.stringify(j), 'utf8') : body;
+  ctx.chat = s.name === 'llm' && ctx.path.endsWith('/chat/completions');
+  const g = ctx.chat && j ? info.router.gpuNow() : null;
+  if (!g) {
+    if (ctx.chat) info.router.onCloud(info.router.whyNot());
+    return forward(ctx, s, headers, out);
+  }
+  toGpu(ctx, info, g, j, (why, rest) => {
+    if (rest) info.router.rest();
+    info.router.onCloud(why);
+    ctx.entry.gpu = 'fallback';
+    log({ gpu: 'fallback', why });
+    forward(ctx, s, upstreamHeaders(s, ctx.req), out);
+  });
+}
+
+/** Sends the request on to the service and its answer back, both streamed (a model's answer arrives token by token); `body`: one read whole. */
+function forward(ctx, s, headers, body) {
+  const { req, res } = ctx;
   const lib = s.url.protocol === 'https:' ? https : http;
+  if (body) headers['content-length'] = String(body.length);
+  ctx.target = 'cloud';
   const up = lib.request({
     protocol: s.url.protocol, hostname: s.url.hostname, port: s.url.port || undefined,
-    method: req.method, path: s.base + (m[2] || '/') + (m[3] || ''), headers, timeout: UPSTREAM_IDLE_MS,
+    method: req.method, path: s.base + ctx.path + ctx.query, headers, timeout: UPSTREAM_IDLE_MS,
   }, (ures) => {
     const out = {};
     for (const [k, v] of Object.entries(ures.headers)) if (!HOP.has(k)) out[k] = v;
     res.writeHead(ures.statusCode, ures.statusMessage, out);
     if (typeof res.flushHeaders === 'function') res.flushHeaders();
-    if (call) call.answer(ures);
+    if (ctx.call) ctx.call.answer(ures);
+    ures.once('data', () => { ctx.first = Date.now(); });
     ures.pipe(res);
     ures.on('error', () => res.destroy());
   });
+  ctx.up = up;
   up.on('timeout', () => up.destroy(new Error('ETIMEDOUT')));
   up.on('error', (e) => {
     if (!res.headersSent) refuse(res, 502, `cannot reach ${s.name} (${e.code || 'error'})`);
     else res.destroy();
-    entry.error = e.code || 'error';
+    ctx.entry.error = e.code || 'error';
   });
-  res.on('close', () => {
-    if (call) call.end(res.headersSent ? res.statusCode : 0);
-    if (!res.writableFinished) { up.destroy(); return done(res.headersSent ? res.statusCode : 0, { aborted: 'yes' }); }
-    done(res.statusCode);
+  if (body) up.end(body);
+  else req.pipe(up);
+}
+
+/** The chat request to the agents' GPU; `fallback(why, rest)` sends it to the account instead while nothing was answered yet. */
+function toGpu(ctx, info, g, j, fallback) {
+  const { req, res } = ctx;
+  const sent = { ...j, model: g.model };
+  // vLLM sends the token count of a streamed answer only when asked
+  if (sent.stream && !(sent.stream_options && sent.stream_options.include_usage)) sent.stream_options = { ...(sent.stream_options || {}), include_usage: true };
+  const out = Buffer.from(JSON.stringify(sent), 'utf8');
+  const u = new URL(g.baseUrl);
+  const t0 = Date.now();
+  let started = false;
+  const failed = (why, status) => info.router.timed({ t: Date.now(), target: 'gpu', model: g.model, machine: g.machine, card: g.card, ok: false, status, ttftMs: 0, ms: Date.now() - t0, genMs: 0, prompt: 0, completion: 0, why });
+  const greq = https.request({
+    hostname: u.hostname, port: u.port || 443, path: `${u.pathname.replace(/\/+$/, '')}/chat/completions`, method: 'POST', agent: false,
+    headers: { 'content-type': 'application/json', 'content-length': out.length, authorization: `Bearer ${g.apiKey}`, accept: req.headers.accept || '*/*' },
+    // the pin is the identity: only the certificate the hub made for this machine is trusted, whatever name or address it is reached at
+    ca: g.ca, checkServerIdentity: () => undefined,
+  }, (gr) => {
+    if (gr.statusCode >= 400) { // refused (a request too long for the context it serves, a parameter vLLM does not know ...): the account answers this one
+      const parts = [];
+      gr.on('data', (c) => { if (parts.length < 64) parts.push(c); });
+      gr.on('end', () => {
+        if (res.destroyed) return;
+        const why = Buffer.concat(parts).toString('utf8').replace(/\s+/g, ' ').trim().slice(0, 200);
+        failed(why, gr.statusCode);
+        fallback(`the GPU refused a request (${gr.statusCode}${why ? ': ' + why : ''})`, false);
+      });
+      return;
+    }
+    started = true;
+    ctx.target = 'gpu'; ctx.gpu = g;
+    const outH = {};
+    for (const [k, v] of Object.entries(gr.headers)) if (!HOP.has(k)) outH[k] = v;
+    res.writeHead(gr.statusCode, gr.statusMessage, outH);
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    if (ctx.call) ctx.call.answer(gr);
+    gr.once('data', () => { ctx.first = Date.now(); });
+    gr.on('end', () => info.router.gpuAnswered(Date.now()));
+    gr.pipe(res);
+    gr.on('error', () => res.destroy());
   });
-  req.pipe(up);
-  if (call) call.body(req);
+  ctx.up = greq;
+  greq.on('socket', (sock) => {
+    // the connection must come within CONNECT_MS; then the answer may take minutes (a model thinks before its first token)
+    sock.setTimeout(CONNECT_MS, () => greq.destroy(new Error(started ? 'ETIMEDOUT' : `no connection in ${CONNECT_MS / 1000} s`)));
+    sock.once('secureConnect', () => sock.setTimeout(UPSTREAM_IDLE_MS));
+  });
+  greq.on('error', (e) => {
+    if (started) { res.destroy(); return; } // cut in the middle of an answer: nothing can be sent again
+    if (res.destroyed) return;
+    failed(String(e.code || e.message));
+    fallback(`the GPU could not be reached (${e.code || e.message})`, true);
+  });
+  greq.end(out);
+}
+
+/** The end of a request: the usage log, the GPU's timing of a chat request, the log line. */
+function closed(ctx, info) {
+  const { res } = ctx;
+  const status = res.headersSent ? res.statusCode : 0;
+  const u = ctx.call ? ctx.call.end(status, ctx.target, ctx.gpu ? ctx.gpu.model : null) : null;
+  if (ctx.chat && status) {
+    const end = Date.now(), g = ctx.gpu, model = g ? g.model : ctx.model || '?';
+    info.router.lastCall({ target: ctx.target, model, at: end, ok: status < 400 });
+    info.router.timed({
+      t: end, target: ctx.target, model, machine: g ? g.machine : undefined, card: g ? g.card : undefined, ok: status < 400, status,
+      ttftMs: (ctx.first || end) - ctx.t0, ms: end - ctx.t0, genMs: end - (ctx.first || end), prompt: u ? u.prompt : 0, completion: u ? u.completion : 0,
+    });
+  }
+  if (ctx.target === 'gpu') ctx.entry.gpu = 'yes';
+  if (!res.writableFinished) { if (ctx.up) ctx.up.destroy(); return ctx.done(status, { aborted: 'yes' }); }
+  ctx.done(status);
 }
 
 // ---------------------------------------------------------------- start, reload, the two commands
@@ -407,7 +652,7 @@ function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   };
   // the hub rewrites the files: read them again when either changed, before the request that follows
   const getState = () => { if (stamp() !== seen) reload('changed'); return state; };
-  const info = { uidOf, meter: createMeter() };
+  const info = { uidOf, meter: createMeter(), router: createRouter() };
   const servers = state.hosts.map((host) => {
     const h = http.createServer((req, res) => handleHttp(getState, req, res, info));
     h.on('clientError', (e, socket) => socket.destroy());
@@ -444,5 +689,5 @@ function main(argv) {
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { srv.close(); setTimeout(() => process.exit(0), 2000).unref(); });
 }
 
-module.exports = { load, start, peerUid, callerOf, shapeOf, usageScanner };
+module.exports = { load, start, peerUid, callerOf, shapeOf, usageScanner, createRouter, dropStaleThinking };
 if (require.main === module) main(process.argv.slice(2));

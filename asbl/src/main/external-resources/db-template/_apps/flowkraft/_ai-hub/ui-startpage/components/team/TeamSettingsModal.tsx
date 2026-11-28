@@ -5,16 +5,19 @@ import { AIProviders } from "@/components/agents-lc/AIProviders";
 import { PromptsTab } from "@/components/prompts/PromptsTab";
 import { closeTeamSettings, openTeamSettings, useTeamSettingsOpen, type SettingsTab } from "@/lib/team/teamSettings";
 import { TeamTab } from "./TeamTab";
+import { SttTab, VoicesTab } from "./SpeechTabs";
 
 /*
  * The Team & AI Settings window, opened from the navbar's gear menu and from /agents (Settings): Prompts (every agent's and everyone's, the AI
- * Copilot's read-only), The Team (the chart and the cards) and AI Providers (the accounts and the agents' main model). For administrators
- * only, as the AI is.
+ * Copilot's read-only), The Team (the chart and the cards), AI Providers (what runs where, the accounts, the own GPUs), Speech to Text and
+ * Voices. For administrators only, as the AI is.
  */
 const TABS: { key: SettingsTab; label: string }[] = [
   { key: "prompts", label: "Prompts" },
   { key: "team", label: "The Team" },
   { key: "providers", label: "AI Providers" },
+  { key: "stt", label: "Speech to Text" },
+  { key: "voices", label: "Voices" },
 ];
 
 export function TeamSettingsModal({ enabled }: { enabled: boolean }) {
@@ -31,6 +34,8 @@ export function TeamSettingsModal({ enabled }: { enabled: boolean }) {
       {open.tab === "prompts" && <PromptsTab />}
       {open.tab === "team" && <TeamTab />}
       {open.tab === "providers" && <AIProviders />}
+      {open.tab === "stt" && <SttTab />}
+      {open.tab === "voices" && <VoicesTab />}
     </HubModal>
   );
 }

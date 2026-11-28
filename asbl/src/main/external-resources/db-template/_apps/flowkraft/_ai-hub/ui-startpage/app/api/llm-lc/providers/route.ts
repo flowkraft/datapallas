@@ -1,8 +1,10 @@
 import { forgetAccount, providersView, saveAccount, setMainModel } from '../../../../src/services/letta-code/aiProviders';
+import { sttModel } from '../../../../src/services/voice/hints';
+import { loadDoc } from '../../../../src/services/voice/voiceSettings';
 
 /**
  * AI Providers (accounts and the agents' main model).
- *   GET  -> the accounts (connected or not; never a key) and the main model
+ *   GET  -> the accounts (connected or not; never a key), the main model, and what runs where (`runs`: the speech to text model, the voices' engine)
  *   POST { action: "save", id, key?, baseUrl? } | { action: "forget", id } | { action: "main", account, model }
  * A key goes into the key-proxy's file and is never sent back.
  */
@@ -10,8 +12,17 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  try { return Response.json(providersView()); }
+  try { return Response.json({ ...providersView(), runs: runsWhere() }); }
   catch (e) { return Response.json({ error: (e as Error)?.message || String(e) }, { status: 500 }); }
+}
+
+/** What runs where besides the agents' model: the speech to text model (the key-proxy's `stt` service, OpenRouter) and the voices' engine. */
+function runsWhere() {
+  let tts: { engine: string; model?: string } = { engine: 'espeak' };
+  try { const d = loadDoc(); tts = { engine: d.tts.engine, model: d.tts.engine === 'cloud' ? d.tts.cloud?.model : undefined }; } catch { /* the defaults */ }
+  let stt = '';
+  try { stt = sttModel(); } catch { /* unknown */ }
+  return { stt: { model: stt, account: 'OpenRouter' }, tts };
 }
 
 export async function POST(request: Request) {

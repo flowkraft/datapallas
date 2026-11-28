@@ -22,6 +22,11 @@ process cannot make a socket for another uid), and each agent's commands run as 
 The services the hub writes:
 
 - `llm`: the agents' main model (AI Providers), for `letta-code`.
+- `llm-<account>`: every other connected model account (`llm-openrouter`, `llm-anthropic`, ...), for `letta-code`. Letta Code has
+  one provider, `llm`; a model named `~<account>/<model>` (an agent given a model of another account, in Debug) goes to
+  `llm-<account>` as `<model>` (below).
+- `vast`: while the Vast.ai account is connected, its API (`https://console.vast.ai/api`, the key as a bearer token) for `ai-hub`
+  only: the hub rents, starts, stops and destroys the own GPUs through it with its own token, and never holds the key.
 - `anthropic`: while the Anthropic account is connected, `https://api.anthropic.com` with the key as `x-api-key`, for `code-server`
   only: Claude Code there calls `http://flowkraft-ai-hub-letta-code:8080/anthropic` with code-server's token as its API key
   (`__devcontainer/code-server/claude-key-proxy.sh`). The hub writes that token, plain text, into the `code-server-key-proxy`
@@ -36,6 +41,34 @@ The services the hub writes:
 Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped and the real one
 set), forward the request and the answer unchanged and streamed, log one line: caller, service, method, path without the query,
 status, time. It never logs a key, a token, a query or a body.
+
+## The llm service
+
+A few things only the model services do (`llm`, `llm-<account>`):
+
+- the account mark: `"model": "~openrouter/some/model"` is sent to the `llm-openrouter` service with `"model": "some/model"`. A
+  mark that names no connected account is refused (404).
+- OpenCode Go: an upstream on `opencode.ai` gets the `x-opencode-session` header it asks for, a new one per request.
+- one `/v1` too many: a path that starts with `/v1` while the upstream already ends in `/v1` (Letta Code's Anthropic-style client
+  adds `/v1/messages`) loses one.
+- a Claude call that thinks (`.../messages`, `claude-*`) gets Anthropic's beta that drops a stale thinking block instead of refusing
+  the whole turn (the agent's memory is part of the prompt a thinking block is signed with).
+
+## The agents' own GPU: `/_route`
+
+The hub can rent a GPU machine on Vast.ai that serves an open model with vLLM (AI Providers, Own GPUs). Every few seconds it says
+where that machine is: `PUT /_route` with `{ want, gpu: { baseUrl, apiKey, ca, model }, why, label, from }` (the HTTPS address, the
+key vLLM asks for, the certificate the hub made for that machine, the model name it serves). While that route is fresh (20 s), every
+chat completion of the `llm` service without an account mark goes to the GPU with the model name swapped, over HTTPS that trusts
+that one certificate only (pinned, no name check). When the GPU refuses (status 400 or more) or cannot be reached before it
+answers, the same request goes to the main account instead, and an unreachable GPU rests 30 s. A route the hub stopped repeating
+is forgotten: everything goes to the account, as without a GPU. An Anthropic-style call and every other path always go to the
+account.
+
+The answer of `PUT /_route`, and `GET /_route?after=<boot>:<seq>`, says what really happened: where the next request goes, where the
+last one went, since when and why the requests go to the account although the GPU is wanted (the hub's GPU bar), and the timing of
+each chat request (time to the first token, generation time, tokens; no text) for the GPU's speed statistics. In memory only. Open
+to the callers of `usage.callers` only, like the usage log. A `PUT` is logged only when where the requests go changes.
 
 ## The usage log
 
