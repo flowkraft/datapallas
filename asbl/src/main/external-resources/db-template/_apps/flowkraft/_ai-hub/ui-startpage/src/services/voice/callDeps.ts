@@ -25,10 +25,10 @@ export const hubAgents = (): AgentInfo[] =>
 
 export const liveDeps: CallDeps = {
   send: async (room, topic, m) => { await rooms().sendData(room, new TextEncoder().encode(JSON.stringify(m)), DataPacket_Kind.RELIABLE, { topic }); },
-  turn: async (agent, message, signal, onText, door = "voice") => {
+  turn: async (agent, message, signal, onText, door = "voice", effort = null) => {
     const known = await findKnownAgentByKey(agent);
     if (!known) return { text: "", failed: `The agent "${agent}" is not ready yet.` };
-    const r = await runTurn(known, message, signal, door, onText);
+    const r = await runTurn(known, message, signal, door, onText, effort);
     return { text: r.text, failed: r.failed };
   },
   close: async (room) => { await rooms().deleteRoom(room).catch(() => {}); },

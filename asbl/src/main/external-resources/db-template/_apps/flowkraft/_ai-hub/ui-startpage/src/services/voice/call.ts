@@ -29,7 +29,7 @@ export type TurnResult = { text: string; failed: string | null };
 export type CallDeps = {
   send: (room: string, topic: "voice-ctl" | "voice-ui", m: Record<string, unknown>) => Promise<void> | void;
   /** One turn through the agent's queue: door "voice" for a call, "meeting" for a meeting. */
-  turn: (agent: string, message: string, signal: AbortSignal, onText: (t: string) => void, door?: "voice" | "meeting") => Promise<TurnResult>;
+  turn: (agent: string, message: string, signal: AbortSignal, onText: (t: string) => void, door?: "voice" | "meeting", effort?: string | null) => Promise<TurnResult>;
   close: (room: string) => Promise<void> | void;
   /** The History's row for an event of this room (history.ts writeEvent); none in a test. */
   log?: (room: string, event: { type: string; agent: string; [k: string]: unknown }) => void;

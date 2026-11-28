@@ -39,7 +39,9 @@ export type CallState = { agent: string; room: string; status: "connecting" | "o
   /** The todo list of the call or meeting (none until the user types /todolist); `todoOpen`: its window is shown (☑ d/t, Alt+3). */
   todo?: TodoView; todoOpen?: boolean;
   /** The microphone off in voice mode (Mute); `lang`: the language the user speaks (I speak); `continued`: from the History (no Cancel). */
-  muted?: boolean; lang?: SpeakLang; continued?: boolean };
+  muted?: boolean; lang?: SpeakLang; continued?: boolean;
+  /** A meeting's own thinking levels, per member (Thinking on its card): for this meeting only. */
+  efforts?: Record<string, string> };
 
 type LkRoom = {
   connect: (url: string, token: string) => Promise<void>; disconnect: () => Promise<void>;
@@ -327,6 +329,14 @@ export async function setSpeakLang(lang: SpeakLang): Promise<string | null> {
   if (state?.status !== "on") return "The call is over.";
   set({ lang });
   return post({ room: state.room, action: "lang", lang });
+}
+/** A member's thinking level in this meeting only (its saved one again: the choice is dropped). The error, or null. */
+export async function setMeetingEffort(agent: string, level: string): Promise<string | null> {
+  if (state?.status !== "on" || state.kind !== "meeting") return "The meeting is over.";
+  const room = state.room;
+  const e = await post({ room, action: "thinking", agent, level });
+  if (!e && state?.room === room) set({ efforts: { ...state.efforts, [agent]: level } });
+  return e;
 }
 /** Cancel meeting: it is over and nothing of it is kept (no minutes, no History row): back to New call. The error, or null. */
 export async function cancelMeeting(): Promise<string | null> {

@@ -1,6 +1,8 @@
 import { callWith, dropRoom, meetingWith, roomOf } from "./rooms";
 import { forgetRooms } from "./history";
 import { isSpeakLang } from "../../../lib/voice/speakLang";
+import { agentRecordOf } from "../letta-code/lettaData";
+import { effortOf, handleOf, levelsOf } from "../letta-code/modelChoice";
 
 /** What the page asks of a live call or meeting (/api/voice/room), answered as { status, body }. */
 export async function roomAction(b: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -54,6 +56,15 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       return r.ok ? ok : no(r.reason, 409);
     }
     case "leave": { const r = live.leave(who); return r.ok ? ok : no(r.reason, 409); }
-    default: return no("action is typed, looking, mode, stop, end, lang, cancel, invite, pick, skip, edit, drop or leave.");
+    case "thinking": { // this meeting only: its saved level again drops the choice
+      if (!live.meeting.members.some((a) => a.key === who)) return no("That agent is not in this meeting.", 409);
+      const level = String(b.level ?? "").slice(0, 20);
+      const a = await agentRecordOf(who).catch(() => undefined);
+      if (!a) return no("That agent is not on Letta Code yet.", 409);
+      const levels = await levelsOf(handleOf(a));
+      if (!levels.includes(level)) return no(`The model offers ${levels.join(", ") || "no levels"}, not "${level}".`);
+      live.setEffort(who, level === effortOf(a) ? null : level); return ok;
+    }
+    default: return no("action is typed, looking, mode, stop, end, lang, cancel, invite, pick, skip, edit, drop, leave or thinking.");
   }
 }

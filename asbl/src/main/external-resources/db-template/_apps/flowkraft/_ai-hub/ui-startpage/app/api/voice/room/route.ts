@@ -7,7 +7,8 @@ import { roomAction } from '../../../../src/services/voice/roomActions';
  * "lang" { lang: "en"|"fr"|"ro" } (I speak: the language the speech to text is told), "cancel" (a meeting over with nothing of it kept:
  * no minutes, no History; not a continued one),
  * "invite" { agent } (/invite: a call becomes a meeting), and in a meeting "pick" { agent } (a click on an avatar: the next line that names
- * nobody goes to it), "skip" { agent }, "edit" { id, text } and "drop" { id } (a line still waiting), "leave" { agent } (/leave).
+ * nobody goes to it), "skip" { agent }, "edit" { id, text } and "drop" { id } (a line still waiting), "leave" { agent } (/leave),
+ * "thinking" { agent, level } (the agent's thinking level in this meeting only).
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,6 @@
 import { SpokenForm } from "../../../lib/voice/spokenForm";
 import type { SpeakLang } from "../../../lib/voice/speakLang";
+import { dropTurnEffort } from "../letta-code/turnEffort";
 import { splitMessage } from "../../../lib/voice/parts";
 import { TALK_MS, type CallDeps, type Mode, type VoiceCall } from "./call";
 import { droppedAt, editedText, type Row } from "./history";
@@ -47,6 +48,8 @@ export class MeetingRoom implements TodoHost {
   lang: SpeakLang = "en";
   /** Continued from the History: its earlier part is kept, so it cannot be cancelled (only ended). */
   continued = false;
+  /** Each member's thinking level in this meeting only (Thinking on its card); none: its saved level. */
+  private efforts = new Map<string, string>();
   private inbox: Slot[] = [];
   private speakingSince = 0;
   private hushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -220,6 +223,10 @@ export class MeetingRoom implements TodoHost {
   }
   /** "I speak": the speech to text is told this language from now on (and again when the worker joins anew). */
   listen(lang: SpeakLang) { this.lang = lang; this.ctl({ t: "listen", lang }); }
+  /** The member thinks at `level` in this meeting only (null: its saved level again). */
+  setEffort(agent: string, level: string | null) { if (level) this.efforts.set(agent, level); else this.efforts.delete(agent); }
+  /** After the meeting: the members it changed think at their saved levels again at once. */
+  private dropEfforts() { const keys = [...this.efforts.keys()]; this.efforts.clear(); for (const k of keys) void dropTurnEffort(k); }
   /** Cancel meeting: over, and nothing of it is kept: no minutes, no closing catch-up (the caller deletes its History). */
   async cancel() {
     if (this.ended) return;
@@ -230,6 +237,7 @@ export class MeetingRoom implements TodoHost {
     this.releaseHolders();
     this.releaseSpeech();
     this.meeting.cancel();
+    this.dropEfforts();
     this.todo.close();
     await Promise.resolve(this.deps.close(this.room)).catch(() => {});
   }
@@ -243,6 +251,7 @@ export class MeetingRoom implements TodoHost {
     this.releaseHolders();
     this.releaseSpeech();
     this.meeting.end(reason);
+    void this.meeting.closing.finally(() => this.dropEfforts()); // the closing catch-ups still at the meeting's levels
     this.todo.close(); // it stays with the meeting, read only (the closing catch-ups tell every agent)
     this.ui({ t: "ended", reason });
     await Promise.resolve(this.deps.close(this.room)).catch(() => {});
@@ -307,7 +316,7 @@ export class MeetingRoom implements TodoHost {
     };
     let failed: string | null = null;
     try {
-      failed = (await this.deps.turn(agent.key, message, ac.signal, (t) => take(filter.push(t)), "meeting")).failed;
+      failed = (await this.deps.turn(agent.key, message, ac.signal, (t) => take(filter.push(t)), "meeting", this.efforts.get(agent.key) ?? null)).failed;
     } catch (e) { failed = (e as Error)?.message || String(e); }
     take(filter.flush());
     flushText();

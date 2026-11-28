@@ -6,6 +6,7 @@ import { LeftTheQueue, withAgentTurn, type Door } from "./queue";
 import { ownTurn } from "./ownRun";
 import { noteActiveRunRefused } from "./live";
 import { withSavedPictures } from "./pictures";
+import { applyTurnEffort } from "./turnEffort";
 
 /*
  * The OpenAI-compatible endpoint of each agent, on top of the Letta Code SDK:
@@ -120,10 +121,12 @@ type TurnOutcome = { text: string; failed: string | null; usage: Usage };
  * `onText` gets the answer as it comes. A run the App Server started by itself (a wake after a background task) can hold the
  * conversation outside the queue: the turn then waits for it (up to HELD.maxMs) instead of failing, and once it has waited
  * HELD.releaseAfterMs the run is taken for a left-over and cancelled (releaseStuckRun). `signal` (the caller left) aborts the
- * turn, or takes the caller out of the queue (LeftTheQueue).
+ * turn, or takes the caller out of the queue (LeftTheQueue). `effort`: a meeting's own thinking level for the agent (turnEffort.ts);
+ * none, the agent's saved one.
  */
-export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void): Promise<TurnOutcome> {
+export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, effort: string | null = null): Promise<TurnOutcome> {
   return withAgentTurn(known.def.key, door, async () => {
+    await applyTurnEffort(known.id, effort);
     const started = Date.now();
     let text = "", failed: string | null = null, usage = zeroUsage(), released = false;
     let session: any = await openLifelongConversation(known);

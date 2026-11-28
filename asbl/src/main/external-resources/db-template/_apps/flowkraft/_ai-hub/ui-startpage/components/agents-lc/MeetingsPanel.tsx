@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { currentLooking } from "@/lib/hub-window/lookingAt";
-import { cancelMeeting, clearCall, closeDidYouMean, continueRoom, currentCall, endCall, meetingAction, sendCommand, sendTyped, setCallMode, setMuted, setSpeakLang, setTodoOpen, startCall, startMeeting, stopTalking, useCall, type CallState, type MeetingView, type Mode } from "@/lib/voice/callStore";
+import { cancelMeeting, clearCall, closeDidYouMean, continueRoom, currentCall, endCall, meetingAction, sendCommand, sendTyped, setCallMode, setMeetingEffort, setMuted, setSpeakLang, setTodoOpen, startCall, startMeeting, stopTalking, useCall, type CallState, type MeetingView, type Mode } from "@/lib/voice/callStore";
 import { SPEAK_LANGS, type SpeakLang } from "@/lib/voice/speakLang";
 import { openPrompts, usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 import { altDigit } from "@/lib/hub-window/keys";
@@ -27,7 +27,8 @@ import type { CardView } from "./AgentCards";
  *  - A call with one agent, voice or typed, on its lifelong conversation (the same one as its chat box). A card's Talk (or /agents?talk=<agent>)
  *    opens this tab and starts it.
  *  - A meeting, in two columns: the transcript (Larger: in a big window) and the box; the controls (Mute, Voice/Text, Stop, End meeting,
- *    Cancel meeting: nothing kept), I speak, and a card per agent (its role, Prompts, model and thinking level, what it does now; a click on
+ *    Cancel meeting: nothing kept), I speak, and a card per agent (its role, Prompts, model and thinking level in this meeting only, what it
+ *    does now; a click on
  *    its face: the next line that names nobody goes to that agent), each agent's waiting lines (a line nobody has read yet can be
  *    corrected or removed), the sentence being said lit word by word, the "Did you mean?" window, the slash commands (/invite, /leave, /skip,
  *    /todolist, /stop, /end). A call becomes a meeting when the user brings a colleague in.
@@ -166,26 +167,26 @@ const ROLE: Record<string, string> = { athena: "DataPallas and data modelling", 
 type ModelOf = { model: string | null; set: string | null; levels: string[] };
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
-/** The members' models and thinking levels (GET /api/agents-lc/thinking); `reload` after a level is saved. */
+/** The members' models and saved thinking levels (GET /api/agents-lc/thinking). */
 function useModels(keys: string[]) {
   const [models, setModels] = useState<Record<string, ModelOf>>({});
-  const [n, setN] = useState(0);
   const list = keys.join(",");
   useEffect(() => {
     let on = true;
     fetch(`/api/agents-lc/thinking?agents=${encodeURIComponent(list)}`, { cache: "no-store" }).then((r) => r.json())
       .then((j) => { if (on && j?.agents) setModels(j.agents); }, () => {});
     return () => { on = false; };
-  }, [list, n]);
-  return { models, reload: useCallback(() => setN((x) => x + 1), []) };
+  }, [list]);
+  return models;
 }
 
-/** A member's card: face, name, role, (current), Prompts, its model and thinking level, and what it does now. A click on the face: the next
- * line that names nobody goes to it. */
-function MemberCard({ k, m, on, info, onPick, onLevel }: { k: string; m: MeetingView; on: boolean; info?: ModelOf; onPick: () => void; onLevel: (level: string) => void }) {
+/** A member's card: face, name, role, (current), Prompts, its model and thinking level (this meeting only: outlined when it differs from
+ * the saved one), and what it does now. A click on the face: the next line that names nobody goes to it. */
+function MemberCard({ k, m, on, info, level, onPick, onLevel }: { k: string; m: MeetingView; on: boolean; info?: ModelOf; level?: string; onPick: () => void; onLevel: (level: string) => void }) {
   const lane = m.lanes[k], current = m.talkingTo === k, saying = m.saying?.agent === k;
   const doing = saying ? "speaking" : lane?.running ? "answering…" : lane?.queued.length ? `${lane.queued.length} waiting` : k in m.passed ? "🤷 nothing to add" : "idle";
   const model = info?.model ? info.model.slice(info.model.indexOf("/") + 1) : null;
+  const now = level ?? info?.set ?? null, changed = !!info && now !== info.set;
   return (
     <div id={`meeting-tile-${k}`} data-current={current}
       className={`flex gap-3 items-start p-2 rounded-box border ${current ? "border-primary bg-primary/10" : "border-base-300"} ${m.picked === k ? "ring-2 ring-secondary" : ""} ${saying ? "shadow-lg" : ""}`}>
@@ -204,9 +205,11 @@ function MemberCard({ k, m, on, info, onPick, onLevel }: { k: string; m: Meeting
           {model && <span className="opacity-70 truncate" title={info?.model ?? ""}>{model}</span>}
         </div>
         {!!info?.levels.length && (
-          <select className="select select-bordered select-xs w-full max-w-[12rem]" data-testid={`meeting-thinking-${k}`} value={info.set ?? ""} disabled={!on}
-            aria-label={`${nameOf(k)}'s thinking effort`} title={`${nameOf(k)}'s thinking effort: saved, it stays after the meeting too`} onChange={(e) => onLevel(e.target.value)}>
-            {!info.set && <option value="">Thinking: default</option>}
+          <select className={`select select-bordered select-xs w-full max-w-[12rem] ${changed ? "select-warning" : ""}`} data-testid={`meeting-thinking-${k}`} value={now ?? ""} disabled={!on}
+            aria-label={`${nameOf(k)}'s thinking effort in this meeting`}
+            title={changed ? `${nameOf(k)} thinks at ${cap(now ?? "")} in this meeting only; after it, at the saved ${cap(info.set ?? "default")} again` : `${nameOf(k)}'s saved thinking effort: another one here is for this meeting only`}
+            onChange={(e) => onLevel(e.target.value)}>
+            {!now && <option value="">Thinking: default</option>}
             {info.levels.map((l) => <option key={l} value={l}>Thinking: {cap(l)}</option>)}
           </select>
         )}
@@ -224,7 +227,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
   const [big, setBig] = useState(false); // the transcript in a big window
   const on = call.status !== "ended";
   const members = [...m.participants, ...m.observers];
-  const { models, reload } = useModels(members);
+  const models = useModels(members);
   const commands = useMemo(() => commandsOf(true), []);
   const slash = useSlashBox(text, setText, commands);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -234,11 +237,6 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
   // the Prompts window (a card's Prompts, Alt+P) opens on the agent spoken with; Insert puts a prompt into the box
   usePromptsContext({ agent: on ? m.talkingTo : undefined, insert: on ? (t) => { setText((x) => withPrompt(x, t)); setTimeout(() => box.current?.focus(), 0); } : undefined });
   const act = useCallback(async (p: Promise<string | null>) => { const e = await p; setNote(e ?? ""); }, []);
-  const level = async (k: string, l: string) => {
-    const r = await fetch(`/api/agents-debug/${k}/thinking`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ level: l }) }).catch(() => null);
-    setNote(r?.ok ? "" : r ? String((await r.json().catch(() => ({}))).error || `The thinking level was not saved (${r.status}).`) : "Could not reach the AI Hub.");
-    reload();
-  };
   const send = () => {
     const t = text.trim();
     if (!t || !on) return;
@@ -358,7 +356,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
             </label>
           )}
           <div className="flex flex-col gap-2" id="meeting-tiles">
-            {members.map((k) => <MemberCard key={k} k={k} m={m} on={on} info={models[k]} onPick={() => void act(meetingAction("pick", { agent: k }))} onLevel={(l) => void level(k, l)} />)}
+            {members.map((k) => <MemberCard key={k} k={k} m={m} on={on} info={models[k]} level={call.efforts?.[k]} onPick={() => void act(meetingAction("pick", { agent: k }))} onLevel={(l) => void act(setMeetingEffort(k, l))} />)}
           </div>
         </div>
       </div>
