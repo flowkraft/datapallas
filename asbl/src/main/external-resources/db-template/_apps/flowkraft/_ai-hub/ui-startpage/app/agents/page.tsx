@@ -109,7 +109,7 @@ export default function AgentsLcPage() {
         {!hasModel && (
           <div id="agents-no-ai-account" className="flex flex-wrap items-center gap-3 rounded-lg border border-base-300 border-l-4 border-l-info bg-base-200/60 px-4 py-3 text-sm">
             <span>The agents need an AI account to answer: in AI Providers, save the API key of an AI account, then choose the agents&apos; model.</span>
-            <button type="button" className="btn btn-sm btn-outline" onClick={() => openTeamSettings('providers')}>Open AI Providers</button>
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => openTeamSettings('providers')}>Configure AI Provider(s)</button>
           </div>
         )}
         <SyncStatus sync={sync} />
