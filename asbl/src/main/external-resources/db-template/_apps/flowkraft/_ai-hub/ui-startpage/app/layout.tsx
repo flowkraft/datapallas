@@ -36,7 +36,7 @@ const fontBrand = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "DataPallas",
+  title: "DataPallas Agora",
   description: "DataPallas — Explore Data & Build Dashboards",
 };
 
