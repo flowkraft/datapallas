@@ -215,8 +215,9 @@ export function onCallMessage(agent: string, m: Record<string, unknown>) {
   repose();
 }
 
-/** Starts a call with `agent` (the one before ends). `block`: what the user is looking at, in front of each of the call's messages. */
-export const startCall = (agent: string, block: string, mode: Mode = "voice") => connect({ agent, block, mode }, agent, mode, "call");
+/** Starts a call with `agent` (the one before ends). `block`: what the user is looking at, in front of each of the call's messages;
+ * `topic`: what the call is about (optional). */
+export const startCall = (agent: string, block: string, mode: Mode = "voice", topic?: string) => connect({ agent, block, mode, ...(topic ? { topic } : {}) }, agent, mode, "call");
 
 /** Starts a meeting (two to four agents; observers listen; a facilitator chairs it). The call or meeting before ends. */
 export const startMeeting = (o: { agents: string[]; observers?: string[]; topic?: string; facilitator?: string; mode: Mode }, block: string) =>

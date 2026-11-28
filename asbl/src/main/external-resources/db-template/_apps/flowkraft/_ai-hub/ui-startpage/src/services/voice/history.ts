@@ -113,7 +113,9 @@ export function describe(room: string, rows = rowsOf(room)): Described | null {
   const callAgents = rows.filter((e) => e.type === "call.start").map((e) => String(e.agent));
   const agents = start ? [...invited, ...observers] : callAgents.filter((a, i) => callAgents.indexOf(a) === i);
   const doc = roomDoc(room), own = doc.title?.trim(), todo = todoCount(doc.todo);
-  const topic = own || (typeof start?.data.topic === "string" && start.data.topic.trim() ? start.data.topic.trim() : undefined);
+  const callStart = start ? undefined : rows.find((e) => e.type === "call.start"); // a call may have a topic too
+  const said = (start ?? callStart)?.data.topic;
+  const topic = own || (typeof said === "string" && said.trim() ? said.trim() : undefined);
   const lastIndex = (types: string[]) => rows.reduce((at, e, i) => (types.includes(e.type) ? i : at), -1);
   const endAt = lastIndex(["meeting.end", "call.end"]), openAt = lastIndex(["meeting.start", "meeting.continue", "call.start", "call.continue"]);
   const opened = start ?? rows.find((e) => e.type === "call.start");

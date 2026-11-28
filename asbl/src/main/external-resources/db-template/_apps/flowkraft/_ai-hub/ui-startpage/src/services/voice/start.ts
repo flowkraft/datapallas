@@ -12,9 +12,9 @@ import { addRoom, liveRooms, meetingWith, roomOf, type LiveRoom } from "./rooms"
 export type Started = { ok: true; live: LiveRoom } | { ok: false; status: number; error: string };
 type Where = { device: "phone" | "laptop"; block: string };
 
-export function startCall(room: string, agent: AgentInfo, mode: Mode, where: Where, deps: CallDeps): Started {
+export function startCall(room: string, agent: AgentInfo, mode: Mode, where: Where, deps: CallDeps, topic?: string): Started {
   if (meetingWith(agent.key)) return { ok: false, status: 409, error: `${agent.displayName} is in a meeting now.` };
-  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, ...where }, deps);
+  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, ...where, topic }, deps);
   addRoom(live);
   return { ok: true, live };
 }
@@ -55,7 +55,8 @@ export function continueRoom(room: string, where: Where & { mode?: Mode }, all: 
   if (!agent) return { ok: false, status: 409, error: "The agent of this call is not here any more." };
   if (meetingWith(agent.key)) return { ok: false, status: 409, error: `${agent.displayName} is in a meeting now.` };
   const mode: Mode = where.mode ?? (start?.data?.mode === "text" ? "text" : "voice");
-  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, device: where.device, block: where.block, continued: true }, deps);
+  const topic = typeof start?.data?.topic === "string" ? start.data.topic : undefined; // the agent is told it again
+  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, device: where.device, block: where.block, continued: true, topic }, deps);
   addRoom(live);
   live.todo.load(); // its todo list goes on, if it had one
   if (live.todo.list) live.todo.resume();

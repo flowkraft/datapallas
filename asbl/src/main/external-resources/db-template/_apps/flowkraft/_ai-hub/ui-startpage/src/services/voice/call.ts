@@ -68,6 +68,8 @@ export class VoiceCall implements TodoHost {
   block = "";
   turnNo = 0;
   ended = false;
+  /** What the call is about (optional, New call's Topic): the agent is told it with each message. */
+  readonly topic?: string;
   /** The language the user speaks ("I speak"): the speech to text is told it. */
   lang: SpeakLang = "en";
   readonly startedAt = Date.now();
@@ -88,13 +90,14 @@ export class VoiceCall implements TodoHost {
   readonly todoBox: HostedTodo;
   get todo() { return this.todoBox.todo; }
 
-  constructor(o: { room: string; agent: string; voiceId?: string; mode?: Mode; device?: "phone" | "laptop"; block?: string; continued?: boolean }, deps: CallDeps) {
+  constructor(o: { room: string; agent: string; voiceId?: string; mode?: Mode; device?: "phone" | "laptop"; block?: string; continued?: boolean; topic?: string }, deps: CallDeps) {
     this.room = o.room; this.agent = o.agent; this.voiceId = o.voiceId || o.agent;
+    this.topic = o.topic?.trim().slice(0, 200) || undefined;
     this.mode = o.mode ?? "voice"; this.device = o.device ?? "laptop"; this.block = o.block ?? "";
     this.deps = deps;
     this.todoBox = hostedTodo(this.room, deps.log);
     this.todoBox.attach(this);
-    this.log({ type: o.continued ? "call.continue" : "call.start", agent: this.agent, mode: this.mode });
+    this.log({ type: o.continued ? "call.continue" : "call.start", agent: this.agent, mode: this.mode, ...(this.topic && !o.continued ? { topic: this.topic } : {}) });
   }
 
   // ---- the todo list's side of the call (todo.ts TodoHost)
@@ -246,7 +249,7 @@ export class VoiceCall implements TodoHost {
   /** The message the agent gets for these lines (or for a turn the todo list asks for: `note`), with the todo list while one is on. */
   messageOf(lines: Slot[], note?: string): string {
     const spoken = lines.some((l) => !l.typed), typed = lines.some((l) => l.typed) || !lines.length;
-    const head = [mediumLine(this.mode, spoken, typed), this.deps.padNote?.() ?? "", note ? "" : this.block].filter(Boolean).join("\n");
+    const head = [mediumLine(this.mode, spoken, typed), this.topic ? `(The call's topic: ${this.topic}.)` : "", this.deps.padNote?.() ?? "", note ? "" : this.block].filter(Boolean).join("\n");
     const todo = this.todo.block(this.agent);
     if (note) return [head, todo, note].filter(Boolean).join("\n\n");
     const body = lines.map((l) => (spoken && typed && l.typed ? `(typed) ${l.text}` : l.text)).join("\n");

@@ -22,7 +22,7 @@ import type { TodoView } from "@/src/services/voice/todo";
 import type { CardView } from "./AgentCards";
 
 /*
- * The Meetings tab of the Agents page: New call (who: one agent is a call, two to four a meeting; for a meeting a topic and a facilitator if
+ * The Meetings tab of the Agents page: New call (who: one agent is a call, two to four a meeting; a topic if wanted; for a meeting a facilitator if
  * wanted; voice, or text from the start) and History. While a call or meeting is on, it shows instead; once it ends, the History.
  *  - A call with one agent, voice or typed, on its lifelong conversation (the same one as its chat box). A card's Talk (or /agents?talk=<agent>)
  *    opens this tab and starts it.
@@ -94,7 +94,7 @@ function NewCall({ cards }: { cards: CardView[] }) {
     const mode: Mode = text ? "text" : "voice";
     const done = meeting
       ? await startMeeting({ agents: picked, topic: topic.trim() || undefined, facilitator: fac || undefined, mode }, block())
-      : await startCall(picked[0], block(), mode);
+      : await startCall(picked[0], block(), mode, topic.trim() || undefined);
     setBusy(false);
     if (!done) setErr(currentCall()?.error || (meeting ? "The meeting did not start." : "The call did not start."));
   };
@@ -114,14 +114,14 @@ function NewCall({ cards }: { cards: CardView[] }) {
           })}
         </div>
       </div>
-      {meeting && (
+      {picked.length > 0 && (
         <div className="flex flex-col gap-4 max-w-2xl">
           <label className="form-control"><span className="label-text text-sm">Topic (optional)</span>
-            <input className="input input-bordered w-full" id="meetings-topic" maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="What is the meeting about?" /></label>
-          <label className="form-control self-start"><span className="label-text text-sm">Facilitator (optional: chairs it for you)</span>
+            <input className="input input-bordered w-full" id="meetings-topic" maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder={meeting ? "What is the meeting about?" : "What is the call about?"} /></label>
+          {meeting && <label className="form-control self-start"><span className="label-text text-sm">Facilitator (optional: chairs it for you)</span>
             <select className="select select-bordered select-sm" id="meetings-facilitator" value={fac} onChange={(e) => setFacilitator(e.target.value)}>
               <option value="">None: you chair it</option>{picked.map((k) => <option key={k} value={k}>{nameOf(k)}</option>)}
-            </select></label>
+            </select></label>}
         </div>
       )}
       <label className="flex items-center gap-2 cursor-pointer text-sm">

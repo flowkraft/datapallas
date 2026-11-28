@@ -7,7 +7,7 @@ import { syncPadToProxy } from '../../../../src/services/sensitive/pad';
 
 /**
  * POST /api/voice/token -> { url, token, room, agent, kind, meeting? }
- *   { agent, block?, mode? }                                            a call with one agent (the window's avatar, a Talk button)
+ *   { agent, topic?, block?, mode? }                                    a call with one agent (New call, the window's avatar, a Talk button)
  *   { agents: [..], observers?, topic?, facilitator?, mode?, block? }   a meeting: two to four agents (not dormant Pythia), observers aside
  *   { continue: room, block?, mode? }                                   Continue from the History: the same room again
  * Its room, the page's token for it (the room sends the voice worker in), and the room's brain (src/services/voice/call.ts or
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
     } else {
       const agent = all.find((a) => a.key === String(body?.agent ?? ''));
       if (!agent) return Response.json({ error: `There is no agent "${String(body?.agent ?? '').slice(0, 40)}".` }, { status: 400 });
-      started = startCall(room, agent, mode ?? 'voice', where, liveDeps);
+      started = startCall(room, agent, mode ?? 'voice', where, liveDeps, typeof body?.topic === 'string' ? body.topic.slice(0, 200) : undefined);
     }
   }
   if (!started.ok) return Response.json({ error: started.error }, { status: started.status });
