@@ -28,15 +28,29 @@ export class AppClient {
     return undefined;
   }
 
-  /** The hint text and the speech to text model chosen in the AI Hub (and the own GPU Whisper while one is ready); {} when it does not answer. */
-  async hints(lang: string): Promise<{ prompt?: string; model?: string; gpu?: { baseUrl: string; model: string; apiKey: string; ca: string; opusKbps?: number } }> {
+  /**
+   * The hint text and the speech to text model chosen in the AI Hub, what that model takes (the prompt, the verbose answer), the own GPU Whisper
+   * while one is ready (its address, key, certificate and Opus bitrate; its server takes the prompt and the voice filter), and whether to report
+   * each utterance's timing (`stats`); {} when it does not answer.
+   */
+  async hints(lang: string): Promise<{ prompt?: string; model?: string; takesPrompt?: boolean; verbose?: boolean; stats?: boolean; gpu?: { baseUrl: string; model: string; apiKey: string; ca: string; opusKbps?: number; vad: true } }> {
     const res = await fetch(`${this.base}/api/voice/worker/hints?lang=${lang === 'ro' ? 'ro' : lang === 'fr' ? 'fr' : 'en'}`, { headers: this.headers(), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
     if (!res?.ok) return {};
-    const j = (await res.json().catch(() => ({}))) as { prompt?: unknown; model?: unknown; enabled?: unknown; gpu?: { baseUrl?: unknown; model?: unknown; apiKey?: unknown; ca?: unknown } };
+    const j = (await res.json().catch(() => ({}))) as { prompt?: unknown; model?: unknown; enabled?: unknown; takesPrompt?: unknown; verbose?: unknown; stats?: unknown; gpu?: { baseUrl?: unknown; model?: unknown; apiKey?: unknown; ca?: unknown; opusKbps?: unknown } };
     // the own GPU Whisper, when the AI Hub says one is ready and allowed
-    const gpu = j.gpu && typeof j.gpu.baseUrl === 'string' && /^https:\/\//.test(j.gpu.baseUrl) && typeof j.gpu.model === 'string' && typeof j.gpu.apiKey === 'string' && typeof j.gpu.ca === 'string' && j.gpu.ca.includes('BEGIN CERTIFICATE') ? { baseUrl: j.gpu.baseUrl, model: j.gpu.model, apiKey: j.gpu.apiKey, ca: j.gpu.ca } : undefined;
+    const kbps = Number(j.gpu?.opusKbps);
+    const gpu = j.gpu && typeof j.gpu.baseUrl === 'string' && /^https:\/\//.test(j.gpu.baseUrl) && typeof j.gpu.model === 'string' && typeof j.gpu.apiKey === 'string' && typeof j.gpu.ca === 'string' && j.gpu.ca.includes('BEGIN CERTIFICATE')
+      ? { baseUrl: j.gpu.baseUrl, model: j.gpu.model, apiKey: j.gpu.apiKey, ca: j.gpu.ca, ...(Number.isFinite(kbps) && (kbps === 0 || (kbps >= 8 && kbps <= 256)) ? { opusKbps: kbps } : {}), vad: true as const } : undefined;
     // hints switched off: an empty prompt (the model gets the audio only)
-    return { prompt: j.enabled === false ? '' : typeof j.prompt === 'string' && j.prompt ? j.prompt : undefined, model: typeof j.model === 'string' && j.model ? j.model : undefined, gpu };
+    return {
+      prompt: j.enabled === false ? '' : typeof j.prompt === 'string' && j.prompt ? j.prompt : undefined, model: typeof j.model === 'string' && j.model ? j.model : undefined,
+      takesPrompt: typeof j.takesPrompt === 'boolean' ? j.takesPrompt : undefined, verbose: typeof j.verbose === 'boolean' ? j.verbose : undefined, stats: j.stats === true, gpu,
+    };
+  }
+
+  /** One utterance's timing (no text), for the Whisper GPU's words/second stats while the AI Hub gathers them. Never throws. */
+  async sttStats(t: { onGpu: boolean; model: string; words: number; ms: number; seconds: number }): Promise<void> {
+    await fetch(`${this.base}/api/voice/worker/stt-stats`, { method: 'POST', headers: this.headers(), body: JSON.stringify(t), signal: AbortSignal.timeout(5000) }).catch(() => {});
   }
 
   /** One message to the AI Hub's call brain (/api/voice/worker/room): an utterance, a played line, a barge-in. Never throws. */

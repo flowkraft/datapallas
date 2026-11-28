@@ -6,6 +6,8 @@ import { restartLettaCode } from "@/lib/agents-debug/restartLettaCode";
 import { openTeamSettings, useTeamSettingsOpen } from "@/lib/team/teamSettings";
 import { useLlmGpu } from "@/lib/gpu/llmGpuStore";
 import { LlmGpuCard } from "@/components/gpu/LlmGpuCard";
+import { useWhisperGpu } from "@/lib/gpu/whisperGpuStore";
+import { WhisperGpuCard, whisperGpuLine } from "@/components/gpu/WhisperGpuCard";
 
 /*
  * AI Providers, in the Team & AI Settings window:
@@ -112,6 +114,12 @@ function OwnGpuLine() {
   );
 }
 
+/** The own GPU Whisper in one line (polled with its card: one poll for both). */
+function WhisperGpuLine() {
+  const { st } = useWhisperGpu();
+  return <span id="ai-runs-stt-gpu" data-phase={st?.phase ?? "off"} className={`text-xs ${st?.onFallback ? "text-warning" : "text-base-content/60"}`}>{whisperGpuLine(st) || "Own GPU Whisper: off."}{st?.onFallback && st.fallbackWhy ? ` Calls use OpenRouter: ${st.fallbackWhy}.` : ""}</span>;
+}
+
 export function AIProviders() {
   const [view, setView] = useState<View | null>(null);
   const [account, setAccount] = useState("");
@@ -175,7 +183,8 @@ export function AIProviders() {
             <OwnGpuLine />
           </RunsRow>
           <RunsRow id="ai-runs-stt" what="Speech to Text" go={() => openTeamSettings("stt")} goLabel="Speech to Text">
-            {runs ? <><b>{runs.stt.model || "not known"}</b> on {runs.stt.account}</> : "not known"}
+            <p>{runs ? <>Calls use <b>{runs.stt.model || "not known"}</b> on {runs.stt.account}.</> : "not known"}</p>
+            <WhisperGpuLine />
           </RunsRow>
           <RunsRow id="ai-runs-voices" what="Voices" go={() => openTeamSettings("voices")} goLabel="Voices">
             {runs ? (ENGINE[runs.tts.engine] ? ENGINE[runs.tts.engine] : <><b>{runs.tts.model || "a cloud voice model"}</b> on OpenRouter</>) : "not known"}
@@ -202,7 +211,7 @@ export function AIProviders() {
         <h3 className="font-semibold">Own GPUs <span className="text-xs font-normal text-base-content/60">rented on Vast.ai</span></h3>
         {vast && !vast.connected
           ? <p id="own-gpus-unconnected" className="text-sm text-base-content/70">Connect the Vast.ai account above (its API key) to rent a GPU of your own for the agents&apos; model, or for Speech to Text.</p>
-          : <LlmGpuCard />}
+          : <div className="grid gap-3 xl:grid-cols-2"><LlmGpuCard /><WhisperGpuCard /></div>}
       </section>
     </div>
   );

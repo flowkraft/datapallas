@@ -13,4 +13,6 @@ export async function register(): Promise<void> {
   ensureAccountServices();
   const { ensureLoop } = await import('./src/services/gpu/llmGpu');
   ensureLoop();
+  const whisper = await import('./src/services/gpu/whisperGpu');
+  whisper.ensureLoop();
 }

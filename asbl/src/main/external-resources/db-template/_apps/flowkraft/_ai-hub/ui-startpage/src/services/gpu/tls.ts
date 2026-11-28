@@ -59,9 +59,10 @@ export function makeCert(name = "ai-hub-gpu", now = Date.now()): { cert: string;
 export type Answer = { ok: boolean; status: number; text: () => Promise<string> };
 /**
  * One HTTPS call to the machine, trusting only `ca` (its pinned certificate). The whole answer is read (the hub's own calls are short: the health
- * check and a test request). Without `ca` the ordinary fetch (the tests' fakes over HTTP).
+ * check and a test request; the Whisper GPU's test sound and "Try them" send a few seconds of audio as `multipart`). Without `ca` the ordinary
+ * fetch (the tests' fakes over HTTP).
  */
-export async function gpuFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number } = {}, ca?: string): Promise<Answer> {
+export async function gpuFetch(url: string, init: { method?: string; headers?: Record<string, string>; body?: string | Uint8Array<ArrayBuffer>; timeoutMs?: number } = {}, ca?: string): Promise<Answer> {
   if (!ca) {
     const r = await fetch(url, { method: init.method, headers: init.headers, body: init.body, signal: AbortSignal.timeout(init.timeoutMs ?? 10000) });
     return { ok: r.ok, status: r.status, text: () => r.text() };
@@ -82,4 +83,16 @@ export async function gpuFetch(url: string, init: { method?: string; headers?: R
     req.on("error", reject);
     req.end(init.body);
   });
+}
+
+/** A multipart/form-data body (text fields and one file), for gpuFetch: the boundary is random, so no field can contain it by chance. */
+export function multipart(fields: Record<string, string | string[]>, file: { name: string; type: string; data: Uint8Array }): { body: Uint8Array<ArrayBuffer>; contentType: string } {
+  const boundary = `----aihub${randomBytes(12).toString("hex")}`;
+  const parts: Uint8Array[] = [];
+  const add = (s: string) => parts.push(Buffer.from(s, "utf8"));
+  for (const [k, v] of Object.entries(fields)) for (const one of Array.isArray(v) ? v : [v]) add(`--${boundary}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${one}\r\n`);
+  add(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${file.name}"\r\nContent-Type: ${file.type}\r\n\r\n`);
+  parts.push(file.data);
+  add(`\r\n--${boundary}--\r\n`);
+  return { body: new Uint8Array(Buffer.concat(parts)), contentType: `multipart/form-data; boundary=${boundary}` };
 }

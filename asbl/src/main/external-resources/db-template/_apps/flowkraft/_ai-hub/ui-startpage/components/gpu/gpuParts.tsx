@@ -57,7 +57,7 @@ export const FitBadge = ({ fit, tip }: { fit: string; tip?: string }) => (fit &&
 
 /** What a chooser is for: its kind of machine, what the Fit badges mean, the speeds' unit, the cards per machine, how it rents one. */
 export type ChooserSource = {
-  profile: string; precision?: string; title: string; subtitle: string; fitTips: Partial<Record<string, string>>; unit: string; numGpus: number; dlTip: string;
+  profile: string; precision?: string; /** the Whisper model of the settings: its download decides the estimate */ model?: string; title: string; subtitle: string; fitTips: Partial<Record<string, string>>; unit: string; numGpus: number; dlTip: string;
   rent: (offer: Record<string, unknown>) => Promise<string>;
 };
 
@@ -81,6 +81,7 @@ export function OffersChooser({ source, onClose }: { source: ChooserSource; onCl
     let live = true;
     const q = new URLSearchParams({ profile: source.profile, page: String(page), pageSize: "10", fit: fits.join(",") });
     if (source.precision) q.set("precision", source.precision);
+    if (source.model) q.set("model", source.model);
     if (gpu) q.set("gpu", gpu);
     if (europe) q.set("europe", "1");
     if (fresh) q.set("fresh", "1");
@@ -89,7 +90,7 @@ export function OffersChooser({ source, onClose }: { source: ChooserSource; onCl
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `The AI Hub answered ${r.status}.`); return j as OffersPage; })
       .then((j) => { if (live) { setData(j); setErr(""); } }).catch((e) => { if (live) setErr(String((e as Error).message || e)); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
-  }, [source.profile, source.precision, page, gpu, europe, fresh, byDl, fits]);
+  }, [source.profile, source.precision, source.model, page, gpu, europe, fresh, byDl, fits]);
   const filter = (f: () => void) => { f(); setPage(1); setLoading(true); };
   const rows = data?.offers ?? [];
   const rent = async () => {

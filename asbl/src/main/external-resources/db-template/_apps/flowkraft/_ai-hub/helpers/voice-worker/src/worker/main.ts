@@ -73,20 +73,23 @@ export default defineAgent({
     // The text mode: no voice in. The app says it (mode); it may say it before the session runs, so the answer is kept and applied again when the session has started.
     let textMode = false;
     const fromApp = await app.hints(listen);
+    let sttStatsOn = !!fromApp.stats;
     // what the agents said in the last two minutes, and when each line was handed to the session and ended: their words come back through the
     // microphone are not the user's (whisperHttp.ts saysAgain, echoesLinesPlaying)
     const said: { id: number; text: string; at: number; endedAt?: number }[] = [];
     const whisper = new WhisperHttpSTT({
       // the user's language from the start, not only from the first utterance on: told Romanian while the agent spoke English, Whisper translated
       // the agent's echo, and the translation passed for the user's words (b19, 2026-10-28)
-      ...whisperLanguage(listen), model: fromApp.model ?? config.stt.model, prompt: fromApp.prompt, gpu: fromApp.gpu,
+      ...whisperLanguage(listen), model: fromApp.model ?? config.stt.model, prompt: fromApp.prompt, gpu: fromApp.gpu, takesPrompt: fromApp.takesPrompt, verbose: fromApp.verbose,
       fallbacks: [],
       downMs: config.stt.downMs,
       enabled: () => !textMode,
       onHeard: () => diag.note('heard'), // the AI Hub keeps no clips of the user's voice
       onDropped: (d) => diag.note(`dropped-${d.why}`),
       onEngine: (gpu) => publishUi({ t: 'stt', on: true, gpu }),
-      refresh: () => app.hints(listen).then((h) => ({ gpu: h.gpu, ...whisperLanguage(listen), ...(h.model ? { model: h.model } : {}), ...(h.prompt !== undefined ? { prompt: h.prompt } : {}) })),
+      refresh: () => app.hints(listen).then((h) => { sttStatsOn = !!h.stats; return { gpu: h.gpu, takesPrompt: h.takesPrompt, verbose: h.verbose, ...whisperLanguage(listen), ...(h.model ? { model: h.model } : {}), ...(h.prompt !== undefined ? { prompt: h.prompt } : {}) }; }),
+      // the Whisper GPU's words/second stats, while the AI Hub gathers them (Own GPUs): how long each call took and how many words came back, no text
+      onTimed: (t) => { if (sttStatsOn) void app.sttStats({ onGpu: t.onGpu, model: t.model, words: t.text.split(/\s+/).filter(Boolean).length, ms: t.ms, seconds: Math.round(t.seconds * 10) / 10 }); },
       onFallback: (e) => logger.warn({ message: redact(e.message) }, 'speech to text: the first URL failed, trying the fallback'),
       agentWords: () => { while (said.length && said[0].at < Date.now() - 120000) said.shift(); return said.map((l) => l.text).join(' '); },
       agentLinesPlaying: (fromMs, toMs) => said.filter((l) => l.at <= toMs && (l.endedAt ?? Date.now()) + ECHO_TAIL_MS >= fromMs).map((l) => l.text).join(' '),

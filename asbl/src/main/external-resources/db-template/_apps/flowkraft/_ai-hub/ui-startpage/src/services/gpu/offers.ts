@@ -1,6 +1,6 @@
-import { aggregate, loadMachines, machineKey } from "./stats";
+import { aggregate, aggregateWhisper, loadMachines, machineKey } from "./stats";
 import { downloadSec, MODELS, precOf, type LlmModel } from "./llmGpu";
-import { PROFILES, searchOffers, type Fit, type Offer } from "./vast";
+import { PROFILES, searchOffers, whisperDownloadSec, type Fit, type Offer } from "./vast";
 
 /*
  * The offers chooser's list (one for every own GPU: `profile` says what the machine is for, vast.ts PROFILES): a search of Vast.ai, kept a minute per
@@ -10,6 +10,7 @@ import { PROFILES, searchOffers, type Fit, type Offer } from "./vast";
  */
 export type Kind = { name: string; count: number; from: number; fit: Fit };
 export type OffersPage = { offers: Offer[]; total: number; page: number; pages: number; pageSize: number; gpus: Kind[]; maxDph: number; reserveGb: number; at: number; stale?: { at: number; why: string } };
+/** `model`: for the Whisper machines, the Whisper model of the settings (its download decides the estimate). */
 export type OffersQuery = { profile: string; model?: string; precision?: string; page?: number; pageSize?: number; gpu?: string; europe?: boolean; fresh?: boolean; sort?: "price" | "download"; fit?: string[]; used?: boolean };
 
 const KEEP_MS = 60000;
@@ -35,16 +36,16 @@ export async function offersPage(q: OffersQuery): Promise<OffersPage> {
       stale = { at, why: `Vast.ai could not be asked now (${(e as Error).message}).` };
     }
   }
-  const machines = loadMachines();
+  const machines = loadMachines(llm ? "llm" : "whisper");
   let measured: ReturnType<typeof aggregate> = {};
-  try { measured = aggregate(); } catch { /* nothing measured */ }
+  try { measured = llm ? aggregate() : aggregateWhisper(); } catch { /* nothing measured */ }
   const rows = all.map((o) => {
     const m = o.machineId ? machines[String(o.machineId)] : undefined;
     return {
       ...o,
       used: m ? { readySec: m.readySec, failed: m.failed } : undefined,
       stats: o.machineId ? measured[machineKey(o.machineId)] : undefined,
-      dlSec: llm ? downloadSec(o.down, llm, prec?.id) : null,
+      dlSec: llm ? downloadSec(o.down, llm, prec?.id) : whisperDownloadSec(o.down, q.model ?? "turbo"),
     };
   });
   const byFit = (o: Offer) => !q.fit || !pr.rated || q.fit.includes(o.fit || "poor") || (q.used !== false && !!o.used);

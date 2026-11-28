@@ -300,6 +300,17 @@ export function writeVoiceServices(on: boolean) {
   } catch { /* no voice worker volume here */ }
 }
 
+/**
+ * The voice account's address and key, for the hub's own calls to it (the Speech to Text tab: its model list and "Try them"), as Test does with
+ * the stored key; null while it is not connected. The key stays on the server.
+ */
+export function voiceAccountAccess(): { base: string; key: string; label: string } | null {
+  try {
+    const base = baseUrlOf(VOICE_ACCOUNT).replace(/\/+$/, ""), key = keyOf(VOICE_ACCOUNT);
+    return base && key ? { base, key, label: accountDef(VOICE_ACCOUNT).label } : null;
+  } catch { return null; }
+}
+
 /** An installation whose voice account was connected before the voice came gets its `stt` and `tts` services now; true when they are there. */
 export function ensureVoiceServices(): boolean {
   try {

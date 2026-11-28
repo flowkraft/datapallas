@@ -2,7 +2,17 @@ import { encodeOpus } from './opus.ts';
 import { stt, type AudioBuffer } from '@livekit/agents';
 import { pinnedFetch } from './pinned.ts';
 
-export type SttEndpoint = { baseUrl: string; model: string; apiKey?: string; timeoutMs?: number; /** the one certificate to trust for this endpoint (the cloud GPU machine's own, pinned) */ ca?: string; /** the cloud GPU only: the Opus bitrate chosen in the app, 0 = send the WAV uncompressed, absent = the default (opus.ts) */ opusKbps?: number };
+export type SttEndpoint = {
+  baseUrl: string; model: string; apiKey?: string; timeoutMs?: number; /** the one certificate to trust for this endpoint (the cloud GPU machine's own, pinned) */ ca?: string; /** the cloud GPU only: the Opus bitrate chosen in the app, 0 = send the WAV uncompressed, absent = the default (opus.ts) */ opusKbps?: number;
+  /** false: the model drops a prompt or refuses it (OpenRouter's Deepgram, ElevenLabs ...): the hints are not sent, nor used to judge its answer */ takesPrompt?: boolean;
+  /** false: the model refuses `verbose_json` (OpenAI's GPT-4o transcribe models): it gets `json`, the text alone, and each clip alone */ verbose?: boolean;
+  /** the own GPU's Whisper server: it cuts the non-speech out before decoding (vad_filter); other servers do not know the field */ vad?: boolean;
+};
+/** An answer that was not 2xx: its status and the start of its text (a 400 about the answer format is asked again in `json`). */
+export class SttHttpError extends Error {
+  status: number; body: string;
+  constructor(status: number, body: string) { super(`speech to text answered ${status}: ${body.slice(0, 120)}`); this.status = status; this.body = body; }
+}
 /** How long the cloud GPU Whisper may take before the local one is tried (a machine that died must not freeze a turn). */
 const GPU_TIMEOUT_MS = Number(process.env.VOICE_STT_GPU_TIMEOUT_MS || 20000);
 /** How long the GPU may take on the words of a sound still being made (wordsSoFar): later than this they no longer stop the agents in time. */
@@ -11,6 +21,8 @@ const WORDS_SO_FAR_TIMEOUT_MS = Number(process.env.VOICE_STT_WORDS_SO_FAR_TIMEOU
 export type SpokenSpan = { fromMs: number; toMs: number };
 export type WhisperOptions = {
   baseUrl: string; model: string; apiKey?: string; language: string; prompt?: string; onError?: (e: Error) => void;
+  /** What the model at baseUrl takes (the AI Hub says it with the hints): the prompt (absent = yes) and the verbose answer (absent = yes). */
+  takesPrompt?: boolean; verbose?: boolean;
   /** The cloud GPU Whisper, while the app says one is ready (it comes with every refresh): tried FIRST, the endpoint above stays the one behind it. Absent = only the local one. */
   gpu?: SttEndpoint;
   /** Tried in order when the one above fails (R1); empty or absent = no fallback. */
@@ -50,6 +62,10 @@ const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, '').rep
 type Word = { word: string; start: number; end: number };
 type Segment = { text: string; no_speech_prob?: number; avg_logprob?: number; start?: number; end?: number; words?: Word[] };
 type Body = { text?: string; segments?: Segment[]; words?: Word[] };
+/** The key of an endpoint in the call's memory (noVerbose, noTimes): its address and model. */
+const epKey = (ep: SttEndpoint) => `${ep.baseUrl.replace(/\/+$/, '')} ${ep.model}`;
+/** The answer carries the time of its words or segments: a joined call can be split back into its clips (splitByClip). */
+export const hasTimes = (b: Body): boolean => !!(b.words?.some((w) => typeof w.start === 'number') || b.segments?.some((s) => typeof s.start === 'number' && typeof s.end === 'number'));
 /** 16-bit PCM: one clip (pcmOf) or several joined. */
 type Pcm = { data: Int16Array; sampleRate: number; channels: number };
 /** The audio of one call: the clips joined (or the one clip), and where each clip lies in it, in seconds. */
@@ -59,7 +75,10 @@ const JOIN_GAP_S = 1;
 
 /**
  * Speech to text over an OpenAI-compatible `/audio/transcriptions` URL. Asks for `verbose_json` so that segments the model itself doubts
- * (no_speech_prob high, log-probability low) and Whisper's stock phantom phrases never become a user turn.
+ * (no_speech_prob high, log-probability low) and Whisper's stock phantom phrases never become a user turn; a model that refuses it (a 400 about
+ * the answer format, or known from the AI Hub) gets `json`, the text alone, and the stock-phrase filters still judge that text.
+ * Several clips go joined in one call only to a model that gave the time of each word (each word goes back to its clip); one that gives no
+ * times (seen once, remembered for the call) gets each clip alone, at the same time.
  *
  * The session does not call it directly: batch.ts holds the utterances the VAD cut and gives Whisper ALL those that waited while it was busy
  * in one call (transcribeAll). Each call costs a fixed part (Whisper's 30 s window: about 5 s on the local CPU, 0.85 s on the GPU, measured
@@ -146,40 +165,60 @@ export class WhisperHttpSTT extends stt.STT {
     const pcm = pcmOf(sound);
     const seconds = pcm.data.length / pcm.channels / pcm.sampleRate;
     const wavSound = wav(pcm);
-    const opus = gpu.opusKbps === 0 ? undefined : await encodeOpus(wavSound, undefined, gpu.opusKbps).catch(() => undefined);
-    const form = this.formWithSettings();
-    form.set('file', opus ? new File([new Uint8Array(opus)], 'audio.ogg', { type: 'audio/ogg' }) : new File([new Uint8Array(wavSound)], 'audio.wav', { type: 'audio/wav' }));
-    form.set('model', gpu.model);
-    let body: Body;
-    try { body = await this.call({ ...gpu, timeoutMs: WORDS_SO_FAR_TIMEOUT_MS }, form); }
+    const file = await this.fileFor(wavSound, gpu);
+    let got: { body: Body; sentPrompt: boolean };
+    try { got = await this.ask({ ...gpu, timeoutMs: WORDS_SO_FAR_TIMEOUT_MS }, file, false); }
     catch { return undefined; } // not taken for a dead GPU: the utterance's own call tries it with its full time limit
     const userSilentSeconds = this.userLastSpokeAt ? (Date.now() - this.userLastSpokeAt) / 1000 : Infinity;
-    return judge(body, seconds, this.opts.prompt, this.opts.agentWords?.(), userSilentSeconds, this.opts.agentLinesPlaying?.(span.fromMs, span.toMs), ECHO_SHARE_TO_SKIP_EARLY_STOP);
+    return judge(got.body, seconds, got.sentPrompt ? this.opts.prompt : undefined, this.opts.agentWords?.(), userSilentSeconds, this.opts.agentLinesPlaying?.(span.fromMs, span.toMs), ECHO_SHARE_TO_SKIP_EARLY_STOP);
   }
 
-  /** What every call asks Whisper for, apart from the sound and the model. */
-  private formWithSettings(): FormData {
+  /** Endpoints (address and model) that refused `verbose_json`, and those that gave no word times: remembered for the rest of the call. */
+  private noVerbose = new Set<string>();
+  private noTimes = new Set<string>();
+  private verboseFor(ep: SttEndpoint) { return ep.verbose !== false && !this.noVerbose.has(epKey(ep)); }
+
+  /** What one endpoint is asked: the language, the hints where it takes them, the answer it can give, word times when clips are joined. */
+  private formFor(ep: SttEndpoint, file: File, wordTimes: boolean): { form: FormData; sentPrompt: boolean } {
     const form = new FormData();
-    if (this.opts.language) form.set('language', this.opts.language); // none: Whisper listens to whatever language comes
-    if (this.opts.prompt) form.set('prompt', this.opts.prompt); // the call commands and the agents' names: a hint to the decoder, nothing more
-    form.set('response_format', 'verbose_json');
+    form.set('file', file);
+    form.set('model', ep.model);
+    if (this.opts.language) form.set('language', this.opts.language); // none: the model listens to whatever language comes
+    const sentPrompt = !!this.opts.prompt && ep.takesPrompt !== false;
+    if (sentPrompt) form.set('prompt', this.opts.prompt!); // the call commands and the agents' names: a hint to the decoder, nothing more
+    const verbose = this.verboseFor(ep);
+    form.set('response_format', verbose ? 'verbose_json' : 'json');
     form.set('temperature', '0'); // one greedy pass, no retry at a higher temperature (the servers default to it; said here so that a new image cannot change it)
-    form.set('vad_filter', 'true'); // the server cuts the non-speech out before decoding (also its default)
-    return form;
+    if (ep.vad) form.set('vad_filter', 'true'); // the GPU's Whisper server cuts the non-speech out before decoding (also its default)
+    if (wordTimes && verbose) { form.append('timestamp_granularities[]', 'word'); form.append('timestamp_granularities[]', 'segment'); } // the time of each word: it goes back to its clip
+    return { form, sentPrompt };
+  }
+
+  /** One request; a 400 about the answer format is asked once more in `json`, and the endpoint gets `json` from then on. */
+  private async ask(ep: SttEndpoint, file: File, wordTimes: boolean, abortSignal?: AbortSignal): Promise<{ body: Body; sentPrompt: boolean }> {
+    const first = this.formFor(ep, file, wordTimes);
+    try { return { body: await this.call(ep, first.form, abortSignal), sentPrompt: first.sentPrompt }; }
+    catch (e) {
+      if (!(e instanceof SttHttpError && e.status === 400 && /response_format|verbose|timestamp|granularit/i.test(e.body) && this.verboseFor(ep))) throw e;
+      this.noVerbose.add(epKey(ep));
+      const again = this.formFor(ep, file, false);
+      return { body: await this.call(ep, again.form, abortSignal), sentPrompt: again.sentPrompt };
+    }
+  }
+
+  /** The sound as it goes to an endpoint: the WAV, or for the cloud GPU the same speech as Opus, 16 times smaller (opus.ts), when that can be made. */
+  private async fileFor(sound: Buffer, ep: SttEndpoint, viaGpu = true): Promise<File> {
+    const opus = viaGpu && ep.opusKbps !== 0 ? await encodeOpus(sound, undefined, ep.opusKbps).catch(() => undefined) : undefined;
+    return opus ? new File([new Uint8Array(opus)], 'audio.ogg', { type: 'audio/ogg' }) : new File([new Uint8Array(sound)], 'audio.wav', { type: 'audio/wav' });
   }
 
   private async transcribe(audio: Joined, abortSignal?: AbortSignal, spans?: SpokenSpan[]): Promise<string[]> {
     const { seconds, parts } = audio;
     const many = parts.length > 1;
-    const form = this.formWithSettings();
     const sound = wav(audio.pcm);
-    const wavFile = new File([new Uint8Array(sound)], 'audio.wav', { type: 'audio/wav' });
-    form.set('file', wavFile);
-    let opusFile: File | null | undefined; // for the cloud GPU: the same speech as Opus, 16 times smaller (opus.ts); undefined = not tried yet, null = not possible, the WAV goes
-    if (many) { form.append('timestamp_granularities[]', 'word'); form.append('timestamp_granularities[]', 'segment'); } // the time of each word: it goes back to its clip
     // The first URL, then each fallback; a URL that failed is skipped for downMs (unless it is the only one left). The GPU's time limit grows with
     // the audio (half a second per second: it does about a tenth), so a long batch is not taken for a dead machine.
-    const chain: SttEndpoint[] = [...(this.opts.gpu ? [{ ...this.opts.gpu, timeoutMs: Math.max(this.opts.gpu.timeoutMs ?? GPU_TIMEOUT_MS, Math.round(seconds * 500)) }] : []), { baseUrl: this.opts.baseUrl, model: this.opts.model, apiKey: this.opts.apiKey }, ...(this.opts.fallbacks ?? [])];
+    const chain: SttEndpoint[] = [...(this.opts.gpu ? [{ ...this.opts.gpu, timeoutMs: Math.max(this.opts.gpu.timeoutMs ?? GPU_TIMEOUT_MS, Math.round(seconds * 500)) }] : []), { baseUrl: this.opts.baseUrl, model: this.opts.model, apiKey: this.opts.apiKey, takesPrompt: this.opts.takesPrompt, verbose: this.opts.verbose }, ...(this.opts.fallbacks ?? [])];
     let last: Error | undefined;
     for (let i = 0; i < chain.length; i++) {
       const ep = chain[i];
@@ -187,21 +226,26 @@ export class WhisperHttpSTT extends stt.STT {
       if (i < chain.length - 1 && (this.downUntil.get(id) ?? 0) > Date.now()) { if (i === 0 && this.opts.gpu) try { this.opts.onEngine?.(false); } catch { /* a display hint only */ } continue; }
       const t0 = Date.now();
       try {
-        form.set('model', ep.model);
         const viaGpu = i === 0 && !!this.opts.gpu;
-        if (viaGpu && opusFile === undefined && ep.opusKbps === 0) opusFile = null; // the app says: no compression
-        if (viaGpu && opusFile === undefined) { const o = await encodeOpus(sound, undefined, ep.opusKbps).catch(() => undefined); opusFile = o ? new File([new Uint8Array(o)], 'audio.ogg', { type: 'audio/ogg' }) : null; }
-        form.set('file', viaGpu && opusFile ? opusFile : wavFile); // the endpoints behind the GPU (the local Whisper) always get the WAV
-        const body = await this.call(ep, form, abortSignal);
+        // several clips: joined in one call to a model that gives word times, else each clip alone (at the same time)
+        const solo = many && (this.noTimes.has(epKey(ep)) || !this.verboseFor(ep));
+        let each: Body[], sentPrompt: boolean;
+        if (!solo) {
+          const got = await this.ask(ep, await this.fileFor(sound, ep, viaGpu), many, abortSignal);
+          sentPrompt = got.sentPrompt;
+          if (!many) each = [got.body];
+          else if (hasTimes(got.body)) each = splitByClip(got.body, parts);
+          else if (!(got.body.text ?? '').trim() && !got.body.segments?.length) each = parts.map(() => ({ text: '' }));
+          else { this.noTimes.add(epKey(ep)); ({ each, sentPrompt } = await this.oneByOne(ep, parts, viaGpu, abortSignal)); } // no times to split by: ask again clip by clip
+        } else ({ each, sentPrompt } = await this.oneByOne(ep, parts, viaGpu, abortSignal));
         const ms = Date.now() - t0;
         const onGpu = viaGpu;
         // each clip judged on its own words: a doubtful or phantom clip is dropped, its neighbours stay
-        const each = many ? splitByClip(body, parts) : [body];
         const texts = parts.map((p, k) => {
           const clipSeconds = p.pcm.data.length / p.pcm.channels / p.pcm.sampleRate;
           const userSilentSeconds = this.userLastSpokeAt ? (Date.now() - this.userLastSpokeAt) / 1000 : Infinity;
           const span = spans?.[k];
-          const info = judge(each[k], clipSeconds, this.opts.prompt, this.opts.agentWords?.(), userSilentSeconds, span && this.opts.agentLinesPlaying?.(span.fromMs, span.toMs));
+          const info = judge(each[k], clipSeconds, sentPrompt ? this.opts.prompt : undefined, this.opts.agentWords?.(), userSilentSeconds, span && this.opts.agentLinesPlaying?.(span.fromMs, span.toMs));
           if (info.text) this.userLastSpokeAt = Date.now();
           const level = dbfs(p.pcm);
           const clipWav = many ? wav(p.pcm) : sound;
@@ -224,6 +268,12 @@ export class WhisperHttpSTT extends stt.STT {
     }
     this.opts.onError?.(last!);
     throw last!;
+  }
+
+  /** Each clip alone to one endpoint, all at once: for a model that gives no word times. */
+  private async oneByOne(ep: SttEndpoint, parts: Joined['parts'], viaGpu: boolean, abortSignal?: AbortSignal): Promise<{ each: Body[]; sentPrompt: boolean }> {
+    const got = await Promise.all(parts.map(async (p) => this.ask(ep, await this.fileFor(wav(p.pcm), ep, viaGpu), false, abortSignal)));
+    return { each: got.map((g) => g.body), sentPrompt: got.some((g) => g.sentPrompt) };
   }
 
   private downUntil = new Map<string, number>();
@@ -249,7 +299,7 @@ export class WhisperHttpSTT extends stt.STT {
       if (timedOut) throw new Error(`speech to text did not answer within ${Math.round((ep.timeoutMs ?? 0) / 1000)} s`);
       throw e;
     } finally { if (timer) clearTimeout(timer); abortSignal?.removeEventListener('abort', onStop); }
-    if (!res.ok) throw new Error(`speech to text answered ${res.status}: ${(await res.text()).slice(0, 120)}`);
+    if (!res.ok) throw new SttHttpError(res.status, (await res.text().catch(() => '')).slice(0, 400));
     return (await res.json()) as Body;
   }
 }

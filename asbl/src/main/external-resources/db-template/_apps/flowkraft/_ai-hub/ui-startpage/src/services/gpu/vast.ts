@@ -3,7 +3,7 @@ import { hubProxyAccess, vastConnected } from "../letta-code/aiProviders";
 
 /*
  * The Vast.ai REST API (https://docs.vast.ai/api-reference/introduction), the few calls the own GPUs need (Own GPUs in AI Providers: the agents'
- * model GPU, llmGpu.ts; the Whisper GPU uses the same): search offers, rent one, read instances, stop / start / destroy one. Server side only, and
+ * model GPU, llmGpu.ts, and the Whisper GPU, whisperGpu.ts): search offers, rent one, read instances, stop / start / destroy one. Server side only, and
  * never with the Vast.ai key: every call goes through the key-proxy's `vast` service with the hub's own token, and the proxy puts the key on
  * (aiProviders.ts writeVastService). KEY_PROXY_URL points the calls somewhere else (the tests use a stub).
  */
@@ -163,8 +163,22 @@ export const offerPlace = (o: { gpu?: string; geolocation?: string; country?: st
 
 /** The CUDA a Whisper image needs at least (a host whose driver offers less leaves the card unusable). */
 export const MIN_CUDA = 12.6;
-/** The disk reserved on a Whisper machine, GB (Vast bills the reserved size, also while the machine is stopped). */
+/**
+ * The disk reserved on a Whisper machine, GB (Vast bills the reserved size, also while the machine is stopped): the unpacked server image is
+ * 5.6 GB, the two models 4.7 GB, a download needs room for its temporary files.
+ */
 export const DISK_GB = 20;
+
+/** The Whisper server (Speaches: faster-whisper behind an OpenAI-compatible /v1/audio/transcriptions); VAST_WHISPER_IMAGE points elsewhere. */
+export const WHISPER_IMAGE = process.env.VAST_WHISPER_IMAGE || "ghcr.io/speaches-ai/speaches:latest-cuda";
+/** The download of a new Whisper machine, GB: the image, then the chosen model (whisperGpu.ts MODELS). */
+export const WHISPER_IMAGE_GB = 2.9;
+export const WHISPER_MODEL_GB: Record<string, number> = { turbo: 1.6, "large-v3": 3.1 };
+/** From scratch: the image and the model divided by the download speed Vast advertises for the machine (null when it is not known). */
+export function whisperDownloadSec(downMbps: number, model: string): number | null {
+  if (!(downMbps > 0)) return null;
+  return Math.round(((WHISPER_IMAGE_GB + (WHISPER_MODEL_GB[model] ?? WHISPER_MODEL_GB.turbo)) * 8000) / downMbps);
+}
 
 /** Every machine of the profile that can be rented now, all card types mixed, cheapest first. */
 export async function searchOffers(o: { minReliability?: number; diskGb?: number; profile?: Profile; precision?: string } = {}): Promise<Offer[]> {
@@ -200,6 +214,27 @@ export async function rentScript(offerId: number, o: { image: string; onstart: s
   return id;
 }
 
+/**
+ * Rents one offer for the Whisper server, served over HTTPS with `tls` (made by the hub for this rental): the image's own command is replaced by
+ * one that writes the certificate from the environment to files and starts the server with it. `apiKey` is the key the server asks for.
+ * WHISPER__INFERENCE_DEVICE=cuda: with "auto" the server falls back to the CPU without a word when the card cannot be used, and a CPU machine
+ * is useless (about 50 s per second of audio); with "cuda" a broken host fails at once and says why.
+ */
+export async function rentWhisper(offerId: number, o: { apiKey: string; tls: { cert: string; key: string }; diskGb?: number }): Promise<number> {
+  const b64 = (x: string) => Buffer.from(x, "utf8").toString("base64");
+  const env: Record<string, string> = { API_KEY: o.apiKey, TLS_CERT: b64(o.tls.cert), TLS_KEY: b64(o.tls.key), WHISPER__INFERENCE_DEVICE: "cuda" };
+  const args = ["bash", "-c", `umask 077; mkdir -p /tmp/tls; printf %s "$TLS_CERT" | base64 -d > /tmp/tls/c.pem; printf %s "$TLS_KEY" | base64 -d > /tmp/tls/k.pem; `
+    + `exec uvicorn --factory speaches.main:create_app --host 0.0.0.0 --port ${PORT} --ssl-certfile /tmp/tls/c.pem --ssl-keyfile /tmp/tls/k.pem`];
+  const flags = [`-p ${PORT}:${PORT}`, ...Object.entries(env).map(([k, v]) => `-e ${k}=${v}`)].join(" ");
+  const body = (e: unknown) => ({ image: WHISPER_IMAGE, disk: o.diskGb ?? DISK_GB, runtype: "args", args, label: "ai-hub-whisper", cancel_unavail: true, target_state: "running", env: e });
+  let out: any;
+  try { out = await call("PUT", `/asks/${offerId}/`, body(flags)); }
+  catch (e) { if (e instanceof VastError && e.status === 400) out = await call("PUT", `/asks/${offerId}/`, body({ [`-p ${PORT}:${PORT}`]: "1", ...env })); else throw e; } // the env may be a string or an object
+  const id = Number(out?.new_contract ?? out?.id);
+  if (!id) throw new VastError(0, "Vast.ai did not say which instance it made.");
+  return id;
+}
+
 /** Vast's status line while the image is pulled is Docker's progress, one line per layer: dropped; real messages (errors) stay. */
 export const vastMessage = (raw: unknown): string =>
   String(raw ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !/^[0-9a-f]{12}: (Pulling fs layer|Waiting|Downloading|Verifying Checksum|Download complete|Extracting|Pull complete|Already exists)/.test(l)).join(" ").replace(/\s*\([0-9a-f]{64}\)/g, "").slice(0, 300);
@@ -207,6 +242,8 @@ export const vastMessage = (raw: unknown): string =>
 export type Instance = {
   id: number; actual: string; intended: string; cur: string; ip: string; port: number; dph: number; startedAt: number; message: string; label: string;
   down: number; machineId?: number; gpu: string; gpuRamGb: number;
+  /** Vast's status as it is, every line (a layer's progress too): what tells a stuck download from a slow one (whisperGpu.ts stallMs) */
+  raw: string;
   /** what the reserved disk costs per hour (it bills while the machine is stopped too) and how big it is */
   storageDph: number; diskGb: number;
 };
@@ -215,7 +252,7 @@ export function toInstance(i: any): Instance {
   return {
     id: Number(i.id), actual: String(i.actual_status ?? ""), intended: String(i.intended_status ?? ""), cur: String(i.cur_state ?? ""),
     ip: String(i.public_ipaddr ?? "").trim(), port: map ? Number(map.HostPort) : 0, dph: Number(i.dph_total ?? 0), startedAt: Number(i.start_date ?? 0) * 1000,
-    message: vastMessage(i.status_msg), label: String(i.label ?? ""), machineId: Number(i.machine_id) || undefined,
+    message: vastMessage(i.status_msg), raw: String(i.status_msg ?? "").replace(/\s*\([0-9a-f]{64}\)/g, "").trim().slice(-2000), label: String(i.label ?? ""), machineId: Number(i.machine_id) || undefined,
     down: Math.round(Number(i.inet_down ?? 0)), gpu: String(i.gpu_name ?? ""), gpuRamGb: Math.round(Number(i.gpu_ram ?? 0) / 1024), storageDph: Number(i.storage_total_cost ?? 0), diskGb: Number(i.disk_space ?? 0),
   };
 }

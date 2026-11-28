@@ -6,8 +6,10 @@ the agent in a turn on its own queue and sends back the sentences to say, which 
 agents' turns are the hub's: the worker never calls a model of its own.
 
 - **Speech to text:** the key-proxy's `stt` service (an OpenAI-compatible `/audio/transcriptions`, OpenRouter by default), with
-  the model the hub names (`deepgram/nova-3` by default) and the agents' names and words as hints. The hub writes the worker's
-  key-proxy token when an OpenRouter account is connected (AI Providers).
+  the model the hub names (`deepgram/nova-3` by default, chosen in the Speech to Text tab) and the agents' names and words as
+  hints, sent only to the models that take them. While the own GPU Whisper (AI Providers, Own GPUs) is ready, the hub names it
+  too and it is tried first; when it fails or is stopped, the account's model answers. The hub writes the worker's key-proxy
+  token when an OpenRouter account is connected (AI Providers).
 - **Voices:** espeak (default), Piper (local, its voices downloaded into the `voice-worker-piper` volume on first use) or the cloud
   (the key-proxy's `tts` service, `/audio/speech`). The engine and each agent's voice come from the hub's voice settings at each
   call's start.
