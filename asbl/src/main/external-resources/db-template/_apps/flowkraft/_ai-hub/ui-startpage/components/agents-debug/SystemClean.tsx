@@ -212,11 +212,11 @@ export default function SystemClean({ agents }: { agents: string[] }) {
       {menu && (
         <ul className="menu absolute z-40 w-full bg-base-100 border border-base-300 rounded-box shadow-lg bottom-full mb-1" data-testid="system-clean-menu">
           <li><button type="button" className="font-semibold" data-testid="system-clean-skills" onClick={() => pick("skills")}>Manage Skills</button></li>
-          <li role="separator" className="my-1 border-t border-base-300" />
+          <li role="separator" className="my-1 border-t border-base-content/25" />
           {(["history", "memory", "helpers"] as Action[]).map((a) => <li key={a}><button type="button" data-testid={`system-clean-${a}`} onClick={() => pick(a)}>{TITLE[a]}</button></li>)}
-          <li role="separator" className="my-1 border-t border-base-300" />
+          <li role="separator" className="my-1 border-t border-base-content/25" />
           <li><button type="button" className="font-semibold" data-testid="system-clean-all" onClick={() => pick("all")}>{ALL_NAME}</button></li>
-          <li role="separator" className="my-1 border-t border-base-300" />
+          <li role="separator" className="my-1 border-t border-base-content/25" />
           <li><button type="button" data-testid="system-clean-meetings" onClick={() => pick("meetings")}>{MEETINGS_NAME}</button></li>
         </ul>
       )}
