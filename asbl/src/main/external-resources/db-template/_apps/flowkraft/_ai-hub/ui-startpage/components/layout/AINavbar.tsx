@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Suspense, useState, useEffect } from "react"
+import { Suspense, useState } from "react"
 import { DAISY_THEMES, setTheme } from "@/lib/daisy-themes"
 import { BrandLogo } from "@/components/shared/BrandLogo"
 import { IconXMark, IconHamburger, IconSettings, IconEmail } from "@/components/shared/Icons"
@@ -30,17 +30,10 @@ export function AINavbar() {
   const { needsSignIn, username, roleLabel, dashboardsOnly, canUseAi } = useDpSession()
   const pathname = usePathname()
   const [isOpen, setIsOpen] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
-
-  // Sync checkmarks and trigger swatch on mount
-  useEffect(() => {
-    const current = document.documentElement.getAttribute('data-theme') || 'dark';
-    document.querySelectorAll<HTMLElement>('.theme-checkmark').forEach((el) => {
-      el.style.visibility = el.getAttribute('data-theme-name') === current ? 'visible' : 'hidden';
-    });
-    const trigger = document.getElementById('themeSwatchTrigger');
-    if (trigger) trigger.setAttribute('data-theme', current);
-  }, []);
+  const [showSettings, setShowSettings] = useState(false) // the menu (the name's, or the gear on the desktop)
+  const [themeOpen, setThemeOpen] = useState(false)
+  const [currentTheme, setCurrentTheme] = useState("")
+  const admin = !needsSignIn && !dashboardsOnly && canUseAi // the administration items, as the AI links
 
   const isActive = (path: string) =>
     pathname === path || pathname?.startsWith(path + "/")
@@ -92,7 +85,7 @@ export function AINavbar() {
           )}
         </div>
 
-        {/* Right: support email + settings gear + 35-theme picker */}
+        {/* Right: support email, Plans, one menu (administration, theme, sign out) */}
         <div className="flex items-center gap-1">
 
           {/* Support email */}
@@ -115,57 +108,6 @@ export function AINavbar() {
             </button>
           )}
 
-          {/* Settings gear — administration, so it goes with the navigation. */}
-          {!needsSignIn && !dashboardsOnly && canUseAi && (
-          <div className="relative">
-            <button
-              id="navbar-settings-button"
-              type="button"
-              onClick={() => setShowSettings(!showSettings)}
-              className="btn btn-square btn-ghost"
-              aria-label="Settings"
-            >
-              <IconSettings />
-            </button>
-
-            {showSettings && (
-              <>
-                {/* Click-outside overlay */}
-                <div className="fixed inset-0 z-30" onClick={() => setShowSettings(false)} />
-
-                {/* Dropdown */}
-                <div id="settings-dropdown" className="absolute right-0 top-full mt-1 z-40 w-64 bg-base-100 border border-base-300 rounded-box shadow-lg py-2">
-                  {/* Admin section */}
-                  <div className="px-4 py-2">
-                    <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">Administration</span>
-                  </div>
-                  <button
-                    id="settings-team-ai-button"
-                    type="button"
-                    onClick={() => { setShowSettings(false); openTeamSettings("providers") }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
-                  >
-                    <IconSettings className="w-4 h-4 text-base-content/60" />
-                    Team &amp; AI Settings
-                  </button>
-                  {GEAR_ITEMS.map((item) => (
-                    <Link
-                      key={item.id}
-                      id={item.id}
-                      href={item.href}
-                      onClick={() => setShowSettings(false)}
-                      className="w-full text-left px-4 py-2.5 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
-                    >
-                      <IconSettings className="w-4 h-4 text-base-content/60" />
-                      {item.label}
-                    </Link>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-          )}
-
           {/* Which dashboard is on screen — the viewer's whole navigation, next to their name.
               Its own Suspense boundary because it reads the query string, which is what tells it
               which entry is the current one. */}
@@ -175,74 +117,111 @@ export function AINavbar() {
             </Suspense>
           )}
 
-          {/* Signed-in user + sign out. Absent on the desktop, where the identity is empty because
-              there is nobody to name and nothing to sign out of — exactly as in the main app. */}
-          {username && (
-            <div className="dropdown dropdown-end">
-              <div id="userMenu" tabIndex={0} role="button" className="btn btn-ghost btn-sm gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24"
-                     fill="currentColor" className="h-4 w-4 shrink-0">
-                  <path d="M12 2a5 5 0 100 10 5 5 0 000-10zm0 12c-4.418 0-8 2.239-8 5v1h16v-1c0-2.761-3.582-5-8-5z" />
+          {/* One menu for what is used rarely: the administration (Team & AI Settings, Agents Events & Debug), the theme, signing out.
+              Its button shows the user's name (#userMenu); none on the desktop, where there is nobody to name: a gear. */}
+          <div className="relative">
+            <div id={username ? "userMenu" : undefined} className="inline-flex">
+              <button
+                id={admin ? "navbar-settings-button" : undefined}
+                type="button"
+                onClick={() => { setThemeOpen(false); setShowSettings(!showSettings) }}
+                className="btn btn-ghost btn-sm normal-case gap-2"
+                aria-label={username ? undefined : "Settings"}
+                aria-expanded={showSettings}
+              >
+                {username ? <>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 shrink-0">
+                    <path d="M12 2a5 5 0 100 10 5 5 0 000-10zm0 12c-4.418 0-8 2.239-8 5v1h16v-1c0-2.761-3.582-5-8-5z" />
+                  </svg>
+                  <span className="truncate max-w-32">{username}</span>
+                </> : <IconSettings />}
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 opacity-60" aria-hidden="true">
+                  <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
                 </svg>
-                <span className="truncate max-w-32">{username}</span>
-              </div>
-              <ul tabIndex={0}
-                  className="dropdown-content menu bg-base-300 rounded-box w-56 p-2 shadow z-[1031]">
-                {roleLabel && (
-                  <li className="menu-title"><span id="userMenuRoles">{roleLabel}</span></li>
-                )}
-                <li>
-                  <button id="btnLogout" type="button" className="cursor-pointer"
-                          onClick={async () => {
-                            // Through the proxy, so the backend clears the very session the browser
-                            // holds — the same one DataPallas itself uses.
-                            await fetch('/api/dp/auth/logout', { method: 'POST' }).catch(() => {})
-                            window.location.reload()
-                          }}>
-                    Sign Out
-                  </button>
-                </li>
-              </ul>
+              </button>
             </div>
-          )}
 
-          {/* 35-theme daisyUI picker */}
-          <div className="dropdown dropdown-end" id="daisyThemePicker">
-            <button id="btnChangeSkin" tabIndex={0} type="button" className="btn btn-square btn-ghost" aria-label="Theme">
-              <div id="themeSwatchTrigger"
-                   style={{display:'inline-grid',gridTemplateColumns:'4px 4px',gridTemplateRows:'4px 4px',gap:'2px',padding:'2px',borderRadius:'3px',border:'1px solid var(--color-base-300)',backgroundColor:'var(--color-base-100)',flexShrink:0}}>
-                <div style={{backgroundColor:'var(--color-base-content)',borderRadius:'50%'}}></div>
-                <div style={{backgroundColor:'var(--color-primary)',borderRadius:'50%'}}></div>
-                <div style={{backgroundColor:'var(--color-secondary)',borderRadius:'50%'}}></div>
-                <div style={{backgroundColor:'var(--color-accent)',borderRadius:'50%'}}></div>
-              </div>
-            </button>
-            <ul tabIndex={0} id="daisyThemePickerList"
-                className="dropdown-content menu bg-base-300 rounded-box max-h-96 overflow-y-auto w-52 p-2 shadow z-[1031]">
-              {DAISY_THEMES.map((t) => (
-                <li key={t}>
-                  <button
-                    type="button"
-                    id={`theme-${t}`}
-                    onClick={() => setTheme(t)}
-                    className="gap-3 px-2 cursor-pointer flex items-center w-full"
-                  >
-                    <div data-theme={t}
-                         style={{display:'inline-grid',gridTemplateColumns:'4px 4px',gridTemplateRows:'4px 4px',gap:'2px',padding:'2px',borderRadius:'3px',border:'1px solid var(--color-base-300)',backgroundColor:'var(--color-base-100)',flexShrink:0,verticalAlign:'middle'}}>
-                      <div style={{backgroundColor:'var(--color-base-content)',borderRadius:'50%'}}></div>
-                      <div style={{backgroundColor:'var(--color-primary)',borderRadius:'50%'}}></div>
-                      <div style={{backgroundColor:'var(--color-secondary)',borderRadius:'50%'}}></div>
-                      <div style={{backgroundColor:'var(--color-accent)',borderRadius:'50%'}}></div>
+            {showSettings && (
+              <>
+                {/* Click-outside overlay */}
+                <div className="fixed inset-0 z-30" onClick={() => setShowSettings(false)} />
+
+                <div id="settings-dropdown" className="absolute right-0 top-full mt-1 z-40 w-64 max-h-[80vh] overflow-y-auto bg-base-100 border border-base-300 rounded-box shadow-lg py-2">
+                  {roleLabel && (
+                    <div className="px-4 pt-1 pb-2 text-xs text-base-content/60"><span id="userMenuRoles">{roleLabel}</span></div>
+                  )}
+                  {admin && <>
+                    <div className="px-4 py-2">
+                      <span className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">Administration</span>
                     </div>
-                    <div className="w-32 truncate capitalize">{t}</div>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
-                         className="h-3 w-3 shrink-0 theme-checkmark" data-theme-name={t}>
-                      <path d="M20.285 2l-11.285 11.567-5.286-5.011-3.714 3.716 9 8.728 15-15.285z"/>
-                    </svg>
+                    <button
+                      id="settings-team-ai-button"
+                      type="button"
+                      onClick={() => { setShowSettings(false); openTeamSettings("providers") }}
+                      className="w-full text-left px-4 py-2 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
+                    >
+                      <IconSettings className="w-4 h-4 text-base-content/60" />
+                      Team &amp; AI Settings
+                    </button>
+                    {GEAR_ITEMS.map((item) => (
+                      <Link
+                        key={item.id}
+                        id={item.id}
+                        href={item.href}
+                        onClick={() => setShowSettings(false)}
+                        className="w-full text-left px-4 py-2 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
+                      >
+                        <IconSettings className="w-4 h-4 text-base-content/60" />
+                        {item.label}
+                      </Link>
+                    ))}
+                    <div className="my-1 border-t border-base-300" role="separator" />
+                  </>}
+
+                  {/* The 35 daisyUI themes, opened in place */}
+                  <button id="btnChangeSkin" type="button" className="w-full text-left px-4 py-2 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3" aria-expanded={themeOpen}
+                    onClick={() => { setCurrentTheme(document.documentElement.getAttribute('data-theme') || 'dark'); setThemeOpen(!themeOpen) }}>
+                    <div id="themeSwatchTrigger" data-theme={currentTheme || undefined} style={{display:'inline-grid',gridTemplateColumns:'4px 4px',gridTemplateRows:'4px 4px',gap:'2px',padding:'2px',borderRadius:'3px',border:'1px solid var(--color-base-300)',backgroundColor:'var(--color-base-100)',flexShrink:0}}><div style={{backgroundColor:'var(--color-base-content)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-primary)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-secondary)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-accent)',borderRadius:'50%'}}></div></div>
+                    Theme
+                    <span className="ml-auto text-base-content/50">{themeOpen ? "▴" : "▾"}</span>
                   </button>
-                </li>
-              ))}
-            </ul>
+                  {themeOpen && (
+                    <ul id="daisyThemePickerList" className="max-h-64 overflow-y-auto px-2 pb-1">
+                      {DAISY_THEMES.map((t) => (
+                        <li key={t}>
+                          <button
+                            type="button"
+                            id={`theme-${t}`}
+                            onClick={() => { setTheme(t); setCurrentTheme(t) }}
+                            className="gap-3 px-2 py-1.5 rounded cursor-pointer flex items-center w-full text-sm hover:bg-base-200"
+                          >
+                            <div data-theme={t} style={{display:'inline-grid',gridTemplateColumns:'4px 4px',gridTemplateRows:'4px 4px',gap:'2px',padding:'2px',borderRadius:'3px',border:'1px solid var(--color-base-300)',backgroundColor:'var(--color-base-100)',flexShrink:0}}><div style={{backgroundColor:'var(--color-base-content)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-primary)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-secondary)',borderRadius:'50%'}}></div><div style={{backgroundColor:'var(--color-accent)',borderRadius:'50%'}}></div></div>
+                            <div className="w-32 truncate capitalize text-left">{t}</div>
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"
+                                 className="h-3 w-3 shrink-0 theme-checkmark" data-theme-name={t} style={{ visibility: t === currentTheme ? "visible" : "hidden" }}>
+                              <path d="M20.285 2l-11.285 11.567-5.286-5.011-3.714 3.716 9 8.728 15-15.285z"/>
+                            </svg>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {/* Signing out is through the proxy, so the backend clears the very session the browser holds (DataPallas's own).
+                      None on the desktop: nothing to sign out of. */}
+                  {username && <>
+                    <div className="my-1 border-t border-base-300" role="separator" />
+                    <button id="btnLogout" type="button" className="w-full text-left px-4 py-2 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
+                      onClick={async () => {
+                        await fetch('/api/dp/auth/logout', { method: 'POST' }).catch(() => {})
+                        window.location.reload()
+                      }}>
+                      Sign Out
+                    </button>
+                  </>}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Mobile menu button — nothing to open for a viewer, whose menu would be empty. */}
