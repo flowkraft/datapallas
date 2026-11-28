@@ -1,0 +1,10 @@
+{
+  "listen": { "hosts": ["127.0.0.1"], "port": 8080 },
+  "services": {
+    "llm": {
+      "upstream": "https://openrouter.ai/api",
+      "auth": { "type": "bearer" },
+      "callers": ["letta-code"]
+    }
+  }
+}

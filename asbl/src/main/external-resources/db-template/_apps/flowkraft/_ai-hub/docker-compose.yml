@@ -207,6 +207,21 @@ services:
       retries: 20
       start_period: 120s
 
+  # Holds the provider keys (helpers/key-proxy/README.md): Letta Code's model calls go through it, and it refuses every agent's user.
+  # It lives in letta-code's network namespace, so it is recreated with it.
+  key-proxy:
+    build:
+      context: helpers/key-proxy
+    container_name: flowkraft-ai-hub-key-proxy
+    profiles: ["letta-code"]
+    network_mode: "service:letta-code"
+    depends_on:
+      - letta-code
+    volumes:
+      # config.json and keys.json, written by the hub (AI Providers); no agent container mounts this volume
+      - key-proxy-files:/etc/key-proxy:ro
+    restart: unless-stopped
+
   ollama:
     image: ollama/ollama:0.13.5
     container_name: flowkraft-ai-hub-ollama
@@ -496,4 +511,5 @@ volumes:
   synapse-db-data:
   letta-code-data:
   letta-code-token:
+  key-proxy-files:
 
