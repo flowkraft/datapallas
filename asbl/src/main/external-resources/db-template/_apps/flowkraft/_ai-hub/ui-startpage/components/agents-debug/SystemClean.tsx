@@ -210,7 +210,7 @@ export default function SystemClean({ agents }: { agents: string[] }) {
       <button type="button" className="btn btn-lg w-full bg-[#f08a24] border-[#f08a24] hover:bg-[#d97a1e] text-white" aria-expanded={menu} data-testid="system-clean-button" onClick={() => setMenu(!menu)}>{MENU} ▾</button>
       {/* opens above the button: the button is near the bottom of the page */}
       {menu && (
-        <ul className="menu absolute z-40 w-full bg-base-100 border border-base-300 rounded-box shadow-lg bottom-full mb-1" data-testid="system-clean-menu">
+        <ul className="menu absolute z-40 w-full bg-base-200 border-2 border-[#f08a24] rounded-box shadow-2xl bottom-full mb-2" data-testid="system-clean-menu">
           <li><button type="button" className="font-semibold" data-testid="system-clean-skills" onClick={() => pick("skills")}>Manage Skills</button></li>
           <li role="separator" className="my-1 border-t border-base-content/60" />
           {(["history", "memory", "helpers"] as Action[]).map((a) => <li key={a}><button type="button" data-testid={`system-clean-${a}`} onClick={() => pick(a)}>{TITLE[a]}</button></li>)}
