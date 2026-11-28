@@ -290,7 +290,7 @@ export function AIProviders() {
           <button type="button" id="ai-main-model-apply" className="btn btn-sm btn-primary" disabled={applying || !account || !model.trim() || agents === null} onClick={apply}>
             {applying ? <span className="loading loading-spinner loading-xs" /> : applyLabel}
           </button>
-          <span className="text-xs text-base-content/60">{ticked.length ? "Saved as the default too: a new agent gets it." : "No agent ticked: only saved as the default, for new agents."}</span>
+          <span className="text-xs text-base-content/60">{ticked.length ? "Saved as the default too: a new agent gets it." : !ready.length ? "The agents are not set up yet: saved as the default, they get it when they are." : "No agent ticked: only saved as the default, for new agents."}</span>
         </div>
       </section>
       <section id="own-gpus" className="flex flex-col gap-2 scroll-mt-4">

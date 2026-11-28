@@ -167,10 +167,10 @@ async function assignDefault(keys: string[]): Promise<AssignResult[]> {
 export type AgentModelRow = { key: string; name: string; created: boolean; model: string | null; thinking: Thinking | null; busy: boolean; onDefault: boolean };
 
 /** AI Providers' list of the agents: each shown agent's model and thinking effort (with the levels its model offers), whether it is on the
- * default, and whether it is busy (its model is not changed then). */
+ * default, and whether it is busy (its model is not changed then). Letta Code not reachable: every agent not set up yet. */
 export async function agentModels(): Promise<AgentModelRow[]> {
   const handle = mainModelHandle(), level = mainEffort();
-  const agents = await registryAgents();
+  const agents = await registryAgents().catch(() => [] as any[]);
   return Promise.all(listShownAgentDefs().map(async (d) => {
     const a = agents.find((x) => x.name === d.key);
     const model = a ? handleOf(a) : null, thinking = a ? await thinkingOf(a).catch(() => null) : null;
