@@ -1,9 +1,9 @@
 ---
 name: troubleshoot-cloudbeaver
 description: >-
-  Use ONLY when CloudBeaver is BROKEN (not for querying data — use chat2db-jupyter-interface for that). Fixes: DB not
-  showing, driver-not-found, auth failures, Docker/container issues, volume-mount problems. I read source, Docker
-  configs, and workspace files to find the root cause. Full playbook in SKILL.md.
+  Use ONLY when CloudBeaver is broken or misses a connection (not for querying data: that is
+  chat2db-jupyter-interface). Adding a DataPallas connection to it, what it can and cannot reach, its workspace
+  files, and the restart command I give the user.
 ---
 
 # Troubleshoot CloudBeaver
@@ -22,9 +22,18 @@ Do NOT use this skill for normal data work. If the user asks data questions like
 
 ## Architecture Overview
 
-| Tool | Deployment | Container | Host Port |
-|------|-----------|-----------|-----------|
-| CloudBeaver | Standalone (`_apps/cloudbeaver/`) | `rb-cloudbeaver` | 8978 |
+CloudBeaver is a web database manager that DataPallas runs as a **standalone app** (its own docker-compose, not part
+of the AI Hub):
+- Compose file: `/datapallas/_apps/cloudbeaver/docker-compose.yml`, service `cloudbeaver`, container `rb-cloudbeaver`.
+  Its UI is at `http://localhost:8978` (the host port can be changed with `HOST_PORT`).
+- The user starts and stops it in DataPallas: on a connection's screen, the apps menu lists **CloudBeaver (Database
+  Manager)**.
+- **Its only volume is its workspace**: `workspace/` next to the compose file, mounted at
+  `/opt/cloudbeaver/workspace`. It sees nothing else of the installation: not the sample SQLite and DuckDB files
+  (`/datapallas/db/sample-northwind-*`), so the `rbt-sample-*` connections cannot be opened in CloudBeaver, and not
+  DataPallas's JDBC drivers: its drivers are CloudBeaver's own.
+- It is on the `datapallas` Docker network. Inside it, `localhost` is CloudBeaver's own container; a database
+  container on that network is reached by its container name.
 
 ---
 
@@ -63,31 +72,26 @@ Navigate to `http://localhost:8978`.
    - **Password**: `<value from XML>`
 3. Click **"Test Connection"** → then **"Save"**
 
-### CloudBeaver Architecture
+### CloudBeaver's Workspace
 
-CloudBeaver is a **standalone service** (separate docker-compose, not part of AI Hub):
-- Docker compose: `/datapallas/_apps/cloudbeaver/docker-compose.yml`
-- Container: `rb-cloudbeaver`
-- Workspace: `/datapallas/_apps/cloudbeaver/workspace/` (from my perspective)
-- Config inside container: `/opt/cloudbeaver/workspace/.data/.dbeaver/`
-- Data sources file: `data-sources.json` (created after first connection is added via UI)
-
-I can read CloudBeaver's workspace files at `/datapallas/_apps/cloudbeaver/workspace/` because both CloudBeaver and I (via Letta) mount the same DataPallas installation root. If CloudBeaver has been started at least once, I can inspect its `data-sources.json` to see what's already configured.
-
-### JDBC Drivers
-
-CloudBeaver can use JDBC drivers from `/datapallas/lib/`:
-- `postgresql-*.jar`, `mysql-connector-*.jar`, `mssql-jdbc-*.jar`, `ojdbc*.jar`
-- `h2-*.jar`, `hsqldb-*.jar`, `sqlite-jdbc*.jar`, `duckdb_jdbc*.jar`, `clickhouse-jdbc*.jar`
+The workspace is a folder of the installation, which I see under `/datapallas`, so I can read
+`/datapallas/_apps/cloudbeaver/workspace/`. Once a connection was added in the UI, CloudBeaver lists its connections
+in a `data-sources.json` there; `find /datapallas/_apps/cloudbeaver/workspace -name data-sources.json` finds it, and I
+read it to see what is already configured. An empty workspace means CloudBeaver never ran, or no connection was added
+yet.
 
 ---
 
-## Restart Services
+## Restarting CloudBeaver
+
+I can't restart it myself: none of the AI Hub's containers can run Docker. I give the user the command, to run in the
+DataPallas installation folder:
 
 ```bash
-# Restart CloudBeaver (separate compose)
 docker compose -f _apps/cloudbeaver/docker-compose.yml restart cloudbeaver
 ```
+
+or they stop and start it from DataPallas's apps menu (**CloudBeaver (Database Manager)**).
 
 ---
 
@@ -97,5 +101,5 @@ docker compose -f _apps/cloudbeaver/docker-compose.yml restart cloudbeaver
 |------|------------------|
 | CloudBeaver UI | `http://localhost:8978` |
 | DataPallas connections | `/datapallas/config/connections/` |
-| JDBC drivers | `/datapallas/lib/` |
 | CloudBeaver workspace | `/datapallas/_apps/cloudbeaver/workspace/` |
+| Restart (the user runs it) | `docker compose -f _apps/cloudbeaver/docker-compose.yml restart cloudbeaver` |

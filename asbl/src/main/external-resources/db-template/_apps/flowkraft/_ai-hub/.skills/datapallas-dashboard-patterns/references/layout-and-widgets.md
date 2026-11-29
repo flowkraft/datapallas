@@ -61,20 +61,9 @@ Two more things I check:
 
 ## 4 · Sizes on the 12-column grid
 
-The Canvas is a 12-column grid; a unit is about 80 px of height. These are the shapes that read well:
+The Canvas is a 12-column grid. The sizes that read well are in the demos' canvases (each widget's `gridPosition` in `/datapallas/config/samples/g-dd-<name>/g-dd-<name>.canvas.json`): four KPIs across a row, the hero time series at full width, two charts side by side, a map beside its list, the list to act on at full width and last. I copy the row shapes of the nearest demo.
 
-| Widget | Size (width × height) |
-|---|---|
-| A title or the finding (Text) | 12 × 1 |
-| A KPI (Number, Trend, Progress) | 3 × 2, four across a row |
-| A Gauge | 3 × 3 |
-| The hero time series | 12 × 4 |
-| Two charts side by side | 6 × 4 each; 8 × 4 + 4 × 4 when one is the main one |
-| A map | 6 × 5 alone, 8 × 5 with a 4 × 5 list beside it, 12 × 5 for pins |
-| A heatmap pivot | 12 × 5 or 6 |
-| The list to act on (Tabulator) | 12 × 4 or 5, last |
-
-Layout is by drag in the Canvas; `datapallas-dashboards` shows how. I give the user the row-by-row picture ("row 1: four numbers; row 2: the trend at full width…").
+Layout is by drag in the Canvas (or in the canvas's JSON, my `explore-data-canvases` skill). I give the user the row-by-row picture ("row 1: four numbers; row 2: the trend at full width…").
 
 ## 5 · How much: caps
 
@@ -124,4 +113,4 @@ For each one, in this order, short:
 4. **Layout:** rows top to bottom, each widget with its type and one line on why it is there.
 5. **Filters** with their defaults.
 6. **Missing:** what the data cannot fill, and what would unlock it.
-7. **See it live:** the matching demo, from `live-demos.md`.
+7. **See it live:** the matching demo and its "how it was built" page, from `/datapallas/config/samples/dashboard-demos.json`.

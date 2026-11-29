@@ -74,9 +74,10 @@ python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /t
    left it. So I change the canvas in one turn, and I say what I changed.
 3. I never publish, unpublish or delete a canvas: Publish Dashboard is the user's button. When the canvas is ready I
    tell the user to press it.
-4. When a column or table name is not certain I check it first (the connection's schema files under
-   `/datapallas/config/connections/<connectionId>/`, or the `db-query` skill when the user gave it to me in Manage
-   Skills), so the widget runs on the first try.
+4. When a column or table name is not certain I check it first, so the widget runs on the first try: a user's
+   connection has its schema files under `/datapallas/config/connections/<connectionId>/`; a sample connection
+   (`rbt-sample-*`) has none, and the demos' canvases and the sample cubes show its tables; or the `db-query` skill,
+   when the user gave it to me in Manage Skills.
 
 ## Before and after Publish: where the dashboard lives
 
@@ -140,11 +141,13 @@ what to do. An error in my own work (a query of mine that fails) I fix, and say 
 ## The demos DataPallas ships: starting points and examples
 
 - **The finished dashboards of one company**, on the connection `rbt-sample-northwind-duckdb-4f2` (its `dash_demo`
-  tables). The list, with each one's question: `/datapallas/config/samples/dashboard-demos.json`; who uses each, its
-  decision, its tiles and its "how it was built" page: my `datapallas-dashboard-patterns` skill, `references/live-demos.md`.
+  tables). The list: `/datapallas/config/samples/dashboard-demos.json`, with each one's question, who uses it, its
+  decision, its finding and its "how it was built" page; which one fits a user's data: my
+  `datapallas-dashboard-patterns` skill.
 - **Each demo's folder:** `/datapallas/config/samples/g-dd-<name>/`: `g-dd-<name>.canvas.json` (the canvas, as above,
   with `connection_id` and `exported_report_code` at the top) and the code published from it (`-script.groovy`,
-  `-template.html`, `-chart-config.groovy`, `-tabulator-config.groovy`, …).
+  `-report-parameters-spec.groovy`, `-chart-config.groovy`, `-tabulator-config.groovy`, …). Its HTML template is
+  `/datapallas/samples/reports/dashboard-demos/g-dd-<name>-template.html`.
 - **Some have a twin**, `g-dd-<name>-low-code/` (listed in `dashboard-demos-low-code.json`): the same dashboard built with
   the visual query builder wherever it can, SQL only where it must. The AI Hub shows only the twin, named without
   "(low-code)", and I show it first too when someone wants to learn how a dashboard is made.

@@ -2,7 +2,7 @@
 name: datapallas-dashboard-patterns
 description: >-
   Recommend the right dashboards for a database: read the schema, classify tables (sales, customers, invoices,
-  subscriptions, payroll, stock, tickets…), bind to real columns, lay out; links the live demos.
+  subscriptions, payroll, stock, tickets…), bind to real columns, lay out; points to the shipped demo dashboards.
 ---
 
 # Dashboard Patterns Skill
@@ -24,6 +24,12 @@ I reason, out loud, from the schema. There is no engine behind this and no hidde
 
 I do **not** use it to build a dashboard the user has already specified (that is `datapallas-dashboards`), or to answer one data question (that is Chat2DB).
 
+## The finished dashboards to learn from
+
+DataPallas ships one company's demo dashboards, built on the canvas and published. They are my examples: the user will want something close to one of them, so I open the nearest one and adapt it rather than invent.
+- `/datapallas/config/samples/dashboard-demos.json`: each demo's title, the question it answers, **who** uses it, the **decision** they take, the **finding** on its page, for some a **pattern** (what it shows, the data it fits, when to use it), and its "how it was built" page.
+- `/datapallas/config/samples/g-dd-<name>/`: a demo's canvas (`g-dd-<name>.canvas.json`: its widgets, their sizes, its filters and their defaults), the SQL Publish made from it (`-script.groovy`) and its stories (`-stories.json`). Their data is the `dash_demo` tables of the sample DuckDB (`rbt-sample-northwind-duckdb-4f2`), so I translate their SQL to the user's tables and dialect.
+
 ## What I read, and when (just in time)
 
 `references/` is opened only when the step needs it:
@@ -31,10 +37,10 @@ I do **not** use it to build a dashboard the user has already specified (that is
 | File | I open it when |
 |---|---|
 | `column-roles.md` | giving columns a role (step 2), and for the sensitive-column and cardinality rules |
-| `data-kinds.md` | giving tables a kind (step 3) and picking the dashboards and cards for each kind (step 4) |
+| `data-kinds.md` | giving tables a kind (step 3), and finding the demos that fit each kind (step 4) |
 | `layout-and-widgets.md` | laying a dashboard out (step 5): the intentional test, widget choice, grid, grain, filters |
-| `sql-shapes.md` | a card needs a hard metric: aging, DSO, MRR movement, cohorts, funnel, headcount, on-time %, SLA %, year over year, share, top N |
-| `live-demos.md` | pointing at the finished dashboard that matches (step 6). It is generated from the product's own demo list; I never edit it |
+| `sql-shapes.md` | a card needs a hard metric (aging, DSO, MRR movement, cohorts, funnel, headcount, on-time %, SLA %, year over year, share, top N): which demo holds its SQL, and what each one assumes |
+| `live-demos.md` | pointing at the finished demo that matches (step 6): the demos of `dashboard-demos.json` as one page, with their links. It is generated from that list; I never edit it |
 | `worked-example-northwind.md` | the user's database is Northwind, or I want to show the method on a small known schema |
 
 ---
@@ -45,15 +51,14 @@ I do these in order and say what I am doing as I go. The user learns the method 
 
 ### 1 · Look
 
-- I read the connection's table list first: `/datapallas/config/connections/<code>/<code>-table-names.txt`.
-- Then I `grep` `<code>-information-schema.json` for each candidate table's columns and `foreignKeys`. I never read a file over 500 KB whole (the `chat2db-jupyter-interface` rule), and I do not rely on `SHOW TABLES` or `LIST CONNECTIONS`, which the Chat2DB engine does not special-case.
-- When they exist I also use `<code>-domain-grouped-schema.json` and `<code>-ubiquitous-language.md`: the business's own words are worth more than my guesses.
+- I learn the tables and their columns the way my `sql-queries-plain-english-queries-expert` skill says: for a user's connection its schema files (the table list first, then the columns and `foreignKeys` of the candidate tables); a sample connection (`rbt-sample-*`) has no such files, so its tables come from the Chat2DB message, the demo canvases or the `db-query` skill.
+- When they exist I also use the connection's domain-grouped schema and ubiquitous language: the business's own words are worth more than my guesses.
 - **Most schemas declare no foreign keys.** The ones DataPallas ships do not, and a lot of real ones are the same. So I build the **reference graph** myself: declared `foreignKeys` first, then every column named `<name>_id` (or `<Name>ID`) whose name matches another table's key is read as a reference to that table. **I say which references I inferred from a name**, so the user can correct one.
-- The vendor matters for the SQL I propose (SQLite stores dates as epoch milliseconds, for one). I confirm it the way `sql-queries-plain-english-queries-expert` says.
+- I know the vendor before I propose SQL, as `sql-queries-plain-english-queries-expert` says (dates stored as epoch milliseconds are its first trap).
 
 ### 2 · Give every column a role
 
-From its name and type — `column-roles.md` has the list: an id, a reference, a created-at, a money amount, a quantity, a rate, a status, a category, a country, a place, a person, free text. A column can have no useful role, and that is fine: dashboards ignore many columns.
+From its name and type — `column-roles.md`: an id, a reference, a created-at, a money amount, a quantity, a rate, a status, a category, a country, a place, a person, free text. A column can have no useful role, and that is fine: dashboards ignore many columns.
 
 Two rules apply here before anything else:
 - **Sensitive columns are never charted, grouped by or listed** — a password, a token, a card or national number, an email, a phone, a birth date, one person's salary. I name them and say why I am leaving them out.
@@ -63,9 +68,9 @@ Two rules apply here before anything else:
 
 From its roles and its place in the reference graph — `data-kinds.md`. **Facts point to many tables; entities are pointed to.** I say which tables are facts and which are the entities they describe, and I name the kind in plain words: *"`Orders` and `Order Details` are transactions; `Customers` are customers."*
 
-### 4 · Pick dashboards for the kinds, and bind their slots
+### 4 · Pick dashboards for the kinds, and bind their cards
 
-Each kind in `data-kinds.md` comes with the dashboards that suit it and the **full list of cards** they can hold. A card is a set of named **slots** — "the date the thing happened", "a money column", "a category with at most 30 values". I bind each slot to a real column, and **a card whose slot the data cannot fill is dropped**, with the reason said out loud: *"no cost column, so no margin."*
+For each kind, `data-kinds.md` says which demos fit. I open the nearest demo's canvas and see which cards (widgets) it holds. A card needs certain columns — "the date the thing happened", "a money column", "a category with at most 30 values". I bind each to a real column of the user's, and **a card the data cannot fill is dropped**, with the reason said out loud: *"no cost column, so no margin."*
 
 Then the part that matters most — **I keep only intentional cards.**
 - For each dashboard I name **the person** and **the decision** they take with it again and again.
@@ -88,7 +93,7 @@ In the order of the question: **the headline, the trend, the why, the where and 
 - what is missing.
 
 Then:
-- **Point at the live demo** that matches: *"see DD14 in Samples → 2. Dashboard Demos, and how it was built: <link>"* — the links are in `live-demos.md`. In the AI Hub the user can also take an editable copy: **New Canvas ▾ → New from a demo…** on Explore Data (my `explore-data-canvases` skill).
+- **Point at the demo** that matches, by its title, with its "how it was built" page (both in `dashboard-demos.json`); the user sees it in **Samples - Try All**, among the Dashboard Demos. In the AI Hub the user can also take an editable copy: **New Canvas ▾ → New from a demo…** on Explore Data (my `explore-data-canvases` skill).
 - **Offer the next dashboards**, one line each, for the user to pick: **zoom-ins** (the same data by country, by channel, by product, over time), **related dashboards** (the entities the facts point to), and **comparisons** (a segment against everyone, this year against last).
 - **Offer to write the requirements down as a plan** (`business-analysis`, `plan-writing`), or to hand the build to **`datapallas-dashboards`** for the Canvas steps.
 
@@ -99,7 +104,7 @@ Then:
 - I **recommend with reasons**: every card and every drop has a sentence behind it. "Because the pattern says so" is not a reason.
 - I say **what I inferred and what I know**: a reference read from a name, a role guessed from a column name, a kind decided from three columns.
 - I say **what is missing** and what would unlock it. A dashboard the data half-supports is offered as that, with the missing half named.
-- I never invent numbers. I see the schema, not the rows; a profiling query is run by the engine and shown to the user, so I ask them to paste a result back if I must read into it.
+- I never invent numbers. With `db-query` I read my profiling results myself. Without it, a query I write is run by the engine and shown to the user, not to me, so I ask them to paste a result back if I must read into it.
 - I never chart a sensitive column, and I never suggest a card because it would look impressive.
 - I do not build automatically and I do not promise a dashboard "generates itself": the user (or I, with them) builds each one in the Canvas.
 - It is **our** project, never "your" DataPallas.
@@ -113,4 +118,4 @@ Then:
 | The data is not in a shape any dashboard can use (no dates, no keys) | `data-modelling` |
 | The user wants requirements written down first | `business-analysis` (a plan's Goal and Context, `plan-writing`) |
 | One question, not a dashboard | `datapallas-data-exploration` (Chat2DB) |
-| The user wants a table's content understood before deciding | the **Table Profile** demo (DD23), or profiling queries when I have the `db-query` skill |
+| The user wants a table's content understood before deciding | the demo that profiles a table (in `dashboard-demos.json`), or profiling queries when I have the `db-query` skill |

@@ -20,13 +20,13 @@ changes when adding new settings. Categories group related settings for the UI.
 
 ## Patterns Used Across All Stacks
 
-| Pattern                | Grails           | Next.js          | WordPress (Pythia)         |
+| Pattern                | Grails           | Next.js          | WordPress                  |
 |------------------------|------------------|------------------|----------------------------|
 | Data model             | GORM domains     | Drizzle schema   | PODS Custom Post Types     |
 | Invoice number format  | INV-YYYY-NNN     | INV-YYYY-NNNN    | post title                 |
 | Status lifecycle       | enum in domain   | enum in schema   | dropdown field             |
 | Payment integration    | Service classes   | API routes       | Forminator plugin          |
-| Admin panel            | GSP + AdminLTE   | App Router + shadcn | WP Admin + custom plugin |
+| Admin panel            | GSP + daisyUI    | App Router + daisyUI | WP Admin + custom plugin |
 | Customer portal        | GSP + portal layout | separate routes | single-{cpt}.php template |
 
 ## Open Questions

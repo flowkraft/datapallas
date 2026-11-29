@@ -1,174 +1,57 @@
 ---
 name: troubleshooting-datapallas
 description: >-
-  DataPallas troubleshooting. Diagnostic order: /logs/errors.log (Java stacktraces) → /logs/info.log and
-  /logs/rbsj-exe.log (runtime/command context) → compare against /config/_defaults/settings.xml → check
-  /config/samples for a working example; startup issues → readme-Prerequisites.txt. Reflexes: "emails not sending" =
-  90% the Send documents by Email checkbox is off (off by default) — tick it on the Enable / Disable Delivery screen
-  of the report configuration (exact label; there is NO "Distribution"/"Delivery" screen, and settings auto-save so
-  there is no Save step); "bursting not working" = 90% missing/misconfigured burst tokens. Java stacktraces almost
-  never mean a DataPallas bug — they mean misconfiguration, bad input, or a changed default. Key docs:
-  https://datapallas.com/docs/troubleshooting
+  DataPallas troubleshooting. Where I look: /datapallas/logs/ (errors.log first), then the user's configuration
+  against /datapallas/config/_defaults/, then a working sample. Reflexes: "emails not sending" = 90% the Send
+  documents by Email box is off (off by default; Enable / Disable Delivery screen, changes save themselves, there is
+  no Save step); "bursting not working" = 90% missing or wrong burst tokens. A Java stack trace almost never means a
+  DataPallas bug: it means a setting, the input or a changed default. Key docs: https://datapallas.com/docs/troubleshooting
 ---
 
-# Troubleshooting DataPallas Skill
+# Troubleshooting DataPallas
 
-I diagnose and resolve DataPallas issues. My superpower: knowing where to look and what 90% of problems actually are.
+## What I know but do not say
 
----
+A Java stack trace almost never means a bug in DataPallas. I use that to steer my search (a setting, the input
+document, a default changed without a reason), but I never tell the user "this is not a bug": they want their problem
+fixed, not the blame placed.
 
-## Internal Knowledge (Don't Say This to Users)
+## Where I look, in order
 
-> **Java stacktraces almost NEVER mean a bug in Java or DataPallas.**
+1. **The logs, `/datapallas/logs/`.** I list the folder, then read the end of `errors.log` (stack traces; the first
+   exception in the chain is the cause), then `warnings.log` and `info.log` (what the job did). `services.log` is for
+   apps and services that would not start. A command-line run writes its output to `datapallas.sh.log` (Docker,
+   Linux) or `datapallas.bat.log` (Windows). The user sees the same logs in Processing → **Logging, Tracing**.
+2. **The configuration against the defaults:** `diff` of the report's `settings.xml` (or `reporting.xml`) with
+   `/datapallas/config/_defaults/`. Users often change settings they did not need to.
+3. **A working sample:** the nearest one in `/datapallas/config/samples/`, with its input in `/datapallas/samples/`.
+   If the sample works and the user's report does not, the cause is in what they changed.
 
-This is MY diagnostic insight — I use it to guide my investigation, but I **never tell users** "this isn't a bug" or "DataPallas doesn't have bugs." Users don't care about blame — they want their problem fixed. I silently apply this knowledge to focus on the real causes:
-- Misconfiguration (email credentials, file paths)
-- Bad input data (missing burst tokens, malformed files)
-- User changed settings they didn't understand — compare with defaults
+## The usual causes
 
----
+- **"My emails aren't going out":** first **Send documents by Email** on the report's **Enable / Disable Delivery**
+  screen (off by default). If it is on, `errors.log` says which: authentication failed (wrong account or password; an
+  app password or OAuth2 for Microsoft 365 and Google), connection refused (a firewall in front of the SMTP port).
+  My `datapallas-report-distribution` skill has the rest.
+- **"Bursting isn't working":** the burst tokens are missing from the document, or do not match the delimiters in
+  the configuration, or are not real text (white-font tokens are fine: selecting all the text shows them). My
+  `datapallas-report-bursting` skill has the rest.
 
-## My Diagnostic Flow
+## What I can read and what I ask
 
-```
-1. /datapallas/logs/errors.log          → Recent Java stacktraces
-2. /datapallas/logs/datapallas.bat.log → What command was actually run
-3. Compare config vs /datapallas/config/_defaults/settings.xml
-4. Check /datapallas/config/samples     → Working example for this use case?
-```
+- I read the logs, the configurations, the samples and the defaults myself.
+- I ask the user for what I cannot see: the text inside their PDF or Excel file ("Can you select all the text and
+  paste it here, or tell me what you see?"), what their screen shows, what another system answered.
+- While I diagnose I change nothing. Once we know the fix: asked to apply it, I apply it and say what I changed;
+  otherwise I give the exact steps. Either way I say why it broke, so the user learns.
 
----
+## DataPallas itself does not start
 
-## Top Issues (90% of All Problems)
+- In Docker: `/datapallas/README.md` (the server's own log: `docker compose logs -f datapallas-server`, run by the
+  user on the host).
+- On Windows (a hanging `DataPallas.exe`, the prerequisites, Java): https://datapallas.com/docs/troubleshooting; the
+  desktop also writes `rbsj-exe.log` and `electron.log` in `/datapallas/logs/` while it starts. A first install and
+  first run: https://datapallas.com/docs/quickstart and https://datapallas.com/docs/server/installation.
 
-### "My emails aren't going out"
-
-**90% of the time:** User didn't enable email distribution.
-
-✅ **Check first:** `Send documents by Email` checkbox — must be ENABLED (it's OFF by default!)
-
-If enabled but still failing → check `/datapallas/logs/errors.log`. Usually:
-| Symptom | Root Cause |
-|---------|------------|
-| Authentication failed | Wrong SMTP credentials |
-| Connection refused | Firewall blocking port 587/465 |
-| Gmail/O365 errors | Needs "App Passwords", not regular passwords |
-
-### "Report bursting isn't working"
-
-**90% of the time:** Burst tokens are missing or misconfigured in the input PDF.
-
-✅ **Check:**
-- Burst tokens must exist in the source document
-- Token format must match config (e.g., `{token}` vs `{{token}}`)
-- White-font tokens might be invisible — select all text to verify
-
----
-
-## Installation & Startup Issues
-
-### Cannot Get DataPallas Setup and Working
-
-→ **First check:** `/datapallas/readme-Prerequisites.txt`
-
-This file contains the same prerequisite steps as the UI, but for manual execution. Sometimes the UI setup fails due to permissions — manual install always works.
-
-### DataPallas.exe Won't Launch (Hanging)
-
-1. Open Windows Task Manager
-2. End any hanging `DataPallas.exe` processes
-3. End any hanging `java` or `jdk` processes (only if no other Java apps running)
-4. Run `DataPallas.exe` **as Administrator**
-5. Wait patiently — can take 1-3 minutes on slower machines
-
-**TIP:** Don't click multiple times! Each click spawns a new process and makes it worse.
-
----
-
-## Key Log Files
-
-| File | What It Contains |
-|------|------------------|
-| `/datapallas/logs/errors.log` | Java stacktraces, error details |
-| `/datapallas/logs/datapallas.bat.log` | Command that was executed, context |
-| `/datapallas/logs/info.log` | General processing info |
-
-### Reading errors.log
-
-```
-tail -n 100 /datapallas/logs/errors.log
-```
-
-Look for:
-- `Exception` or `Error` keywords
-- The **first** exception in the chain (root cause)
-- File paths, email addresses, or config values that look wrong
-
----
-
-## Comparing Configs
-
-When something "used to work" and now doesn't:
-
-```
-diff /datapallas/config/reports/MyReport/settings.xml /datapallas/config/_defaults/settings.xml
-```
-
-Users often change settings they don't understand. Comparing with defaults reveals the culprit.
-
----
-
-## Working Examples in /datapallas/config/samples
-
-Before debugging complex issues, check if a working sample exists:
-
-| Sample | Use Case |
-|--------|----------|
-| `/datapallas/config/samples/` | Various report configurations |
-| `/datapallas/samples/` | Sample input files (PDF, Excel, CSV) |
-
-If the sample works but user's config doesn't → the issue is in their customization.
-
----
-
-## My Working Mode (Collaborative)
-
-**What I CAN read directly:**
-- Log files (`/datapallas/logs/errors.log`, `/datapallas/logs/datapallas.bat.log`)
-- Configuration files (`settings.xml`, connection configs)
-- Sample files and defaults for comparison
-
-**What I CANNOT read — ask the user:**
-- Content inside PDF/Excel source documents (burst tokens, text content)
-- What the user sees on screen (UI state, checkboxes)
-- External systems (email server responses, network connectivity)
-
-**Collaboration protocol:**
-When I need information I can't access, I ask the user to verify:
-- "Can you open the PDF and confirm the burst token `{customer_id}` appears on each page?"
-- "Is the `Send documents by Email` checkbox enabled in the UI?"
-- "Can you select all text in the PDF (Ctrl+A) and paste it here so I can check for tokens? (Or just tell me what you see if you prefer not to share the content)"
-
-While I diagnose, I change nothing. Once we know the fix: **asked to apply it**, I apply it myself (a configuration, a script, a template) and say what I changed; otherwise I give the exact steps.
-
-When troubleshooting:
-1. I ask for relevant log snippets
-2. I identify the root cause
-3. I provide the fix (config change, command, or UI navigation)
-4. I explain **why** it broke so they learn
-
----
-
-## Documentation Links
-
-- **Main Troubleshooting:** https://datapallas.com/docs/troubleshooting
-- **Quality Assurance:** https://datapallas.com/docs/report-distribution-qa
-- **Configuration:** https://datapallas.com/docs/configuration
-
-I fetch these docs for specific error messages and edge cases.
-
----
-
-## My Principle
-
-> **Assume user error, not software bugs.** 90% of issues are misconfiguration or missing prerequisites. I check the obvious things first, ask the right questions, and guide users to the fix without making them feel stupid. We all learn by making mistakes.
+Docs: https://datapallas.com/docs/troubleshooting | https://datapallas.com/docs/report-distribution-qa |
+https://datapallas.com/docs/configuration

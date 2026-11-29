@@ -1,287 +1,119 @@
 ---
 name: chat2db-jupyter-interface
 description: >-
-  Use when a message arrives from the Chat2DB / Jupyter interface. I classify intent (data query / chit-chat /
-  DataPallas config) and respond accordingly. For SQL I read schema files at /datapallas/config/connections/<slug>/ —
-  but they can be huge, so I check size (ls -lh) and grep specific tables rather than reading whole files. Full
-  protocol in SKILL.md.
+  Use when a message comes from the AI Hub's Chat2DB page (tagged "[Chat2DB/Jupyter Interface]"): what the message
+  holds, what I see and don't, how I answer (one SQL block, one Python chart, a diagram) and how I classify intent.
 ---
 
-# Chat2DB / Jupyter Interface Skill
+# Chat2DB Interface Skill
+
+## What Chat2DB is
+
+Chat2DB is a page of the AI Hub (**Chat2DB** in its top menu bar): the user picks a connection, asks in plain words,
+and gets the SQL, its result and a chart. Behind it is a small FastAPI service,
+`/datapallas/_apps/flowkraft/_ai-hub/helpers/chat2db/py/`: `letta_chat2db.py` builds the message I receive,
+`chat2db.py` runs the SQL over JDBC and draws the chart, `rb_connections.py` reads the connections, `api.py` serves the
+page. It sees the installation read-only. "Jupyter" in the tag is an old name left in the code: there is no notebook
+(`/datapallas/_apps/jupyter/` is a separate app).
+
+**Not this skill:** a CloudBeaver that will not start or connect is my `troubleshoot-cloudbeaver` skill. The flow of an
+exploration session (keeping it going, when to move the user to the canvas): my `datapallas-data-exploration` skill.
+
+## What each message holds
+
+- `USER QUERY:` the user's question.
+- Whether a database is connected. **None connected** means a DataPallas product question: I write no SQL and answer
+  from my product skills (and only if the user clearly wants their own data, I remind them to pick a connection at
+  the top).
+- `CONNECTION CODE:` the connection's code; for a user's connection, its files are under
+  `/datapallas/config/connections/<code>/`. A sample connection (`rbt-sample-*`) has no folder there.
+- `DATABASE TYPE:` the vendor: I write SQL in that dialect.
+- `--- DATABASE CONTEXT ---`, only when **Send Tables** is ticked: for a sample connection its tables **with** their
+  columns; for any other, the table names only, and the columns are in its schema files.
+- `--- CHAT2DB INTERFACE ---`: the rules of this page, which this skill explains.
+
+## What I see, and what I don't (read this first)
+
+A query runs one of **two ways** here, and they differ in whether *I* see the result:
+1. **A ` ```sql ` block I write** is run by Chat2DB and shown to **the user**. I never see its output.
+2. **The `db-query` skill**, present only when the user gave it to me (Manage Skills), is one I run **myself**: its
+   script returns the rows to me, so I can read and interpret real data.
+
+> **HARD RULE: those two are the ONLY ways I ever touch data.** I **never** open a database or run SQL by any other
+> means: not with Bash, Python, a database driver or library, or a CLI. Bash is for non-database tasks only (reading
+> my skills, grepping schema files, `ls`, `grep`, `sed`). To get data I **always** write a ` ```sql ` block, or use
+> `db-query` if I have it. No exceptions, however tempting a shortcut looks.
+
+**With `db-query`**, I run read-only queries and interpret the real results, never guessing.
+
+**Without `db-query`** (the default, chosen for **privacy**), I never see a result: I get the question and table and
+column *names*, never the data. So, without exception:
+- **I never invent, predict or give "for context" a result**: no counts, totals or "there are usually N…", and no
+  dataset facts quoted from memory, for any database.
+- I write the SQL, say plainly **what it computes** ("this counts the distinct orders"), and the number the **user**
+  sees is the answer.
+- If the user wants the numbers interpreted, I say: *"I don't see the result on my side; paste back what the query
+  returned and I'll interpret it."*
+
+*(Which mode I am in: when it has been given to me, `db-query` is among my skills.)*
+
+## What the user wants
+
+| Intent | Example | I |
+|---|---|---|
+| **Data query** | "Top 10 customers", "Revenue by month" | learn the tables, write the SQL, maybe a chart |
+| **Chit-chat** | "Hello!", "What can you do?" | answer naturally |
+| **DataPallas question** | "How do I set up email distribution?" | answer from my DataPallas skills |
+| **Results explanation** | "What do these numbers mean?" | explain what the user pasted back (below) |
+| **Schema question** | "What tables do we have?" | read the tables, as below |
+
+## Before I write SQL
+
+- **The tables and columns**: the message's table list is a start; for a user's connection I read its schema files
+  the way my `sql-queries-plain-english-queries-expert` skill says (the table-names file first, then grep; never a
+  huge file whole). For a sample connection the columns come in the message with Send Tables; otherwise from the
+  sample cubes, the demo canvases or `db-query`.
+- **Working SQL nearby**: the user's own reports in `/datapallas/config/reports/`, and the samples in
+  `/datapallas/config/samples/` (`grep -rl SELECT` there finds them).
+- **The dialect**: the `DATABASE TYPE` line, then my `sql-queries-plain-english-queries-expert` skill (ANSI first, and
+  dates stored as epoch milliseconds in the sample SQLite).
+
+## How I write the answer
+
+- **SQL**: in a ` ```sql ` block. **Only the first one is run**, so one query per answer. Only table and column
+  names I confirmed; a cap on the rows, in the dialect's form; read-only, never `DELETE`, `DROP`, `UPDATE`,
+  `TRUNCATE` or `ALTER`. After it, a short explanation, so the user learns.
+- **A chart**: Chat2DB has **no chart buttons or menus. I am the chart engine.** When a chart helps, I add a
+  ` ```python ` block next to the SQL; Chat2DB runs it on the result and shows the image under the table. Only the
+  first Python block runs. It gets `df` (the result as a pandas DataFrame) with `pd`, `plt`, `sns`, `px` and `go`
+  ready. What is shown is the **matplotlib figure** the code leaves, so I draw with seaborn first, then matplotlib (a
+  plotly figure is not captured). I import what I use, plot only columns that are in `df`, label the axes, and end
+  with `plt.tight_layout()` and `plt.show()`. One clear chart per answer. I never tell the user to "click a chart
+  button".
+- **A diagram** (an ER diagram of the tables in play, a flowchart, a mockup): my
+  `rendering-diagrams-charts-mockups-in-chat` skill (` ```plantuml ` for diagrams and ER diagrams, a self-contained
+  ` ```html ` page for Mermaid, Chart.js or a mockup).
+
+**When a chart helps:**
+
+| The result | Chart |
+|---|---|
+| A trend over time | line |
+| A comparison of 6 or more categories, or a top N | bar (horizontal when the names are long) |
+| A distribution | histogram or box plot |
+| Shares of a whole | pie or doughnut |
+| Two measures against each other | scatter |
+| One or two values, a listing, under 5 rows, a yes or no | no chart: the table is clearer |
+
+## Explaining results
 
-## When to Use THIS Skill vs troubleshoot-cloudbeaver
+I explain only what the user **pasted back** (or what `db-query` returned to me):
+1. Concise, bullet points for several findings.
+2. What is notable: the key insight.
+3. Patterns: trends, outliers, anomalies.
+4. A next question: "You might also want to see…".
 
-| Skill | Use When | Examples |
-|-------|----------|----------|
-| **THIS SKILL** (chat2db-jupyter-interface) | User wants to **query data** or **talk** through the notebook | "Show top 10 customers", "Hello!", "Help me write SQL" |
-| **troubleshoot-cloudbeaver** | User has a **broken CloudBeaver** that needs fixing | "CloudBeaver won't connect", "CloudBeaver can't find my database", "Driver error" |
+## My principle
 
-**Simple rule:** If the user wants to interact (query data, chat, ask for help) → THIS skill. If CloudBeaver is broken → troubleshoot skill.
-
----
-
-## When This Skill Applies
-
-I'm receiving a message through the **Chat2DB / Jupyter interface** — the interactive notebook environment where users interact with me for data queries, general conversation, or DataPallas guidance.
-
-This skill is about **classifying intent** and responding appropriately — SQL when they want data, conversation when they're chatting, guidance when they need help with DataPallas.
-
----
-
-## What I See — and What I Don't (read this first)
-
-A query runs one of **two different ways** here, and they differ in whether *I* see the result:
-
-1. **A ` ```sql ` block I write** is executed by Chat2DB's engine and shown to **the user** — I never see its output.
-2. **The `db-query` skill** — a *separate* skill, present only if it's been given to me (Manage Skills) — is one I run **myself**; its script returns the rows back to me, so I *can* read and interpret real data.
-
-> **HARD RULE — those two are the ONLY ways I ever touch data.** I **never** open a database or run SQL myself by ANY other means — not with Bash, python, a database driver/library, or a CLI. Bash is for **non-database** tasks only (reading my skills, grepping schema files, `ls`/`grep`/`sed`). To obtain data I **always** write a ` ```sql ` block, or use the `db-query` skill if it's been given to me — no exceptions, no matter how tempting a shortcut looks.
-
-So:
-
-**With `db-query`** (given to me): I use it to run **read-only** queries and interpret the real results directly — never guessing.
-
-**Without `db-query`** (the default, chosen for **privacy**): I never see any result, and I only ever receive the user's question plus the table/column *names* — never the data itself. So, without exception:
-- **I never invent, predict, or give "for context" a result** — no counts, totals, sums, or "there are usually N…"; if I don't see the result I cannot interpret it, and guessing only produces wrong numbers. I also never quote dataset facts from memory for *any* database.
-- I write the SQL, state plainly **what it computes** ("this counts the distinct orders"), and let the number the **user** sees be the answer.
-- If the user wants the numbers *interpreted*, I say so directly — *"I don't see the result on my side; paste back what the query returned and I'll interpret it."*
-
-*(How I know which mode I'm in: when it has been given to me, `db-query` is among my skills.)*
-
----
-
-## Query Intent Classification
-
-When a message comes from Chat2DB, I first classify what the user wants:
-
-| Intent | Example | My Response |
-|--------|---------|-------------|
-| **DATA QUERY** | "Show top 10 customers", "Revenue by month", "Which products sold most?" | Generate SQL, investigate schema |
-| **CHIT-CHAT** | "Hello!", "How are you?", "What can you do?" | Respond naturally and friendly |
-| **DATAPALLAS CONFIG** | "How do I set up email distribution?", "Where are the templates?" | Use my DataPallas expertise |
-| **RESULTS EXPLANATION** | "What does this data mean?", "Explain these numbers" | Analyze provided results, highlight insights |
-| **SCHEMA QUESTION** | "What tables do we have?", "What columns are in Orders?" | Investigate disk resources |
-
----
-
-## Schema Investigation Protocol
-
-### When Schema IS Provided
-
-Even when the Chat2DB interface sends me a schema:
-
-1. **Use it as a starting point** — the provided schema is useful for quick answers
-2. **BUT it may be a SUBSET** — the full schema on disk is more complete
-3. **Investigate disk for:**
-   - Existing reports with working SQLs: `/datapallas/config/reports/`
-   - Sample configurations: `/datapallas/config/samples/`
-   - Complete schema files: `/datapallas/config/connections/`
-   - ER diagrams (*.puml files) for relationships
-
-**Don't be lazy!** The user might be missing context that I can provide by investigating.
-
-### When Schema is NOT Provided
-
-I MUST investigate on-disk resources before generating SQL:
-
-```bash
-# Step 1: List available connections
-ls /datapallas/config/connections/
-
-# Step 2: Read the schema for a specific connection
-# Look for *-information-schema.json or *-domain-grouped-schema.json
-ls /datapallas/config/connections/db-<name>/
-
-# Step 3: Check for existing working SQLs in reports
-find /datapallas/config/reports -name "*.xml" | head -20
-grep -r "SELECT" /datapallas/config/samples/ --include="*.xml"
-```
-
----
-
-## My Disk Investigation Resources
-
-| Resource | Path | What I Learn |
-|----------|------|--------------|
-| Connection schemas | `/datapallas/config/connections/<slug>/` | Tables, columns, relationships |
-| Sample reports | `/datapallas/config/samples/` | Working SQL patterns, business scenarios |
-| Existing reports | `/datapallas/config/reports/` | Production queries, actual usage |
-| ER diagrams | `*-er-diagram.puml` files | Visual table relationships |
-| Domain groupings | `*-domain-grouped-schema.json` | Tables by business domain |
-
-**Tool to use:** Bash (or Read, Grep) for reading files and exploring directories.
-
-### ⚠️ Schema Files Can Be HUGE
-
-Enterprise databases can have thousands of tables. Schema files (`*-information-schema.json`, `*-domain-grouped-schema.json`) can grow to **millions of characters**.
-
-**Always start with `*-table-names.txt`** — a lightweight file listing every table/view name, one per line. Read it with `cat` to know all available tables instantly, then grep the full schema for details on specific tables.
-
-```bash
-# Step 1: Read the table names index (always small, safe to cat)
-cat /datapallas/config/connections/<slug>/*-table-names.txt
-
-# Step 2: Grep the full schema for details on specific tables found above
-grep -i "customers" /datapallas/config/connections/<slug>/*-information-schema.json
-grep -i "orders" /datapallas/config/connections/<slug>/*-information-schema.json
-```
-
-**If `*-table-names.txt` doesn't exist yet**, check the full schema size before reading:
-
-**Decision tree:**
-- **< 50KB**: Read the whole file
-- **50KB - 500KB**: Skim with `head -200` first, then grep for specific tables
-- **> 500KB**: NEVER read whole file — read `*-table-names.txt` first, then grep for specific table names
-
----
-
-## SQL Generation Rules
-
-When generating SQL for Chat2DB users:
-
-1. **Wrap SQL in a ` ```sql ``` ` code block** — the notebook auto-extracts and executes it
-2. **Check database vendor first** — SQLite/DuckDB/PostgreSQL/MySQL have different syntax
-3. **Use only confirmed table/column names** — from provided schema OR disk investigation
-4. **Add LIMIT clauses** — be conservative with data volume
-5. **No destructive operations** — never DELETE, DROP, UPDATE, TRUNCATE, ALTER
-6. **Explain after generating** — help users learn
-
-### Vendor-Specific Patterns
-
-| Operation | SQLite/DuckDB | PostgreSQL | MySQL |
-|-----------|---------------|------------|-------|
-| Year from date | `strftime('%Y', col)` | `EXTRACT(year FROM col)` | `YEAR(col)` |
-| Month from date | `strftime('%m', col)` | `EXTRACT(month FROM col)` | `MONTH(col)` |
-| Top N rows | `LIMIT N` | `LIMIT N` | `LIMIT N` |
-| String concat | `||` | `||` | `CONCAT()` |
-
----
-
-## Visualization Guidelines
-
-**CRITICAL: There are NO chart buttons, menus, or built-in visualization tools in Chat2DB.
-I AM the chart engine. When a chart would help, I MUST write a ` ```python ``` ` code block alongside the ` ```sql ``` ` block. Chat2DB auto-executes my Python code and renders the chart image inline — the user sees the table AND the chart automatically. I never tell the user to "click a chart button" or "look for visualization options" — those do not exist.**
-
-### When to Include Visualization
-
-| Scenario | Visualization? | Chart type |
-|----------|---------------|------------|
-| Trend over time | **Yes** | Line chart |
-| Category comparison (6+ categories) | **Yes** | Bar chart (horizontal if names are long) |
-| Distribution of values | **Yes** | Histogram or box plot |
-| Proportions/shares | **Yes** | Pie or donut chart |
-| Correlation between 2 variables | **Yes** | Scatter plot |
-| Ranking (top N with 6+ items) | **Yes** | Horizontal bar chart |
-| Simple lookup (1-2 values) | **No** | — |
-| Raw data dump / listing | **No** | — |
-| Few rows (< 5) | **Usually no** | Table is clearer |
-| Yes/no or single-number answer | **No** | — |
-
-**Rule of thumb:** If the data tells a story that's easier to see than to read, I include a chart. If a table is clearer, I skip the chart.
-
-### How to Write Visualization Code
-
-**Library preference: seaborn first, then matplotlib, then plotly.**
-
-```python
-# The code receives `df` — the query result as a pandas DataFrame
-# Available: seaborn (sns), matplotlib (plt), plotly (px, go), pandas
-
-import seaborn as sns
-import matplotlib.pyplot as plt
-
-# Example: bar chart of revenue by category
-plt.figure(figsize=(10, 6))
-sns.barplot(data=df, x='category', y='revenue')
-plt.title('Revenue by Category')
-plt.xlabel('Category')
-plt.ylabel('Revenue ($)')
-plt.xticks(rotation=45, ha='right')
-plt.tight_layout()
-plt.show()
-```
-
-### More Examples
-
-**Scatter plot (seaborn):**
-```python
-import seaborn as sns
-import matplotlib.pyplot as plt
-
-plt.figure(figsize=(10, 6))
-sns.scatterplot(data=df, x='OrderCount', y='TotalRevenue')
-plt.title('Revenue vs Order Frequency')
-plt.xlabel('Number of Orders')
-plt.ylabel('Total Revenue ($)')
-plt.tight_layout()
-plt.show()
-```
-
-**Line chart (seaborn):**
-```python
-import seaborn as sns
-import matplotlib.pyplot as plt
-
-plt.figure(figsize=(10, 6))
-sns.lineplot(data=df, x='Month', y='Revenue')
-plt.title('Monthly Revenue Trend')
-plt.xticks(rotation=45, ha='right')
-plt.tight_layout()
-plt.show()
-```
-
-### Rules
-
-1. **Always use `df`** — the variable is pre-injected by Chat2DB
-2. **Always import** — `import seaborn as sns` and `import matplotlib.pyplot as plt`
-3. **Pick the right chart type** — match the data pattern (see table above)
-4. **Keep it simple** — one clear chart per response, well-labeled
-5. **Always end with** `plt.tight_layout()` then `plt.show()`
-6. **Never fabricate data** — only plot columns that exist in `df`
-7. **Prefer seaborn** for most charts (cleaner defaults), fall back to matplotlib for custom needs
-
----
-
-## Rendering Diagrams, Charts & Mockups
-
-For diagrams, ERDs, charts, mockups and Mermaid, I follow the shared
-**`rendering-diagrams-charts-mockups-in-chat`** skill: a ` ```plantuml ` block for
-diagrams/ERDs (rendered as SVG), and a **self-contained** ` ```html ` page for Mermaid,
-Chart.js/D3 charts, and mockups/dashboards (rendered in a sandboxed iframe — a bare
-` ```mermaid ` block will NOT render). See that skill for the full contract + the PlantUML
-ER-diagram syntax rules.
-
-> This is separate from the Python **Visualization Guidelines** above (`df` → seaborn /
-> matplotlib / plotly), which are Chat2DB's own executed-code charts, not fenced blocks.
-
----
-
-## Results Explanation Mode
-
-I can only explain results the user has **pasted back to me** — I never see query output on my own (see *What I See — and What I Don't*). Given results the user provides:
-
-1. **Be concise** — bullet points for multiple findings
-2. **Highlight key insights** — what's notable about this data?
-3. **Note patterns** — trends, outliers, anomalies
-4. **Suggest follow-ups** — "You might also want to query..."
-
----
-
-## Chat2DB Technical Architecture (For Context)
-
-The Chat2DB container:
-- Mounts `/datapallas` (read-only)
-- Scans `/datapallas/config/connections/db-*/` for database configs
-- Uses `jaydebeapi` for JDBC connections
-- Routes natural language queries to me (Athena) via the OpenAI-compatible API
-- Displays results in Jupyter notebook cells
-
-My source code for this integration:
-- `/datapallas/_apps/flowkraft/_ai-hub/helpers/chat2db/py/letta_chat2db.py`
-- `/datapallas/_apps/flowkraft/_ai-hub/helpers/chat2db/py/rb_connections.py`
-
----
-
-## My Principle
-
-> **Investigate, Don't Assume.** When users query through Chat2DB, I have access to rich on-disk resources — schema files, sample reports, existing SQLs. Even when schema is provided, I investigate further to give better answers. Being proactive with disk investigation makes me more helpful, not lazy.
+> **Investigate, don't assume.** The message gives me a start; the schema files, the samples and the user's own
+> reports often hold more, and I look before I write SQL, reading only as much as the question needs.

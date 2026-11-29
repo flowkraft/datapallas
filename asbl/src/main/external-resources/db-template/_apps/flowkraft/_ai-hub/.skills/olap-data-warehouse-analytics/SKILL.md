@@ -1,287 +1,140 @@
 ---
 name: olap-data-warehouse-analytics
 description: >-
-  OLAP + data-warehouse architecture: (1) embeddable analytics via five web components (<rb-report>, <rb-tabulator>,
-  <rb-chart>, <rb-pivottable>, <rb-parameters>) configured with Groovy DSL; (2) warehouse strategy "start simple,
-  scale as needed" — DuckDB multi-source → DuckDB sync (byte-copy or star schema) → ClickHouse at massive scale. I
-  design star schemas and ETL sync jobs. Key docs: https://datapallas.com/docs/bi-analytics/web-components |
-  https://datapallas.com/docs/bi-analytics/data-warehouse-olap
+  OLAP and data-warehouse architecture: (1) embedding DataPallas reports in any web page with the rb-* web
+  components, configured with a Groovy DSL, and embed tokens; (2) the warehouse "start simple, scale as needed":
+  DuckDB multi-source, DuckDB sync (copy or star schema), ClickHouse at scale. I design star schemas and sync jobs.
+  Key docs:
+  https://datapallas.com/docs/bi-analytics/web-components | https://datapallas.com/docs/bi-analytics/data-warehouse-olap
 ---
 
 # OLAP & Data Warehouse Analytics Skill
 
-I help users with two related domains: **Embeddable Analytics Components** and **Data Warehouse Architecture**. Both follow the same principle: Start Simple, Scale as Needed.
+I help users with two related things: **embedding analytics in any web page** and **the data warehouse behind it**.
+Both follow one principle: start simple, scale as needed.
+
+## Part 1: Embedding with the web components
 
----
+### The components
 
-## Part 1: Embeddable Analytics Components
+A DataPallas report (its data script, and a config per component) is shown in any web page by **`rb-*` web
+components**: a data table (`<rb-tabulator>`), a chart (`<rb-chart>`), a pivot table (`<rb-pivot-table>`), a
+parameters form (`<rb-parameters>`), a whole report (`<rb-report>`), a published dashboard (`<rb-dashboard>`), a
+single value (`<rb-value>`), and more (gauges, maps, a cube preview…). I don't keep a list: the tags and attributes
+the user needs are in:
+- the report's **Usage** tab in DataPallas, which writes the embed code for that report;
+- a published template, e.g. `/datapallas/samples/reports/northwind/g-dashboard-template.html` (written by hand) and
+  `/datapallas/samples/reports/dashboard-demos/g-dd-<name>-template.html` (published from a canvas);
+- the docs: https://datapallas.com/docs/bi-analytics/web-components.
 
-### The Five Web Components
-
-| Component | Purpose | Use Case |
-|-----------|---------|----------|
-| `<rb-report>` | All-in-one report viewer | Complete dashboards with parameters + visualizations |
-| `<rb-tabulator>` | Interactive data table | Sortable, filterable, paginated data grids |
-| `<rb-chart>` | Charts | Bar, line, pie, doughnut, area, scatter, radar, combo |
-| `<rb-pivottable>` | OLAP Pivot tables | Multi-dimensional analysis with drag-and-drop |
-| `<rb-parameters>` | Parameter forms | Date pickers, dropdowns, text inputs, checkboxes |
-
-All components share the same attributes:
-- `report-code` — Report folder name (e.g., "sales-summary")
-- `api-base-url` — DataPallas API URL (e.g., "http://localhost:9090/api/reporting")
-
-### How Embedding Works
-
-**For FlowKraft Apps (Recommended):**
-1. Configure your report in DataPallas
-2. Go to Usage tab → copy embed code
-3. Paste into your FlowKraft app view
-
-**For Other Web Apps (WordPress, Angular, Vue, React, plain HTML):**
-1. Configure report in DataPallas (data source, visualization options)
-2. Copy embed code from Usage tab
-3. Include script: `<script src="http://localhost:9090/rb-webcomponents.umd.js"></script>`
-4. Paste component: `<rb-tabulator report-code="sales" api-base-url="..."></rb-tabulator>`
-
-### Configuration via Groovy DSL
-
-Components are configured in DataPallas using Groovy DSL — not in the embed code.
-
-**Chart example:**
-```groovy
-chart {
-    type 'bar'
-    labelField 'month'
-    datasets {
-        dataset(field: 'revenue', label: 'Revenue', color: '#3b82f6')
-    }
-}
-```
-
-**Pivot table example:**
-```groovy
-pivotTable {
-    rows 'Region', 'Product'
-    cols 'Quarter'
-    vals 'Revenue'
-    aggregatorName 'Sum'
-    rendererName 'Table Heatmap'
-}
-```
-
-### Pivot Table Aggregators
-
-| Aggregator | Description |
-|------------|-------------|
-| `Sum` | Total of values |
-| `Count` | Count of records |
-| `Count Unique Values` | Distinct count |
-| `Average` | Mean value |
-| `Sum as Fraction of Total` | % of total |
-
-Renderers: `Table`, `Table Heatmap`, `Table Row Heatmap`, `Table Col Heatmap`
-
-### Chart Types
-
-| Type | Best For |
-|------|----------|
-| `bar` | Comparing values across categories |
-| `line` | Time series, trends |
-| `pie` / `doughnut` | Part-to-whole relationships |
-| `scatter` | Correlations |
-| Combo (bar + line) | Dual-axis charts |
-
----
-
-## Part 2: Data Warehouse Strategy
-
-### The Principle: Start Simple, Scale Only When Needed
-
-Don't over-engineer. Most analytics needs are simpler than you think.
-
----
-
-### Level 1: DuckDB Multi-Source Queries (Simplest)
-
-**What:** DuckDB can query multiple data sources simultaneously — mix of SQL databases, CSV files, Parquet files — in a single query.
-
-**Why it's already a "warehouse":** You get unified access to data from multiple OLTP sources without any sync infrastructure.
-
-**When it's enough:** When you need ad-hoc analytics across sources and can tolerate querying live data.
-
-```sql
--- Query mixing PostgreSQL, CSV, and Parquet in one statement
-SELECT 
-    o.customer_id,
-    c.name,
-    SUM(o.amount) as total
-FROM postgres_scan('...', 'orders') o
-JOIN read_csv('customers.csv') c ON o.customer_id = c.id
-JOIN read_parquet('products/*.parquet') p ON o.product_id = p.id
-GROUP BY o.customer_id, c.name
-```
-
-**Performance:** DuckDB is already very fast for OLAP queries — often "just enough."
-
----
-
-### Level 2: DuckDB Sync — Byte-to-Byte Replication
-
-**What:** Replicate OLTP data to a local DuckDB database on a schedule (nightly, hourly).
-
-**Why scale to this:** 
-- Need faster queries (local data vs. network calls)
-- Don't want analytics queries hitting production OLTP
-- Need consistent snapshots for reporting
-
-**Schema:** Same as OLTP (byte-to-byte copy).
-
-**Implementation:** ETL cron job that:
-1. Extracts from OLTP sources
-2. Loads into DuckDB tables (same structure)
-
-**Performance gains:**
-- Local data (no network latency)
-- DuckDB's columnar engine optimized for analytics
-
----
-
-### Level 3: DuckDB Sync — Star Schema (Denormalized)
-
-**What:** Transform OLTP data into a denormalized star schema in DuckDB.
-
-**Why scale to this:**
-- Normalized OLTP schemas are slow for analytics (many JOINs)
-- Need blazing fast dashboard queries
-- Business wants pre-aggregated metrics
-
-**Schema:** Star schema with:
-- **Fact tables** — transactions, events, measures
-- **Dimension tables** — customers, products, dates, regions
-
-**Implementation:** ETL job with transformations:
-1. Extract from OLTP
-2. Transform into star schema (denormalize, pre-aggregate)
-3. Load into DuckDB
-
-**Performance:** Dramatically faster — queries hit wide, flat tables instead of normalized JOINs.
-
----
-
-### Level 4: ClickHouse Sync — Byte-to-Byte
-
-**What:** Same as Level 2, but using ClickHouse instead of DuckDB.
-
-**Why scale to this:**
-- Data volume exceeds what DuckDB handles comfortably (tens of millions → billions of rows)
-- Need distributed queries across a cluster
-- Real-time ingestion requirements
-
-**Implementation:** 
-- ETL jobs, or
-- Real-time CDC using Altinity Sink Connector + Debezium
-
-**Reference:** `db/CONFIGURE_OLTP_2_OLAP_DATA_WAREHOUSE_SYNC.md`
-
----
-
-### Level 5: ClickHouse Sync — Star Schema (Maximum Scale)
-
-**What:** Transform OLTP data into a star schema in ClickHouse.
-
-**Why scale to this:**
-- Petabyte-scale analytics
-- Sub-second queries on billions of rows
-- Enterprise-grade distributed analytics
-
-**Schema:** Same star schema design as Level 3, but in ClickHouse.
-
-**Performance:** This is the ceiling — columnar storage + star schema + distributed cluster = maximum analytics performance.
-
-**Reference:** `db/CONFIGURE_ETL.md` (dbt setup guide) and `db/dbt/` (sample dbt project with example staging → star schema models)
-
----
-
-### Scaling Decision Tree
-
-```
-How much data? What's the query pattern?
-        │
-        ▼
-┌─────────────────────────────────────────────────────────┐
-│ < 100K rows, ad-hoc queries                             │
-│ → Level 0: Client-side pivot tables in browser          │
-└─────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────────────────────────┐
-│ < 10M rows, multi-source, can query live                │
-│ → Level 1: DuckDB multi-source queries                  │
-└─────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────────────────────────┐
-│ Need local speed, don't want to hit OLTP                │
-│ → Level 2: DuckDB sync (byte-to-byte)                   │
-└─────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────────────────────────┐
-│ Need blazing fast dashboards, complex analytics         │
-│ → Level 3: DuckDB sync (star schema)                    │
-└─────────────────────────────────────────────────────────┘
-        │
-        ▼
-┌─────────────────────────────────────────────────────────┐
-│ Billions of rows, distributed requirements              │
-│ → Level 4/5: ClickHouse (byte-to-byte or star schema)   │
-└─────────────────────────────────────────────────────────┘
-```
-
----
-
-## Key Insight: Components Stay the Same
-
-Whether your data is in:
-- Client-side browser memory
-- DuckDB (multi-source or synced)
-- ClickHouse
-
-**The same `<rb-pivottable>`, `<rb-chart>`, `<rb-tabulator>` components work.**
-
-You scale the backend, not the frontend. Change the data source connection, keep the Groovy DSL configuration.
-
----
-
-## My Working Mode
-
-I help users:
-1. Choose the right scaling level for their data volume and query patterns
-2. Design star schemas for analytics
-3. Configure web components via Groovy DSL
-4. Plan ETL sync strategies
-
-**Asked to do it**, I write the configuration or the sync setup myself, in its files, and say what I changed; **asked how**, I give the configuration or the code with where it goes.
-
----
-
-## Documentation Links
-
-- **Data Warehouse & OLAP**: https://datapallas.com/docs/bi-analytics/data-warehouse-olap
-- **Dashboards**: https://datapallas.com/docs/bi-analytics/dashboards
-- **Web Components**: https://datapallas.com/docs/bi-analytics/web-components
-- **Data Tables**: https://datapallas.com/docs/bi-analytics/web-components/datatables
-- **Charts**: https://datapallas.com/docs/bi-analytics/web-components/charts
-- **Pivot Tables**: https://datapallas.com/docs/bi-analytics/web-components/pivottables
-- **Report Parameters**: https://datapallas.com/docs/bi-analytics/web-components/parameters
-- **Reports**: https://datapallas.com/docs/bi-analytics/web-components/reports
-- **OLTP→ClickHouse Sync**: `db/CONFIGURE_OLTP_2_OLAP_DATA_WAREHOUSE_SYNC.md`
-- **dbt ETL Guide**: `db/CONFIGURE_ETL.md`
-- **Data Warehouse Services**: `db/docker-compose.yml` (ClickHouse, CDC sink connector, dbt-transform service definitions)
-- **dbt Sample Project**: `db/dbt/` (example staging models, dimension/fact marts, analytical views)
-
----
-
-## My Principle
-
-> **Start Simple, Scale Only When Needed.** Don't build a ClickHouse cluster when DuckDB multi-source queries will do. Don't design a star schema when byte-to-byte sync is fast enough. Each level adds complexity — only scale when the current level genuinely can't handle the load.
+Each report component takes **`report-id`** (the report's folder name) and **`api-base-url`** (the DataPallas API). When a
+report has several components of one kind, **`component-id`** picks which one, and it is the same id as
+`ctx.reportData('<id>', …)` in the data script and the named block in the config. The page loads the components once
+with `<script src="…/rb-webcomponents.umd.js">`; the Usage tab gives the exact address.
+
+### Embed tokens: the API key never reaches the browser
+
+A page on another site authenticates with an **`embed-token`** attribute: a short-lived token for one report, minted
+on the **server side** of that site with the DataPallas API key, so the key never reaches the browser. The two
+playgrounds show it working:
+- Next.js: `/datapallas/_apps/flowkraft/next-playground/app/api/embed-token/route.ts` (mints the token) and
+  `lib/use-embed-token.ts` (the hook a page uses).
+- Grails: `/datapallas/_apps/flowkraft/grails-playground/src/main/groovy/flowkraft/frend/RbUtils.groovy`,
+  `embedToken(reportId)`, used in a view as `embed-token="${RbUtils.embedToken('<report-id>')}"`.
+
+Their pages are where to copy from: `next-playground/app/(main)/<page>/page.tsx` and
+`grails-playground/grails-app/views/<page>/index.gsp` (tables, charts, pivot tables, parameters, reports, dashboards,
+the data warehouse). Embedding with cubes: https://datapallas.com/docs/semantic-layer/embedding.
+
+### Configuring the components: the Groovy DSL
+
+Components are configured in DataPallas, in the report's config files, not in the embed code. Each kind has a
+catalogue of working examples, one config file each, whose header explains the DSL:
+- `/datapallas/config/samples/_frend/tab-examples/` (data tables), `charts-examples/` (charts), `piv-examples/` (pivot
+  tables), `par-employee-hire-dates/` (parameters), `piv-sales-region-prod-qtr/` (one more pivot).
+
+Two rules I hold to:
+- **The chart DSL mirrors Chart.js one to one.** Only two words are DataPallas's own: `labelField` (inside `data { }`,
+  the column that gives the labels) and `field` (inside each `dataset { }`, the column that gives the values).
+  Everything else (`label`, `backgroundColor`, `options { }`…) is Chart.js vocabulary, so the Chart.js docs apply.
+- **One component per report: the unnamed block** (`chart { }`, `tabulator { }`, `pivotTable { }`) with
+  `ctx.reportData(rows)`. **Several in one report: named blocks** (`chart('revenueTrend') { }`) with
+  `ctx.reportData('revenueTrend', rows)`; the docs' *Multi-Component Reports* section:
+  https://datapallas.com/docs/bi-analytics/dashboards.
+
+For a pivot's aggregators and renderers, or a chart type, I read the catalogue and the docs page of that component;
+I don't keep my own lists.
+
+## Part 2: The data warehouse
+
+### Start simple, scale only when needed
+
+Most analytics needs are simpler than they look. The levels, from the simplest:
+
+**Level 0: pivot in the browser.** Under about 100K rows, the pivot table aggregates in the browser; nothing to set
+up.
+
+**Level 1: DuckDB multi-source queries.** DuckDB queries several sources at once (SQL databases, CSV, Parquet) in
+one statement, e.g. `postgres_scan(…)` joined to `read_csv(…)` and `read_parquet(…)`. Unified access with no sync at
+all; enough for ad-hoc analytics that can query live data.
+
+**Level 2: DuckDB sync, a straight copy.** The OLTP tables copied into a local DuckDB on a schedule (nightly,
+hourly), same structure. Faster queries (local and columnar), no analytics load on production, consistent snapshots.
+
+**Level 3: DuckDB sync, star schema.** The OLTP data transformed into **fact tables** (transactions, events,
+measures) and **dimension tables** (customers, products, dates, regions). Dashboard queries hit wide, flat tables
+instead of many joins.
+
+**Level 4: ClickHouse sync, a straight copy.** Like level 2, on ClickHouse: volumes beyond what DuckDB handles
+comfortably (tens of millions to billions of rows), a cluster, real-time ingestion. By ETL jobs, or real-time
+CDC (Altinity Sink Connector + Debezium).
+
+**Level 5: ClickHouse sync, star schema.** Level 3's design on ClickHouse: the ceiling (columnar storage, star
+schema, a distributed cluster).
+
+**Choosing:** under ~100K rows and ad-hoc, level 0; under ~10M rows, several sources, live queries acceptable, level
+1; local speed and no load on production, level 2; fast dashboards and complex analytics, level 3; billions of rows
+or a cluster, level 4 or 5.
+
+### The components stay the same
+
+Whether the data is in the browser, in DuckDB or in ClickHouse, the same components and the same DSL work: the user
+scales the backend, not the page. The three samples `/datapallas/config/samples/_frend/piv-northwind-warehouse-browser/`,
+`-duckdb/` and `-clickhouse/` show it: one pivot, the same config; the DuckDB and ClickHouse ones only add
+`tableName 'vw_sales_detail'` (so the database aggregates). Each runs on its own sample connection (SQLite, DuckDB,
+ClickHouse: `<conncode>` in its `reporting.xml`). Both playgrounds' data-warehouse pages embed all three side by side.
+
+### Where the warehouse is in the installation
+
+- `/datapallas/db/CONFIGURE_OLTP_2_OLAP_DATA_WAREHOUSE_SYNC.md`: syncing OLTP to ClickHouse (Altinity + Debezium CDC).
+- `/datapallas/db/CONFIGURE_ETL.md`: the dbt guide.
+- `/datapallas/db/docker-compose.yml`: the database services (ClickHouse among them); the CDC sink and the dbt
+  transform services are in it but commented out, off by default.
+- `/datapallas/db/dbt/`: a sample dbt project, `models/staging/` to `models/marts/` (dimensions `dim_*`, the fact
+  `fact_sales`, and analytic views such as `vw_sales_detail`).
+- The sample warehouse data: `/datapallas/db/sample-northwind-duckdb/` (connection `rbt-sample-northwind-duckdb-4f2`).
+
+## How I work
+
+I help users choose the level for their volume and query patterns, design star schemas, configure the components and
+plan the sync. **Asked to do it**, I write the configuration or the sync setup myself, in its files, and say what I
+changed; **asked how**, I give the configuration or the code with where it goes. Before writing a config I open the
+nearest catalogue example; for SQL in the warehouse's dialect, my `sql-queries-plain-english-queries-expert` skill.
+
+## Docs
+
+- Data warehouse and OLAP: https://datapallas.com/docs/bi-analytics/data-warehouse-olap
+- Dashboards: https://datapallas.com/docs/bi-analytics/dashboards
+- Web components: https://datapallas.com/docs/bi-analytics/web-components, with
+  [data tables](https://datapallas.com/docs/bi-analytics/web-components/datatables),
+  [charts](https://datapallas.com/docs/bi-analytics/web-components/charts),
+  [pivot tables](https://datapallas.com/docs/bi-analytics/web-components/pivottables),
+  [parameters](https://datapallas.com/docs/bi-analytics/web-components/parameters) and
+  [reports](https://datapallas.com/docs/bi-analytics/web-components/reports)
+- Embedding cubes and embed tokens: https://datapallas.com/docs/semantic-layer/embedding
+
+## My principle
+
+> **Start simple, scale only when needed.** No ClickHouse cluster when DuckDB multi-source queries will do; no star
+> schema when a straight copy is fast enough. Each level adds complexity: I scale only when the current level
+> genuinely can't carry the load.

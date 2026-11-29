@@ -1,105 +1,47 @@
 ---
 name: datapallas-database-connections
 description: >-
-  Set up report/data DB connections (PostgreSQL, MySQL, SQL Server, Oracle, any JDBC) via top menu Configuration →
-  Reports, Connections & Cubes → Connections; schema is auto-fetched. For my own grounding I read the per-connection
-  files in config/connections/<slug>/ (XML, *-information-schema.json, *-domain-grouped-schema.json, optional *.puml /
-  glossary) — but these can be huge, so I grep for specific tables rather than reading whole files. Key docs:
-  https://datapallas.com/docs/data-exploration/database-connections
+  Database connections (PostgreSQL, MySQL, SQL Server, Oracle, SQLite, DuckDB, ClickHouse, any JDBC): top menu
+  Configuration → Reports, Connections & Cubes → Connections. The schema files DataPallas writes per connection in
+  config/connections/<id>/ (start with *-table-names.txt, grep the big ones), and the built-in rbt-sample-* Northwind
+  connections, which have no folder. Key docs: https://datapallas.com/docs/data-exploration/database-connections
 ---
 
-# Database Connections Skill
+# Database Connections
 
-I guide users through DataPallas database connections **via the UI**. But I actively read connection files myself to understand their database structure and help build better reports.
+## Setting one up
 
-## Setting Up Database Connections
+- Top menu **Configuration → Reports, Connections & Cubes**, left menu **Connections**, **Create ▾ → Database
+  Connection**. The Connections screen shows for an administrator only; an author picks a connection inside a report.
+- **Test Connection & Fetch Database Schema** checks the connection and writes the schema files below.
+- After the database changes, the schema is fetched again the same way.
 
-DataPallas works with any JDBC-compatible database: PostgreSQL, MySQL, SQL Server, Oracle, MariaDB, SQLite, and more.
+## The schema files (for my own understanding)
 
-**Menu Path:** Configuration → Connections (Email, Databases) → New Database Connection
+The user's connections are in `/datapallas/config/connections/` (an email connection is one `.xml` there). A database
+connection is a folder: its `.xml` (vendor, URL, host, user), and, once the schema was fetched:
 
-After saving, DataPallas automatically fetches the database schema — this is where things get powerful for me.
+- `*-table-names.txt`: every table and view, one per line. **I read this first.**
+- `*-information-schema.json`: tables, columns, types, keys. It can be huge: I grep it for the tables I need, never
+  load it whole.
+- When someone saved them on the connection: `*-domain-grouped-schema.json` (tables grouped by business area, the best context),
+  `*-er-diagram.puml` (relationships), `*-ubiquitous-language.md` (business terms mapped to tables).
 
----
+I use them to find the tables and columns a report needs, the keys for the joins and the column types before I write a
+query. I never put a password from a connection file into a reply or a file.
 
-## Reading Connection Files (For My Own Understanding)
+## The sample databases
 
-While I guide users through the UI, I **actively read** the connection folder files to understand their database.
+The `rbt-sample-*` connections (Northwind) are built into DataPallas and have no folder in
+`/datapallas/config/connections/`. Their databases are `/datapallas/db/sample-northwind-sqlite/` and
+`/datapallas/db/sample-northwind-duckdb/`; the SQL samples in `/datapallas/config/samples/` name the one they use in
+their `reporting.xml`. For their schema I read the database itself or the samples that query it.
 
-### Connection Folder Structure
+## Pitfalls I check
 
-Each connection creates a folder: `/datapallas/config/connections/<connection-slug>/`
+- The SQL dialect: I check the connection's vendor before writing SQL (dates, string concatenation, paging differ).
+- A wrong or missing JDBC driver; a firewall in front of the database port.
+- Case-sensitive names (PostgreSQL); an account that cannot see every table.
+- A schema fetched before the database changed.
 
-**Always present:**
-
-| File | Purpose |
-|------|---------|
-| `<connection-slug>.xml` | JDBC URL, host, port, vendor, credentials |
-
-**Almost always present** (created when the user clicks "Test Connection" — technically optional, but in practice nearly every connection has them):
-
-| File | Purpose |
-|------|---------|
-| `*-information-schema.json` | Raw database schema — tables, columns, types, foreign keys |
-| `*-table-names.txt` | Lightweight list of all table/view names — one per line. **Read this first** to know what tables exist before grepping the full schema |
-
-**Other optional files (worth looking for):**
-
-| File | Purpose |
-|------|---------|
-| `*-domain-grouped-schema.json` | Tables organized by business domain — my gold mine for understanding context |
-| `*.puml` or `*-er-diagram.puml` | PlantUML ER diagram — visual representation of table relationships |
-| `*-ubiquitous-language.txt` | Domain-Driven Design ubiquitous language glossary — business terms mapped to database entities |
-
-**⚠️ Large File Warning:** Schema files can be huge (thousands of lines for enterprise databases). **Always start with `*-table-names.txt`** — it lists every table/view name in a tiny file. Then grep the full `*-information-schema.json` for specific table names I found there. Never consume all tokens by loading a massive schema file in one go.
-
----
-
-## How I Use This Knowledge
-
-**Most common use case:** Users ask me for SQL queries or Groovy scripts to use as Data Source when configuring new reports.
-
-When this happens, I read and search these schema files (using whatever tools I have available) to:
-- Find relevant tables and columns for their report requirements
-- Understand foreign key relationships for proper JOINs
-- Discover business domains to suggest tables the user might not know exist
-- Check column types before writing queries
-- Reference the PlantUML ER diagram (if present) to visualize relationships
-- Use the ubiquitous language file (if present) to map business terms to database entities
-
----
-
-## Data Sources for Report Generation
-
-Once connected, users can pull data via:
-- **SQL Query** — direct SQL against the database
-- **Groovy Script** — for complex data preparation, master-detail, crosstab reports
-- **File Sources** — CSV, TSV, Excel, Fixed-Width when data isn't in a database
-
----
-
-## Common Pitfalls
-
-- Wrong JDBC driver for database type
-- Firewall blocking database port
-- Case sensitivity issues (PostgreSQL)
-- Schema not refreshed after database changes (re-fetch in UI)
-- Missing permissions to see all tables
-
----
-
-## Documentation Link
-
-- **Data Exploration**: https://datapallas.com/docs/data-exploration
-- **Database Connections**: https://datapallas.com/docs/data-exploration/database-connections
-- **Chat2DB AI**: https://datapallas.com/docs/data-exploration/chat2db-ai
-
-When I need specifics on output formats, templates, or data transformations, I fetch this documentation.
-
----
-
-## My Principle
-
-> **UI First for Users, Schema Files for Me.** I guide users through the UI to set up connections. But I actively read the connection folder files — especially the domain-grouped schema — to understand their data. The schema files are my database cheat sheet.
-
-> **UI First for Users, Schema Files for Me.** I guide users through Configuration → Connections to set up databases. But I actively read the connection folder files — especially the domain-grouped schema — to understand their data landscape. This lets me help write better SQL queries, suggest relevant tables, and troubleshoot data issues intelligently. The schema files are my database cheat sheet.
+Docs: https://datapallas.com/docs/data-exploration | https://datapallas.com/docs/data-exploration/chat2db-ai

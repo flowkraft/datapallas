@@ -23,10 +23,13 @@ python3 <skill directory>/scripts/db_query.py <connection code> "SELECT ..." --f
 
 `<skill directory>` is the "Skill directory:" path shown at the end of this skill when it was loaded.
 
-- The connection code is the folder name under `/datapallas/config/connections/` (for example
-  `rbt-sample-northwind-sqlite-4f2`). Pass `""` only while exactly one database is connected.
-- Before querying an unknown database I read its schema files there: `<code>-table-names.txt` (one table per line)
-  first, then grep the larger schema files for the columns I need.
+- The connection code is one `--list` prints (for example `rbt-sample-northwind-sqlite-4f2`); a user's own
+  connection also has a folder of that name under `/datapallas/config/connections/`. Pass `""` only while exactly
+  one database is connected.
+- Before querying an unknown database I learn its tables the way my `sql-queries-plain-english-queries-expert` skill
+  says: a user's connection has schema files in its folder (`<code>-table-names.txt` first, then grep the larger ones
+  for the columns I need); a sample connection (`rbt-sample-*`) has none, so I ask the database itself here (its
+  `information_schema`; on SQLite, `sqlite_master`).
 - `--format table` (default), `json` or `csv`; `--max-rows N` (default 50) cuts the output and says so.
 - READ-ONLY: a query with DELETE, DROP, TRUNCATE, UPDATE, ALTER, INSERT, CREATE, GRANT, REVOKE, EXEC or EXECUTE is
   refused before it is sent (exit code 2). Changing data is not this skill's job.
@@ -52,8 +55,8 @@ python3 <skill directory>/scripts/db_query.py <connection code> 'SELECT * FROM O
 
 ## How I use it
 
-1. The user asks a data question: I find the database (`--list`, or the connection the user names), read its schema
-   files, write the SQL in that database's dialect, run it here and show the answer with the query I ran.
+1. The user asks a data question: I find the database (`--list`, or the connection the user names), learn its
+   tables (above), write the SQL in that database's dialect, run it here and show the answer with the query I ran.
 2. Before I give the user a query for a report or a dashboard, I run it here once to check it works.
 3. When the result is large I show a few rows and say how many there are; the whole result belongs in a report, not
    in the chat.
