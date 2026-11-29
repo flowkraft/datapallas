@@ -101,8 +101,8 @@ export const CHAT_AGENTS: Record<string, ChatAgentConfig> = {
   apollo: CREW(
     "apollo",
     "Apollo",
-    "— Next.js Guru & Modern Web advisor: React, TypeScript, Tailwind CSS, shadcn/ui.",
-    "I'm Apollo — your modern-web advisor. Ask me about React, Next.js, TypeScript, Tailwind CSS, shadcn/ui, and frontend architecture.",
+    "— Next.js Guru & Modern Web advisor: React, TypeScript, Tailwind CSS, daisyUI.",
+    "I'm Apollo — your modern-web advisor. Ask me about React, Next.js, TypeScript, Tailwind CSS, daisyUI, and frontend architecture.",
     "Ask Apollo about React, Next.js, Tailwind, or frontend architecture…",
   ),
   pythia: CREW(

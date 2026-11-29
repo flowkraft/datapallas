@@ -8,6 +8,7 @@ app/
   (main)/        ← public pages: Navbar + Footer
     layout.tsx
     page.tsx
+  (portal)/      ← customer portal: invoices, payslips, pay
   (admin)/       ← admin panel: Sidebar + Header
     layout.tsx
     admin/
@@ -16,7 +17,7 @@ app/
       payslips/  ← payslip CRUD
       settings/  ← config
 ```
-Route groups `(main)` and `(admin)` share the root layout but have different
+Route groups `(main)`, `(portal)` and `(admin)` share the root layout but have different
 navigation components. No URL prefix — `/admin/invoices` not `/(admin)/admin/invoices`.
 
 ### API Route Pattern
@@ -41,36 +42,19 @@ const results = await db.select().from(payslips)
 ```
 
 ### Auto-Seed on First Access
-```typescript
-// lib/db/index.ts
-const count = await db.select({ count: sql`count(*)` }).from(payslips);
-if (count[0].count === 0) {
-  await seedDatabase(db);
-}
-```
-Seed runs once, creates 10 sample records with faker data.
+`lib/db/index.ts` seeds payslips and invoices with faker data (fixed seeds) when both tables
+are empty, once, when the module loads.
 
 ## Component Patterns
 
 ### Status Badge
-```tsx
-const statusColors: Record<string, string> = {
-  draft: 'bg-gray-100 text-gray-700',
-  sent: 'bg-blue-100 text-blue-700',
-  viewed: 'bg-purple-100 text-purple-700',
-  downloaded: 'bg-green-100 text-green-700',
-};
-<Badge className={statusColors[payslip.status]}>{payslip.status}</Badge>
-```
+daisyUI badge classes from a small switch on the status (`getStatusStyle()` in
+`app/(admin)/admin/payslips/page.tsx`: `badge badge-success`, `badge badge-info`, `badge badge-ghost`),
+on a plain `<span>`.
 
 ### Form with Auto-Calculation
-```tsx
-const handleAmountChange = () => {
-  const net = grossAmount - deductions;
-  setNetAmount(Math.max(0, net));
-};
-```
-`useEffect` watches grossAmount and deductions, recalculates netAmount.
+The form's change handler recalculates netAmount (gross - deductions) whenever grossAmount or
+deductions changes (`app/(admin)/admin/payslips/new/page.tsx`).
 
 ### Settings from Database (not localStorage)
 All settings stored in SQLite via `/api/settings`. The `use-settings` hook fetches
@@ -81,8 +65,8 @@ on mount and caches in React state. Theme changes trigger a PUT to persist.
 |------------|--------------------------|
 | Framework  | Next.js 15 (App Router)  |
 | Language   | TypeScript               |
-| Styling    | Tailwind CSS + shadcn/ui |
+| Styling    | Tailwind CSS + daisyUI (the playground's `components/ui/` are shadcn-style, restyled with daisyUI colours; the billing example uses daisyUI classes only) |
 | ORM        | Drizzle (SQLite)         |
 | Payments   | Stripe + PayPal          |
-| Auth       | NextAuth.js              |
+| Auth       | next-auth with Keycloak in the playground; the billing example signs its own session cookie (`lib/session.ts`) |
 | Icons      | Lucide React             |
