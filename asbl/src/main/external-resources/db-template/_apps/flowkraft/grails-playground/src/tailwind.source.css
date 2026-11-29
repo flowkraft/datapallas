@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @source "../grails-app/views/**/*.gsp";
+/* the domain classes too: a status badge's daisyUI class is named there (getStatusBadgeClass) */
+@source "../grails-app/domain/**/*.groovy";
 @plugin "daisyui" {
   themes: all;
 }

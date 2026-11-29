@@ -54,16 +54,14 @@ class Payslip {
         lastUpdated column: 'updated_at'
     }
 
-    /**
-     * Get status badge CSS class for display
-     */
+    /** daisyUI badge class for the status pill (getter, so GSP `${payslip.statusBadgeClass}` works). */
     String getStatusBadgeClass() {
         switch (status) {
-            case 'draft': return 'bg-secondary'
-            case 'sent': return 'bg-info'
-            case 'viewed': return 'bg-primary'
-            case 'downloaded': return 'bg-success'
-            default: return 'bg-secondary'
+            case 'draft': return 'badge-ghost'
+            case 'sent': return 'badge-soft badge-info'
+            case 'viewed': return 'badge-soft badge-primary'
+            case 'downloaded': return 'badge-soft badge-success'
+            default: return 'badge-ghost'
         }
     }
 

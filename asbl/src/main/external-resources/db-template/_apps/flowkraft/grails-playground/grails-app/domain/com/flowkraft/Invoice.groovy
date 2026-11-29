@@ -73,17 +73,15 @@ class Invoice {
         lastUpdated column: 'updated_at'
     }
 
-    /**
-     * Get status badge CSS class for display
-     */
+    /** daisyUI badge class for the status pill (getter, so GSP `${invoice.statusBadgeClass}` works). */
     String getStatusBadgeClass() {
         switch (status) {
-            case 'draft': return 'bg-secondary'
-            case 'sent': return 'bg-info'
-            case 'paid': return 'bg-success'
-            case 'overdue': return 'bg-danger'
-            case 'cancelled': return 'bg-dark'
-            default: return 'bg-secondary'
+            case 'draft': return 'badge-ghost'
+            case 'sent': return 'badge-soft badge-info'
+            case 'paid': return 'badge-soft badge-success'
+            case 'overdue': return 'badge-soft badge-error'
+            case 'cancelled': return 'badge-soft badge-neutral'
+            default: return 'badge-ghost'
         }
     }
 

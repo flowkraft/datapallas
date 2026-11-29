@@ -9,7 +9,8 @@
 # Gradle stage below never regenerates it; without this stage an override's new class silently never
 # reaches the stylesheet and the element it styles stays permanently hidden. (Next.js gets this for
 # free — `next build` recompiles Tailwind over the whole app, overrides included; this is the Grails
-# equivalent.) css:build reads src/tailwind.source.css, whose @source glob scans grails-app/views/**.
+# equivalent.) css:build reads src/tailwind.source.css, whose @source globs scan grails-app/views/** and
+# grails-app/domain/** (the status badge classes are named in the domain classes).
 FROM node:20-alpine AS css
 WORKDIR /build
 # The repo ignores asbl/**/package-lock.json (.gitignore), so a clean checkout has no lock file and
