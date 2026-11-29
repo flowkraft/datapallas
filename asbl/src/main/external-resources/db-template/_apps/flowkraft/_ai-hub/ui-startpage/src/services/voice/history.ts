@@ -9,7 +9,10 @@ import { appendVoiceLog, deleteVoiceRooms, getVoiceRoom, setVoiceRoom, voiceLogO
  */
 export type Row = { ts: number; type: string; agent: string; data: any };
 export type MinutesDoc = { state: "writing" | "ok" | "failed"; at: number; text?: string; writer?: string; edited?: boolean; error?: string };
-export type RoomDoc = { title?: string; minutes?: MinutesDoc; pad?: unknown; values?: Record<string, string>; todo?: { items?: { state?: string }[] } };
+/** A meeting's plan (meeting/plan.ts, Write Plan): the file one of its agents writes from the minutes (`path`: the agents' path); `answers`:
+ * what the writer said when the file was not written. */
+export type PlanDoc = { state: "writing" | "ok" | "failed"; at: number; writer: string; path: string; error?: string; answers?: string[] };
+export type RoomDoc = { title?: string; minutes?: MinutesDoc; plan?: PlanDoc; pad?: unknown; values?: Record<string, string>; todo?: { items?: { state?: string }[] } };
 /** The rooms the hub itself opens (the token route: `voice-<ms>-<8 hex>`). */
 export const REAL_ROOM = /^voice-\d{10,}-[0-9a-f]{8}$/;
 export const TITLE_MAX = 200;

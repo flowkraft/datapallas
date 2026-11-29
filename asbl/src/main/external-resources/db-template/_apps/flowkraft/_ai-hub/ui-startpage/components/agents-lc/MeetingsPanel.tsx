@@ -228,7 +228,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
   const on = call.status !== "ended";
   const members = [...m.participants, ...m.observers];
   const models = useModels(members);
-  const commands = useMemo(() => commandsOf(true), []);
+  const commands = useMemo(() => commandsOf(true, !!m.firstWritesPlans), [m.firstWritesPlans]);
   const slash = useSlashBox(text, setText, commands);
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -248,7 +248,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
     if (c.command.name === "/invite") void act(meetingAction("invite", { agent: who }));
     else if (c.command.name === "/leave") void act(meetingAction("leave", { agent: who }));
     else if (c.command.name === "/skip") void act(meetingAction("skip", { agent: who }));
-    else if (c.command.name === "/todolist") void act(sendCommand(t, block()));
+    else if (c.command.name === "/todolist" || c.command.name === "/plan-write") void act(sendCommand(t, block()));
     else if (c.command.name === "/stop") stopTalking();
     else if (c.command.name === "/end") void endCall();
   };

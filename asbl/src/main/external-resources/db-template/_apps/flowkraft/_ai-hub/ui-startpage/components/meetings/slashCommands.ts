@@ -9,6 +9,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "/leave", args: "<agent>", arg: "agent", meeting: true, help: "That agent leaves the meeting now and the others go on (not the first agent, nor the facilitator); an agent also leaves when you tell it so" },
   { name: "/skip", args: "<agent>", arg: "agent", meeting: true, help: "That agent is out of the current round (its answer on its way stops)" },
   { name: "/todolist", args: "[--wait-for-go | --auto-work] [request]", help: "The todo list of this call or meeting, kept by one agent: made, or shown; with words, the keeper does what they ask (\"make todos for everything we discussed\")" },
+  { name: "/plan-write", meeting: true, help: "The first agent writes the minutes of the meeting so far, then a plan from them (the Plans tab); the meeting goes on. Only when the first agent writes plans" },
   { name: "/stop", help: "Nobody talks any more: the answers on their way stop, the lines no agent has read yet are gone" },
   { name: "/end", help: "Ends it; a meeting gets its Minutes of Meeting (the History)" },
 ];
@@ -18,8 +19,8 @@ export const isTodolist = (text: string) => /^\/todolist(?:\s|$)/i.test(text.tri
 /** What a plain chat box answers to /todolist: the list belongs to a call or meeting. */
 export const NO_TODOLIST_HERE = "todolist is not available in simple chat sessions - start a call or meeting if you need a todolist";
 
-/** The commands of a call or of a meeting. */
-export const commandsOf = (meeting: boolean) => SLASH_COMMANDS.filter((c) => meeting || !c.meeting);
+/** The commands of a call or of a meeting; /plan-write only when the meeting's first agent writes plans (`firstWritesPlans`). */
+export const commandsOf = (meeting: boolean, firstWritesPlans = false) => SLASH_COMMANDS.filter((c) => (meeting || !c.meeting) && (c.name !== "/plan-write" || firstWritesPlans));
 
 /** The commands for what is typed so far: only while the whole text is one word that starts with "/". Best matches first. */
 export function suggestions(text: string, all: SlashCommand[] = SLASH_COMMANDS): SlashCommand[] {

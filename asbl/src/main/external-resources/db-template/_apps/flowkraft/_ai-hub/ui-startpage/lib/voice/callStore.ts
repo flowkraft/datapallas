@@ -29,6 +29,8 @@ export type Saying = { agent: string; turn: number; sentence: string; words: Tim
 export type MeetingView = {
   room: string; participants: string[]; observers: string[]; facilitator?: string; topic?: string; title: string; mode: Mode;
   talkingTo: string; picked: string | null; startedAt: number;
+  /** The first agent has the plan-writing skill: the box offers /plan-write. */
+  firstWritesPlans?: boolean;
   lanes: Record<string, Lane>; queue: string[]; lines: MeetingLine[]; turns: Record<string, string>;
   passed: Record<string, number>; dym: { agent: string; heard: string; options: string[] } | null;
   minutes: { state: "writing" | "ok" | "failed"; writer: string } | null; saying: Saying | null;
@@ -86,7 +88,7 @@ function meetingFrom(m: Record<string, unknown>, before?: MeetingView): MeetingV
     room: String(m.room ?? before?.room ?? ""), participants: strs(m.participants), observers: strs(m.observers),
     ...(typeof m.facilitator === "string" ? { facilitator: m.facilitator } : { facilitator: undefined }), ...(typeof m.topic === "string" ? { topic: m.topic } : { topic: undefined }),
     title: String(m.title ?? ""), mode: m.mode === "text" ? "text" : "voice", talkingTo: String(m.talkingTo ?? ""), picked: typeof m.picked === "string" ? m.picked : null,
-    startedAt: Number(m.startedAt ?? Date.now()),
+    startedAt: Number(m.startedAt ?? Date.now()), firstWritesPlans: m.firstWritesPlans === true,
   };
 }
 

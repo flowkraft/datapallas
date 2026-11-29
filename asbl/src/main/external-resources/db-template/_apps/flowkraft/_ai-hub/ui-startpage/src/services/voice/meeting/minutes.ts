@@ -148,9 +148,11 @@ export function factsFromRows(room: string, rows: Row[], names: (key: string) =>
 
 export type Ask = (agent: string, text: string) => Promise<{ reply: string; failed?: string | null }>;
 
-/** The writer is asked for the minutes, with the transcript, and they are stored ("ok" or "failed"); the caller stored "writing". Nothing is sent to the agents. */
-export async function writeMinutesNow(room: string, f: Facts, writer: string, ask: Ask, pauseMs = 3000): Promise<MinutesDoc> {
-  const done = (doc: MinutesDoc) => { putMinutes(room, doc); return doc; };
+/** The writer is asked for the minutes, with the transcript, and they are stored ("ok" or "failed"); the caller stored "writing". Nothing is sent to the agents.
+ * `mine`: the time of the caller's "writing" (/plan-write in a meeting that goes on): stored only while that is still the room's, so an End that began
+ * meanwhile keeps its own minutes of the whole meeting. */
+export async function writeMinutesNow(room: string, f: Facts, writer: string, ask: Ask, pauseMs = 3000, mine?: number): Promise<MinutesDoc> {
+  const done = (doc: MinutesDoc) => { if (mine === undefined || roomDoc(room).minutes?.at === mine) putMinutes(room, doc); return doc; };
   try {
     let error = "the answer did not have the four sections";
     let req = writerRequest(f, { withTranscript: true });

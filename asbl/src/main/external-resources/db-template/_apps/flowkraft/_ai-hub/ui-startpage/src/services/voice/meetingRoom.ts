@@ -6,7 +6,8 @@ import { TALK_MS, type CallDeps, type Mode, type VoiceCall } from "./call";
 import { droppedAt, editedText, type Row } from "./history";
 import { byName } from "./meeting/addressing";
 import { Meeting, type Change, type Line } from "./meeting/meeting";
-import { getMinutes } from "./meeting/minutes";
+import { getMinutes, type Ask } from "./meeting/minutes";
+import { canPlan, minutesThenPlan } from "./meeting/plan";
 import { LIMITS, type AgentInfo, type TurnResult } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
 import { markClosing } from "./rooms";
@@ -22,7 +23,10 @@ import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } fro
  *
  * To the page on "voice-ui", besides a call's messages (each with its `agent`): meeting (who is in it, who the user speaks with), lanes,
  * queue, turn, passed, switch, next-pick, joined, left, join-full, line-edited, line-gone, minutes.
+ * Typed commands of the room itself (no agent gets the line): /todolist (todo.ts), /plan-write (meeting/plan.ts).
  */
+/** "/plan-write": the first agent writes the minutes so far, then a plan from them. */
+export const PLAN_WRITE = /^\/plan-write(?:\s|$)/i;
 type Slot = { ticket?: number; text?: string; typed?: boolean; ready: boolean; target: string };
 const REPLY_EVERY_MS = 120;
 /** The longest a reply's speech is waited for before the next agent speaks (a worker that never says "played"). */
@@ -119,6 +123,8 @@ export class MeetingRoom implements TodoHost {
       kind: "meeting", room: this.room, participants: m.participants.map((p) => p.key), observers: m.observers.map((p) => p.key),
       ...(m.facilitator ? { facilitator: m.facilitator.key } : {}), ...(m.topic ? { topic: m.topic } : {}), title: m.title, mode: m.mode,
       talkingTo: m.talkingTo, picked: m.picked ?? null, startedAt: m.startedAt,
+      /** The first agent has the plan-writing skill: the box offers /plan-write. */
+      firstWritesPlans: canPlan(m.participants[0].key),
     };
   }
 
@@ -188,9 +194,21 @@ export class MeetingRoom implements TodoHost {
       todoCommand(this.todo, todo[1]?.trim(), { meeting: true, nameOf: (k) => this.nameOf(k), conversation: () => this.conversation(), notice: (text) => this.ui({ t: "notice", text }) });
       return true;
     }
+    if (PLAN_WRITE.test(t)) { this.planWrite(); return true; }
     this.inbox.push({ text: t, typed: true, ready: true, target: this.meeting.tag(t) });
     this.pump();
     return true;
+  }
+  /** /plan-write: the first agent writes the minutes of the meeting so far, then a plan from them, through its queue at its thinking level in
+   * this meeting (meeting/plan.ts minutesThenPlan); the meeting goes on. How it goes shows as notices. */
+  private planWrite() {
+    const notice = (text: string) => this.ui({ t: "notice", text });
+    const ask: Ask = async (agent, text) => {
+      const r = await this.deps.turn(agent, text, new AbortController().signal, () => {}, "meeting", this.efforts.get(agent) ?? null);
+      return { reply: r.text, failed: r.failed };
+    };
+    void minutesThenPlan(this.room, this.meeting.participants[0].key, (k) => this.nameOf(k), ask, notice)
+      .then((r) => { if (!r.ok) notice(r.error); }, (e) => notice(`/plan-write failed: ${String((e as Error)?.message ?? e)}`));
   }
   looking(block: string) { this.block = block; }
   setMode(mode: Mode) {
