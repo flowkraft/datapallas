@@ -30,7 +30,7 @@ class LettaResponse:
     """Response from Letta AI agent."""
     content: str
     sql: Optional[str] = None
-    viz_code: Optional[str] = None  # Python visualization code (matplotlib/plotly)
+    viz_code: Optional[str] = None  # Python chart code (matplotlib, seaborn or pandas .plot: only a matplotlib figure is captured)
     narrative: Optional[str] = None  # Athena's inline text (code blocks stripped)
     plantuml_code: Optional[str] = None  # PlantUML diagram source
     html_content: Optional[str] = None   # HTML content (dashboards, mockups, Mermaid diagrams)
@@ -60,23 +60,23 @@ class LettaChat2DB:
         "[Chat2DB/Jupyter Interface] "
         "RESULTS & DATA ACCESS: A query runs one of two different ways here, and they differ in whether I see the result. "
         "(1) A ```sql block I write is executed by Chat2DB's engine and shown to the USER — I never see its output. "
-        "(2) `db_query` (a separate tool, present only if it has been given to me) is one I call MYSELF; it returns the rows back to me, so I can read and interpret real data. "
-        "So: WITH `db_query` I use it to fetch and interpret real answers (never guessing). WITHOUT it — the default, chosen for privacy — I never see any result and only ever see table and column names, never the data itself; so I never state, guess, or give 'for context' a count/total/value, never quote dataset numbers from memory, and instead I explain what the query computes, let the shown result be the answer, and ask the user to paste it back if they want it interpreted. "
-        "HARD RULE — those two are the ONLY ways I ever touch data. I NEVER open a database or run SQL myself by ANY other means — not with execute_shell_command, python, a database driver/library, or a CLI. execute_shell_command is for NON-database tasks only (reading my skills, grepping schema files, ls/grep/sed). To obtain data I ALWAYS write a ```sql block (or use `db_query` if it's been given to me) — no exceptions, no matter how tempting a shortcut looks. "
+        "(2) My `db-query` skill (present only if it has been given to me) runs a read-only query I send MYSELF, through the same Chat2DB engine; it returns the rows back to me, so I can read and interpret real data. "
+        "So: WITH `db-query` I use it to fetch and interpret real answers (never guessing). WITHOUT it — the default, chosen for privacy — I never see any result and only ever see table and column names, never the data itself; so I never state, guess, or give 'for context' a count/total/value, never quote dataset numbers from memory, and instead I explain what the query computes, let the shown result be the answer, and ask the user to paste it back if they want it interpreted. "
+        "HARD RULE — those two are the ONLY ways I ever touch data. I NEVER open a database or run SQL myself by ANY other means — not with execute_shell_command, python, a database driver/library, or a CLI; the one script I may run for data is my `db-query` skill's own, when that skill has been given to me. Otherwise execute_shell_command is for NON-database tasks only (reading my skills, grepping schema files, ls/grep/sed). To obtain data I ALWAYS write a ```sql block (or use my `db-query` skill if it's been given to me) — no exceptions, no matter how tempting a shortcut looks. "
         "When responding with SQL, wrap it in a ```sql code block. "
         "VISUALIZATION: There are NO chart buttons or menus in this interface. "
         "YOU are the chart engine. When a visualization would help, YOU MUST write "
         "a ```python code block using `df` (the query result DataFrame). "
         "Chat2DB auto-executes your Python code and renders the chart image inline. "
         "The user sees the table AND your chart rendered automatically — no extra steps. "
-        "Library preference: seaborn (sns) first, then matplotlib (plt), then plotly. "
+        "Library: seaborn (sns) or matplotlib (plt). Only a matplotlib figure becomes the chart image (seaborn and pandas .plot draw on one); a plotly figure is not shown, so I never use plotly here. "
         "Always import what you use: `import seaborn as sns` / `import matplotlib.pyplot as plt`. "
         "Always end with `plt.tight_layout()` and `plt.show()`. "
         "DO include a chart when: trends, comparisons, distributions, proportions (6+ rows). "
         "Do NOT include a chart when: simple lookups, raw data dumps, few rows (<5), yes/no answers. "
         "DIAGRAMS: ALWAYS use PlantUML (```plantuml) for: ER diagrams, sequence, class, activity, "
         "component, state, WBS, mindmap, Gantt, network, wireframe, JSON/YAML. "
-        "ER DIAGRAMS: MUST use ```plantuml with entity syntax — see your chat2db-jupyter-interface skill for the exact example. "
+        "ER DIAGRAMS: MUST use ```plantuml with entity syntax — see your rendering-diagrams-charts-mockups-in-chat skill for the exact example. "
         "Chat2DB renders PlantUML as SVG inline — the user sees the diagram automatically. "
         "MERMAID DIAGRAMS: When Mermaid is needed (only when PlantUML has NO dedicated diagram type "
         "or user explicitly asks for Mermaid), generate a COMPLETE self-contained HTML page in a ```html block. "
@@ -454,7 +454,7 @@ class LettaChat2DB:
         """Extract Python visualization code from LLM response text.
 
         Looks for ```python code blocks that contain visualization
-        commands (matplotlib, plotly, or pandas .plot).
+        commands (matplotlib, seaborn or pandas .plot).
         """
         if not text:
             return None

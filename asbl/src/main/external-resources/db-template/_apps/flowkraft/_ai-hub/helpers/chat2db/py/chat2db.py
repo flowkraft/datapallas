@@ -483,7 +483,7 @@ class Chat2DB:
         `pd` (pandas), and plotting libraries pre-injected.
 
         Args:
-            viz_code: Python code from Athena (matplotlib/plotly).
+            viz_code: Python code from Athena (matplotlib, seaborn or pandas .plot; only a matplotlib figure is captured).
             df: The query result DataFrame.
 
         Returns:
