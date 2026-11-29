@@ -235,7 +235,8 @@ async function connect(body: Record<string, unknown>, agent: string, mode: Mode,
   state = { agent, room: "", status: "connecting", mode, pose: "connecting", note: "", kind, continued }; set({});
   agentSpeaking = false; thinking = 0; hearing = false; turnLine.clear(); toSay = [];
   try {
-    const r = await fetch("/api/voice/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })(); // the times in a meeting's minutes
+    const r = await fetch("/api/voice/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, ...(tz ? { tz } : {}) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || `the AI Hub answered ${r.status}`);
     if (j.kind === "meeting" && j.meeting) set({ kind: "meeting", agent: String(j.agent ?? agent), meeting: meetingFrom(j.meeting) });

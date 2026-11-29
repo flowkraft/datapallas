@@ -6,14 +6,15 @@ import { droppedAt, editedText, patchRoom, roomDoc, rowsOf, shownMinutes, type M
  * The Minutes of Meeting. When a meeting ends (End meeting, a hang-up, a closed tab, a hub restart that the next Continue closes) one agent
  * writes the minutes from the transcript and they are sent to everyone who was in the room (meeting.ts end). A meeting in which nothing was
  * said gets none, and nothing is sent to anybody.
- *   The hub writes the header (title, date, who was in the room, the room's id): facts, never left to a model.
+ *   The hub writes the header (title, date, who was in the room, the room's id): facts, never left to a model. Its times are in the time
+ *   zone of the user's page (the hub's own clock is UTC in its container), named after them.
  *   The writer writes four sections: Summary, Decisions, Action items, Open questions. Its answer is checked for the four headings.
  *   Who writes: the facilitator; else the first participant.
  *   Where they live: beside the room's log in the hub's SQLite (history.ts), removed with it. The user may correct them afterwards (the
  *   History); the agents are not sent the correction.
  */
 export type Facts = {
-  room: string; title: string; mode: "voice" | "text"; startedAt: number; endedAt: number;
+  room: string; title: string; mode: "voice" | "text"; startedAt: number; endedAt: number; tz?: string;
   participants: { key: string; name: string }[]; observers: { key: string; name: string }[]; facilitator?: string;
   lines: { speaker: string; text: string }[];
 };
@@ -26,16 +27,23 @@ export const putMinutes = (room: string, doc: MinutesDoc) => { try { patchRoom(r
 /** The facilitator; else the first participant. */
 export const writerOf = (f: { participants: string[]; facilitator?: string }) => f.facilitator ?? f.participants[0];
 
-const two = (n: number) => String(n).padStart(2, "0");
-export function stamp(ms: number) {
-  const d = new Date(ms);
-  return { day: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
+/** A time zone the page sent (Intl's name of it, "Europe/Berlin"), when it is one; else undefined (the minutes are then in UTC). */
+export function zoneOf(tz: unknown): string | undefined {
+  if (typeof tz !== "string" || !tz || tz.length > 64) return undefined;
+  try { return new Intl.DateTimeFormat("en-GB", { timeZone: tz }).resolvedOptions().timeZone; } catch { return undefined; }
+}
+
+/** The day and time of `ms` in the time zone `tz` (UTC without one). */
+export function stamp(ms: number, tz?: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: zoneOf(tz) ?? "UTC", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
 /** The header the hub writes: the facts of the meeting. */
 export function header(f: Facts): string {
-  const a = stamp(f.startedAt), b = stamp(f.endedAt);
-  const when = a.day === b.day ? `${a.day}, ${a.time}-${b.time}` : `${a.day} ${a.time} - ${b.day} ${b.time}`;
+  const a = stamp(f.startedAt, f.tz), b = stamp(f.endedAt, f.tz), zone = zoneOf(f.tz) ?? "UTC";
+  const when = (a.day === b.day ? `${a.day}, ${a.time}-${b.time}` : `${a.day} ${a.time} - ${b.day} ${b.time}`) + ` (${zone})`;
   const room = ["The user", ...f.participants.map((p) => p.name + (p.key === f.facilitator ? " (facilitator)" : ""))].join(", ");
   return [
     `* ${f.title.replace(/\s+/g, " ").trim() || "Meeting"}`,
@@ -133,7 +141,7 @@ export function factsFromRows(room: string, rows: Row[], names: (key: string) =>
   const topic = typeof d.topic === "string" && d.topic.trim() ? d.topic.trim() : "";
   return {
     room, mode: d.mode === "text" ? "text" : "voice", startedAt: rows[at].ts, endedAt: (end ?? rows[rows.length - 1]).ts, participants, observers,
-    ...(typeof d.facilitator === "string" ? { facilitator: d.facilitator } : {}),
+    ...(typeof d.facilitator === "string" ? { facilitator: d.facilitator } : {}), ...(zoneOf(d.tz) ? { tz: zoneOf(d.tz) } : {}),
     title: topic || `Meeting with ${[...participants, ...observers].map((p) => p.name).join(", ")}`, lines,
   };
 }
@@ -157,9 +165,11 @@ export async function writeMinutesNow(room: string, f: Facts, writer: string, as
   } catch (e) { return done({ state: "failed", at: Date.now(), writer, error: String((e as Error)?.message || e) }); }
 }
 
-/** "Write minutes" in the History: a finished meeting that has none. Nothing is sent to the agents. */
-export function writeStandalone(room: string, names: (key: string) => string, ask: Ask, live: boolean): { ok: true } | { ok: false; status: number; error: string } {
+/** "Write minutes" in the History: a finished meeting that has none. Nothing is sent to the agents. `wrapping`: it is being wrapped up now
+ * (its minutes are being written and sent: rooms.ts isClosing), the refusal to give. */
+export function writeStandalone(room: string, names: (key: string) => string, ask: Ask, live: boolean, wrapping?: string): { ok: true } | { ok: false; status: number; error: string } {
   if (live) return { ok: false, status: 409, error: "This meeting is still on. End it first." };
+  if (wrapping) return { ok: false, status: 409, error: wrapping };
   const f = factsFromRows(room, rowsOf(room), names);
   if (!f) return { ok: false, status: 404, error: "Nothing was recorded in this meeting, so there are no minutes." };
   const cur = getMinutes(room);

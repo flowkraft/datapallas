@@ -9,6 +9,7 @@ import { Meeting, type Change, type Line } from "./meeting/meeting";
 import { getMinutes } from "./meeting/minutes";
 import { LIMITS, type AgentInfo, type TurnResult } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
+import { markClosing } from "./rooms";
 import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } from "./todo";
 
 /*
@@ -30,6 +31,8 @@ const SPEECH_MAX_MS = 120_000;
 export type MeetingSetup = {
   room: string; participants: AgentInfo[]; observers?: AgentInfo[]; facilitator?: AgentInfo; topic?: string; mode?: Mode;
   device?: "phone" | "laptop"; block?: string; all: AgentInfo[];
+  /** The time zone of the user's page (minutes.ts zoneOf): the times in the minutes. */
+  tz?: string;
   /** A meeting rebuilt from its log (Continue). */
   restore?: Restored;
   /** The todo list of the call this meeting was (meetingFromCall): it goes on here. */
@@ -86,7 +89,7 @@ export class MeetingRoom implements TodoHost {
       medium: () => [this.mediumLine(), this.deps.padNote?.() ?? ""].filter(Boolean).join("\n"),
       todo: { block: (a, x) => this.todo.block(a, x), watcher: () => this.todo.watcher(), forMinutes: () => this.todo.forMinutes() },
       limits: LIMITS,
-    }, { topic: o.topic, mode: o.mode, observers: o.observers ? [...o.observers] : [], facilitator: o.facilitator, ...(o.restore ? { restore: true, startedAt: o.restore.startedAt } : {}) });
+    }, { topic: o.topic, mode: o.mode, observers: o.observers ? [...o.observers] : [], facilitator: o.facilitator, tz: o.tz, ...(o.restore ? { restore: true, startedAt: o.restore.startedAt } : {}) });
     if (o.restore) {
       this.continued = true;
       this.meeting.restore(o.restore.lines, o.restore.cursors);
@@ -251,6 +254,7 @@ export class MeetingRoom implements TodoHost {
     this.releaseHolders();
     this.releaseSpeech();
     this.meeting.end(reason);
+    markClosing(this.room, this.meeting.closing); // Continue and Write minutes wait until its minutes are written and sent
     void this.meeting.closing.finally(() => this.dropEfforts()); // the closing catch-ups still at the meeting's levels
     this.todo.close(); // it stays with the meeting, read only (the closing catch-ups tell every agent)
     this.ui({ t: "ended", reason });
@@ -343,7 +347,7 @@ export function meetingFromCall(call: VoiceCall, invitee: AgentInfo, by: string,
   const first = all.find((a) => a.key === call.agent);
   if (!first) return "The agent of this call cannot be in a meeting.";
   if (invitee.key === first.key) return `${first.displayName} is already in this call.`;
-  const m = new MeetingRoom({ room: call.room, participants: [first, invitee], mode: call.mode, device: call.device, block: call.block, all, todo: call.todoBox }, deps);
+  const m = new MeetingRoom({ room: call.room, participants: [first, invitee], mode: call.mode, device: call.device, block: call.block, tz: call.tz, all, todo: call.todoBox }, deps);
   const waiting = call.handOver();
   m.meeting.seed(call.lines.map((l) => ({ speaker: l.speaker, text: l.text, ...(l.via ? { via: l.via } : {}) })), first, invitee, by);
   m.hello(call.device);
@@ -353,8 +357,11 @@ export function meetingFromCall(call: VoiceCall, invitee: AgentInfo, by: string,
   return m;
 }
 
-/** A meeting rebuilt from its log, for Continue: who was in it at the end, what was said, how far each member had read. */
-export function restoredFrom(room: string, rows: Row[]): (Restored & { participants: string[]; observers: string[]; facilitator?: string; topic?: string; mode: Mode }) | null {
+/**
+ * A meeting rebuilt from its log, for Continue (and lost.ts, for one the hub lost in a restart): who was in it at the end, what was said, how
+ * far each member had read. `before`: the lines said before its last part began (its start, or its last Continue); `ended`: that part ended.
+ */
+export function restoredFrom(room: string, rows: Row[]): (Restored & { participants: string[]; observers: string[]; facilitator?: string; topic?: string; mode: Mode; tz?: string; before: number; ended: boolean; lastAt: number }) | null {
   const at = rows.findIndex((e) => e.type === "meeting.start");
   if (at < 0) return null;
   const d = rows[at].data ?? {};
@@ -363,8 +370,11 @@ export function restoredFrom(room: string, rows: Row[]): (Restored & { participa
   const cursors: Record<string, number> = {};
   const lines: Line[] = [];
   const dropped = droppedAt(rows);
+  let part = at, before = 0, closed = -1;
   rows.forEach((e, i) => {
     if (i < at) return;
+    if (e.type === "meeting.continue") { part = i; before = lines.length; }
+    else if (e.type === "meeting.end") closed = i;
     if (e.type === "meeting.join" && !participants.includes(e.agent)) { participants.push(e.agent); observers = observers.filter((o) => o !== e.agent); }
     else if (e.type === "meeting.leave") { participants = participants.filter((p) => p !== e.agent); observers = observers.filter((o) => o !== e.agent); }
     else if (e.type === "meeting.cursor" && typeof e.data.n === "number") cursors[e.agent] = e.data.n;
@@ -380,5 +390,6 @@ export function restoredFrom(room: string, rows: Row[]): (Restored & { participa
     participants, observers, ...(typeof d.facilitator === "string" && participants.includes(d.facilitator) ? { facilitator: d.facilitator } : {}),
     ...(typeof d.topic === "string" && d.topic.trim() ? { topic: d.topic.trim() } : {}), mode: d.mode === "text" ? "text" : "voice",
     lines, cursors, startedAt: rows[at].ts, endedAt: (end ?? rows[rows.length - 1]).ts, ...(minutes?.state === "ok" && minutes.text ? { minutes: minutes.text } : {}), left: [],
+    ...(typeof d.tz === "string" && d.tz ? { tz: d.tz } : {}), before, ended: closed > part, lastAt: rows[rows.length - 1].ts,
   };
 }

@@ -3,18 +3,19 @@ import { REAL_ROOM, rowsOf } from "./history";
 import { checkInvitation } from "./meeting/meeting";
 import type { AgentInfo } from "./meeting/types";
 import { MeetingRoom, restoredFrom } from "./meetingRoom";
-import { addRoom, liveRooms, meetingWith, roomOf, type LiveRoom } from "./rooms";
+import { WRAPPING, addRoom, isClosing, liveRooms, meetingWith, roomOf, type LiveRoom } from "./rooms";
 
 /*
  * Starting a call, a meeting, or the Continue of either (the token route): who may be in it, and the room's brain registered. An agent is in
  * one call or meeting at most: a meeting refuses an agent already in another meeting, and ends the members' calls.
  */
 export type Started = { ok: true; live: LiveRoom } | { ok: false; status: number; error: string };
-type Where = { device: "phone" | "laptop"; block: string };
+/** Where the user starts it from: their device, what they look at, the time zone of their page (minutes.ts zoneOf: the minutes' times). */
+type Where = { device: "phone" | "laptop"; block: string; tz?: string };
 
 export function startCall(room: string, agent: AgentInfo, mode: Mode, where: Where, deps: CallDeps, topic?: string): Started {
   if (meetingWith(agent.key)) return { ok: false, status: 409, error: `${agent.displayName} is in a meeting now.` };
-  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, ...where, topic }, deps);
+  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, ...where, topic }, deps); // where: device, block, tz
   addRoom(live);
   return { ok: true, live };
 }
@@ -24,7 +25,7 @@ export function startMeeting(room: string, o: { agents: string[]; observers?: st
   if (!inv.ok) return { ok: false, status: 400, error: inv.reason };
   const busy = [...inv.participants, ...inv.observers].filter((a) => meetingWith(a.key));
   if (busy.length) return { ok: false, status: 409, error: `${busy.map((a) => a.displayName).join(" and ")} ${busy.length === 1 ? "is" : "are"} in another meeting now.` };
-  const live = new MeetingRoom({ room, participants: inv.participants, observers: inv.observers, facilitator: inv.facilitator, topic: o.topic?.slice(0, 200), mode: o.mode, all, ...where }, deps);
+  const live = new MeetingRoom({ room, participants: inv.participants, observers: inv.observers, facilitator: inv.facilitator, topic: o.topic?.slice(0, 200), mode: o.mode, all, ...where }, deps); // where: device, block, tz
   addRoom(live);
   return { ok: true, live };
 }
@@ -33,6 +34,7 @@ export function startMeeting(room: string, o: { agents: string[]; observers?: st
 export function continueRoom(room: string, where: Where & { mode?: Mode }, all: AgentInfo[], deps: CallDeps): Started {
   if (!REAL_ROOM.test(room)) return { ok: false, status: 400, error: "invalid room" };
   if (roomOf(room) && !roomOf(room)!.ended) return { ok: false, status: 409, error: "This call or meeting is still on." };
+  if (isClosing(room)) return { ok: false, status: 409, error: WRAPPING }; // its minutes first: the recap is made from them, and its members are sent them
   const rows = rowsOf(room);
   if (!rows.length) return { ok: false, status: 404, error: "There is no such call or meeting." };
   const known = (k: string) => all.find((a) => a.key === k);
@@ -44,7 +46,7 @@ export function continueRoom(room: string, where: Where & { mode?: Mode }, all: 
     const left = [...r.participants, ...r.observers].filter((k) => known(k) && busy(k));
     if (!participants.length || participants.length + observers.length < 2) return { ok: false, status: 409, error: "Too few of its agents are free now (the others are in another meeting) to continue it." };
     const facilitator = r.facilitator ? participants.find((p) => p.key === r.facilitator) : undefined;
-    const live = new MeetingRoom({ room, participants, observers, facilitator, topic: r.topic, mode: where.mode ?? r.mode, all, device: where.device, block: where.block, restore: { ...r, left } }, deps);
+    const live = new MeetingRoom({ room, participants, observers, facilitator, topic: r.topic, mode: where.mode ?? r.mode, all, device: where.device, block: where.block, tz: where.tz ?? r.tz, restore: { ...r, left } }, deps);
     addRoom(live);
     live.todo.load(); // its todo list goes on, if it had one
     if (live.todo.list) live.todo.resume("the meeting ended");
@@ -56,7 +58,7 @@ export function continueRoom(room: string, where: Where & { mode?: Mode }, all: 
   if (meetingWith(agent.key)) return { ok: false, status: 409, error: `${agent.displayName} is in a meeting now.` };
   const mode: Mode = where.mode ?? (start?.data?.mode === "text" ? "text" : "voice");
   const topic = typeof start?.data?.topic === "string" ? start.data.topic : undefined; // the agent is told it again
-  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, device: where.device, block: where.block, continued: true, topic }, deps);
+  const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, device: where.device, block: where.block, tz: where.tz, continued: true, topic }, deps);
   addRoom(live);
   live.todo.load(); // its todo list goes on, if it had one
   if (live.todo.list) live.todo.resume();

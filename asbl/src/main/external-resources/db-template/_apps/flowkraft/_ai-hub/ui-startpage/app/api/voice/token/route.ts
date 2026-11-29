@@ -3,6 +3,7 @@ import type { Mode } from '../../../../src/services/voice/call';
 import { hubAgents, liveDeps } from '../../../../src/services/voice/callDeps';
 import { callToken, deviceOf, liveKitKeys, publicUrl } from '../../../../src/services/voice/livekit';
 import { continueRoom, startCall, startMeeting } from '../../../../src/services/voice/start';
+import { zoneOf } from '../../../../src/services/voice/meeting/minutes';
 import { syncPadToProxy } from '../../../../src/services/sensitive/pad';
 
 /**
@@ -11,7 +12,8 @@ import { syncPadToProxy } from '../../../../src/services/sensitive/pad';
  *   { agents: [..], observers?, topic?, facilitator?, mode?, block? }   a meeting: two to four agents (not dormant Pythia), observers aside
  *   { continue: room, block?, mode? }                                   Continue from the History: the same room again
  * Its room, the page's token for it (the room sends the voice worker in), and the room's brain (src/services/voice/call.ts or
- * meetingRoom.ts). `block` is what the user is looking at; `mode` "text" starts it with the microphone off. An agent's call that was still on
+ * meetingRoom.ts). `block` is what the user is looking at; `mode` "text" starts it with the microphone off; `tz` is the time zone of the page
+ * (the times in a meeting's minutes). An agent's call that was still on
  * ends; an agent in another meeting is refused.
  */
 export const runtime = 'nodejs';
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
   void syncPadToProxy();
   const all = hubAgents();
   const device = deviceOf(req);
-  const where = { device, block: typeof body?.block === 'string' ? body.block.slice(0, 20000) : '' };
+  const where = { device, block: typeof body?.block === 'string' ? body.block.slice(0, 20000) : '', tz: zoneOf(body?.tz) };
   const mode: Mode | undefined = body?.mode === 'text' ? 'text' : body?.mode === 'voice' ? 'voice' : undefined;
   let room: string;
   let started;

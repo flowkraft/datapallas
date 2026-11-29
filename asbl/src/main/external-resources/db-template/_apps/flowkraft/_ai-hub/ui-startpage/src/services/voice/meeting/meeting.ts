@@ -28,6 +28,8 @@ export type MeetingDeps = {
   /** The call's todo list (/todolist), only while the user has made one: what an agent reads of it, who keeps it, the items for the minutes. */
   todo?: { block: (agent: string, o: { closing?: boolean }) => string; watcher: () => string | undefined; forMinutes: () => string };
   limits: { lineMaxChars: number; catchUpMaxChars: number };
+  /** How long a failed closing turn waits before its one more try (ms; 3 s, a test less). */
+  pauseMs?: number;
 };
 
 /** Why a meeting cannot start (the API's reason), or who is in it. Dormant agents are not offered and cannot be invited. */
@@ -113,6 +115,10 @@ export class Meeting {
   closing: Promise<void> = Promise.resolve();
   /** The agent picked with a click as the next one (until a line goes to it or the user names someone else). */
   picked?: string;
+  /** The time zone of the user's page (minutes.ts zoneOf): the times in the minutes. */
+  readonly tz: string | undefined;
+  /** A meeting the hub lost in a restart (lost.ts): when it was cut off, the end its minutes give. */
+  private lostAt: number | undefined;
   private opened = new Set<string>();
   /** How many lines a meeting rebuilt from its log (Continue) started with: it gets new minutes only when something more was said. */
   private restored = 0;
@@ -131,13 +137,13 @@ export class Meeting {
   private active = new Set<Promise<void>>();
   private laneId = 0;
 
-  constructor(participants: AgentInfo[], deps: MeetingDeps, opts: { topic?: string; mode?: MeetingMode; observers?: AgentInfo[]; facilitator?: AgentInfo; restore?: boolean; startedAt?: number } = {}) {
-    this.startedAt = opts.startedAt ?? Date.now();
+  constructor(participants: AgentInfo[], deps: MeetingDeps, opts: { topic?: string; mode?: MeetingMode; observers?: AgentInfo[]; facilitator?: AgentInfo; restore?: boolean; startedAt?: number; tz?: string } = {}) {
+    this.startedAt = opts.startedAt ?? Date.now(); this.tz = opts.tz;
     this.participants = participants; this.d = deps; this.topic = opts.topic?.trim() || undefined; this.mode = opts.mode ?? "voice";
     this.observers = opts.observers ?? []; this.facilitator = opts.facilitator;
     this.talkingTo = (opts.facilitator ?? participants[0]).key;
     for (const p of this.members) this.cursors.set(p.key, 0);
-    if (!opts.restore) this.d.write({ type: "meeting.start", agent: participants[0].key, participants: participants.map((p) => p.key), ...(this.observers.length ? { observers: this.observers.map((o) => o.key) } : {}), ...(this.facilitator ? { facilitator: this.facilitator.key } : {}), ...(this.topic ? { topic: this.topic.slice(0, 200) } : {}), mode: this.mode });
+    if (!opts.restore) this.d.write({ type: "meeting.start", agent: participants[0].key, participants: participants.map((p) => p.key), ...(this.observers.length ? { observers: this.observers.map((o) => o.key) } : {}), ...(this.facilitator ? { facilitator: this.facilitator.key } : {}), ...(this.topic ? { topic: this.topic.slice(0, 200) } : {}), mode: this.mode, ...(this.tz ? { tz: this.tz } : {}) });
   }
 
   /** How much of the transcript `key` has read, written to the log too (Continue rebuilds the meeting from it). */
@@ -149,6 +155,16 @@ export class Meeting {
     this.transcript.push(...lines);
     this.restored = this.transcript.length;
     for (const m of this.members) { const n = Math.min(cursors[m.key] ?? 0, lines.length); this.cursors.set(m.key, n); if (n > 0) this.opened.add(m.key); }
+  }
+
+  /**
+   * A meeting the hub lost in a restart (lost.ts), rebuilt from its log to be closed now: its lines, how much each member had read, how many
+   * lines were said before its last part began (its minutes are written again only when that part said something), when it was cut off.
+   */
+  recover(lines: Line[], cursors: Record<string, number>, before: number, lostAt: number) {
+    this.restore(lines, cursors);
+    this.restored = Math.min(before, this.transcript.length);
+    this.lostAt = lostAt;
   }
 
   /** A colleague joins while the meeting is on (an agent's InviteToMeeting line the user asked for, or /invite): it reads the opening and what was said so far in its first message; the others hear that it joined in their next one. */
@@ -611,7 +627,7 @@ export class Meeting {
     const ref = (a: AgentInfo) => ({ key: a.key, name: a.displayName });
     const left = Array.from(new Map(this.joins.filter((j) => j.left).map((j) => [j.agent.key, j])).values()).filter((j) => this.away(j.agent.key));
     return {
-      room: this.d.room!, mode: this.mode, startedAt: this.startedAt, endedAt: Date.now(), title: this.title,
+      room: this.d.room!, mode: this.mode, startedAt: this.startedAt, endedAt: this.lostAt ?? Date.now(), title: this.title, ...(this.tz ? { tz: this.tz } : {}),
       participants: [...this.participants, ...left.filter((j) => !j.observer).map((j) => j.agent)].map(ref), observers: [...this.observers, ...left.filter((j) => j.observer).map((j) => j.agent)].map(ref),
       ...(this.facilitator ? { facilitator: this.facilitator.key } : {}),
       lines: this.transcript.map((l) => ({ speaker: l.speaker, text: l.text })),
@@ -619,7 +635,7 @@ export class Meeting {
   }
 
   /** One unspoken closing turn; one more try after a pause. The error, or undefined when it went through. */
-  private async closingCall(agent: AgentInfo, message: string, pauseMs = 3000): Promise<string | undefined> {
+  private async closingCall(agent: AgentInfo, message: string, pauseMs = this.d.pauseMs ?? 3000): Promise<string | undefined> {
     const attempt = async () => { const out = await this.d.runTurn(agent, message, { speak: false, text: false }).catch((e) => ({ failed: String(e?.message ?? e) })); return out.failed && out.failed !== "stopped" ? out.failed : undefined; };
     let failed = await attempt();
     if (failed) { await new Promise((r) => setTimeout(r, pauseMs)); failed = await attempt(); }
@@ -636,7 +652,7 @@ export class Meeting {
     let ask = first, error = "the answer did not have the four sections";
     for (let attempt = 0; attempt < 2; attempt++) {
       const out = await this.d.runTurn(writer, ask, { speak: false, text: false }).catch((e) => ({ reply: "", failed: String(e?.message ?? e) }));
-      if (out.failed && out.failed !== "stopped") { error = out.failed.slice(0, 200); ask = first; continue; }
+      if (out.failed && out.failed !== "stopped") { error = out.failed.slice(0, 200); ask = first; await new Promise((r) => setTimeout(r, this.d.pauseMs ?? 3000)); continue; } // a busy agent: a moment, then once more
       const s = sectionsOf(out.reply);
       if (s) { this.d.write({ type: "meeting.catchup", agent: writer.key, ok: true }); return { text: compose(f, s) }; }
       ask = REMINDER;
@@ -655,13 +671,14 @@ export class Meeting {
 
   /**
    * The meeting is over. Everyone in the room gets ONE last unspoken call, detached: the lines it has not seen and the minutes. The writer is
-   * asked first, and its call is the request for the minutes. A meeting in which nothing was said gets no minutes.
+   * asked first, and its call is the request for the minutes. A meeting in which nothing was said gets no minutes. `logged`: its end is in the
+   * log already (a restart came while it was being wrapped up: lost.ts closes it again).
    */
-  end(reason?: string) {
+  end(reason?: string, o: { logged?: boolean } = {}) {
     if (this.ended) return;
     this.ended = true;
     this.rounds.forEach((r) => { r.cancelled = true; });
-    this.d.write({ type: "meeting.end", agent: this.participants[0].key, participants: this.keys, ...(reason ? { reason } : {}) });
+    if (!o.logged) this.d.write({ type: "meeting.end", agent: this.participants[0].key, participants: this.keys, ...(reason ? { reason } : {}) });
     this.closing = this.idle().then(async () => {
       const room = this.d.room;
       let f: Facts | undefined, minutes: string | undefined, wrote: string | undefined;

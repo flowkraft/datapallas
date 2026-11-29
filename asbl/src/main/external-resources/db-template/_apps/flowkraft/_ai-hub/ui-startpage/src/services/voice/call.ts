@@ -73,6 +73,8 @@ export class VoiceCall implements TodoHost {
   /** The language the user speaks ("I speak"): the speech to text is told it. */
   lang: SpeakLang = "en";
   readonly startedAt = Date.now();
+  /** The time zone of the user's page (minutes.ts zoneOf), for the minutes of a meeting this call becomes. */
+  readonly tz?: string;
   /** What was said in the call, in order (the user's lines and the agent's replies). */
   readonly lines: CallLine[] = [];
   private inbox: Slot[] = [];
@@ -90,8 +92,8 @@ export class VoiceCall implements TodoHost {
   readonly todoBox: HostedTodo;
   get todo() { return this.todoBox.todo; }
 
-  constructor(o: { room: string; agent: string; voiceId?: string; mode?: Mode; device?: "phone" | "laptop"; block?: string; continued?: boolean; topic?: string }, deps: CallDeps) {
-    this.room = o.room; this.agent = o.agent; this.voiceId = o.voiceId || o.agent;
+  constructor(o: { room: string; agent: string; voiceId?: string; mode?: Mode; device?: "phone" | "laptop"; block?: string; continued?: boolean; topic?: string; tz?: string }, deps: CallDeps) {
+    this.room = o.room; this.agent = o.agent; this.voiceId = o.voiceId || o.agent; this.tz = o.tz;
     this.topic = o.topic?.trim().slice(0, 200) || undefined;
     this.mode = o.mode ?? "voice"; this.device = o.device ?? "laptop"; this.block = o.block ?? "";
     this.deps = deps;

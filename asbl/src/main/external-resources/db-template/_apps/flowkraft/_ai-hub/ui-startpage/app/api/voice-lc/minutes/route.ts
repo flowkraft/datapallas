@@ -1,7 +1,7 @@
 import { REAL_ROOM } from '../../../../src/services/voice/history';
 import { correctMinutes, getMinutes, writeStandalone, type Ask } from '../../../../src/services/voice/meeting/minutes';
 import { hubAgents, liveDeps } from '../../../../src/services/voice/callDeps';
-import { roomOf } from '../../../../src/services/voice/rooms';
+import { WRAPPING, isClosing, roomOf } from '../../../../src/services/voice/rooms';
 
 /**
  * The Minutes of Meeting of one meeting (src/services/voice/meeting/minutes.ts):
@@ -37,6 +37,6 @@ export async function POST(req: Request) {
   const room = String(b?.room ?? '');
   if (!REAL_ROOM.test(room)) return Response.json({ error: 'invalid room' }, { status: 400 });
   const live = roomOf(room);
-  const r = writeStandalone(room, nameOf, ask, !!live && !live.ended);
+  const r = writeStandalone(room, nameOf, ask, !!live && !live.ended, isClosing(room) ? WRAPPING : undefined);
   return r.ok ? Response.json({ ok: true }) : Response.json({ error: r.error }, { status: r.status });
 }

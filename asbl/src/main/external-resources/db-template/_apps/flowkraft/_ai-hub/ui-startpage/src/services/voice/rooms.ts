@@ -28,3 +28,17 @@ export function addRoom(r: LiveRoom) {
   rooms().set(r.room, r);
 }
 export function dropRoom(room: string) { rooms().delete(room); }
+
+/*
+ * The meetings still being wrapped up: ended (or lost in a restart, lost.ts), their minutes being written and their members sent their last
+ * message. Continue and Write minutes wait until it is done; a meeting is in here from its end until its closing has finished.
+ */
+const G2 = globalThis as unknown as { __aiHubClosingRooms?: Map<string, Promise<unknown>> };
+const closing = () => (G2.__aiHubClosingRooms ??= new Map());
+export function markClosing(room: string, done: Promise<unknown>) {
+  const p = done.catch(() => {}).finally(() => { if (closing().get(room) === p) closing().delete(room); });
+  closing().set(room, p);
+}
+export const isClosing = (room: string) => closing().has(room);
+/** Why a meeting being wrapped up cannot be continued or given minutes yet. */
+export const WRAPPING = "This meeting is still being wrapped up: its minutes are being written and everyone in it is sent them. Try again when that is done.";

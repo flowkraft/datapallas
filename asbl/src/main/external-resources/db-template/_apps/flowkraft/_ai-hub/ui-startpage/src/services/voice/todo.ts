@@ -117,6 +117,8 @@ export class Todo {
 
   /** The room was made again (Continue): its list, if it had one (resume() puts it on again). */
   load() { this.list = getTodo(this.d.room); }
+  /** A meeting the hub lost in a restart is closed now (lost.ts): its list, if it had one, goes in its minutes and its members' last message. */
+  recover() { this.load(); this.live = !!this.list; }
 
   /** /todolist: the list of this call, kept by the keeper from now on (`wait`: /todolist --wait-for-go). */
   create(wait = false): TodoList {
