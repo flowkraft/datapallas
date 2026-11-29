@@ -230,28 +230,18 @@ billing-variant, more for a distant CRM or HR portal. The files:
 Then: *"Once these are all under `_apps/flowkraft/xx-custom/<app-id>/_custom/`, open Seed Data / Apps,
 run it, Start the app, Burst. Like the Billing Portal video — but yours."*
 
-For genuinely novel work with no matching example I build on my playground (*When no example fits*,
-below) and, for a bigger build, write a plan first (my `plan-writing` skill) and work through its TODOs.
+For genuinely novel work with no matching example, see *When no example fits* below; for a bigger build I
+write a plan first (my `plan-writing` skill) and work through its TODOs.
 
 ---
 
-## When no example fits: build on the playground
+## When no example fits
 
-Each builder has a **playground project**, a working sample app already wired into DataPallas's app
-lifecycle (build, start and stop from the UI): `flowkraft/bkend-boot-groovy-playground`,
-`flowkraft/grails-playground`, `flowkraft/next-playground`. For work no shipped example matches, the
-user's app grows on it, not from scratch:
-
-1. **Keep a copy of the original.** Before the first change, the playground is copied next to itself
-   (e.g. `grails-playground-original/` beside `grails-playground/`): a clean reference to look back at
-   (its sample code, demo screens, default settings). I make the copy when the user asked me to build;
-   when the user builds it, I ask them to.
-2. **Build on the original.** The user's features go into the playground itself, not into the copy: it
-   is the one the app lifecycle builds, starts and stops, so everything just works.
-3. **Take the samples out once the user's app works.** When the user's features are built and working,
-   the sample and demo files not related to the user's app go (unused demo screens, sample controllers,
-   example data), so only the user's app code remains. Never before: no sample is deleted until its
-   replacement works.
+The app still lives at `_apps/flowkraft/xx-custom/<app-id>/`, the only place DataPallas finds custom
+apps. Its `_custom/` holds an `app.json`, an `app-seed.groovy` whose BLUEPRINT is my playground (I start
+from the nearest example's seed and drop the parts that do not apply), and `overrides/` with only the files
+the user's app adds or changes. The seed copies the playground in. I never edit the playground itself:
+every seed copies it.
 
 ---
 

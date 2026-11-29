@@ -48,7 +48,7 @@ export class AppsManagerService {
   // Simulated last output for each app
   private appLastOutputs: { [id: string]: string } = {};
 
-  // Ids of apps merged from backend discovery (_apps/<app>/_custom/app.json) —
+  // Ids of apps merged from backend discovery (_apps/flowkraft/xx-custom/[_examples/]<id>/_custom/app.json) —
   // tracked so re-syncs can update or remove them without touching built-ins
   private dynamicAppIds = new Set<string>();
 
@@ -359,7 +359,7 @@ export class AppsManagerService {
   }
 
   /**
-   * Sync custom-app manifests discovered by the backend (_apps/<app>/_custom/app.json)
+   * Sync custom-app manifests discovered by the backend (_apps/flowkraft/xx-custom/[_examples/]<id>/_custom/app.json)
    * into the built-in list — runs on every getAllApps/refreshAllStatuses cycle so a new
    * folder, an edited manifest (e.g. the seeder flipping visible:true) or a deleted app
    * surfaces without reloading the frontend. Built-in apps win on id conflicts; only

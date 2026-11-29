@@ -16,7 +16,7 @@ export class SystemService {
     return this.apiService.get('/system/services/status', { skipProbe });
   }
 
-  /** Custom-app manifests discovered from _apps/<app>/_custom/app.json (ManagedApp shape) */
+  /** Custom-app manifests discovered from _apps/flowkraft/xx-custom/[_examples/]<id>/_custom/app.json (ManagedApp shape) */
   async getManagedApps(): Promise<any[]> {
     return this.apiService.get('/system/apps');
   }

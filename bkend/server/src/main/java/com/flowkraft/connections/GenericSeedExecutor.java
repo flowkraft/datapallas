@@ -178,7 +178,7 @@ public class GenericSeedExecutor {
 
     /**
      * List Groovy seed templates: bundled ones from db/scripts/ plus custom-app
-     * seeders from _apps/<app>/_custom/app-seed.groovy (scaffold + seed scripts
+     * seeders from _apps/flowkraft/xx-custom/[_examples/]<id>/_custom/app-seed.groovy (scaffold + seed scripts
      * authored next to each custom app's manifest).
      * Returns [{ id, displayName, description, source }].
      */

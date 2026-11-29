@@ -192,8 +192,8 @@ public class SystemController {
 	}
 
 	/**
-	 * Custom-app discovery for the Apps Manager: every _apps/<app>/_custom/app.json
-	 * manifest, in ManagedApp shape, with a guaranteed "custom" tag.
+	 * Custom-app discovery for the Apps Manager: every _apps/flowkraft/xx-custom/[_examples/]<id>/_custom/app.json
+	 * manifest, in ManagedApp shape, with a guaranteed "custom-app" tag.
 	 *
 	 * <p>{@code REPORT_AUTHOR}, matching {@code /api/system/services/execute}: the same people who may
 	 * start an app are the ones who need to see the list of them.

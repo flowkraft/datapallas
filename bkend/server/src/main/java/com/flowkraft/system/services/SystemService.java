@@ -64,7 +64,7 @@ public class SystemService {
 	private DockerService dockerService;
 
 	/**
-	 * Custom-app discovery: list every _apps/<app>/_custom/app.json manifest.
+	 * Custom-app discovery: list every _apps/flowkraft/xx-custom/[_examples/]<id>/_custom/app.json manifest.
 	 * The manifest shape mirrors the frontend ManagedApp interface and is returned
 	 * verbatim, except that a "custom-app" tag is guaranteed on every app so the
 	 * Apps Manager tag filter (and the "View Custom Apps" link + Custom App badge)
@@ -72,7 +72,8 @@ public class SystemService {
 	 */
 	public List<Map<String, Object>> listCustomAppManifests() {
 		List<Map<String, Object>> manifests = new ArrayList<>();
-		// Direct children of _apps/ (user apps) + FlowKraft example apps under _apps/flowkraft/_examples/.
+		// Utils.getCustomAppDirs(): the shipped examples (_apps/flowkraft/xx-custom/_examples/<id>) first, then the
+		// user's own apps (_apps/flowkraft/xx-custom/<id>).
 		ObjectMapper mapper = new ObjectMapper();
 		for (File appDir : Utils.getCustomAppDirs()) {
 			File manifestFile = new File(new File(appDir, "_custom"), "app.json");
