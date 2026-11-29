@@ -5,11 +5,11 @@
 | Aspect           | WordPress (PODS)              | Grails / Next.js              |
 |------------------|-------------------------------|-------------------------------|
 | Data model       | PODS CPT in WP Admin UI       | Code (domain classes / schema)|
-| Migrations       | None needed — PODS handles it | Liquibase / Drizzle push      |
-| Templates        | PHP files in theme dir        | GSP views / React components  |
+| Migrations       | None needed — PODS handles it | GORM `dbCreate: update` / Drizzle migrations |
+| Templates        | PHP files in the plugin's `resources/views/` | GSP views / React components  |
 | Access control   | associated_user field + PHP   | Session + controller logic    |
 | Payment          | Forminator plugin (free)      | Custom Stripe/PayPal code     |
-| Publishing       | REST API from Groovy script   | Direct DB insert              |
+| Publishing       | REST API from Groovy script   | REST API: the push report each example's `app-seed.groovy` writes |
 
 ## The 3-File Pattern
 

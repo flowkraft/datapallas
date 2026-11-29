@@ -108,9 +108,9 @@ export const CHAT_AGENTS: Record<string, ChatAgentConfig> = {
   pythia: CREW(
     "pythia",
     "Pythia",
-    "— WordPress CMS Portal advisor: WordPress/PHP, Sage theme (Roots), PODS content modeling.",
-    "I'm Pythia — your WordPress CMS portal advisor. Ask me about WordPress/PHP, the Sage theme (Roots), PODS content modeling, and self-service portal architecture.",
-    "Ask Pythia about WordPress, Sage, PODS, or portal architecture…",
+    "— WordPress CMS Portal advisor: WordPress/PHP, PODS content modeling, the portal plugin and its Tailwind theme.",
+    "I'm Pythia — your WordPress CMS portal advisor. Ask me about WordPress/PHP, PODS content modeling, the portal plugin and its Tailwind theme, and self-service portal architecture.",
+    "Ask Pythia about WordPress, PODS, or portal architecture…",
   ),
   hephaestus: CREW(
     "hephaestus",
