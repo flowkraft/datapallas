@@ -11,7 +11,7 @@ export const pythia: AgentDef = {
   permissionMode: "unrestricted",
   sharedMemory: ["team.md", "office.md", "working-with-the-user.md"],
   memoryDir: "memory",
-  skills: [...COMMON_SKILLS, "frontend-design", "rendering-diagrams-charts-mockups-in-chat", "plan-writing"],
+  skills: [...COMMON_SKILLS, "rendering-diagrams-charts-mockups-in-chat", "plan-writing"],
   dormant: true,
   voice: { vocabulary: ["Pythia", "DataPallas", "WordPress", "PODS", "Sage", "PHP"] },
 };

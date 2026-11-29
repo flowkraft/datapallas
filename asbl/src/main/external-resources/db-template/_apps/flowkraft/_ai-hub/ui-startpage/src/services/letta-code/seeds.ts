@@ -36,7 +36,7 @@ export function loadSeedFiles(dir: string, prefix = ""): SeedFile[] {
 /*
  * Which skills an agent has: its definition's `skills`, with the user's changes from Manage Skills on top, kept in one small
  * file in the hub's data folder so a sync or a memory reset does not undo them:
- *   { "<agent key>": { "add": ["db-query"], "remove": ["frontend-design"] } }
+ *   { "<agent key>": { "add": ["db-query"], "remove": ["olap-data-warehouse-analytics"] } }
  */
 export type Overrides = Record<string, { add: string[]; remove: string[] }>;
 
