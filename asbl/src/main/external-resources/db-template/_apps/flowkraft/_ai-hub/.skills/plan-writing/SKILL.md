@@ -15,9 +15,8 @@ colleague in charge of it) knows **only what the file says**: the implementation
 of today's conversation at hand. So the plan is the whole brief, written for a capable colleague who was not in the
 chat.
 
-Who writes what: Athena works out the requirements with the user and writes a plan's **Goal** and **Context** (what a
-requirements document used to hold); the builder in charge (Hephaestus for backend jobs, Hermes for Grails, Apollo for
-Next.js) writes the **TODOs** and builds them. For a small plan inside one agent's work, that agent writes all of it.
+Who writes which part of a shared plan: team.md, "How work moves". For a small plan inside one agent's work, that agent
+writes all of it.
 
 ## Where the plan goes
 

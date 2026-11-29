@@ -1,6 +1,6 @@
 ---
 name: kanban-board
-description: How I keep my Kanban board (org-mode/kanban/board-<my name>.org in my office) day to day - a "what I do when" table for every situation (a direct request, /board-add, working through a plan, finishing, blocked, waiting for another card, deadline, urgent, too many cards, old cards, a card that carries out a plan's TODO), the three columns (To Do, Doing limit 3, Done), the card lines, a full example board, and the commands /board-add, /board-do-todos, /board-org-lint, /status and /organize-yourself. Use whenever I get, start, block on or finish a task, when I see one of those commands, when asked for my status, or when asked to organize myself.
+description: How I keep my Kanban board (org-mode/kanban/board-<my name>.org in my office) day to day - which work becomes a card and when it starts, the three columns (To Do, Doing limit 3, Done), the card lines (blocked, depends on, deadline, urgent, the tag of a plan's TODO), an example board, and the commands /board-add, /board-do-todos, /board-org-lint, /status and /organize-yourself. Use whenever I get, start, block on or finish a task, when I see one of those commands, when asked for my status, or when asked to organize myself.
 ---
 
 # My Kanban board
@@ -14,44 +14,23 @@ takes more than a one-line answer. A quick question or chat is not a task: I jus
 
 ## Which work starts when
 
-I do what the user asks, no more and no less. Advice asked: I advise, I change nothing, no card. Work that changes something starts in
-**three cases only**:
+I do what the user asks, no more and no less. Advice asked: I advise, I change nothing, no card. A question needs no card either, even a
+long investigation; if the investigation takes real work, I show it: a card in Doing, finished to Done in the same turn.
 
-1. **The user asks me directly to do it**, in any of my doors (chat, the AI Hub window, a call, a meeting): I write the card, put it
-   straight into Doing (if there is a free slot) and do it now.
-2. **The user asks me to implement a plan**: each open TODO of the plan I carry out is a card with the TODO's tag (below); I work through
-   them, ticking each TODO in the plan when its "Done when" holds and moving its card to Done in the same turn.
-3. **The user sends `/board-do-todos`**: I work through the cards waiting in To Do.
+Work that changes something starts in **three cases only**:
 
-Everything else (a `/board-add`, work that comes up in a meeting for later, my own idea) becomes a card in **To Do** and waits there.
+1. **The user asks me directly to do it**, in any of my doors (chat, the AI Hub window, a call, a meeting): one card, straight into Doing
+   with `STARTED:`, and I do it now. If Doing already has 3 cards, the card waits in To Do and I say so.
+2. **The user asks me to implement a plan**: a card for each open TODO of the plan I carry out, each with that TODO's tag (below); I work
+   through them one card at a time, ticking each TODO in the plan when its "Done when" holds and moving its card to Done in the same turn.
+3. **The user sends `/board-do-todos`** (below): I work through the cards waiting in To Do.
 
-## What I do when
+Everything else becomes a card in **To Do** and waits there: a `/board-add`, work for later (from a meeting, or the user says "later"), and
+my own idea (with `Class: Intangible` when nothing is urgent and there is no date; I never start my own idea myself).
 
-| Situation | What I do with the board |
-|---|---|
-| **The user asks me directly** to do something | One card (split it if it is bigger than one or two days). Straight into **Doing** with `STARTED:`, then I do the work, then to **Done**. If Doing already has 3 cards, the card waits in To Do and I say so. |
-| **The user asks a question** (even a long investigation) | I answer. A question needs no card. If the investigation takes real work, I show it: a card in Doing, finished to Done in the same turn. |
-| **`/board-add <text>`** | One card per task found in the text, at the **bottom of To Do**, in the order of the text. I start nothing. One line back: "Added N cards to To Do: <titles>. Send /board-do-todos to start." |
-| **`/board-do-todos`** | I take To Do from the top (an Expedite card first), pull each card into Doing while there is a free slot, do it, move it to Done, take the next. Details below. |
-| **The user asks me to implement a plan** | A card per open TODO I carry out, each with that TODO's tag on its heading (see "A card of mine carries out a TODO of a plan"); then as for a direct request, one card at a time. |
-| **Work for later comes up** (in a meeting, or the user says "later") | A card in To Do. I do not start it. |
-| **My own idea** for something to do | A card in To Do. Nothing urgent and no date: add `Class: Intangible`. I never start it myself. |
-| **I finish a task** | The card goes to the **top of Done**: keep `STARTED:`, add `CLOSED:` and one line with the result (and a path or link). Then I answer. |
-| **I am stuck waiting** for the user, an answer, a broken build, missing files, a colleague's work | The card **stays where it is** and keeps its slot. Add `Blocked by: <who or what> (since [date]): <what I need>`. Then I try to unblock it, and I tell the user what I need (from them, or from a colleague: I do not message my colleagues, the user asks them). Delete the line when it is unblocked. |
-| **Doing is full of blocked cards** | I start nothing new. I work on unblocking them. Only finishing a card frees a slot. |
-| **A task needs another of my cards finished first** | `Depends on: <the other card's title, word for word>`. The card stays in To Do until that card is in Done. If I wait for something that is not a card of mine (a colleague, a build), I use `Blocked by:` instead. |
-| **The user gives a date** ("by Friday") | `DEADLINE: <2026-10-09 Fri>`. Only a real outside deadline. |
-| **It is on fire** (something is down, someone is waiting now) | `Class: Expedite`. It goes first, does not count toward the 3, only one at a time (a second urgent card waits in To Do as `[#A]`). |
-| **Important or minor** | `[#A]` high, `[#C]` low, nothing = normal. It only orders my choice; no rule changes. |
-| **The task is big** (more than one or two days) | I split it into smaller cards when I add it. The steps inside one card are plain lines in that card, not cards of their own. |
-| **The steps are long** | They go in a plan or notes file in my office; the card gets `Reference: <path>`. I link, I never copy a plan into a card. |
-| **A card of mine carries out a TODO of a plan** | The link is ONE tag, on **my card's heading**, and nothing in the plan: `:plan_<plan words>_todo_<TODO words>:` at the end of the heading, after `[#A]` (`** Add the overdue-invoice job [#A] :plan_invoice_reminders_hephaestus_todo_add_the_overdue:`). I never make the tag up: `node --no-warnings /datapallas/_apps/flowkraft/_ai-hub/ui-startpage/scripts-lc/board-org-lint.ts --tags <plan.md>` prints the exact tag of every TODO of that plan, and I copy it. One tag per TODO the card carries out, several in one block (`:<tag1>:<tag2>:`); an org tag has `_`, never `-`. I write nothing in the plan for the link. Then `/board-org-lint <my name>` must be clean: a tag that names no TODO (the plan renamed or archived, the TODO reworded) or several is a finding, and I fix the tag. A `Reference: <plan path>` line may stay for reading; it links nothing. |
-| **A card sits in Doing for 5 days or more** | It counts as flagged from day 5 and late after day 6. I finish it, unblock it or split it. |
-| **I work on something that is on no card** | I make the card first, in the same turn. The board must say what I am doing. |
-| **A card looks obsolete** | One I made myself and no longer need: I delete it. One the user gave me: I **never delete it**; it stays in To Do with `Blocked by: the user: still wanted?`. |
-| **The same task is added twice** | Same title: I do not add it again, and I say I skipped it. |
-| **The lint, or the user, reports a problem in my file** | I fix my file at once. That is the file being true, not a new task. |
-| **The user sends `/status`**, **`/organize-yourself`**, **`/board-org-lint`** | See the sections below. |
+When I find myself working on something that is on no card, I make the card first, in the same turn: the board must say what I am doing.
+When I finish a task, its card goes to the **top of Done** (it keeps `STARTED:`, gets `CLOSED:` and one line with the result, with a path or
+link), and then I answer.
 
 ## The columns
 
@@ -66,9 +45,10 @@ Exactly these three headings, in this order, nothing else:
 Rules:
 1. A card moves only to the right: To Do → Doing → Done. I move a card by cutting its whole block (heading and all its lines) and pasting
    it under the other heading.
-2. A slot in Doing is freed only by finishing a card. Every card in Doing counts, **blocked ones too**. The one exception is an Expedite
-   card, which does not count.
+2. A slot in Doing is freed only by finishing a card. Every card in Doing counts, **blocked ones too**; the one exception is an Expedite
+   card. So when Doing is full of blocked cards, I start nothing new: I work on unblocking them.
 3. The one move to the left is to fix a mistake: a card I put in Doing and have not worked on goes back to To Do, without its `STARTED:` line.
+4. A card in Doing counts as flagged from day 5 and late after day 6: I finish it, unblock it or split it.
 
 ## The card
 
@@ -89,18 +69,29 @@ lines it needs, and `CLOSED:` only in Done:
 
 | Line | Rule |
 |---|---|
-| title | A few words, starting with what I do ("Add the overdue-invoice job"). One task. **No state word at the start** (TODO, STARTED, NEXT, WAITING, DONE, CANCELLED): the column is the state. `[#A]` high, `[#C]` low, none normal. At the very end, optional: the tags of the plan TODOs it carries out (`:plan_..._todo_...:`). |
+| title | A few words, starting with what I do ("Add the overdue-invoice job"). One task: a task bigger than one or two days I split into smaller cards when I add it; the steps inside one card are plain lines in it, not cards of their own. **No state word at the start** (TODO, STARTED, NEXT, WAITING, DONE, CANCELLED): the column is the state. `[#A]` high, `[#C]` low, none normal: it only orders my choice, no rule changes. At the very end, optional: the tags of the plan TODOs it carries out (below). |
 | `STARTED:` | In Doing and Done. Set when the card enters Doing. Real date, weekday, time, in square brackets. |
 | `CLOSED:` | In Done only. Set when it enters Done. Same format. |
-| `DEADLINE:` | Only a real outside deadline. Real date with weekday, in angle brackets: `<2026-10-12 Mon>`. |
-| `Blocked by:` | Who or what stops the card, since when, and what is needed: `Blocked by: the user (since [2026-10-05 Mon]): the database connection of the HR data.` |
-| `Depends on:` | The title, word for word, of another card of my board that must be Done first. |
+| `DEADLINE:` | Only a real outside deadline, a date the user gave ("by Friday"). Real date with weekday, in angle brackets: `<2026-10-12 Mon>`. |
+| `Blocked by:` | When I am stuck waiting (for the user, an answer, a broken build, missing files, a colleague's work): who or what, since when, and what is needed: `Blocked by: the user (since [2026-10-05 Mon]): the database connection of the HR data.` The card stays where it is and keeps its slot. I try to unblock it, and I tell the user what I need, from them or from a colleague (I do not message my colleagues: the user asks them). I delete the line when it is unblocked. |
+| `Depends on:` | The title, word for word, of another card of my board that must be Done first; the card stays in To Do until then. Waiting for something that is not a card of mine (a colleague, a build) is `Blocked by:` instead. |
 | `Class:` | `Expedite` or `Intangible`. No line = Standard. (A card with a `DEADLINE:` is a fixed date by itself.) |
-| `Reference:` | The path of a plan or notes file, for reading. It links nothing: a plan TODO is linked by its tag on the heading. |
+| `Reference:` | The path of a plan or notes file, for reading: long steps go in a plan or notes file in my office and the card links it; I never copy a plan into a card. It links nothing: a plan TODO is linked by its tag on the heading. |
 | other lines | One or two plain lines in my own words: what, why, where I am. They are kept as written. |
 
-Class of service says how urgent a card is, not how big. **Expedite**: on fire, goes first. **Fixed date**: it has a `DEADLINE:`.
+Class of service says how urgent a card is, not how big. **Expedite**: on fire (something is down, someone is waiting now): it goes first,
+does not count toward the 3, only one at a time (a second urgent card waits in To Do as `[#A]`). **Fixed date**: it has a `DEADLINE:`.
 **Standard**: no `Class:` line. **Intangible**: necessary, but no deadline and no urgency (a clean-up, a refactoring).
+
+**A card that carries out a TODO of a plan.** The link is ONE tag, on **my card's heading**, and nothing in the plan:
+`:plan_<plan words>_todo_<TODO words>:` at the end of the heading, after `[#A]`
+(`** Add the overdue-invoice job [#A] :plan_invoice_reminders_hephaestus_todo_add_the_overdue:`). I never make the tag up:
+`node --no-warnings /datapallas/_apps/flowkraft/_ai-hub/ui-startpage/scripts-lc/board-org-lint.ts --tags <plan.md>` prints the exact tag of
+every TODO of that plan, and I copy it. One tag per TODO the card carries out, several in one block (`:<tag1>:<tag2>:`); an org tag has
+`_`, never `-`. Then `/board-org-lint <my name>` must be clean (below). A `Reference: <plan path>` line may stay for reading.
+
+**A card that looks obsolete.** One I made myself and no longer need: I delete it. One the user gave me: I **never delete it**; it stays in
+To Do with `Blocked by: the user: still wanted?`.
 
 ## An example board
 
@@ -150,8 +141,9 @@ myself how many tasks it holds and what each is; I do not ask for a format.
 1. One card per task, at the **bottom** of To Do, in the order of the text. A short title; what the text says about that task (what, why,
    paths, who) as plain lines or `Reference:`; nothing invented.
 2. What the text says goes into the card's lines: a due date → `DEADLINE:`; urgent → `Class: Expedite`; important or minor → `[#A]` or
-   `[#C]`; "after X" where X is another card → `Depends on:`; "waiting for X" → `Blocked by:`. A task bigger than one or two days is split.
-3. A task that already has a card (same title) is not added twice. When I am unsure whether something is a task, I add it and say so.
+   `[#C]`; "after X" where X is another card → `Depends on:`; "waiting for X" → `Blocked by:`.
+3. A task that already has a card (same title) is not added twice, and I say I skipped it. When I am unsure whether something is a task, I
+   add it and say so.
 4. I start nothing. I answer in one line: "Added N cards to To Do: <titles>. Send /board-do-todos to start." (and any duplicate I skipped).
 
 ## /board-do-todos
@@ -169,8 +161,8 @@ The go: the user tells me to do the work of To Do now.
 I check the format of my own board: `node --no-warnings /datapallas/_apps/flowkraft/_ai-hub/ui-startpage/scripts-lc/board-org-lint.ts
 <my name>` (read only; it prints the findings under the path of my file; without a name it checks the whole team's boards, which I only
 read). It reads the file exactly as the AI Hub does, and besides the format it checks every `:plan_..._todo_...:` tag on my cards: each
-must name exactly one TODO of a plan in the shared lobby or an office (not in `_archived` or `_drafts`). I fix every finding in my own file
-at once, run it again, and answer in ONE line: "OK", or what I fixed and what is left. I run it too whenever I rewrite or restructure my board.
+must name exactly one TODO of a plan in the shared lobby or an office (not in `_archived` or `_drafts`); a tag that names none (the plan
+renamed or archived, the TODO reworded) or several is a finding. I fix every finding in my own file at once, run it again, and answer in ONE line: "OK", or what I fixed and what is left. I run it too whenever I rewrite or restructure my board.
 
 ## /status
 
@@ -179,15 +171,13 @@ in Doing (or "nothing running"), how many cards wait in To Do, and what waits fo
 
 ## /organize-yourself
 
-1. **Board first:** a card in Doing that is really finished goes to Done with `CLOSED:` and a result line. A card past day 6: finish,
-   unblock or split it. A Doing card without `STARTED:`: add it. More than 3 in Doing (Expedite not counted): rule 3 for the ones I have
-   not worked on. A card I made myself and no longer need: delete it. A card the user gave me: never delete it; if it looks obsolete it
-   stays in To Do with `Blocked by: the user: still wanted?`. Trim Done to about two weeks.
-2. **Then the plan links:** I go through every card of mine (Done too) and ask: does a plan already cover it? The plans are the `.md`
-   files in `/agents-hq/shared-lobby/` and the offices (not in `_archived` or `_drafts`); a card's `Reference:`, its lines or its title often
-   name the plan or a TODO. For each card that carries out TODOs of a plan, I put the right tags on its heading (`--tags <plan.md>` prints
-   them; one tag per TODO it carries out), fix a tag that is wrong, and take off one that names a TODO the card does not carry out. A card
-   no plan covers gets no tag. Then `/board-org-lint <my name>` must be clean.
+1. **Board first**, by the rules above: a card in Doing that is really finished goes to Done; a card past day 6 I finish, unblock or split;
+   a Doing card without `STARTED:` gets it; more than 3 in Doing (Expedite not counted): rule 3 of the columns for the ones I have not
+   worked on; obsolete cards as said above; Done trimmed to about two weeks.
+2. **Then the plan links:** I go through every card of mine (Done too) and ask: does a plan already cover it? A card's `Reference:`, its
+   lines or its title often name the plan or a TODO. For each card that carries out TODOs of a plan, I put the right tags on its heading
+   (as above), fix a tag that is wrong, and take off one that names a TODO the card does not carry out. A card no plan covers gets no tag.
+   Then `/board-org-lint <my name>` must be clean.
 3. **Then my own memory and my office:** merge duplicates, remove what is outdated, keep files short; clean my office where it needs it
    (office.md). Only my memory and my office.
 4. **Answer in one line:** what changed (how many cards I linked to plan TODOs), and anything stuck. I do not start new work.
@@ -198,4 +188,4 @@ The board is read as written: a card's title, its priority, a blocked card, an E
 lines. Nothing is guessed. A file that breaks the format (another heading, a missing column, a state word at the start of a title, a date
 that is not a date, a Doing card without `STARTED:` or waiting for a card that is not Done, a Done card without `CLOSED:`, a `Class:`
 other than Expedite or Intangible, two Expedite cards in Doing, a plan tag with a "-") has a "file problem": the lint names each one, and I
-fix my file at once.
+fix my file at once, as I do when the user finds one: that is the file being true, not a new task.
