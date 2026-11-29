@@ -6,6 +6,7 @@ import { forgetLifelong } from "./lifelong";
 import { deleteMemoryFile, listMemory, readMemoryFile, recompileLifelong, writeMemoryFile } from "./memoryApi";
 import { withAgentTurn } from "./queue";
 import { agentSeedFiles, skillCatalog, type SeedFile } from "./seeds";
+import { seedStep } from "./seedPlan";
 import { mainEffort, mainModelHandle } from "./aiProviders";
 import { saveAgentEffort } from "./modelChoice";
 
@@ -13,9 +14,10 @@ export type SyncResult = {
   key: string;
   agentId: string;
   action: "created" | "updated" | "unchanged";
-  /** Memory files written now: missing ones, the persona and skills the repository changed, the placeholder root index of a new agent. */
+  /** Memory files written now: missing ones, the repository's files it changed (seedPlan.ts), the placeholder root index of a new agent,
+   *  MEMORY.md with the index lines of new files. */
   seeded: string[];
-  /** Memory files that exist and were left alone, even if they differ: the agent's learned memory is its own. */
+  /** Memory files that exist and were left alone: the repository's unchanged ones, and the agent's own (human.md, MEMORY.md) even if they differ. */
   kept: string[];
   /** Agent fields that were changed (description, tags, contextWindowLimit). */
   updated: string[];
@@ -24,15 +26,6 @@ export type SyncResult = {
 };
 
 export type SyncProgress = (event: { key: string; step: "start" | "done" | "error"; result?: SyncResult; error?: string }) => void;
-
-// What Letta Code puts in a new agent's root MEMORY.md; a file that still says this was never edited by anyone.
-const DEFAULT_ROOT_INDEX = /^\s*#\s*Memory\s*$/;
-
-/** The index lines (- [name](file.md): ...) of the repository's MEMORY.md whose file the stored index does not list; else "". */
-function indexLinesToAdd(stored: string, repo: string): string {
-  const lines = repo.split("\n").filter((l) => /^- \[[^\]]+\]\(([^)]+)\)/.test(l) && !stored.includes("](" + l.match(/\]\(([^)]+)\)/)![1] + ")"));
-  return lines.length ? lines.join("\n") + "\n" : "";
-}
 
 const sameTags = (a: string[] = [], b: string[] = []) => a.length === b.length && [...a].sort().every((t, i) => t === [...b].sort()[i]);
 
@@ -50,11 +43,11 @@ const removalOrder = (paths: string[]) => {
 };
 
 /**
- * Idempotent. Creates the agent if no agent has its name; writes the memory files that are missing; replaces the persona and
- * the skill files when the repository changed them (they are the repository's, not learned); appends to MEMORY.md the index
- * lines of new files; takes away the files of a hub skill the agent no longer has; changes description, tags and context
- * window when they differ. Never overwrites learned memory (role, human, team, office, anything the agent wrote) and never
- * touches the conversation history. The lifelong conversation is compiled again when a file changed.
+ * Idempotent. Creates the agent if no agent has its name; writes the memory files that are missing, and again the files of the
+ * repository that it changed (persona, role, the shared files, skills: seedPlan.ts), so a fix reaches the agents that exist;
+ * appends to MEMORY.md the index lines of new files; takes away the files of a hub skill the agent no longer has; changes
+ * description, tags and context window when they differ. Never overwrites what the agent learned (human.md, files it made
+ * itself) and never touches the conversation history. The lifelong conversation is compiled again when a file changed.
  */
 export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFiles(def)): Promise<SyncResult> {
   const client: any = getLettaCodeClient();
@@ -82,15 +75,9 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
   if (Object.keys(change).length) await client.agents.update(agentId, change);
 
   for (const f of files) {
-    const current = await readMemoryFile(agentId, f.path);
-    const isPlaceholderIndex = f.path === "MEMORY.md" && current !== null && DEFAULT_ROOT_INDEX.test(current);
-    const repositoryOwned = f.path.startsWith("skills/") || f.path === "persona.md";
-    const addition = current !== null && f.path === "MEMORY.md" && !isPlaceholderIndex ? indexLinesToAdd(current, f.content) : "";
-    if (addition) {
-      await writeMemoryFile(agentId, f.path, current!.replace(/\n*$/, "\n") + addition, "add the index lines of new memory files");
-      result.seeded.push(f.path);
-    } else if (current === null || isPlaceholderIndex || (repositoryOwned && current !== f.content)) {
-      await writeMemoryFile(agentId, f.path, f.content, `seed ${f.path} from the agent definition`);
+    const step = seedStep(f.path, await readMemoryFile(agentId, f.path), f.content);
+    if (step) {
+      await writeMemoryFile(agentId, f.path, step.content, step.message);
       result.seeded.push(f.path);
     } else {
       result.kept.push(f.path);
