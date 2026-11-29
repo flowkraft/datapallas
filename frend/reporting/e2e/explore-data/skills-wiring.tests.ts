@@ -77,7 +77,6 @@ describe("SKILLS — Athena's dashboard-patterns skill is wired end to end", () 
       "data-kinds.md",
       "layout-and-widgets.md",
       "sql-shapes.md",
-      "live-demos.md",
       "worked-example-northwind.md",
     ];
     for (const file of expected) {

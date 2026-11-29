@@ -40,7 +40,6 @@ DataPallas ships one company's demo dashboards, built on the canvas and publishe
 | `data-kinds.md` | giving tables a kind (step 3), and finding the demos that fit each kind (step 4) |
 | `layout-and-widgets.md` | laying a dashboard out (step 5): the intentional test, widget choice, grid, grain, filters |
 | `sql-shapes.md` | a card needs a hard metric (aging, DSO, MRR movement, cohorts, funnel, headcount, on-time %, SLA %, year over year, share, top N): which demo holds its SQL, and what each one assumes |
-| `live-demos.md` | pointing at the finished demo that matches (step 6): the demos of `dashboard-demos.json` as one page, with their links. It is generated from that list; I never edit it |
 | `worked-example-northwind.md` | the user's database is Northwind, or I want to show the method on a small known schema |
 
 ---

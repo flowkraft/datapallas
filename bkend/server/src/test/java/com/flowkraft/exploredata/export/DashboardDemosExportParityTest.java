@@ -73,8 +73,8 @@ class DashboardDemosExportParityTest {
 		}
 
 		if (write) {
-			// The same run regenerates what is written from the index: the Gallery's cards and the
-			// reference Athena reads. One flag, one pass, everything generated in step.
+			// The same run regenerates what is written from the index, the Gallery's cards: one flag,
+			// one pass, everything generated in step.
 			written.addAll(DashboardDemosGallery.install(DashboardDemos.all()));
 			System.out.println("-Ddd.write=true wrote " + written.size() + " change(s):\n"
 					+ String.join("\n", written));
@@ -120,20 +120,6 @@ class DashboardDemosExportParityTest {
 		}
 
 		assertTrue(wrong.isEmpty(), String.join("\n", wrong));
-	}
-
-	@Test
-	@DisplayName("Athena's list of the live demos is still the one the index says")
-	void athenasReferenceHasNotDrifted() throws Exception {
-
-		// Phase E's skill folder holds one generated file, and this is where it is held to its source:
-		// rename a demo in the index and the reference the agent reads follows, or the build is red.
-		Path reference = DashboardDemosGallery.LIVE_DEMOS;
-		assertTrue(Files.exists(reference), reference
-				+ " is generated from config/samples/dashboard-demos.json: run with -Ddd.write=true");
-		assertEquals(DashboardDemosGallery.liveDemos(DashboardDemos.all()),
-				Files.readString(reference),
-				"references/live-demos.md is not what the index says (regenerate with -Ddd.write=true)");
 	}
 
 	@Test
