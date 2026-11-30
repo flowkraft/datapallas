@@ -989,7 +989,7 @@ test.describe('Smart Defaults E2E', () => {
             ft, connectionName, dbVendor,
           );
 
-          // ── SETUP 2: Start AI Hub (same Next.js app as /data-canvas) ─────
+          // ── SETUP 2: Start Agora (same Next.js app as /data-canvas) ─────
           await SelfServicePortalsTestHelper.startApp(
             new FluentTester(firstPage).gotoApps(),
             AI_HUB_APP_ID,
@@ -1000,7 +1000,7 @@ test.describe('Smart Defaults E2E', () => {
           externalBrowser = browser;
 
           await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
-          console.log(`[SETUP] DONE — ${dbVendor} connection ready, AI Hub running, external browser connected`);
+          console.log(`[SETUP] DONE — ${dbVendor} connection ready, Agora running, external browser connected`);
 
           // ── RUN SELECTED BRANCHES ────────────────────────────────────────
           for (const branch of BRANCHES_SELECTED) {
@@ -1075,11 +1075,11 @@ test.describe('Smart Defaults E2E', () => {
               new FluentTester(firstPage).gotoApps(),
               AI_HUB_APP_ID,
             );
-          } catch (e) { console.error('Failed to stop AI Hub:', e); }
+          } catch (e) { console.error('Failed to stop Agora:', e); }
 
           try {
             SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
-          } catch (e) { console.error('Failed to docker-compose down AI Hub:', e); }
+          } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
 
           try {
             const connFilePattern = `${connectionCode}\\.xml`;

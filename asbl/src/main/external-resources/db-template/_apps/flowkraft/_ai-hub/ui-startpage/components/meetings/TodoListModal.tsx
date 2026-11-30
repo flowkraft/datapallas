@@ -68,7 +68,7 @@ export function StickyNote({ list, onOpen, style }: { list: TodoView; onOpen: ()
 async function saveWait(room: string, wait: boolean): Promise<{ list: TodoView; live: boolean }> {
   const r = await fetch("/api/voice-lc/todo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room, wait }) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.list) throw new Error(j.error || `the AI Hub answered ${r.status}`);
+  if (!r.ok || !j.list) throw new Error(j.error || `the Agora answered ${r.status}`);
   return j;
 }
 

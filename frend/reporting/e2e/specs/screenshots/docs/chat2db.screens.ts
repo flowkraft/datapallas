@@ -19,7 +19,7 @@
 //     000_00 / 000_01 goto-chat2db-app · 000_02 start-chat2db-app · 000_03 api_key ·
 //     000_20 flowkrafts-ai-crew · 000_02a ai-hub-launched · 000_02b chat2db-initial ·
 //     000_02c llm-providers (AI Providers). No 000_05 / 000_10 any more: the agents are set up
-//     by the AI Hub itself (no Update Agents tab, no provisioning log).
+//     by the Agora itself (no Update Agents tab, no provisioning log).
 //
 //   chat2db-ai.mdx + index.mdx — Chat2DB conversations (THIS spec, BLOCK B):
 //     The 11 <ChatDemo variant="explore-*"> turns are currently inline React/SVG
@@ -34,14 +34,14 @@
 // same convention as samples.screens.ts / quickstart.screens.ts.
 //
 // ── The AI account (Athena's model) ─────────────────────────────────────────────
-// Athena's model is set in the AI Hub's AI Providers (Settings on /agents) with an account's
+// Athena's model is set in the Agora's AI Providers (Settings on /agents) with an account's
 // key (OpenCode Go by default). Provide it via env at run time — NEVER hard-code it:
 //     cross-env E2E_AI_API_KEY=<key> E2E_AI_MODEL=<model> [E2E_AI_ACCOUNT=opencode-go] ...
 // (the db-query skill stays OFF, as shipped — Athena reasons over the schema only; the Chat2DB UI runs the
 // SQL it writes against your connection, so results still render. That's the privacy
 // model the doc describes.)
 //
-// HOW TO RUN (two tests live here, an ORDERED PAIR — the first sets up the shared AI Hub
+// HOW TO RUN (two tests live here, an ORDERED PAIR — the first sets up the shared Agora
 // once and the second reuses it, so they must run together in order; both need a REAL
 // E2E_AI_API_KEY and E2E_AI_MODEL for the live Chat2DB conversations):
 //   cd frend/reporting
@@ -73,7 +73,7 @@ import {
   runSqlQuery,
   type WidgetType,
 } from '../../../helpers/explore-data-test-helper';
-// Shared AI-Hub / chat machinery (also used by chat2agents.screens.ts). The
+// Shared Agora / chat machinery (also used by chat2agents.screens.ts). The
 // divergent captureQAPair (justQAPair full-app branch), connectChat2db (pickerShot)
 // and askAthena stay LOCAL below.
 import {
@@ -92,7 +92,7 @@ import {
   type Settle,
 } from '../../../helpers/chat-capture-helper';
 
-// AI-Hub constants (AI_HUB_APP_ID, AI_HUB_BASE_URL, CHAT2DB_URL, AGENTS_URL,
+// Agora constants (AI_HUB_APP_ID, AI_HUB_BASE_URL, CHAT2DB_URL, AGENTS_URL,
 // VIEWPORT), the AI account config (E2E_AI_ACCOUNT/MODEL/API_KEY) and dp() are
 // imported from chat-capture-helper above (shared with chat2agents.screens.ts).
 
@@ -196,7 +196,7 @@ electronBeforeAfterAllTest(
       // DuckDB Northwind sample, which already exists (the two-act test uses the same sample).
 
       // ── 000_00 / 000_01 — DataPallas (Electron): the "Explore Data & Build
-      //    Dashboards" tab where the Chat2DB / AI Hub app card lives (the entry
+      //    Dashboards" tab where the Chat2DB / Agora app card lives (the entry
       //    point). Ring the tab + the app card + the Start button.
       await new FluentTester(firstPage)
         .gotoDataCanvas() // top menu → Processing → Explore Data tab
@@ -213,19 +213,19 @@ electronBeforeAfterAllTest(
       await captureDocsScreenshot(firstPage, dp('000_01_goto-chat2db-app'), AI_DIR);
       console.log(`[A] artificial-intelligence/${dp('000_01_goto-chat2db-app')}`);
 
-      // ── Start the AI Hub (boots the container; waits "running") ──────────────
+      // ── Start the Agora (boots the container; waits "running") ──────────────
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage),
         AI_HUB_APP_ID,
       );
       await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AI_HUB_APP_ID}`);
       await hideToastsForScreenshots(firstPage);
-      // 000_02 — the running app card (Electron). The AI Hub's own Chat2DB tab is
+      // 000_02 — the running app card (Electron). The Agora's own Chat2DB tab is
       // captured from the browser below.
       await captureDocsScreenshot(firstPage, dp('000_02_start-chat2db-app'), AI_DIR);
       console.log(`[A] artificial-intelligence/${dp('000_02_start-chat2db-app')}`);
 
-      // ── External browser → AI Hub (:8440) ───────────────────────────────────
+      // ── External browser → Agora (:8440) ───────────────────────────────────
       const ext = await SelfServicePortalsTestHelper.createExternalBrowser(false, {
         viewport: VIEWPORT,
       });
@@ -233,7 +233,7 @@ electronBeforeAfterAllTest(
       const page = ext.page;
       await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
 
-      // ── 000_02a — how the AI Hub looks the instant it opens: the landing page with the top
+      // ── 000_02a — how the Agora looks the instant it opens: the landing page with the top
       //    menu (Explore Data · Chat2DB · Data Greeks) — the reader's first view of the app.
       await page.goto(AI_HUB_BASE_URL, { waitUntil: 'networkidle' });
       await page.waitForTimeout(1200);
@@ -405,7 +405,7 @@ electronBeforeAfterAllTest(
 
       console.log('[DONE] Data Exploration screenshots captured.');
 
-      // ── Teardown (happy path): stop the AI Hub the user way + close the browser.
+      // ── Teardown (happy path): stop the Agora the user way + close the browser.
       //    The NUCLEAR docker down in `finally` ALWAYS runs too (the leak guarantee).
       //    Doing the graceful stop HERE — not in finally — means a hang-prone UI stop
       //    is only attempted when things went well; on an error we skip straight to the
@@ -425,7 +425,7 @@ electronBeforeAfterAllTest(
         );
       }
       // NO nuclear teardown here — this is the FIRST test of the ordered pair; it sets up the
-      // shared AI Hub once and must LEAVE it (agents + volumes) intact for the two-act test that
+      // shared Agora once and must LEAVE it (agents + volumes) intact for the two-act test that
       // follows. Only that final test tears the containers down.
       // No test DB connection to delete — the bundled DuckDB sample is not created by this test.
     }
@@ -464,7 +464,7 @@ electronBeforeAfterAllTest(
       await SelfServicePortalsTestHelper.waitForServerReady(chat, AI_HUB_BASE_URL);
 
       // Athena's main model is set ONCE by the first test (Data Exploration setup) and reused across
-      // this ordered suite — the three tests share a single AI Hub — so we go straight to the
+      // this ordered suite — the three tests share a single Agora — so we go straight to the
       // conversation. (Running this test on its own would find no main model.)
 
       // Connect the chat to the bundled DuckDB Northwind sample + capture the obvious
@@ -916,7 +916,7 @@ electronBeforeAfterAllTest(
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AI-Hub browser helpers (text/role-based — the AI Hub frontend has few stable
+// Agora browser helpers (text/role-based — the Agora frontend has few stable
 // test-ids in the settings/provider form, so these are BEST-EFFORT against the live
 // 8440 UI; run headed and adjust if a step misses — same posture as the CloudBeaver
 // helpers in learn.screens.ts).

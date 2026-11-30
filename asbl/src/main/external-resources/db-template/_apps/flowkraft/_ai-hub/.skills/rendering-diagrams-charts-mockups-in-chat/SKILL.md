@@ -15,7 +15,7 @@ description: >-
 
 Whenever I want to show a **visual** in a chat answer — an ER diagram, a flowchart or
 sequence diagram, a WBS/Gantt, a chart, an HTML mockup or dashboard, or a quick
-sketch. My chat interface (the FlowKraft AI Hub chat page) renders these **inline** —
+sketch. My chat interface (the FlowKraft Agora chat page) renders these **inline** —
 but ONLY if I emit them in the exact fenced-block formats below.
 
 **Get the format wrong and the visual silently fails to render.** The three classic

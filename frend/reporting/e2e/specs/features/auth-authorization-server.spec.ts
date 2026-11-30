@@ -89,7 +89,7 @@ const AUTHOR_CONNECTION_NAME = 'Author Northwind';
 const AUTHOR_CONNECTION_CODE = 'db-author-northwind-sqlite';
 
 /**
- * The connection the AI Hub exploration tests read real rows through, and the Northwind table they
+ * The connection the Agora exploration tests read real rows through, and the Northwind table they
  * read. Separate from the CRUD connection above, which that test deletes as the D of its own CRUD.
  * Nothing ships a database connection — `eml-contact` is the only one installed by default — so an
  * administrator creating this one is itself a role doing its own job.
@@ -1871,7 +1871,7 @@ test.describe('Auth — Server: the menus follow the role', () => {
       .elementShouldNotBeVisible('#btnNavSectionReports');
   });
 
-  test('(menus) a DASHBOARD_VIEWER is shown the way to the AI Hub and nothing else', async ({
+  test('(menus) a DASHBOARD_VIEWER is shown the way to the Agora and nothing else', async ({
     page,
   }) => {
     test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
@@ -1885,7 +1885,7 @@ test.describe('Auth — Server: the menus follow the role', () => {
       // the one thing it owes them is the address of the place that is — an empty screen would read
       // as an account somebody had broken.
       .waitOnElementToBecomeVisible('#dashboardsOnlyNotice')
-      .elementShouldContainText('#dashboardsOnlyNotice', 'AI Hub')
+      .elementShouldContainText('#dashboardsOnlyNotice', 'Agora')
       // Hidden: not behind a warning, simply not in their menu.
       .elementShouldNotBeVisible('#topMenuBurst')
       .elementShouldNotBeVisible('#topMenuConfiguration')
@@ -4384,10 +4384,10 @@ test.describe('Auth — Server: the dashboard viewer', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════════════
-// § The AI Hub is behind the same sign-in
+// § The Agora is behind the same sign-in
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// The AI Hub runs on its own port but has no accounts of its own. Its middleware
+// The Agora runs on its own port but has no accounts of its own. Its middleware
 // forwards the caller's DataPallas cookie to /api/auth/me — cookies are scoped by
 // host, not by port — and decides from the answer:
 //
@@ -4400,7 +4400,7 @@ test.describe('Auth — Server: the dashboard viewer', () => {
 // routes fall through to the app's client-side sign-in form, which is a UI state
 // rather than a status code.
 //
-// NEEDS DOCKER — this block boots the AI Hub container.
+// NEEDS DOCKER — this block boots the Agora container.
 //
 const AI_HUB_APP_ID = 'flowkraft-data-canvas';
 const AI_HUB_URL = 'http://localhost:8440';
@@ -4408,7 +4408,7 @@ const AI_HUB_URL = 'http://localhost:8440';
 const AI_HUB_GUARDED_PATH = '/api/explorations';
 
 /**
- * The smallest complete piece of work the AI Hub exists for, done end to end and cleaned up after.
+ * The smallest complete piece of work the Agora exists for, done end to end and cleaned up after.
  *
  * A canvas that merely opens proves the door and nothing past it. Everything past it goes back to
  * the DataPallas backend under the same session — listing the schema, the implicit SELECT the widget
@@ -4471,10 +4471,10 @@ async function exploreAndPublishAs(
   }
 }
 
-test.describe('Auth — Server: the AI Hub door', () => {
+test.describe('Auth — Server: the Agora door', () => {
 
   test.beforeAll(async ({ browser }) => {
-    // A hook inherits the 180s test timeout, and this one can be starting the AI Hub for the first
+    // A hook inherits the 180s test timeout, and this one can be starting the Agora for the first
     // time on a machine — which means docker BUILDING letta-code, key-proxy, chat2db, code-server and the
     // frontend before a single container starts. That is minutes, not seconds, and when the hook
     // times out mid-build teardown tears down a half-started stack: the run this replaces died with
@@ -4498,9 +4498,9 @@ test.describe('Auth — Server: the AI Hub door', () => {
       // hook is signed in as one.
       //
       // BEFORE the app is started, and that order is not cosmetic: waitForServerReady below drives
-      // this same page to the AI Hub with page.goto, and gotoConnections() navigates by clicking the
+      // this same page to the Agora with page.goto, and gotoConnections() navigates by clicking the
       // DataPallas menus rather than by URL. Run afterwards, it waits for a menu that does not exist
-      // on an AI Hub page — silently, until the hook's own five-thousand-second budget runs out.
+      // on an Agora page — silently, until the hook's own five-thousand-second budget runs out.
       await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(
         ft,
         EXPLORE_CONNECTION_NAME,
@@ -4547,7 +4547,7 @@ test.describe('Auth — Server: the AI Hub door', () => {
 
       await SelfServicePortalsTestHelper.stopApp(ft.gotoApps(), AI_HUB_APP_ID);
     } catch (e) {
-      console.error('Failed to stop the AI Hub through the UI:', e);
+      console.error('Failed to stop the Agora through the UI:', e);
     } finally {
       try {
         await page.close();
@@ -4561,14 +4561,14 @@ test.describe('Auth — Server: the AI Hub door', () => {
     try {
       SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/_ai-hub');
     } catch (e) {
-      console.error('Failed to take the AI Hub stack down:', e);
+      console.error('Failed to take the Agora stack down:', e);
     }
   });
 
   test('(aihub) nobody signed in is turned away', async () => {
     const res = await fetch(`${AI_HUB_URL}${AI_HUB_GUARDED_PATH}`);
 
-    expect(res.status, 'the AI Hub has no anonymous mode').toBe(401);
+    expect(res.status, 'the Agora has no anonymous mode').toBe(401);
   });
 
   test('(aihub) an ADMIN is let in', async () => {
@@ -4684,7 +4684,7 @@ test.describe('Auth — Server: the AI Hub door', () => {
       // Share button renders solely when publishing has set `exportedReportCode`, so this is the one
       // moment it can be checked. If it ever stops rendering, every API test below stays green while
       // nobody in the product can hand out a link — the exact failure an API-only suite is blind to.
-      // Only ids that already ship. The AI Hub is served from a prebuilt Docker image, and neither
+      // Only ids that already ship. The Agora is served from a prebuilt Docker image, and neither
       // `clean-testground` (which excludes testground/e2e/_apps) nor `startApp` (which recreates the
       // container without --build) refreshes it — so an id added to the React source today is not in
       // the running app, and a test depending on one would pass only on a machine where somebody had
@@ -4721,7 +4721,7 @@ test.describe('Auth — Server: the AI Hub door', () => {
     test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
 
     // Sign in to DataPallas first. The session cookie is scoped to the host, not the port, so the
-    // browser carries it to the AI Hub on :8440 by itself — which is the whole mechanism.
+    // browser carries it to the Agora on :8440 by itself — which is the whole mechanism.
     await openApp(page);
     await signInThroughTheUi(new FluentTester(page), OPERATOR);
 
@@ -4733,13 +4733,13 @@ test.describe('Auth — Server: the AI Hub door', () => {
       .elementShouldBeVisible('#dp-username');
   });
 
-  // ── the dashboard viewer's AI Hub ─────────────────────────────────────────
+  // ── the dashboard viewer's Agora ─────────────────────────────────────────
   //
   // NOTE, for a red run here: every id these tests use — #dashboardSwitcher, #viewNoDashboards,
-  // #view-page-heading — is part of the viewer page added by this plan, and the AI Hub is served
+  // #view-page-heading — is part of the viewer page added by this plan, and the Agora is served
   // from a prebuilt Docker image. Neither `clean-testground` nor `startApp` rebuilds that image, so
   // on a machine whose image predates this work these tests fail on ids that do exist in the source.
-  // Rebuild the AI Hub image before reading their failure as a regression.
+  // Rebuild the Agora image before reading their failure as a regression.
 
   /** Put the viewer in throwaway groups granting exactly these dashboards, landing on the first. */
   async function grantViewer(name: string, dashboards: string[], defaultDashboard?: string) {
@@ -4953,7 +4953,7 @@ test.describe('Auth — Server: the AI Hub door', () => {
     }
   });
 
-  test("(aihub) an ADMIN's AI Hub is unchanged", async ({ page }) => {
+  test("(aihub) an ADMIN's Agora is unchanged", async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     // The other half of every test above: nothing the viewer page added may take anything away from
@@ -5002,7 +5002,7 @@ test.describe('Auth — Server: the AI Hub door', () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     // The ordinary case, and the one that would be most confusing if it were silent: a canvas
-    // published from the AI Hub declares no parameters, so the lock section has nothing to offer.
+    // published from the Agora declares no parameters, so the lock section has nothing to offer.
     // An empty box reads as "this is broken"; the sentence tells the author what their link will do.
     await exploreAndPublishAs(page, AUTHOR, 'e2e-shareui-noparams', async (reportId) => {
       const ft = new FluentTester(page);
@@ -5257,7 +5257,7 @@ test.describe('Auth — Server: the AI Hub door', () => {
 // Publishing does not make a dashboard public. An anonymous /dashboard/{code} is
 // sent to the sign-in screen (`SignInRedirectEntryPoint`).
 //
-// "How public" is a SECOND, deliberate step: a share link, created in the AI Hub's
+// "How public" is a SECOND, deliberate step: a share link, created in the Agora's
 // Share dialog and minted by POST /api/embed/share-link. Anyone holding that URL
 // reads that one dashboard with no account, until it expires or is revoked.
 //
@@ -5267,7 +5267,7 @@ test.describe('Auth — Server: the AI Hub door', () => {
 //
 // NO DOCKER, deliberately. DashboardController never checks that the report exists
 // — it validates the token and emits the page, and the data that page then fetches
-// is authorized separately. So none of this needs a canvas or a running AI Hub,
+// is authorized separately. So none of this needs a canvas or a running Agora,
 // which is why it sits outside the block that boots one: these rules stay covered
 // even on a run where Docker never starts.
 //

@@ -79,7 +79,7 @@ export default function RootLayout({
               <SignInGate>{children}</SignInGate>
             </div>
           </main>
-          {/* The AI Hub window and its chat box (P anywhere), on every page */}
+          {/* The Agora window and its chat box (P anywhere), on every page */}
           <HubWindowHost />
           {/* The Team & AI Settings window (the gear) and the Prompts window (Alt+P), on every page */}
           <SettingsHost />

@@ -17,7 +17,7 @@ import type { SttModelInfo, TryResult } from "@/src/services/voice/sttModels";
 type Lang = "en" | "ro" | "fr";
 type Hints = { names: string[]; words: string[]; learned: { word: string; at: number }[]; learnedInPrompt: number; greetings: string[]; enabled: boolean; prompt: string; model: string; takesPrompt: boolean; verbose: boolean };
 type SttView = { hints: Hints; account: { connected: boolean; label: string }; defaultModel: string };
-const json = async (r: Response) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j?.error || (Array.isArray(j?.errors) ? j.errors.join(" ") : "") || `The AI Hub answered ${r.status}.`); return j; };
+const json = async (r: Response) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j?.error || (Array.isArray(j?.errors) ? j.errors.join(" ") : "") || `The Agora answered ${r.status}.`); return j; };
 const LANGS: Record<Lang, string> = { en: "English", ro: "Romanian", fr: "French" };
 
 export function SttTab() {
@@ -232,7 +232,7 @@ export function VoicesTab() {
     const r = await fetch("/api/voice-lc/settings", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc: parsed }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     if (r?.ok) setMsg({ kind: "ok", text: ["Saved. Used from the next call (and the next Read it aloud)."] });
-    else setMsg({ kind: "bad", text: [...(j.errors ?? [j.error || (r ? `The AI Hub answered ${r.status}.` : "The AI Hub did not answer.")]), "Not saved."] });
+    else setMsg({ kind: "bad", text: [...(j.errors ?? [j.error || (r ? `The Agora answered ${r.status}.` : "The Agora did not answer.")]), "Not saved."] });
   };
   const editDoc = (text: string) => {
     setDoc(text); setMsg({ kind: "wait", text: ["..."] });
@@ -261,7 +261,7 @@ export function VoicesTab() {
     d.tts = { ...(d.tts ?? {}), engine };
     const r = await fetch("/api/voice-lc/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ doc: d, only: engine }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r?.ok) { setMsg({ kind: "bad", text: [...(j.errors ?? [j.error || "The AI Hub did not answer."])] }); return; }
+    if (!r?.ok) { setMsg({ kind: "bad", text: [...(j.errors ?? [j.error || "The Agora did not answer."])] }); return; }
     const text = JSON.stringify(j.doc, null, 2);
     setDoc(text);
     if (timer.current) clearTimeout(timer.current);

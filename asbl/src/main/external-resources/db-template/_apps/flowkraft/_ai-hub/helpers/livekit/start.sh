@@ -1,10 +1,10 @@
 #!/bin/sh
-# LiveKit for the AI Hub's voice calls (the livekit service, livekit/livekit-server, an Alpine image with /bin/sh).
+# LiveKit for the Agora's voice calls (the livekit service, livekit/livekit-server, an Alpine image with /bin/sh).
 # Per install, at the first start: the API key pair is made here, from /dev/urandom, into the livekit-keys volume (livekit.env), which only
-# this service, the AI Hub (it signs the call tokens) and the voice worker mount. Nothing is printed and nothing is in git.
-# At every start: the config is written from the environment (the compose passes the AI Hub's .env values):
+# this service, the Agora (it signs the call tokens) and the voice worker mount. Nothing is printed and nothing is in git.
+# At every start: the config is written from the environment (the compose passes the Agora's .env values):
 #   LIVEKIT_NODE_IP   the address the browsers reach this machine at (a server's public IP); not set: 127.0.0.1, a desktop install
-# Signalling on 7880 (the browsers: LIVEKIT_PUBLIC_URL in the AI Hub, else ws(s)://<the AI Hub's host>:7880), the media on TCP 7881 and
+# Signalling on 7880 (the browsers: LIVEKIT_PUBLIC_URL in the Agora, else ws(s)://<the Agora's host>:7880), the media on TCP 7881 and
 # UDP 50000-50100 (LIVEKIT_RTC_TCP_PORT, LIVEKIT_RTC_UDP_START, LIVEKIT_RTC_UDP_END), all published by the compose. TURN is off: the
 # UDP range on the host is enough.
 set -eu

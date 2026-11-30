@@ -36,12 +36,12 @@ import reactor.core.publisher.Mono;
 
 /**
  * Serves the AI prompt templates: the AI Copilot's own, from {@link AiPromptRegistry} at startup, and
- * the AI Hub agents' prompts, read fresh from the hub's prompt files on each request.
+ * the Agora agents' prompts, read fresh from the hub's prompt files on each request.
  *
  * Both Angular and Next.js consume the same prompts from this endpoint so
  * there is a single source of truth.
  *
- * The AI Hub's prompts live in JSON files, one per agent and one for everyone (the hub's Prompts tab
+ * The Agora's prompts live in JSON files, one per agent and one for everyone (the hub's Prompts tab
  * edits them, and each agent its own when asked):
  *   _apps/flowkraft/_ai-hub/agents-headquarter/office-&lt;agent&gt;/prompts/prompts-&lt;agent&gt;.json
  *   _apps/flowkraft/_ai-hub/agents-headquarter/shared-lobby/prompts/prompts-everyone.json
@@ -83,7 +83,7 @@ public class AiPromptController {
     }
 
     // ────────────────────────────────────────────────────────────────────────
-    // The AI Hub's prompt files
+    // The Agora's prompt files
     // ────────────────────────────────────────────────────────────────────────
 
     /** The agents with a starter prompts file, in the team's order, then everyone's file. */
@@ -97,7 +97,7 @@ public class AiPromptController {
                         agents.add(name);
                 }
             } catch (IOException e) {
-                log.warn("Could not list the AI Hub's prompt starters in {}: {}", starters, e.getMessage());
+                log.warn("Could not list the Agora's prompt starters in {}: {}", starters, e.getMessage());
             }
         }
         agents.sort((a, b) -> {
@@ -109,7 +109,7 @@ public class AiPromptController {
         return agents;
     }
 
-    /** Every prompt of the AI Hub's files, as this endpoint gives them (with their text). A broken file or prompt is left out. */
+    /** Every prompt of the Agora's files, as this endpoint gives them (with their text). A broken file or prompt is left out. */
     private static List<Map<String, Object>> hubPrompts() {
         List<Map<String, Object>> out = new ArrayList<>();
         Path hub = Paths.get(Utils.resolvePathAgainstPortableDir(AI_HUB));
@@ -127,7 +127,7 @@ public class AiPromptController {
             try {
                 prompts = JSON.readTree(new String(Files.readAllBytes(file), StandardCharsets.UTF_8)).path("prompts");
             } catch (IOException e) {
-                log.warn("The AI Hub's prompts file {} cannot be read: {}", file, e.getMessage());
+                log.warn("The Agora's prompts file {} cannot be read: {}", file, e.getMessage());
                 continue;
             }
             if (!prompts.isObject()) continue;
@@ -161,7 +161,7 @@ public class AiPromptController {
     // Endpoints
     // ────────────────────────────────────────────────────────────────────────
 
-    /** GET /api/system/ai-prompts — list all prompts (metadata only, no promptText): the AI Copilot's, then the AI Hub's */
+    /** GET /api/system/ai-prompts — list all prompts (metadata only, no promptText): the AI Copilot's, then the Agora's */
     @GetMapping(value = "", consumes = MediaType.ALL_VALUE)
     public Mono<List<Map<String, Object>>> listPrompts() {
         List<Map<String, Object>> list = new ArrayList<>();
@@ -175,7 +175,7 @@ public class AiPromptController {
         return Mono.just(list);
     }
 
-    /** GET /api/system/ai-prompts/{id} — get a single prompt including its text (an AI Hub prompt: "agent:id", read fresh) */
+    /** GET /api/system/ai-prompts/{id} — get a single prompt including its text (an Agora prompt: "agent:id", read fresh) */
     @GetMapping(value = "/{id}", consumes = MediaType.ALL_VALUE)
     public Mono<ResponseEntity<Map<String, Object>>> getPrompt(@PathVariable String id) {
         Map<String, Object> prompt = promptsById.get(id);

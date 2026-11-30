@@ -65,8 +65,8 @@ class SqlRequest(BaseModel):
     connection_code: Optional[str] = None
 
 
-# Who is asking, as the AI Hub names them (it asks DataPallas). It only keeps one person's
-# last result ("now chart that") apart from another's; it grants nothing, and the AI Hub
+# Who is asking, as the Agora names them (it asks DataPallas). It only keeps one person's
+# last result ("now chart that") apart from another's; it grants nothing, and the Agora
 # checks the caller's right to a connection before forwarding anything here.
 USER_HEADER = "X-DataPallas-User"
 

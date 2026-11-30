@@ -14,7 +14,7 @@ services:
       dockerfile: Dockerfile
     # chat2db and code-server report health, so wait for the real thing: the hub proxies chat2db server-side and links straight
     # into code-server. Letta Code and its key-proxy only need to be started: the hub waits for Letta Code itself (its /readyz)
-    # and sets the agents up when it is ready. The Apps card starts this service, so everything the AI Hub runs is listed here.
+    # and sets the agents up when it is ready. The Apps card starts this service, so everything the Agora runs is listed here.
     depends_on:
       chat2db:
         condition: service_healthy
@@ -28,7 +28,7 @@ services:
         condition: service_started
       voice-worker:
         condition: service_started
-    # The AI Hub now reaches the DataPallas backend from its own server side (the /api/dp proxy)
+    # The Agora now reaches the DataPallas backend from its own server side (the /api/dp proxy)
     # instead of from the user's browser, so the CONTAINER has to be able to resolve the host.
     # Docker Desktop provides host.docker.internal automatically; plain Linux Docker does not, and
     # without this line Explore Data would simply stop loading there.
@@ -39,7 +39,7 @@ services:
       - CODE_SERVER_URL=http://localhost:8442
       - CHAT2DB_URL=http://flowkraft-ai-hub-chat2db:8888
       # Where the DataPallas backend is, AS SEEN FROM THIS CONTAINER — a container's own localhost
-      # is the container, not the host. This is the only DataPallas setting the AI Hub needs: it
+      # is the container, not the host. This is the only DataPallas setting the Agora needs: it
       # holds no credential of its own and forwards the caller's session instead.
       - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
       # Letta Code's App Server (the agents): its address and the token file from the letta-code-token volume.
@@ -61,7 +61,7 @@ services:
       - AGENTS_SENSITIVE_PAD=${AGENTS_SENSITIVE_PAD:-off}
       # Voice calls (helpers/livekit, helpers/voice-worker): the hub signs the call tokens with LiveKit's per-install keys (read-only volume)
       # and runs every utterance and typed line of a call through the agent's queue. LIVEKIT_PUBLIC_URL is the address the browsers reach
-      # LiveKit at; empty: ws(s)://<the address the AI Hub was opened at>:7880.
+      # LiveKit at; empty: ws(s)://<the address the Agora was opened at>:7880.
       - LIVEKIT_KEYS_FILE=/livekit-keys/livekit.env
       - LIVEKIT_INTERNAL_URL=http://flowkraft-ai-hub-livekit:7880
       - LIVEKIT_PUBLIC_URL=${LIVEKIT_PUBLIC_URL:-}
@@ -70,7 +70,7 @@ services:
       # ...and the voice worker's token for the key-proxy here, while an account that serves speech is connected (AI Providers).
       - VOICE_WORKER_KEY_PROXY_DIR=/voice-worker-key-proxy
     ports:
-      - "8440:3000"  # AI Hub Dashboard UI
+      - "8440:3000"  # Agora Dashboard UI
     volumes:
       # Persist SQLite database across container restarts
       - ai-hub-data:/app/data
@@ -271,7 +271,7 @@ services:
     build:
       context: ../__devcontainer
       dockerfile: Dockerfile.code-server
-    # Git commits made here carry CODE_SERVER_GIT_USER_NAME / CODE_SERVER_GIT_USER_EMAIL from the AI Hub's .env (neutral defaults).
+    # Git commits made here carry CODE_SERVER_GIT_USER_NAME / CODE_SERVER_GIT_USER_EMAIL from the Agora's .env (neutral defaults).
     command: >-
       bash -c ". /etc/profile.d/claude-key-proxy.sh &&
                git config --global user.name \"$${CODE_SERVER_GIT_USER_NAME}\" &&
@@ -291,7 +291,7 @@ services:
       - ../__devcontainer/workspaces:/workspaces
 
       # Claude Code's login and settings: a named volume (survives a recreate; `docker compose down -v` removes it), out of the
-      # agents' reach. CODE_SERVER_CLAUDE_DIR in the AI Hub's .env puts it in a folder of your own instead.
+      # agents' reach. CODE_SERVER_CLAUDE_DIR in the Agora's .env puts it in a folder of your own instead.
       - ${CODE_SERVER_CLAUDE_DIR:-code-server-claude}:/root/.claude
 
       # The token Claude Code shows the key-proxy (see environment above), read-only

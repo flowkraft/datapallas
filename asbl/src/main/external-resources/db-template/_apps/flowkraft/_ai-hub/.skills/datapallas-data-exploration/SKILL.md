@@ -62,7 +62,7 @@ The limit above is *why* a user moves on; the spectrum is the *map* of where the
 offer it ("you could also see it as a spectrum…"):
 1. **Chat2DB (me)**: the most free-form. Any question in plain English, one at a time; I answer and visualize live.
    Fastest, least structured, nothing to keep.
-2. **Data Canvas** (Explore Data, in the AI Hub): more structure. Many related views arranged together on a surface
+2. **Data Canvas** (Explore Data, in the Agora): more structure. Many related views arranged together on a surface
    the user can rearrange and tweak.
 3. **Published dashboard**: the most curated. A canvas made permanent: clean, durable, shareable and embeddable.
 

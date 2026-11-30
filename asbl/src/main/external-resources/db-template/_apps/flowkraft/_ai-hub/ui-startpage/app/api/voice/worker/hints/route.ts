@@ -8,7 +8,7 @@ import { endpointForWorker, loadSettings, touch } from '../../../../../src/servi
  *   -> { prompt, model, enabled, takesPrompt, verbose, gpu?, stats, ... }
  * The speech to text model, what it is told and what it takes; `gpu` = the own GPU Whisper to try first while it is ready (its address, key,
  * certificate and the Opus bitrate), and asking for it restarts its idle clock; `stats` = the worker reports every utterance's timing
- * (/api/voice/worker/stt-stats). The key-proxy's stt and tts services are made sure of first (an account connected before this AI Hub version,
+ * (/api/voice/worker/stt-stats). The key-proxy's stt and tts services are made sure of first (an account connected before this Agora version,
  * or the token file lost).
  */
 export const runtime = 'nodejs';

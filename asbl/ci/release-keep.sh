@@ -165,7 +165,7 @@ def playwright(st):
                 # A run that ends before its tests do (the lane's time limit: Playwright's --global-timeout, dp-ci.sh
                 # win_web_e2e) leaves the test it was in "interrupted" and those after it with no result at all.
                 # Playwright counts both as skipped, and one that failed and was then cut off on its retry as flaky
-                # (chain b's AI Hub on 889001e6). None of them passed, so each is a failure of the run, named for what
+                # (chain b's Agora on 889001e6). None of them passed, so each is a failure of the run, named for what
                 # happened to it, and `show` (release-rerun.sh) lists it until a re-run of it passes.
                 interrupted = any(x.get('status') == 'interrupted' for x in ran)
                 if status == 'flaky' and interrupted and not any(x.get('status') == 'passed' for x in ran): status = 'unexpected'

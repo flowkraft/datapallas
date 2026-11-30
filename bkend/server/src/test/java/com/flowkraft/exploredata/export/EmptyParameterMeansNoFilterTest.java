@@ -31,7 +31,7 @@ import groovy.lang.GroovyShell;
  * container. The canvas path is {@code QueriesService.prepare} followed by JDBI, the production
  * path; the published path is the script {@link ScriptAssembler} writes, run through a GroovyShell
  * on the same connection. The three answers - 1,200 with nothing filled in, 394 and 425 with one
- * filter filled in - are the frozen data's own (the AI Hub cases p1d and p1a of
+ * filter filled in - are the frozen data's own (the Agora cases p1d and p1a of
  * {@code truths-ai-hub.out}, and the 1,200 rows of {@code crm_deals.psv}), and both paths are held
  * to all three.
  */

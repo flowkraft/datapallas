@@ -46,7 +46,7 @@ public class DashboardsController {
 	 * <p>Signed in is the only requirement: a dashboard viewer is answered with their groups' grants
 	 * and their default, and everybody else with the whole catalog and no default, because no other
 	 * role has ever been restricted to a list of dashboards and this is not where that would start.
-	 * The AI Hub's viewer page and its dashboard switcher are both rendered from this one answer.
+	 * The Agora's viewer page and its dashboard switcher are both rendered from this one answer.
 	 */
 	@GetMapping(value = "/api/me/dashboards", produces = MediaType.APPLICATION_JSON_VALUE)
 	public MyDashboardsDto myDashboards() {

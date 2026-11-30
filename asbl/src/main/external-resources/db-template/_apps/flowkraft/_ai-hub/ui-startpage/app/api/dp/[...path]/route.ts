@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
  *
  * WHY THIS EXISTS
  *
- * The AI Hub used to call `http://localhost:9090/api/...` straight from the browser. That was
+ * The Agora used to call `http://localhost:9090/api/...` straight from the browser. That was
  * cross-origin, carried no credentials, and is the reason the Java side had to allow permissive CORS.
  * Once the backend requires authentication, browser-direct calls break — and the obvious "fix" of
  * shipping a token to the browser would publish that token to every script on the page.

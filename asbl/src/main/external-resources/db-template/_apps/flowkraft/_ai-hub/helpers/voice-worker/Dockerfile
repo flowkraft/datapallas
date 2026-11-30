@@ -1,4 +1,4 @@
-# The AI Hub's voice worker: Node 24 runs the TypeScript directly (type stripping). espeak-ng is the default voice; Piper (a neural voice on
+# The Agora's voice worker: Node 24 runs the TypeScript directly (type stripping). espeak-ng is the default voice; Piper (a neural voice on
 # the CPU) is in the image, its voice models are downloaded on first use into /models/piper (the voice-worker-piper volume).
 FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng ca-certificates curl && rm -rf /var/lib/apt/lists/*

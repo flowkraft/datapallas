@@ -1,7 +1,7 @@
 # key-proxy
 
-Keeps secrets away from the agents: a caller calls a service through the proxy, and the proxy adds the secret on the way. In the AI
-Hub it holds the model accounts' keys (Letta Code's environment holds only a placeholder) and the keys of the services other
+Keeps secrets away from the agents: a caller calls a service through the proxy, and the proxy adds the secret on the way. In the Agora
+it holds the model accounts' keys (Letta Code's environment holds only a placeholder) and the keys of the services other
 containers use (code-server, the voice worker, the hub); a service is any HTTP(S) API with a key, whoever calls it. No agent ever
 holds a secret: every agent can read the whole installation (`HUB/.env` included), so a key there would be every agent's. One file,
 `server.js`, Node's standard library only, and the `openssl` command for the installation's own CA (below). It speaks HTTP(S): a
@@ -10,15 +10,15 @@ yet; the rest (who may call, which uid, the key never shown) stays the same for 
 
 ## Who may call
 
-The container the agents work in runs in the proxy's network namespace (its compose: `network_mode: "service:key-proxy"`; in the AI
-Hub, `letta-code`; any other agent container can join the same way). The proxy listens there on `listen.hosts` from `config.json`,
-else on `KEY_PROXY_LISTEN_HOSTS` (comma separated; the AI Hub's compose sets `0.0.0.0`, so the callers in other containers reach it
+The container the agents work in runs in the proxy's network namespace (its compose: `network_mode: "service:key-proxy"`; in the Agora,
+`letta-code`; any other agent container can join the same way). The proxy listens there on `listen.hosts` from `config.json`,
+else on `KEY_PROXY_LISTEN_HOSTS` (comma separated; the Agora's compose sets `0.0.0.0`, so the callers in other containers reach it
 from its first start), else on `127.0.0.1`. For a connection from inside that namespace, the kernel says which uid opened it
 (`/proc/net/tcp`, `/proc/net/tcp6`; a process cannot make a socket for another uid), and each agent's commands run as the agent's own
 Linux user (`../letta-code/patches/README.md`). A service lists its callers:
 
 - the namespace caller, named by `KEY_PROXY_NAMESPACE_CALLER` (not set: there is none): root in that namespace, the container's own
-  process. In the AI Hub the compose names it `letta-code`: Letta Code's process, which makes the model calls. Every agent user,
+  process. In the Agora the compose names it `letta-code`: Letta Code's process, which makes the model calls. Every agent user,
   `agent-none` and any other uid there is refused, whatever it sends.
 - any other name (`code-server`, `voice`, the hub, ...): a container outside the namespace, which cannot be told apart by uid. It shows
   its own per-install token from `keys.json` as its key (`Authorization: Bearer <token>`, or `x-api-key: <token>`). A connection from
@@ -29,7 +29,7 @@ The namespace lives as long as the proxy's container, so that container never en
 child process and starts it again when it ends (a crash: after 1 s, then 2, 4 ... at most 30 s while it keeps ending within a minute).
 A crash or restart of an agent container is nothing to the proxy: Docker starts that container again in the same namespace. When the
 proxy's container itself is started again (stopped by hand, a Docker update), Docker gives it a new namespace and an agent container
-would stay in the old one: the agent container watches for that and ends (in the AI Hub, `../letta-code/start.sh`: three checks 2 s
+would stay in the old one: the agent container watches for that and ends (in the Agora, `../letta-code/start.sh`: three checks 2 s
 apart with only its loopback left), so its restart policy starts it again in the new namespace.
 
 The services the hub writes:
@@ -58,8 +58,8 @@ status, time. It never logs a key, a token, a query or a body.
 ## Services at their own addresses (port 443): Letta Code's own providers
 
 Letta Code calls each connected account with its own provider (`opencode-go`, `openrouter`, `openai`, `anthropic`, `gemini`, `zai`;
-`../letta-code/start.sh` connects them with the placeholder key), at the provider's own address, exactly as it does without the AI
-Hub: its catalog of models, thinking levels, context windows, pictures, caching and each model's own kind of API (chat completions,
+`../letta-code/start.sh` connects them with the placeholder key), at the provider's own address, exactly as it does without the Agora:
+its catalog of models, thinking levels, context windows, pictures, caching and each model's own kind of API (chat completions,
 OpenAI's Responses, Anthropic's messages, Gemini) stay Letta Code's. In the `letta-code` container those names lead to `127.0.0.1`
 (the compose's `extra_hosts`), where the proxy also listens on 443 (the image lets its node take that port; it still runs as 1001).
 For each connection it reads the name the client asks for (TLS SNI) and the uid that opened it:
@@ -161,7 +161,7 @@ AI Providers: its own user (1001), mode 600; the proxy runs as that user. The `*
   and per service `upstream` (the provider's
   OpenAI-compatible base URL as AI Providers lists it, e.g. `https://openrouter.ai/api/v1`: `/llm/chat/completions` goes to
   `<upstream>/chat/completions`), `auth` (`bearer`, `header` with its
-  `name`, or `none`), `callers` and `native` (true: the namespace caller also calls the upstream's host on 443, in the AI Hub Letta
+  `name`, or `none`), `callers` and `native` (true: the namespace caller also calls the upstream's host on 443, in the Agora Letta
   Code; `https://` at a name, the usual port, the namespace caller among the callers, one service per host).
 - `keys.json`: `services.<name>.key`, and `callers.<name>`: each container caller's token.
 

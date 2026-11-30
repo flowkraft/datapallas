@@ -2,7 +2,7 @@ import { dbAll, dbGet, dbRun, dbTx } from "../../../lib/db";
 import { editKey, excerptOf, isReaction, refOf, type Edit, type Mark } from "../../../lib/feedback/feedbackRef";
 
 /*
- * Feedback on messages, in a chat (scope `chat:<agent>`: its chat page, the AI Hub window and its calls) or a meeting (`room:<room>`):
+ * Feedback on messages, in a chat (scope `chat:<agent>`: its chat page, the Agora window and its calls) or a meeting (`room:<room>`):
  *  - a reaction (one of REACTIONS, one per person per message; the same again takes it back),
  *  - WhisperJunk on the user's message: it was speech-to-text noise; the agents ignore it (the user, or an agent, sets it; the user takes it off),
  *  - the user's correction of their own message (a chat's; a meeting's goes through the meeting, meetingRoom.ts editLine).

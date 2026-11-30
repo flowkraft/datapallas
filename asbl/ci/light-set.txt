@@ -49,7 +49,7 @@ configuration | all | specs/areas/configuration.spec.ts | (WITH Report Generatio
 logs | all | specs/components/log-files-viewer-all-together.spec.ts | should handle correctly pressing the Clear All Quarantined and Log Files button
 # Search, a field two joins away, a filter whose options come from the database column, then the SQL it generates.
 cube definitions | all | specs/areas/cubes-definitions.spec.ts | (cube-definitions) should filter from the field tree and show it in View SQL
-# Its only test: one selection published both ways (the AI Hub started first), the same rows.
+# Its only test: one selection published both ways (the Agora started first), the same rows.
 cube modes | all | specs/areas/cube-modes-parity.spec.ts |
 # The most of the builder: a filter bar parameter filled by SQL, eight Groovy widgets, a tabulator, a pivot, a nine-tile
 # layout, published, each tile's data checked for two countries.
@@ -62,7 +62,7 @@ jasper legacy | all | specs/features/reporting-jasper-legacy.spec.ts | should mi
 # Every upload command and the email, as Quality Assurance's evidence files (no server needed).
 output targets | all | specs/features/split-send-emails-upload.spec.ts | should upload Payslips.pdf to ftp, sftp, fileshare, ftps and http and should also send emails (My Report)
 # Its only test: a connection, the app started, the agents on Letta Code, Code Server and Chat2DB.
-app: AI Hub | all | specs/features/apps-ai-hub.spec.ts |
+app: Agora | all | specs/features/apps-ai-hub.spec.ts |
 # Its only test: WordPress started, admin and front pages, stopped.
 app: CMS | all | specs/features/apps-cms-wordpress.spec.ts |
 # Six front pages (parameters, a report, three pivot engines), then admin statistics, two CRUDs and settings saved.

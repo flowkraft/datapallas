@@ -10,7 +10,7 @@ import { forgetPlanScan, planIndex, writerOf } from "./planIndex";
 import type { PlanFile, PlanRow } from "../../../lib/hub-window/planView";
 
 /*
- * The plans' files for the AI Hub window's Plans tab and the Plans view of /agents (GET /api/agent-plans, /api/agent-plans/file). Which files
+ * The plans' files for the Agora window's Plans tab and the Plans view of /agents (GET /api/agent-plans, /api/agent-plans/file). Which files
  * are plans is planIndex.ts's rule: the shared lobby first, then each agent's office in the team's order, never _archived, _drafts, dot
  * folders or links. A plan is named by its path as the agents see it (/agents-hq/shared-lobby/plans/plan-….md). Read, and saved as the user
  * edited it: only a listed kind of file (a .md plan in the lobby or an office, still a plan after the edit), only over the version the user
@@ -101,5 +101,5 @@ export function lastWorked(): string | undefined {
 /** The user worked on this plan (opened it, picked it, saved it): the Plans tab opens on it next time. */
 export function rememberWorked(path: unknown): boolean {
   if (!planRel(path)) return false;
-  try { setConfig(LAST_KEY, path as string, "The plan the user worked on last (the AI Hub window's Plans tab opens on it)"); return true; } catch { return false; }
+  try { setConfig(LAST_KEY, path as string, "The plan the user worked on last (the Agora window's Plans tab opens on it)"); return true; } catch { return false; }
 }

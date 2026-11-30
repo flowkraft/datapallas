@@ -21,7 +21,7 @@ import { feedbackBlock, giveBackFeedback, takeFeedback } from "../feedback/feedb
  * The agent has ONE lifelong conversation and already holds its history, so only the NEWEST user message of the request is
  * sent to it. Earlier messages in the body (a client replaying its transcript) and `system` messages (the persona is in the
  * agent's memory) are ignored on purpose. Chat2DB sends one user message and never a system one, so the rule fits it as is.
- * Every door of the agent (its chat page, the AI Hub window, a call, this endpoint ...) shares that one conversation, so the
+ * Every door of the agent (its chat page, the Agora window, a call, this endpoint ...) shares that one conversation, so the
  * turn waits for the agent's queue (queue.ts): the SDK would queue a second message itself, but its stream then returns the
  * FIRST request's answer.
  *
@@ -32,7 +32,7 @@ import { feedbackBlock, giveBackFeedback, takeFeedback } from "../feedback/feedb
  *     helper calls (title, summary, compaction, prompt enhancing) are answered here and never reach the agent;
  *   - the text part Kilo adds with the editor state (<environment_details>) is dropped from the user message;
  *   - a retry (same session, same number of user messages, same last message) gets the stored answer, not a second turn.
- * The AI Hub window sends `X-AI-Hub-Door: window`: its turn waits in the queue as the window's, and the pictures of its message are also
+ * The Agora window sends `X-AI-Hub-Door: window`: its turn waits in the queue as the window's, and the pictures of its message are also
  * saved in the agent's office (pictures.ts), the agent told where.
  * The App Server token is never sent to a client and never accepted from one.
  */
@@ -48,7 +48,7 @@ const keyOf = (s: string) => s.replace(/^letta:/, "").trim().toLowerCase();
 export const HELD = { retryMs: 5000, releaseAfterMs: 120_000, maxMs: 600_000 };
 
 const NOT_PROVISIONED =
-  "The AI agents are not created yet: the AI Hub creates them by itself once Letta Code is ready. Open the Agents page to see how far it is.";
+  "The AI agents are not created yet: the Agora creates them by itself once Letta Code is ready. Open the Agents page to see how far it is.";
 
 const zeroUsage = (): Usage => ({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
 const json = (status: number, body: unknown) => Response.json(body, { status });

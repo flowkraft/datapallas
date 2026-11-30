@@ -56,7 +56,7 @@
 // The file is divided into 6 AREAS matching the per-widget test structure
 // described in the original requirements. Every sub-step of an area is its own
 // independent test (run one with --grep, e.g. --grep "D-map"): each makes its own
-// canvas, so a red one does not stop the others. The SQLite connection, the AI Hub
+// canvas, so a red one does not stop the others. The SQLite connection, the Agora
 // and the external browser are made once, in beforeAll, and undone in afterAll.
 // Two pairs stay one test each, because the second part continues on the first
 // one's canvas: B-1 + B-2 and C-1 + C-2.
@@ -227,13 +227,13 @@ const SQL_CHART_MULTIMEASURE = `
 
 test.describe('Data Canvas Visualizations', () => {
   let externalBrowser: Browser | null = null;
-  // The worker's own page (the app): it makes the connection and starts and stops the AI Hub.
+  // The worker's own page (the app): it makes the connection and starts and stops the Agora.
   let electronPage: Page | null = null;
   let page: Page;
 
   test.beforeAll(async ({ beforeAfterAll }: { beforeAfterAll: unknown }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[SETUP] START — create SQLite connection, start AI Hub, open external browser');
+    console.log('[SETUP] START — create SQLite connection, start Agora, open external browser');
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const app = beforeAfterAll as any;
     electronPage = process.env.TEST_ENV === 'electron' ? await app.firstWindow() : app.context.pages()[0];
@@ -252,7 +252,7 @@ test.describe('Data Canvas Visualizations', () => {
       );
     }
 
-    // ── SETUP: Start AI Hub ──────────────────────────────────────────────────
+    // ── SETUP: Start Agora ──────────────────────────────────────────────────
     await SelfServicePortalsTestHelper.startApp(
       new FluentTester(electronPage!).gotoApps(),
       AI_HUB_APP_ID,
@@ -264,7 +264,7 @@ test.describe('Data Canvas Visualizations', () => {
     await Helpers.signInBrowserContext(result.context);
     await SelfServicePortalsTestHelper.waitForServerReady(result.page, AI_HUB_BASE_URL);
     page = result.page;
-    console.log('[SETUP] DONE — connection created, AI Hub running, external browser connected');
+    console.log('[SETUP] DONE — connection created, Agora running, external browser connected');
 
     // Bridge browser console → Node.js stdout so React logs appear in the
     // test harness even when DevTools is frozen. Remove before final ship.
@@ -288,7 +288,7 @@ test.describe('Data Canvas Visualizations', () => {
         new FluentTester(electronPage).gotoApps(),
         AI_HUB_APP_ID,
       );
-    } catch (e) { console.error('Failed to stop AI Hub:', e); }
+    } catch (e) { console.error('Failed to stop Agora:', e); }
 
     try {
       const connFilePattern = `${toConnectionCode(connectionName, DB_VENDOR)}\\.xml`;

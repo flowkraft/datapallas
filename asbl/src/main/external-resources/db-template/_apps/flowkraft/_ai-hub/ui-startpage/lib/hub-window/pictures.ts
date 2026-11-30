@@ -1,5 +1,5 @@
 /*
- * Pictures for the AI Hub window's chat box (paste, drop, the gallery button): shrunk to 1600 px at most as JPEG (a phone photo is several MB),
+ * Pictures for the Agora window's chat box (paste, drop, the gallery button): shrunk to 1600 px at most as JPEG (a phone photo is several MB),
  * at most 4 with a message. The hub saves them in the agent's office (from-user/) and sends them with the message
  * (src/services/letta-code/pictures.ts).
  */

@@ -75,7 +75,7 @@ electronBeforeAfterAllTest(
     let externalBrowser: Browser | null = null;
 
     try {
-      // ── SETUP 1: Start the AI Hub from the Processing → CMS Web Portal tab ─
+      // ── SETUP 1: Start the Agora from the Processing → CMS Web Portal tab ─
       // gotoDataCanvas() (fluent-tester.ts:1540) navigates: top menu → Burst
       // (Processing) → click #tab-btn-cmsWebPortalTab → land on the filtered app
       // panel showing only `flowkraft-data-canvas`. Same path used by the
@@ -83,7 +83,7 @@ electronBeforeAfterAllTest(
       // This is the easiest user-facing entry point — one click in Processing
       // vs three clicks via the Help & Support menu — so it's the path we
       // capture in the docs screenshot.
-      console.log('[SETUP] Starting AI Hub from cmsWebPortalTab');
+      console.log('[SETUP] Starting Agora from cmsWebPortalTab');
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage).gotoDataCanvas(),
         AI_HUB_APP_ID,
@@ -102,7 +102,7 @@ electronBeforeAfterAllTest(
       externalBrowser = browser;
       await page.setViewportSize(VIEWPORT);
       await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
-      console.log('[SETUP] DONE — external browser ready at AI Hub');
+      console.log('[SETUP] DONE — external browser ready at Agora');
 
       // ── CAPTURE 1 (300_10): empty canvas with left panel populated ─────────
       // The "-4f2" suffix on the synthetic Northwind connection id is a literal
@@ -290,7 +290,7 @@ electronBeforeAfterAllTest(
 
       console.log('[DONE] All Canvas screenshots captured.');
 
-      // ── Teardown (happy path): stop the AI Hub the user way + close the browser.
+      // ── Teardown (happy path): stop the Agora the user way + close the browser.
       //    The NUCLEAR docker down in `finally` ALWAYS runs too (the leak guarantee) —
       //    doing the graceful stop here means a hang-prone UI stop is only attempted
       //    when things went well. Same pattern as samples.screens.ts.
@@ -308,13 +308,13 @@ electronBeforeAfterAllTest(
           await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser);
         } catch (e) { console.error('Failed to close external browser:', e); }
       }
-      // NUCLEAR + ALWAYS: synchronous `docker compose down` force-removes the AI Hub
+      // NUCLEAR + ALWAYS: synchronous `docker compose down` force-removes the Agora
       // stack, so it can NEVER be left running — on the happy path OR any thrown/hung
       // error above. No DB-connection cleanup needed (bundled Northwind SQLite).
       try {
         console.log('[CLEANUP] docker compose down — flowkraft/_ai-hub');
         SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
-      } catch (e) { console.error('Failed to docker-compose down AI Hub:', e); }
+      } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
     }
   },
 );

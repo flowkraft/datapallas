@@ -6,7 +6,7 @@ description: The user's ready-made prompts for me (my own file in my office and 
 # My prompts
 
 The user keeps ready-made prompts for each of us in the Prompts tab of the Team & AI Settings window (and the Prompts window, Alt+P, on
-every page of the AI Hub). The ones I can use are in two files:
+every page of the Agora). The ones I can use are in two files:
 - mine: `/agents-hq/office-<my name>/prompts/prompts-<my name>.json` (Athena's: `/agents-hq/office-athena/prompts/prompts-athena.json`);
 - everyone's: `/agents-hq/shared-lobby/prompts/prompts-everyone.json`.
 

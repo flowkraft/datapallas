@@ -195,7 +195,7 @@ export const tabGroupsTemplate = `
     </div>
   </div>
 
-  <!-- Dashboards: what the dashboard viewers of this group may open in the AI Hub. A granted
+  <!-- Dashboards: what the dashboard viewers of this group may open in the Agora. A granted
        dashboard is also the one carve-out from the limits above — it opens whatever connection it
        reads, because an administrator ticked it by hand — so it sits outside that block and is
        offered whether or not the group limits anybody. -->

@@ -100,8 +100,8 @@ export const CAPABILITY_DOORS: Record<string, CapabilityDoor | NoDoor> = {
   },
   useAi: {
     doorless:
-      'its doors are the AI Hub\'s own AI routes (/api/chat2db, /api/agents-lc, /api/openai, /agents,' +
-      ' ...), which the AI Hub middleware opens to administrators only; no DataPallas endpoint' +
+      'its doors are the Agora\'s own AI routes (/api/chat2db, /api/agents-lc, /api/openai, /agents,' +
+      ' ...), which the Agora middleware opens to administrators only; no DataPallas endpoint' +
       ' stands for it',
   },
 };

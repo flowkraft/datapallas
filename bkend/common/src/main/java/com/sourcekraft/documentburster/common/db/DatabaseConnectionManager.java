@@ -103,7 +103,7 @@ public class DatabaseConnectionManager implements AutoCloseable {
 			log.warn("Failed to decrypt database password for JDBC connection: {}", e.getMessage());
 		}
 		// DuckDB: open read-only so we don't take an exclusive file lock that blocks other
-		// processes (e.g. the AI Hub's chat2db) already holding the same .duckdb file open.
+		// processes (e.g. the Agora's chat2db) already holding the same .duckdb file open.
 		// Read-only is safe here (query/schema reads) and DuckDB shares read-only openers.
 		if ("duckdb".equalsIgnoreCase(settings.databaseserver.type)) {
 			java.util.Properties props = new java.util.Properties();

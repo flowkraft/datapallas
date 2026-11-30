@@ -46,7 +46,7 @@ export function SensitivePadModal({ room, view, nameOf, onClose, onPicked }: { r
     try {
       const r = await fetch("/api/sensitive/pad", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room, pick: row }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.error || `the AI Hub answered ${r.status}`);
+      if (!r.ok) throw new Error(j.error || `the Agora answered ${r.status}`);
       onPicked({ pad: j.pad, values: j.values ?? {} });
       setNote(`Picked row ${row + 1}: ${Object.keys(p?.keep ?? {}).map((n) => `$${n}`).join(", ")} set for the agent, which never sees the values.`);
     } catch (e) { setNote(`Not picked: ${(e as Error).message}`); }

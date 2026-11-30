@@ -1,4 +1,4 @@
-// The SQL AI Hub generates, read as text.
+// The SQL Agora generates, read as text.
 //
 // THE RULE: the generator writes ANSI SQL - the same text on every vendor - and
 // every vendor form lives in the vendor layer, `lib/explore-data/sql-dialects.ts`.
@@ -14,7 +14,7 @@
 //                  its form is.
 //
 // What the text cannot prove - that the SQL runs, and answers the truth - is
-// proven by the AI Hub cases in GeneratedSqlAllVendorsTest, which run the
+// proven by the Agora cases in GeneratedSqlAllVendorsTest, which run the
 // committed SQL of `_resources/ai-hub-sql/ai-hub-sql.generated.json` on a throwaway database
 // of each vendor. Block 10 below is the tie between the two: it fails when that
 // file no longer matches what the generator writes today.
@@ -979,7 +979,7 @@ describe("VENDOR LAYER — date buckets and date parts", () => {
 
 // ── 10 ───────────────────────────────────────────────────────────────────────
 
-describe("the committed AI Hub SQL is current", () => {
+describe("the committed Agora SQL is current", () => {
 
   const { cases } = readAiHubCases();
   const generated = readGeneratedAiHubSql();
@@ -1783,7 +1783,7 @@ describe("ANSI — sorting an aggregated query", () => {
 // by the AI for the database it was told about. Nothing here rewrites it, and
 // nothing may: a generator that "helped" would turn working vendor SQL into
 // something the database has never heard of. The nine databases then run this
-// same text in group D of the AI Hub cases.
+// same text in group D of the Agora cases.
 describe("ANSI — the user's own SQL is sent verbatim", () => {
 
   const sent = (mode: "sql" | "ai-sql", sql: string, vendor: string): string | null =>
@@ -1830,7 +1830,7 @@ describe("ANSI — the user's own SQL is sent verbatim", () => {
 
 // ── 17 ───────────────────────────────────────────────────────────────────────
 //
-// AI Hub writes no vendor SQL - when the user asks for SQL or for a Groovy
+// Agora writes no vendor SQL - when the user asks for SQL or for a Groovy
 // script, the AI writes it, and the only thing that tells the AI which database
 // it is writing for is `[DATABASE_VENDOR]` in the prompt template. So every
 // connection type the product can have must fill that placeholder with a value
@@ -1850,7 +1850,7 @@ describe("the AI prompt names the database the SQL must run on", () => {
     "[INSERT THE RELEVANT CUBE DSL HERE]",
   ].join("\n");
 
-  /** Every connection type the product can hand AI Hub, and the name the prompt
+  /** Every connection type the product can hand Agora, and the name the prompt
    *  must give its database. `postgresql` and `postgres` are both written by the
    *  connection form; `supabase` and `timescaledb` are PostgreSQL behind another
    *  name; `ibmdb2` is the product's code for Db2; `mssql` is SQL Server. */
@@ -2211,7 +2211,7 @@ describe("ANSI — every aggregate the Summarize step offers", () => {
 
   it("names no vendor's own distinct count", () => {
     // ClickHouse's uniqExact, and every other vendor idiom for this, is a
-    // user's own SQL (group D of the AI Hub cases) - never the generator's.
+    // user's own SQL (group D of the Agora cases) - never the generator's.
     const ansi = oneAnsiTextFor(counted("COUNT DISTINCT"));
     for (const idiom of ["uniqExact", "uniq(", "approx_count_distinct", "APPROX_COUNT_DISTINCT"]) {
       expect(ansi).withContext(idiom).not.toContain(idiom);

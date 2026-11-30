@@ -8,15 +8,15 @@ import { Helpers } from '../../utils/helpers';
 import { configureAiProvider, E2E_AI_API_KEY, openSettingsDialog, waitForAgentsSetUp } from '../../helpers/chat-capture-helper';
 
 /**
- * E2E tests for the FlowKraft AI Hub application.
+ * E2E tests for the FlowKraft Agora application.
  *
  * T14: Scaffold + VISIBLE_APPS (done in apps-test-helper.ts)
  * T15: Home page + The Team + the agents' offices (Workspaces)
- * T16: The agents set up by the AI Hub itself on Letta Code (no Provision button)
+ * T16: The agents set up by the Agora itself on Letta Code (no Provision button)
  * T17: Code Server
  * T18: Chat2DB progressive queries (NLQ → SQL → results)
  *
- * All sub-tests run within a single test (AI Hub start/stop once).
+ * All sub-tests run within a single test (Agora start/stop once).
  * T18 sets the run's AI account (E2E_AI_API_KEY, E2E_AI_MODEL) as the agents' main model in AI Providers, then asks Athena
  * through Chat2DB: every failure on the way fails it. Without a key there is nobody to ask, and T18 is skipped, said plainly.
  */
@@ -29,10 +29,10 @@ const SHOWN_AGENTS = ['athena', 'hephaestus', 'hermes', 'apollo', 'mnemosyne'];
 // One real answer of Athena on Letta Code (she may read her skills, then writes the SQL).
 const ATHENA_ANSWER_TIMEOUT = 300_000;
 
-test.describe('AI Hub Tests', () => {
+test.describe('Agora Tests', () => {
 
   electronBeforeAfterAllTest(
-    'AI Hub: Full test suite (home, agents, Code Server, Chat2DB)',
+    'Agora: Full test suite (home, agents, Code Server, Chat2DB)',
     async ({ beforeAfterEach: firstPage }) => {
       test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
@@ -44,7 +44,7 @@ test.describe('AI Hub Tests', () => {
       let dbConnectionCreated = false;
 
       try {
-        // Create test database connection BEFORE starting AI Hub
+        // Create test database connection BEFORE starting Agora
         console.log('\n=== Creating test database connection for Chat2DB ===\n');
         try {
           // FluentTester implements PromiseLike<void> - must be awaited to execute queued actions
@@ -60,7 +60,7 @@ test.describe('AI Hub Tests', () => {
           throw e;
         }
 
-        // Start AI Hub app via FluentTester
+        // Start Agora app via FluentTester
         await SelfServicePortalsTestHelper.startApp(
           new FluentTester(firstPage).gotoApps(),
           AI_HUB_APP_ID,
@@ -70,12 +70,12 @@ test.describe('AI Hub Tests', () => {
         const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser();
         externalBrowser = browser;
 
-        // The AI Hub reaches DataPallas through its /api/dp proxy, which forwards the user's own
+        // The Agora reaches DataPallas through its /api/dp proxy, which forwards the user's own
         // DataPallas session cookie. The desktop shell signs its own requests with an API key and
         // leaves no session to copy, so the separate browser signs in like a person.
         await Helpers.signInBrowserContext(context);
 
-        // Wait for AI Hub to be ready
+        // Wait for Agora to be ready
         await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
 
         // ============================================================
@@ -86,7 +86,7 @@ test.describe('AI Hub Tests', () => {
         console.log('T15: Home and workspace navigation passed.');
 
         // ============================================================
-        // T16: The agents set up by the AI Hub on Letta Code
+        // T16: The agents set up by the Agora on Letta Code
         // ============================================================
         console.log('\n=== T16: The agents set up on Letta Code ===\n');
         await assertAgentsSetUp(page);
@@ -106,7 +106,7 @@ test.describe('AI Hub Tests', () => {
         await assertChat2DBQueries(page);
         console.log('T18: Chat2DB queries passed.');
 
-        console.log('\n=== AI Hub: All sub-tests passed ===\n');
+        console.log('\n=== Agora: All sub-tests passed ===\n');
 
       } finally {
         if (externalBrowser) {
@@ -122,10 +122,10 @@ test.describe('AI Hub Tests', () => {
             AI_HUB_APP_ID,
           );
         } catch (e) {
-          console.error('Failed to stop AI Hub app:', e);
+          console.error('Failed to stop Agora app:', e);
         }
 
-        // Clean up test database connection AFTER stopping AI Hub
+        // Clean up test database connection AFTER stopping Agora
         if (dbConnectionCreated) {
           try {
             console.log('\n=== Cleaning up test database connection ===\n');
@@ -200,12 +200,12 @@ async function assertHomeAndWorkspaceNavigation(page: Page): Promise<void> {
 }
 
 // ============================================================
-// T16: The agents set up by the AI Hub on Letta Code
+// T16: The agents set up by the Agora on Letta Code
 // ============================================================
 
 async function assertAgentsSetUp(page: Page): Promise<void> {
   // The hub creates and refreshes the agents by itself each time Letta Code is ready: wait for that sync (max 5 min).
-  console.log('[T16] Waiting for the AI Hub to set up its agents on Letta Code...');
+  console.log('[T16] Waiting for the Agora to set up its agents on Letta Code...');
   const overview = await waitForAgentsSetUp(page);
   expect(overview.cards.map((c) => c.key).sort()).toEqual([...SHOWN_AGENTS].sort());
   console.log(`[T16] Sync done; created on Letta Code: ${overview.cards.filter((c) => c.created).map((c) => c.key).join(', ')}`);

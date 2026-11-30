@@ -9,7 +9,7 @@ import { cloudModelOf, cloudVoiceOf, engineOf, excludesOf, piperOf, speedOf, var
 export type VoiceTts = MultiLangTts;
 export type SynthLog = (text: string, audioMs: number, lang: Lang, voiceId: string | undefined) => void;
 
-/** The voices of a call: the settings document from the AI Hub (engine, a voice per agent) and which agent a voice id is. */
+/** The voices of a call: the settings document from the Agora (engine, a voice per agent) and which agent a voice id is. */
 export type LocalVoices = {
   settings?: VoiceSettings;
   /** The agent whose voice this id is (the settings are kept per agent). */

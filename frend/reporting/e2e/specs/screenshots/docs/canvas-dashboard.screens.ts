@@ -245,7 +245,7 @@ async function setVisualization(page: Page, vizType: WidgetType): Promise<void> 
   // changeWidgetRenderMode swaps the widget body's web-component (rb-tabulator
   // → rb-value etc.); the new component mounts asynchronously and reads from
   // the data source. Give it space — bumping this from 1.5s to 2.5s removed
-  // the intermittent "rb-value not visible" timeouts on cold AI Hub starts.
+  // the intermittent "rb-value not visible" timeouts on cold Agora starts.
   await page.waitForTimeout(2_500);
 }
 
@@ -323,7 +323,7 @@ async function tickFields(
 /** Wait for the just-added widget's actual viz to be rendered (not just the
  *  empty placeholder). Each widget type maps to a specific web component via
  *  WEB_COMPONENT; `.last()` targets the most recently added one. 30s budget
- *  because the AI Hub container can be slow on first query after a cold
+ *  because the Agora container can be slow on first query after a cold
  *  start (esp. when this spec runs after canvas.screens.ts + cubes.screens.ts).
  *
  *  Number widgets need a deeper check than "element is visible". rb-value
@@ -333,7 +333,7 @@ async function tickFields(
  *  if we screenshot here, the docs PNG captures dots instead of "$58,153".
  *  Wait until textContent stops being "..." and starts looking like the
  *  rendered value (a digit or currency symbol). Only the first widget on a
- *  cold AI Hub usually needs this extra wait, but the check is cheap so we
+ *  cold Agora usually needs this extra wait, but the check is cheap so we
  *  apply it to every Number widget. */
 /** Final compact layout for the dashboard's 7 widgets (1 title text + 6 data).
  *  Used by `arrangeAndHighlight` to compact the canvas after EACH widget
@@ -573,8 +573,8 @@ electronBeforeAfterAllTest(
     let externalBrowser: Browser | null = null;
 
     try {
-      // ── SETUP: AI Hub + external Chromium pointed at :8440 ───────────────
-      console.log('[SETUP] Starting AI Hub from cmsWebPortalTab');
+      // ── SETUP: Agora + external Chromium pointed at :8440 ───────────────
+      console.log('[SETUP] Starting Agora from cmsWebPortalTab');
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage).gotoDataCanvas(),
         AI_HUB_APP_ID,
@@ -583,7 +583,7 @@ electronBeforeAfterAllTest(
       externalBrowser = browser;
       await page.setViewportSize(VIEWPORT);
       await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
-      console.log('[SETUP] external browser ready at AI Hub');
+      console.log('[SETUP] external browser ready at Agora');
 
       // ───────────────────────────────────────────────────────────────────────
       // STEP 1 — Open a fresh canvas and bind the database connection
@@ -953,16 +953,16 @@ electronBeforeAfterAllTest(
         } catch (e) { console.error('Failed to close external browser:', e); }
       }
       try {
-        console.log('[CLEANUP] Stopping AI Hub');
+        console.log('[CLEANUP] Stopping Agora');
         await SelfServicePortalsTestHelper.stopApp(
           new FluentTester(firstPage).gotoDataCanvas(),
           AI_HUB_APP_ID,
         );
-      } catch (e) { console.error('Failed to stop AI Hub:', e); }
+      } catch (e) { console.error('Failed to stop Agora:', e); }
       try {
         console.log('[CLEANUP] docker compose down — flowkraft/_ai-hub');
         SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
-      } catch (e) { console.error('Failed to docker-compose down AI Hub:', e); }
+      } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
     }
   },
 );

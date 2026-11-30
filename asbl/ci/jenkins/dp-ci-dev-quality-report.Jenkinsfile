@@ -50,14 +50,14 @@ exit 0
         publishHTML(target: [reportName: 'Javadoc', reportDir: 'reports/javadoc', reportFiles: 'index.html', keepAll: false, allowMissing: true, alwaysLinkToLastBuild: true])
         // Compodoc (J18): the documentation site of the Angular app.
         publishHTML(target: [reportName: 'Compodoc', reportDir: 'reports/compodoc', reportFiles: 'index.html', keepAll: false, allowMissing: true, alwaysLinkToLastBuild: true])
-        // ESLint (J13): the problems of the Angular app and of the AI Hub, one Warnings Next Generation result each (count, trend, list per file).
+        // ESLint (J13): the problems of the Angular app and of the Agora, one Warnings Next Generation result each (count, trend, list per file).
         // skipBlames: the sources are not in the workspace (the run is on the host). Never gating: no quality gate is set.
         recordIssues(tool: esLint(pattern: 'reports/eslint-angular/eslint.xml', id: 'eslint-angular', name: 'ESLint Angular'), enabledForFailure: true, skipBlames: true)
-        recordIssues(tool: esLint(pattern: 'reports/eslint-aihub/eslint.xml', id: 'eslint-aihub', name: 'ESLint AI Hub'), enabledForFailure: true, skipBlames: true)
+        recordIssues(tool: esLint(pattern: 'reports/eslint-aihub/eslint.xml', id: 'eslint-aihub', name: 'ESLint Agora'), enabledForFailure: true, skipBlames: true)
         // Prettier (formatter): the formatting differences as a table per app (ESLint rule prettier/prettier, own result, separate from the lint problems),
         // and the full list of `prettier --check` (it also sees CSS, JSON ...) as a downloadable file next to the build; the count is in QUALITY_RESULT.
         recordIssues(tool: esLint(pattern: 'reports/prettier-angular/eslint.xml', id: 'prettier-angular', name: 'Prettier Angular'), enabledForFailure: true, skipBlames: true)
-        recordIssues(tool: esLint(pattern: 'reports/prettier-aihub/eslint.xml', id: 'prettier-aihub', name: 'Prettier AI Hub'), enabledForFailure: true, skipBlames: true)
+        recordIssues(tool: esLint(pattern: 'reports/prettier-aihub/eslint.xml', id: 'prettier-aihub', name: 'Prettier Agora'), enabledForFailure: true, skipBlames: true)
         archiveArtifacts artifacts: 'reports/prettier-*/prettier-check.txt', allowEmptyArchive: true
         // SpotBugs + find-sec-bugs (J16): the findings of the four Java modules, one Warnings Next Generation result (category, priority, file).
         recordIssues(tool: spotBugs(pattern: 'reports/spotbugs/*.xml', useRankAsPriority: true, id: 'spotbugs', name: 'SpotBugs'), enabledForFailure: true, skipBlames: true)
@@ -70,7 +70,7 @@ exit 0
         recordIssues(tool: cpd(pattern: 'reports/cpd/*.xml', id: 'cpd', name: 'Duplicated code'), enabledForFailure: true, skipBlames: true)
         // ESLint complexity rules (own result, not mixed with the lint problems): same checkstyle XML as the other ESLint tables.
         recordIssues(tool: esLint(pattern: 'reports/complexity-angular/eslint.xml', id: 'complexity-angular', name: 'Complexity Angular'), enabledForFailure: true, skipBlames: true)
-        recordIssues(tool: esLint(pattern: 'reports/complexity-aihub/eslint.xml', id: 'complexity-aihub', name: 'Complexity AI Hub'), enabledForFailure: true, skipBlames: true)
+        recordIssues(tool: esLint(pattern: 'reports/complexity-aihub/eslint.xml', id: 'complexity-aihub', name: 'Complexity Agora'), enabledForFailure: true, skipBlames: true)
       }
     }
   }

@@ -27,7 +27,7 @@ import com.flowkraft.queries.services.QueriesService;
  * container, SQLite and DuckDB, each on a table it creates itself, so it says what the two ways of
  * binding actually answer rather than what a driver is believed to do.
  *
- * <p>The vendor loop of {@code GeneratedSqlAllVendorsTest} asks the same question of the AI Hub
+ * <p>The vendor loop of {@code GeneratedSqlAllVendorsTest} asks the same question of the Agora
  * cases p1a..p1d on every vendor; this test is the narrow one, on the binding alone.
  */
 class QueriesParameterTypesTest {

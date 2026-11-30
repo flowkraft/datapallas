@@ -233,12 +233,12 @@
    "line": 0,
    "suites": [
     {
-     "title": "AI Hub Tests",
+     "title": "Agora Tests",
      "file": "specs/features/apps-ai-hub.spec.ts",
      "line": 28,
      "specs": [
       {
-       "title": "AI Hub: Full test suite (home, provisioning, Matrix, Chat2DB)",
+       "title": "Agora: Full test suite (home, provisioning, Matrix, Chat2DB)",
        "file": "specs/features/apps-ai-hub.spec.ts",
        "line": 30,
        "ok": true,

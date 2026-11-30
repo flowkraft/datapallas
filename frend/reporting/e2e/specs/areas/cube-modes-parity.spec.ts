@@ -113,7 +113,7 @@ function totalOf(rows: Array<Record<string, unknown>>, measure: string): number 
 test.describe('Cube widgets — the two publishing modes', () => {
   let externalBrowser: Browser | null = null;
   let page: Page;
-  // Stored so afterAll can stop the AI Hub server regardless of test outcome
+  // Stored so afterAll can stop the Agora server regardless of test outcome
   let electronPage: Page | null = null;
 
   test.beforeAll(async ({ beforeAfterAll }) => {

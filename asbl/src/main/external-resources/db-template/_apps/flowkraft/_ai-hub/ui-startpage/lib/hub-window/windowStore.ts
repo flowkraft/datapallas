@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { FIRST_TAB, agentOfTab, tabOfAgent, type HubTabKey } from "./tabs";
 
 /*
- * The AI Hub window's state, one for the whole app (the layout's HubWindowHost shows it on every page): open or not, minimized to its bar, full
+ * The Agora window's state, one for the whole app (the layout's HubWindowHost shows it on every page): open or not, minimized to its bar, full
  * screen, the tab, whose board the Grails / Next.js tab shows, and the chat box (whose, shown or minimized). Closing the window leaves the chat
  * box as it is: a turn on its way goes on.
  */
@@ -34,7 +34,7 @@ export function openHubWindow(o: { tab?: HubTabKey; agent?: string } = {}) {
 }
 /** The agent whose Chat is the hub's chat box (one with a tab: Athena, Hephaestus, Hermes, Apollo), or null (/agents?chat=<agent>, a card's Chat). */
 export const windowAgent = (agent: string | null | undefined) => (agent && tabOfAgent(agent) ? agent : null);
-/** A chat with `agent`: its chat box shown, the AI Hub window left as it is (P opens that). False for an agent with no tab (its Chat is its
+/** A chat with `agent`: its chat box shown, the Agora window left as it is (P opens that). False for an agent with no tab (its Chat is its
  * own page). */
 export function openAgentChat(agent: string | null | undefined): boolean {
   const a = windowAgent(agent);

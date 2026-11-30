@@ -3,13 +3,13 @@ import { boardFileOf, slideText, type BoardSlide } from "./boardSlides";
 import type { Looking } from "./lookingAt";
 
 /*
- * What the AI Hub window's tab shows, decided apart from the screen (HubWindow.tsx draws it).
+ * What the Agora window's tab shows, decided apart from the screen (HubWindow.tsx draws it).
  */
 
 /** /api/agent-boards' answer: the boards, or the switch off (404), or what went wrong. */
 export function boardsFromResponse(status: number, body: unknown): { data: Boards | null; off: boolean; error: string } {
   if (status === 404) return { data: null, off: true, error: "" };
-  if (status < 200 || status > 299) return { data: null, off: false, error: (body as { error?: string } | null)?.error || `the AI Hub answered ${status}` };
+  if (status < 200 || status > 299) return { data: null, off: false, error: (body as { error?: string } | null)?.error || `the Agora answered ${status}` };
   return { data: body as Boards, off: false, error: "" };
 }
 

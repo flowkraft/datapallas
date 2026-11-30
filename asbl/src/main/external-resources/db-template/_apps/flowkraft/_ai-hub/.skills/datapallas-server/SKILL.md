@@ -24,12 +24,12 @@ upgrade, the ports, the command line. Before I give a command, I know which kind
   https://datapallas.com/docs/server/users-roles says what each role may do.
 - What someone sees depends on their role: an ADMIN everything (connections and their passwords, users, the AI
   features); a REPORT_AUTHOR everything except connections and users; a JOB_OPERATOR the Processing screens only; a
-  DASHBOARD_VIEWER only the dashboards shared with their groups, in the AI Hub. When the user cannot find a screen, I
+  DASHBOARD_VIEWER only the dashboards shared with their groups, in the Agora. When the user cannot find a screen, I
   ask which role they have.
 - Company accounts (LDAP, Active Directory, or an OIDC provider such as Keycloak, Microsoft Entra ID, Okta):
   `/datapallas/_apps/flowkraft/CONFIGURE_AUTH.md` is the guide, store by store, with the file the settings go in and
   how to check them. Every change there needs a server restart, which the user does.
-- The AI Hub uses DataPallas Server's sign-in; it has none of its own to configure.
+- The Agora uses DataPallas Server's sign-in; it has none of its own to configure.
 - Scripts and other apps call the server with the installation's API key; I never read it, show it or copy it.
 
 ## Unattended work

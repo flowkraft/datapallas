@@ -16,7 +16,7 @@ import { HubWindow } from "./HubWindow";
 import { Key } from "./Key";
 
 /*
- * The AI Hub window and its chat box, in the app's layout: on every page, so the window (open or minimized) and the chat box stay while the user
+ * The Agora window and its chat box, in the app's layout: on every page, so the window (open or minimized) and the chat box stay while the user
  * goes to another page. For the users who may use the agents (the same ones who see the AI links of the navbar). The keys that work anywhere:
  * P opens the window on Athena's tab (not while typing: Alt+P is the Prompts window), Alt+1 minimizes it or brings it back, Alt+2 shows or minimizes the chat box; the
  * window's own keys go to it while it is shown (windowKeys.ts). Alt+3 shows or closes the todo list of the call or meeting on now (/todolist), on

@@ -281,7 +281,7 @@ public class AuthController {
 	 *       preferences are working preferences — and the test-email-server endpoints are
 	 *       JOB_OPERATOR, with the rest of running things</li>
 	 *   <li>{@code manageApps} — {@code /api/system/services/execute} and {@code /api/system/apps}:
-	 *       starting the AI Hub and the sample-database starter packs is part of authoring, so an author
+	 *       starting the Agora and the sample-database starter packs is part of authoring, so an author
 	 *       does not have to ask somebody else before they can begin</li>
 	 *   <li>{@code editReports} / {@code authorScripts} — the writing half of {@code /api/reports/**},
 	 *       and all of {@code /api/cubes}, {@code /api/explorations}, {@code /api/queries},
@@ -292,10 +292,10 @@ public class AuthController {
 	 *       test-email-server endpoints; {@code /api/system/fs/explorer/**} is REPORT_AUTHOR with the
 	 *       rest of the filesystem API</li>
 	 *   <li>{@code dashboardsOnly} — no endpoint of its own: it is the one flag that says "this person
-	 *       has the dashboards granted to their groups and nothing else", which is what the AI Hub's
+	 *       has the dashboards granted to their groups and nothing else", which is what the Agora's
 	 *       door and navbar render from instead of naming the role</li>
-	 *   <li>{@code useAi} — no DataPallas endpoint either: its doors are the AI Hub's own AI routes
-	 *       (the chats, the agents, Chat2DB, the LLM settings), which the AI Hub's middleware opens to
+	 *   <li>{@code useAi} — no DataPallas endpoint either: its doors are the Agora's own AI routes
+	 *       (the chats, the agents, Chat2DB, the LLM settings), which the Agora's middleware opens to
 	 *       this flag only. Administrators only, because the agents act with the installation's API
 	 *       key, which is ADMIN, whoever talks to them</li>
 	 * </ul>

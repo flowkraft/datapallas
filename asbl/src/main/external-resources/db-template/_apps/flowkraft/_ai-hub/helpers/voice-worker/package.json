@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "The AI Hub's voice worker: the LiveKit worker of the agents' calls (voice detection, speech to text, speech in each agent's voice), audio only",
+  "description": "The Agora's voice worker: the LiveKit worker of the agents' calls (voice detection, speech to text, speech in each agent's voice), audio only",
   "scripts": {
     "start": "node src/worker/main.ts start",
     "test": "sh tests/run-unit-tests.sh"

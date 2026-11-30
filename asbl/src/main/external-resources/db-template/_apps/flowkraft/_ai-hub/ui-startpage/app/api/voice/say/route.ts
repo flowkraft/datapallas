@@ -3,7 +3,7 @@ import { liveKitKeys, workerKey } from '../../../../src/services/voice/livekit';
 
 /**
  * POST /api/voice/say { agent, text } -> 200 audio/wav
- * "Read it aloud" (R in the AI Hub window: a Plans slide, an agent tab's board card): the text in the agent's voice, made by the voice worker
+ * "Read it aloud" (R in the Agora window: a Plans slide, an agent tab's board card): the text in the agent's voice, made by the voice worker
  * (helpers/voice-worker, src/tts/sayServer.ts) with the same engine and voice as a call. No call, no agent turn, no tokens.
  */
 export const runtime = 'nodejs';

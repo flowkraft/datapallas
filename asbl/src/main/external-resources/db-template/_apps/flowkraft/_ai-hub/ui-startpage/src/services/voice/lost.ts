@@ -16,7 +16,7 @@ import { hostedTodo } from "./todo";
  * minutes (nobody is sent anything) and Continue. The closing turns run on each agent's own model and level (the meeting's choices are gone).
  */
 export const LOST_MS = 6 * 3600_000;
-export const LOST_REASON = "the AI Hub restarted";
+export const LOST_REASON = "the Agora restarted";
 export type LostKind = "cut-off" | "wrapping";
 type Restored = NonNullable<ReturnType<typeof restoredFrom>>;
 

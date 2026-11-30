@@ -152,7 +152,7 @@
 #                                            (AssemblerTest#refreshContentForE2E), about 3.5 min. Not a full rebuild: that is
 #                                            `dp-ci.sh build` (about 40 min).
 #       The old values reuse and content are refused, naming the new one. The log names the package it ran on: an
-#       `E2E_PACKAGE mode=... built_from=... commit_under_test=... files_copied=<n>` line. The loop also serves the AI Hub
+#       `E2E_PACKAGE mode=... built_from=... commit_under_test=... files_copied=<n>` line. The loop also serves the Agora
 #       start page from the `ui-startpage` sources (`next dev`, the Dockerfile's devserver stage, image
 #       ai-hub-ai-hub-frend:dev; line AI_HUB_FROM_SOURCES=<path>): a Canvas change needs no image build. `e2e` keeps the
 #       production image. Every variable of `e2e` above applies (E2E_RETRIES: 0, a targeted run).
@@ -165,7 +165,7 @@
 #
 #   bash asbl/ci/dp-ci.sh quality
 #       The quality tools (lint, bug finder, format check, complexity, docs). Compiles the Java modules without tests and
-#       installs the npm dependencies of the two frontends (the AI Hub in a scratch copy, never in the tree), then runs each
+#       installs the npm dependencies of the two frontends (the Agora in a scratch copy, never in the tree), then runs each
 #       tool one after the other. No package, no tests. Never gating: a tool that fails is recorded and the run goes on.
 #       Each tool leaves its report as <log>-quality-<tool> next to the run log. Ends with one parsable line:
 #       QUALITY_RESULT tools=N ok=N failed=N <tool>=<ok|rcN> ... exit=0
@@ -173,7 +173,7 @@
 #   bash asbl/ci/dp-ci.sh dev [--live | --pinned <sha> | --refresh-content [--pinned]]
 #       --live [the default]: the dev web server (`npm run custom:start-server-and-ui-web`) in frend/reporting/testground/e2e,
 #       from this checkout as it is saved, hot-reloading, in container datapallas-dev: https://dp-dev-live.bkstg.flowkraft.com
-#       (https://dp-dev.bkstg.flowkraft.com is an alias). It also runs the AI Hub as `next dev` from its sources, hot-reloading,
+#       (https://dp-dev.bkstg.flowkraft.com is an alias). It also runs the Agora as `next dev` from its sources, hot-reloading,
 #       in the app's own container flowkraft-ai-hub-frend (Letta Code, the key-proxy, the voice keys: the agents work there):
 #       https://dp-dev-aihub.bkstg.flowkraft.com. build, e2e and junit stop it while they run (they rebuild the backend and
 #       reset testground/e2e) and start it again when they end.
@@ -334,8 +334,8 @@ APPS_NETWORK=datapallas                               # the apps' own network (t
 RPROXY_CONTAINER=ints-rproxy-gateway-bkstg            # the bkstg reverse proxy; its per-host files:
 RPROXY_CONF_DIR=/var/kraft-internalsystems/rproxy-gateway-bkstg/config/nginx/reverse-proxy-confs/bkstg.flowkraft.com
 DEV_PORT=14201                                        # TCP forwarder to `ng serve` (localhost:4201) in that container
-AI_HUB_PORT=3000                                      # the AI Hub (ai_hub_dev), in --live only
-# The route to that dev AI Hub: nginx file dp-dev-aihub.subdomain.conf on this host sends it to
+AI_HUB_PORT=3000                                      # the Agora (ai_hub_dev), in --live only
+# The route to that dev Agora: nginx file dp-dev-aihub.subdomain.conf on this host sends it to
 # $DEV_CONTAINER:$AI_HUB_PORT, behind the same Authelia login as dp-dev itself. A private dev site
 # passes its own (DP_AIHUB_URL, and its own nginx file pointing at its own container).
 AI_HUB_URL=${DP_AIHUB_URL:-https://dp-dev-aihub.bkstg.flowkraft.com}
@@ -480,7 +480,7 @@ load_publish_target() {
 # --- Host firewall for e2e runs (plan §3 O14) -----------------------------------------------------------------------
 # ufw on internalsystems denies incoming AND outgoing traffic by default. That also blocks the host (and the
 # host-network dp-ci container) from reaching its own Docker containers on their published ports — the JasperReports
-# legacy renderer, MailHog, the DB starter packs — and blocks containers calling DataPallas back on 9090 (AI Hub,
+# legacy renderer, MailHog, the DB starter packs — and blocks containers calling DataPallas back on 9090 (Agora,
 # Next.js, Grails). An e2e run needs both, so the launcher opens exactly two rules tagged dp-ci-e2e for the length of
 # the run and a detached watcher removes them once dp-ci is gone. Nothing permanent; setup-firewall.sh is untouched.
 # The databases needed a third rule for a while (plan §3 O18): the shipped server reached a starter pack through
@@ -1599,21 +1599,21 @@ $freed = @($left | Where-Object { -not (Test-Path -LiteralPath $_.FullName) }).C
 PS
 }
 
-# The apps the tests start (the AI Hub, the playgrounds) run from images compose builds from their _apps sources, and
-# compose reuses an image that already exists: on 2026-11-01 the VM's AI Hub image dated from 2026-10-21, so a Canvas fix
-# (00e6242f) never reached the tests. Removing every app's images at each lane start then cost the VM a 37 min AI Hub
+# The apps the tests start (the Agora, the playgrounds) run from images compose builds from their _apps sources, and
+# compose reuses an image that already exists: on 2026-11-01 the VM's Agora image dated from 2026-10-21, so a Canvas fix
+# (00e6242f) never reached the tests. Removing every app's images at each lane start then cost the VM a 37 min Agora
 # build each time, so an app's built images go only when what they are built from changed (app_images_plan). A record
 # per app holds what its images are built from; it is written once they are gone, so a failed drop is tried again.
 APPS_IN_REPO=asbl/src/main/external-resources/db-template/_apps
 # What NoExeAssembler copies into an app's folder from elsewhere ("<app folder> <path>"), part of what its images are
-# built from: the portal plugin's paystub views (the AI Hub's prompt copy goes into no image)
+# built from: the portal plugin's paystub views (the Agora's prompt copy goes into no image)
 APPS_ASSEMBLED_FROM="cms-webportal-playground bkend/reporting/src/main/external-resources/template/samples/webportal"
 
 # app_sources_key <commit> <folder>: one hash of what the app's images are built from at <commit>: its folder, the build
-# contexts its compose file names (the AI Hub's code-server: ../__devcontainer) and what the assembler copies into it;
+# contexts its compose file names (the Agora's code-server: ../__devcontainer) and what the assembler copies into it;
 # "-" when one of them is not in <commit>. The paths are sorted with LC_ALL=C, so every caller gets the same key: under
 # en_US.UTF-8 (Jenkins) sort ignores the underscores of _ai-hub and __devcontainer, under C (a shell, an agent) it does
-# not, and the AI Hub's key differed by caller; 16.6.2's Windows Docker proof then rebuilt its unchanged images (32 min)
+# not, and the Agora's key differed by caller; 16.6.2's Windows Docker proof then rebuilt its unchanged images (32 min)
 app_sources_key() {
   local commit=$1 folder=$2 path object key=""
   for path in $( { echo "$APPS_IN_REPO/$folder"
@@ -1763,7 +1763,7 @@ win_e2e() {
   # laptop never noticed that starting an app BUILDS its image on first use. Measured cold on the
   # CI VM: npm install 959 s + next build 157 s = ~19 min, well past the old 15 min wait ceiling.
   # A seeded app cannot be pre-warmed the way plan .docs/linux-cicd-plan.md R1 suggests for the
-  # blueprint apps (AI Hub, CloudBeaver, BI, WordPress): docker compose names the image after the
+  # blueprint apps (Agora, CloudBeaver, BI, WordPress): docker compose names the image after the
   # project DIRECTORY, and a scaffolded copy's directory does not exist until the test creates it,
   # so its build cannot happen before the run. 40 min clears the measured build twice over and
   # still bounds a hung wait; the 90 min test ceiling leaves room for the one test that starts two
@@ -2130,7 +2130,7 @@ win_web_result() {
 # lane tests is where it meets Windows: the bundle's folders bind-mounted from NTFS, the server starting apps through
 # Docker Desktop's docker.sock with Windows host paths, the published port. Hence a light set and not the full suite:
 # asbl/ci/light-set.txt, below.
-# Unlike Linux, the images compose builds for the apps are kept between runs: the AI Hub's take hours to build on the VM,
+# Unlike Linux, the images compose builds for the apps are kept between runs: the Agora's take hours to build on the VM,
 # and what is in them is the Linux docker-server lane's to prove; starting them from Windows is this one's.
 # The specs run from the VM's checkout and the node_modules already in it, as the Electron lane's do.
 
@@ -3210,9 +3210,9 @@ PS
   [ "$probe" = "$expected" ] && [ "$fw" = 0 ]
 }
 
-# The apps DataPallas starts (AI Hub, playgrounds, CloudBeaver, ...) work from dp-dev as from an installation:
+# The apps DataPallas starts (Agora, playgrounds, CloudBeaver, ...) work from dp-dev as from an installation:
 # - their servers find DataPallas as `datapallas-server` on the `datapallas` network, the Docker server's own name
-#   and network (asbl/docker/docker-compose.yml): DP_API_URL for the AI Hub, Grails' RbUtils tries it first;
+#   and network (asbl/docker/docker-compose.yml): DP_API_URL for the Agora, Grails' RbUtils tries it first;
 # - a browser finds each app at https://<dev host>-<port>.<domain>: DP_APPS_URL is the Apps URL DataPallas uses
 #   until one is saved in More Settings, and dev_app_proxies() makes those hosts on the reverse proxy;
 # - the sign-in cookie covers the whole domain, so the app hosts see the same signed-in user.
@@ -3317,7 +3317,7 @@ start_dev_container() {
   docker network connect --alias datapallas-server "$APPS_NETWORK" "$DEV_CONTAINER" || return 1
   dev_app_proxies "${host%%.*}" "${host#*.}" || echo "dp-dev apps: the app hosts are not in place"
   echo "dp-dev:  $DEV_CONTAINER started, $DEV_URL answers once the backend and UI have compiled (a few minutes)"
-  echo "ai-hub:  $AI_HUB_URL - the AI Hub start page and the Canvas, from the sources, hot-reloading"
+  echo "ai-hub:  $AI_HUB_URL - the Agora start page and the Canvas, from the sources, hot-reloading"
   echo "log:     $log   (also $LOG_DIR/$DEV_LOG_LINK)"
 }
 
@@ -3447,7 +3447,7 @@ if [ "${1:-}" = "--inside" ]; then
   }
 
   # What the e2e runs is the product as it is PACKAGED, not as it is in the tree: the testground is a copy of
-  # asbl/target/package/verified-db-noexe (the AI Hub apps, db-template, config, scripts), and only the Java
+  # asbl/target/package/verified-db-noexe (the Agora apps, db-template, config, scripts), and only the Java
   # jars and the Angular UI are rebuilt from source on every run. A package from an older commit therefore
   # tests old code under a new commit's name (2026-10-03: a 22 Sep package, still sending `LIMIT 500` to SQL
   # Server, was run as if it were current). So the package carries a stamp of the commit it was built from, and an
@@ -3646,7 +3646,7 @@ if [ "${1:-}" = "--inside" ]; then
     return $rc
   }
 
-  # The AI Hub start page served from the ui-startpage SOURCES instead of from the
+  # The Agora start page served from the ui-startpage SOURCES instead of from the
   # ai-hub-ai-hub-frend image. What it changes, and why:
   #   - the start page is a Next app, and `next dev` compiles the page that is asked for from the
   #     files as they are. The sources are bind-mounted over /app, so a Canvas change costs that
@@ -3705,7 +3705,7 @@ AIHUBPY
   # app_image_current_in_runner <compose folder> <folder under _apps>: in a runner (E2E_RUNNER), the app's images are
   # there and its key record (LOG_DIR/app-images, as app_images_refresh keeps them) is the key of its sources now.
   # Why: asbl/ci/e2e-runners.sh copies this host's images in with docker save | docker load, which keeps the ids but no
-  # build cache, so a `docker compose build` there would build every app again (the AI Hub: about 30 min)
+  # build cache, so a `docker compose build` there would build every app again (the Agora: about 30 min)
   app_image_current_in_runner() {
     local dir=$1 folder=$2 record key built image
     [ -n "${E2E_RUNNER:-}" ] || return 1
@@ -4095,7 +4095,7 @@ HTML
     (cd frend/reporting && npm run custom:start-server-and-ui-web)
   }
 
-  # The AI Hub of dp-dev: the app's own container, flowkraft-ai-hub-frend, running `next dev` from the sources of this
+  # The Agora of dp-dev: the app's own container, flowkraft-ai-hub-frend, running `next dev` from the sources of this
   # checkout (aihub_from_sources above), so it hot-reloads like the rest of the UI AND is wired as an installation's is:
   # its compose service mounts Letta Code's token, the key-proxy's files, Letta Code's data and the voice keys. (It was
   # `next dev` inside this container, which had none of them, so every agent showed "not on Letta Code yet".)
@@ -4106,10 +4106,10 @@ HTML
   #   - so next dev's output is the checkout's ui-startpage/.next (gitignored), given to that user, and not a volume
   #     the image fills as root. node_modules comes from the image just built: the old container's anonymous volume
   #     goes with it (compose rm -v), or it would outlive a package.json change.
-  # The AI Hub's containers have fixed names, one set per host, and they belong to dp-dev: a private dev site
+  # The Agora's containers have fixed names, one set per host, and they belong to dp-dev: a private dev site
   # (DP_DEV_CONTAINER) keeps `next dev` in its own container (ai_hub_next_dev), as before.
   # Packaging still builds the hub the production way; this is only the dev lane. Never fatal: a dev server
-  # without the AI Hub is still a usable dev server.
+  # without the Agora is still a usable dev server.
   ai_hub_dev() {
     [ "$DEV_CONTAINER" = datapallas-dev ] || { ai_hub_next_dev; return 0; }
     local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
@@ -4142,7 +4142,7 @@ AIHUBDEVPY
     echo "ai-hub: flowkraft-ai-hub-frend runs next dev from $u, at $AI_HUB_URL"
   }
 
-  # A private dev site's AI Hub: `next dev` in its own container, on port $AI_HUB_PORT. It has no Letta Code token
+  # A private dev site's Agora: `next dev` in its own container, on port $AI_HUB_PORT. It has no Letta Code token
   # and no key-proxy, so its agents do not answer; the pages and the Canvas work.
   ai_hub_next_dev() {
     local d="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
@@ -4350,7 +4350,7 @@ AIHUBDEVPY
     return 0
   }
   # SpotBugs and Javadoc need the compiled classes of the four Java modules; ESLint, Prettier and Compodoc need node_modules.
-  # The AI Hub app is copied to a scratch folder first, so no node_modules or lock file ever lands in the tree
+  # The Agora app is copied to a scratch folder first, so no node_modules or lock file ever lands in the tree
   # (db-template is packaged); QUALITY_AIHUB is that copy.
   QUALITY_AIHUB=/tmp/dp-quality/ai-hub
   quality_prepare() {
@@ -4381,7 +4381,7 @@ AIHUBDEVPY
   }
   # ESLint (J13): problems only, written as checkstyle XML, which Warnings Next Generation reads. ESLint exits 1 when it finds problems, so the
   # test of success is a complete XML, not the exit code. The Angular app keeps ESLint 8 and its .eslintrc.json (package.json script lint:report);
-  # the AI Hub (ESLint 9, eslint.config.mjs) runs in the scratch copy, where the checkstyle formatter (removed from ESLint 9) is installed.
+  # the Agora (ESLint 9, eslint.config.mjs) runs in the scratch copy, where the checkstyle formatter (removed from ESLint 9) is installed.
   quality_eslint() {  # quality_eslint <name> <folder> <command...>
     local name="$1" dir="$2" out; shift 2
     out=$(quality_out "$name") || return 1

@@ -45,7 +45,7 @@ import com.flowkraft.license.model.LicenseDetails;
  * The two dashboard lists, called as the screens call them.
  *
  * <p>{@code GET /api/iam/dashboards} is what the group dialog offers to tick;
- * {@code GET /api/me/dashboards} is what the AI Hub renders its viewer page and its switcher from;
+ * {@code GET /api/me/dashboards} is what the Agora renders its viewer page and its switcher from;
  * and {@code opensOn} on the user listing is what the Edit User dialog shows an admin. All three have
  * to agree about which dashboards a viewer has, which is why they are tested together and against one
  * store.

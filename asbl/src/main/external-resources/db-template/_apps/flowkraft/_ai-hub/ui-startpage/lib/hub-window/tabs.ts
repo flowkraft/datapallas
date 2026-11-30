@@ -1,5 +1,5 @@
 /*
- * The tabs of the AI Hub window, in their order (N shows the next one; after the last, the first): an agent tab shows its agent's Kanban board
+ * The tabs of the Agora window, in their order (N shows the next one; after the last, the first): an agent tab shows its agent's Kanban board
  * as slides and its chat box; the Grails / Next.js tab has a switch for whose (Hermes for Grails, Apollo for Next.js); Plans shows the plans.
  * Athena's tab is the first and the one P opens. Athena's and the builders' tabs have the Code Server inner tab: on the builder's project,
  * on Athena's office (she has no project).

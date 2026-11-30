@@ -210,7 +210,7 @@ function isServerEdition(): boolean {
  * neither the session nor the CSRF cookie.
  *
  * Limited to this installation's own backend port on loopback, so the key never travels to the
- * containers DataPallas starts (AI Hub, the portals) or anywhere off the machine.
+ * containers DataPallas starts (Agora, the portals) or anywhere off the machine.
  */
 function readInstallationKey(): string {
   try {

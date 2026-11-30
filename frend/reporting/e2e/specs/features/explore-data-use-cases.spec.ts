@@ -289,19 +289,19 @@ async function teardownGeoLocations(): Promise<void> {
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // TEST SUITE — 22 independent tests, one per dashboard (~55 min total)
-// Shared setup: connection + AI Hub + external browser created once in beforeAll.
+// Shared setup: connection + Agora + external browser created once in beforeAll.
 // Each test is independent: a failure in D3 does NOT prevent D4–D22 from running.
 // ═══════════════════════════════════════════════════════════════════════════════
 
 test.describe('Data Canvas Use Cases', () => {
   let externalBrowser: Browser | null = null;
   let page: Page;
-  // Stored so afterAll can stop the AI Hub server regardless of test outcome
+  // Stored so afterAll can stop the Agora server regardless of test outcome
   let electronPage: Page | null = null;
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    // Get the Electron/browser first page for connection + AI Hub setup
+    // Get the Electron/browser first page for connection + Agora setup
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const app = beforeAfterAll as any;
     electronPage = process.env.TEST_ENV === 'electron'
@@ -337,7 +337,7 @@ test.describe('Data Canvas Use Cases', () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     // Close the external Chromium browser first (fast, doesn't need Electron)
     if (externalBrowser) await externalBrowser.close();
-    // Stop the AI Hub server via the Electron app — runs whether tests pass or fail
+    // Stop the Agora server via the Electron app — runs whether tests pass or fail
     if (electronPage) {
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(electronPage).gotoApps(),

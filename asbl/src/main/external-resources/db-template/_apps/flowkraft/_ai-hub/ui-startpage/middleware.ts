@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
- * Route protection for the AI Hub, derived from DataPallas rather than configured.
+ * Route protection for the Agora, derived from DataPallas rather than configured.
  *
  * HOW IT WORKS
  *
@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
  *
  * WHO IS ALLOWED IN AT ALL
  *
- * Being signed in is not enough. The AI Hub is an authoring tool — every part of it writes
+ * Being signed in is not enough. The Agora is an authoring tool — every part of it writes
  * explorations, cubes, dashboards or agent configuration — so it is for {@code ADMIN} and
  * {@code REPORT_AUTHOR}. A {@code JOB_OPERATOR} runs jobs and reads their output; there is nothing
  * here they can do, so they are turned away at the door rather than let in to a shell where every
@@ -282,7 +282,7 @@ function refuseRole(request: NextRequest) {
  * so there is still only one account store and one password, exactly as before.
  *
  * <p>This used to redirect to {@code :9090}, and that was wrong twice over. It assumed DataPallas was
- * reachable on that port from wherever the browser happened to be — not true when the AI Hub is opened
+ * reachable on that port from wherever the browser happened to be — not true when the Agora is opened
  * from another machine, and meaningless when DataPallas is the desktop app rather than a web server.
  * And because the redirect fired on every unauthenticated page load, the sign-in form this app ships
  * could never appear, which left anyone signed in as the wrong user with no way to become another one.

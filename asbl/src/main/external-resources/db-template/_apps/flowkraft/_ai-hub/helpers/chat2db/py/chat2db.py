@@ -174,7 +174,7 @@ class Chat2DB:
         """The database connected for this code, reopened if it was closed for being idle.
 
         None when the code was never connected here: the details to open it only ever come from
-        /api/connect, which the AI Hub checks against the caller's rights first.
+        /api/connect, which the Agora checks against the caller's rights first.
         """
         if not connection_code:
             return None

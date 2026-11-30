@@ -2,7 +2,7 @@ import { boardPath, type BoardInfo, type Card, type ColumnKey } from "../agent-b
 import { isPlanTag } from "../agent-board/boardLinks";
 
 /*
- * An agent's Kanban board as the slides of its tab in the AI Hub window: one card per slide, Doing first, then To Do, then Done; the stamp says
+ * An agent's Kanban board as the slides of its tab in the Agora window: one card per slide, Doing first, then To Do, then Done; the stamp says
  * which and where ("DOING 1 of 1", "TO DO 3 of 15") in the column's colour; the card's lines (started, deadline, blocked by, depends on, class,
  * reference, closed), its other lines, and its plan tags (a click on one opens that TODO on the Plans tab). Read only: only the agent writes it.
  */

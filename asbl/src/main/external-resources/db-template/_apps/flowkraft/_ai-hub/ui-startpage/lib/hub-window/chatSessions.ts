@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { withLookingAt } from "./lookingAt";
 
 /*
- * The AI Hub window's chat with each agent: typed lines on the agent's lifelong conversation, through the agent's queue (the hub's
+ * The Agora window's chat with each agent: typed lines on the agent's lifelong conversation, through the agent's queue (the hub's
  * OpenAI-compatible endpoint, as the window's door). One turn at a time per agent here too: a line typed while the agent answers waits and goes
  * next; Stop ends the turn on its way, the waiting ones still go. Kept for the whole page life, apart from the screens: the window closed, its
  * chat box, inline or floating, shows the same lines; a turn on its way goes on. Each line is sent with what the user is looking at in front
@@ -55,7 +55,7 @@ async function streamTurn(agent: string, w: Waiting, signal: AbortSignal, fetche
       method: "POST", headers: { "Content-Type": "application/json", "X-AI-Hub-Door": "window" }, body: JSON.stringify(requestBody(w.text, w.pictures, w.block)), signal,
     });
     if (!res.ok || !res.body) {
-      let msg = `The AI Hub answered ${res.status}`;
+      let msg = `The Agora answered ${res.status}`;
       try { const j = await res.json(); msg = j?.error?.message || j?.error?.code || msg; } catch { /* keep it */ }
       patchLine(agent, w.id, { status: "error", error: msg });
       return;
@@ -84,7 +84,7 @@ async function streamTurn(agent: string, w: Waiting, signal: AbortSignal, fetche
   } catch (e) {
     const err = e as Error;
     if (signal.aborted || err?.name === "AbortError") patchLine(agent, w.id, { status: "stopped", text: acc });
-    else patchLine(agent, w.id, { status: "error", error: err?.message || "No connection to the AI Hub.", text: acc });
+    else patchLine(agent, w.id, { status: "error", error: err?.message || "No connection to the Agora.", text: acc });
   }
 }
 

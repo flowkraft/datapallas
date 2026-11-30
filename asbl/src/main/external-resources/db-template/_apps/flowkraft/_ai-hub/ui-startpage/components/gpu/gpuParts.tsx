@@ -87,7 +87,7 @@ export function OffersChooser({ source, onClose }: { source: ChooserSource; onCl
     if (fresh) q.set("fresh", "1");
     if (byDl) q.set("sort", "download");
     fetch(`/api/gpu-lc/offers?${q}`, { cache: "no-store" })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `The AI Hub answered ${r.status}.`); return j as OffersPage; })
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `The Agora answered ${r.status}.`); return j as OffersPage; })
       .then((j) => { if (live) { setData(j); setErr(""); } }).catch((e) => { if (live) setErr(String((e as Error).message || e)); }).finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [source.profile, source.precision, source.model, page, gpu, europe, fresh, byDl, fits]);

@@ -23,7 +23,7 @@ Do NOT use this skill for normal data work. If the user asks data questions like
 ## Architecture Overview
 
 CloudBeaver is a web database manager that DataPallas runs as a **standalone app** (its own docker-compose, not part
-of the AI Hub):
+of the Agora):
 - Compose file: `/datapallas/_apps/cloudbeaver/docker-compose.yml`, service `cloudbeaver`, container `rb-cloudbeaver`.
   Its UI is at `http://localhost:8978` (the host port can be changed with `HOST_PORT`).
 - The user starts and stops it in DataPallas: on a connection's screen, the apps menu lists **CloudBeaver (Database
@@ -84,7 +84,7 @@ yet.
 
 ## Restarting CloudBeaver
 
-I can't restart it myself: none of the AI Hub's containers can run Docker. I give the user the command, to run in the
+I can't restart it myself: none of the Agora's containers can run Docker. I give the user the command, to run in the
 DataPallas installation folder:
 
 ```bash

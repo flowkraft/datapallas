@@ -53,9 +53,9 @@ RUN curl -fsSL -o /tmp/cft.zip "https://storage.googleapis.com/chrome-for-testin
  && mkdir -p /opt/chrome-for-testing && unzip -q /tmp/cft.zip -d /opt/chrome-for-testing && rm /tmp/cft.zip \
  && /opt/chrome-for-testing/chrome-linux64/chrome --version | grep -q "${CFT_VERSION}"
 
-# node-gyp toolchain. The AI Hub start page depends on better-sqlite3, which has no prebuilt binary for
+# node-gyp toolchain. The Agora start page depends on better-sqlite3, which has no prebuilt binary for
 # this image and falls back to compiling, so its `npm install` died with "gyp ERR! stack Error: not
-# found: make". That is what failed the AI Hub build step, and it is also what `next dev` needs to run
+# found: make". That is what failed the Agora build step, and it is also what `next dev` needs to run
 # the start page from its sources. Appended as its own layer on purpose: putting it in the first
 # apt-get above would invalidate every cached layer below it, including the Chrome download.
 RUN apt-get update && apt-get install -y --no-install-recommends make g++ python3 \

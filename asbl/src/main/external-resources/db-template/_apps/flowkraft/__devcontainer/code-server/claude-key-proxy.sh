@@ -1,4 +1,4 @@
-# Claude Code through the AI Hub's key-proxy while the Anthropic account is connected in AI Providers: the hub then writes this
+# Claude Code through the Agora's key-proxy while the Anthropic account is connected in AI Providers: the hub then writes this
 # install's code-server token here, and the proxy swaps it for the account's key (the key itself never comes into this container).
 # Without the token Claude Code uses a Claude login (`claude`, then /login). Sourced by code-server's start (the Claude Code
 # extension) and by every terminal (/etc/bash.bashrc), so a terminal opened after the account changed follows it.

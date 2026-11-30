@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useDpSession } from '@/components/layout/DpSession';
 
 /**
- * Signs the visitor in to DataPallas, without the AI Hub owning any of it.
+ * Signs the visitor in to DataPallas, without the Agora owning any of it.
  *
  * <p>There is no second account store here and no session of this app's own. The form posts through
  * this app's proxy to the DataPallas login endpoint, and the session the backend issues is relayed
@@ -12,14 +12,14 @@ import { useDpSession } from '@/components/layout/DpSession';
  * one session then works for this app on :8440 and for DataPallas on :9090 alike — sign in from
  * either, and you are signed in to both.
  *
- * <p>So arriving at the AI Hub first works exactly as well as arriving at DataPallas first, which is
+ * <p>So arriving at the Agora first works exactly as well as arriving at DataPallas first, which is
  * the point: nobody should have to know which of the two is "the real" login.
  *
  * <p>Renders its children untouched on DataPallas Desktop, and once someone is signed in.
  *
  * <h2>Signed in as the wrong person</h2>
  *
- * The AI Hub is for authoring, so {@code JOB_OPERATOR} has nothing to do here. That refusal is shown
+ * The Agora is for authoring, so {@code JOB_OPERATOR} has nothing to do here. That refusal is shown
  * on THIS screen, above this form, rather than on a page of its own — because "you cannot use this"
  * and "here is how to sign in as somebody who can" are the same moment. A separate refusal page is a
  * dead end: it names a problem and then offers no way to act on it, and the person reading it is
@@ -84,7 +84,7 @@ export function SignInGate({ children }: { children: React.ReactNode }) {
       });
 
       if (response.ok) {
-        // Signed in — but the AI Hub is for authors. An operator's credentials are correct and their
+        // Signed in — but the Agora is for authors. An operator's credentials are correct and their
         // session is real, so answering here rather than reloading is the difference between being
         // told why and watching the login screen come back for no stated reason.
         const identity = await response.json().catch(() => null);

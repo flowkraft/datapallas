@@ -181,7 +181,7 @@ export class SelfServicePortalsTestHelper {
       .waitOnElementToBecomeVisible(spinnerSel, timeout)
       .waitOnElementToContainText(stateSel, 'starting', timeout)
       .consoleLog(`App '${appId}' is starting...`);
-    // A start the page shows failed ends here at once, with the server's reason (chain b's AI Hub waited 67 + 62 min)
+    // A start the page shows failed ends here at once, with the server's reason (chain b's Agora waited 67 + 62 min)
     return AppsTestHelper.waitUntilRunningUnlessItsStartFailed(ft, appId, startLines, timeout)
       .waitOnElementToBecomeEnabled(btnSel, timeout)
       .waitOnElementToContainText(stateSel, 'running', timeout)

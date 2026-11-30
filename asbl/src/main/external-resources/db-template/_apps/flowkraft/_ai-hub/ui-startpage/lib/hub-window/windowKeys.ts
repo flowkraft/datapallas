@@ -1,7 +1,7 @@
 import { altDigit, shortcutLetter, sizeKey } from "./keys";
 
 /*
- * The AI Hub window's keys (the letter alone while not typing, Alt+the letter anywhere; keys.ts):
+ * The Agora window's keys (the letter alone while not typing, Alt+the letter anywhere; keys.ts):
  *   P            opens the window on Athena's tab, on every page (shown or minimized, it comes back on her tab); not Alt+P: the Prompts window
  *   Alt+1        minimizes the window to its bar, or brings it back; not open: opens it
  *   Alt+2        shows or minimizes the chat box (none yet: the tab's agent's)

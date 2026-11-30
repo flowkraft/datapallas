@@ -94,7 +94,7 @@ export function AINavbar() {
             support@datapallas.com
           </a>
 
-          {/* Plans (P anywhere): the AI Hub window, on Athena's tab first; its tabs hold the agents' boards and the Plans. */}
+          {/* Plans (P anywhere): the Agora window, on Athena's tab first; its tabs hold the agents' boards and the Plans. */}
           {!needsSignIn && !dashboardsOnly && canUseAi && (
             <button
               id="navbar-hub-window-button"

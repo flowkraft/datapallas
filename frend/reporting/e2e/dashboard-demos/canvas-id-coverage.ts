@@ -199,7 +199,7 @@ function idExpression(body: string): string | null {
   return null;
 }
 
-/** A source path as the table shows it: from the AI Hub's `ui-startpage/` or from the repo root. */
+/** A source path as the table shows it: from the Agora's `ui-startpage/` or from the repo root. */
 function display(file: string): string {
   return file.startsWith(AI_HUB) ? path.relative(AI_HUB, file) : path.relative(ROOT, file);
 }

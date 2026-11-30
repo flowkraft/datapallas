@@ -1,7 +1,7 @@
 // Type-aware icon picker for schema browsers, field dropdowns, detail labels.
 // Returns a tiny React functional component to render next to the column name.
 //
-// Consumers: QueryBuilder column list, AI-Hub table picker, Pivot row/col
+// Consumers: QueryBuilder column list, Agora table picker, Pivot row/col
 // pickers, Slicer target picker, DetailWidget key labels.
 //
 // The order of checks matters — more specific wins over more generic

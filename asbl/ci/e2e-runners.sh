@@ -145,7 +145,7 @@ runner_images() {
 # ---- start ----
 # remove_containers_of_last_run <n>: every container left in runner n's engine. The volume keeps them with the images, and
 # the apps' compose files say restart: unless-stopped, so the engine brings them back by itself as it starts: 16.6.3's
-# Abort left Rundeck, the server and the AI Hub in runner 1's volume, to run again before the next round's first test. A
+# Abort left Rundeck, the server and the Agora in runner 1's volume, to run again before the next round's first test. A
 # runner being started has no lane yet, so all of them are leftovers. Images and the apps' data volumes stay. A failure
 # only warns: the round goes on and collects what follows from it.
 remove_containers_of_last_run() {

@@ -9,13 +9,13 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "/leave", args: "<agent>", arg: "agent", meeting: true, help: "That agent leaves the meeting now and the others go on (not the first agent, nor the facilitator); an agent also leaves when you tell it so" },
   { name: "/skip", args: "<agent>", arg: "agent", meeting: true, help: "That agent is out of the current round (its answer on its way stops)" },
   { name: "/todolist", args: "[--wait-for-go | --auto-work] [request]", help: "The todo list of this call or meeting, kept by one agent: made, or shown; with words, the keeper does what they ask (\"make todos for everything we discussed\")" },
-  { name: "/autocompact", args: "[150k | off | reset] [--agent]", help: "Where the agents compact their conversation: all of them, or one (--athena); answered by the AI Hub, no agent gets it (/autocompact help)" },
+  { name: "/autocompact", args: "[150k | off | reset] [--agent]", help: "Where the agents compact their conversation: all of them, or one (--athena); answered by the Agora, no agent gets it (/autocompact help)" },
   { name: "/plan-write", meeting: true, help: "The first agent writes the minutes of the meeting so far, then a plan from them (the Plans tab); the meeting goes on. Only when the first agent writes plans" },
   { name: "/stop", help: "Nobody talks any more: the answers on their way stop, the lines no agent has read yet are gone" },
   { name: "/end", help: "Ends it; a meeting gets its Minutes of Meeting (the History)" },
 ];
 
-/** A line that is the /autocompact command: the AI Hub answers it (Auto Compact), in a chat, a call or a meeting. */
+/** A line that is the /autocompact command: the Agora answers it (Auto Compact), in a chat, a call or a meeting. */
 export const isAutocompact = (text: string) => /^\/autocompact(?:\s|$)/i.test(text.trim());
 /** A line that is the /todolist command (a call or meeting's own). */
 export const isTodolist = (text: string) => /^\/todolist(?:\s|$)/i.test(text.trim());

@@ -1,10 +1,10 @@
-// Writes ai-hub-sql.generated.json: every AI Hub case's SQL, for each of the
+// Writes ai-hub-sql.generated.json: every Agora case's SQL, for each of the
 // nine vendor keys, built by the very functions the product calls.
 //
 // Why a committed file. The generator is TypeScript and the databases are
-// reached from Java, which is how production splits it too: AI Hub builds the
+// reached from Java, which is how production splits it too: Agora builds the
 // SQL and the backend runs it. So the SQL crosses the line as a file - written
-// here, read by the AI Hub half of GeneratedSqlAllVendorsTest - and because it
+// here, read by the Agora half of GeneratedSqlAllVendorsTest - and because it
 // is committed, a change to the generator shows up in review as a per-vendor
 // SQL diff. Jasmine block 10 fails when the file is stale and names this
 // command.

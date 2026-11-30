@@ -4,7 +4,7 @@ import argparse, json, os, sys, urllib.error, urllib.request
 
 
 def url(op):
-    # the key-proxy in my namespace: it names me by my Linux user and passes the message to the AI Hub
+    # the key-proxy in my namespace: it names me by my Linux user and passes the message to the Agora
     return os.environ.get("A2A_URL", "http://127.0.0.1:8080/_a2a").rstrip("/") + "/" + op
 
 
@@ -26,7 +26,7 @@ def call(op, body):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Messages between the AI Hub's agents")
+    p = argparse.ArgumentParser(description="Messages between the Agora's agents")
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("send", help="send one message to a colleague")
     s.add_argument("to", help="the colleague's key: athena, hephaestus, hermes, apollo, mnemosyne")

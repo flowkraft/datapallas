@@ -20,7 +20,7 @@ export type TeamCard = {
   /** Shown after the name on its card: "Athena (Data Lead)". */
   role?: string;
   description: string;
-  /** Mnemosyne's Chat is her own page; the others' opens the AI Hub window on their tab. */
+  /** Mnemosyne's Chat is her own page; the others' opens the Agora window on their tab. */
   chatHref: string;
   /** The agent keeps a Kanban board (Mnemosyne does not). */
   hasBoard: boolean;

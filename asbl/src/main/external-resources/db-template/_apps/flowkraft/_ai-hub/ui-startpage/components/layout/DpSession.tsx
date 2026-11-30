@@ -72,7 +72,7 @@ const Context = createContext<DpSession>({
   canUseAi: true,
 });
 
-/** Who is using the AI Hub. One probe, read by the navbar and the gate alike. */
+/** Who is using the Agora. One probe, read by the navbar and the gate alike. */
 export function useDpSession() {
   return useContext(Context);
 }

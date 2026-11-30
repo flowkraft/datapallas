@@ -34,7 +34,7 @@
   //
   // MODE 1 — "Data Push" (parent fetches data, passes via props)
   //   Props: [data], [field], [format]
-  //   Parent (e.g. AI Hub Data Canvas) calls the API, gets reportData, then renders:
+  //   Parent (e.g. Agora Data Canvas) calls the API, gets reportData, then renders:
   //     <rb-value [data]="result.reportData" field="total" format="currency">
   //   Used when the parent already has the data (live ad-hoc queries, dashboard
   //   value cards backed by a Data Canvas widget) and there is no reportId yet.
@@ -74,7 +74,7 @@
   export let reportParams: Record<string, string> = {};
 
   // ============================================================================
-  // Mode 1 Prop — data push from parent (e.g., AI Hub Data Canvas)
+  // Mode 1 Prop — data push from parent (e.g., Agora Data Canvas)
   // ============================================================================
   export let data: Record<string, any>[] = [];
 

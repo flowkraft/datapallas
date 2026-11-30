@@ -1896,7 +1896,7 @@ function configureAndRunReportGeneration2(
               .elementShouldNotBeVisible('#noUbiquitousLanguageContentInfo')
               .elementShouldNotBeVisible('#btnUbiquitousLanguageStartEditing')
               .elementShouldNotBeVisible('#ubiquitousLanguageEditor')
-              // TODO: Write Chat2DB tab e2e tests for FlowKraft AI Hub app
+              // TODO: Write Chat2DB tab e2e tests for FlowKraft Agora app
               .click('#tab-btn-toolsTab')
               .click('#btnCloseDbConnectionModal');
 

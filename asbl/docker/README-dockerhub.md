@@ -122,7 +122,7 @@ Mounting `/var/run/docker.sock` lets DataPallas start portals, StarterPacks, and
 
 ### API key
 
-For integrations rather than people — a scheduler, an embedding host app, the AI Hub proxy. The browser UI signs in with a session cookie and needs no key.
+For integrations rather than people — a scheduler, an embedding host app, the Agora proxy. The browser UI signs in with a session cookie and needs no key.
 
 It is generated on first start at `/app/config/_internal/api-key.txt`, so it persists with the config volume:
 

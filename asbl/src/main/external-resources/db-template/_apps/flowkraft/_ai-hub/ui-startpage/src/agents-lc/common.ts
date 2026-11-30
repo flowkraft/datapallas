@@ -1,4 +1,4 @@
-// The AI Hub's agents on Letta Code. Parallel to src/agents (the old Letta): nothing here imports from there.
+// The Agora's agents on Letta Code. Parallel to src/agents (the old Letta): nothing here imports from there.
 
 export type PermissionMode = "standard" | "acceptEdits" | "unrestricted" | "strict";
 

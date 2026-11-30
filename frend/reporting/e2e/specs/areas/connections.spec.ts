@@ -2354,11 +2354,11 @@ CustomerCustomerDemo }|--|| CustomerDemographics : "CustomerTypeID"
   );
 
   // ============================================================
-  // T19: Explore Data tab — AI Hub start/stop + ai-manager state
+  // T19: Explore Data tab — Agora start/stop + ai-manager state
   // Outside vendor loop (not vendor-specific)
   // ============================================================
   electronBeforeAfterAllTest(
-    'Explore Data tab: AI Hub start/stop lifecycle and ai-manager dropdown state',
+    'Explore Data tab: Agora start/stop lifecycle and ai-manager dropdown state',
     async ({ beforeAfterEach: firstPage }) => {
       test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
@@ -2375,9 +2375,9 @@ CustomerCustomerDemo }|--|| CustomerDemographics : "CustomerTypeID"
         .click('#tab-btn-toolsTab')
         .sleep(1000);
 
-      // Step 2: Assert AI Hub shown as stopped
+      // Step 2: Assert Agora shown as stopped
       ft = ft
-        .consoleLog('[T19] Step 2: Assert AI Hub is stopped')
+        .consoleLog('[T19] Step 2: Assert Agora is stopped')
         .waitOnElementToBecomeVisible('#appPanel_flowkraft-data-canvas')
         .elementShouldContainText('#appState_flowkraft-data-canvas', 'stopped')
         .elementShouldContainText('#btnStartStop_flowkraft-data-canvas', 'Start');
@@ -2391,9 +2391,9 @@ CustomerCustomerDemo }|--|| CustomerDemographics : "CustomerTypeID"
         .click('#btnAiDropdownToggle')
         .sleep(300);
 
-      // Step 4: Start AI Hub from apps-manager
+      // Step 4: Start Agora from apps-manager
       ft = ft
-        .consoleLog('[T19] Step 4: Starting AI Hub from Explore Data tab')
+        .consoleLog('[T19] Step 4: Starting Agora from Explore Data tab')
         .waitOnElementToBecomeEnabled('#btnStartStop_flowkraft-data-canvas')
         .click('#btnStartStop_flowkraft-data-canvas')
         .confirmDialogShouldBeVisible()
@@ -2402,14 +2402,14 @@ CustomerCustomerDemo }|--|| CustomerDemographics : "CustomerTypeID"
         .waitOnElementToBecomeDisabled('#btnStartStop_flowkraft-data-canvas')
         .waitOnElementToBecomeVisible('#appSpinner_flowkraft-data-canvas')
         .waitOnElementToContainText('#appState_flowkraft-data-canvas', 'starting')
-        .consoleLog('[T19] AI Hub is starting...')
-        // Wait for running state. The first start builds the AI Hub images (minutes on a cold host; the
+        .consoleLog('[T19] Agora is starting...')
+        // Wait for running state. The first start builds the Agora images (minutes on a cold host; the
         // old Rust bot took ~10 min alone), exactly what a real user waits for, so the wait is the app's own
         // budget - the one startApp uses - not the 100 s default of a warm start.
         .waitOnElementToBecomeEnabled('#btnStartStop_flowkraft-data-canvas', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
         .waitOnElementToContainText('#appState_flowkraft-data-canvas', 'running', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
         .waitOnElementToContainText('#btnStartStop_flowkraft-data-canvas', 'Stop', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
-        .consoleLog('[T19] AI Hub is running.');
+        .consoleLog('[T19] Agora is running.');
 
       // Step 5: Assert ai-manager dropdown shows running state
       ft = ft
@@ -2420,9 +2420,9 @@ CustomerCustomerDemo }|--|| CustomerDemographics : "CustomerTypeID"
         .click('#btnAiDropdownToggle')
         .sleep(300);
 
-      // Step 6: Stop AI Hub from apps-manager
+      // Step 6: Stop Agora from apps-manager
       ft = ft
-        .consoleLog('[T19] Step 6: Stopping AI Hub from Explore Data tab')
+        .consoleLog('[T19] Step 6: Stopping Agora from Explore Data tab')
         .waitOnElementToBecomeEnabled('#btnStartStop_flowkraft-data-canvas')
         .click('#btnStartStop_flowkraft-data-canvas')
         .confirmDialogShouldBeVisible()
@@ -2431,12 +2431,12 @@ CustomerCustomerDemo }|--|| CustomerDemographics : "CustomerTypeID"
         .waitOnElementToBecomeDisabled('#btnStartStop_flowkraft-data-canvas')
         .waitOnElementToBecomeVisible('#appSpinner_flowkraft-data-canvas')
         .waitOnElementToContainText('#appState_flowkraft-data-canvas', 'stopping')
-        .consoleLog('[T19] AI Hub is stopping...')
+        .consoleLog('[T19] Agora is stopping...')
         // Wait for stopped state (compose gives each database a 60 s shutdown window, nine containers)
         .waitOnElementToBecomeEnabled('#btnStartStop_flowkraft-data-canvas', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
         .waitOnElementToContainText('#appState_flowkraft-data-canvas', 'stopped', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
         .waitOnElementToContainText('#btnStartStop_flowkraft-data-canvas', 'Start', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
-        .consoleLog('[T19] AI Hub is stopped.');
+        .consoleLog('[T19] Agora is stopped.');
 
       // Step 7: Assert ai-manager dropdown shows stopped state again
       ft = ft

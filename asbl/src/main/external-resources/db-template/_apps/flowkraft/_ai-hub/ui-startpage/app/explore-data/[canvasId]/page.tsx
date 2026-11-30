@@ -123,7 +123,7 @@ export default function CanvasEditorPage({ params }: PageProps) {
 
   const handleSave = useCallback(() => { void flushSave(); }, [flushSave]);
 
-  // The AI Hub window on this canvas (canvas-door.ts): the "looking at" block says what only the running page knows (each widget's
+  // The Agora window on this canvas (canvas-door.ts): the "looking at" block says what only the running page knows (each widget's
   // rows or error and how long it took, the filters set or not, the selected widget); Athena's turn finds the pending autosave saved, and the canvas
   // she changed is shown as she left it.
   const { name, connectionId, widgets, queryResults, filterValues, parametersConfig } = store;

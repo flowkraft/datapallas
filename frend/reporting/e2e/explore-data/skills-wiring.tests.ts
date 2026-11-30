@@ -1,4 +1,4 @@
-// The skills of every AI Hub agent on Letta Code, as the agents' definitions give them (src/agents-lc).
+// The skills of every Agora agent on Letta Code, as the agents' definitions give them (src/agents-lc).
 //
 // Letta Code lists an agent's skills from each SKILL.md's frontmatter (name and description), so a skill named in a
 // definition without that folder or that frontmatter reaches the agent as nothing. This spec checks every agent's list

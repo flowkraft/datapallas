@@ -82,7 +82,7 @@ RUN install-ext jebbs.plantuml
 # Org Mode
 RUN install-ext realDestroyer.org-vscode
 
-# Kilo Code: a chat with the AI Hub's agents, through the hub's OpenAI-compatible endpoint (its Kilo mode).
+# Kilo Code: a chat with the Agora's agents, through the hub's OpenAI-compatible endpoint (its Kilo mode).
 # Preconfigured, so a fresh install works with no setup: kilo/ is Kilo's own config (one provider for every agent,
 # an agent file per agent with Kilo's own tools denied, its compaction and snapshots off), and code-server's User
 # settings turn off what would run by itself (the autocomplete backend at startup, the pool of spare git worktrees)
@@ -91,11 +91,11 @@ RUN install-ext kilocode.Kilo-Code@7.8.40
 COPY kilo/ /root/.config/kilo/
 COPY code-server/User/settings.json /root/.local/share/code-server/User/settings.json
 
-# Claude Code: no provider key in this container. While the Anthropic account is connected in the AI Hub's AI Providers it goes
+# Claude Code: no provider key in this container. While the Anthropic account is connected in the Agora's AI Providers it goes
 # through the key-proxy with this install's token, else it uses a Claude login (code-server/claude-key-proxy.sh says how).
 COPY code-server/claude-key-proxy.sh /etc/profile.d/claude-key-proxy.sh
 RUN echo '. /etc/profile.d/claude-key-proxy.sh' >> /etc/bash.bashrc
-# The code-server-key-proxy volume's folder belongs to the AI Hub's user (1001), which writes the token there: code-server
+# The code-server-key-proxy volume's folder belongs to the Agora's user (1001), which writes the token there: code-server
 # starts first, so the empty volume takes this folder's owner.
 RUN mkdir -p /run/key-proxy && chown 1001:1001 /run/key-proxy
 

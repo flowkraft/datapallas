@@ -1,5 +1,5 @@
 /*
- * The text block in front of each message the user types in the AI Hub window: what the user is looking at, so the agent knows what "this"
+ * The text block in front of each message the user types in the Agora window: what the user is looking at, so the agent knows what "this"
  * means. The tab and its slide (on an agent tab the board's card shown, on Plans the plan file and its slide), the Code Server when its inner
  * tab is in front, and the page behind the window (a page can say more about itself: setPageContext, e.g. the canvas on /explore-data), with
  * the errors the browser saw on it (pageProblems.ts: the console's and the network's, counted, a few).
@@ -26,7 +26,7 @@ const cut = (s: string) => (s.length > MAX_SLIDE ? `${s.slice(0, MAX_SLIDE)} …
 
 /** The block, one fact per line. */
 export function lookingAt(l: Looking): string {
-  const out = l.tab ? [`Looking at: the AI Hub window, tab "${l.tab}"`] : [];
+  const out = l.tab ? [`Looking at: the Agora window, tab "${l.tab}"`] : [];
   const b = l.board;
   if (b && b.boards !== false) {
     if (b.missing) out.push(`Topic: ${b.name}'s Kanban board ${b.file} (not made yet)`);

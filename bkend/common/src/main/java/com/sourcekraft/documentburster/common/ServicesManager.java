@@ -301,7 +301,7 @@ public class ServicesManager {
 	 * shipped Docker server. There the compose commands below run in here while the daemon is the host's,
 	 * so an app's relative bind mounts ("./config/synapse") would be resolved against /app/... — a path
 	 * that exists only in this container. Docker then creates empty folders and the app starts broken
-	 * (AI Hub's matrix-synapse: "homeserver.yaml does not exist").
+	 * (Agora's matrix-synapse: "homeserver.yaml does not exist").
 	 *
 	 * The mapping comes from this container's own mounts (its id is /etc/hostname), so it is the path in
 	 * the daemon's own form and needs nothing from the user. DATAPALLAS_HOST_DIR is an optional override
@@ -405,7 +405,7 @@ public class ServicesManager {
 	 * Checked on Docker Desktop for Windows (WSL 2 engine, 2026-10-26): from inside a container, compose with
 	 * --project-directory /host_mnt/c/... and a symlink of it to the mounted folder bound ./conf to the
 	 * real Windows folder (so did /run/desktop/mnt/host/c/... and /c/...). /host_mnt is the drives' own
-	 * path under the Hyper-V engine. Without it, AI Hub's matrix-synapse started on an empty folder.
+	 * path under the Hyper-V engine. Without it, Agora's matrix-synapse started on an empty folder.
 	 */
 	private static String daemonPathOf(String source) {
 		if (source.length() < 3 || !Character.isLetter(source.charAt(0)) || source.charAt(1) != ':'
@@ -1139,10 +1139,10 @@ public class ServicesManager {
 	 * We deliberately do NOT pass --no-deps: docker compose then honors depends_on, so a
 	 * dependent is only (re)started AFTER its dependencies are up again — exactly like a manual
 	 * whole-app restart. --force-recreate replaces ONLY the listed containers; already running
-	 * dependencies are left running because we do not pass --always-recreate-deps. So the AI
-	 * Hub's UI (ai-hub-frend) keeps running — only the named services cycle, in dependency order.
+	 * dependencies are left running because we do not pass --always-recreate-deps. So the Agora's
+	 * UI (ai-hub-frend) keeps running — only the named services cycle, in dependency order.
 	 *
-	 * Used by the AI Hub's AI Providers as 'app restart letta-code' when connecting Letta Code
+	 * Used by the Agora's AI Providers as 'app restart letta-code' when connecting Letta Code
 	 * again after a model change did not work.
 	 */
 	private static void handleAppRestart(String serviceName, String args) throws Exception {
@@ -1204,11 +1204,11 @@ public class ServicesManager {
 		if ("next-playground".equals(serviceName)) {
 			return appsFolderPath + "flowkraft/next-playground/docker-compose.yml";
 		}
-		// AI Hub frontend lives in flowkraft/_ai-hub subdirectory
+		// Agora frontend lives in flowkraft/_ai-hub subdirectory
 		if ("ai-hub-frend".equals(serviceName)) {
 			return appsFolderPath + "flowkraft/_ai-hub/docker-compose.yml";
 		}
-		// AI Hub internal services (letta-code, key-proxy, chat2db) share the _ai-hub
+		// Agora internal services (letta-code, key-proxy, chat2db) share the _ai-hub
 		// compose — used by AI Providers' 'app restart letta-code'.
 		if ("letta-code".equals(serviceName) || "ai-hub-letta-code".equals(serviceName)
 				|| "key-proxy".equals(serviceName) || "ai-hub-key-proxy".equals(serviceName)

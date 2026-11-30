@@ -55,7 +55,7 @@ assemble() {
   return $rc
 }
 
-# The AI Hub start page, built the production way (the pinned site is meant to look like the product).
+# The Agora start page, built the production way (the pinned site is meant to look like the product).
 # The tools image carries make/g++/python3 because better-sqlite3 compiles here.
 aihub() {
   cd asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage &&

@@ -20,7 +20,7 @@ import { Key } from "./Key";
 import { openPrompts, usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 
 /*
- * The AI Hub window's chat box with one agent: the lines of the agent's lifelong conversation said here, voice or typed (a call: the bar
+ * The Agora window's chat box with one agent: the lines of the agent's lifelong conversation said here, voice or typed (a call: the bar
  * under the head, lib/voice/callStore.ts; a line typed while the call is on goes to the call), its answers rendered as the chat pages render them (markdown, PlantUML, html), a line typed while the agent answers waits for its turn,
  * Stop ends the turn on its way. Pictures: pasted, dropped or picked with the gallery button, or, on a page that offers it (a canvas), the
  * camera's screenshot of the page as the user sees it (tabShot.ts); shrunk, at most 4, sent with the line (the hub saves them in the agent's office). `block()` is what the user is looking at, put in front of each line. Floating at the bottom right (Alt+2
@@ -159,7 +159,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const send = () => {
     const t = text.trim();
     if (!t && !pictures.length) return;
-    if (inCall && isAutocompact(t)) { void autoCompactCommand(t).then(setNote); setText(""); return; } // the AI Hub answers it, not the agent
+    if (inCall && isAutocompact(t)) { void autoCompactCommand(t).then(setNote); setText(""); return; } // the Agora answers it, not the agent
     if (inCall) { if (!t) return; void (isTodolist(t) ? sendCommand(t, block()) : sendTyped(t, block())).then((e) => setNote(e ?? "")); setText(""); return; }
     if (isTodolist(t)) { setNote(NO_TODOLIST_HERE); setText(""); return; }
     void sendLine(agent, t || "(a picture)", pictures, block());

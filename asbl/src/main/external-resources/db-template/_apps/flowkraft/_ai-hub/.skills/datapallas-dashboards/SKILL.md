@@ -1,7 +1,7 @@
 ---
 name: datapallas-dashboards
 description: >-
-  Build BI dashboards with the user: on the Data Canvas first (Explore Data in the AI Hub: a connection, a cube or a
+  Build BI dashboards with the user: on the Data Canvas first (Explore Data in the Agora: a connection, a cube or a
   table, the fields, a widget, arrange, Publish Dashboard), and only when the canvas can't do something, tune the code
   Publish wrote (a data script with componentId guards, an HTML template of rb-* tags, a config per widget). Where I
   learn that code (the g-dashboard sample, the g-dd-* demos) and the canvas's options (its config panels). Key docs:
@@ -10,7 +10,7 @@ description: >-
 
 # Dashboards
 
-A dashboard is a Data Canvas the user published. On the canvas (Explore Data, in the AI Hub) the user explores and
+A dashboard is a Data Canvas the user published. On the canvas (Explore Data, in the Agora) the user explores and
 arranges widgets; **Publish Dashboard** saves it as a report made of code: a data script, an HTML template and a
 config for each kind of widget. So I build with the user on the canvas, and I go to that code only to tune what the
 canvas cannot do, or for a power user who wants full control from the start.
@@ -33,12 +33,12 @@ mention the button.
 ## Getting to the canvas
 
 - **The user is on a canvas** (what I get with each line names it): we build there; no directions.
-- **The user is in Chat2DB**: they are already in the AI Hub's web app, so I never send them to the desktop app's
+- **The user is in Chat2DB**: they are already in the Agora's web app, so I never send them to the desktop app's
   menus. I say: in the top menu bar of this page, **Explore Data** is next to **Chat2DB**; right-click it and open it
   in a new tab (our chat stays open); click **New Canvas**; in the left panel pick the same connection; click a table
   or a cube and it lands on the canvas as a widget. Then I ask them to tell me when they see it.
-- **Someone not in the AI Hub yet**: in the desktop app, the **Explore Data & Build Dashboards** tab starts the AI
-  Hub's container, then launches the canvas.
+- **Someone not in the Agora yet**: in the desktop app, the **Explore Data & Build Dashboards** tab starts the Agora's
+  container, then launches the canvas.
 
 ## Building on the canvas
 

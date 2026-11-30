@@ -1,5 +1,5 @@
-// The voice settings document the AI Hub keeps (ui-startpage/src/services/voice/voiceSettings.ts) and the worker reads at the start of a call.
-// The worker is forgiving: anything missing or odd falls back to espeak and the default voice; the AI Hub is the one that validates.
+// The voice settings document the Agora keeps (ui-startpage/src/services/voice/voiceSettings.ts) and the worker reads at the start of a call.
+// The worker is forgiving: anything missing or odd falls back to espeak and the default voice; the Agora is the one that validates.
 export type VoiceSettings = {
   version?: number;
   tts?: { engine?: string; espeak?: { speed?: number }; piper?: { excludes?: unknown }; cloud?: { model?: unknown } };

@@ -1,9 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 // chat-capture-helper — shared machinery for capturing REAL AI Crew agent
-// conversations from the FlowKraft AI Hub (:8440), for the docs.
+// conversations from the FlowKraft Agora (:8440), for the docs.
 //
 // Extracted from chat2db.screens.ts so BOTH that spec AND chat2agents.screens.ts
-// can drive the SAME provisioned AI Hub the same way. Everything here is
+// can drive the SAME provisioned Agora the same way. Everything here is
 // agent-AGNOSTIC: it keys off the semantic IDs on the shared ChatAgentPage
 // component (#chat-input-textarea, #chat-thinking-indicator, #chat-user-last,
 // #chat-assistant-last, #chat-last-error / #chat-error-<msg id>, #chat-last-*, #btn-chat-clear…),
@@ -11,7 +11,7 @@
 // for Athena (Chat2DB) AND Hephaestus/Hermes/Apollo/Pythia/Mnemosyne (their own
 // chat2<agent> pages in OUR app — no Element Web / Matrix automation).
 //
-// Requires E2E_AI_API_KEY and E2E_AI_MODEL at run time (+ Docker for the AI Hub). Same posture as the
+// Requires E2E_AI_API_KEY and E2E_AI_MODEL at run time (+ Docker for the Agora). Same posture as the
 // original: best-effort against the live :8440 UI; run headed and adjust if a step
 // misses.
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -28,11 +28,11 @@ export const AI_HUB_APP_ID = 'flowkraft-data-canvas';
 export const AI_HUB_BASE_URL = 'http://localhost:8440';
 export const CHAT2DB_URL = `${AI_HUB_BASE_URL}/chat2db`;
 export const AGENTS_URL = `${AI_HUB_BASE_URL}/agents`;
-/** URL of an agent's own chat page in the AI Hub, e.g. agentChatUrl('mnemo'). */
+/** URL of an agent's own chat page in the Agora, e.g. agentChatUrl('mnemo'). */
 export const agentChatUrl = (slug: string) => `${AI_HUB_BASE_URL}/chat2${slug}`;
 /** URL that opens an agent's chat box (Athena, Hephaestus, Hermes, Apollo), e.g. windowChatUrl('hermes'). */
 export const windowChatUrl = (agent: string) => `${AI_HUB_BASE_URL}/agents?chat=${agent}`;
-/** The newest Q/A pair of the AI Hub window's chat box (components/hub-window/ChatPanel.tsx), for captureQAPair. */
+/** The newest Q/A pair of the Agora window's chat box (components/hub-window/ChatPanel.tsx), for captureQAPair. */
 export const WINDOW_QA = {
   user: '[data-testid="hub-chat"] [data-testid="hub-chat-line"][data-role="user"][data-last="true"]',
   assistant: '[data-testid="hub-chat"] [data-testid="hub-chat-line"][data-role="assistant"][data-last="true"]',
@@ -55,8 +55,8 @@ export const dp = (base: string) => `${base}-dp.png`;
 export type Settle = 'text' | 'diagram' | 'chart' | 'table';
 
 // ── Setting up the agents ───────────────────────────────────────────────────────
-// The agents run on Letta Code: the AI Hub creates and refreshes them by itself each time Letta Code is ready (no
-// Provision button), and a provider key is saved in AI Providers (the navbar gear, Team & AI Settings), where the AI Hub's key-proxy
+// The agents run on Letta Code: the Agora creates and refreshes them by itself each time Letta Code is ready (no
+// Provision button), and a provider key is saved in AI Providers (the navbar gear, Team & AI Settings), where the Agora's key-proxy
 // keeps it (no `.env`, never shown again).
 
 /** Open Team & AI Settings (AI Providers) from the navbar gear and report whether it opened. MUST be on /agents. */
@@ -151,7 +151,7 @@ export type AgentsOverview = {
 };
 
 /**
- * Wait until the AI Hub has set up its agents on Letta Code (the sync it runs by itself when Letta Code is ready):
+ * Wait until the Agora has set up its agents on Letta Code (the sync it runs by itself when Letta Code is ready):
  * the sync done, Letta Code ready, every shown agent created. Throws when the sync failed or time ran out.
  */
 export async function waitForAgentsSetUp(page: Page, timeoutMs = 300_000): Promise<AgentsOverview> {
@@ -174,7 +174,7 @@ export async function waitForAgentsSetUp(page: Page, timeoutMs = 300_000): Promi
 }
 
 /**
- * Boot the AI Hub (Electron app → external :8440 browser), connect the AI account's key and model as the agents' main
+ * Boot the Agora (Electron app → external :8440 browser), connect the AI account's key and model as the agents' main
  * model and wait for the agents. Returns the external browser + the :8440 page. Requires E2E_AI_API_KEY and E2E_AI_MODEL.
  * Does NOT capture the 000_* setup shots — those already come from chat2db.screens.ts.
  */
@@ -188,7 +188,7 @@ export async function bootAiHubWithAgents(
     );
   }
 
-  // Start the AI Hub app from the DataPallas desktop UI (Apps screen).
+  // Start the Agora app from the DataPallas desktop UI (Apps screen).
   await SelfServicePortalsTestHelper.startApp(
     new FluentTester(firstPage).gotoApps(),
     AI_HUB_APP_ID,
@@ -212,7 +212,7 @@ export async function bootAiHubWithAgents(
   return { externalBrowser: ext.browser, page };
 }
 
-/** Close the external browser + stop the AI Hub app. Best-effort (for finally blocks). */
+/** Close the external browser + stop the Agora app. Best-effort (for finally blocks). */
 export async function teardownAiHub(firstPage: Page, externalBrowser: Browser | null): Promise<void> {
   if (externalBrowser) {
     await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser).catch((e) =>
@@ -224,7 +224,7 @@ export async function teardownAiHub(firstPage: Page, externalBrowser: Browser | 
       AI_HUB_APP_ID,
     );
   } catch (e) {
-    console.error('[CLEANUP] stop AI Hub:', e);
+    console.error('[CLEANUP] stop Agora:', e);
   }
 }
 
@@ -325,7 +325,7 @@ export async function clearChat(page: Page): Promise<void> {
  * Capture the latest Q/A pair (last user + last assistant message) as a tight
  * element screenshot — wraps them in a temporary #__qa-shot div, un-clips clipping
  * ancestors, hides the fixed navbar/toaster so scroll-stitching doesn't stripe the
- * image, shoots, then restores everything. Works on any chat2<agent> page, and in the AI Hub window's chat box
+ * image, shoots, then restores everything. Works on any chat2<agent> page, and in the Agora window's chat box
  * with `sel` = WINDOW_QA.
  */
 export async function captureQAPair(

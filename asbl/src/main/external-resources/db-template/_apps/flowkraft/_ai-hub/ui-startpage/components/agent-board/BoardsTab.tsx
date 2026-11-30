@@ -14,7 +14,7 @@ export function useBoards(active: boolean) {
     const load = () => {
       if (document.visibilityState !== "visible") return;
       fetch("/api/agent-boards", { cache: "no-store" })
-        .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `the AI Hub answered ${r.status}`); return j as Boards; })
+        .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `the Agora answered ${r.status}`); return j as Boards; })
         .then((data) => { if (live) setState({ data, error: "", at: Date.now() }); })
         .catch((e) => { if (live) setState((s) => ({ ...s, error: String(e?.message || e), at: Date.now() })); });
     };

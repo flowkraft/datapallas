@@ -22,7 +22,7 @@ import { dbAll, dbGet, dbRun, dbTx } from "../../../lib/db";
  * opens), `own` (an agent's own wording, used for that agent instead of `text`).
  *
  * A send is a batch (table action_batch) with a row per agent (action_row): sending -> queued (busy: it waits its turn) -> received (its
- * turn began) -> replied | failed; skipped when none of the actions is for it. The newest 30 batches are kept. A restart of the AI Hub ends
+ * turn began) -> replied | failed; skipped when none of the actions is for it. The newest 30 batches are kept. A restart of the Agora ends
  * the turns it was waiting on: their rows become failed (failUnfinishedAtStart, from instrumentation.ts).
  */
 export type Action = { title: string; text: string[]; agents?: string[]; ticked?: boolean; own?: Record<string, string[]> };
@@ -118,7 +118,7 @@ export async function saveFile(text: string, version: string):
 /** What one agent gets: the header, then the actions for it (numbered when there are several), each in that agent's own wording if it has one. */
 export function actionsText(batch: string, agent: string, list: { id: string; action: Action }[]): string {
   const body = (a: Action) => (a.own?.[agent] ?? a.text).join("\n").trim();
-  const head = `[Message from the user, sent with the Actions button of the AI Hub (batch ${batch}). It holds ${list.length === 1 ? "one action" : `${list.length} actions`}. `
+  const head = `[Message from the user, sent with the Actions button of the Agora (batch ${batch}). It holds ${list.length === 1 ? "one action" : `${list.length} actions`}. `
     + "Do it yourself, in your own role and within your usual rules. The user only wants to see that you received it, so answer in "
     + `${list.length === 1 ? "one short line" : "one short line per action"}: what you did, or what is stuck.]`;
   if (list.length === 1) return `${head}\n\n${list[0].action.title}\n${body(list[0].action)}`;
@@ -191,14 +191,14 @@ export function recentBatches(n = 10): Batch[] {
   return dbAll<{ id: string }>("SELECT id FROM action_batch ORDER BY at DESC, id DESC LIMIT ?", n).map((b) => batchOf(b.id)).filter((b): b is Batch => !!b);
 }
 
-/** At the AI Hub's start: the turns a restart ended never answer, so their rows are failed. */
+/** At the Agora's start: the turns a restart ended never answer, so their rows are failed. */
 export function failUnfinishedAtStart(): number {
   return dbTx(() => {
     let n = 0;
     for (const r of dbAll<{ batch: string; agent: string; data: string }>("SELECT batch, agent, data FROM action_row")) {
       const d = JSON.parse(r.data) as RowData;
       if (d.status !== "sending" && d.status !== "queued" && d.status !== "received") continue;
-      dbRun("UPDATE action_row SET data = ? WHERE batch = ? AND agent = ?", JSON.stringify({ ...d, status: "failed", error: "The AI Hub restarted before the answer came.", doneAt: Date.now() }), r.batch, r.agent);
+      dbRun("UPDATE action_row SET data = ? WHERE batch = ? AND agent = ?", JSON.stringify({ ...d, status: "failed", error: "The Agora restarted before the answer came.", doneAt: Date.now() }), r.batch, r.agent);
       n++;
     }
     return n;

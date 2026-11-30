@@ -1,7 +1,7 @@
-// THE VENDOR LAYER — the ONLY place in the AI Hub generator where a
+// THE VENDOR LAYER — the ONLY place in the Agora generator where a
 // vendor-specific SQL form may live.
 //
-// The AI Hub generator writes standard ANSI SQL (`sql-builder.ts`,
+// The Agora generator writes standard ANSI SQL (`sql-builder.ts`,
 // `smart-defaults/probes.ts`, the slicer query). A form is added to this
 // file only because ANSI has no form for it, or because a database we support
 // rejects the ANSI form. Every function below says in one line why ANSI cannot
@@ -533,7 +533,7 @@ export interface TableRef {
  * `[cube_demo].[crm_deals]`.
  *
  * A ref with no schema is exactly `quoteIdent(name, d)`, so a table in the
- * default schema keeps byte-for-byte the SQL AI Hub writes today. The name is
+ * default schema keeps byte-for-byte the SQL Agora writes today. The name is
  * never split on `.`, so a table really called `Order.Details` keeps its dot
  * and is quoted as the one name it is.
  */

@@ -46,7 +46,7 @@ public record TenantUserDto(
 	 * @param effectiveReports the reports this person's groups name, or {@code null} when they name
 	 *                         none — which means every report, not no report. The Edit User dialog
 	 *                         shows the two differently for that reason
-	 * @param opensOn         the dashboard a viewer lands on, resolved the same way the AI Hub resolves
+	 * @param opensOn         the dashboard a viewer lands on, resolved the same way the Agora resolves
 	 *                        it, so the Edit User dialog shows what will actually happen. {@code null}
 	 *                        for every other role, and for a viewer who has been granted nothing
 	 */

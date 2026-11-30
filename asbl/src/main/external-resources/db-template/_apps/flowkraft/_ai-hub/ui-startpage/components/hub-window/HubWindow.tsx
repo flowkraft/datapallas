@@ -23,7 +23,7 @@ import { Links } from "./Links";
 import { PlansTab } from "./PlansTab";
 
 /*
- * The AI Hub window: a float window over every page, dragged by its header, minimized to a bar at the
+ * The Agora window: a float window over every page, dragged by its header, minimized to a bar at the
  * bottom left (▁ or Alt+1), full screen (M), closed by ✕ or Esc only (a click beside it does nothing). Its tabs: Athena's (the first, the one G
  * opens), Hephaestus's, the Grails / Next.js tab (a switch picks Hermes or Apollo) and Plans. An agent tab shows the agent's Kanban board as
  * slides (Doing, then To Do, then Done; read again every minute and on U); with the boards switched off, the chat box in their place. Plans
@@ -140,7 +140,7 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
     <>
       <div hidden={w.min}>
         <div className="fixed inset-0 bg-black/40 z-[55]" /* a click here does nothing: only ✕ or Esc closes the window */ />
-        <div role="dialog" aria-modal={false} aria-label="AI Hub" data-testid="hub-window" data-tab={w.tab} data-max={w.max ? "true" : "false"}
+        <div role="dialog" aria-modal={false} aria-label="Agora" data-testid="hub-window" data-tab={w.tab} data-max={w.max ? "true" : "false"}
           className="bg-base-100 text-base-content shadow-2xl flex flex-col z-[60] fixed"
           style={w.max ? { inset: 0 } : { top: "50%", left: "50%", transform: `translate(calc(-50% + ${off.x}px), calc(-50% + ${off.y}px))`, width: "min(1140px, calc(100vw - 16px))", height: "min(90vh, 900px)", borderRadius: 8 }}>
           <div className="flex items-center gap-2 border-b border-base-300 px-3 py-2 select-none" style={{ cursor: w.max ? undefined : "move" }} onPointerDown={onHead} data-testid="hub-window-head">
@@ -231,8 +231,8 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
       </div>
       {w.min && (
         <button type="button" className="btn btn-sm shadow rounded-full fixed left-4 bottom-4 z-[70] max-w-[min(420px,calc(100vw-32px))]" data-testid="hub-window-bar" aria-keyshortcuts="Alt+1"
-          title="Bring the AI Hub window back (Alt+1 anywhere)" onClick={() => setMinimized(false)}>
-          <span className="truncate"><b>AI Hub</b> · {tab.title}</span><span aria-hidden="true">▴</span><Key k="Alt+1" />
+          title="Bring the Agora window back (Alt+1 anywhere)" onClick={() => setMinimized(false)}>
+          <span className="truncate"><b>Agora</b> · {tab.title}</span><span aria-hidden="true">▴</span><Key k="Alt+1" />
         </button>
       )}
     </>

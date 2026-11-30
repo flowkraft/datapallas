@@ -13,7 +13,7 @@ export const leftMenuTemplate = `<!-- Sidebar Menu -->
       <span>{{ 'AREAS.HELP.LEFT-MENU.SERVICES' | translate }}</span>
     </a>
   </li>
-  <!-- REPORT_AUTHOR and above: authors start the AI Hub and the sample-database starter packs
+  <!-- REPORT_AUTHOR and above: authors start the Agora and the sample-database starter packs
        themselves, because both are where their work begins. -->
   @if (authService.canManageApps()) {
   <li>

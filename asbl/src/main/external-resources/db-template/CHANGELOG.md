@@ -4,12 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### For the next release (its "## <version> - <date>" heading goes above this line)
 
-- **The AI Hub's agents run on Letta Code** — Athena, Hephaestus, Hermes, Apollo and Mnemosyne are set up by the AI Hub
+- **The Agora's agents run on Letta Code** — Athena, Hephaestus, Hermes, Apollo and Mnemosyne are set up by the Agora
   itself each time it starts: there is no Provision button any more. Provider keys are saved in **AI Providers**
-  (Settings on the Agents page), where the AI Hub keeps them out of the agents' reach; the AI Hub's `.env` holds no key.
+  (Settings on the Agents page), where the Agora keeps them out of the agents' reach; the Agora's `.env` holds no key.
   The agents of an earlier version are not carried over: their memory and chat history stay in the old data volume,
   untouched, and the new agents start fresh.
-- **Element and the Matrix chat are gone, and so is Ollama** — you talk to the agents in the AI Hub, and in Kilo Code
+- **Element and the Matrix chat are gone, and so is Ollama** — you talk to the agents in the Agora, and in Kilo Code
   inside Code Server.
 - **The agents' offices** — what the agents write now goes into `_apps/flowkraft/_ai-hub/agents-headquarter/`: an
   office per agent and a shared lobby for the documents every agent may read. An installation updated from an earlier
@@ -117,7 +117,7 @@ All notable changes to this project will be documented in this file.
 
 - **Chat2DB shows all your databases, samples included** — The database picker in Chat2DB now lists every connection you have, including the ready-made sample databases, all ready to query.
 
-- **"Update Agents" works from any screen** — You can start updating the agents from anywhere in the AI Hub, not only from the Agents page.
+- **"Update Agents" works from any screen** — You can start updating the agents from anywhere in the Agora, not only from the Agents page.
 
 ### Changed
 

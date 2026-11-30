@@ -3,7 +3,7 @@ name: agent-browser
 description: >-
   Drive a real browser (Chromium) step by step: open a web app or site, log in with what the user gave for this task,
   click and fill your way through the work, read the page back, take screenshots or PDFs. Use for the DataPallas web
-  UI, the AI Hub, the user's own apps while they run, the docs site https://datapallas.com/docs and other public sites;
+  UI, the Agora, the user's own apps while they run, the docs site https://datapallas.com/docs and other public sites;
   not for plain fetching of a page (better-web-search does that).
 ---
 
@@ -17,7 +17,7 @@ I look a command up there instead of guessing it.
 
 ## When to use it
 
-- Work in a web app the way a person does: the DataPallas web UI, the AI Hub, an app the user built and started.
+- Work in a web app the way a person does: the DataPallas web UI, the Agora, an app the user built and started.
 - See what the user sees, so I can tell them "now click this, then go there" in the screen's own words.
 - Read a page that needs a browser (JavaScript, forms, a login), including the docs at https://datapallas.com/docs.
 - Take a screenshot or a PDF of a page.
@@ -27,7 +27,7 @@ I look a command up there instead of guessing it.
 The browser runs in my container, so `localhost` is my own container, not the installation. From it:
 
 - the DataPallas web UI is `http://host.docker.internal:9090`;
-- the AI Hub is `http://flowkraft-ai-hub-frend:3000`;
+- the Agora is `http://flowkraft-ai-hub-frend:3000`;
 - every other app (an app the user built in `/datapallas/_apps/flowkraft/xx-custom/<app-id>/`, the playgrounds, the examples, the tools
   such as CloudBeaver) is `http://<container_name>:<port inside the container>`, both read in that app's `docker-compose.yml` under
   `/datapallas/_apps/` (the port inside is the number after the last colon in `ports:`; `find /datapallas/_apps -name docker-compose.yml`

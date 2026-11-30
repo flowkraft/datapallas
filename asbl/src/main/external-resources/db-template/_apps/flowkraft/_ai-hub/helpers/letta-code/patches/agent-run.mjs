@@ -1,4 +1,4 @@
-// Each AI Hub agent works as its own Linux user (see README.md). Four changes to the bundle letta.js of the pinned Letta Code:
+// Each Agora agent works as its own Linux user (see README.md). Four changes to the bundle letta.js of the pinned Letta Code:
 // 1. the shell: startShellProcess (every shell tool: Bash, exec_command, Monitor, the worktree tool) starts its launcher through
 //    /patches/agent-run.sh <agent id>, which runs it as the agent's user (unknown agent: agent-none). The id comes from Letta Code's
 //    runtime: the agent of the current turn, or, in a sub-agent process (a reflection helper), the parent agent that started it; never

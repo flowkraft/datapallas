@@ -1,5 +1,5 @@
 /**
- * Runs once when the AI Hub server starts (the Next.js instrumentation hook).
+ * Runs once when the Agora server starts (the Next.js instrumentation hook).
  *
  * The agents on Letta Code are set up from here: the sync runs each time Letta Code becomes ready
  * (src/services/letta-code/startupSync.ts), so there is no Provision button. The own GPUs' loop starts here too (src/services/gpu), and the

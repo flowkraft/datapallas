@@ -296,12 +296,12 @@ export class AuthService {
   readonly canEditReports = computed(() => this.can('editReports'));
 
   /**
-   * Does this person only open dashboards, in the AI Hub?
+   * Does this person only open dashboards, in the Agora?
    *
    * <p>The one flag here that does NOT go through {@link can}, because it is the one that is read the
    * other way round: everything above hides a screen when it is false, while this one hides the whole
    * application when it is true. Failing open would mean that a desktop whose backend has not answered
-   * yet — the very case {@link can} exists for — replaced its own screens with a note about the AI Hub.
+   * yet — the very case {@link can} exists for — replaced its own screens with a note about the Agora.
    * So: no identity, no flag, no notice.
    */
   readonly opensDashboardsOnly = computed(

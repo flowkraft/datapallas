@@ -67,7 +67,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
             if (apiKey != null && !apiKey.isEmpty() && apiKeyManager.isValidApiKey(apiKey)) {
                 // A valid installation key identifies a machine caller, not a person. It is granted
-                // ADMIN because that is what the callers holding it need — the AI Hub proxy and
+                // ADMIN because that is what the callers holding it need — the Agora proxy and
                 // the embedding apps read and write configuration. A per-user token is the finer-grained
                 // alternative, issued from the api_token table.
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(

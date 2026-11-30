@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The capability table the frontend renders from.
  *
- * <p>It is the one place a role name turns into "may this screen exist", and the AI Hub's door reads
+ * <p>It is the one place a role name turns into "may this screen exist", and the Agora's door reads
  * {@code dashboardsOnly} from it rather than looking at roles, so a wrong flag here is a viewer who
  * lands in the authoring app or an administrator who is thrown out of it.
  *
@@ -42,7 +42,7 @@ class CapabilitiesTest {
 	}
 
 	/**
-	 * The AI Hub's AI (chats, agents, Chat2DB) is for administrators: the agents act with the
+	 * The Agora's AI (chats, agents, Chat2DB) is for administrators: the agents act with the
 	 * installation's API key whoever talks to them. An author keeps Explore Data, not the AI.
 	 */
 	@Test

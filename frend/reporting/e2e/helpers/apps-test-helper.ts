@@ -268,7 +268,7 @@ export class AppsTestHelper {
    * (StarterPacksManagementService), so when compose fails the card stays on 'starting': the page holds a start in
    * flight (docker-lifecycle.service.ts resolveNextStatus) until its polling gives up, after 3 h. What the page does
    * show is the server's verdict: ServicesManager logs "Failed to start app" to errors.log and the status bar turns
-   * into #btnErrors (status-bar.template.html). Chain a's AI Hub (3f5c21f0, 2026-10-25) showed it 6 min after Start
+   * into #btnErrors (status-bar.template.html). Chain a's Agora (3f5c21f0, 2026-10-25) showed it 6 min after Start
    * and its wait went on for 40 min more; chain b's (889001e6) spent 67 + 62 min there. A start the server refuses at
    * once marks the card instead: 'border-error' on #appPanel_<id> (isAppError, apps-manager.template.html).
    *

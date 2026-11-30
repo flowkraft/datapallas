@@ -251,7 +251,7 @@ class CubeWidgetExportTest {
 		assertNull(initial.get("params"), "a cube widget carries no parameter values (R1)");
 	}
 
-	/** One cube widget of a canvas, in the shape the AI Hub sends it in. */
+	/** One cube widget of a canvas, in the shape the Agora sends it in. */
 	private static Map<String, Object> cubeWidget(String id, String type, boolean showInDashboard,
 			String generatedSql) {
 

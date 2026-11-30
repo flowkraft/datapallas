@@ -55,9 +55,9 @@ export function topicOf(title: string, agents: string[] = listAgentDefs().map((a
 
 /** The request to the writer: the file to write, the minutes and the transcript. */
 function request(o: { title: string; when: string; room: string; file: string; minutes: string; transcript: string }): string {
-  return `The user asks you to write a plan for the meeting "${o.title}" (${o.when}; its transcript is ${o.room} in the AI Hub's History) with your plan-writing skill: what was decided there, made into a plan that can be carried out from the file alone.\n` +
+  return `The user asks you to write a plan for the meeting "${o.title}" (${o.when}; its transcript is ${o.room} in the Agora's History) with your plan-writing skill: what was decided there, made into a plan that can be carried out from the file alone.\n` +
     `Its file is exactly ${o.file}: a plan for the team, in the shared lobby, and you are the agent in charge of it (the name ends with yours). Make the folder ${o.file.slice(0, o.file.lastIndexOf("/"))} if it is not there. ` +
-    `Work from the meeting's Minutes and transcript below, and look up what else you need, as your skill says. Do not start any of the work: the user reads the plan first, on the AI Hub's Plans tab, and has it implemented from there. ` +
+    `Work from the meeting's Minutes and transcript below, and look up what else you need, as your skill says. Do not start any of the work: the user reads the plan first, on the Agora's Plans tab, and has it implemented from there. ` +
     `When the file is written and is a plan the Plans tab shows (a "# " title, "## TODOs" and at least one "- [ ]" line), answer with one short line that says so.\n\n` +
     `The Minutes of Meeting:\n\n${o.minutes}\n\nThe transcript of the meeting:\n\n${o.transcript}`;
 }
@@ -86,7 +86,7 @@ export async function writePlan(room: string, names: Names, ask: Ask, o: PlanOpt
   const writer = o.writer ?? cur.writer;
   if (!writer) return { ok: false, status: 409, error: "Nobody in this meeting writes plans (the plan-writing skill)." };
   const hq = agentsHqDir();
-  if (!hq || !(await there(join(hq, LOBBY)))) return { ok: false, status: 503, error: "The AI Hub cannot see the agents' shared lobby (agents-headquarter/shared-lobby)." };
+  if (!hq || !(await there(join(hq, LOBBY)))) return { ok: false, status: 503, error: "The Agora cannot see the agents' shared lobby (agents-headquarter/shared-lobby)." };
   const day = stamp(f.startedAt, f.tz).day, topic = topicOf(f.title), dir = join(hq, LOBBY, "plans");
   let name = `plan-${topic}-${day}-${writer}.md`;
   for (let n = 2; await there(join(dir, name)); n++) name = `plan-${topic}-${day}-${n}-${writer}.md`; // another plan of that meeting's day has the name

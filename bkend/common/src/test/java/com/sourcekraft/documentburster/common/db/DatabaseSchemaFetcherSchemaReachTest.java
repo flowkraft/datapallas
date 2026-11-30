@@ -29,14 +29,14 @@ import com.sourcekraft.documentburster.common.settings.model.ServerDatabaseSetti
  * with <code>cube_demo</code> beside <code>main</code>. The fetcher asks the driver for the tables
  * with a global schema pattern, which is <code>null</code> on DuckDB and SQLite and therefore matches
  * EVERY schema; if it then looks a table's columns up with that same global pattern, it gets the
- * columns of every table of that name, from every schema, merged into one. The AI Hub is then shown a
+ * columns of every table of that name, from every schema, merged into one. The Agora is then shown a
  * table whose columns do not exist and writes SQL against it.
  * </p>
  *
  * <p>
  * So this test builds the smallest database that shows it: one name, two schemas, different columns.
  * Both tables must come back, each with only its own columns, each saying which schema it is in, and
- * the connection must say which schema is the default one - that last part is what lets the AI Hub
+ * the connection must say which schema is the default one - that last part is what lets the Agora
  * leave a <code>main</code> table's SQL exactly as it writes it today and qualify only the tables
  * that are somewhere else.
  * </p>
@@ -81,7 +81,7 @@ class DatabaseSchemaFetcherSchemaReachTest {
 
 		SchemaInfo schemaInfo = new DatabaseSchemaFetcher().fetchSchema(duckdbSettings(file));
 
-		// The default schema, so the AI Hub knows which tables need no qualifying.
+		// The default schema, so the Agora knows which tables need no qualifying.
 		assertEquals(DEFAULT_SCHEMA, schemaInfo.defaultSchema, "defaultSchema");
 
 		List<TableSchema> both = schemaInfo.tables.stream().filter(t -> TABLE.equals(t.tableName))

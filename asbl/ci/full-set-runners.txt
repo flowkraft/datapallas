@@ -31,7 +31,7 @@
 # runner 1: the dashboards' demos and the explore use cases
 4 1 specs/features/canvas-dashboard-demos.spec.ts
 4 1 specs/features/explore-data-use-cases.spec.ts
-# runner 2: the canvas, the explore views, the AI Hub and the third-party apps, the cube modes
+# runner 2: the canvas, the explore views, the Agora and the third-party apps, the cube modes
 4 2 specs/features/canvas-mechanics.spec.ts
 4 2 specs/features/canvas-dashboard-demos-low-code.spec.ts
 4 2 specs/features/explore-data-visualizations.spec.ts

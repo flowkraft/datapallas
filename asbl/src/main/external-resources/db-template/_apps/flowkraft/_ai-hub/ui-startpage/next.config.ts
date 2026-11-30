@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-/** The builders' old chat pages: their chat is the AI Hub window's, on their tab (/agents?chat=<agent> opens it there). */
+/** The builders' old chat pages: their chat is the Agora window's, on their tab (/agents?chat=<agent> opens it there). */
 export const OLD_CHAT_PAGES = ["hephaestus", "hermes", "apollo"];
 
 const nextConfig: NextConfig = {

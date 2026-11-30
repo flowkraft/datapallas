@@ -174,7 +174,7 @@ public class SqlExecutor {
 	 * Executes a SELECT query on a specific database connection inside a transaction that is
 	 * always rolled back, with the JDBC connection flagged read-only for the duration.
 	 *
-	 * <p>For ad-hoc SQL that a person or an AI Hub agent typed (see
+	 * <p>For ad-hoc SQL that a person or an Agora agent typed (see
 	 * {@code QueriesService.executeAdHocQuery}), where the statement is not trusted the way a
 	 * report's own SQL is. The rows are read fully before the rollback, so the caller gets its
 	 * result either way, and anything the statement managed to change is undone.

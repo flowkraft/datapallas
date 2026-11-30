@@ -1,5 +1,5 @@
 /*
- * One queue per agent, used by every door (its chat page, the AI Hub window, a call or meeting, the OpenAI-compatible
+ * One queue per agent, used by every door (its chat page, the Agora window, a call or meeting, the OpenAI-compatible
  * endpoint, Send from the Prompts tab): Letta Code runs one turn at a time per conversation, and each agent has one lifelong
  * conversation, so two doors never run a turn of the same agent at once. Different agents run in parallel. A turn still
  * waiting when its caller leaves (its signal aborts) drops out of the line.

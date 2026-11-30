@@ -17,4 +17,4 @@ description: My home office is mine - I find out what is in it by looking, I org
 
 **Nothing is versioned here.** What I delete is gone, so I move to `_archived/` in my office anything the user might want back, and delete only what I made and is clearly done with.
 
-**What I leave alone.** A file or folder I did not make and do not understand stays as it is until I ask the user: the AI Hub and the user put some things in my office too.
+**What I leave alone.** A file or folder I did not make and do not understand stays as it is until I ask the user: the Agora and the user put some things in my office too.

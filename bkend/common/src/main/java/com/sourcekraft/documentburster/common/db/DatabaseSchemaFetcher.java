@@ -286,7 +286,7 @@ public class DatabaseSchemaFetcher {
         try {
             log.debug("Attempting to connect using JDBC URL: {}", settings.url);
             // DuckDB takes an EXCLUSIVE file lock when opened read-write, which fails if
-            // another process (e.g. the AI Hub's chat2db) already holds the same .duckdb
+            // another process (e.g. the Agora's chat2db) already holds the same .duckdb
             // file open. Schema introspection only reads, so open read-only — DuckDB allows
             // many concurrent read-only openers across processes. Mirrors chat2db's
             // duckdb.read_only=true.

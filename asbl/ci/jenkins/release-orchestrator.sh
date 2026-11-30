@@ -280,7 +280,7 @@ PY
 }
 
 # containers_of_the_run <run folder>: the running containers started.txt names (real lines), and those of its compose
-# folders and of the folders below them (the Rundeck and AI Hub stacks are under the bundle's _apps)
+# folders and of the folders below them (the Rundeck and Agora stacks are under the bundle's _apps)
 containers_of_the_run() {
   local running
   running=$(docker ps --format '{{.Names}}|{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null) || return 0

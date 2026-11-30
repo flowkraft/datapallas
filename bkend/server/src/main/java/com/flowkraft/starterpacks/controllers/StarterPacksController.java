@@ -24,7 +24,7 @@ import jakarta.validation.Valid;
  * Delegates command execution to ServicesManager via StarterPacksManagementService.
  *
  * <p>{@code REPORT_AUTHOR}, because starting these is part of authoring rather than a favour an
- * administrator does for you. The AI Hub is where dashboards get built and the starter packs are the
+ * administrator does for you. The Agora is where dashboards get built and the starter packs are the
  * sample databases reports are written against — an author who cannot start either has to file a
  * request before they can begin work, every time.
  *

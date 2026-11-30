@@ -5,9 +5,9 @@
 // (/proc/net/tcp; a process cannot make a socket for another uid): that container's own process runs as root, every agent's commands
 // as the agent's own Linux user. A service names its callers:
 // - the namespace caller (KEY_PROXY_NAMESPACE_CALLER names it; not set: there is none): a connection opened by root in that
-//   namespace. An agent's user, agent-none or any other uid there is refused, whatever it sends. In the AI Hub it is "letta-code"
+//   namespace. An agent's user, agent-none or any other uid there is refused, whatever it sends. In the Agora it is "letta-code"
 //   (its compose), whose process makes the model calls;
-// - any other name: a container outside the namespace (in the AI Hub: the hub server, the voice worker, code-server), which shows
+// - any other name: a container outside the namespace (in the Agora: the hub server, the voice worker, code-server), which shows
 //   its own per-install token from keys.json as its key (Authorization: Bearer, or x-api-key). A connection from inside the
 //   namespace never counts as one of these, so an agent cannot use a token even if it had one.
 // Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped, the real one
@@ -16,7 +16,7 @@
 // may send a model call elsewhere than its account (another connected account, the agents' own GPU) and fixes a few things on the way
 // (the GPU section below).
 // A service marked native is also answered at its upstream's own address: a caller in the namespace calls that address itself (in the
-// AI Hub, Letta Code calls each connected account with its own provider at https://api.anthropic.com, ...); the name leads to this
+// Agora, Letta Code calls each connected account with its own provider at https://api.anthropic.com, ...); the name leads to this
 // proxy, on 443 in the namespace, which swaps the placeholder key for the real one and changes nothing else (the TLS section below).
 // No npm packages: Node's own http, https, net, tls and fs, and the openssl command for the certificates. See README.md.
 //
@@ -26,7 +26,7 @@
 //                            where to listen when config.json does not say: KEY_PROXY_LISTEN_HOSTS, comma separated, else 127.0.0.1;
 //                            the install's own CA in KEY_PROXY_TLS_DIR, default /var/lib/key-proxy)
 //   node server.js check     read both files, print each service, its upstream and who may call it (never a value)
-//   GET /-/ca.pem            the install's CA certificate (public), for the caller in the namespace to trust (in the AI Hub:
+//   GET /-/ca.pem            the install's CA certificate (public), for the caller in the namespace to trust (in the Agora:
 //                            helpers/letta-code/start.sh)
 //   GET /_usage?after=<seq>  the usage log since <seq>, GET /_debug/requests the shapes of the last calls: for the container
 //                            callers config.json names in usage.callers (the hub) only
@@ -419,7 +419,7 @@ function usageAnswer(state, req, res, info, done) {
 // Only chat completions: an Anthropic-style call (.../messages) and every other path always go to the account. Letta Code's own call
 // of the main account at the account's own address (the TLS section) is the same: its chat completions go to the GPU, the rest not.
 //
-// The llm service (the ports of the fixes the AI Hub's first agents needed for OpenCode Go):
+// The llm service (the ports of the fixes the Agora's first agents needed for OpenCode Go):
 // - a model "~<account>/<model>" goes to the service llm-<account> (another connected account, written by the hub), as <model>: one
 //   Letta Code provider reaches every account (aiProviders.ts);
 // - an upstream on opencode.ai gets the x-opencode-session header it asks for (one per request);
@@ -599,7 +599,7 @@ function privateQuery(state, req, res, info, done) {
     const room = await hub({ op: 'room' });
     if (room.status === 404) { refuse(res, 404, 'the sensitive-data pad is off in this installation (AGENTS_SENSITIVE_PAD)'); return done(404, { agent }); }
     if (room.status === 409) { refuse(res, 409, 'no call: you are not in a call or meeting with the user now, and private rows go only to its pad; nothing was run'); return done(409, { agent }); }
-    if (room.status !== 200) { refuse(res, 502, 'the AI Hub did not take the private query'); return done(502, { agent, hub: room.status }); }
+    if (room.status !== 200) { refuse(res, 502, 'the Agora did not take the private query'); return done(502, { agent, hub: room.status }); }
     const keepAsked = x.keep !== undefined && x.keep !== null;
     if (keepAsked && (typeof x.keep !== 'object' || Array.isArray(x.keep) || !Object.entries(x.keep).every(([n, c]) => /^[A-Z][A-Z0-9_]{0,39}$/.test(n) && typeof c === 'string'))) {
       refuse(res, 400, 'keep is { NAME: "column" }: names of upper case letters, digits and _'); return done(400, { agent });
@@ -639,7 +639,7 @@ function privateQuery(state, req, res, info, done) {
     }
     const wrote = await hub({ op: 'write', pad: { ...pad, kind: 'table', columns, rows, ...(keep ? { keep } : {}) } });
     if (wrote.status === 409) { refuse(res, 409, 'no call: the call or meeting ended before the rows came; nothing is kept'); return done(409, { agent }); }
-    if (wrote.status !== 200) { refuse(res, 502, `the AI Hub did not keep the rows${wrote.json && wrote.json.error ? `: ${String(wrote.json.error).slice(0, 200)}` : ''}`); return done(502, { agent, hub: wrote.status }); }
+    if (wrote.status !== 200) { refuse(res, 502, `the Agora did not keep the rows${wrote.json && wrote.json.error ? `: ${String(wrote.json.error).slice(0, 200)}` : ''}`); return done(502, { agent, hub: wrote.status }); }
     answer(200, { ok: true, rows: typeof out.json.row_count === 'number' ? out.json.row_count : rows.length, columns, pad: 'written: the user sees the rows on the sensitive-data pad; you do not' });
     done(200, { agent, rows: rows.length });
   });
@@ -668,7 +668,7 @@ function a2aAnswer(state, req, res, info, done, op) {
     try { x = size ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}; } catch { refuse(res, 400, 'not JSON'); return done(400, { agent, op }); }
     if (size > A2A_BODY_MAX || !x || typeof x !== 'object' || Array.isArray(x)) { refuse(res, 400, `a JSON object of at most ${A2A_BODY_MAX / 1024} KB`); return done(400, { agent, op }); }
     const r = await postJson(a.hub, { ...x, agent, op }, { 'x-a2a-key': a.key });
-    if (!r.status || !r.json) { refuse(res, 502, 'the AI Hub did not answer'); return done(502, { agent, op, hub: r.status }); }
+    if (!r.status || !r.json) { refuse(res, 502, 'the Agora did not answer'); return done(502, { agent, op, hub: r.status }); }
     const body = JSON.stringify(r.json);
     res.writeHead(r.status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'cache-control': 'no-store' });
     res.end(body);
@@ -733,7 +733,7 @@ function handleHttp(getState, req, res, info) {
   }
   const s = m && state.services.get(m[1]);
   if (!s) {
-    refuse(res, m && m[1] === 'llm' ? 503 : 404, m && m[1] === 'llm' ? 'llm is not set up yet: connect an account in the AI Hub (AI Providers)' : 'no such service');
+    refuse(res, m && m[1] === 'llm' ? 503 : 404, m && m[1] === 'llm' ? 'llm is not set up yet: connect an account in the Agora (AI Providers)' : 'no such service');
     req.resume();
     return done(res.statusCode);
   }
@@ -741,7 +741,7 @@ function handleHttp(getState, req, res, info) {
   if (!who.name) { entry.refused = who.refused; refuse(res, 401, 'not accepted'); req.resume(); return done(401); }
   entry.caller = who.name;
   if (!s.callers.has(who.name)) { refuse(res, 403, `${s.name} is not open to ${who.name}`); req.resume(); return done(403); }
-  if (s.auth.type !== 'none' && !s.key) { refuse(res, 503, `${s.name} has no key yet: connect an account in the AI Hub (AI Providers)`); req.resume(); return done(503); }
+  if (s.auth.type !== 'none' && !s.key) { refuse(res, 503, `${s.name} has no key yet: connect an account in the Agora (AI Providers)`); req.resume(); return done(503); }
 
   let path = m[2] || '/';
   // Letta Code's Anthropic-style client adds /v1/messages to a base URL that already ends in /v1: one is dropped
@@ -770,8 +770,8 @@ function llmCall(ctx, info, state, body) {
   const mark = j && typeof j.model === 'string' ? ACCOUNT_MARK.exec(j.model) : null;
   if (mark && s.name === 'llm') {
     const other = state.services.get(`llm-${mark[1]}`);
-    if (!other || !other.callers.has(ctx.caller)) { refuse(ctx.res, 404, `no connected account '${mark[1]}': connect it in the AI Hub (AI Providers)`); return; }
-    if (other.auth.type !== 'none' && !other.key) { refuse(ctx.res, 503, `${other.name} has no key yet: connect the account in the AI Hub (AI Providers)`); return; }
+    if (!other || !other.callers.has(ctx.caller)) { refuse(ctx.res, 404, `no connected account '${mark[1]}': connect it in the Agora (AI Providers)`); return; }
+    if (other.auth.type !== 'none' && !other.key) { refuse(ctx.res, 503, `${other.name} has no key yet: connect the account in the Agora (AI Providers)`); return; }
     s = other; j.model = mark[2]; changed = true;
     ctx.entry.to = s.name;
   }
@@ -904,14 +904,14 @@ function closed(ctx, info) {
 // ---------------------------------------------------------------- services at their own addresses (TLS, 443)
 //
 // A service marked "native" is also reached at its upstream's own address, for a caller in the namespace that calls that address itself
-// with a placeholder for the key. In the AI Hub: the hub writes one per connected account (llm-<account>), and Letta Code calls the
+// with a placeholder for the key. In the Agora: the hub writes one per connected account (llm-<account>), and Letta Code calls the
 // account with its own provider (opencode-go, openrouter, openai, anthropic, gemini, zai): its own catalog of models and thinking
-// levels, its own kinds of API (chat, Responses, Anthropic's messages, Gemini), pictures and caching, exactly as without the AI Hub;
+// levels, its own kinds of API (chat, Responses, Anthropic's messages, Gemini), pictures and caching, exactly as without the Agora;
 // it holds only the placeholder key. The names lead to 127.0.0.1 in the namespace (compose: extra_hosts), where this proxy listens on
 // 443. A connection there:
 // - opened by a caller of the name's native service (callerOf: in the namespace, root): answered with a certificate of this
 //   installation's own CA (made at the first start in KEY_PROXY_TLS_DIR; its key never leaves this container; only that caller trusts
-//   it: in the AI Hub helpers/letta-code/start.sh puts /-/ca.pem in NODE_EXTRA_CA_CERTS). Each request goes on to the real address
+//   it: in the Agora helpers/letta-code/start.sh puts /-/ca.pem in NODE_EXTRA_CA_CERTS). Each request goes on to the real address
 //   unchanged (path, query, headers, body, both ways streamed) but for the key: the placeholder, wherever the caller put it
 //   (Authorization, x-api-key, x-goog-api-key, ?key=), becomes the service's real key. The usage log notes the model calls; a chat
 //   completion to the llm service's host goes to the agents' GPU while the route says so (the GPU section);
@@ -929,7 +929,7 @@ const HELLO_MAX = 16 * 1024 + 5;  // a ClientHello comes in one TLS record
 const HELLO_MS = 10000;
 const LEAF_DAYS = 90;
 const LEAF_RENEW_MS = 30 * 86400000;
-const CA_NAME = 'AI Hub key-proxy, this installation';
+const CA_NAME = 'Agora key-proxy, this installation';
 
 const resolver = new dns.Resolver();
 const isLoopback = (a) => /^(127\.|::1$|::ffff:127\.)/.test(a);
@@ -1078,13 +1078,13 @@ function handleNative(getState, req, res, info) {
   const entry = { https: req.method, host: name, path: bare };
   const done = (status, extra) => log({ ...entry, status, ms: Date.now() - t0, ...extra });
   const s = state.natives.get(name);
-  if (!s) { req.resume(); refuse(res, 503, `${name} is no connected account any more: connect it in the AI Hub (AI Providers)`); return done(503); }
+  if (!s) { req.resume(); refuse(res, 503, `${name} is no connected account any more: connect it in the Agora (AI Providers)`); return done(503); }
   const uid = info.uidOf(req.socket);
   const caller = uid === undefined ? undefined : callerOf(state, null, uid).name;
   entry.service = s.name; entry.caller = caller;
   if (!caller || !s.callers.has(caller)) { req.resume(); refuse(res, 403, `${s.name} is not open to this caller`); return done(403); }
   if (String(req.headers.host || '').toLowerCase().replace(/:443$/, '') !== name) { req.resume(); refuse(res, 421, 'the request names another host than its connection'); return done(421); }
-  if (s.auth.type !== 'none' && !s.key) { req.resume(); refuse(res, 503, `${s.name} has no key yet: connect the account in the AI Hub (AI Providers)`); return done(503); }
+  if (s.auth.type !== 'none' && !s.key) { req.resume(); refuse(res, 503, `${s.name} has no key yet: connect the account in the Agora (AI Providers)`); return done(503); }
   const swap = (v) => v.replace(PLACEHOLDERS, () => s.key || '');
   const dropped = new Set(String(req.headers.connection || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean));
   const headers = {};

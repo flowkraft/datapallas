@@ -81,7 +81,7 @@
             (click)="closeDropdown()">
             <li><a id="topMenuHelpSupport" [routerLink]="['/help', 'supportMenuSelected']" skipLocationChange="true">{{ 'AREAS.TOP-MENU-HEADER.GET-SOFTWARE-SUPPORT' | translate }}</a></li>
             <li><a id="topMenuHelpServices" [routerLink]="['/help', 'servicesMenuSelected']" skipLocationChange="true">{{ 'AREAS.TOP-MENU-HEADER.DOCUMENTBURSTER-SERVICES' | translate }}</a></li>
-            <!-- Authors start the AI Hub and the starter packs themselves; operators do not. -->
+            <!-- Authors start the Agora and the starter packs themselves; operators do not. -->
             @if (authService.canManageApps()) {
               <li><hr class="my-1 border-base-300"/></li>
               <li><a id="topMenuStarterPacks" [routerLink]="['/help','appsMenuSelected']" skipLocationChange="true">Apps / Starter Packs / Extra Utils</a></li>

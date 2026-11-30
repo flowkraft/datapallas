@@ -85,7 +85,7 @@ public class QueriesService {
 	}
 
 	/**
-	 * Execute one ad-hoc SELECT typed by a person or written by an AI Hub agent
+	 * Execute one ad-hoc SELECT typed by a person or written by an Agora agent
 	 * ({@code POST /api/queries/run-sql}).
 	 *
 	 * <p>Three things set this apart from {@link #executeQuery}, which runs a report's own SQL:

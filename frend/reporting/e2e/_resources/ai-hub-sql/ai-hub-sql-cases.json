@@ -1,8 +1,8 @@
 {
   "_readme": [
-    "The AI Hub SQL cases: one question each, the SQL AI Hub's generator writes for it, and the",
+    "The Agora SQL cases: one question each, the SQL Agora's generator writes for it, and the",
     "answer that SQL must come back with. This file is the only place these truths live - the",
-    "Jasmine blocks in ../sql-generation.tests.ts check the SQL text, and the AI Hub half of",
+    "Jasmine blocks in ../sql-generation.tests.ts check the SQL text, and the Agora half of",
     "GeneratedSqlAllVendorsTest runs the committed SQL of ai-hub-sql.generated.json on a throwaway",
     "database of each vendor and compares the rows with what is written here.",
     "",
@@ -20,7 +20,7 @@
     "            the message instead of asking the case.",
     "  vendors  - only these, when a case cannot run everywhere its group does; the reason is in",
     "            'proves'. Nothing skips silently: the loop prints every case it did not ask.",
-    "  columns  - the labels AI Hub reads the row back by, compared exactly (an alias folded to",
+    "  columns  - the labels Agora reads the row back by, compared exactly (an alias folded to",
     "            upper case by Oracle or Db2 fails).",
     "  rowCount - instead of rows where WHICH rows come back is not defined (a sample with a cap).",
     "",

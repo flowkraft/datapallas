@@ -302,7 +302,7 @@ class CubeConditionTest {
 
 	/**
 	 * The operators a filter may ask for are one list, and the page's own names for them map onto
-	 * it in one place. Read from the AI Hub's TypeScript, so that adding an operator on one side
+	 * it in one place. Read from the Agora's TypeScript, so that adding an operator on one side
 	 * and not the other fails here rather than in a browser.
 	 */
 	@Test

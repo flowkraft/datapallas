@@ -63,7 +63,7 @@ test("each agent gets the actions for it in one turn, numbered, in its own wordi
   assert.deepEqual(r.batch.rows.map((x) => [x.agent, x.status, x.actions.join("+")]), [["athena", "sending", "status+board"], ["hermes", "queued", "status"]]);
   await settle();
   const athena = calls.find((c) => c.agent === "athena")!.text, hermes = calls.find((c) => c.agent === "hermes")!.text;
-  assert.match(athena, /^\[Message from the user, sent with the Actions button of the AI Hub \(batch [a-z0-9-]+\)\. It holds 2 actions\./);
+  assert.match(athena, /^\[Message from the user, sent with the Actions button of the Agora \(batch [a-z0-9-]+\)\. It holds 2 actions\./);
   assert.match(athena, /one short line per action/);
   assert.match(athena, /1\. Status\nTell me in one line what you are on\.\n\n2\. Board\nAthena, tidy your board\.$/);
   assert.match(hermes, /It holds one action\.[\s\S]*\n\nStatus\nTell me in one line/);

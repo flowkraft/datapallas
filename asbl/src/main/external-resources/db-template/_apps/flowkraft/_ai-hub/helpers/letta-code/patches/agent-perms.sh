@@ -16,7 +16,7 @@
 #   update, the testground's copy). On a file system without ACLs (a Windows bind mount) it prints a note and goes on: there every
 #   agent can write the installation anyway;
 # - the offices and the lobby (/agents-hq): the hub's user reads and writes them too (ACL plus default ACL, set once), to save a plan
-#   edited on the Plans tab, the pictures sent from the AI Hub window and the Workspaces page's moves.
+#   edited on the Plans tab, the pictures sent from the Agora window and the Workspaces page's moves.
 # Exits 1 on an error in Letta Code's data or the users (start.sh then stops); owners, modes and ACLs only, never contents.
 set -eu
 HERE=$(dirname "$0")
@@ -107,7 +107,7 @@ for d in /datapallas /agents-hq; do
     echo "agent-perms: no ACLs on $d (a Windows bind mount?): left as it is"
   fi
 done
-# The hub's user (HUB_UID) reads and writes the offices and the shared lobby too: a plan edited on the AI Hub window's Plans tab, the
+# The hub's user (HUB_UID) reads and writes the offices and the shared lobby too: a plan edited on the Agora window's Plans tab, the
 # pictures the user sends an agent from the window, a file moved on the Workspaces page. Set once, as above.
 if [ -d /agents-hq ] && ! getfacl -p /agents-hq 2>/dev/null | grep -qx "default:user:$HUB_UID:rwx"; then
   if setfacl -R -m "u:$HUB_UID:rwX,d:u:$HUB_UID:rwX" /agents-hq 2>/dev/null; then

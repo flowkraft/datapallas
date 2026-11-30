@@ -12,7 +12,7 @@ public class Constants {
 	 *
 	 * <p>Everything that legitimately talks to this server is either same-origin or runs on
 	 * the same machine: the packaged Angular app loaded from {@code file://} in Electron, the
-	 * Angular dev server, and the AI Hub UI. A wildcard would additionally let any web page
+	 * Angular dev server, and the Agora UI. A wildcard would additionally let any web page
 	 * the user happens to open drive the API on their behalf, which — with credentials
 	 * allowed — is a working attack, not a theoretical one.
 	 */

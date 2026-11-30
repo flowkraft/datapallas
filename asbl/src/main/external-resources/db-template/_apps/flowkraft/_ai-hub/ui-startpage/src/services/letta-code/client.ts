@@ -17,7 +17,7 @@ export function appServerToken(): string {
   const file = process.env.LETTA_APP_SERVER_TOKEN_FILE || "/run/letta/app-server.token";
   let token = "";
   try { token = readFileSync(file, "utf8").trim(); } catch { /* not there yet: letta-code has not started */ }
-  if (!token) throw new Error(`Letta Code's access token is not there for the AI Hub (${file}, written by Letta Code at each start): Letta Code has not started, or the AI Hub does not see its token volume.`);
+  if (!token) throw new Error(`Letta Code's access token is not there for the Agora (${file}, written by Letta Code at each start): Letta Code has not started, or the Agora does not see its token volume.`);
   return token;
 }
 

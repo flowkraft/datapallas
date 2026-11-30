@@ -18,7 +18,7 @@ The folder is copied into the image as `/patches` (root's, read-only for everyon
 - `agent-perms.sh` (every start, `../start.sh`): Letta Code's data private (711 pass-through folders, everything else root-only); each
   agent's memory, transcripts and truncated tool output its own; the hub's user (1001, which mounts the data volume for Agents Events
   & Debug) reads and writes the conversations, the agent records and each agent's memory, transcripts and tool output, nothing else; `/run/agent-git`; group `agents` reads and writes the installation
-  (`/datapallas`, `/agents-hq`; ACLs, once); the hub's user reads and writes `/agents-hq` too (a plan saved on the AI Hub window's
+  (`/datapallas`, `/agents-hq`; ACLs, once); the hub's user reads and writes `/agents-hq` too (a plan saved on the Agora window's
   Plans tab, the pictures sent from the window, the Workspaces page's moves; ACLs, once). On a Windows bind mount there are no ACLs:
   it says so and goes on, and every agent can write the installation anyway. `--agent <id> <user> <uid>` (from `agent-run.sh`) gives a newly created agent its own folders.
 - `agent-run.sh <agent id> <command...>`: runs the command as the agent's user (`setpriv`: no capabilities, no new privileges) with a

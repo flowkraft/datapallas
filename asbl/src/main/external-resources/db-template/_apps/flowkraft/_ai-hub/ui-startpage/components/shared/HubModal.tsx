@@ -3,7 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * A window over everything (the AI Hub window and its chat box too): the Team & AI Settings window and the Prompts window (Alt+P). Esc or ✕
+ * A window over everything (the Agora window and its chat box too): the Team & AI Settings window and the Prompts window (Alt+P). Esc or ✕
  * closes it; Esc goes to the one on top only, and a "Sure? Yes No" in it takes Esc first (Sure.tsx). Full screen on a phone.
  */
 export function HubModal({ title, onClose, testId, z = 80, children }: { title: ReactNode; onClose: () => void; testId: string; z?: number; children: ReactNode }) {

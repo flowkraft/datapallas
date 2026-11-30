@@ -5,7 +5,7 @@ const SAMPLE_RATE = 22050; // what espeak-ng writes
 
 export type EspeakOptions = { language: 'en' | 'ro'; speed?: number; /** an espeak voice variant (f3, m1 ...): the same language, another voice */ variant?: string; onSynthesized?: (text: string, audioMs: number) => void };
 
-/** The simplest voice (and the fallback when the AI Hub does not answer): espeak-ng, English and Romanian. Not streaming: the framework wraps it. */
+/** The simplest voice (and the fallback when the Agora does not answer): espeak-ng, English and Romanian. Not streaming: the framework wraps it. */
 export class EspeakTTS extends tts.TTS {
   label = 'espeak.TTS';
   opts: EspeakOptions;

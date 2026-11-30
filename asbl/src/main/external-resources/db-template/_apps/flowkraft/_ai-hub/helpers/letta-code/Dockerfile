@@ -1,4 +1,4 @@
-# Letta Code for the AI Hub agents: the official image at the pinned version plus the agents' toolbox.
+# Letta Code for the Agora agents: the official image at the pinned version plus the agents' toolbox.
 # Keep LETTA_CODE_VERSION equal to the @letta-ai/letta-code pin in ui-startpage/package.json.
 ARG LETTA_CODE_VERSION=0.34.72
 FROM ghcr.io/letta-ai/letta-code:${LETTA_CODE_VERSION}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# git in the AI Hub's letta-code container (see README.md): agent-users.sh installs it as /usr/local/bin/git,
+# git in the Agora's letta-code container (see README.md): agent-users.sh installs it as /usr/local/bin/git,
 # ahead of /usr/bin/git in PATH. Letta Code's own memory git (its commits, the reflection worktrees and merges, the memory audit) runs as root inside the agents'
 # memory folders, which belong to the agents: as root, a hook or a git setting (core.fsmonitor, a filter, ...) that an agent put into its
 # .git would run as root. So:

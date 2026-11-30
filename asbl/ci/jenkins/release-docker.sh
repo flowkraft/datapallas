@@ -11,7 +11,7 @@
 # one channel: neither needs the other; the one-press job runs both together, one VM part at a time). It builds
 # the image and the docker zip once, proves both on Linux and on Windows, keeps them and uploads nothing: about 3-5 h (the
 # build ~40 min when there is none of the commit yet, the Linux proof ~1 h, the Windows proof 1-3 h: the image copied to the
-# VM, then the light set, whose AI Hub app builds its images there when the VM does not have them yet), seconds for the rest.
+# VM, then the light set, whose Agora app builds its images there when the VM does not have them yet), seconds for the rest.
 # It leaves <artifacts>/<version>-<commit>/datapallas-server-docker.zip, the image tagged <repo>:<version> in this host's
 # Docker daemon, the docker lines of MANIFEST.txt (sha256, image id, each proof) and failure-report-docker.md beside them
 # (<artifacts> = /var/kraft-internalsystems/logs/datapallas-ci/release-artifacts; asbl/ci/release-keep.sh says what each holds).

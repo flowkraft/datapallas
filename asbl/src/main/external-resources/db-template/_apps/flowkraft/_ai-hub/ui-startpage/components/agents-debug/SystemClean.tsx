@@ -170,7 +170,7 @@ function DeleteMeetings({ onClose }: { onClose: () => void }) {
   const [done, setDone] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { fetch("/api/agents-debug/meetings-clean", { cache: "no-store" }).then((r) => r.json()).then(setInfo, () => setErr("Could not reach the AI Hub.")); }, []);
+  useEffect(() => { fetch("/api/agents-debug/meetings-clean", { cache: "no-store" }).then((r) => r.json()).then(setInfo, () => setErr("Could not reach the Agora.")); }, []);
   const go = async () => {
     setBusy(true); setErr("");
     try { const j = await postJson<{ deleted: number }>("/api/agents-debug/meetings-clean", {}); setDone(j.deleted); }
@@ -200,7 +200,7 @@ function DeleteA2a({ onClose }: { onClose: () => void }) {
   const [done, setDone] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => { fetch("/api/agents-debug/a2a-clean", { cache: "no-store" }).then((r) => r.json()).then(setInfo, () => setErr("Could not reach the AI Hub.")); }, []);
+  useEffect(() => { fetch("/api/agents-debug/a2a-clean", { cache: "no-store" }).then((r) => r.json()).then(setInfo, () => setErr("Could not reach the Agora.")); }, []);
   const go = async () => {
     setBusy(true); setErr("");
     try { const j = await postJson<{ deleted: number }>("/api/agents-debug/a2a-clean", {}); setDone(j.deleted); }

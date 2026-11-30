@@ -33,7 +33,7 @@ public class ParameterTypesTest {
 
 		assertEquals(Long.valueOf(100L), ParameterTypes.typed("min", "Integer", "100"));
 		assertEquals(new BigDecimal("100.5"), ParameterTypes.typed("min", "Double", "100.5"));
-		// AI Hub offers "Double"; the DSL and the web component call the same thing "decimal".
+		// Agora offers "Double"; the DSL and the web component call the same thing "decimal".
 		assertEquals(new BigDecimal("100.5"), ParameterTypes.typed("min", "decimal", "100.5"));
 
 		assertEquals(Boolean.TRUE, ParameterTypes.typed("won", "Boolean", "true"));

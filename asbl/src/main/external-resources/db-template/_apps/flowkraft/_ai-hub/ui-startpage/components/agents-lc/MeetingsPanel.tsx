@@ -369,7 +369,7 @@ function History({ n, onOpen }: { n: number; onOpen: (room: string) => void }) {
     let on = true;
     const t = setTimeout(() => {
       fetch(`/api/voice-lc/history?page=${page}&q=${encodeURIComponent(q)}`, { cache: "no-store" }).then((r) => r.json().then((j) => ({ ok: r.ok, j })))
-        .then(({ ok, j }) => { if (!on) return; if (ok) { setData(j); setErr(""); } else setErr(j.error || "The History could not be read."); }, () => { if (on) setErr("Could not reach the AI Hub."); });
+        .then(({ ok, j }) => { if (!on) return; if (ok) { setData(j); setErr(""); } else setErr(j.error || "The History could not be read."); }, () => { if (on) setErr("Could not reach the Agora."); });
     }, q ? 250 : 0);
     return () => { on = false; clearTimeout(t); };
   }, [page, q, n, k]);
@@ -418,7 +418,7 @@ function Details({ room, onClose, onChanged }: { room: string; onClose: () => vo
   useEffect(() => {
     let on = true;
     fetch(`/api/voice-lc/history?room=${encodeURIComponent(room)}`, { cache: "no-store" }).then((r) => r.json().then((j) => ({ ok: r.ok, j })))
-      .then(({ ok, j }) => { if (on) { if (ok) setD(j.item); else setErr(j.error || "Not found."); } }, () => { if (on) setErr("Could not reach the AI Hub."); });
+      .then(({ ok, j }) => { if (on) { if (ok) setD(j.item); else setErr(j.error || "Not found."); } }, () => { if (on) setErr("Could not reach the Agora."); });
     return () => { on = false; };
   }, [room]);
   const goOn = async () => {

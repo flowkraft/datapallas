@@ -419,7 +419,7 @@ export class Helpers {
 
   /**
    * Gives a browser context a DataPallas session through the API, as a viewer who signed in has - for
-   * the separate browsers that open dashboards and the AI Hub (cookies ignore the port, so one session
+   * the separate browsers that open dashboards and the Agora (cookies ignore the port, so one session
    * covers :9090 and :8440). Asks the backend first and signs in only when the answer is that nobody
    * is: a context that already carries a session cookie is left alone.
    */

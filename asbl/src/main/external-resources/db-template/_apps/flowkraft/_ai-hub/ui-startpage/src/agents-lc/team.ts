@@ -25,7 +25,7 @@ export const TEAM: TeamMember[] = [
   },
   {
     key: "hephaestus", name: "Hephaestus", title: "Backend apps, jobs, ETL", reportsTo: "athena", x: 130, y: 195,
-    who: "backend apps and jobs: crons, ETL pipelines, Apache Beam, the data warehouse sync, Spring Boot and Groovy; the team's master of sign-in (DataPallas Server's and the AI Hub's: LDAP, Active Directory, OIDC) and Rundeck.",
+    who: "backend apps and jobs: crons, ETL pipelines, Apache Beam, the data warehouse sync, Spring Boot and Groovy; the team's master of sign-in (DataPallas Server's and the Agora's: LDAP, Active Directory, OIDC) and Rundeck.",
   },
   {
     key: "hermes", name: "Hermes", title: "Grails portals", reportsTo: "athena", x: 380, y: 195,

@@ -136,7 +136,7 @@ const roomOfAgent = (key: string): LiveRow["room"] => {
   return r.kind === "meeting" ? { kind: "meeting", title: r.meeting.title, room: r.room } : { kind: "call", title: "a call with the user", room: r.room };
 };
 
-const DOOR: Record<string, string> = { chat: "a chat message", window: "a message in the AI Hub window", voice: "a call", meeting: "a meeting", api: "a message from an app", kilo: "a Kilo Code message", prompts: "a prompt sent from the Prompts tab", a2a: "a message of another agent", actions: "an action sent from the Actions window", sync: "the sync", system: "a system task" };
+const DOOR: Record<string, string> = { chat: "a chat message", window: "a message in the Agora window", voice: "a call", meeting: "a meeting", api: "a message from an app", kilo: "a Kilo Code message", prompts: "a prompt sent from the Prompts tab", a2a: "a message of another agent", actions: "an action sent from the Actions window", sync: "the sync", system: "a system task" };
 const whatOf = (e: EventItem) => {
   try { const a = JSON.parse(e.details); const v = a.command ?? a.file_path ?? a.path ?? a.pattern ?? a.query ?? a.skill ?? a.description ?? ""; return String(v).replace(/\s+/g, " ").slice(0, 120); }
   catch { return ""; }

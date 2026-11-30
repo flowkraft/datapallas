@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a READ-ONLY SQL query through the AI Hub's Chat2DB engine (see ../SKILL.md). python3 standard library only."""
+"""Run a READ-ONLY SQL query through the Agora's Chat2DB engine (see ../SKILL.md). python3 standard library only."""
 import argparse, csv, io, json, os, re, sys, urllib.error, urllib.request
 
 # Today's read-only check, unchanged from the old db_query tool.

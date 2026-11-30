@@ -181,7 +181,7 @@ public class IamDatabase {
 					    PRIMARY KEY (user_id, tenant_id)
 					)""");
 
-			// Machine callers: the AI Hub proxy, and any embedding app that needs a credential it can
+			// Machine callers: the Agora proxy, and any embedding app that needs a credential it can
 			// actually carry. Only the hash is stored — a lost token is reissued, never recovered.
 			st.execute("""
 					CREATE TABLE IF NOT EXISTS api_token (

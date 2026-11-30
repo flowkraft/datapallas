@@ -16,11 +16,11 @@ import { CallDiagnostics } from './diag.ts';
 import { startSayServer } from '../tts/sayServer.ts';
 
 /**
- * KEEP THIS AS A MINIMUM LAYER in front of the AI Hub and the agents: voice in, voice out, nothing more.
+ * KEEP THIS AS A MINIMUM LAYER in front of the Agora and the agents: voice in, voice out, nothing more.
  *
  * The worker is audio only: it hears (VAD + speech to text, batch.ts) and forwards every utterance to the app, it speaks what the app tells it to (in the
  * voice of the agent it names), it stops at once when the user cuts in, and it reports what it really played. Everything else (who is
- * answered, the agents' queues, history, what the page shows) is the AI Hub's: /api/voice/worker/room.
+ * answered, the agents' queues, history, what the page shows) is the Agora's: /api/voice/worker/room.
  */
 
 /** What the page puts into the dispatch of its room token (JSON): which agent the call is with and from which device. */
@@ -84,11 +84,11 @@ export default defineAgent({
       fallbacks: [],
       downMs: config.stt.downMs,
       enabled: () => !textMode,
-      onHeard: () => diag.note('heard'), // the AI Hub keeps no clips of the user's voice
+      onHeard: () => diag.note('heard'), // the Agora keeps no clips of the user's voice
       onDropped: (d) => diag.note(`dropped-${d.why}`),
       onEngine: (gpu) => publishUi({ t: 'stt', on: true, gpu }),
       refresh: () => app.hints(listen).then((h) => { sttStatsOn = !!h.stats; return { gpu: h.gpu, takesPrompt: h.takesPrompt, verbose: h.verbose, ...whisperLanguage(listen), ...(h.model ? { model: h.model } : {}), ...(h.prompt !== undefined ? { prompt: h.prompt } : {}) }; }),
-      // the Whisper GPU's words/second stats, while the AI Hub gathers them (Own GPUs): how long each call took and how many words came back, no text
+      // the Whisper GPU's words/second stats, while the Agora gathers them (Own GPUs): how long each call took and how many words came back, no text
       onTimed: (t) => { if (sttStatsOn) void app.sttStats({ onGpu: t.onGpu, model: t.model, words: t.text.split(/\s+/).filter(Boolean).length, ms: t.ms, seconds: Math.round(t.seconds * 10) / 10 }); },
       onFallback: (e) => logger.warn({ message: redact(e.message) }, 'speech to text: the first URL failed, trying the fallback'),
       agentWords: () => { while (said.length && said[0].at < Date.now() - 120000) said.shift(); return said.map((l) => l.text).join(' '); },
@@ -104,7 +104,7 @@ export default defineAgent({
     const langState = new LangState('en');
     const voiceSettings = (await app.settings()) as VoiceSettings | undefined;
     const local: LocalVoices = { settings: voiceSettings, agentOf: (voiceId) => (voiceId ? agents.find((a) => a.voiceId === voiceId)?.key : meta.agent) };
-    const firstVoice = info?.voiceId ?? meta.agent; // the AI Hub names each agent's voice by the agent's key
+    const firstVoice = info?.voiceId ?? meta.agent; // the Agora names each agent's voice by the agent's key
     await prepareVoice(local, firstVoice).catch((e) => logger.warn({ message: String(e) }, 'voice models unavailable'));
     const speaker = await createTts({ voiceId: firstVoice, state: langState, local, onSynthesized: (text, ms) => publishUi({ t: 'tts', text, ms }) }); // the real length of each sentence's audio: the page times its karaoke by it
 

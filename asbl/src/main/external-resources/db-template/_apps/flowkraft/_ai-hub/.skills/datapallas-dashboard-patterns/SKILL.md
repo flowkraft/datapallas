@@ -92,7 +92,7 @@ In the order of the question: **the headline, the trend, the why, the where and 
 - what is missing.
 
 Then:
-- **Point at the demo** that matches, by its title, with its "how it was built" page (both in `dashboard-demos.json`); the user sees it in **Samples - Try All**, among the Dashboard Demos. In the AI Hub the user can also take an editable copy: **New Canvas ▾ → New from a demo…** on Explore Data (my `explore-data-canvases` skill).
+- **Point at the demo** that matches, by its title, with its "how it was built" page (both in `dashboard-demos.json`); the user sees it in **Samples - Try All**, among the Dashboard Demos. In the Agora the user can also take an editable copy: **New Canvas ▾ → New from a demo…** on Explore Data (my `explore-data-canvases` skill).
 - **Offer the next dashboards**, one line each, for the user to pick: **zoom-ins** (the same data by country, by channel, by product, over time), **related dashboards** (the entities the facts point to), and **comparisons** (a segment against everyone, this year against last).
 - **Offer to write the requirements down as a plan** (`business-analysis`, `plan-writing`), or to hand the build to **`datapallas-dashboards`** for the Canvas steps.
 

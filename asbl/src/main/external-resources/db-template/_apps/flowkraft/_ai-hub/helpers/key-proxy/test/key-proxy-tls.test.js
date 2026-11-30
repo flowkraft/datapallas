@@ -12,7 +12,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const tls = require('node:tls');
-process.env.KEY_PROXY_NAMESPACE_CALLER = 'letta-code';  // the caller in the namespace, as the AI Hub's compose names it
+process.env.KEY_PROXY_NAMESPACE_CALLER = 'letta-code';  // the caller in the namespace, as the Agora's compose names it
 const { load, start, sniOf, upstreamLookup, supervise, PLACEHOLDER } = require('../server.js');
 
 let who;  // the uid the proxy sees on the next connection (undefined: another container)

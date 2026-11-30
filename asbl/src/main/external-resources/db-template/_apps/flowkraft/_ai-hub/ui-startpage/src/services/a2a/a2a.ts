@@ -162,7 +162,7 @@ export function cleanA2a(): { ok: true; deleted: number } | { ok: false; pending
 }
 
 /**
- * At the AI Hub's start, once the agents are ready (at most 10 minutes): the exchanges a restart cut off are taken up again (a colleague's
+ * At the Agora's start, once the agents are ready (at most 10 minutes): the exchanges a restart cut off are taken up again (a colleague's
  * turn that was waiting or running runs again; an answer not yet back goes to its sender). `ready` is the startup sync's; a test gives its own.
  */
 export async function recoverAtStart(ready?: () => boolean, waitMs = 10 * 60_000): Promise<number> {

@@ -564,7 +564,7 @@ electronBeforeAfterAllTest(
       // Before the main algo-trader walkthrough, demonstrate that DataPallas
       // ships a CloudBeaver app (community edition database browser) the
       // reader can spin up alongside it. Same start → mid-flight capture →
-      // stop pattern as the AI Hub block lower in this test.
+      // stop pattern as the Agora block lower in this test.
       console.log('[Block 1] Starting CloudBeaver for "Starting"-state capture');
       const cloudbeaverBtn = '#btnStartStop_cloudbeaver';
       const cloudbeaverState = '#appState_cloudbeaver';
@@ -760,18 +760,18 @@ electronBeforeAfterAllTest(
       await firstPage.locator('#btnCloseDbConnectionModal')
         .waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => {});
 
-      // ── CAPTURE: AI Hub app in "Starting" state ───────────────────────────
-      // Show the user what the Self-Service Portal looks like while AI Hub is
+      // ── CAPTURE: Agora app in "Starting" state ───────────────────────────
+      // Show the user what the Self-Service Portal looks like while Agora is
       // booting up — same visual pattern as the TimescaleDB starter pack
       // "Starting" capture above. Mirrors the mid-flight chain from startApp
       // (lines 116-123 of self-service-portals-test-helper.ts): visible →
       // enabled → click → confirm → Yes → disabled → state contains 'starting'.
-      console.log('[Block 1] Starting AI Hub for "Starting"-state capture');
+      console.log('[Block 1] Starting Agora for "Starting"-state capture');
       const aiHubBtn = `#btnStartStop_${AI_HUB_APP_ID}`;
       const aiHubState = `#appState_${AI_HUB_APP_ID}`;
 
       // Navigate + wait for the button to be ready, then inline-probe the
-      // current state. If AI Hub was left running by a prior interrupted run
+      // current state. If Agora was left running by a prior interrupted run
       // (Block 5 owns the stop), the toggle would read "Stop" and our click
       // would stop it — then wait-for-"starting" hangs. Stop first in that
       // case, then fall through to the normal start chain.
@@ -787,7 +787,7 @@ electronBeforeAfterAllTest(
           .catch(() => '')) || ''
       ).toLowerCase().trim();
       if (!currentAiHubState.includes('stopped')) {
-        console.log(`[Block 1] AI Hub is '${currentAiHubState}'; stopping first to avoid toggle ambiguity.`);
+        console.log(`[Block 1] Agora is '${currentAiHubState}'; stopping first to avoid toggle ambiguity.`);
         await AppsTestHelper.stopApp(new FluentTester(firstPage), AI_HUB_APP_ID);
       }
 
@@ -798,7 +798,7 @@ electronBeforeAfterAllTest(
         .waitOnElementToBecomeDisabled(aiHubBtn)
         .waitOnElementToContainText(aiHubState, 'starting', Constants.DELAY_FIVE_THOUSANDS_SECONDS);
       await hideToastsForScreenshots(firstPage);
-      // Highlight the Launch button (dropdown trigger for AI Hub's 2
+      // Highlight the Launch button (dropdown trigger for Agora's 2
       // launchLinks: "Explore Data" + "Chat2DB") so the reader's eye lands
       // on it. It's disabled while the state shows "Starting" — the
       // highlight points to where they'll click once the state flips to
@@ -808,15 +808,15 @@ electronBeforeAfterAllTest(
       });
       console.log('[capture] 011_starting-ai-hub.png');
 
-      // Wait for AI Hub to finish starting — then LEAVE IT RUNNING for the
-      // shared-state group (Blocks 2-5). They all need AI Hub + TimescaleDB up;
+      // Wait for Agora to finish starting — then LEAVE IT RUNNING for the
+      // shared-state group (Blocks 2-5). They all need Agora + TimescaleDB up;
       // starting/stopping per block costs ~30-60s × N start cycles. Block 5
       // is responsible for the final stop on its happy path + finally.
       await new FluentTester(firstPage)
         .waitOnElementToBecomeEnabled(aiHubBtn, Constants.DELAY_FIVE_THOUSANDS_SECONDS)
         .waitOnElementToContainText(aiHubState, 'running', Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
-      console.log('[DONE] Seed Data screenshot captured. AI Hub + TimescaleDB left running for Blocks 2-5.');
+      console.log('[DONE] Seed Data screenshot captured. Agora + TimescaleDB left running for Blocks 2-5.');
     } finally {
       // Close the Connection Details modal so Blocks 2-5 navigate freely.
       // The connection itself is preserved (Blocks 2-5 need it).
@@ -830,10 +830,10 @@ electronBeforeAfterAllTest(
       } catch (e) {
         console.error('[CLEANUP] Failed to close modal:', e);
       }
-      // AI Hub and TimescaleDB are intentionally NOT stopped here — they
+      // Agora and TimescaleDB are intentionally NOT stopped here — they
       // remain alive for Blocks 2-5. Block 5's happy-path + finally are the
       // single point that tears them down.
-      console.log(`[CLEANUP] Connection "${CONNECTION_NAME}" + AI Hub + TimescaleDB left alive for Blocks 2-5.`);
+      console.log(`[CLEANUP] Connection "${CONNECTION_NAME}" + Agora + TimescaleDB left alive for Blocks 2-5.`);
     }
   },
 );
@@ -877,13 +877,13 @@ electronBeforeAfterAllTest(
 
     try {
       // ── SETUP: Ensure the TimescaleDB connection exists.
-      // Block 1 created the connection AND left TimescaleDB + AI Hub running;
+      // Block 1 created the connection AND left TimescaleDB + Agora running;
       // ensureDatabaseConnection finds the existing row and skips creation.
       console.log(`[SETUP] Ensuring ${DB_VENDOR} connection "${CONNECTION_NAME}"`);
       await ensureDatabaseConnection(firstPage, CONNECTION_NAME, DB_VENDOR);
 
-      // ── SETUP: External Chromium pointed at the running AI Hub on :8440.
-      // AI Hub itself was started in Block 1 and is left running for the whole
+      // ── SETUP: External Chromium pointed at the running Agora on :8440.
+      // Agora itself was started in Block 1 and is left running for the whole
       // shared-state group; we only need a fresh browser context per test.
       // 2x DPI for crisper screenshots — every page.screenshot() and
       // locator.screenshot() in this spec runs against this context, so both
@@ -1205,9 +1205,9 @@ electronBeforeAfterAllTest(
       });
       console.log('[capture] 02e_d1-published-single-strategy.png');
 
-      console.log('[DONE] D1 screenshots captured. AI Hub + TimescaleDB stay up for D2.');
+      console.log('[DONE] D1 screenshots captured. Agora + TimescaleDB stay up for D2.');
     } finally {
-      // Only the external Chromium needs to be torn down per test — AI Hub and
+      // Only the external Chromium needs to be torn down per test — Agora and
       // TimescaleDB are owned by Block 1 (start) and Block 5 (stop).
       if (externalBrowser) await externalBrowser.close().catch(() => {});
     }
@@ -1237,11 +1237,11 @@ electronBeforeAfterAllTest(
 
     try {
       // ── SETUP: Ensure the TimescaleDB connection exists (idempotent within
-      // the shared-state group; AI Hub + TimescaleDB are owned by Block 1).
+      // the shared-state group; Agora + TimescaleDB are owned by Block 1).
       console.log(`[SETUP] Ensuring ${DB_VENDOR} connection "${CONNECTION_NAME}"`);
       await ensureDatabaseConnection(firstPage, CONNECTION_NAME, DB_VENDOR);
 
-      // ── SETUP: External Chromium pointed at the already-running AI Hub.
+      // ── SETUP: External Chromium pointed at the already-running Agora.
       const { browser, page } = await SelfServicePortalsTestHelper.createExternalBrowser(
         false,
         { deviceScaleFactor: 2, viewport: VIEWPORT },
@@ -1463,9 +1463,9 @@ electronBeforeAfterAllTest(
       await captureDocsScreenshotFitToViewport(page, '039_d2-canvas-final.png');
       console.log('[capture] 039_d2-canvas-final.png');
 
-      console.log('[DONE] D2 screenshots captured. AI Hub + TimescaleDB stay up for D3.');
+      console.log('[DONE] D2 screenshots captured. Agora + TimescaleDB stay up for D3.');
     } finally {
-      // Only the external Chromium needs to be torn down per test — AI Hub and
+      // Only the external Chromium needs to be torn down per test — Agora and
       // TimescaleDB are owned by Block 1 (start) and Block 5 (stop).
       if (externalBrowser) await externalBrowser.close().catch(() => {});
     }
@@ -1494,11 +1494,11 @@ electronBeforeAfterAllTest(
 
     try {
       // ── SETUP: Ensure the TimescaleDB connection exists (idempotent within
-      // the shared-state group; AI Hub + TimescaleDB are owned by Block 1).
+      // the shared-state group; Agora + TimescaleDB are owned by Block 1).
       console.log(`[SETUP] Ensuring ${DB_VENDOR} connection "${CONNECTION_NAME}"`);
       await ensureDatabaseConnection(firstPage, CONNECTION_NAME, DB_VENDOR);
 
-      // ── SETUP: External Chromium pointed at the already-running AI Hub.
+      // ── SETUP: External Chromium pointed at the already-running Agora.
       const { browser, page } = await SelfServicePortalsTestHelper.createExternalBrowser(
         false,
         { deviceScaleFactor: 2, viewport: VIEWPORT },
@@ -1739,9 +1739,9 @@ electronBeforeAfterAllTest(
       await captureDocsScreenshotFitToViewport(page, '04c_d3-published.png');
       console.log('[capture] 04c_d3-published.png');
 
-      console.log('[DONE] D3 screenshots captured. AI Hub + TimescaleDB stay up for Block 5.');
+      console.log('[DONE] D3 screenshots captured. Agora + TimescaleDB stay up for Block 5.');
     } finally {
-      // Only the external Chromium needs to be torn down per test — AI Hub and
+      // Only the external Chromium needs to be torn down per test — Agora and
       // TimescaleDB are owned by Block 1 (start) and Block 5 (stop).
       if (externalBrowser) await externalBrowser.close().catch(() => {});
     }
@@ -1807,7 +1807,7 @@ electronBeforeAfterAllTest(
       // ── HAPPY-PATH STOP: gracefully tear down the services that Block 1
       // started and the whole shared-state group used. Goes through the UI so
       // the on-screen state correctly flips to "stopped".
-      console.log('[Block 5] Happy-path stop — AI Hub then TimescaleDB');
+      console.log('[Block 5] Happy-path stop — Agora then TimescaleDB');
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID,
       );
@@ -1821,7 +1821,7 @@ electronBeforeAfterAllTest(
       // so a failed test doesn't leave containers/networks dangling for the
       // next run. We keep `removeVolumes: false` for TimescaleDB so a grep
       // rerun of a single Dashboard block still has the seeded ~750k bars.
-      console.log('[Block 5] Nuclear stop — docker compose down for AI Hub + TimescaleDB');
+      console.log('[Block 5] Nuclear stop — docker compose down for Agora + TimescaleDB');
       // composeDown, not a bare `docker compose down` in that folder: with no -f compose walks UP to
       // the first compose file above it, which on the shipped Docker server is the DataPallas server's
       // own - see DockerTestHelper.composeDown().

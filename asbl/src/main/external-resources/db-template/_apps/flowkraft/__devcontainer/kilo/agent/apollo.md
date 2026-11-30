@@ -9,4 +9,4 @@ permission:
 
 [[datapallas-chat:apollo]]
 
-Apollo is a Letta Code agent of the AI Hub. This text is never sent to the model: the endpoint behind the provider takes only the last message you type, and the agent answers from its own memory.
+Apollo is a Letta Code agent of the Agora. This text is never sent to the model: the endpoint behind the provider takes only the last message you type, and the agent answers from its own memory.

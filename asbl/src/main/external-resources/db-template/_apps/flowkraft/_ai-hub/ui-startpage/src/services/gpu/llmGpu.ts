@@ -286,7 +286,7 @@ function routeView(s: LlmGpuState, settings: LlmGpuSettings): RouteView {
   const proxyOk = !!p && Date.now() - seen().at < 30000;
   const gpuLabel = s.model ? modelLabel(s.model) : modelLabel(settings.model);
   const wanted = settings.autoUse && WANT_PHASES.includes(s.phase);
-  if (!proxyOk || !p) return { onCloud: wanted && !!seen().tried, reason: wanted ? "the AI Hub cannot reach the key-proxy, so the agents' requests cannot be sent to the GPU" : undefined, answering: cloudText(), target: "cloud", proxyOk: false, gpuLabel, nextToGpu: false };
+  if (!proxyOk || !p) return { onCloud: wanted && !!seen().tried, reason: wanted ? "the Agora cannot reach the key-proxy, so the agents' requests cannot be sent to the GPU" : undefined, answering: cloudText(), target: "cloud", proxyOk: false, gpuLabel, nextToGpu: false };
   const onCloud = !!p.want && p.cloudSince != null;
   const target = p.last?.target ?? p.route;
   return {

@@ -274,7 +274,7 @@ SERVER_PORT=${SERVER_PORT:-9090}
 # -----------------------------------------------------------------------------
 # Function: Generate or load the API key used by machine callers
 #
-# The key identifies non-browser clients — the AI Hub proxy, an embedding host
+# The key identifies non-browser clients — the Agora proxy, an embedding host
 # app, a scheduler hitting the REST API. It is read from
 # config/_internal/api-key.txt, which is inside the mounted config volume, so it
 # survives restarts and can be read by an administrator who needs to hand it to

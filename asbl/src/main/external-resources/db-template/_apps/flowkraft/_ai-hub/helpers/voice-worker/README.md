@@ -1,7 +1,7 @@
-# The voice worker (the AI Hub's calls)
+# The voice worker (the Agora's calls)
 
-A LiveKit agent (`@livekit/agents`, pinned) that hears and speaks for the AI Hub in a call: the user's microphone goes through an
-echo gate and a voice activity detector (Silero), each utterance to speech to text, its words to the AI Hub; the hub gives them to
+A LiveKit agent (`@livekit/agents`, pinned) that hears and speaks for the Agora in a call: the user's microphone goes through an
+echo gate and a voice activity detector (Silero), each utterance to speech to text, its words to the Agora; the hub gives them to
 the agent in a turn on its own queue and sends back the sentences to say, which the worker speaks in the agent's voice. The
 agents' turns are the hub's: the worker never calls a model of its own.
 
@@ -14,7 +14,7 @@ agents' turns are the hub's: the worker never calls a model of its own.
   (the key-proxy's `tts` service, `/audio/speech`). The engine and each agent's voice come from the hub's voice settings at each
   call's start.
 - **Read it aloud:** `POST /say { agent, text }` on port 8082 (inside the stack only, with the key the hub and the worker make from
-  the LiveKit secret) returns a WAV in the agent's voice: R in the AI Hub window.
+  the LiveKit secret) returns a WAV in the agent's voice: R in the Agora window.
 
 It reads the LiveKit keys from the `livekit-keys` volume (`start.sh` waits for them) and everything else from the environment the
 compose gives it (`src/config.ts`).

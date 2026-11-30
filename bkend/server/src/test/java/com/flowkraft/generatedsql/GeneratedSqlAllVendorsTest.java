@@ -104,14 +104,14 @@ import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
  * {@code Order Details}, which ClickHouse's Northwind names {@code OrderDetails}. Every such
  * exception is printed with the run summary.
  *
- * <p><b>AI Hub's own SQL is looped here too.</b> The same throwaway database answers the AI Hub
+ * <p><b>Agora's own SQL is looped here too.</b> The same throwaway database answers the Agora
  * cases of {@code frend/reporting/e2e/_resources/ai-hub-sql/ai-hub-sql-cases.json}, run from the
  * SQL its generator wrote for each vendor and committed in {@code ai-hub-sql.generated.json}.
  * Group A names every table {@code cube_demo.<table>} and runs on all nine vendors, so the loop is
- * itself the proof that AI Hub reaches a schema outside the default one; groups B and C read
+ * itself the proof that Agora reaches a schema outside the default one; groups B and C read
  * Northwind and the star schema by their bare names and run on the two legs that have them, group C
  * through the one connection that sees both schemas. Nothing here builds SQL: the generator is
- * TypeScript, which is also how production splits it - AI Hub builds the SQL, the backend runs it.
+ * TypeScript, which is also how production splits it - Agora builds the SQL, the backend runs it.
  *
  * <p>Every vendor runs even when one fails, and the failure message then carries one line per
  * failed check: vendor, cube, hint, the query, the SQL, and the expected and actual rows.
@@ -217,12 +217,12 @@ class GeneratedSqlAllVendorsTest {
 						}
 					}
 
-					// AI Hub's own SQL, on the same database, after the stories.
+					// Agora's own SQL, on the same database, after the stories.
 					Jdbi jdbi = jdbiOn(connection);
 					for (AiHubCase one : aiHubCases) {
 						String why = whyNotAiHub(one, vendor);
 						if (why != null) {
-							String line = vendor + " | AI Hub " + one.id + ": " + why;
+							String line = vendor + " | Agora " + one.id + ": " + why;
 							if (!notAsked.contains(line)) notAsked.add(line);
 							continue;
 						}
@@ -290,7 +290,7 @@ class GeneratedSqlAllVendorsTest {
 			}
 
 			perVendor.add(String.format(
-					"%-12s %3d hint checks, %d failed | %2d AI Hub cases, %d failed | %d access filter viewers, %d failed"
+					"%-12s %3d hint checks, %d failed | %2d Agora cases, %d failed | %d access filter viewers, %d failed"
 							+ " | %d cube conditions, %d failed | %d preview builtins, %d failed"
 							+ " | %3d two-mode checks (%d with a chip), %d failed"
 							+ " | %d dashboard filter checks, %d failed"
@@ -1589,7 +1589,7 @@ class GeneratedSqlAllVendorsTest {
 		return withAChip;
 	}
 
-	/** One cube widget of the canvas, in the shape the AI Hub sends it in. */
+	/** One cube widget of the canvas, in the shape the Agora sends it in. */
 	private static Map<String, Object> cubeWidget(String id, Ask ask, Map<String, Object> selection,
 			boolean showInDashboard, String generatedSql) {
 
@@ -1813,7 +1813,7 @@ class GeneratedSqlAllVendorsTest {
 		return selection;
 	}
 
-	/** One widget of the dashboard's canvas, in the shape the AI Hub sends it in. */
+	/** One widget of the dashboard's canvas, in the shape the Agora sends it in. */
 	private static Map<String, Object> dashboardWidget(String id, String type,
 			Map<String, Object> selection, boolean live, String generatedSql) {
 
@@ -2141,7 +2141,7 @@ class GeneratedSqlAllVendorsTest {
 		return selection;
 	}
 
-	/** One widget of the canvas, in the shape the AI Hub sends it in. */
+	/** One widget of the canvas, in the shape the Agora sends it in. */
 	private static Map<String, Object> ownRowsWidget(String id, String type,
 			Map<String, Object> selection, boolean live, String generatedSql) {
 
@@ -2377,15 +2377,15 @@ class GeneratedSqlAllVendorsTest {
 		return shown.toString();
 	}
 
-	// ── the AI Hub cases ─────────────────────────────────────────────────────────
+	// ── the Agora cases ─────────────────────────────────────────────────────────
 
 	/**
-	 * One AI Hub question: its committed SQL runs, and answers this.
+	 * One Agora question: its committed SQL runs, and answers this.
 	 *
 	 * <p>The case lives in {@code ai-hub-sql-cases.json} - the query or probe, and the rows - and
 	 * its SQL in {@code ai-hub-sql.generated.json}, written by the generator itself
 	 * ({@code write-ai-hub-sql.ts}) for each of the nine vendor keys. Nothing here builds SQL: the
-	 * generator is TypeScript, exactly as in production, where AI Hub builds the SQL and the backend
+	 * generator is TypeScript, exactly as in production, where Agora builds the SQL and the backend
 	 * runs it.
 	 */
 	private static final class AiHubCase {
@@ -2455,7 +2455,7 @@ class GeneratedSqlAllVendorsTest {
 		Path casesFile = Paths.get(AI_HUB_CASES);
 		Path sqlFile = Paths.get(AI_HUB_SQL);
 		if (!Files.exists(casesFile) || !Files.exists(sqlFile)) {
-			throw new IllegalStateException("The AI Hub cases are missing: " + casesFile.toAbsolutePath() + " and "
+			throw new IllegalStateException("The Agora cases are missing: " + casesFile.toAbsolutePath() + " and "
 					+ sqlFile.toAbsolutePath() + ". " + WRITE_AI_HUB_SQL);
 		}
 
@@ -2512,12 +2512,12 @@ class GeneratedSqlAllVendorsTest {
 	}
 
 	/**
-	 * Why an AI Hub case is not asked on a vendor, or null when it is.
+	 * Why an Agora case is not asked on a vendor, or null when it is.
 	 *
 	 * <p>Groups A and D name their tables {@code cube_demo.<table>}, and the loop seeds
 	 * {@code cube_demo} on every vendor, so every vendor answers them - group D being the user's own
 	 * SQL, sent byte for byte, with the vendors that refuse a construct listed in the case's
-	 * {@code excluded}; group A being what the generator wrote - that loop is itself the proof that AI Hub reaches a
+	 * {@code excluded}; group A being what the generator wrote - that loop is itself the proof that Agora reaches a
 	 * schema outside the default one. A group A case carries an {@code excluded} vendor only where
 	 * the driver will not make the binding at all, however the SQL is written: ClickHouse reads no
 	 * timestamp against a date column (p1b). Groups B and C read Northwind and the star schema by their
@@ -2627,7 +2627,7 @@ class GeneratedSqlAllVendorsTest {
 		try {
 			answered = jdbi.withHandle(handle -> {
 				// The mapping SqlExecutor.executeQuery uses: the label as the vendor's catalog
-				// reports it, never JDBI's lower-cased mapToMap, because AI Hub reads a probe's
+				// reports it, never JDBI's lower-cased mapToMap, because Agora reads a probe's
 				// columns back by name.
 				org.jdbi.v3.core.statement.Query query = handle.createQuery(sql);
 				for (Map.Entry<String, Object> bind : binds.entrySet()) {
@@ -2655,7 +2655,7 @@ class GeneratedSqlAllVendorsTest {
 		if (wantedColumns != null) {
 			List<String> labels = answered.isEmpty() ? List.of() : new ArrayList<>(answered.get(0).keySet());
 			if (!wantedColumns.equals(labels)) {
-				// Oracle and Db2 fold an unquoted alias to upper case, and AI Hub would not find it.
+				// Oracle and Db2 fold an unquoted alias to upper case, and Agora would not find it.
 				return reportAiHub(vendor, one, sql,
 						"the columns came back as " + labels + " instead of " + wantedColumns);
 			}
@@ -2676,7 +2676,7 @@ class GeneratedSqlAllVendorsTest {
 	}
 
 	private String reportAiHub(String vendor, AiHubCase one, String sql, String problem) {
-		return "\n=== " + vendor + " | AI Hub | " + one.id + " (group " + one.group + ") ===\n  " + problem
+		return "\n=== " + vendor + " | Agora | " + one.id + " (group " + one.group + ") ===\n  " + problem
 				+ "\n  SQL: " + sql;
 	}
 
@@ -2879,12 +2879,12 @@ class GeneratedSqlAllVendorsTest {
 	}
 
 	/**
-	 * Oracle and Db2 also get {@code cube_demo} under the name the AI Hub cases write.
+	 * Oracle and Db2 also get {@code cube_demo} under the name the Agora cases write.
 	 *
 	 * <p>The shipped seed script creates the schema and its tables undelimited - {@code CREATE TABLE
 	 * cube_demo.crm_deals} - which is what the cubes need, so it is not touched. Oracle and Db2 fold
 	 * an undelimited name to upper case, so those two hold {@code CUBE_DEMO.CRM_DEALS}, while every
-	 * other vendor here holds {@code cube_demo.crm_deals}. The AI Hub cases name the table the way a
+	 * other vendor here holds {@code cube_demo.crm_deals}. The Agora cases name the table the way a
 	 * lowercase-folding vendor's catalog reports it, and the generator quotes what it is given
 	 * (that is right: in the product the name comes from the catalog of the database in front of it,
 	 * so on a real Oracle it would be quoting {@code CRM_DEALS}).

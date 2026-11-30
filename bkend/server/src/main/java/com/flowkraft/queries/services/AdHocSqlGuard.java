@@ -8,7 +8,7 @@ import java.util.Set;
  * Refuses anything that is not a single, plain SELECT/WITH query on the ad-hoc SQL path
  * ({@code POST /api/queries/run-sql}).
  *
- * <p>Ad-hoc SQL is typed by a person or written by an AI Hub agent and then run through a stored
+ * <p>Ad-hoc SQL is typed by a person or written by an Agora agent and then run through a stored
  * connection whose credentials the caller never sees. Reading is the whole purpose; writing,
  * DDL, attaching another database and reading server files are not, so they are refused before
  * the statement reaches the driver. {@link QueriesService#executeAdHocQuery} additionally runs

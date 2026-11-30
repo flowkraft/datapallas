@@ -5,7 +5,7 @@ import { BOARD_AGENTS, boardPath, parseBoard, type BoardInfo, type Boards } from
 /*
  * The agents' Kanban boards as the hub reads them (the format: lib/agent-board/boardFormat.ts), read only, nothing cached: each worker's
  * office-<agent>/org-mode/kanban/board-<agent>.org in agents-headquarter, which the hub has mounted for the Workspaces page.
- * The switch AGENTS_KANBAN_BOARDS (the hub server's setting, `on` in the shipped compose; `off` in the AI Hub's .env, from the next start)
+ * The switch AGENTS_KANBAN_BOARDS (the hub server's setting, `on` in the shipped compose; `off` in the Agora's .env, from the next start)
  * shows or hides the screens only: off, /api/agent-boards answers 404 and no screen shows a board. The agents keep their boards either way
  * (their skill kanban-board and memory blocks never depend on it).
  */

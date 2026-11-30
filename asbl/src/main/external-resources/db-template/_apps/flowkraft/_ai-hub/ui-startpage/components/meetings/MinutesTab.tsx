@@ -30,7 +30,7 @@ export function MinutesTab({ room, empty, nameOf }: { room: string; empty: boole
       if (!live.current) return;
       if (!r.ok) { setErr(j.error || `answered ${r.status}`); setDoc((d) => (d === undefined ? null : d)); return; }
       setErr(""); setDoc(j.minutes ?? null);
-    } catch { if (live.current) { setErr("Could not reach the AI Hub."); setDoc((d) => (d === undefined ? null : d)); } }
+    } catch { if (live.current) { setErr("Could not reach the Agora."); setDoc((d) => (d === undefined ? null : d)); } }
   }, [room]);
   // a new room is a new MinutesTab (key={room}): nothing to reset here
   useEffect(() => { if (empty) return; const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [empty, load]);
@@ -42,7 +42,7 @@ export function MinutesTab({ room, empty, nameOf }: { room: string; empty: boole
       const r = await fetch("/api/voice-lc/minutes", { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ room, ...body }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setErr(j.error || `answered ${r.status}`); else { await load(); setMode("read"); }
-    } catch { setErr("Could not reach the AI Hub."); }
+    } catch { setErr("Could not reach the Agora."); }
     setBusy(false);
   };
   const copy = (t: string) => { void navigator.clipboard?.writeText(t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
@@ -94,7 +94,7 @@ function PlanRow({ room, nameOf }: { room: string; nameOf: (k: string) => string
       if (!live.current) return;
       if (!r.ok) { setErr(j.error || `answered ${r.status}`); return; }
       setErr(""); setView({ plan: j.plan ?? null, writer: j.writer ?? null });
-    } catch { if (live.current) setErr("Could not reach the AI Hub."); }
+    } catch { if (live.current) setErr("Could not reach the Agora."); }
   }, [room]);
   useEffect(() => { const t = setTimeout(() => void load(), 0); return () => clearTimeout(t); }, [load]);
   const writing = view?.plan?.state === "writing";
@@ -106,7 +106,7 @@ function PlanRow({ room, nameOf }: { room: string; nameOf: (k: string) => string
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setErr(j.error || `answered ${r.status}`);
       await load();
-    } catch { setErr("Could not reach the AI Hub."); }
+    } catch { setErr("Could not reach the Agora."); }
     setBusy(false);
   };
 

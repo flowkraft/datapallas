@@ -21,7 +21,7 @@ const WORDS_SO_FAR_TIMEOUT_MS = Number(process.env.VOICE_STT_WORDS_SO_FAR_TIMEOU
 export type SpokenSpan = { fromMs: number; toMs: number };
 export type WhisperOptions = {
   baseUrl: string; model: string; apiKey?: string; language: string; prompt?: string; onError?: (e: Error) => void;
-  /** What the model at baseUrl takes (the AI Hub says it with the hints): the prompt (absent = yes) and the verbose answer (absent = yes). */
+  /** What the model at baseUrl takes (the Agora says it with the hints): the prompt (absent = yes) and the verbose answer (absent = yes). */
   takesPrompt?: boolean; verbose?: boolean;
   /** The cloud GPU Whisper, while the app says one is ready (it comes with every refresh): tried FIRST, the endpoint above stays the one behind it. Absent = only the local one. */
   gpu?: SttEndpoint;
@@ -76,7 +76,7 @@ const JOIN_GAP_S = 1;
 /**
  * Speech to text over an OpenAI-compatible `/audio/transcriptions` URL. Asks for `verbose_json` so that segments the model itself doubts
  * (no_speech_prob high, log-probability low) and Whisper's stock phantom phrases never become a user turn; a model that refuses it (a 400 about
- * the answer format, or known from the AI Hub) gets `json`, the text alone, and the stock-phrase filters still judge that text.
+ * the answer format, or known from the Agora) gets `json`, the text alone, and the stock-phrase filters still judge that text.
  * Several clips go joined in one call only to a model that gave the time of each word (each word goes back to its clip); one that gives no
  * times (seen once, remembered for the call) gets each clip alone, at the same time.
  *

@@ -3,7 +3,7 @@ name: feedback
 description: Reactions, WhisperJunk marks and corrections on messages - the Feedback block in front of my turn, and marking or reacting myself in calls and meetings
 ---
 
-**The Feedback block.** Under every message on the AI Hub's pages the user can react (👍 👎 😀 😍 😕 😡), mark one of their own messages as WhisperJunk (speech to text made it up), or correct the words of one of their own messages. Nobody waits for an answer to that. I am told at my next turn, in a block in front of the message:
+**The Feedback block.** Under every message on the Agora's pages the user can react (👍 👎 😀 😍 😕 😡), mark one of their own messages as WhisperJunk (speech to text made it up), or correct the words of one of their own messages. Nobody waits for an answer to that. I am told at my next turn, in a block in front of the message:
 
 `[Feedback since your last turn, on earlier messages named by their opening words. ...]`
 

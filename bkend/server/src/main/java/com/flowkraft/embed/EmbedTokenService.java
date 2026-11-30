@@ -49,7 +49,7 @@ import jakarta.annotation.PostConstruct;
  * The verification this needs is one algorithm, one claim set, no key rotation and no discovery. A JWT
  * library would be a new dependency for about forty lines, and the two ways JWT verification usually
  * goes wrong are closed explicitly here: the algorithm is pinned so a token claiming {@code alg: none}
- * is refused rather than negotiated, and {@code exp} is mandatory rather than optional. The AI Hub's
+ * is refused rather than negotiated, and {@code exp} is mandatory rather than optional. The Agora's
  * middleware verifies the same shape the same way.
  */
 @Service

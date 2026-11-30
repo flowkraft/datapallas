@@ -310,8 +310,8 @@ scripts wraps each in `job-step.sh "JOB STEP n/N" "<what>" <command...>`, so its
                                     light set.
       light set                     asbl/ci/light-set.txt, one or a few tests of each area. On docker-server and the
                                     server zip: 42 tests from 20 entries: base: the 23 samples; configuration; logs; cube
-                                    definitions; cube modes; explore data; jasper; jasper legacy; output targets; app: AI
-                                    Hub; app: CMS; app: generated; security: refusal; security: sharing; interface: CLI;
+                                    definitions; cube modes; explore data; jasper; jasper legacy; output targets; app: Agora;
+                                    app: CMS; app: generated; security: refusal; security: sharing; interface: CLI;
                                     dashboard builder; interface: REST; connections; report configurations; quality
                                     assurance.
                                     On Electron: 54 tests from 21 entries: the same 20 but security: refusal, plus
@@ -670,12 +670,12 @@ the first-run checklist is at the end. Jenkins folder `datapallas`, each job's b
 | Trivy (image CVEs, HIGH and CRITICAL)  | `dp-ci-release-step1-e2e-prerelease` (`docker-server`, `windows-vm-docker`) and `dp-ci-release-step2-release-docker` | "Trivy" warnings table of the newest build; the same table is in that build's own log |
 | Javadoc | `dp-ci-dev-quality-report` | "Javadoc" |
 | Compodoc | `dp-ci-dev-quality-report` | "Compodoc" |
-| ESLint (Angular, AI Hub) | `dp-ci-dev-quality-report` | "ESLint Angular", "ESLint AI Hub" |
-| Prettier (Angular, AI Hub) | `dp-ci-dev-quality-report` | "Prettier Angular", "Prettier AI Hub" tables; the full file list is in the console and `QUALITY_RESULT` (`unformatted-<app>=N`) |
+| ESLint (Angular, Agora) | `dp-ci-dev-quality-report` | "ESLint Angular", "ESLint Agora" |
+| Prettier (Angular, Agora) | `dp-ci-dev-quality-report` | "Prettier Angular", "Prettier Agora" tables; the full file list is in the console and `QUALITY_RESULT` (`unformatted-<app>=N`) |
 | SpotBugs + find-sec-bugs | `dp-ci-dev-quality-report` | "SpotBugs" |
 | Spotless | `dp-ci-dev-quality-report` | "Spotless" (table per Java file; the raw output is an archived artifact) |
 | PMD complexity, CPD | `dp-ci-dev-quality-report` | "PMD complexity", "Duplicated code" |
-| ESLint complexity (Angular, AI Hub) | `dp-ci-dev-quality-report` | "Complexity Angular", "Complexity AI Hub" |
+| ESLint complexity (Angular, Agora) | `dp-ci-dev-quality-report` | "Complexity Angular", "Complexity Agora" |
 | Dependabot, CodeQL | GitHub, not Jenkins | see "GitHub: Dependabot and CodeQL" |
 
 `dp-ci-dev-quality-report` ends its console log with a `QUALITY_RESULT` line: how many tools ran, which ended with a non-zero code (`<tool>=rcN`) and some counts.
@@ -691,7 +691,7 @@ the first-run checklist is at the end. Jenkins folder `datapallas`, each job's b
 
 - **Error Prone + NullAway**: touches every Java compile (Linux and the Windows package build); the `-J` flags, the forked javac of the server and the Maven-console parser are all unproven.
 - **The Spotless converter** (`spotless-to-checkstyle.py`): written from the documented message format, tried only on a hand-written sample.
-- **The AI Hub ESLint flat configs** (lint, Prettier, complexity) and the checkstyle formatter installed in the CI scratch copy; also the `sonarjs` plugin version in each app.
+- **The Agora ESLint flat configs** (lint, Prettier, complexity) and the checkstyle formatter installed in the CI scratch copy; also the `sonarjs` plugin version in each app.
 - **Trivy**: the install in the CI image and the Warnings Next Generation `trivy` parser fit the JSON.
 - **The Robot pull**: `dp-ci.sh win release` copies the UAT results to the host and step 3 shows them; the first rehearsal (16.6.0, 2026-10-25) brought them down cut short by the stall guard, and the failure report now reads such a file test by test; a complete pull on Jenkins is still unproven.
 - **The PMD plugin version** (3.26.0, PMD 7) and the rule names, and the CPD parser.
@@ -720,7 +720,7 @@ Two tools of the quality plan run on GitHub, not in Jenkins; their files are in 
 
 | Tool | File | Where to look |
 |---|---|---|
-| Dependabot (weekly update pull requests: Maven, the Angular app, the AI Hub app, the CI image, GitHub Actions) | `.github/dependabot.yml` | https://github.com/flowkraft/datapallas/network/updates and the pull requests labelled `dependencies` |
+| Dependabot (weekly update pull requests: Maven, the Angular app, the Agora app, the CI image, GitHub Actions) | `.github/dependabot.yml` | https://github.com/flowkraft/datapallas/network/updates and the pull requests labelled `dependencies` |
 | CodeQL (Java and TypeScript/JavaScript code scanning, on push to `main`, on pull requests and weekly) | `.github/workflows/codeql.yml` | https://github.com/flowkraft/datapallas/security/code-scanning |
 
 Both are report only: nothing here gates a merge or a Jenkins build.
@@ -744,7 +744,7 @@ Both are report only: nothing here gates a merge or a Jenkins build.
 ## Which build an e2e tests
 
 The e2e does not run the tree as it is: its testground is a copy of the package `asbl/target/package/verified-db-noexe`
-(the AI Hub apps, `db-template`, config, scripts); only the Java jars and the Angular UI are rebuilt from source on every
+(the Agora apps, `db-template`, config, scripts); only the Java jars and the Angular UI are rebuilt from source on every
 run. A package from an older commit therefore tests old code under a new commit's name (found 2026-10-03: a 22 Sep package
 on the Windows VM was still sending `LIMIT 500` to SQL Server). So the package carries a stamp,
 `asbl/target/package/.built-from`, with the commit it was built from, and both lanes rebuild it before the tests unless the

@@ -47,7 +47,7 @@ export function TeamChips({ cards, selected, onChange }: { cards: CardView[]; se
 export type TeamView = "agents" | "kanban" | "plans";
 
 /** The views of The Team: Agents View (the cards), Kanban View (the selected agents' boards as one; only while the boards are on) and Plans
- * (the plans of the lobby and of the selected agents' offices; a click opens one on the AI Hub window's Plans tab). */
+ * (the plans of the lobby and of the selected agents' offices; a click opens one on the Agora window's Plans tab). */
 export function TeamViews({ view, onView, kanban }: { view: TeamView; onView: (v: TeamView) => void; kanban: boolean }) {
   const views: [TeamView, string][] = [["agents", "Agents View"], ...(kanban ? [["kanban", "Kanban View"] as [TeamView, string]] : []), ["plans", "Plans"]];
   return (
@@ -63,7 +63,7 @@ export function TeamViews({ view, onView, kanban }: { view: TeamView; onView: (v
 }
 
 /**
- * The Agents View: one card per selected agent, Chat on each (Mnemosyne's is her page, the others' open the AI Hub window) and Talk (a call on
+ * The Agents View: one card per selected agent, Chat on each (Mnemosyne's is her page, the others' open the Agora window) and Talk (a call on
  * the Meetings tab: `onTalk`, the address too, /agents?talk=<agent>). With `boards`
  * (the Kanban boards are on): when the agent's board changed, and its board inside the card; Mnemosyne's card says she keeps none.
  */
@@ -92,7 +92,7 @@ export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView
           {boards && c.hasBoard && boards.boards[c.key] && <BoardUpdated b={boards.boards[c.key]} now={now} />}
           {boards !== undefined && (c.hasBoard ? (boards && <div className="border-t border-base-300 pt-2"><BoardBody agent={c.key} b={boards.boards[c.key]} now={now} /></div>) : <NoBoard agent={c.key} compact />)}
           <div className="flex gap-2">
-            {/* Athena, Hephaestus, Hermes, Apollo: the AI Hub window on their tab (the address too, /agents?chat=<agent>); Mnemosyne: her page */}
+            {/* Athena, Hephaestus, Hermes, Apollo: the Agora window on their tab (the address too, /agents?chat=<agent>); Mnemosyne: her page */}
             <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-outline"
               onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0 && openAgentChat(c.key)) e.preventDefault(); }}>Chat</Link>
             <Link id={`agent-talk-${c.key}`} href={`/agents?talk=${c.key}`} className="btn btn-sm btn-outline" title={`A call with ${c.name}, voice or typed, on the Meetings tab`}

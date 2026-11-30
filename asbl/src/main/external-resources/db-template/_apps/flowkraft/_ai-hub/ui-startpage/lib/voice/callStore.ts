@@ -70,8 +70,8 @@ export const meetingOn = () => !!state && state.status !== "ended" && state.kind
 
 const post = (body: Record<string, unknown>) =>
   fetch("/api/voice/room", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-    .then(async (r) => (r.ok ? null : ((await r.json().catch(() => ({}))).error as string) || `the AI Hub answered ${r.status}`))
-    .catch(() => "Could not reach the AI Hub.");
+    .then(async (r) => (r.ok ? null : ((await r.json().catch(() => ({}))).error as string) || `the Agora answered ${r.status}`))
+    .catch(() => "Could not reach the Agora.");
 
 const nextId = () => `m${++mSeq}`;
 const setMeeting = (p: Partial<MeetingView>) => { if (state?.meeting) set({ meeting: { ...state.meeting, ...p } }); };
@@ -238,7 +238,7 @@ async function connect(body: Record<string, unknown>, agent: string, mode: Mode,
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })(); // the times in a meeting's minutes
     const r = await fetch("/api/voice/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, ...(tz ? { tz } : {}) }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `the AI Hub answered ${r.status}`);
+    if (!r.ok) throw new Error(j.error || `the Agora answered ${r.status}`);
     if (j.kind === "meeting" && j.meeting) set({ kind: "meeting", agent: String(j.agent ?? agent), meeting: meetingFrom(j.meeting) });
     const lk = await import("livekit-client");
     const rm = new lk.Room({ adaptiveStream: false, dynacast: false }) as unknown as LkRoom;
@@ -287,14 +287,14 @@ export function meetingAction(action: "pick" | "skip" | "edit" | "edit-line" | "
   return post({ room: state.room, action, ...o });
 }
 /** A command of the room typed in its box (/todolist …): sent as typed, not shown as a line (the room answers with a notice). */
-/** /autocompact typed in a call or meeting: the AI Hub answers it, no agent gets it (Auto Compact). The answer, or why it failed. */
+/** /autocompact typed in a call or meeting: the Agora answers it, no agent gets it (Auto Compact). The answer, or why it failed. */
 export async function autoCompactCommand(text: string): Promise<string> {
   if (!state || state.status === "ended") return "The call is over.";
   try {
     const r = await fetch("/api/voice/room", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room: state.room, action: "autocompact", text }) });
     const j = await r.json().catch(() => ({}));
-    return r.ok ? String(j.said ?? "") : String(j.error || `the AI Hub answered ${r.status}`);
-  } catch { return "Could not reach the AI Hub."; }
+    return r.ok ? String(j.said ?? "") : String(j.error || `the Agora answered ${r.status}`);
+  } catch { return "Could not reach the Agora."; }
 }
 export function sendCommand(text: string, block: string): Promise<string | null> {
   if (!state || state.status === "ended") return Promise.resolve("The call is over.");

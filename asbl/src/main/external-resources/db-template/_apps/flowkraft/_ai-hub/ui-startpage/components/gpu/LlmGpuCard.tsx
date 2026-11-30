@@ -7,7 +7,7 @@ import type { LlmGpuSettings, LlmGpuStatus } from "@/src/services/gpu/llmGpu";
 import { clock, MinutesField, mins, money, OffersChooser, rate, span, Spin, useNow, type ChooserSource } from "./gpuParts";
 
 /*
- * The agents' model on a GPU of their own (Own GPUs in AI Providers): a machine rented on Vast.ai that runs an open model with vLLM for this AI Hub alone.
+ * The agents' model on a GPU of their own (Own GPUs in AI Providers): a machine rented on Vast.ai that runs an open model with vLLM for this Agora alone.
  * While it is ready the agents' requests go to it; while it starts, after it stops and whenever it does not answer, they go to the main account by themselves
  * (the key-proxy switches between two requests, never in the middle of an answer), and the GPU bar at the top says so.
  */
@@ -63,7 +63,7 @@ function describe(st: LlmGpuStatus, now: number): Shown {
     case "renting": return { tone: "info", head: "Renting the machine ...", detail: [where, price].filter(Boolean).join(" · "), spin: true };
     case "loading": if (st.waitGpu) return { tone: "warning", head: "Waiting for the GPU: someone else is using it", spin: true,
       detail: `${where ? where + ": t" : "T"}he GPU of this machine is rented by someone else right now (${st.waitGpu.msg}). `
-        + `The disk with vLLM and ${st.modelLabel} stays on it. The AI Hub asks Vast.ai again every minute (since ${clock(st.waitGpu.since)}, ${st.waitGpu.tries} ${st.waitGpu.tries === 1 ? "try" : "tries"}), and it starts by itself the moment the GPU is free. `
+        + `The disk with vLLM and ${st.modelLabel} stays on it. The Agora asks Vast.ai again every minute (since ${clock(st.waitGpu.since)}, ${st.waitGpu.tries} ${st.waitGpu.tries === 1 ? "try" : "tries"}), and it starts by itself the moment the GPU is free. `
         + `Meanwhile the agents use ${cloud}. Nothing is billed while waiting except the disk${st.storageMonth ? ` (${money(st.storageMonth / 30)} a day)` : ""}. Not waiting: Stop waiting, then Choose another.` };
       return { tone: "info", head: st.stuck ? "Waiting for the machine ..." : "Machine loading ...", spin: true,
         detail: st.stuck ? "Vast.ai has not given the machine back yet (its GPU may be taken). Not billed while waiting; you can stop waiting and choose another one."
@@ -145,7 +145,7 @@ export function LlmGpuCard() {
   if (!st) return <div className="text-sm text-base-content/60" data-testid="llm-gpu-card">{err ? <span className="text-error">Agents&apos; GPU: {err}</span> : <><Spin /> Agents&apos; GPU ...</>}</div>;
   const s = st.settings;
   const save = async (patch: Partial<LlmGpuSettings>) => {
-    showLlmGpu({ ...st, settings: { ...st.settings, ...patch } }); // the box answers at once; a refusal puts the AI Hub's own back
+    showLlmGpu({ ...st, settings: { ...st.settings, ...patch } }); // the box answers at once; a refusal puts the Agora's own back
     if (!(await llmGpuAct({ action: "settings", settings: patch }))) { setSaved("Saved."); setTimeout(() => setSaved(""), 2000); } else void loadLlmGpu();
   };
   const chosen = st.models.find((m) => m.id === s.model);
@@ -155,7 +155,7 @@ export function LlmGpuCard() {
     <div className={`rounded-box border p-4 ${onGpu ? "border-success" : "border-base-300"}`} data-testid="llm-gpu-card">
       <h4 className="font-semibold mb-1">The agents&apos; model <span className="text-xs font-normal text-base-content/60">vLLM on a rented GPU</span> {onGpu && <span className="badge badge-success badge-sm ml-1" data-testid="llm-gpu-active">Answering now</span>}</h4>
       <p className="text-xs text-base-content/60 mb-3">
-        A rented machine that runs an open model for this AI Hub alone: every agent, meetings and the AI Hub&apos;s own calls. While it is ready the agents use it; while it
+        A rented machine that runs an open model for this Agora alone: every agent, meetings and the Agora&apos;s own calls. While it is ready the agents use it; while it
         starts, after it stops, and whenever it does not answer, they use {st.cloud.model ? `${st.cloud.label} on ${st.cloud.account}` : "the main account"} by themselves (between two
         requests: an answer already running is never cut), and a bar at the top says so. Paid per hour while it runs, and a little per day for its disk until it is destroyed.
       </p>
@@ -195,7 +195,7 @@ export function LlmGpuCard() {
             <div>
               <label className="label cursor-pointer justify-start gap-2"><input type="checkbox" className="checkbox checkbox-sm" data-testid="llm-gpu-auto" checked={s.autoUse} onChange={(e) => void save({ autoUse: e.target.checked })} /><span className="text-sm">Use the GPU automatically while it is ready</span></label>
               <label className="label cursor-pointer justify-start gap-2 mt-1"><input type="checkbox" className="checkbox checkbox-sm" data-testid="llm-gpu-stats" checked={s.gatherStats} onChange={(e) => void save({ gatherStats: e.target.checked })} /><span className="text-sm">Gather tokens/second stats</span></label>
-              <div className="text-xs text-base-content/60" data-testid="llm-gpu-stats-note">Off by default. While on, every agent request is timed by the key-proxy (tokens per second of the answer and the wait for its first token, per machine and model, also on the main account to compare; no text) and kept in the AI Hub&apos;s data; the list of GPUs then shows what was measured on each machine.</div>
+              <div className="text-xs text-base-content/60" data-testid="llm-gpu-stats-note">Off by default. While on, every agent request is timed by the key-proxy (tokens per second of the answer and the wait for its first token, per machine and model, also on the main account to compare; no text) and kept in the Agora&apos;s data; the list of GPUs then shows what was measured on each machine.</div>
               <label className="label text-sm mt-2" htmlFor="llm-gpu-idle">Stop by itself after (minutes without an agent request)</label>
               <MinutesField key={`idle-${s.idleMin}`} id="llm-gpu-idle" value={s.idleMin} max={720} onSave={(v) => void save({ idleMin: v })} />
               <div className="text-xs text-base-content/60">0 = never. {st.idleLeftMin !== undefined && st.phase === "ready" ? `About ${st.idleLeftMin} min left if no agent works.` : ""}</div>
@@ -252,7 +252,7 @@ function OftenTuned() {
 }
 
 /**
- * "Advanced vLLM settings (JSON)" of the chosen model: the options of `vllm serve` (and the image and environment) the next new machine starts with. The AI Hub
+ * "Advanced vLLM settings (JSON)" of the chosen model: the options of `vllm serve` (and the image and environment) the next new machine starts with. The Agora
  * (src/services/gpu/vllm.ts) checks them on Save and says every problem; below the box, the exact command they make. Saved elsewhere, the box follows
  * unless it is being edited here.
  */
@@ -275,7 +275,7 @@ function VllmBox({ st, m }: { st: LlmGpuStatus; m: LlmGpuStatus["models"][number
     if (!live.current) return;
     setBusy(false);
     if (err) { setMsg({ ok: false, text: err }); return; }
-    const now = getLlmGpuSnap().st?.models.find((x) => x.id === m.id)?.vllm; // the AI Hub's reading of it ("--opt" -> "opt")
+    const now = getLlmGpuSnap().st?.models.find((x) => x.id === m.id)?.vllm; // the Agora's reading of it ("--opt" -> "opt")
     if (now) setText(JSON.stringify(now, null, 2));
     setMsg({ ok: true, text: done });
   };
@@ -288,7 +288,7 @@ function VllmBox({ st, m }: { st: LlmGpuStatus; m: LlmGpuStatus["models"][number
         <div className="text-xs text-base-content/60 my-1">
           The options of <code>vllm serve</code> for {m.label}, without the two dashes: <code>true</code> = the flag alone, <code>false</code> = left out, a number or a word = its value, an object = a JSON value.
           {" "}<code>&quot;image&quot;</code> = the docker image, <code>&quot;env&quot;</code> = the machine&apos;s environment (<code>VLLM_*</code>, <code>HF_*</code>, <code>NCCL_*</code>, <code>PYTORCH_*</code>, ...).
-          {" "}The AI Hub sets the rest itself: the model and its download (the precision above), its name for the agents, address, port, key, certificate, the context size and the context memory precision.
+          {" "}The Agora sets the rest itself: the model and its download (the precision above), its name for the agents, address, port, key, certificate, the context size and the context memory precision.
           {" "}Save checks the names and the values; a value that is wrong for this model (another tool-call parser, say) passes the check but breaks the agents&apos; tool calls.
           {" "}Applies to the next new machine. All options: <a className="link" href="https://docs.vllm.ai/en/latest/configuration/engine_args.html" target="_blank" rel="noreferrer">vLLM engine arguments</a> · <a className="link" href={m.recipe} target="_blank" rel="noreferrer">vLLM recipes</a>.
         </div>

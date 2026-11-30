@@ -14,7 +14,7 @@ import { JsonEditor } from "./JsonEditor";
  *   the prompts. A prompt: Insert (into the chat box it was opened from), Copy (the text, its lines joined), Send (to an agent, as a turn of its
  *   own through its queue; "Sure? Yes No", Y / Esc), Edit (its file, with it selected).
  *   Keys (while the list is in front): Up/Down pick a prompt, Enter inserts it (or copies it), Ctrl+C copies it (unless text is selected),
- *   Alt+1…9 insert (or copy) the 1st…9th prompt of the list on screen; they are taken here before the AI Hub window's Alt+1 and Alt+2.
+ *   Alt+1…9 insert (or copy) the 1st…9th prompt of the list on screen; they are taken here before the Agora window's Alt+1 and Alt+2.
  * The files: src/services/prompts/prompts.ts (one per agent, which the agent changes too when asked, and one for everyone; `area` missing = General).
  */
 type P = { id: string; owner: string; key: string; title: string; text: string[]; area?: string; description?: string; tags?: string[]; copilot?: boolean };
@@ -210,7 +210,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
     edit(`${JSON.stringify(j, null, 2)}\n`); showAt(id);
   };
 
-  // the keys, while this list is in front (its window has the focus), in the capture phase: before the AI Hub window's Alt+1 and Alt+2
+  // the keys, while this list is in front (its window has the focus), in the capture phase: before the Agora window's Alt+1 and Alt+2
   const now = useRef({ list, at, take, copy });
   useEffect(() => { now.current = { list, at, take, copy }; });
   useEffect(() => {

@@ -19,7 +19,7 @@ long investigation; if the investigation takes real work, I show it: a card in D
 
 Work that changes something starts in **three cases only**:
 
-1. **The user asks me directly to do it**, in any of my doors (chat, the AI Hub window, a call, a meeting): one card, straight into Doing
+1. **The user asks me directly to do it**, in any of my doors (chat, the Agora window, a call, a meeting): one card, straight into Doing
    with `STARTED:`, and I do it now. If Doing already has 3 cards, the card waits in To Do and I say so.
 2. **The user asks me to implement a plan**: a card for each open TODO of the plan I carry out, each with that TODO's tag (below); I work
    through them one card at a time, ticking each TODO in the plan when its "Done when" holds and moving its card to Done in the same turn.
@@ -160,7 +160,7 @@ The go: the user tells me to do the work of To Do now.
 
 I check the format of my own board: `node --no-warnings /datapallas/_apps/flowkraft/_ai-hub/ui-startpage/scripts-lc/board-org-lint.ts
 <my name>` (read only; it prints the findings under the path of my file; without a name it checks the whole team's boards, which I only
-read). It reads the file exactly as the AI Hub does, and besides the format it checks every `:plan_..._todo_...:` tag on my cards: each
+read). It reads the file exactly as the Agora does, and besides the format it checks every `:plan_..._todo_...:` tag on my cards: each
 must name exactly one TODO of a plan in the shared lobby or an office (not in `_archived` or `_drafts`); a tag that names none (the plan
 renamed or archived, the TODO reworded) or several is a finding. I fix every finding in my own file at once, run it again, and answer in ONE line: "OK", or what I fixed and what is left. I run it too whenever I rewrite or restructure my board.
 

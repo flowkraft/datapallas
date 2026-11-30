@@ -13,7 +13,7 @@ import { ReadAloudBar, useReadAloud } from "./ReadAloud";
 import { Key } from "./Key";
 
 /*
- * One plan on the AI Hub window's Plans tab (its file: /api/agent-plans/file). The Slides view at first: one part at a time (planSlides.ts:
+ * One plan on the Agora window's Plans tab (its file: /api/agent-plans/file). The Slides view at first: one part at a time (planSlides.ts:
  * the plan's top, Goal, Context, each TODO), its kind's stamp ("TODO 3 of 12") and colour, ‹ Previous / Next › around the strip of all the
  * parts (a click jumps), ← → and Shift+← Shift+→; S the whole plan instead, and back. W (or ✎) edits the part shown (in the whole plan: all
  * of it) in place: "● Not saved" while it differs, Ctrl+S saves, Esc, Alt+W or ✎ ends the edit and saves; a plan an agent changed meanwhile
@@ -86,14 +86,14 @@ export function PlanPane({ path, todo, ask, agent, agentName, cards, keysRef, ac
         const r = await fetch(`/api/agent-plans/file?path=${encodeURIComponent(path)}`, { cache: "no-store" });
         const j = await r.json().catch(() => ({}));
         if (!live) return;
-        if (!r.ok) { if (first || r.status === 404) { setFile(null); setErr(j.error || `the AI Hub answered ${r.status}`); if (r.status === 404 && !first) onGone(); } return; }
+        if (!r.ok) { if (first || r.status === 404) { setFile(null); setErr(j.error || `the Agora answered ${r.status}`); if (r.status === 404 && !first) onGone(); } return; }
         setErr("");
         setFile((f) => {
           if (f && f.version === j.version) return f;
           if (f && !first) toast.info("The plan changed: shown as it is now");
           return j as PlanFile;
         });
-      } catch { if (live && first) { setFile(null); setErr("Could not reach the AI Hub."); } }
+      } catch { if (live && first) { setFile(null); setErr("Could not reach the Agora."); } }
     };
     const t0 = setTimeout(() => void read(true), 0);
     const t = active && !editing ? setInterval(() => { if (document.visibilityState === "visible") void read(false); }, POLL_MS) : undefined;
@@ -129,12 +129,12 @@ export function PlanPane({ path, todo, ask, agent, agentName, cards, keysRef, ac
     try {
       const r = await fetch("/api/agent-plans/file", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, text: w.text, version: file.version }) });
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { setErr(j.error || `the AI Hub answered ${r.status}`); return false; }
+      if (!r.ok) { setErr(j.error || `the Agora answered ${r.status}`); return false; }
       setFile(j as PlanFile);
       setEdit((e) => (e ? { part: e.part ? { from: e.part.from, to: w.to } : undefined, draft: e.draft, base: e.draft } : e));
       toast.success("Saved");
       return true;
-    } catch { setErr("Could not reach the AI Hub: not saved."); return false; } finally { setBusy(false); }
+    } catch { setErr("Could not reach the Agora: not saved."); return false; } finally { setBusy(false); }
   };
   const stopEdit = async () => { if (await save()) setEdit(null); };
   const toggleView = () => { if (!editing) setView((v) => (v === "slides" ? "whole" : "slides")); };
@@ -146,7 +146,7 @@ export function PlanPane({ path, todo, ask, agent, agentName, cards, keysRef, ac
       if (!file || !edit || edit.draft === edit.base) return;
       void fetch("/api/agent-plans/file", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path, text: withEdit(file.text, edit.draft, edit.part).text, version: file.version }) })
         .then(async (r) => (r.ok ? toast.success("Saved") : toast.error(`The plan was not saved: ${(await r.json().catch(() => ({}))).error || r.status}`)))
-        .catch(() => toast.error("The plan was not saved: could not reach the AI Hub."));
+        .catch(() => toast.error("The plan was not saved: could not reach the Agora."));
     };
   });
   useEffect(() => () => pending.current(), []);

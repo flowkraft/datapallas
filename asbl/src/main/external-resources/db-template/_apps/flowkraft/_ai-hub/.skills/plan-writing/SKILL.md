@@ -9,7 +9,7 @@ description: >-
 
 # Writing and implementing plans
 
-A plan is a Markdown file that says what to build and how to know it is done. The user reads it on the AI Hub's
+A plan is a Markdown file that says what to build and how to know it is done. The user reads it on the Agora's
 Plans tab (as slides: the Goal, the Context, then one TODO at a time, or whole). Whoever implements it (me, or the
 colleague in charge of it) knows **only what the file says**: the implementation may start in a later turn, with none
 of today's conversation at hand. So the plan is the whole brief, written for a capable colleague who was not in the

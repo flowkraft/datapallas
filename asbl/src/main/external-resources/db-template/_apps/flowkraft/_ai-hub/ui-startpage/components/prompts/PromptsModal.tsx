@@ -6,7 +6,7 @@ import { closePrompts, promptsContext, togglePrompts, usePromptsOpen } from "@/l
 import { PromptsTab } from "./PromptsTab";
 
 /**
- * The Prompts window, on every page: Alt+P opens and closes it. It opens on the agent the page is with (the AI Hub window's chat box, a chat
+ * The Prompts window, on every page: Alt+P opens and closes it. It opens on the agent the page is with (the Agora window's chat box, a chat
  * page) and, there, Insert puts a prompt into that chat box (fill a [PLACEHOLDER], then send). For administrators only, as the AI is.
  */
 export function PromptsModal({ enabled }: { enabled: boolean }) {

@@ -21,7 +21,7 @@ package com.flowkraft.iam;
  *   <li>{@code JOB_OPERATOR} — the Processing screens only. Runs jobs, reads output and logs, opens the
  *       samples. No configuration, no reports, no connections, no users, no apps or starter packs.</li>
  *   <li>{@code DASHBOARD_VIEWER} — the dashboards granted to their groups, and nothing else. Signs in,
- *       opens those dashboards in the AI Hub, switches between them. Runs nothing, authors nothing,
+ *       opens those dashboards in the Agora, switches between them. Runs nothing, authors nothing,
  *       and cannot even list the reports.</li>
  * </ul>
  *
@@ -69,7 +69,7 @@ public enum Role {
 	JOB_OPERATOR,
 
 	/**
-	 * Opens the dashboards granted to their groups, in the AI Hub, and nothing else. The weakest role:
+	 * Opens the dashboards granted to their groups, in the Agora, and nothing else. The weakest role:
 	 * it runs no job, authors no code, reads no report it was not granted, and is refused at the door of
 	 * the main application. Which dashboards it sees is group membership, not this enum.
 	 */

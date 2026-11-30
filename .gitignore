@@ -284,7 +284,7 @@ api-key.txt
 .master-key
 .embed-key
 
-# The AI Hub writes each install's own prompts (its Prompts tab: one file per agent, one for everyone) into the agents' offices,
+# The Agora writes each install's own prompts (its Prompts tab: one file per agent, one for everyone) into the agents' offices,
 # copied from the starters the product ships (ui-startpage/src/agents-lc/<agent>/prompts/ and _shared/prompts/, tracked).
 # The dev hub runs from this checkout, so its copies land here: a user's, never the product's.
 asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/agents-headquarter/*/prompts/

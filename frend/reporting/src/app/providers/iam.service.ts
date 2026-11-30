@@ -128,7 +128,7 @@ export const ROLE_DESCRIPTIONS: Record<AssignableRole, string> = {
   JOB_OPERATOR:
     'The Processing screens only: run jobs, read output and logs. No configuration, no reports, no connections.',
   DASHBOARD_VIEWER:
-    'Opens the dashboards shared with their groups, in the AI Hub. Cannot build or run anything.',
+    'Opens the dashboards shared with their groups, in the Agora. Cannot build or run anything.',
 };
 
 /**

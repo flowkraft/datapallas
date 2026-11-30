@@ -51,7 +51,7 @@ export const KNOWN_GAPS: ReadonlyArray<{
   /** When set, only the keys inside `key` listed here are left out (a band's colour, not its limit). */
   only?: (cfg: Json) => boolean;
 }> = [
-  { widget: 'number', key: 'numberDecimals', why: 'no Canvas control sets decimals and no AI Hub code reads them' },
+  { widget: 'number', key: 'numberDecimals', why: 'no Canvas control sets decimals and no Agora code reads them' },
   { widget: 'sankey', key: 'label', why: 'the Sankey panel has no label input' },
   {
     widget: 'map',

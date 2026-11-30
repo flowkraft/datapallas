@@ -453,8 +453,8 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                         <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
                           <div className="text-base font-semibold">{cfg.name} isn&apos;t set up yet</div>
                           <div className="mt-1 text-amber-800">
-                            The AI Hub sets its agents up by itself as soon as Letta Code is ready, a minute or two after the
-                            AI Hub starts. The Agents page shows how far it got; the settings gear →{" "}
+                            The Agora sets its agents up by itself as soon as Letta Code is ready, a minute or two after the
+                            Agora starts. The Agents page shows how far it got; the settings gear →{" "}
                             <span className="font-medium">Team &amp; AI Settings</span> → <span className="font-medium">AI Providers</span> is where you connect the account the agents use.
                           </div>
                           <Link

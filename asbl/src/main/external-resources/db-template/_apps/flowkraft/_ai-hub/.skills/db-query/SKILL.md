@@ -4,13 +4,13 @@ description: >-
   Run a READ-ONLY SQL query on a database connected in Chat2DB and see the rows (table, JSON or CSV). Use when the
   user asks a data question I can answer by querying, to list the databases Chat2DB has connected, to peek at a table,
   or to check that a query works before I explain it or put it in a report.
-compatibility: python3; the Chat2DB service of the AI Hub running.
+compatibility: python3; the Chat2DB service of the Agora running.
 ---
 
 # Query a database (db-query)
 
 I never open a database myself: my container has no database drivers. The script sends the SQL to the Chat2DB
-engine (the AI Hub's `chat2db` service), which holds the JDBC drivers and one live connection per DataPallas
+engine (the Agora's `chat2db` service), which holds the JDBC drivers and one live connection per DataPallas
 connection code, runs the query and returns the rows. A database can be queried only after it was connected in
 Chat2DB (the user does it on the `/chat2db` page).
 

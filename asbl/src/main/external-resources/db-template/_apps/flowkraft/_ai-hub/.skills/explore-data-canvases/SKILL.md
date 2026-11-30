@@ -1,7 +1,7 @@
 ---
 name: explore-data-canvases
 description: >-
-  Read, create and change the Data Canvases of /explore-data (the AI Hub's canvas that becomes a dashboard when the
+  Read, create and change the Data Canvases of /explore-data (the Agora's canvas that becomes a dashboard when the
   user publishes it): list them, read one as JSON (its widgets, filters, parameters, dashboard settings), make a new
   one, change one's widgets or settings. Use when the user, on a canvas or about one, asks me to build or change a
   dashboard's canvas. Publishing stays the user's button; before it the canvas is the dashboard, after it the code may be (how I
@@ -80,7 +80,7 @@ python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <co
   `lib/stores/canvas-store.ts`), so a number or a pivot can come back as a Data Table or a chart.
 - A new widget: a new unique `id` (`w-<milliseconds>-<5 letters>`), `columns` and `shape` null (the page fills them
   when it runs the query), `displayConfig` `{}` unless I know the setting.
-- The full types are the AI Hub's `lib/stores/canvas-store.ts` (`Widget`, `DataSource`, `VisualQuery`,
+- The full types are the Agora's `lib/stores/canvas-store.ts` (`Widget`, `DataSource`, `VisualQuery`,
   `ParametersConfig`, `DashboardSettings`): I read them there when I need a field this page does not show
   (`/datapallas/_apps/flowkraft/_ai-hub/ui-startpage/lib/stores/canvas-store.ts`).
 
@@ -168,7 +168,7 @@ what to do. An error in my own work (a query of mine that fails) I fix, and say 
   `-report-parameters-spec.groovy`, `-chart-config.groovy`, `-tabulator-config.groovy`, …). Its HTML template is
   `/datapallas/samples/reports/dashboard-demos/g-dd-<name>-template.html`.
 - **Some have a twin**, `g-dd-<name>-low-code/` (listed in `dashboard-demos-low-code.json`): the same dashboard built with
-  the visual query builder wherever it can, SQL only where it must. The AI Hub shows only the twin, named without
+  the visual query builder wherever it can, SQL only where it must. The Agora shows only the twin, named without
   "(low-code)", and I show it first too when someone wants to learn how a dashboard is made.
 - **The user starts from one:** on the canvas list, **New Canvas ▾ → New from a demo…**: a search box, then a click; a
   copy opens at once, theirs to change, and the demo stays as it is.

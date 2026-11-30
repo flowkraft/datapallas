@@ -51,7 +51,7 @@ export function HistoryTitle({ room, title, onSaved, onError }: { room: string; 
       if (!r.ok) { const j = await r.json().catch(() => ({})); onError(String(j.error || `The name could not be saved (${r.status}).`)); setMode("edit"); return; }
       setMode("show");
       onSaved();
-    } catch { onError("The name could not be saved: the AI Hub did not answer."); setMode("edit"); }
+    } catch { onError("The name could not be saved: the Agora did not answer."); setMode("edit"); }
   };
   const asked = () => { if (draft.replace(/\s+/g, " ").trim() === title.trim()) setMode("show"); else setMode("sure"); };
 

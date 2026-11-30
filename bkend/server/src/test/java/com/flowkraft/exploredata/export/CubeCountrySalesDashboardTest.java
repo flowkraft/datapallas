@@ -100,7 +100,7 @@ class CubeCountrySalesDashboardTest {
 		return selection;
 	}
 
-	/** One cube widget, in the shape the AI Hub canvas sends it in. */
+	/** One cube widget, in the shape the Agora canvas sends it in. */
 	private static Map<String, Object> widget(String id, String type, Map<String, Object> selection,
 			Map<String, Object> displayConfig, int x, int y, int w, int h) throws Exception {
 

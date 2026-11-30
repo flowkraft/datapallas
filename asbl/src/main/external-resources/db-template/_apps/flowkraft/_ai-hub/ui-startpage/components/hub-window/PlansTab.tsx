@@ -8,7 +8,7 @@ import { showPlan } from "@/lib/hub-window/windowStore";
 import { PlanPane, type PlanPaneKeys } from "./PlanPane";
 
 /*
- * The Plans tab of the AI Hub window: the plans (GET /api/agent-plans: the shared lobby's first, then each agent's office) to read, edit and
+ * The Plans tab of the Agora window: the plans (GET /api/agent-plans: the shared lobby's first, then each agent's office) to read, edit and
  * have implemented. At the left the tree: the search box (the file, the title, the agent), each group (the lobby, an office
  * with its agent's avatar) with how many plans, folded or opened by a click, and its plans, 12 lines a page. At the right the plan itself
  * (PlanPane). At first the plan asked for (a board card's tag, the Plans view of /agents), else the one the user worked on last, else the
@@ -36,10 +36,10 @@ export function PlansTab({ asked, shownPath, reload, active, boards, keysRef, on
       .then(async (r) => {
         const j = await r.json().catch(() => ({}));
         if (!live) return;
-        if (!r.ok) { setErr(j.error || `the AI Hub answered ${r.status}`); return; }
+        if (!r.ok) { setErr(j.error || `the Agora answered ${r.status}`); return; }
         setErr(""); setRows(j.rows ?? []); setLast(j.last);
       })
-      .catch(() => { if (live) setErr("Could not reach the AI Hub."); });
+      .catch(() => { if (live) setErr("Could not reach the Agora."); });
     return () => { live = false; };
   }, [reload, list]);
 

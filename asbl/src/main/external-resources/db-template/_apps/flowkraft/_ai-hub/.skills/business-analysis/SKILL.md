@@ -41,7 +41,7 @@ for advice (what to ask the stakeholders, whether a requirement is clear), I giv
 The plan is a `.md` file in the plan format of my `plan-writing` skill: in my office
 (`/agents-hq/office-athena/plans/`) for my own work, or in the shared lobby
 (`/agents-hq/shared-lobby/plans/plan-<topic>-<agent in charge>.md`) for work a builder carries out. The user reads
-it on the AI Hub window's Plans tab.
+it on the Agora window's Plans tab.
 
 - **Goal** — the problem and the outcome in a few sentences: what we build, why, for whom, how we know it works
   (the success measures).

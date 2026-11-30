@@ -2,8 +2,8 @@
 // SCREENSHOTS — AI Crew real conversations (for the ai-crew docs)
 // ═══════════════════════════════════════════════════════════════════════════════
 //
-// Captures REAL Q/A pairs with the AI Crew agents (on Letta Code), from OUR OWN AI Hub:
-// Athena on her chat page (:8440/chat2db), Hephaestus, Hermes and Apollo in the AI Hub
+// Captures REAL Q/A pairs with the AI Crew agents (on Letta Code), from OUR OWN Agora:
+// Athena on her chat page (:8440/chat2db), Hephaestus, Hermes and Apollo in the Agora
 // window's chat box (:8440/agents?chat=<agent>: the window on their tab; their old
 // /chat2<agent> pages redirect there) — replacing the hand-authored simulated
 // <ChatDemo>/<MatrixChatDemo>/<HermesChatDemo>/<ApolloChatDemo> components in
@@ -33,7 +33,7 @@
 // the Seed-Data video), copies the shipped billing-portal _custom example, and changes only their
 // data model + brand. So specialist runs are independent; Athena-first is no longer required.
 //
-// HOW TO RUN: needs Docker (AI Hub) + an AI account key and model (OpenCode Go by default).
+// HOW TO RUN: needs Docker (Agora) + an AI account key and model (OpenCode Go by default).
 //   cd frend/reporting
 //   # E2E_SPEC="chat2agents.screens.ts", E2E_GREP="AI Crew — chat2agents", E2E_AI_API_KEY=<key>, E2E_AI_MODEL=<model>
 //   # optional: CHAT2AGENTS_ONLY=athena|hephaestus|hermes|apollo  (run one agent at a time —
@@ -141,7 +141,7 @@ const ATHENA_TURNS: Turn[] = [
   { variant: 'chat-mermaid-flow', prompt: 'Create a Mermaid flowchart of our order fulfillment process.' },
 ];
 
-// ── HEPHAESTUS — Backend / payment reminders (the AI Hub window, his tab) ─────────
+// ── HEPHAESTUS — Backend / payment reminders (the Agora window, his tab) ─────────
 // Model-B "make it mine", backend flavor — the user already has a billing portal and wants the
 // automation (overdue-marker cron, later reminders) via the shipped billing-portal-bkend example.
 // Same seven beats; the "data model" beat becomes the cron rule + schedule, "branding" becomes the
@@ -156,7 +156,7 @@ const HEPH_TURNS: Turn[] = [
   { variant: 'heph-bye', prompt: 'Perfect — thank you!' },
 ];
 
-// ── HERMES — Grails admin panel + customer portal UI (the AI Hub window, Grails / Next.js tab) ──
+// ── HERMES — Grails admin panel + customer portal UI (the Agora window, Grails / Next.js tab) ──
 // Model-B "make it mine": the user comes DIRECT (saw the Seed-Data video), wants the shipped
 // billing-portal example with their own data model + brand. No PRD hand-off, no pair-programming,
 // no cleaning session — copy the _custom bundle, change two things, run it from Seed Data.
@@ -170,7 +170,7 @@ const HERMES_TURNS: Turn[] = [
   { variant: 'hermes-bye', prompt: 'That is exactly what I wanted — thank you!' },
 ];
 
-// ── APOLLO — Next.js admin dashboard + customer portal UI (the AI Hub window, Grails / Next.js tab) ──
+// ── APOLLO — Next.js admin dashboard + customer portal UI (the Agora window, Grails / Next.js tab) ──
 // Model-B "make it mine", Next.js flavor — the 101% mirror of the Hermes arc (Drizzle schema +
 // Next branding instead of GORM + GSP). Same seven beats, same Acme Freight persona.
 const APOLLO_TURNS: Turn[] = [
@@ -200,7 +200,7 @@ async function runTurns(page: Page, turns: Turn[]): Promise<void> {
   }
 }
 
-/** The agent's chat box: /agents?chat=<agent> opens it (only it, not the AI Hub window). */
+/** The agent's chat box: /agents?chat=<agent> opens it (only it, not the Agora window). */
 async function openWindowChat(page: Page, agent: string): Promise<void> {
   await page.goto(windowChatUrl(agent), { waitUntil: 'networkidle' });
   const chat = page.locator(`[data-testid="hub-chat"][data-agent="${agent}"]`);
@@ -241,7 +241,7 @@ async function runWindowTurns(page: Page, agent: string, turns: Turn[]): Promise
   for (const t of turns) {
     await askInWindow(page, agent, t.variant, t.prompt);
     await captureQAPair(page, t.variant, AI_CREW_DIR, WINDOW_QA);
-    console.log(`[chat2agents] captured ai-crew/${t.variant}-dp.png (the AI Hub window)`);
+    console.log(`[chat2agents] captured ai-crew/${t.variant}-dp.png (the Agora window)`);
   }
 }
 

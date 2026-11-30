@@ -41,7 +41,7 @@ import com.flowkraft.iam.model.UserGroup;
 public class LimitsService {
 
 	/**
-	 * The installation key's principal. It identifies a machine caller — the Electron shell, the AI Hub
+	 * The installation key's principal. It identifies a machine caller — the Electron shell, the Agora
 	 * proxy — not a person, and it is never limited. It already holds ROLE_ADMIN, so the admin rule
 	 * below would cover it anyway; it is named here so that stays true on purpose rather than by luck.
 	 */

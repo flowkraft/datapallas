@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { AGENTS_HQ, agentsHqDir } from "../agent-board/boardReader";
 
 /*
- * The pictures the user sends an agent from the AI Hub window: in its message the agent only SEES a picture and gets no file of it, so the hub
+ * The pictures the user sends an agent from the Agora window: in its message the agent only SEES a picture and gets no file of it, so the hub
  * also saves each one in the agent's office, `from-user/<date>_<time>_<hash>.<ext>`, and tells the agent where (a line after the text).
  * Owned like the office (the hub runs as root), so the agent can move, rename and delete them. The same picture again is the file it already
  * has. A failure only means no paths: the message still goes.

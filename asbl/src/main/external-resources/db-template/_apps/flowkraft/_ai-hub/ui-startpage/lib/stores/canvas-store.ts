@@ -104,7 +104,7 @@ export interface VisualQuery {
   // schema differs from the connection's default one (`SchemaInfo.defaultSchema`).
   // A table in `main`, `public` or `dbo` leaves it unset, so its SQL, its probe
   // cache key and its `btnTable-…` element id are exactly what they were before
-  // AI Hub could see schemas at all, and every canvas saved until now still
+  // Agora could see schemas at all, and every canvas saved until now still
   // resolves and still generates the same SQL. See `table-ref.ts`.
   tableSchema?: string;
   // Named columns the query computes for itself - one arithmetic step over two

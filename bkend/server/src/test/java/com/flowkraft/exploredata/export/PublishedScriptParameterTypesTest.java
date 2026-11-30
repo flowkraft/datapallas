@@ -26,7 +26,7 @@ import groovy.lang.GroovyShell;
  * <p>{@link ScriptAssemblerTest} says what the assembler writes and what reaches JDBC; this says
  * what the database then answers, on the two legs that need no container. The rows are the frozen
  * demo data of {@code cube_demo}, and the answers are the ones {@code truths-ai-hub.out} states for
- * the AI Hub cases p1a and p1d — the same two questions the canvas path asks through
+ * the Agora cases p1a and p1d — the same two questions the canvas path asks through
  * {@code QueriesService}, so the two paths are held to one answer.
  *
  * <p>DuckDB runs on a copy of the shipped sample, which already carries {@code cube_demo}; SQLite

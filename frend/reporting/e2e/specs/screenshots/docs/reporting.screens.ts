@@ -19,7 +19,7 @@
 //
 // ── BLOCK 2 (at a glance) — dashboards.mdx, Approach 1 Step 1 ─────────────────
 // 300_07_canvas-landing.png — the /explore-data landing page (dashboards list
-// with the two bundled samples). Needs Docker (AI Hub); see the block.
+// with the two bundled samples). Needs Docker (Agora); see the block.
 //
 // ── BLOCK 1 — dashboards.mdx, "Approach 2: Fully Configure Every Aspect" ──────
 //
@@ -157,7 +157,7 @@ const REPORT_CODE = _.kebabCase(REPORT_NAME); // northwind-sales-dashboard
 
 // ── AI HUB / EXPLORE DATA (BLOCK 2) ───────────────────────────────────────────
 // Same constants as canvas-dashboard.screens.ts — the Explore Data Canvas app
-// served by the AI Hub on :8440; VIEWPORT matches so the landing shot frames
+// served by the Agora on :8440; VIEWPORT matches so the landing shot frames
 // consistently with the 300_2x..300_90 canvas-build series.
 const AI_HUB_APP_ID = 'flowkraft-data-canvas';
 const AI_HUB_BASE_URL = 'http://localhost:8440';
@@ -990,7 +990,7 @@ electronBeforeAfterAllTest(
 // No other spec captures it: canvas.screens.ts'
 // 300_10 and the whole canvas-dashboard.screens.ts walkthrough shoot AFTER
 // createFreshCanvas has already clicked + New Canvas. Startup/teardown mirrors
-// those two specs (AI Hub app on :8440 — needs Docker).
+// those two specs (Agora app on :8440 — needs Docker).
 
 electronBeforeAfterAllTest(
   'Reporting — docs screenshots — Explore Data landing page (dashboards.mdx)',
@@ -1001,8 +1001,8 @@ electronBeforeAfterAllTest(
     let bodySucceeded = false;
 
     try {
-      // ── SETUP: AI Hub + external Chromium pointed at :8440 ─────────────────
-      console.log('[SETUP] Starting AI Hub from cmsWebPortalTab');
+      // ── SETUP: Agora + external Chromium pointed at :8440 ─────────────────
+      console.log('[SETUP] Starting Agora from cmsWebPortalTab');
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage).gotoDataCanvas(),
         AI_HUB_APP_ID,
@@ -1011,7 +1011,7 @@ electronBeforeAfterAllTest(
       externalBrowser = browser;
       await page.setViewportSize(CANVAS_VIEWPORT);
       await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
-      console.log('[SETUP] external browser ready at AI Hub');
+      console.log('[SETUP] external browser ready at Agora');
 
       // ── CAPTURE 300_07: the landing page ────────────────────────────────────
       // #btnNewCanvas visible = the landing rendered (same signal
@@ -1029,7 +1029,7 @@ electronBeforeAfterAllTest(
       bodySucceeded = true;
     } finally {
       // ── CLEANUP — a failure here MUST fail the test, never pass silently:
-      // the AI Hub keeps running (the exact leak this guards against) if the
+      // the Agora keeps running (the exact leak this guards against) if the
       // stop/compose-down steps break. Errors are collected and, when the test
       // body itself succeeded, rethrown so the run goes RED on a leak.
       const cleanupErrors: string[] = [];
@@ -1042,13 +1042,13 @@ electronBeforeAfterAllTest(
         }
       }
       try {
-        console.log('[CLEANUP] Stopping AI Hub');
+        console.log('[CLEANUP] Stopping Agora');
         await SelfServicePortalsTestHelper.stopApp(
           new FluentTester(firstPage).gotoDataCanvas(),
           AI_HUB_APP_ID,
         );
       } catch (e) {
-        cleanupErrors.push(`stop AI Hub app: ${e}`);
+        cleanupErrors.push(`stop Agora app: ${e}`);
       }
       try {
         console.log('[CLEANUP] docker compose down — flowkraft/_ai-hub');
@@ -1063,7 +1063,7 @@ electronBeforeAfterAllTest(
         // failure stays the reported one and cleanup errors are just logged.
         if (bodySucceeded) {
           throw new Error(
-            `Cleanup failed — the AI Hub may still be running:\n${cleanupErrors.join('\n')}`,
+            `Cleanup failed — the Agora may still be running:\n${cleanupErrors.join('\n')}`,
           );
         }
       }

@@ -1,14 +1,14 @@
-// All worker settings come from the environment (the compose gives them) and from the AI Hub at each call's start (voices, hints, the
+// All worker settings come from the environment (the compose gives them) and from the Agora at each call's start (voices, hints, the
 // speech to text model); nothing else is read from a file but the key-proxy token below.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 const env = process.env;
-/** The worker's token for the key-proxy (keys.json callers.voice-worker), written by the AI Hub when an account that serves speech is connected
+/** The worker's token for the key-proxy (keys.json callers.voice-worker), written by the Agora when an account that serves speech is connected
  * (AI Providers). Read at each use: connected after the worker started, it works from the next utterance on. '' while there is none. */
 export const keyProxyToken = (): string => { try { return readFileSync(env.VOICE_KEY_PROXY_TOKEN_FILE || '/run/key-proxy/voice-worker.token', 'utf8').trim(); } catch { return ''; } };
 export const config = {
   agentName: env.VOICE_AGENT_NAME || 'ai-hub-voice',
-  /** Speech to text: the key-proxy's `stt` service (an OpenAI-compatible `/audio/transcriptions`, OpenRouter by default), the model the AI Hub
+  /** Speech to text: the key-proxy's `stt` service (an OpenAI-compatible `/audio/transcriptions`, OpenRouter by default), the model the Agora
    * names at each call's start (hints). No local Whisper. */
   stt: {
     url: env.VOICE_STT_URL || 'http://flowkraft-ai-hub-letta-code:8080/stt',
@@ -18,7 +18,7 @@ export const config = {
   },
   /** Cloud voices: the key-proxy's `tts` service (an OpenAI-compatible `/audio/speech`), used when the voice settings choose the cloud engine. */
   tts: { url: env.VOICE_TTS_URL || 'http://flowkraft-ai-hub-letta-code:8080/tts' },
-  /** The AI Hub: the agent list, the voice settings, the hints, and the call's brain (/api/voice/worker/*). Its key is a hash of the LiveKit
+  /** The Agora: the agent list, the voice settings, the hints, and the call's brain (/api/voice/worker/*). Its key is a hash of the LiveKit
    * secret both already share (the secret itself never travels). */
   app: { url: env.VOICE_APP_URL || 'http://flowkraft-ai-hub-frend:3000', apiKey: env.LIVEKIT_API_SECRET ? createHash('sha256').update(`voice-worker:${env.LIVEKIT_API_SECRET}`).digest('hex') : '' },
   /** Barge-in: how long the user must speak to pause the agent, the VAD's speech threshold, and how long the paused agent and the lines

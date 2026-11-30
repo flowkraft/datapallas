@@ -16,7 +16,7 @@ rebuild.
 | --- | --- |
 | **DataPallas Desktop** | **None, by design.** One person, one machine. No login screen and no user administration. Nothing in this document applies. |
 | **DataPallas Server** | **Required.** Every request needs a session, an API key or an embed token. This is what the rest of this document configures. |
-| **AI Hub** | **Uses DataPallas Server's sign-in.** Nothing separate to configure — see [§8](#8-the-ai-hub). |
+| **Agora** | **Uses DataPallas Server's sign-in.** Nothing separate to configure — see [§8](#8-the-agora). |
 | **`grails-playground`, `next-playground`** | **Open by default.** They are demonstrations of embedding — see [§9](#9-the-demo-portals). |
 | **`xx-custom` apps** | **Their own.** A custom app brings whatever sign-in its author built. |
 
@@ -97,7 +97,7 @@ are compared ignoring upper and lower case.
 | `ADMIN` | Everything, including connections and their passwords, users, and system settings. |
 | `REPORT_AUTHOR` | Everything except connections and users — reports, dashboards, cubes, scripts and templates, running jobs. |
 | `JOB_OPERATOR` | The Processing screens only: run jobs, read output and logs. |
-| `DASHBOARD_VIEWER` | Opens the dashboards shared with their groups, in the AI Hub. Cannot build or run anything. |
+| `DASHBOARD_VIEWER` | Opens the dashboards shared with their groups, in the Agora. Cannot build or run anything. |
 
 `default-role` is `JOB_OPERATOR` unless you change it. A directory can hold thousands of accounts, and
 "this person works here" should not mean "this person may write Groovy". Promote people deliberately,
@@ -332,27 +332,27 @@ to the value the provider gives you.
 
 ---
 
-## 8. The AI Hub
+## 8. The Agora
 
-The AI Hub (`_ai-hub/ui-startpage`, port 8440) has no user list and no identity-provider settings of
+The Agora (`_ai-hub/ui-startpage`, port 8440) has no user list and no identity-provider settings of
 its own. It asks DataPallas Server who is calling, so whatever you configured in §6 applies to it too:
 no second registration, no second redirect URI.
 
 - **Same host name.** Cookies are shared between ports but not between host names. Open DataPallas
-  (`:9090`) and the AI Hub (`:8440`) under the same host name — not one by IP address and the other by
+  (`:9090`) and the Agora (`:8440`) under the same host name — not one by IP address and the other by
   name.
-- **Password sign-in.** The AI Hub's own sign-in form takes a username and a password: local accounts,
+- **Password sign-in.** The Agora's own sign-in form takes a username and a password: local accounts,
   and directory accounts with LDAP or Active Directory.
 - **OIDC sign-in.** That form has no **Sign in with …** button. People sign in on the DataPallas login
-  page first; when they then open the AI Hub they are already signed in.
-- **Who gets in.** The AI Hub is a place to build, so ADMIN and REPORT_AUTHOR open it. A
+  page first; when they then open the Agora they are already signed in.
+- **Who gets in.** The Agora is a place to build, so ADMIN and REPORT_AUTHOR open it. A
   DASHBOARD_VIEWER is taken to the dashboards shared with them. A JOB_OPERATOR is told they cannot use
   it. The AI features — chats, agents, Chat2DB, the language-model settings — are for ADMIN only.
 - **Desktop.** No sign-in at all.
 
-The one setting the AI Hub has is where DataPallas Server lives, which the installer sets
+The one setting the Agora has is where DataPallas Server lives, which the installer sets
 (`DP_API_URL=http://host.docker.internal:9090/api` in `_ai-hub/docker-compose.yml`). Change it only if
-the AI Hub runs somewhere else.
+the Agora runs somewhere else.
 
 ---
 

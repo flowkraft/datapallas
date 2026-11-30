@@ -1,4 +1,4 @@
-// Kilo Code configuration for the AI Hub's agents (copied into the code-server image at ~/.config/kilo/kilo.jsonc).
+// Kilo Code configuration for the Agora's agents (copied into the code-server image at ~/.config/kilo/kilo.jsonc).
 // ONE provider for all agents: the hub's OpenAI-compatible endpoint. The header X-Client: kilo tells it the request comes
 // from Kilo, so it takes the agent from the sentinel of the agent file, keeps only the newest user message and answers
 // Kilo's helper calls itself (ui-startpage/src/services/letta-code/openaiHandler.ts).
@@ -8,7 +8,7 @@
   "$schema": "https://app.kilo.ai/config.json",
   "provider": {
     "datapallas": {
-      "name": "DataPallas AI Hub agents",
+      "name": "DataPallas Agora agents",
       "npm": "@ai-sdk/openai-compatible",
       "options": {
         "baseURL": "http://flowkraft-ai-hub-frend:3000/api/openai/kilo/v1",
@@ -17,7 +17,7 @@
       },
       "models": {
         "agents": {
-          "name": "AI Hub agents",
+          "name": "Agora agents",
           "limit": { "context": 1000000, "output": 32000 },
           "modalities": { "input": ["text", "image"], "output": ["text"] },
           "attachment": true
@@ -33,7 +33,7 @@
   "snapshot": false,
   "lsp": false,
   "agent": {
-    // hide Kilo's own agents so the picker lists only the AI Hub's
+    // hide Kilo's own agents so the picker lists only the Agora's
     "code": { "disable": true },
     "build": { "disable": true },
     "plan": { "disable": true },

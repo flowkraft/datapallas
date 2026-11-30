@@ -910,7 +910,7 @@ type SummarizeEntry = {
  * grouped row holds the total. The shares of a result therefore add up to 100.
  *
  * ANSI on all nine, and the same text on all nine: `OVER ()` is standard SQL
- * (MySQL 8.0, MariaDB 10.2 and SQLite 3.25 and later, which is what AI Hub
+ * (MySQL 8.0, MariaDB 10.2 and SQLite 3.25 and later, which is what Agora
  * supports). `100.0` carries its decimal point so the division is fractional
  * even where both sides would otherwise be integers, and `NULLIF` answers NULL
  * instead of an error when the total is zero - an empty result, or a SUM of

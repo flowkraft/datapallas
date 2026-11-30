@@ -10,7 +10,7 @@
 //
 // These all live inside the DataPallas Electron Angular UI (Reports, Connections
 // & Cubes → Cubes / Semantic Layer), so we capture from the Electron Page
-// (`firstPage`) — no external browser, no AI Hub.
+// (`firstPage`) — no external browser, no Agora.
 //
 // Output: writes directly into the docs repo at
 //   c:\Projects\kraft-src-company-biz\flowkraft\www\datapallas.com\public\images\docs\

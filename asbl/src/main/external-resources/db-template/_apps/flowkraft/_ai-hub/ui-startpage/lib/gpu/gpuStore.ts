@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 export type GpuSnap<T> = { st: T | null; err: string; skew: number; busy: string };
 const FAST = ["renting", "loading", "starting", "stopping"];
 
-export async function readError(r: Response): Promise<string> { const j = await r.json().catch(() => ({})); return String(j.error || `The AI Hub answered ${r.status}.`); }
+export async function readError(r: Response): Promise<string> { const j = await r.json().catch(() => ({})); return String(j.error || `The Agora answered ${r.status}.`); }
 
 /** `alsoFast`: besides a moving phase, when this GPU is polled every 3 s (the agents' GPU: while its requests go to the main account). */
 export function makeGpuStore<T extends { phase: string; now: number }>(api: string, alsoFast: (st: T) => boolean = () => false) {
@@ -21,7 +21,7 @@ export function makeGpuStore<T extends { phase: string; now: number }>(api: stri
       if (!r.ok) { set({ err: await readError(r) }); return; }
       const st: T = await r.json();
       set({ st, err: "", skew: st.now - Date.now() });
-    } catch { set({ err: "The AI Hub did not answer." }); }
+    } catch { set({ err: "The Agora did not answer." }); }
   }
   function schedule() {
     if (timer || subs.size === 0) return;
@@ -41,7 +41,7 @@ export function makeGpuStore<T extends { phase: string; now: number }>(api: stri
       const r = await fetch(api, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) err = await readError(r);
       else { const st: T = await r.json(); set({ st, skew: st.now - Date.now() }); }
-    } catch { err = "The AI Hub did not answer."; }
+    } catch { err = "The Agora did not answer."; }
     set({ busy: busy ? "" : snap.busy, ...(quiet ? {} : { err }) });
     if (timer) { clearTimeout(timer); timer = null; }
     schedule();
@@ -50,7 +50,7 @@ export function makeGpuStore<T extends { phase: string; now: number }>(api: stri
   return {
     load, getSnap, act,
     use: () => useSyncExternalStore(subscribe, getSnap, getSnap),
-    /** The answer shown at once (a setting typed), until the AI Hub's own comes back. */
+    /** The answer shown at once (a setting typed), until the Agora's own comes back. */
     show: (st: T) => set({ st }),
   };
 }

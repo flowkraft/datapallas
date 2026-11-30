@@ -1,7 +1,7 @@
 import type { TurnHooks } from "../hub-window/chatSessions";
 
 /*
- * A canvas of /explore-data as a door to Athena: the AI Hub window's chat box on a canvas page. What the "looking at" block says of the
+ * A canvas of /explore-data as a door to Athena: the Agora window's chat box on a canvas page. What the "looking at" block says of the
  * canvas, and what the page does around her turn: it saves its pending autosave before (she reads the canvas from the server), and after a
  * turn that changed the canvas on the server (her explore-data-canvases skill) it shows the canvas as she left it, so neither side
  * overwrites the other. Publishing stays the user's button.

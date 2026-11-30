@@ -1,10 +1,10 @@
 ---
 name: agent2agent-communication
 description: >-
-  Send one message to a colleague agent of the AI Hub team (a question, or a request that is clearly part of their duties) and get their
+  Send one message to a colleague agent of the Agora team (a question, or a request that is clearly part of their duties) and get their
   answer back by itself, as a message of its own. Use when the user asks me to check something with a colleague, or when my work needs
   something only a colleague knows or does. Also: how a message I sent is going.
-compatibility: python3; the AI Hub's key-proxy (it names me by my Linux user).
+compatibility: python3; the Agora's key-proxy (it names me by my Linux user).
 ---
 
 # Messages between colleagues (agent2agent-communication)

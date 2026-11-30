@@ -8,7 +8,7 @@ import type { BarMachine } from "@/app/api/gpu-lc/bar/route";
 /*
  * The one GPU bar at the top of every hub page: shown only while an own GPU bills (running, or stopped with its disk) or while its job runs on its
  * fallback (the agents' requests on the main account although the GPU is wanted). Each machine: what it is, its state and price, and why the
- * fallback; a click opens Own GPUs in AI Providers. Asks the AI Hub every 15 s (every 5 s while a fallback is shown).
+ * fallback; a click opens Own GPUs in AI Providers. Asks the Agora every 15 s (every 5 s while a fallback is shown).
  */
 const rate = (n?: number) => (n && n > 0 ? `$${n.toFixed(2)}/h` : "");
 const PHASE: Record<string, string> = { renting: "renting", loading: "loading", starting: "starting", ready: "running", stopping: "stopping", stopped: "stopped, disk kept", error: "problem" };
@@ -27,7 +27,7 @@ export function GpuBar() {
         const r = await fetch("/api/gpu-lc/bar", { cache: "no-store" });
         const j = r.ok ? await r.json() : { machines: [] };
         if (live) setMachines(Array.isArray(j.machines) ? j.machines : []);
-      } catch { /* the AI Hub did not answer: keep the last */ }
+      } catch { /* the Agora did not answer: keep the last */ }
       if (live) timer = setTimeout(ask, fallback ? 5000 : 15000);
     };
     void ask();

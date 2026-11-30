@@ -326,7 +326,7 @@ function writeAnthropicService(on: boolean) {
     writeJson(configFile(), { ...config, services });
     writeJson(keysFile(), { ...keys, services: keyServices, callers });
   }
-  // code-server's copy of its token; an AI Hub without code-server's volume (local development) has no code-server to tell
+  // code-server's copy of its token; an Agora without code-server's volume (local development) has no code-server to tell
   try {
     if (on) writeText(codeServerTokenFile(), callers["code-server"]);
     else rmSync(codeServerTokenFile(), { force: true });
@@ -360,7 +360,7 @@ export function writeVoiceServices(on: boolean) {
     writeJson(configFile(), { ...config, services });
     writeJson(keysFile(), { ...keys, services: keyServices, callers });
   }
-  // the voice worker's copy of its token; an AI Hub without the worker's volume (local development) has no worker to tell
+  // the voice worker's copy of its token; an Agora without the worker's volume (local development) has no worker to tell
   try {
     if (typeof callers[VOICE_CALLER] === "string") writeText(voiceWorkerTokenFile(), callers[VOICE_CALLER]);
     else rmSync(voiceWorkerTokenFile(), { force: true });

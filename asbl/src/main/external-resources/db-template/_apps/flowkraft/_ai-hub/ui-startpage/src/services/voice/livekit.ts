@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-server-sdk";
 
 /*
- * LiveKit for the AI Hub's calls (helpers/livekit). Its key pair is made per install at LiveKit's first start into the livekit-keys volume
+ * LiveKit for the Agora's calls (helpers/livekit). Its key pair is made per install at LiveKit's first start into the livekit-keys volume
  * (livekit.env, read-only here): the hub signs the call tokens with it and the voice worker's key to the hub is made from the secret, so
  * nothing is configured by hand and the secret never travels. LIVEKIT_PUBLIC_URL is where the browsers reach LiveKit; not set, the address
- * the AI Hub was opened at, on 7880 (ws, or wss behind https).
+ * the Agora was opened at, on 7880 (ws, or wss behind https).
  */
 export type LiveKitKeys = { key: string; secret: string };
 

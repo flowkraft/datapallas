@@ -1,5 +1,5 @@
 /**
- * Checks the agents' Kanban boards (skill kanban-board), with the same parser as the AI Hub's screens (lib/agent-board/boardFormat.ts). Read only.
+ * Checks the agents' Kanban boards (skill kanban-board), with the same parser as the Agora's screens (lib/agent-board/boardFormat.ts). Read only.
  * The agents run it in their container with node as it is (no build, no tsx; --no-warnings hides node's note that it guessed the module type):
  *   node --no-warnings /datapallas/_apps/flowkraft/_ai-hub/ui-startpage/scripts-lc/board-org-lint.ts     every board
  *   node .../board-org-lint.ts <agent>          only that agent's board (athena, hephaestus, hermes or apollo): an agent checks its own this way

@@ -8,8 +8,8 @@ import { createTts, prepareVoice, type LocalVoices } from './index.ts';
 import type { VoiceSettings } from './settings.ts';
 
 /**
- * "Read it aloud" (R in the AI Hub window: a plan's slide, a board's card): a piece of text spoken in an agent's voice, as a WAV, with no call
- * and without the agent (no turn, no tokens). The same engine and voice as in a call (the voice settings). Only the AI Hub asks, with the key
+ * "Read it aloud" (R in the Agora window: a plan's slide, a board's card): a piece of text spoken in an agent's voice, as a WAV, with no call
+ * and without the agent (no turn, no tokens). The same engine and voice as in a call (the voice settings). Only the Agora asks, with the key
  * it shares with the worker:
  *   POST /say { agent, text } -> 200 audio/wav
  */

@@ -4,7 +4,7 @@ import type { BoardSlide } from "@/lib/hub-window/boardSlides";
 import { Key } from "./Key";
 
 /*
- * An agent's Kanban board as slides (a slide deck in the AI Hub's look): the slide's stamp in its column's colour ("DOING 1 of 3"), the
+ * An agent's Kanban board as slides (a slide deck in the Agora's look): the slide's stamp in its column's colour ("DOING 1 of 3"), the
  * strip of all the slides with ‹ Previous / Next › around it (a click on the strip jumps), and the card: its title (a blocked card's red line,
  * its priority), its lines, its own lines, its plan tags (a click opens that TODO on the Plans tab) and its other tags. Read only.
  */

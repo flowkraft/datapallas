@@ -7,7 +7,7 @@ import { openPlan } from "@/lib/hub-window/windowStore";
 
 /*
  * The Plans view of The Team (/agents): the plans of the shared lobby first, then one group per agent's office (GET /api/agent-plans), the
- * offices of the agents the chips select; searched (the file, the title, the agent) and paged here. A click opens the plan on the AI Hub
+ * offices of the agents the chips select; searched (the file, the title, the agent) and paged here. A click opens the plan on the Agora
  * window's Plans tab: there is one plan screen.
  */
 const PAGE = 10;
@@ -22,8 +22,8 @@ export function PlansView({ agents }: { agents: string[] }) {
   useEffect(() => {
     let live = true;
     const load = () => fetch("/api/agent-plans", { cache: "no-store" })
-      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!live) return; if (!r.ok) setErr(j.error || `the AI Hub answered ${r.status}`); else { setErr(""); setRows(j.rows ?? []); } })
-      .catch(() => { if (live) setErr("Could not reach the AI Hub."); });
+      .then(async (r) => { const j = await r.json().catch(() => ({})); if (!live) return; if (!r.ok) setErr(j.error || `the Agora answered ${r.status}`); else { setErr(""); setRows(j.rows ?? []); } })
+      .catch(() => { if (live) setErr("Could not reach the Agora."); });
     const first = setTimeout(load, 0), t = setInterval(load, 30000);
     return () => { live = false; clearTimeout(first); clearInterval(t); };
   }, []);
@@ -50,7 +50,7 @@ export function PlansView({ agents }: { agents: string[] }) {
                 const Avatar = CHAT_AGENTS[r.writer]?.Avatar, groupStarts = i === 0 || slice[i - 1].group !== r.group;
                 return (
                   <tr key={r.path} className={`hover cursor-pointer ${groupStarts && i ? "border-t-2 border-base-300" : ""}`} data-testid="team-plan" data-path={r.path}
-                    title={`${r.shown}\nOpens it on the AI Hub window's Plans tab`} onClick={() => openPlan(r.path)}>
+                    title={`${r.shown}\nOpens it on the Agora window's Plans tab`} onClick={() => openPlan(r.path)}>
                     <td><button type="button" className="link link-hover text-left font-medium" onClick={(e) => { e.stopPropagation(); openPlan(r.path); }}>{r.title}</button><div className="text-xs opacity-60 font-mono">{r.shown}</div></td>
                     <td className="whitespace-nowrap">{groupName(r.group, nameOf)}</td>
                     <td><span className="flex items-center gap-2 whitespace-nowrap">{Avatar && <Avatar size={22} />}{nameOf(r.writer)}</span></td>

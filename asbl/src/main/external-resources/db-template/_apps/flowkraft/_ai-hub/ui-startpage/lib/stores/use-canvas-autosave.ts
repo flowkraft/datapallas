@@ -89,7 +89,7 @@ export function useCanvasAutosave(canvasId: string, enabled: boolean): { flushSa
       timer.current = null;
     }
     // A save on its way is waited for (and the one it starts after it), so the canvas is on the server when this returns: an agent's
-    // turn reads it right after (the AI Hub window's chat box on a canvas).
+    // turn reads it right after (the Agora window's chat box on a canvas).
     while (inFlightRef.current) await inFlightRef.current.catch(() => {});
     await doSave();
   };

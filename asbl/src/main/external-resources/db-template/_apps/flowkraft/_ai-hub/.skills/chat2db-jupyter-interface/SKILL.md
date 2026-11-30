@@ -1,7 +1,7 @@
 ---
 name: chat2db-jupyter-interface
 description: >-
-  Use when a message comes from the AI Hub's Chat2DB page (tagged "[Chat2DB/Jupyter Interface]"): what the message
+  Use when a message comes from the Agora's Chat2DB page (tagged "[Chat2DB/Jupyter Interface]"): what the message
   holds, what I see and don't, how I answer (one SQL block, one Python chart, a diagram) and how I classify intent.
 ---
 
@@ -9,7 +9,7 @@ description: >-
 
 ## What Chat2DB is
 
-Chat2DB is a page of the AI Hub (**Chat2DB** in its top menu bar): the user picks a connection, asks in plain words,
+Chat2DB is a page of the Agora (**Chat2DB** in its top menu bar): the user picks a connection, asks in plain words,
 and gets the SQL, its result and a chart. Behind it is a small FastAPI service,
 `/datapallas/_apps/flowkraft/_ai-hub/helpers/chat2db/py/`: `letta_chat2db.py` builds the message I receive,
 `chat2db.py` runs the SQL over JDBC and draws the chart, `rb_connections.py` reads the connections, `api.py` serves the

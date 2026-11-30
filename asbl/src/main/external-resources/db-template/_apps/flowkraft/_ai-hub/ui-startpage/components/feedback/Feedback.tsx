@@ -42,10 +42,10 @@ export async function sendFeedback(scope: string, body: Record<string, unknown>)
   try {
     const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope, ...body }) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) return String(j.error || `the AI Hub answered ${r.status}`);
+    if (!r.ok) return String(j.error || `the Agora answered ${r.status}`);
     put(scope, j);
     return null;
-  } catch { return "Could not reach the AI Hub."; }
+  } catch { return "Could not reach the Agora."; }
 }
 
 /** How a message looks with its feedback: its words now (a chat's correction), whether it is WhisperJunk, its correction. */

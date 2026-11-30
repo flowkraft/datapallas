@@ -1,7 +1,7 @@
 import { COLUMNS, type Boards, type ColumnKey } from "../agent-board/boardFormat";
 
 /*
- * What the Plans tab of the AI Hub window and the Plans view of /agents show, decided apart from the screens (PlansTab.tsx, PlanPane.tsx,
+ * What the Plans tab of the Agora window and the Plans view of /agents show, decided apart from the screens (PlansTab.tsx, PlanPane.tsx,
  * components/agents-lc/PlansView.tsx). Client-safe: the plans come from /api/agent-plans (src/services/agent-plans/planFiles.ts).
  */
 

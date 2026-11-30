@@ -1,5 +1,5 @@
 /**
- * A plan as slides (the Slides view of a plan on the AI Hub window's Plans tab): one part at a time, to read and review it. The text before the
+ * A plan as slides (the Slides view of a plan on the Agora window's Plans tab): one part at a time, to read and review it. The text before the
  * first "## " heading (a run's status line, the "# " title) is the first slide; each "## " section is one; the TODOs section is cut into one
  * slide per TODO (a "- [ ]" or "- [x]" line with its indented lines, after the text above it from a "### " heading such as "### Phase B" on),
  * after the section's own text. "##" inside a code block is no heading. `parse` turns a slide's markdown into lines to show (PlanPane.tsx).

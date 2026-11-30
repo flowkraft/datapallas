@@ -27,7 +27,7 @@ import com.sourcekraft.documentburster.common.reportparameters.DateParameters;
  * is computed: not in SQL, where {@code + INTERVAL '1' DAY} is a different text on nearly every
  * vendor, and not in the browser, which does not have the value yet. This test asks that class what
  * it derives, and asks {@code QueriesService.prepare} — the production path, called here, not a copy
- * — what it then binds. What the range actually answers on a database is proven by the AI Hub cases
+ * — what it then binds. What the range actually answers on a database is proven by the Agora cases
  * p1e and p1f on all nine vendors ({@code GeneratedSqlAllVendorsTest}).
  */
 class DateParametersTest {

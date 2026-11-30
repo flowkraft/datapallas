@@ -75,7 +75,7 @@
 # for until it answers over SSH (dp-ci.sh win ssh ver, VM_SSH_WAIT_SECS [900] at most, every VM_POLL_SECS [15]), else its
 # lanes are red; a VM the round started is shut down after its last lane (virsh
 # shutdown, then virsh destroy after VM_SHUTDOWN_WAIT_SECS [600]); a VM that was running is left running.
-# THE MEMORY CEILINGS sit around the apps, never on them: what the tests start (the AI Hub, the DB starter packs, third-party
+# THE MEMORY CEILINGS sit around the apps, never on them: what the tests start (the Agora, the DB starter packs, third-party
 # apps) runs as the e2e proved it, with no limit of its own, inside a box that has one. Each is a ceiling, not a reservation:
 # a box takes what it needs up to it and gives it back. A box stays under the box it runs in (machines_check refuses
 # otherwise):

@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 
 /*
- * The AI Hub's one-letter shortcuts, in one way everywhere: the letter alone while not typing, Alt+the letter anywhere (while typing too, as
- * Alt never types a letter). Alt+1, Alt+2 and Alt+3 work anywhere: the AI Hub window (Alt+1), its chat box (Alt+2), the todo list of a call or meeting (Alt+3).
+ * The Agora's one-letter shortcuts, in one way everywhere: the letter alone while not typing, Alt+the letter anywhere (while typing too, as
+ * Alt never types a letter). Alt+1, Alt+2 and Alt+3 work anywhere: the Agora window (Alt+1), its chat box (Alt+2), the todo list of a call or meeting (Alt+3).
  */
 
 /** What takes typing: a page's letter keys leave it alone. */
@@ -33,7 +33,7 @@ export function sizeKey(e: KeyboardEvent, typing = typingIn(e.target)): number {
   return e.key === "+" || e.code === "NumpadAdd" ? 1 : e.key === "-" || e.code === "NumpadSubtract" ? -1 : 0;
 }
 
-/** A one-letter shortcut that opens something (P: the AI Hub window): Alt+P, or P while not typing; not with a dialog open, nor held down;
+/** A one-letter shortcut that opens something (P: the Agora window): Alt+P, or P while not typing; not with a dialog open, nor held down;
  * `when`, asked at the press: it is this page's to take now. */
 export function usePageKey(letter: string, run: () => void, when?: () => boolean) {
   const now = useRef({ run, when });

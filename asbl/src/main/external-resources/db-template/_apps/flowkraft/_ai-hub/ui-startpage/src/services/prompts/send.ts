@@ -4,7 +4,7 @@ import { runTurn } from "../letta-code/openaiHandler";
 
 /**
  * Sends a prompt's text to one agent as an ordinary turn of its lifelong conversation, through its queue (door "prompts"), detached: the
- * turn goes on after this returns, and its answer is in the agent's chat (its tab of the AI Hub window, or Mnemosyne's page).
+ * turn goes on after this returns, and its answer is in the agent's chat (its tab of the Agora window, or Mnemosyne's page).
  */
 export async function sendPrompt(text: string, agentKey: string): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   if (!listShownAgentDefs().some((a) => a.key === agentKey)) return { ok: false, status: 404, error: `The agent '${agentKey}' does not exist.` };

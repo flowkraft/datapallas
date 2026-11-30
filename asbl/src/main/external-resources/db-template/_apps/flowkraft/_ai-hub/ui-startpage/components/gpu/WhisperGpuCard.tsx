@@ -43,7 +43,7 @@ function describe(st: WhisperGpuStatus, now: number): Shown {
     case "off": return { tone: "neutral", head: "GPU off", detail: `Calls use ${CLOUD}.`, spin: false };
     case "renting": return { tone: "info", head: "Renting the machine ...", detail: [where, price].filter(Boolean).join(" · "), spin: true };
     case "loading": if (st.waitGpu) return { tone: "warning", head: "Waiting for the GPU: someone else is using it", spin: true,
-      detail: `The GPU of this machine is rented by someone else right now (${st.waitGpu.msg}). The AI Hub asks Vast.ai again every minute (since ${clock(st.waitGpu.since)}, ${st.waitGpu.tries} ${st.waitGpu.tries === 1 ? "try" : "tries"}) and it starts by itself the moment the GPU is free. Meanwhile calls use ${CLOUD}. Not waiting: Stop waiting, then Choose another.` };
+      detail: `The GPU of this machine is rented by someone else right now (${st.waitGpu.msg}). The Agora asks Vast.ai again every minute (since ${clock(st.waitGpu.since)}, ${st.waitGpu.tries} ${st.waitGpu.tries === 1 ? "try" : "tries"}) and it starts by itself the moment the GPU is free. Meanwhile calls use ${CLOUD}. Not waiting: Stop waiting, then Choose another.` };
       return { tone: "info", head: st.stuck ? "Waiting for the machine ..." : "Machine loading ...", spin: true,
         detail: st.stuck ? "Vast.ai has not given the machine back yet (its GPU may be taken). Not billed while waiting."
           : st.resumed ? "The GPU is not billed yet. Starting the same machine again: Whisper is already on its disk, so nothing is downloaded."
@@ -119,7 +119,7 @@ export function WhisperGpuCard() {
   if (!st) return <div className="text-sm text-base-content/60" data-testid="whisper-gpu-card">{err ? <span className="text-error">Whisper GPU: {err}</span> : <><Spin /> Whisper GPU ...</>}</div>;
   const s = st.settings;
   const save = async (patch: Partial<WhisperGpuSettings>) => {
-    showWhisperGpu({ ...st, settings: { ...st.settings, ...patch } }); // the box answers at once; a refusal puts the AI Hub's own back
+    showWhisperGpu({ ...st, settings: { ...st.settings, ...patch } }); // the box answers at once; a refusal puts the Agora's own back
     if (!(await whisperGpuAct({ action: "settings", settings: patch }))) { setSaved("Saved."); setTimeout(() => setSaved(""), 2000); } else void loadWhisperGpu();
   };
   const onGpu = st.plugged;
@@ -127,7 +127,7 @@ export function WhisperGpuCard() {
     <div className={`rounded-box border p-4 ${onGpu ? "border-success" : "border-base-300"}`} data-testid="whisper-gpu-card">
       <h4 className="font-semibold mb-1">Whisper <span className="text-xs font-normal text-base-content/60">speech to text on a rented GPU</span> {onGpu && <span className="badge badge-success badge-sm ml-1" data-testid="whisper-gpu-active">Listening now</span>}</h4>
       <p className="text-xs text-base-content/60 mb-3">
-        Off unless you start it. A rented machine that writes down what is said in calls and meetings for this AI Hub alone. While it is ready calls use it first;
+        Off unless you start it. A rented machine that writes down what is said in calls and meetings for this Agora alone. While it is ready calls use it first;
         while it starts, after it stops, and for any utterance it does not answer, they use {CLOUD} by themselves, and a bar at the top says so. Paid per
         hour while it runs, and a little per day for its disk until it is destroyed.
       </p>
@@ -153,7 +153,7 @@ export function WhisperGpuCard() {
             <div>
               <label className="label cursor-pointer justify-start gap-2"><input type="checkbox" className="checkbox checkbox-sm" data-testid="whisper-gpu-auto" checked={s.autoUse} onChange={(e) => void save({ autoUse: e.target.checked })} /><span className="text-sm">Use the GPU automatically while it is ready</span></label>
               <label className="label cursor-pointer justify-start gap-2 mt-1"><input type="checkbox" className="checkbox checkbox-sm" data-testid="whisper-gpu-stats" checked={s.gatherStats} onChange={(e) => void save({ gatherStats: e.target.checked })} /><span className="text-sm">Gather words/second stats</span></label>
-              <div className="text-xs text-base-content/60" data-testid="whisper-gpu-stats-note">Off by default. While on, every utterance written down in calls is timed (words per second, per machine and model, also on OpenRouter to compare; no text) and kept in the AI Hub&apos;s data; the list of GPUs then shows what was measured on each machine.</div>
+              <div className="text-xs text-base-content/60" data-testid="whisper-gpu-stats-note">Off by default. While on, every utterance written down in calls is timed (words per second, per machine and model, also on OpenRouter to compare; no text) and kept in the Agora&apos;s data; the list of GPUs then shows what was measured on each machine.</div>
               <label className="label text-sm mt-2" htmlFor="whisper-gpu-idle">Stop by itself after (minutes without a call)</label>
               <MinutesField key={`idle-${s.idleMin}`} id="whisper-gpu-idle" value={s.idleMin} max={720} onSave={(v) => void save({ idleMin: v })} />
               <div className="text-xs text-base-content/60">0 = never. {st.idleLeftMin !== undefined && st.phase === "ready" ? `About ${st.idleLeftMin} min left if nobody talks.` : ""}</div>

@@ -43,7 +43,7 @@ and `next-playground/`. https://datapallas.com/docs/bi-analytics/grails-next-app
 
 ## Sign-in
 
-- DataPallas's own sign-in (DataPallas Server, the AI Hub) is not the portal's: `/datapallas/_apps/flowkraft/CONFIGURE_AUTH.md`
+- DataPallas's own sign-in (DataPallas Server, the Agora) is not the portal's: `/datapallas/_apps/flowkraft/CONFIGURE_AUTH.md`
   and my `datapallas-server` skill.
 - The playgrounds are open by default (they demonstrate embedding). A portal whose visitors sign in copies the Billing
   Portal examples, which have their own users; CONFIGURE_AUTH.md says what the playgrounds can add.

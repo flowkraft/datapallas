@@ -3,8 +3,8 @@
  *
  * Links to the apps are written `http://localhost:<port>`, right when the browser runs on the same
  * machine. Opened any other way (`http://reports.acme.com:8440`, or a reverse proxy's
- * `https://apps-8440.acme.com`), the AI Hub's own address says where the others are: the same
- * address with the AI Hub's port, 8440, swapped for theirs.
+ * `https://apps-8440.acme.com`), the Agora's own address says where the others are: the same
+ * address with the Agora's port, 8440, swapped for theirs.
  */
 const OWN_PORT = "8440";
 

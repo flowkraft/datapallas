@@ -1,4 +1,4 @@
-// The AI Hub cases, and the one place their SQL is built.
+// The Agora cases, and the one place their SQL is built.
 //
 // ANSI SQL only - no vendor branch in this file; vendor forms live in
 // `@/lib/explore-data/sql-dialects.ts`. Nothing here writes SQL either: it

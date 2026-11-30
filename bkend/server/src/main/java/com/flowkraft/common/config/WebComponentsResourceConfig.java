@@ -43,7 +43,7 @@ public class WebComponentsResourceConfig implements WebMvcConfigurer {
                 .setCacheControl(CacheControl.noCache());
 
         // Serve geojson assets (countries.geojson etc.) consumed by rb-map.
-        // The files live in the AI Hub Next.js app's public folder so they can
+        // The files live in the Agora Next.js app's public folder so they can
         // be served identically on port 8440 (canvas editor) and port 9090
         // (published /dashboard/{reportId} pages).
         String geojsonPath = Utils.resolvePathAgainstPortableDir(

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Starts the AI Hub's Letta Code App Server. Runs as root through the official entrypoint (cron, then this script).
+# Starts the Agora's Letta Code App Server. Runs as root through the official entrypoint (cron, then this script).
 set -eu
 
 TOKEN_FILE="${LETTA_APP_SERVER_TOKEN_FILE:-/run/letta/app-server.token}"
@@ -24,7 +24,7 @@ letta backend local
 # key without it for a ChatGPT sign-in and then sends less (helpers/key-proxy/server.js PLACEHOLDER).
 PLACEHOLDER="${LETTA_LLM_PLACEHOLDER_KEY:-sk-key-proxy-adds-the-real-key}"
 
-# Each account the AI Hub connects is Letta Code's own provider at the provider's own address: its catalog of models, thinking
+# Each account the Agora connects is Letta Code's own provider at the provider's own address: its catalog of models, thinking
 # levels, pictures, caching, as without the hub. Those addresses lead to the key-proxy in this container's network (compose:
 # extra_hosts), which puts the real key in place of this placeholder (helpers/key-proxy/README.md). The hub offers only the models of
 # the accounts it connected. One provider Letta Code does not know (a newer version) leaves the others working.
