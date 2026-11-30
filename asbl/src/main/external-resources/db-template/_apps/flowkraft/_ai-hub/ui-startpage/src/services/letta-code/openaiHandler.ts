@@ -7,6 +7,8 @@ import { ownTurn } from "./ownRun";
 import { noteActiveRunRefused } from "./live";
 import { withSavedPictures } from "./pictures";
 import { applyTurnEffort } from "./turnEffort";
+import { applyAutoCompact, compactWhenIdle, runAutoCompactCommand, windowOnModel } from "./autoCompact";
+import type { TurnChoice } from "../voice/roomChoices";
 import { feedbackBlock, giveBackFeedback, takeFeedback } from "../feedback/feedback";
 
 /*
@@ -134,17 +136,19 @@ function withFeedback(message: Sendable, block: string): Sendable {
  * `onText` gets the answer as it comes. A run the App Server started by itself (a wake after a background task) can hold the
  * conversation outside the queue: the turn then waits for it (up to HELD.maxMs) instead of failing, and once it has waited
  * HELD.releaseAfterMs the run is taken for a left-over and cancelled (releaseStuckRun). `signal` (the caller left) aborts the
- * turn, or takes the caller out of the queue (LeftTheQueue). `effort`: a meeting's own thinking level for the agent (turnEffort.ts);
- * none, the agent's saved one.
+ * turn, or takes the caller out of the queue (LeftTheQueue). `choice`: a call's or meeting's own model and thinking level for the agent
+ * (turnEffort.ts, voice/roomChoices.ts); none, the agent's own. Before it runs, the agent's window is set for its Auto Compact point (on
+ * the call's or meeting's model too); after it, the conversation is compacted in the quiet time when it is nearly there (autoCompact.ts).
  */
-export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, effort: string | null = null, hooks: TurnHooks = {}): Promise<TurnOutcome> {
-  return withAgentTurn(known.def.key, door, async () => {
+export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, choice: TurnChoice | null = null, hooks: TurnHooks = {}): Promise<TurnOutcome> {
+  const out = await withAgentTurn(known.def.key, door, async () => {
     try { hooks.onStart?.(); } catch { /* the caller's own */ }
     // the feedback on its messages since its last turn, in front (given back below when the turn answers nothing)
     const fed = FEEDBACK_DOORS.has(door) ? takeFeedback(known.def.key) : [];
     const block = fed.length ? feedbackBlock(fed, known.def.key, (k) => getAgentDef(k)?.displayName ?? k) : "";
     if (block) message = withFeedback(message, block);
-    await applyTurnEffort(known.id, effort);
+    await applyAutoCompact(known.id, known.def.key);
+    await applyTurnEffort(known.id, choice, choice?.model ? await windowOnModel(known.def.key, choice.model) : null);
     const started = Date.now();
     let text = "", failed: string | null = null, usage = zeroUsage(), released = false;
     let session: any = await openLifelongConversation(known);
@@ -184,6 +188,8 @@ export async function runTurn(known: KnownAgent, message: Sendable, signal: Abor
     }
     return { text, failed, usage };
   }, { signal, label: hooks.label ?? LABELS[door] ?? "OpenAI endpoint" });
+  setTimeout(() => void compactWhenIdle(known), 0);
+  return out;
 }
 
 /** POST /api/openai/<agent>/v1/chat/completions. `pathAgent` is the path's agent (`kilo` for Kilo Code's one provider). */
@@ -209,10 +215,15 @@ export async function handleChatCompletions(req: Request, pathAgent: string): Pr
 
   const parsed = newestUserMessage(body?.messages, kilo);
   if ("error" in parsed) { log(400); return sendError(400, parsed.error, "invalid_request_error", "invalid_messages"); }
+  const model = modelName(agentKey);
+  // /autocompact is answered here, never by the agent (autoCompact.ts)
+  const typed = typeof parsed.send === "string" ? parsed.send : parsed.send.map((p: any) => (p?.type === "text" ? p.text : "")).join("\n");
+  const said = await runAutoCompactCommand(typed, agentKey);
+  if (said !== null) { log("/autocompact answered here"); return sendCanned(body, model, said); }
+
   const fromWindow = !kilo && (req.headers.get("x-ai-hub-door") || "").toLowerCase() === "window";
   if (fromWindow) parsed.send = withSavedPictures(agentKey, parsed.send);
 
-  const model = modelName(agentKey);
   // a Kilo retry: same session, same number of user messages, same last message -> the stored answer
   const sid = req.headers.get("x-session-id") || "";
   const users = Array.isArray(body?.messages) ? body.messages.filter((x: any) => x?.role === "user").length : 0;

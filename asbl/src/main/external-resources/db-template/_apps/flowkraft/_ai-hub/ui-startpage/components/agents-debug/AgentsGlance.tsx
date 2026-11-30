@@ -16,10 +16,12 @@ export type GlanceRow = {
   thinking: { set: string | null; levels: string[] } | null; busy: string | null; lastRun: string | number | null;
   ctx: null | { used: number; window: number | null; threshold: number | null; pct: number | null; at: number; fromCompaction: boolean };
   newborn: null | { tokens: number; parts: { system: number; memory: number; skills: number; tools: number }; measured: { tokens: number; at: number; model: string | null } | null };
-  autoCompact: { threshold: number | null; reserve: number };
+  autoCompact: { threshold: number | null; reserve: number; source: "own" | "model" | "global" | "off" | null; modelWindow: number | null };
   compactions: number; lastCompaction: number | null; toolCalls: number; failed: number; lastToolCall: number | null;
 };
 type Step = { tool: string; what: string; status: string; at: number };
+/** Where an agent's Auto Compact point comes from (autoCompact.ts). */
+export const SOURCE: Record<string, string> = { own: "its own value", model: "its model's default: it costs more for long requests", global: "the global value", off: "off: the model's full window" };
 export type Live = { key: string; state: "idle" | "working" | "waiting" | "stuck" | "unknown"; doing: string | null; loop: string | null; since: number | null; now: Step | null; last: Step | null; queued: number; why: string | null; room?: { kind: "call" | "meeting"; title: string; room: string } | null };
 
 export const CHIP: Record<Live["state"], { cls: string; text: string; edge: string }> = {
@@ -172,7 +174,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
                     </td>
                     <td className="text-xs align-top">
                       {r.model?.includes("/") ? r.model.slice(0, r.model.indexOf("/") + 1) : null}<b data-testid="glance-model">{r.model ? r.model.slice(r.model.indexOf("/") + 1) : "-"}</b>
-                      {r.thinking && <div className="text-base-content/60 mt-1" data-testid="glance-thinking">Thinking: <b>{r.thinking.set ?? (r.thinking.levels.length ? "the model's default" : "none")}</b>{r.thinking.levels.length ? <> · offers {r.thinking.levels.join(", ")}</> : " · the model offers no levels"}</div>}
+                      {r.thinking && <div className="text-base-content/60 mt-1" data-testid="glance-thinking">Thinking: <b>{r.thinking.set ?? (r.thinking.levels.length ? "the model's default" : "none")}</b>{r.thinking.levels.length ? <> · offers {r.thinking.levels.join(", ")}</> : " · no level to choose for this model"}</div>}
                     </td>
                     <td className="align-top">
                       {r.ctx && r.ctx.used > 0 && limit ? <div data-testid="glance-actual">
@@ -181,7 +183,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
                         <div className="text-xs font-bold mt-1" title={`measured ${when(r.ctx.at)}`}>Actual: {r.ctx.fromCompaction ? "after its last compaction" : "its last model call"}<span className="font-normal text-base-content/60"> · {ago(r.ctx.at)}</span></div>
                       </div> : !r.newborn ? <span className="text-xs text-base-content/60">no request yet</span> : null}
                       {r.newborn && <Newborn nb={r.newborn} limit={limit} main={!(r.ctx && r.ctx.used > 0 && limit)} />}
-                      <div className="text-xs mt-1" data-testid="glance-autocompact" title={`Letta Code compacts when a request would leave less than ${short(r.autoCompact.reserve)} of the window`}>Auto Compact: {r.autoCompact.threshold ? <>at {short(r.autoCompact.threshold)} <span className="text-base-content/60">(window − {short(r.autoCompact.reserve)})</span></> : "window not known"}</div>
+                      <div className="text-xs mt-1" data-testid="glance-autocompact" data-source={r.autoCompact.source ?? ""} title="Set on Team & AI Settings, AI Providers, Auto Compact (or /autocompact in a chat)">Auto Compact: {r.autoCompact.threshold ? <>at {short(r.autoCompact.threshold)} <span className="text-base-content/60">({SOURCE[r.autoCompact.source ?? ""] ?? "window − Letta Code's reserve"}{r.autoCompact.modelWindow ? ` · model window ${short(r.autoCompact.modelWindow)}` : ""})</span></> : "window not known"}</div>
                       <div className="text-xs" data-testid="glance-compactions">Compactions: {r.compactions}{r.lastCompaction ? <span className="text-base-content/60"> · last {ago(r.lastCompaction)}</span> : null}</div>
                     </td>
                     <td className="text-xs whitespace-nowrap align-top" title={r.lastToolCall ? `last: ${when(r.lastToolCall)}` : ""} data-testid="glance-tools">{r.toolCalls}{r.failed ? <span className="badge badge-sm badge-error ml-2">{r.failed} failed</span> : null}</td>

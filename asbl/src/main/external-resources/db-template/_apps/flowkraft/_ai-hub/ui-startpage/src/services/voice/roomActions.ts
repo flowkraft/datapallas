@@ -1,8 +1,12 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's agent records are untyped JSON */
 import { callWith, dropRoom, meetingWith, roomOf } from "./rooms";
-import { forgetRooms } from "./history";
+import { forgetRooms, patchRoom, roomDoc } from "./history";
 import { isSpeakLang } from "../../../lib/voice/speakLang";
 import { agentRecordOf } from "../letta-code/lettaData";
-import { effortOf, handleOf, levelsOf } from "../letta-code/modelChoice";
+import { effortOf, handleOf, keptOrLeast, levelsOf, modelInfo, usableModel } from "../letta-code/modelChoice";
+import { runAutoCompactCommand } from "../letta-code/autoCompact";
+import type { VoiceCall } from "./call";
+import type { Choice, RoomChoices } from "./roomChoices";
 
 /** What the page asks of a live call or meeting (/api/voice/room), answered as { status, body }. */
 export async function roomAction(b: Record<string, unknown>): Promise<{ status: number; body: Record<string, unknown> }> {
@@ -39,8 +43,21 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       if (call) { void call.end("the agent went into a meeting"); dropRoom(call.room); }
       return ok;
     }
+    case "autocompact": { // answered here, no agent gets it (autoCompact.ts); in a call the call's agent is the one of the chat
+      const said = await runAutoCompactCommand(String(b.text ?? "").slice(0, 400), live.kind === "call" ? live.agent : null);
+      return said === null ? no("That is not an /autocompact command.") : { status: 200, body: { ok: true, said } };
+    }
+    case "thinking": case "model": { // for this call or meeting only: the agent's own again drops the choice (roomChoices.ts)
+      if (!live.agents.includes(who)) return no(`That agent is not in this ${live.kind}.`, 409);
+      const a = await agentRecordOf(who).catch(() => undefined);
+      if (!a) return no("That agent is not on Letta Code yet.", 409);
+      const r = b.action === "model" ? await chooseModel(live.choices, who, a, String(b.model ?? "").slice(0, 200)) : await chooseLevel(live.choices, who, a, String(b.level ?? "").slice(0, 20));
+      if (typeof r === "string") return no(r);
+      if (live.kind === "call") keepForContinue(live.room, who, live.choices.of(who));
+      return { status: 200, body: { ok: true, ...r } };
+    }
   }
-  if (live.kind !== "meeting") return no("action is typed, looking, mode, stop, end, lang or invite.");
+  if (live.kind !== "meeting") return no("action is typed, looking, mode, stop, end, lang, thinking, model, autocompact or invite.");
   switch (b.action) {
     case "pick": return live.pick(who) ? ok : no("That agent is not in the meeting, or is already the one you speak with.", 409);
     case "skip": return (await live.skip(who)) ? ok : no("Nobody is answering now.", 409);
@@ -62,15 +79,45 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       return r.ok ? ok : no(r.reason, 409);
     }
     case "leave": { const r = live.leave(who); return r.ok ? ok : no(r.reason, 409); }
-    case "thinking": { // this meeting only: its saved level again drops the choice
-      if (!live.meeting.members.some((a) => a.key === who)) return no("That agent is not in this meeting.", 409);
-      const level = String(b.level ?? "").slice(0, 20);
-      const a = await agentRecordOf(who).catch(() => undefined);
-      if (!a) return no("That agent is not on Letta Code yet.", 409);
-      const levels = await levelsOf(handleOf(a));
-      if (!levels.includes(level)) return no(`The model offers ${levels.join(", ") || "no levels"}, not "${level}".`);
-      live.setEffort(who, level === effortOf(a) ? null : level); return ok;
-    }
-    default: return no("action is typed, looking, mode, stop, end, lang, cancel, invite, pick, skip, edit, edit-line, drop, leave or thinking.");
+    default: return no("action is typed, looking, mode, stop, end, lang, thinking, model, autocompact, cancel, invite, pick, skip, edit, edit-line, drop or leave.");
   }
 }
+
+/** Thinking in a call or meeting: one of the levels of the model the agent runs on there; on its own model its saved level drops the choice. */
+async function chooseLevel(choices: RoomChoices, who: string, a: any, level: string): Promise<{ level: string } | string> {
+  const c = choices.of(who);
+  const levels = c?.model ? c.model.levels : await levelsOf(handleOf(a));
+  if (!levels.includes(level)) return levels.length ? `The model offers ${levels.join(", ")}, not "${level}".` : "Letta Code has no thinking level to choose for this model.";
+  choices.set(who, { model: c?.model ?? null, level: !c?.model && level === effortOf(a) ? null : level });
+  return { level };
+}
+
+/** Another model in a call or meeting: one of a connected account's (the models window); its level is kept when it offers it, else its
+ * least. The agent's own model again drops the model, and its level is the saved one unless the one chosen here is offered by it. */
+async function chooseModel(choices: RoomChoices, who: string, a: any, handle: string): Promise<{ model: string; level: string | null } | string> {
+  if (!handle) return "Which model?";
+  const own = handleOf(a) === handle;
+  const info = own ? await modelInfo(handle) : await usableModel(handle); // its own model: always (even when its account is gone since)
+  if (!info) return `"${handle}" is not a model of a connected account.`;
+  const here = choices.of(who)?.level ?? null;
+  const level = own ? (here && info.levels.includes(here) ? here : effortOf(a)) : keptOrLeast(info.levels, here ?? effortOf(a));
+  choices.set(who, { model: own ? null : { handle, label: info.label, levels: info.levels }, level: own && level === effortOf(a) ? null : level });
+  return { model: handle, level };
+}
+
+/** A call keeps its agent's choice for Continue (the room's History document). */
+function keepForContinue(room: string, agent: string, c: Choice | undefined) {
+  try { patchRoom(room, { choice: c ? { agent, level: c.level, model: c.model?.handle ?? null } : undefined }); } catch { /* the History is best effort */ }
+}
+
+/** Continue of a call: the model and level it had for its agent, when that model can still be used and offers that level. */
+export async function restoreCallChoice(call: VoiceCall): Promise<void> {
+  const kept = roomDoc(call.room).choice;
+  if (!kept || kept.agent !== call.agent) return;
+  const a = await agentRecordOf(call.agent).catch(() => undefined);
+  if (!a || call.ended) return;
+  const r = kept.model && kept.model !== handleOf(a) ? await chooseModel(call.choices, call.agent, a, kept.model) : null;
+  if (typeof r === "string") return; // the model cannot be used any more: the agent's own
+  if (kept.level) await chooseLevel(call.choices, call.agent, a, kept.level);
+}
+

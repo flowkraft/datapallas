@@ -6,14 +6,15 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "@/lib/chat/prism-setup";
 import { markdownComponents } from "@/components/chat/MarkdownCode";
-import { CHAT_AGENTS } from "@/lib/chat/agents";
+import { CHAT_AGENTS, type ChatAgentConfig } from "@/lib/chat/agents";
 import { FeedbackBar, lookOf, useFeedback } from "@/components/feedback/Feedback";
 import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/chatSessions";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
 import { canShootTab, pageShot, subscribePageShot, tabShot } from "@/lib/hub-window/tabShot";
-import { clearCall, endCall, sendCommand, sendTyped, setCallMode, setTodoOpen, startCall, stopTalking, useCall, type CallState, type Pose } from "@/lib/voice/callStore";
-import { isTodolist, NO_TODOLIST_HERE } from "@/components/meetings/slashCommands";
+import { autoCompactCommand, clearCall, endCall, sendCommand, sendTyped, setCallMode, setTodoOpen, startCall, stopTalking, useCall, type CallState, type Pose } from "@/lib/voice/callStore";
+import { RoomModelPick, useRoomThinking } from "@/components/meetings/RoomModelPick";
+import { isAutocompact, isTodolist, NO_TODOLIST_HERE } from "@/components/meetings/slashCommands";
 import { StickyNote, TodoChip } from "@/components/meetings/TodoListModal";
 import { Key } from "./Key";
 import { openPrompts, usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
@@ -42,13 +43,16 @@ export const POSE: Record<Pose, { word: string; ink: string }> = {
   thinking: { word: "thinking", ink: "#d97706" }, speaking: { word: "speaking", ink: "#2563eb" },
 };
 
-/** The call's bar: the agent's pose, Voice or Text, End call; once over, why, and Close. With a todo list: "☑ d/t" (Alt+3) and its sticky note. */
+/** The call's bar: the agent's pose, its model and thinking level (another of either for this call only: RoomModelPick.tsx), Voice or Text,
+ * End call; once over, why, and Close. With a todo list: "☑ d/t" (Alt+3) and its sticky note. */
 function CallBar({ call, name }: { call: CallState; name: string }) {
   const over = call.status === "ended", p = POSE[call.pose];
+  const [t, reload] = useRoomThinking(call.room, [call.agent], call.status);
   return (
     <div className="flex items-center gap-2 px-3 py-1.5 border-b border-base-300 text-xs flex-wrap" data-testid="hub-call-bar" data-status={call.status} data-pose={call.pose} data-mode={call.mode}>
       <span className="font-semibold">📞 {over ? `The call with ${name} is over` : `In a call with ${name}`}</span>
       {!over && <span className="badge badge-sm text-white border-0" style={{ background: p.ink }} data-testid="hub-call-pose">{p.word}</span>}
+      {!over && <RoomModelPick agent={call.agent} name={name} what="call" t={t[call.agent]} on={!over} onChanged={reload} testId="hub-call" />}
       {(call.error || call.note) && <span className={call.error ? "text-error" : "opacity-70"} data-testid="hub-call-note">{call.error || call.note}</span>}
       <span className="flex-1" />
       {call.todo && <StickyNote list={call.todo} onOpen={() => setTodoOpen(true)} />}
@@ -70,7 +74,7 @@ function CallBar({ call, name }: { call: CallState; name: string }) {
 
 const fbName = (k: string) => CHAT_AGENTS[k]?.name ?? k;
 
-function Line({ l, agent, name, last }: { l: WindowLine; agent: string; name: string; last: boolean }) {
+function Line({ l, agent, name, Avatar, last }: { l: WindowLine; agent: string; name: string; Avatar?: ChatAgentConfig["Avatar"]; last: boolean }) {
   const lastMark = last ? { "data-last": "true" } : {}; // the newest line of its side (the docs' screenshots take the newest pair)
   // feedback on the line (reactions, WhisperJunk, corrections), on the agent's chat as its chat page's (components/feedback/Feedback.tsx)
   const scope = `chat:${agent}`, look = lookOf(useFeedback(scope), l.text);
@@ -92,7 +96,7 @@ function Line({ l, agent, name, last }: { l: WindowLine; agent: string; name: st
   const waiting = l.status === "queued" || (l.status === "streaming" && !l.text);
   return (
     <div className="chat chat-start" data-testid="hub-chat-line" data-role="assistant" data-status={l.status} {...lastMark}>
-      <div className="chat-header text-xs opacity-60">{name}</div>
+      <div className="chat-header text-xs flex items-center gap-1.5" data-testid="hub-chat-line-who">{Avatar && <Avatar size={20} />}<span className="opacity-60">{name}</span></div>
       <div className="chat-bubble bg-base-200 text-base-content max-w-full">
         {waiting && <span className="text-xs opacity-70">{l.status === "queued" ? "waits for its turn…" : "thinking…"} <span className="loading loading-dots loading-xs" /></span>}
         {!!l.text && <div className="prose prose-sm max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{l.text}</ReactMarkdown></div>}
@@ -155,6 +159,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const send = () => {
     const t = text.trim();
     if (!t && !pictures.length) return;
+    if (inCall && isAutocompact(t)) { void autoCompactCommand(t).then(setNote); setText(""); return; } // the AI Hub answers it, not the agent
     if (inCall) { if (!t) return; void (isTodolist(t) ? sendCommand(t, block()) : sendTyped(t, block())).then((e) => setNote(e ?? "")); setText(""); return; }
     if (isTodolist(t)) { setNote(NO_TODOLIST_HERE); setText(""); return; }
     void sendLine(agent, t || "(a picture)", pictures, block());
@@ -176,7 +181,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       {ours && <CallBar call={ours} name={name} />}
       {inMeeting && <div className="px-3 py-1 text-xs bg-info/10 border-b border-base-300" data-testid="hub-chat-in-meeting">{name} is in a meeting now: <Link className="link" href="/agents?meeting=on">the Meetings tab of Agents</Link>.</div>}
       <div className="flex-1 min-h-0 overflow-auto px-3 py-2" data-testid="hub-chat-lines">
-        {lines.map((l, i) => <Line key={l.id} l={l} agent={agent} name={name} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
+        {lines.map((l, i) => <Line key={l.id} l={l} agent={agent} name={name} Avatar={Avatar} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
         <div ref={end} />
       </div>
       {pictures.length > 0 && (
@@ -190,7 +195,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
           ))}
         </div>
       )}
-      {note && <div className="px-3 pt-1 text-xs text-warning" data-testid="hub-chat-note">{note}</div>}
+      {note && <div className="px-3 pt-1 text-xs text-warning whitespace-pre-line" data-testid="hub-chat-note">{note}</div>}
       <div className="flex items-end gap-2 p-2 border-t border-base-300" data-hub-chat-input>
         <input ref={gallery} type="file" accept="image/*" multiple hidden data-testid="hub-chat-gallery-input" onChange={(e) => { const f = e.target.files; e.target.value = ""; if (f) void fromFiles(Array.from(f)); }} />
         <button type="button" className="btn btn-ghost btn-sm btn-square" data-testid="hub-chat-gallery" disabled={inCall} title={inCall ? "Pictures go with typed lines, not in a call" : `Attach a picture (or paste or drop one; at most ${MAX_PICTURES})`} aria-label="Attach a picture" onClick={() => gallery.current?.click()}><GalleryIcon /></button>

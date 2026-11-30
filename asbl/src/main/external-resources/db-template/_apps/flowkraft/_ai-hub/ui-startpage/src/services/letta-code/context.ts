@@ -1,18 +1,19 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's App Server records are untyped JSON */
 import { listMemory } from "./memoryApi";
 import { lettaCodeOwnSizes } from "./usageLog";
+import { compactPointOfWindow, RESERVE } from "./autoCompactRules";
 
 /*
  * How full an agent's context is, for Agents Events & Debug:
  *  - the window: what the App Server says for the agent (the definition's contextWindowLimit when it sets one, else the model's);
- *  - the Auto Compact point: Letta Code compacts when a request would leave less than its reserve (16,384 tokens) of the window,
- *    so the point is the window minus that reserve;
+ *  - the Auto Compact point: Letta Code compacts when a request would leave less than its reserve (16,384 tokens, 20 % of a small
+ *    window) of the window, so the point is the window minus that reserve (autoCompactRules.ts);
  *  - the newborn context: what a request carries before any conversation (the floor under the Auto Compact point), rebuilt
  *    from its parts at 4 characters a token: Letta Code's system prompt, the memory files, the skills list (ours and Letta
  *    Code's own) and the tool definitions. Letta Code's own skills and tools show only in a real request: the key-proxy's usage
  *    log keeps their sizes (usageLog.ts), else the sizes measured on Letta Code 0.34 are used.
  */
-export const LETTA_CODE_RESERVE = 16_384;
+export const LETTA_CODE_RESERVE = RESERVE;
 const CHARS_PER_TOKEN = 4;
 const tok = (chars: number) => Math.round(chars / CHARS_PER_TOKEN);
 
@@ -21,10 +22,10 @@ export const contextWindowOf = (a: any): number | null => {
   return Number.isFinite(w) && w > 0 ? w : null;
 };
 
-/** Where Letta Code compacts the agent's conversation (tokens), or null when its window is not known. */
+/** Where Letta Code compacts the agent's conversation (tokens), or null when its window is not known (Auto Compact sets the window: autoCompact.ts). */
 export const compactPointOf = (a: any): number | null => {
   const w = contextWindowOf(a);
-  return w && w > LETTA_CODE_RESERVE * 2 ? w - LETTA_CODE_RESERVE : w;
+  return w ? compactPointOfWindow(w) : null;
 };
 
 export type NewbornParts = { system: number; memory: number; skills: number; tools: number };

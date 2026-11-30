@@ -140,9 +140,18 @@ services:
       context: .
       dockerfile: helpers/letta-code/Dockerfile
     container_name: flowkraft-ai-hub-letta-code
+    # In the key-proxy's network namespace (its networks, its names: flowkraft-ai-hub-letta-code is an alias of it, its extra_hosts):
+    # for every connection from in here the kernel tells the proxy which uid opened it, Letta Code's own process from an agent's user.
+    # The key-proxy owns the namespace, so a crash or restart of this container never touches the proxy; when the proxy's container is
+    # started again, start.sh ends Letta Code and Docker starts this container again in the new namespace (init: Letta Code is not PID 1).
+    network_mode: "service:key-proxy"
+    depends_on:
+      - key-proxy
+    init: true
     environment:
       - DISABLE_AUTOUPDATER=1
-      # Provider calls go through the key-proxy in this container's network namespace; no provider key here.
+      # Provider calls go through the key-proxy in this container's network namespace; no provider key here. This one is the
+      # openai-compatible provider's (Other, the agents' own GPU); the providers below are called at their own addresses.
       - LETTA_LLM_BASE_URL=${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm}
       # The DataPallas backend the agents' scripts call (explore-data-canvases and the other skills), the same as the hub's.
       - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
@@ -156,13 +165,6 @@ services:
       # The agents' offices (each agent's workdir is /agents-hq/office-<agent>).
       - ./agents-headquarter:/agents-hq
     restart: unless-stopped
-    networks:
-      - ai-hub-network
-      - default
-    # The agents' browser (agent-browser skill) opens the DataPallas web UI on the host at
-    # http://host.docker.internal:9090; plain Linux Docker needs this line for that name.
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:4500/readyz -o /dev/null || exit 1"]
       interval: 10s
@@ -171,21 +173,43 @@ services:
       start_period: 120s
 
   # Holds the provider keys (helpers/key-proxy/README.md): Letta Code's model calls go through it, and it refuses every agent's user.
-  # It lives in letta-code's network namespace, so it is recreated with it.
+  # letta-code runs in this container's network namespace (its network_mode): the networks, the names and the hosts below are both's.
+  # The proxy's process is started again inside the container when it ends, so the namespace stays (server.js, supervise).
   key-proxy:
     build:
       context: helpers/key-proxy
     container_name: flowkraft-ai-hub-key-proxy
-    network_mode: "service:letta-code"
-    depends_on:
-      - letta-code
+    networks:
+      ai-hub-network:
+        aliases:
+          - flowkraft-ai-hub-letta-code
+      default:
+        aliases:
+          - flowkraft-ai-hub-letta-code
+    # The agents' browser (agent-browser skill) opens the DataPallas web UI on the host at
+    # http://host.docker.internal:9090; plain Linux Docker needs this line for that name.
+    # The providers' own addresses lead to the key-proxy (443 in this namespace): Letta Code calls each connected account with its own
+    # provider, the proxy swaps the placeholder key for the real one (helpers/key-proxy/README.md). Anyone else's connection to these
+    # names (an agent's user) is passed through to the real address untouched; the proxy itself asks DNS for the real addresses.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "opencode.ai:127.0.0.1"
+      - "openrouter.ai:127.0.0.1"
+      - "api.openai.com:127.0.0.1"
+      - "api.anthropic.com:127.0.0.1"
+      - "generativelanguage.googleapis.com:127.0.0.1"
+      - "api.z.ai:127.0.0.1"
     environment:
-      # Listens on letta-code's network too (until config.json says otherwise), for the callers in other containers with their
+      # Listens on the networks too (until config.json says otherwise), for the callers in other containers with their
       # token (code-server); in the namespace the kernel still names every caller's uid, so an agent stays refused.
       - KEY_PROXY_LISTEN_HOSTS=0.0.0.0
+      # root in this namespace is letta-code's own process (the model calls); its agents' users are refused (helpers/key-proxy/README.md)
+      - KEY_PROXY_NAMESPACE_CALLER=letta-code
     volumes:
       # config.json and keys.json, written by the hub (AI Providers); no agent container mounts this volume
       - key-proxy-files:/etc/key-proxy:ro
+      # the installation's own CA (made at the first start; Letta Code trusts it for the providers' addresses), the proxy's only
+      - key-proxy-tls:/var/lib/key-proxy
       # whose Linux user is which agent (the private query of the sensitive-data pad names the agent by the uid the kernel gives)
       - ./helpers/letta-code/patches/agent-users.conf:/etc/agent-users.conf:ro
     restart: unless-stopped
@@ -334,6 +358,7 @@ volumes:
   letta-code-data:
   letta-code-token:
   key-proxy-files:
+  key-proxy-tls:
   code-server-claude:
   code-server-key-proxy:
   livekit-keys:

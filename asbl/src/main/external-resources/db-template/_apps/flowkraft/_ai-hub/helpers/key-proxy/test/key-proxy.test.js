@@ -7,7 +7,8 @@ const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { load, start, peerUid, shapeOf } = require('../server.js');
+process.env.KEY_PROXY_NAMESPACE_CALLER = 'letta-code';  // the caller in the namespace, as the AI Hub's compose names it
+const { load, start, peerUid, shapeOf, callerOf } = require('../server.js');
 
 // the uid the proxy sees on the next connection (the server asks the kernel; the tests say it through start's uidOf).
 // undefined: a connection from another container.
@@ -266,6 +267,23 @@ test('peerUid: /proc/net/tcp and tcp6, little-endian words, open connections onl
     assert.strictEqual(peerUid(sock('::1', 0xD433, '::1', 8080), [tcp, tcp6]), 2006);
     assert.strictEqual(peerUid(sock('127.0.0.1', 0xD439, '127.0.0.1', 8080), [tcp, tcp6]), undefined, 'no such connection: another container');
     assert.strictEqual(peerUid(sock('127.0.0.1', 0xD431, '127.0.0.1', 8080), [path.join(d, 'missing')]), undefined);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test('the namespace caller is the deployment\'s setting, no name built in: another name works, none set refuses root there', () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'key-proxy-ns-'));
+  const p = { config: path.join(d, 'config.json'), keys: path.join(d, 'keys.json') };
+  try {
+    write(p.config, { services: { db: { upstream: 'https://db-api.example', auth: { type: 'bearer' }, callers: ['job-runner'] } } });
+    write(p.keys, { services: { db: { key: 'k' } } });
+    const s = load(p.config, p.keys, 'job-runner');
+    assert.deepStrictEqual(callerOf(s, null, 0), { name: 'job-runner' });
+    assert.match(callerOf(s, null, 2001).refused, /an agent/);
+    const none = load(p.config, p.keys, '');
+    assert.match(callerOf(none, null, 0).refused, /no namespace caller set/);
+    write(p.config, { services: { n: { upstream: 'https://api.example', auth: { type: 'bearer' }, callers: ['job-runner'], native: true } } });
+    assert.throws(() => load(p.config, p.keys, ''), /answered in the namespace only/);
+    assert.throws(() => load(p.config, p.keys, 'Bad Name'), /KEY_PROXY_NAMESPACE_CALLER/);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 

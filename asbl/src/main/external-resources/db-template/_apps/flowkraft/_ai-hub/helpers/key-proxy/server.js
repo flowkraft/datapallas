@@ -1,23 +1,33 @@
 #!/usr/bin/env node
-// key-proxy: holds the AI Hub's provider keys, so neither Letta Code's environment nor any agent ever holds one. It shares the
-// letta-code container's network namespace, so for a connection from inside it the kernel says which uid opened it
-// (/proc/net/tcp; a process cannot make a socket for another uid): Letta Code's own process runs as root, every agent's commands
-// as the agent's own Linux user (helpers/letta-code/patches). A service names its callers:
-// - "letta-code": a connection opened by root in that namespace (Letta Code itself). An agent's user, agent-none or any other uid
-//   there is refused, whatever it sends;
-// - any other name: a container outside the namespace (the hub server, the voice worker, code-server), which shows its own
-//   per-install token from keys.json as its key (Authorization: Bearer, or x-api-key). A connection from inside the namespace never
-//   counts as one of these, so an agent cannot use a token even if it had one.
+// key-proxy: keeps secrets away from the agents. A caller calls a service (any HTTP(S) API with a key) through the proxy, and the
+// proxy adds the secret on the way, so no agent ever holds one. The container its agents work in runs in the proxy's network
+// namespace (compose: network_mode: service:<the proxy>), so for a connection from inside it the kernel says which uid opened it
+// (/proc/net/tcp; a process cannot make a socket for another uid): that container's own process runs as root, every agent's commands
+// as the agent's own Linux user. A service names its callers:
+// - the namespace caller (KEY_PROXY_NAMESPACE_CALLER names it; not set: there is none): a connection opened by root in that
+//   namespace. An agent's user, agent-none or any other uid there is refused, whatever it sends. In the AI Hub it is "letta-code"
+//   (its compose), whose process makes the model calls;
+// - any other name: a container outside the namespace (in the AI Hub: the hub server, the voice worker, code-server), which shows
+//   its own per-install token from keys.json as its key (Authorization: Bearer, or x-api-key). A connection from inside the
+//   namespace never counts as one of these, so an agent cannot use a token even if it had one.
 // Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped, the real one
 // set), forward the request and the answer unchanged and streamed, log one line (never a key, a body or a query). For a model call
 // it also notes in memory what the call used (the usage log, below), for the hub's Agents Events & Debug page. The llm service alone
 // may send a model call elsewhere than its account (another connected account, the agents' own GPU) and fixes a few things on the way
 // (the GPU section below).
-// No npm packages: Node's own http, https and fs. See README.md.
+// A service marked native is also answered at its upstream's own address: a caller in the namespace calls that address itself (in the
+// AI Hub, Letta Code calls each connected account with its own provider at https://api.anthropic.com, ...); the name leads to this
+// proxy, on 443 in the namespace, which swaps the placeholder key for the real one and changes nothing else (the TLS section below).
+// No npm packages: Node's own http, https, net, tls and fs, and the openssl command for the certificates. See README.md.
 //
-//   node server.js           run (files from KEY_PROXY_CONFIG and KEY_PROXY_KEYS, default /etc/key-proxy/{config,keys}.json;
-//                            where to listen when config.json does not say: KEY_PROXY_LISTEN_HOSTS, comma separated, else 127.0.0.1)
+//   node server.js           run, and run again when it ends (supervise, below: the container and its namespace stay)
+//   node server.js serve     run (files from KEY_PROXY_CONFIG and KEY_PROXY_KEYS, default /etc/key-proxy/{config,keys}.json; the
+//                            namespace caller's name in KEY_PROXY_NAMESPACE_CALLER;
+//                            where to listen when config.json does not say: KEY_PROXY_LISTEN_HOSTS, comma separated, else 127.0.0.1;
+//                            the install's own CA in KEY_PROXY_TLS_DIR, default /var/lib/key-proxy)
 //   node server.js check     read both files, print each service, its upstream and who may call it (never a value)
+//   GET /-/ca.pem            the install's CA certificate (public), for the caller in the namespace to trust (in the AI Hub:
+//                            helpers/letta-code/start.sh)
 //   GET /_usage?after=<seq>  the usage log since <seq>, GET /_debug/requests the shapes of the last calls: for the container
 //                            callers config.json names in usage.callers (the hub) only
 //   PUT|GET /_route          where the agents' own GPU is, and what the llm service did with it (the same callers only; below)
@@ -27,13 +37,21 @@
 // The hub writes both files (AI Providers); the proxy reads them again when either changes (and on SIGHUP). Missing files mean
 // nothing is set up yet: every service answers 503 until they come. A bad file is logged and the files read before are kept.
 'use strict';
+const { execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
+const dns = require('node:dns');
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
+const net = require('node:net');
+const os = require('node:os');
+const path = require('node:path');
+const tls = require('node:tls');
 const { StringDecoder } = require('node:string_decoder');
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,40}$/;
+// a DNS name in lower case, as a provider's address and a TLS server name are written
+const HOSTNAME = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 // the usage log: how many calls it keeps, how many call shapes, and how much of a request or a whole (not streamed) answer it reads
 const LEDGER_MAX = 5000;
 const RECENT_MAX = 20;
@@ -57,7 +75,9 @@ const defaultHosts = () => (process.env.KEY_PROXY_LISTEN_HOSTS || '127.0.0.1').s
 
 // config.json (no secrets): where to listen, the services (upstream, how the key goes on, who may call). keys.json: each service's
 // key and each container caller's token. Every error names the file, service or caller, never a value.
-function load(configPath, keysPath) {
+function load(configPath, keysPath, namespaceCaller = process.env.KEY_PROXY_NAMESPACE_CALLER || '') {
+  if (namespaceCaller && !NAME.test(namespaceCaller)) throw new Error('KEY_PROXY_NAMESPACE_CALLER: lower case letters, digits and -');
+  const inNamespace = (c) => !!namespaceCaller && c === namespaceCaller;
   const read = (p) => {
     try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { throw new Error(`${p}: ${e.code || 'not valid JSON'}`); }
   };
@@ -77,11 +97,11 @@ function load(configPath, keysPath) {
   const usage = config.usage === undefined ? {} : config.usage;
   if (!obj(usage)) fail('config: usage is an object');
   const usageCallers = usage.callers === undefined ? [] : usage.callers;
-  if (!Array.isArray(usageCallers) || !usageCallers.every((c) => typeof c === 'string' && NAME.test(c) && c !== 'letta-code')) fail('config: usage.callers is a list of container callers named in keys.json');
+  if (!Array.isArray(usageCallers) || !usageCallers.every((c) => typeof c === 'string' && NAME.test(c) && !inNamespace(c))) fail('config: usage.callers is a list of container callers named in keys.json');
 
   const tokens = new Map();
   for (const [caller, t] of Object.entries(keys.callers || {})) {
-    if (!NAME.test(caller) || caller === 'letta-code') fail(`keys: caller name '${caller}' must be lower case letters, digits and -, not letta-code`);
+    if (!NAME.test(caller) || inNamespace(caller)) fail(`keys: caller name '${caller}' must be lower case letters, digits and -, not the namespace caller's`);
     if (typeof t !== 'string' || t.length < 24) fail(`keys: caller ${caller}: its token is a string of at least 24 characters`);
     tokens.set(caller, t);
   }
@@ -98,15 +118,25 @@ function load(configPath, keysPath) {
     if (!AUTH_TYPES.includes(auth.type)) fail(`config: service ${name}: auth.type is one of ${AUTH_TYPES.join(', ')}`);
     if (auth.type === 'header' && !/^[A-Za-z0-9-]+$/.test(auth.name || '')) fail(`config: service ${name}: auth.name is the header that carries the key`);
     const callers = s.callers;
-    if (!Array.isArray(callers) || !callers.length || !callers.every((c) => typeof c === 'string' && NAME.test(c))) fail(`config: service ${name}: callers is a list: letta-code and/or container callers named in keys.json`);
+    if (!Array.isArray(callers) || !callers.length || !callers.every((c) => typeof c === 'string' && NAME.test(c))) fail(`config: service ${name}: callers is a list: the namespace caller and/or container callers named in keys.json`);
+    // native: also answered at the upstream's own address, on 443 in the namespace (the TLS section), one service per address
+    if (s.native !== undefined && typeof s.native !== 'boolean') fail(`config: service ${name}: native is true or false`);
+    const native = s.native === true;
+    if (native) {
+      if (u.protocol !== 'https:' || u.port || !HOSTNAME.test(u.hostname) || net.isIP(u.hostname)) fail(`config: service ${name}: a native service's upstream is https:// at a name, on the usual port`);
+      if (!callers.some(inNamespace)) fail(`config: service ${name}: a native service is answered in the namespace only (callers names the namespace caller, ${namespaceCaller || 'none: KEY_PROXY_NAMESPACE_CALLER is not set'})`);
+      const other = [...services.values()].find((x) => x.native && x.url.hostname === u.hostname);
+      if (other) fail(`config: services ${other.name} and ${name} are both native at ${u.hostname}`);
+    }
     const k = (keys.services || {})[name];
     let key;
     if (auth.type !== 'none' && k !== undefined) {
       if (!obj(k) || typeof k.key !== 'string' || !k.key) fail(`keys: service ${name}: { "key": "..." }`);
       key = k.key;
     }
-    services.set(name, { name, url: u, base: u.pathname.replace(/\/$/, ''), auth, callers: new Set(callers), key });
+    services.set(name, { name, url: u, base: u.pathname.replace(/\/$/, ''), auth, callers: new Set(callers), key, native });
   }
+  const natives = new Map([...services.values()].filter((s) => s.native).map((s) => [s.url.hostname, s]));
   // the private query (the sensitive-data pad): where to ask the hub and Chat2DB, and the tools key; absent while the pad is off
   let privateQuery = null;
   if (config.privateQuery !== undefined || keys.privateQuery !== undefined) {
@@ -127,7 +157,7 @@ function load(configPath, keysPath) {
     if (typeof k.key !== 'string' || k.key.length < 32) fail('keys: a2a.key is a string of at least 32 characters');
     a2a = { hub: u, key: k.key };
   }
-  return { hosts, port, services, tokens, usageCallers: new Set(usageCallers), privateQuery, a2a };
+  return { hosts, port, services, natives, tokens, usageCallers: new Set(usageCallers), privateQuery, a2a, namespaceCaller };
 }
 
 // ---------------------------------------------------------------- who is on the other end: the uid of its socket
@@ -166,10 +196,11 @@ function peerUid(socket, files = PROC_NET) {
   return undefined;
 }
 
-// The caller: "letta-code" for root in the namespace, a container caller's name for its token from outside it, else undefined.
-// Also what the log may say about a refused one (a uid, never a token).
+// The caller: the namespace caller for root in the namespace (none set: refused), a container caller's name for its token from
+// outside it, else undefined.
+// Also what the log may say about a refused one (a uid, never a token). req is not read for a uid (a connection from the namespace).
 function callerOf(state, req, uid) {
-  if (uid !== undefined) return uid === 0 ? { name: 'letta-code' } : { refused: `uid ${uid}${uid >= AGENT_UIDS[0] && uid <= AGENT_UIDS[1] ? ' (an agent)' : ''}` };
+  if (uid !== undefined) return uid === 0 && state.namespaceCaller ? { name: state.namespaceCaller } : { refused: `uid ${uid}${uid >= AGENT_UIDS[0] && uid <= AGENT_UIDS[1] ? ' (an agent)' : uid === 0 ? ' (no namespace caller set)' : ''}` };
   const bearer = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization || ''));
   const shown = bearer ? bearer[1] : String(req.headers['x-api-key'] || '');
   if (!shown) return { refused: 'no token' };
@@ -193,7 +224,8 @@ function log(fields) {
 
 // ---------------------------------------------------------------- the usage log
 
-// A model call is a POST to <service>/.../chat/completions (OpenAI-style) or .../messages (Anthropic-style). For each one the proxy
+// A model call is a POST to .../chat/completions (OpenAI-style), .../responses (OpenAI's Responses), .../messages (Anthropic-style)
+// or .../models/<model>:generateContent and :streamGenerateContent (Gemini). For each one the proxy
 // keeps, in memory only, what the answer's own usage says (prompt tokens with the cache, answer tokens, cache reads and writes), the
 // model, the agent (the Letta Code agent id the request's system prompt names) and the request's shape: how many characters the
 // system prompt, each role's messages and the tool definitions take, the tools' names and descriptions, the skills listed. Never the
@@ -212,8 +244,21 @@ function shapeOf(raw) {
   if (!j || typeof j !== 'object') return null;
   const chars = { system: 0, user: 0, assistant: 0, toolResults: 0, tools: 0 };
   let system = j.system === undefined ? '' : textOf(j.system);
-  const messages = Array.isArray(j.messages) ? j.messages : [];
+  if (typeof j.instructions === 'string') system += j.instructions;  // Responses
+  if (j.systemInstruction) system += textOf(j.systemInstruction.parts || j.systemInstruction);  // Gemini
+  // the conversation: messages (chat, Anthropic), input items (Responses), contents (Gemini)
+  const messages = Array.isArray(j.messages) ? j.messages : Array.isArray(j.input) ? j.input : Array.isArray(j.contents) ? j.contents : [];
   for (const m of messages) {
+    if (m && m.type === 'function_call_output') { chars.toolResults += textOf(m.output).length; continue; }  // Responses items
+    if (m && (m.type === 'function_call' || m.type === 'reasoning')) { chars.assistant += JSON.stringify(m).length; continue; }
+    if (m && Array.isArray(m.parts)) {  // Gemini: user or model, its parts text, a function call or a function's answer
+      for (const p of m.parts) {
+        if (p && p.functionResponse) chars.toolResults += JSON.stringify(p.functionResponse).length;
+        else if (p && p.functionCall) chars.assistant += JSON.stringify(p.functionCall).length;
+        else if (p && typeof p.text === 'string') chars[m.role === 'model' ? 'assistant' : 'user'] += p.text.length;
+      }
+      continue;
+    }
     const role = m && m.role;
     const t = textOf(m && m.content) + (m && m.tool_calls ? JSON.stringify(m.tool_calls) : '');
     if (role === 'system' || role === 'developer') system += t;
@@ -225,15 +270,20 @@ function shapeOf(raw) {
     } else if (role === 'user') chars.user += t.length;
   }
   chars.system = system.length;
-  const tools = Array.isArray(j.tools) ? j.tools.map((t) => ({
+  // Gemini groups its function declarations in one tools entry
+  const toolList = Array.isArray(j.tools) ? j.tools.flatMap((t) => (t && Array.isArray(t.functionDeclarations) ? t.functionDeclarations : [t])) : [];
+  const tools = toolList.map((t) => ({
     name: String((t && t.function && t.function.name) || (t && t.name) || '?'),
     description: String((t && t.function && t.function.description) || (t && t.description) || '').slice(0, 2000),
     chars: JSON.stringify(t).length,
-  })) : [];
+  }));
   chars.tools = Array.isArray(j.tools) ? JSON.stringify(j.tools).length : 0;
   const list = /<available_skills>\n([\s\S]*?)<\/available_skills>/.exec(system);
   const skills = list ? list[1].split('\n').map((l) => ({ name: (/^- `([^`]+)`/.exec(l) || [])[1], chars: l.length + 1 })).filter((x) => x.name) : [];
-  const effort = typeof j.reasoning_effort === 'string' ? j.reasoning_effort : (j.reasoning && typeof j.reasoning.effort === 'string' ? j.reasoning.effort : null);
+  // the thinking level asked for: chat, Responses (and OpenRouter), Anthropic, Gemini
+  const str = (v) => (typeof v === 'string' ? v : null);
+  const thinking = j.generationConfig && j.generationConfig.thinkingConfig;
+  const effort = str(j.reasoning_effort) ?? str(j.reasoning && j.reasoning.effort) ?? str(j.output_config && j.output_config.effort) ?? str(thinking && thinking.thinkingLevel);
   return {
     model: typeof j.model === 'string' ? j.model : null, agent: (AGENT_ID.exec(system) || [])[0] || null, effort,
     messages: messages.length, chars, tools, skills,
@@ -248,7 +298,29 @@ function usageScanner(headers) {
   const dec = new StringDecoder('utf8');
   const u = { seen: false, prompt: 0, completion: 0, cached: 0, cacheWrite: 0, model: null };
   const take = (o) => {
+    if (Array.isArray(o)) { o.forEach(take); return; }  // a Gemini stream asked for without alt=sse: one JSON array
     if (!o || typeof o !== 'object') return;
+    // Responses: the answer (or a stream event's) response; its input counts the cache already
+    const resp = o.response && typeof o.response === 'object' ? o.response : o.object === 'response' ? o : null;
+    if (resp) {
+      if (typeof resp.model === 'string') u.model = resp.model;
+      const x = resp.usage;
+      if (x && typeof x.input_tokens === 'number') {
+        u.prompt = x.input_tokens; u.completion = Number(x.output_tokens) || 0;
+        u.cached = Number(x.input_tokens_details && x.input_tokens_details.cached_tokens) || 0; u.cacheWrite = 0; u.seen = true;
+      }
+      return;
+    }
+    // Gemini: the prompt counts the cache already; the answer's tokens are its text and its thinking
+    if (o.usageMetadata && typeof o.usageMetadata === 'object') {
+      const g = o.usageMetadata;
+      if (typeof o.modelVersion === 'string') u.model = o.modelVersion;
+      if (typeof g.promptTokenCount === 'number') {
+        u.prompt = g.promptTokenCount; u.completion = (Number(g.candidatesTokenCount) || 0) + (Number(g.thoughtsTokenCount) || 0);
+        u.cached = Number(g.cachedContentTokenCount) || 0; u.cacheWrite = 0; u.seen = true;
+      }
+      return;
+    }
     if (typeof o.model === 'string') u.model = o.model;
     if (o.message && typeof o.message.model === 'string') u.model = o.message.model;
     const x = o.usage || (o.message && o.message.usage);
@@ -291,8 +363,8 @@ function createMeter() {
   const ledger = [], recent = [];
   let seq = 0, lastCall = 0;
   return {
-    // a model call starts: returns what follows it (its body, its answer, its end)
-    begin(service) {
+    // a model call starts: returns what follows it (its body, its answer, its end); pathModel: the model a Gemini call names in its path
+    begin(service, pathModel = null) {
       lastCall = Date.now();
       const t = lastCall, chunks = [];
       let size = 0, scanner = null;
@@ -304,7 +376,7 @@ function createMeter() {
           const shape = size <= BODY_MAX ? shapeOf(Buffer.concat(chunks).toString('utf8')) : null;
           const u = scanner ? scanner.end() : null;
           const e = {
-            seq: ++seq, t, service, target, model: gpuModel || (shape && shape.model) || (u && u.model) || null, agent: shape ? shape.agent : null, status,
+            seq: ++seq, t, service, target, model: gpuModel || (shape && shape.model) || pathModel || (u && u.model) || null, agent: shape ? shape.agent : null, status,
             prompt: u ? u.prompt : null, completion: u ? u.completion : null, cached: u ? u.cached : null, cacheWrite: u ? u.cacheWrite : null,
           };
           ledger.push(e);
@@ -344,7 +416,8 @@ function usageAnswer(state, req, res, info, done) {
 // PUT /_route (also GET /_route) says what really happened: where the next request goes, where the last one went, since when and why
 // the requests go to the account although the GPU is wanted, and the timing of each chat request (time to the first token, generation
 // time, tokens; no text) for the GPU's speed statistics. In memory only; for the container callers of usage.callers (the hub) only.
-// Only chat completions: an Anthropic-style call (.../messages) and every other path always go to the account.
+// Only chat completions: an Anthropic-style call (.../messages) and every other path always go to the account. Letta Code's own call
+// of the main account at the account's own address (the TLS section) is the same: its chat completions go to the GPU, the rest not.
 //
 // The llm service (the ports of the fixes the AI Hub's first agents needed for OpenCode Go):
 // - a model "~<account>/<model>" goes to the service llm-<account> (another connected account, written by the hub), as <model>: one
@@ -651,6 +724,13 @@ function handleHttp(getState, req, res, info) {
     res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
     return res.end(body);
   }
+  if (req.method === 'GET' && bare === '/-/ca.pem') {
+    // the CA's certificate is public; its key never leaves this container
+    req.resume();
+    if (!info.caPem) { refuse(res, 503, 'no CA: the TLS side did not start (the proxy\'s log says why)'); return done(503); }
+    res.writeHead(200, { 'content-type': 'application/x-pem-file', 'content-length': Buffer.byteLength(info.caPem), 'cache-control': 'no-store' });
+    return res.end(info.caPem);
+  }
   const s = m && state.services.get(m[1]);
   if (!s) {
     refuse(res, m && m[1] === 'llm' ? 503 : 404, m && m[1] === 'llm' ? 'llm is not set up yet: connect an account in the AI Hub (AI Providers)' : 'no such service');
@@ -667,7 +747,7 @@ function handleHttp(getState, req, res, info) {
   // Letta Code's Anthropic-style client adds /v1/messages to a base URL that already ends in /v1: one is dropped
   if (isLlm(s) && s.base.endsWith('/v1') && path.startsWith('/v1/')) path = path.slice(3);
   const isCall = req.method === 'POST' && /\/(chat\/completions|messages)$/.test(path);
-  const ctx = { s, req, res, entry, done, caller: who.name, path, query: m[3] || '', call: isCall ? info.meter.begin(s.name) : null, up: null, chat: false, target: 'cloud', gpu: null, model: null, t0, first: 0 };
+  const ctx = { s, req, res, entry, done, caller: who.name, path, query: m[3] || '', call: isCall ? info.meter.begin(s.name) : null, up: null, chat: false, target: 'cloud', gpu: null, model: null, t0, first: 0, net: info.upstream };
   res.on('close', () => closed(ctx, info));
   if (ctx.call) ctx.call.body(req);
   if (!(isLlm(s) && isCall)) return forward(ctx, s, upstreamHeaders(s, req));
@@ -714,15 +794,19 @@ function llmCall(ctx, info, state, body) {
   });
 }
 
-/** Sends the request on to the service and its answer back, both streamed (a model's answer arrives token by token); `body`: one read whole. */
+/** Sends the request on to the service and its answer back, both streamed (a model's answer arrives token by token); `body`: one read whole.
+ *  Where to: the service's upstream with the request's path, or `ctx.dest` (a native call: the provider's own address and path). */
 function forward(ctx, s, headers, body) {
   const { req, res } = ctx;
-  const lib = s.url.protocol === 'https:' ? https : http;
+  const d = ctx.dest || { protocol: s.url.protocol, hostname: s.url.hostname, port: s.url.port || undefined, path: s.base + ctx.path + ctx.query };
+  const lib = d.protocol === 'https:' ? https : http;
   if (body) headers['content-length'] = String(body.length);
   ctx.target = 'cloud';
   const up = lib.request({
-    protocol: s.url.protocol, hostname: s.url.hostname, port: s.url.port || undefined,
-    method: req.method, path: s.base + ctx.path + ctx.query, headers, timeout: UPSTREAM_IDLE_MS,
+    protocol: d.protocol, hostname: d.hostname, port: d.port,
+    method: req.method, path: d.path, headers, timeout: UPSTREAM_IDLE_MS,
+    // a provider's name leads to this proxy itself in the shared namespace (compose: extra_hosts): its real address comes from DNS
+    lookup: ctx.net.lookup, ...(d.protocol === 'https:' && ctx.net.ca ? { ca: ctx.net.ca } : {}),
   }, (ures) => {
     const out = {};
     for (const [k, v] of Object.entries(ures.headers)) if (!HOP.has(k)) out[k] = v;
@@ -805,7 +889,7 @@ function closed(ctx, info) {
   const status = res.headersSent ? res.statusCode : 0;
   const u = ctx.call ? ctx.call.end(status, ctx.target, ctx.gpu ? ctx.gpu.model : null) : null;
   if (ctx.chat && status) {
-    const end = Date.now(), g = ctx.gpu, model = g ? g.model : ctx.model || '?';
+    const end = Date.now(), g = ctx.gpu, model = g ? g.model : ctx.model || (u && u.model) || '?';
     info.router.lastCall({ target: ctx.target, model, at: end, ok: status < 400 });
     info.router.timed({
       t: end, target: ctx.target, model, machine: g ? g.machine : undefined, card: g ? g.card : undefined, ok: status < 400, status,
@@ -817,15 +901,265 @@ function closed(ctx, info) {
   ctx.done(status);
 }
 
+// ---------------------------------------------------------------- services at their own addresses (TLS, 443)
+//
+// A service marked "native" is also reached at its upstream's own address, for a caller in the namespace that calls that address itself
+// with a placeholder for the key. In the AI Hub: the hub writes one per connected account (llm-<account>), and Letta Code calls the
+// account with its own provider (opencode-go, openrouter, openai, anthropic, gemini, zai): its own catalog of models and thinking
+// levels, its own kinds of API (chat, Responses, Anthropic's messages, Gemini), pictures and caching, exactly as without the AI Hub;
+// it holds only the placeholder key. The names lead to 127.0.0.1 in the namespace (compose: extra_hosts), where this proxy listens on
+// 443. A connection there:
+// - opened by a caller of the name's native service (callerOf: in the namespace, root): answered with a certificate of this
+//   installation's own CA (made at the first start in KEY_PROXY_TLS_DIR; its key never leaves this container; only that caller trusts
+//   it: in the AI Hub helpers/letta-code/start.sh puts /-/ca.pem in NODE_EXTRA_CA_CERTS). Each request goes on to the real address
+//   unchanged (path, query, headers, body, both ways streamed) but for the key: the placeholder, wherever the caller put it
+//   (Authorization, x-api-key, x-goog-api-key, ?key=), becomes the service's real key. The usage log notes the model calls; a chat
+//   completion to the llm service's host goes to the agents' GPU while the route says so (the GPU section);
+// - any other (an agent's own user, a name without a native service): passed through untouched to the real address, encrypted end to
+//   end; the proxy reads only the name the client asked for (TLS SNI). An agent reaches the address as it would without the proxy,
+//   with its own key if it has one, never with the service's.
+// A native name leads to the proxy itself in this namespace (its /etc/hosts is the namespace's), so its real address comes from DNS.
+// The placeholder has the shape of an API key: Letta Code reads a key's shape (an OpenAI key not starting with "sk-" is taken for a
+// ChatGPT sign-in, which sends less: no max_output_tokens, no thinking level changed mid-conversation; an Anthropic key with
+// "sk-ant-oat" for a sign-in token). The one without "sk-" (before) is still swapped: a Letta Code not started again since holds it.
+const PLACEHOLDER = 'sk-key-proxy-adds-the-real-key';
+const PLACEHOLDERS = /(?:sk-)?key-proxy-adds-the-real-key/g;
+const TLS_PORT = 443;
+const HELLO_MAX = 16 * 1024 + 5;  // a ClientHello comes in one TLS record
+const HELLO_MS = 10000;
+const LEAF_DAYS = 90;
+const LEAF_RENEW_MS = 30 * 86400000;
+const CA_NAME = 'AI Hub key-proxy, this installation';
+
+const resolver = new dns.Resolver();
+const isLoopback = (a) => /^(127\.|::1$|::ffff:127\.)/.test(a);
+/** dns.lookup, except that a name /etc/hosts sends to the proxy itself is asked of DNS: the provider's real address. */
+function upstreamLookup(hostname, options, cb) {
+  if (typeof options === 'function') { cb = options; options = {}; }
+  const all = !!(options && options.all);
+  const give = (list) => (all ? cb(null, list) : cb(null, list[0].address, list[0].family));
+  const opts = { all: true };
+  if (options && options.family) opts.family = options.family;
+  dns.lookup(hostname, opts, (err, list) => {
+    if (err) return cb(err);
+    const real = list.filter((a) => !isLoopback(a.address));
+    if (real.length || net.isIP(hostname) || hostname === 'localhost') return give(real.length ? real : list);
+    resolver.resolve4(hostname, (e4, a4) => {
+      if (!e4 && a4.length) return give(a4.map((address) => ({ address, family: 4 })));
+      resolver.resolve6(hostname, (e6, a6) => (!e6 && a6.length ? give(a6.map((address) => ({ address, family: 6 })))
+        : cb(Object.assign(new Error(`no address for ${hostname}`), { code: 'ENOTFOUND' }))));
+    });
+  });
+}
+
+const openssl = (args, cwd) => execFileSync('openssl', args, { cwd, stdio: ['ignore', 'ignore', 'pipe'] });
+const serial = () => `0x${crypto.randomBytes(16).toString('hex')}`;
+
+/** This installation's CA (EC P-256, 20 years): made at the first start, kept in dir; its key is the proxy user's only (600). */
+function ensureCa(dir) {
+  const keyPath = path.join(dir, 'ca.key'), certPath = path.join(dir, 'ca.pem');
+  if (!fs.existsSync(keyPath) || !fs.existsSync(certPath)) {
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = fs.mkdtempSync(path.join(dir, '.new-'));
+    try {
+      fs.writeFileSync(path.join(tmp, 'ca.cnf'), `[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=${CA_NAME}\n` +
+        '[ext]\nbasicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n');
+      openssl(['ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', 'ca.key'], tmp);
+      fs.chmodSync(path.join(tmp, 'ca.key'), 0o600);
+      openssl(['req', '-x509', '-new', '-config', 'ca.cnf', '-key', 'ca.key', '-sha256', '-days', '7300', '-set_serial', serial(), '-out', 'ca.pem'], tmp);
+      fs.renameSync(path.join(tmp, 'ca.key'), keyPath);
+      fs.renameSync(path.join(tmp, 'ca.pem'), certPath);
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    log({ tls: 'made the CA of this installation', dir });
+  }
+  return { keyPath, certPath, cert: fs.readFileSync(certPath, 'utf8') };
+}
+
+/** A provider name's certificate, signed by the CA: made when first asked for, made again a month before it runs out. */
+function leafMaker(ca) {
+  const made = new Map();
+  return (host) => {
+    const c = made.get(host);
+    if (c && c.until - Date.now() > LEAF_RENEW_MS) return c.ctx;
+    if (!HOSTNAME.test(host)) throw new Error('not a name');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'key-proxy-leaf-'));
+    try {
+      fs.writeFileSync(path.join(tmp, 'leaf.cnf'), `[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nCN=${host}\n`);
+      fs.writeFileSync(path.join(tmp, 'leaf.ext'), 'basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=serverAuth\n' +
+        `subjectAltName=DNS:${host}\nauthorityKeyIdentifier=keyid\nsubjectKeyIdentifier=hash\n`);
+      openssl(['ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', 'leaf.key'], tmp);
+      openssl(['req', '-new', '-config', 'leaf.cnf', '-key', 'leaf.key', '-out', 'leaf.csr'], tmp);
+      openssl(['x509', '-req', '-in', 'leaf.csr', '-CA', ca.certPath, '-CAkey', ca.keyPath, '-set_serial', serial(), '-days', String(LEAF_DAYS), '-sha256',
+        '-extfile', 'leaf.ext', '-out', 'leaf.pem'], tmp);
+      const ctx = tls.createSecureContext({ key: fs.readFileSync(path.join(tmp, 'leaf.key')), cert: fs.readFileSync(path.join(tmp, 'leaf.pem')) });
+      made.set(host, { ctx, until: Date.now() + LEAF_DAYS * 86400000 });
+      return ctx;
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  };
+}
+
+/** The server name a TLS ClientHello asks for (SNI, lower case); null: more bytes needed; undefined: none (or not TLS). */
+function sniOf(buf) {
+  if (buf.length < 5) return null;
+  if (buf[0] !== 0x16) return undefined;  // not a handshake record
+  const end = 5 + buf.readUInt16BE(3);
+  if (buf.length < end) return end > HELLO_MAX ? undefined : null;
+  if (buf[5] !== 0x01) return undefined;  // not a ClientHello
+  let p = 9 + 2 + 32;  // record header, handshake header, version, random
+  if (p >= end) return undefined;
+  p += 1 + buf[p];  // session id
+  if (p + 2 > end) return undefined;
+  p += 2 + buf.readUInt16BE(p);  // cipher suites
+  if (p >= end) return undefined;
+  p += 1 + buf[p];  // compression methods
+  if (p + 2 > end) return undefined;
+  const extEnd = Math.min(end, p + 2 + buf.readUInt16BE(p));
+  p += 2;
+  while (p + 4 <= extEnd) {
+    const type = buf.readUInt16BE(p), len = buf.readUInt16BE(p + 2);
+    p += 4;
+    if (type === 0) {  // server_name: a list of (type, length, name)
+      for (let q = p + 2; q + 3 <= Math.min(p + len, extEnd);) {
+        const kind = buf[q], n = buf.readUInt16BE(q + 1);
+        q += 3;
+        if (kind === 0 && q + n <= extEnd) return buf.toString('latin1', q, q + n).toLowerCase();
+        q += n;
+      }
+      return undefined;
+    }
+    p += len;
+  }
+  return undefined;
+}
+
+/** A connection on 443: its ClientHello's name read, then answered here (a caller of the name's native service) or passed through. */
+function onTlsConnection(sock, getState, info, tlsServer) {
+  let buf = Buffer.alloc(0);
+  sock.setTimeout(HELLO_MS, () => sock.destroy());
+  sock.on('error', () => sock.destroy());
+  const onData = (d) => {
+    buf = Buffer.concat([buf, d]);
+    const name = sniOf(buf);
+    if (name === null && buf.length < HELLO_MAX) return;
+    sock.removeListener('data', onData);
+    sock.pause();
+    sock.setTimeout(0);
+    const state = getState();
+    const uid = info.uidOf(sock);
+    const caller = uid === undefined ? undefined : callerOf(state, null, uid).name;
+    const s = name && caller ? state.natives.get(name) : undefined;
+    if (s && s.callers.has(caller)) { sock.unshift(buf); tlsServer.emit('connection', sock); return; }
+    passThrough(sock, buf, name || undefined, uid, caller, info);
+  };
+  sock.on('data', onData);
+}
+
+/** Any other connection: to the name's real address, the bytes untouched both ways (the ClientHello read so far first). */
+function passThrough(sock, hello, name, uid, caller, info) {
+  const by = uid === undefined ? 'another container' : caller || `uid ${uid}`;
+  if (!name || !HOSTNAME.test(name)) { log({ tls: 'refused', why: 'no server name', by }); sock.destroy(); return; }
+  const up = net.connect({ host: name, port: info.upstream.nativePort, lookup: info.upstream.lookup });
+  const end = () => { sock.destroy(); up.destroy(); };
+  up.setTimeout(CONNECT_MS, end);
+  up.once('connect', () => { up.setTimeout(0); up.write(hello); sock.pipe(up); up.pipe(sock); sock.resume(); });
+  up.on('error', end);
+  up.on('close', end);
+  sock.on('close', end);
+  log({ tls: 'passed through', host: name, by });
+}
+
+/** A request to a native service's own address: the placeholder key swapped for the service's, everything else sent on as it came. */
+function handleNative(getState, req, res, info) {
+  const t0 = Date.now();
+  const state = getState();
+  const name = String(req.socket.servername || '').toLowerCase();
+  const url = String(req.url || '/');
+  const bare = url.split('?')[0];
+  const entry = { https: req.method, host: name, path: bare };
+  const done = (status, extra) => log({ ...entry, status, ms: Date.now() - t0, ...extra });
+  const s = state.natives.get(name);
+  if (!s) { req.resume(); refuse(res, 503, `${name} is no connected account any more: connect it in the AI Hub (AI Providers)`); return done(503); }
+  const uid = info.uidOf(req.socket);
+  const caller = uid === undefined ? undefined : callerOf(state, null, uid).name;
+  entry.service = s.name; entry.caller = caller;
+  if (!caller || !s.callers.has(caller)) { req.resume(); refuse(res, 403, `${s.name} is not open to this caller`); return done(403); }
+  if (String(req.headers.host || '').toLowerCase().replace(/:443$/, '') !== name) { req.resume(); refuse(res, 421, 'the request names another host than its connection'); return done(421); }
+  if (s.auth.type !== 'none' && !s.key) { req.resume(); refuse(res, 503, `${s.name} has no key yet: connect the account in the AI Hub (AI Providers)`); return done(503); }
+  const swap = (v) => v.replace(PLACEHOLDERS, () => s.key || '');
+  const dropped = new Set(String(req.headers.connection || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean));
+  const headers = {};
+  for (const [k, v] of Object.entries(req.headers)) {
+    if (HOP.has(k) || dropped.has(k) || k === 'expect') continue;  // these belong to this connection only
+    headers[k] = typeof v === 'string' ? swap(v) : Array.isArray(v) ? v.map(swap) : v;
+  }
+  headers.host = name;
+  const gemini = /\/models\/([^/:]+):(?:stream)?[gG]enerateContent$/.exec(bare);
+  let pathModel = null;
+  if (gemini) { try { pathModel = decodeURIComponent(gemini[1]); } catch { pathModel = gemini[1]; } }
+  const isCall = req.method === 'POST' && (/\/(chat\/completions|messages|responses)$/.test(bare) || !!gemini);
+  const main = state.services.get('llm');
+  const ctx = {
+    s, req, res, entry, done, caller, path: bare, query: '', up: null, target: 'cloud', gpu: null, model: null, t0, first: 0, net: info.upstream,
+    call: isCall ? info.meter.begin(s.name, pathModel) : null,
+    chat: req.method === 'POST' && /\/chat\/completions$/.test(bare) && !!main && main.url.hostname === name,
+    dest: { protocol: 'https:', hostname: name, port: info.upstream.nativePort, path: swap(url) },
+  };
+  res.on('close', () => closed(ctx, info));
+  if (ctx.call) ctx.call.body(req);
+  const g = ctx.chat ? info.router.gpuNow() : null;
+  if (!g) {
+    if (ctx.chat) info.router.onCloud(info.router.whyNot());
+    return forward(ctx, s, headers);
+  }
+  // to the agents' GPU: read whole (the GPU's model goes in it); the account answers when the GPU cannot
+  const parts = [];
+  let size = 0;
+  req.on('data', (d) => { size += d.length; if (size <= LLM_BODY_MAX) parts.push(d); });
+  req.on('end', () => {
+    if (size > LLM_BODY_MAX) { refuse(res, 413, 'the request is too large'); return; }
+    const body = Buffer.concat(parts);
+    let j = null;
+    try { j = JSON.parse(body.toString('utf8')); } catch { /* not JSON: to the account as it came */ }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return forward(ctx, s, headers, body);
+    if (typeof j.model === 'string') ctx.model = j.model;
+    toGpu(ctx, info, g, j, (why, rest) => {
+      if (rest) info.router.rest();
+      info.router.onCloud(why);
+      ctx.entry.gpu = 'fallback';
+      log({ gpu: 'fallback', why });
+      forward(ctx, s, headers, body);
+    });
+  });
+}
+
+/** The TLS side: the CA, a certificate per name, 443 on 127.0.0.1 (the namespace's). Throws when the CA cannot be made. */
+function startTls(getState, info, dir, port, host) {
+  const ca = ensureCa(dir);
+  info.caPem = ca.cert;
+  const leaf = leafMaker(ca);
+  const server = https.createServer({
+    minVersion: 'TLSv1.2',
+    SNICallback: (name, cb) => {
+      try { cb(null, leaf(String(name).toLowerCase())); } catch (e) { log({ tls: 'no certificate', host: name, error: e.message }); cb(e); }
+    },
+  }, (req, res) => handleNative(getState, req, res, info));
+  server.on('tlsClientError', (e, sock) => { log({ tls: 'handshake failed', error: e.code || e.message }); sock.destroy(); });
+  const raw = net.createServer((sock) => onTlsConnection(sock, getState, info, server));
+  const ready = new Promise((ok, bad) => { raw.once('error', bad); raw.listen(port, host, () => ok()); });
+  const close = () => new Promise((ok) => { raw.close(() => ok()); if (typeof server.closeAllConnections === 'function') server.closeAllConnections(); });
+  return { raw, ready, close };
+}
+
 // ---------------------------------------------------------------- start, reload, the two commands
 
-// uidOf (socket -> uid) and port are for the tests; the server always asks the kernel (peerUid) and listens where config.json says.
-// paths.agents: agent-users.conf, whose uid is which agent (the private query).
-function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
+// uidOf (socket -> uid), port and tls { port, upstream: { nativePort, lookup, ca } } are for the tests; the server always asks the
+// kernel (peerUid), listens where config.json says and on 443, and reaches a provider at its real address.
+// paths.agents: agent-users.conf, whose uid is which agent (the private query). paths.tls: the CA's folder (absent: no TLS side).
+function start(paths, { quiet, uidOf = (s) => peerUid(s), port, tls: tlsOpts = {} } = {}) {
   let state;
   try { state = load(paths.config, paths.keys); } catch (e) {
     log({ start: 'bad files', error: e.message, kept: 'nothing set up' });
-    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map(), usageCallers: new Set(), privateQuery: null, a2a: null };
+    state = { hosts: defaultHosts(), port: 8080, services: new Map(), natives: new Map(), tokens: new Map(), usageCallers: new Set(), privateQuery: null, a2a: null, namespaceCaller: '' };
   }
   const stamp = () => [paths.config, paths.keys].map((p) => { try { const st = fs.statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; } }).join('|');
   let seen = stamp();
@@ -836,17 +1170,67 @@ function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   };
   // the hub rewrites the files: read them again when either changed, before the request that follows
   const getState = () => { if (stamp() !== seen) reload('changed'); return state; };
-  const info = { uidOf, meter: createMeter(), router: createRouter(), agentOf: agentUsers(paths.agents || '/etc/agent-users.conf') };
+  const info = {
+    uidOf, meter: createMeter(), router: createRouter(), agentOf: agentUsers(paths.agents || '/etc/agent-users.conf'), caPem: null,
+    upstream: { nativePort: TLS_PORT, lookup: upstreamLookup, ca: undefined, ...(tlsOpts.upstream || {}) },
+  };
   const servers = state.hosts.map((host) => {
     const h = http.createServer((req, res) => handleHttp(getState, req, res, info));
     h.on('clientError', (e, socket) => socket.destroy());
     return { h, host };
   });
-  const ready = Promise.all(servers.map(({ h, host }) => new Promise((ok, bad) => { h.once('error', bad); h.listen(port ?? state.port, host, ok); }))).then(() => {
-    if (!quiet) log({ start: 'listening', on: state.hosts.join(','), port: servers[0].h.address().port, services: [...state.services.keys()].join(',') || 'none yet' });
+  // the TLS side: without it the services on 8080 still work, the native services at their own addresses do not (the log says why)
+  let side = null;
+  if (paths.tls) {
+    try { side = startTls(getState, info, paths.tls, tlsOpts.port ?? TLS_PORT, '127.0.0.1'); } catch (e) { log({ tls: 'off', error: e.message }); }
+  }
+  const tlsReady = side ? side.ready.then(() => true, (e) => { log({ tls: 'off', error: `cannot listen on ${tlsOpts.port ?? TLS_PORT} (${e.code || e.message})` }); return false; }) : Promise.resolve(false);
+  const ready = Promise.all([...servers.map(({ h, host }) => new Promise((ok, bad) => { h.once('error', bad); h.listen(port ?? state.port, host, ok); })), tlsReady]).then(([, ...rest]) => {
+    const tlsOn = rest[rest.length - 1];
+    if (!quiet) log({ start: 'listening', on: state.hosts.join(','), port: servers[0].h.address().port, tls: tlsOn ? side.raw.address().port : 'off', services: [...state.services.keys()].join(',') || 'none yet' });
   });
-  const close = () => Promise.all(servers.map(({ h }) => new Promise((ok) => h.close(() => ok()))));
-  return { httpServer: servers[0].h, ready, reload: () => reload('signal'), close };
+  const close = () => Promise.all([...servers.map(({ h }) => new Promise((ok) => h.close(() => ok()))), side ? side.close() : null]);
+  return { httpServer: servers[0].h, tlsServer: side ? side.raw : null, ready, reload: () => reload('signal'), close };
+}
+
+/**
+ * The proxy's process, kept running in its container. The container the agents work in runs in this container's network namespace
+ * (compose: network_mode: service:<the proxy>), and Docker keeps a namespace only while its container runs: were the container to end
+ * with the proxy's process, the other one would be left in the old namespace, with its loopback only. So the process runs as a child
+ * here, and when it ends (a crash) it is started again: after 1 s, then 2, 4 ... at most 30 s while it keeps ending within a minute.
+ * The container, its namespace and whoever shares it stay as they are. SIGTERM and SIGINT end both (docker stop); SIGHUP is passed on
+ * (read the files again). Returns { stop } (stop: no more restarts).
+ */
+function supervise({ spawn = require('node:child_process').spawn, script = __filename, on = (sig, fn) => process.on(sig, fn),
+  exit = (code) => process.exit(code), wait = setTimeout, cancel = clearTimeout, now = Date.now } = {}) {
+  let child = null, timer = null, stopping = false, delay = 1000;
+  const run = () => {
+    timer = null;
+    const began = now();
+    const c = spawn(process.execPath, [script, 'serve'], { stdio: 'inherit' });
+    child = c;
+    let ended = false;
+    const end = (why) => {
+      if (ended) return;
+      ended = true;
+      if (child === c) child = null;
+      if (stopping) return exit(0);
+      const d = now() - began >= 60000 ? 1000 : delay;
+      delay = Math.min(d * 2, 30000);
+      log({ restart: `the proxy's process ended (${why}); started again in ${d / 1000} s, the container and its network stay` });
+      timer = wait(run, d);
+    };
+    c.on('exit', (code, signal) => end(signal || `exit ${code}`));
+    c.on('error', (e) => end(e.code || e.message));
+  };
+  for (const sig of ['SIGTERM', 'SIGINT']) on(sig, () => {
+    stopping = true;
+    if (timer) { cancel(timer); timer = null; }
+    if (child) child.kill(sig); else exit(0);
+  });
+  on('SIGHUP', () => { if (child) child.kill('SIGHUP'); });
+  run();
+  return { stop: () => { stopping = true; if (timer) cancel(timer); } };
 }
 
 function main(argv) {
@@ -854,27 +1238,30 @@ function main(argv) {
     config: process.env.KEY_PROXY_CONFIG || '/etc/key-proxy/config.json',
     keys: process.env.KEY_PROXY_KEYS || '/etc/key-proxy/keys.json',
     agents: process.env.KEY_PROXY_AGENT_USERS || '/etc/agent-users.conf',
+    tls: process.env.KEY_PROXY_TLS_DIR || '/var/lib/key-proxy',
   };
   const [cmd] = argv;
   if (cmd === 'check') {
     let state;
     try { state = load(paths.config, paths.keys); } catch (e) { console.error(`key-proxy: ${e.message}`); process.exit(3); }
     for (const s of state.services.values()) {
-      console.log(`${s.name} (${s.url.origin + s.base}, ${s.auth.type}${s.auth.type !== 'none' && !s.key ? ', NO KEY YET' : ''}): ${[...s.callers].join(', ')}`);
+      console.log(`${s.name} (${s.url.origin + s.base}, ${s.auth.type}${s.native ? `, native: also answered at ${s.url.hostname} itself (443, in the namespace)` : ''}${s.auth.type !== 'none' && !s.key ? ', NO KEY YET' : ''}): ${[...s.callers].join(', ')}`);
     }
     if (!state.services.size) console.log('no services yet');
+    console.log(`namespace caller (root in the namespace): ${state.namespaceCaller || 'none (KEY_PROXY_NAMESPACE_CALLER not set)'}`);
     console.log(`container callers with a token: ${[...state.tokens.keys()].join(', ') || 'none'}`);
     console.log(`usage log open to: ${[...state.usageCallers].join(', ') || 'nobody'}`);
     console.log(`private query (the sensitive-data pad): ${state.privateQuery ? `on, through ${state.privateQuery.hub.origin}` : 'off'}`);
     console.log(`messages between agents (/_a2a): ${state.a2a ? `on, through ${state.a2a.hub.origin}` : 'off'}`);
     return;
   }
-  if (cmd) { console.error('usage: node server.js [check]'); process.exit(2); }
+  if (!cmd) { supervise(); return; }
+  if (cmd !== 'serve') { console.error('usage: node server.js [serve|check]'); process.exit(2); }
   const srv = start(paths);
   srv.ready.catch((e) => { console.error(`key-proxy cannot listen: ${e.code || e.message}`); process.exit(3); });
   process.on('SIGHUP', srv.reload);
   for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { srv.close(); setTimeout(() => process.exit(0), 2000).unref(); });
 }
 
-module.exports = { load, start, peerUid, callerOf, shapeOf, usageScanner, createRouter, dropStaleThinking, notReadOnly };
+module.exports = { load, start, peerUid, callerOf, shapeOf, usageScanner, createRouter, dropStaleThinking, notReadOnly, sniOf, upstreamLookup, supervise, PLACEHOLDER };
 if (require.main === module) main(process.argv.slice(2));

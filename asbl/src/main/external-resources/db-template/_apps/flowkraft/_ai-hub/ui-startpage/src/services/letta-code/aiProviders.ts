@@ -18,11 +18,16 @@ import { getConfig } from "../../../lib/db";
  *   keys.json    services.llm.key = the main account's key; services.llm-<id>.key; accounts.<id>.key = every connected account's key
  *                (the proxy reads only `services` and `callers`, the hub keeps the rest)
  * What is not secret (the accounts connected, the main model) is in the hub's data folder, ai-providers.json.
- * Letta Code reaches the providers only through the proxy, as ONE `openai-compatible` provider at http://127.0.0.1:8080/llm with a
- * placeholder key: a change of key or account needs no change in Letta Code; a new main model is set on the agents that use the main
- * model. A model of the main account is named as it is ("openai-compatible/<model>"); a model of another connected account carries
- * the account's mark ("openai-compatible/~<id>/<model>"), and the proxy's llm service sends it to that account's llm-<id> service
- * (an agent given such a model in its debug page). OpenCode Go is reached the same way; the proxy adds the fixes it needs.
+ * Letta Code holds only a placeholder key and reaches the providers only through the proxy:
+ * - an account Letta Code has its own provider for (OpenCode Go, OpenRouter, OpenAI, Anthropic, Gemini, Z.ai: `letta` below) is called
+ *   with that provider, at the provider's own address, which leads to the proxy (compose extra_hosts; its llm-<id> service is "native").
+ *   Its models are Letta Code's own (its catalog: thinking levels, context windows, pictures, caching, each model's own kind of API),
+ *   named "<provider>/<model>" ("opencode-go/kimi-k2.5", "google/gemini-2.5-pro"), the same whichever account is the main one;
+ * - Other (any OpenAI-compatible address) is ONE `openai-compatible` provider at http://127.0.0.1:8080/llm: the main account's model as
+ *   it is ("openai-compatible/<model>"), another account's with its mark ("openai-compatible/~<id>/<model>"), which the proxy's llm
+ *   service sends to that account's llm-<id> service. Agents still on such a name of an account with its own provider move to the
+ *   provider's own name when Letta Code knows the model (agentSync.ts).
+ * A change of key needs no change in Letta Code; a new main model is set on the agents that use the main model.
  * The Vast.ai account (the own GPUs, src/services/gpu) is no model account: while it is connected the proxy has a `vast` service
  * (https://console.vast.ai/api, the key as a bearer token) for the hub's own token only (callers.ai-hub), which the hub also uses for
  * the proxy's usage log and its /_route (where the agents' model GPU is).
@@ -36,17 +41,19 @@ import { getConfig } from "../../../lib/db";
  */
 
 export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other" | "vast";
-/** kind: "llm" = a model account (OpenAI-compatible); "gpu" = Vast.ai, where the own GPUs are rented */
-export type AccountDef = { id: AccountId; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; kind?: "llm" | "gpu" };
+/** kind: "llm" = a model account; "gpu" = Vast.ai, where the own GPUs are rented. baseUrl: the account's OpenAI-compatible address (the
+ *  Test, the llm service); its host is also where Letta Code's own provider calls it. letta: that provider's prefix in Letta Code's
+ *  model names (helpers/letta-code/start.sh connects it), absent for Other. */
+export type AccountDef = { id: AccountId; label: string; baseUrl: string; keyUrl?: string; editableBaseUrl?: boolean; kind?: "llm" | "gpu"; letta?: string };
 
-/** OpenCode Go first (the favourite), then Letta Code's providers, then any OpenAI-compatible address (all reached as OpenAI-compatible); Vast.ai last. */
+/** OpenCode Go first (the favourite), then Letta Code's providers, then any OpenAI-compatible address; Vast.ai last. */
 export const ACCOUNTS: AccountDef[] = [
-  { id: "opencode-go", label: "OpenCode Go", baseUrl: "https://opencode.ai/zen/go/v1", keyUrl: "https://opencode.ai/auth" },
-  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys" },
-  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keyUrl: "https://platform.openai.com/api-keys" },
-  { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1", keyUrl: "https://console.anthropic.com/settings/keys" },
-  { id: "gemini", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey" },
-  { id: "zai", label: "Z.ai", baseUrl: "https://api.z.ai/api/paas/v4", keyUrl: "https://z.ai/manage-apikey/apikey-list" },
+  { id: "opencode-go", label: "OpenCode Go", baseUrl: "https://opencode.ai/zen/go/v1", keyUrl: "https://opencode.ai/auth", letta: "opencode-go" },
+  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", keyUrl: "https://openrouter.ai/keys", letta: "openrouter" },
+  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keyUrl: "https://platform.openai.com/api-keys", letta: "openai" },
+  { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1", keyUrl: "https://console.anthropic.com/settings/keys", letta: "anthropic" },
+  { id: "gemini", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", keyUrl: "https://aistudio.google.com/apikey", letta: "google" },
+  { id: "zai", label: "Z.ai", baseUrl: "https://api.z.ai/api/paas/v4", keyUrl: "https://z.ai/manage-apikey/apikey-list", letta: "zai" },
   { id: "other", label: "Other (OpenAI-compatible)", baseUrl: "", editableBaseUrl: true },
   { id: "vast", label: "Vast.ai", baseUrl: "https://console.vast.ai/api", keyUrl: "https://cloud.vast.ai/manage-keys/", kind: "gpu" },
 ];
@@ -57,7 +64,7 @@ export const accountModel = (account: string, model: string) => `~${account}/${m
 /** How Letta Code is connected (helpers/letta-code/start.sh does the same at every start). */
 export const LETTA_PROVIDER = "openai-compatible";
 const LETTA_LLM_BASE_URL = () => process.env.LETTA_LLM_BASE_URL || "http://127.0.0.1:8080/llm";
-const PLACEHOLDER_KEY = "key-proxy-adds-the-real-key";
+const PLACEHOLDER_KEY = "sk-key-proxy-adds-the-real-key"; // the key Letta Code holds (helpers/letta-code/start.sh): the key-proxy puts the real one
 
 type Settings = { accounts: Partial<Record<AccountId, { baseUrl?: string; savedAt: number }>>; main: { account: AccountId; model: string; effort?: string | null } | null };
 type Json = Record<string, any>;
@@ -134,9 +141,17 @@ export function providersView() {
   };
 }
 
+/** The Letta Code name of an account's model: "<provider>/<model>" with the account's own provider; for Other the openai-compatible
+ *  provider's (the main account's model as it is, else with the account's mark). */
+export function modelHandle(account: string, model: string, main: string | null): string {
+  const p = accountDef(account).letta;
+  if (p) return `${p}/${model}`;
+  return `${LETTA_PROVIDER}/${account === main ? model : accountModel(account, model)}`;
+}
+
 /** The agents' main model as a Letta Code handle, or null when none is chosen yet. */
 export function mainModelHandle(): string | null {
-  try { const m = readSettings().main; return m ? `${LETTA_PROVIDER}/${m.model}` : null; } catch { return null; }
+  try { const m = readSettings().main; return m ? modelHandle(m.account, m.model, m.account) : null; } catch { return null; }
 }
 
 /** The account of the agents' main model, or null when none is chosen yet. */
@@ -154,6 +169,14 @@ export function mainModelName(): string | null {
   try { return readSettings().main?.model ?? null; } catch { return null; }
 }
 
+/** Saves the default thinking effort alone (the model stays, Letta Code is not connected again): modelChoice.ts setDefaultEffort checks it. */
+export function saveMainEffort(effort: string | null): void {
+  const s = readSettings();
+  if (!s.main) throw new Error("No default model is chosen yet.");
+  s.main = { ...s.main, effort };
+  writeSettings(s);
+}
+
 const HUB_CALLER = "ai-hub";
 /** The hub's own token in keys.json (made once): the key-proxy's usage log, its /_route and its `vast` service. */
 function withHubCaller(keys: Json): Json {
@@ -165,9 +188,11 @@ const VAST_SERVICE = { upstream: "https://console.vast.ai/api", auth: { type: "b
 
 /**
  * The services every connected account gives the proxy: llm-<id> for each LLM account (Letta Code reaches it through the llm service, by the
- * model's account mark) and `vast` while Vast.ai is connected (the hub's token only). The keys first when a service comes (and kept until the
- * config no longer names it), so the proxy never reads a service without its key; the hub's token is made with the first of them.
+ * model's account mark; "native" for an account with Letta Code's own provider: Letta Code calls it at its own address too) and `vast`
+ * while Vast.ai is connected (the hub's token only). The keys first when a service comes (and kept until the config no longer names it), so
+ * the proxy never reads a service without its key; the hub's token is made with the first of them.
  */
+const llmServiceOf = (a: AccountDef, upstream: string): Json => ({ upstream, auth: { type: "bearer" }, callers: ["letta-code"], ...(a.letta ? { native: true } : {}) });
 function writeAccountServices() {
   const keys = readJson(keysFile()), config = readJson(configFile());
   const want: Record<string, { config: Json; key: string }> = {};
@@ -175,7 +200,7 @@ function writeAccountServices() {
     const key = typeof keys.accounts?.[a.id]?.key === "string" ? keys.accounts[a.id].key : "";
     const upstream = key ? baseUrlOf(a.id) : "";
     if (!key || !upstream) continue;
-    if ((a.kind ?? "llm") === "llm") want[`llm-${a.id}`] = { config: { upstream, auth: { type: "bearer" }, callers: ["letta-code"] }, key };
+    if ((a.kind ?? "llm") === "llm") want[`llm-${a.id}`] = { config: llmServiceOf(a, upstream), key };
     else if (a.id === "vast") want.vast = { config: VAST_SERVICE, key };
   }
   const ours = (name: string) => name === "vast" || (name.startsWith("llm-") && ACCOUNTS.some((a) => `llm-${a.id}` === name));
@@ -191,11 +216,16 @@ function writeAccountServices() {
   writeJson(keysFile(), { ...keys, services: keyServices, callers });
 }
 
-/** An installation whose accounts were connected before their services came gets them now (the hub's start). */
+/** An installation whose accounts were connected before their services came (or before Letta Code called them at their own addresses)
+ *  gets them now (the hub's start). */
 export function ensureAccountServices(): void {
   try {
     const keys = readJson(keysFile()), services = readJson(configFile()).services || {};
-    const missing = ACCOUNTS.some((a) => typeof keys.accounts?.[a.id]?.key === "string" && keys.accounts[a.id].key && !services[(a.kind ?? "llm") === "llm" ? `llm-${a.id}` : a.id] && baseUrlOf(a.id));
+    const missing = ACCOUNTS.some((a) => {
+      if (typeof keys.accounts?.[a.id]?.key !== "string" || !keys.accounts[a.id].key || !baseUrlOf(a.id)) return false;
+      const s = services[(a.kind ?? "llm") === "llm" ? `llm-${a.id}` : a.id];
+      return !s || (!!a.letta && s.native !== true);
+    });
     if (missing) writeAccountServices();
   } catch (e) { console.warn(`[ai-providers] the key-proxy's account services could not be written: ${(e as Error).message}`); }
 }
@@ -384,7 +414,7 @@ export function saveAccount(id: string, input: { key?: string; baseUrl?: string 
   return providersView();
 }
 
-/** Forgets an account's key. The main model's account cannot go: another main model first. */
+/** Removes an account (AI Providers, Remove): its key and its services. The main model's account cannot go: another main model first. */
 export function forgetAccount(id: string) {
   const a = accountDef(id);
   const s = readSettings();
@@ -448,21 +478,24 @@ export async function setMainModel(account: string, model: string, effort: strin
   if (!m || /\s/.test(m)) throw new Error("Choose a model.");
   if (!keyOf(a.id)) throw new Error(`${a.label} is not connected.`);
   const s = readSettings();
-  const before = s.main ? `${LETTA_PROVIDER}/${s.main.model}` : null;
-  const stays = s.main && s.main.account !== a.id ? `${LETTA_PROVIDER}/${accountModel(s.main.account, s.main.model)}` : null; // the previous main model, for the ones kept
+  const before = s.main ? modelHandle(s.main.account, s.main.model, s.main.account) : null;
+  // the previous main model under the name it has once the main account changed, for the ones kept (the same with Letta Code's own provider)
+  const stays = s.main && s.main.account !== a.id ? modelHandle(s.main.account, s.main.model, a.id) : null;
+  // the previous main model as it was named before Letta Code called the accounts with their own providers (agents not moved yet)
+  const beforeOld = s.main ? `${LETTA_PROVIDER}/${s.main.model}` : null;
   s.main = { account: a.id, model: m, effort };
   writeLlmService(s);
   writeSettings(s);
   writeAccountServices();
-  const handle = `${LETTA_PROVIDER}/${m}`;
+  const handle = modelHandle(a.id, m, a.id);
   const reconnected = await reconnectLettaCode();
   const updated: string[] = [];
   if (reconnected.ok) {
-    const follows = new Set([before, DEFAULT_MODEL, `${LETTA_PROVIDER}/unset`, "", undefined, null]);
+    const follows = new Set([before, beforeOld, DEFAULT_MODEL, `${LETTA_PROVIDER}/unset`, "", undefined, null]);
     for (const agent of await listAppServerAgents()) {
       if (!getAgentDef(agent.name) || !follows.has(agent.model) || agent.model === handle) continue;
-      if (keep.includes(agent.name) && agent.model === before) {
-        if (stays) await getLettaCodeClient().agents.update(agent.id, { model: stays } as any);
+      if (keep.includes(agent.name) && (agent.model === before || agent.model === beforeOld)) {
+        if (stays && stays !== agent.model) await getLettaCodeClient().agents.update(agent.id, { model: stays } as any);
         continue;
       }
       await getLettaCodeClient().agents.update(agent.id, { model: handle } as any);

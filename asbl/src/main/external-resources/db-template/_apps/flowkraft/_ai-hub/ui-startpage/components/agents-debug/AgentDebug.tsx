@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { CHIP, ClearStuckRun, StatusDetail, useLive } from "./AgentsGlance";
+import { CHIP, ClearStuckRun, SOURCE, StatusDetail, useLive } from "./AgentsGlance";
 import { AgentFace, CopyBlock, Modal, Sure, YesNoFooter, ago, getJson, postJson, short, when } from "./common";
 import EventsTable from "./EventsTable";
 import { ModelPicker, ThinkingEffort } from "@/components/agents-lc/AgentModelPickers";
@@ -16,7 +16,7 @@ import { ModelPicker, ThinkingEffort } from "@/components/agents-lc/AgentModelPi
 type Chars = { system: number; user: number; assistant: number; toolResults: number; tools: number };
 export type Debug = {
   key: string; name: string; dormant: boolean; created: boolean; agentId?: string; model?: string | null; thinking?: { set: string | null; levels: string[] };
-  busy?: boolean; lastRun?: string | number | null; window?: number | null; threshold?: number | null; reserve?: number;
+  busy?: boolean; lastRun?: string | number | null; window?: number | null; threshold?: number | null; reserve?: number; compactSource?: string | null; modelWindow?: number | null;
   context?: { used: number; at: number; model: string | null; fromCompaction: boolean; pct: number | null } | null;
   newborn?: { tokens: number; parts: { system: number; memory: number; skills: number; tools: number }; measured: { tokens: number; at: number } | null } | null;
   baseSystem?: string; memory?: { name: string; size: number; system: boolean; description: string | null }[]; skills?: { name: string; description: string; size: number }[];
@@ -223,7 +223,7 @@ export default function AgentDebug({ agent }: { agent: string }) {
         <div className="text-sm" data-testid="debug-context-size">
           {d.context ? <>Actual: <b>{short(d.context.used)}</b>{limit ? <> of {short(limit)} ({d.context.pct ?? 0} %)</> : null} <span className="text-xs text-base-content/60">· {d.context.fromCompaction ? "after its last compaction" : "its last model call"}, {ago(d.context.at)}</span></> : "No model call yet."}
           {d.newborn && <div className="text-xs mt-1">Newborn: {d.newborn.measured ? <>measured {short(d.newborn.measured.tokens)}</> : <>≈ {short(d.newborn.tokens)}</>} (system prompt {short(d.newborn.parts.system)} + memory {short(d.newborn.parts.memory)} + skills {short(d.newborn.parts.skills)} + tools {short(d.newborn.parts.tools)})</div>}
-          <div className="text-xs">Auto Compact: {d.threshold ? <>at {short(d.threshold)} (window {short(d.window ?? 0)} − Letta Code&apos;s reserve {short(d.reserve ?? 0)})</> : "the window is not known"}</div>
+          <div className="text-xs" data-testid="debug-autocompact">Auto Compact: {d.threshold ? <>at {short(d.threshold)} ({SOURCE[d.compactSource ?? ""] ?? "window − Letta Code's reserve"}; window {short(d.window ?? 0)} − Letta Code&apos;s reserve {short((d.window ?? 0) - d.threshold)}{d.modelWindow ? <>, the model holds {short(d.modelWindow)}</> : null})</> : "the window is not known"}. Changed on Team &amp; AI Settings, AI Providers, Auto Compact.</div>
         </div>
         {d.context && limit ? <progress className={`progress ${(d.context.pct ?? 0) >= 90 ? "progress-error" : "progress-primary"} w-full`} value={d.context.pct ?? 0} max={100} /> : null}
         <ContextMap d={d} />

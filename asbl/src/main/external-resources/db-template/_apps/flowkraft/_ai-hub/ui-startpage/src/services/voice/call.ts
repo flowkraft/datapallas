@@ -6,6 +6,8 @@ import { namedOutside } from "./meeting/addressing";
 import type { AgentInfo } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
 import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } from "./todo";
+import { RoomChoices, type TurnChoice } from "./roomChoices";
+import { dropTurnEffort } from "../letta-code/turnEffort";
 import { agentMark } from "../feedback/feedback";
 
 /*
@@ -29,8 +31,9 @@ export type Mode = "voice" | "text";
 export type TurnResult = { text: string; failed: string | null };
 export type CallDeps = {
   send: (room: string, topic: "voice-ctl" | "voice-ui", m: Record<string, unknown>) => Promise<void> | void;
-  /** One turn through the agent's queue: door "voice" for a call, "meeting" for a meeting. */
-  turn: (agent: string, message: string, signal: AbortSignal, onText: (t: string) => void, door?: "voice" | "meeting", effort?: string | null) => Promise<TurnResult>;
+  /** One turn through the agent's queue: door "voice" for a call, "meeting" for a meeting; `choice`: the call's or meeting's own model and
+   * thinking level for the agent (roomChoices.ts; none: its own). */
+  turn: (agent: string, message: string, signal: AbortSignal, onText: (t: string) => void, door?: "voice" | "meeting", choice?: TurnChoice | null) => Promise<TurnResult>;
   close: (room: string) => Promise<void> | void;
   /** The History's row for an event of this room (history.ts writeEvent); none in a test. */
   log?: (room: string, event: { type: string; agent: string; [k: string]: unknown }) => void;
@@ -89,6 +92,8 @@ export class VoiceCall implements TodoHost {
   private hushTimer: ReturnType<typeof setTimeout> | null = null;
   private runningId = "";
   private jobs: Job[] = [];
+  /** The model and thinking level of the agent in this call only (roomChoices.ts); a meeting this call becomes takes them on. */
+  readonly choices = new RoomChoices();
   /** The call's todo list (/todolist, todo.ts): none until the user makes one; a meeting this call becomes takes it on. */
   readonly todoBox: HostedTodo;
   get todo() { return this.todoBox.todo; }
@@ -216,7 +221,10 @@ export class VoiceCall implements TodoHost {
     this.dropJobs();
     // the call's todo list closes with it: its agent is told, in one last message that is not said or shown
     const note = this.todo.list && !this.todo.list.closedAt ? this.todo.closingNote(this.agent) : "";
-    if (note) void Promise.resolve().then(() => this.deps.turn(this.agent, `(From the call, not from the user: the call has ended.)\n${note}`, new AbortController().signal, () => {}, "voice")).catch(() => {});
+    // then the agent runs on its own model and level again at once (the call keeps its choice for Continue: roomActions.ts)
+    const back = () => { if (this.choices.of(this.agent)) void dropTurnEffort(this.agent); };
+    if (note) void Promise.resolve().then(() => this.deps.turn(this.agent, `(From the call, not from the user: the call has ended.)\n${note}`, new AbortController().signal, () => {}, "voice", this.choices.turn(this.agent))).catch(() => {}).finally(back);
+    else back();
     this.todo.close();
     this.log({ type: "call.end", agent: this.agent, reason });
     this.ui({ t: "ended", reason });
@@ -284,7 +292,7 @@ export class VoiceCall implements TodoHost {
     const message = this.messageOf(lines, app?.note);
     let result: TurnResult;
     try {
-      result = await this.deps.turn(this.agent, message, ac.signal, (t) => take(filter.push(t)), "voice");
+      result = await this.deps.turn(this.agent, message, ac.signal, (t) => take(filter.push(t)), "voice", this.choices.turn(this.agent));
     } catch (e) {
       result = { text: "", failed: (e as Error)?.message || String(e) };
     }

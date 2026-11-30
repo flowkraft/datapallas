@@ -1,22 +1,31 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- Letta Code's model list and agent records are untyped JSON */
 import { getAgentDef, listShownAgentDefs } from "../../agents-lc/registry";
-import { ACCOUNTS, accountModel, LETTA_PROVIDER, listAccountModels, mainAccount, mainEffort, mainModelHandle, providersView, setMainModel } from "./aiProviders";
+import { ACCOUNTS, accountDef, isLlmAccount, LETTA_PROVIDER, listAccountModels, mainAccount, mainEffort, mainModelHandle, modelHandle, providersView, saveMainEffort, setMainModel } from "./aiProviders";
 import { getLettaCodeClient, listAppServerAgents, withTimeout } from "./client";
 import { isBusy } from "./queue";
+import { applyAutoCompact } from "./autoCompact";
+import { modelCapOf } from "./autoCompactRules";
 
 /*
- * The model and thinking level of one agent (its debug page). The models are those of every connected model account (AI Providers):
- * Letta Code reaches them all through the key-proxy's `llm` service, so an agent can be given any of them: the main account's as
- * openai-compatible/<model>, another account's as openai-compatible/~<account>/<model> (aiProviders.ts). An agent given its own model
- * keeps it when the main model changes (aiProviders.ts setMainModel).
- * The thinking levels a model offers come from Letta Code's model list (one entry per level, the level in
- * updateArgs.reasoning_effort, matched by the model's name); a model without entries there offers no levels, and none is sent.
+ * The model and thinking level of one agent (its debug page). The models are those of every connected model account (AI Providers),
+ * so an agent can be given any of them (aiProviders.ts modelHandle): an account with Letta Code's own provider offers the models of
+ * Letta Code's catalog for that provider ("<provider>/<model>"), Other the models its address lists (openai-compatible/<model>, or
+ * openai-compatible/~<account>/<model> when it is not the main account). An agent given its own model keeps it when the main model
+ * changes (aiProviders.ts setMainModel).
+ * The thinking levels come from Letta Code's model list: one entry per level of a model, the level in updateArgs.reasoning_effort,
+ * for that very model name (a model of the openai-compatible provider has none there, so no level is sent for it).
  * The level is saved on the agent (model_settings.reasoning_effort); Letta Code sends it with each request.
  */
 const LEVEL_ORDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
 const rank = (l: string) => { const i = LEVEL_ORDER.indexOf(l); return i < 0 ? LEVEL_ORDER.length : i; };
 export type Thinking = { set: string | null; levels: string[] };
-export type ModelPage = { rows: { handle: string; name: string; account: string; current: boolean; main: boolean }[]; total: number; page: number; pages: number; account: string | null; current: string | null; error?: string };
+/**
+ * A model of the models window (AgentModelPickers.tsx ModelsWindow): `name` as the account names it, `label` as Letta Code's list names
+ * it ("DeepSeek V4.1 Flash"; none for a model of Other), its thinking levels and context window from that list, `typed` a name of Other
+ * that its address does not list (the default only: Other may not list every model it runs).
+ */
+export type ModelRow = { handle: string; name: string; label: string | null; account: string; accountId: string; levels: string[]; context: number | null; current: boolean; main: boolean; typed?: boolean; compactCap?: number | null };
+export type ModelPage = { rows: ModelRow[]; total: number; page: number; pages: number; size: number; account: string | null; current: string | null; error?: string };
 export const PAGE_SIZE = 10;
 
 const LIST_MS = 10 * 60e3;
@@ -32,19 +41,50 @@ async function catalog(): Promise<any[]> {
   return entries;
 }
 
-const modelName = (handle: string) => handle.slice(handle.indexOf("/") + 1);
-
-/** The levels the model offers (empty: none), least thinking first. */
+/** The levels Letta Code offers for this very model name (empty: none to choose), least thinking first. */
 export async function levelsOf(handle: string | null | undefined): Promise<string[]> {
   if (!handle) return [];
-  const name = modelName(handle);
   const out: string[] = [];
   for (const e of await catalog().catch(() => [])) {
-    const h = typeof e?.handle === "string" ? e.handle : "";
-    const level = h === handle || modelName(h) === name ? e?.updateArgs?.reasoning_effort : undefined;
+    const level = e?.handle === handle ? e?.updateArgs?.reasoning_effort : undefined;
     if (typeof level === "string" && !out.includes(level)) out.push(level);
   }
   return out.sort((a, b) => rank(a) - rank(b));
+}
+
+/** The models of Letta Code's catalog for one of its providers (the part after "<provider>/"). */
+async function catalogModels(provider: string): Promise<string[]> {
+  const pre = `${provider}/`;
+  return [...new Set((await catalog()).map((e) => (typeof e?.handle === "string" ? e.handle : "")).filter((h) => h.startsWith(pre)).map((h) => h.slice(pre.length)))];
+}
+
+/** The models an account offers: Letta Code's own for an account with its own provider, else the ones its address lists (the Test's call). */
+async function modelsOf(account: string): Promise<string[]> {
+  const p = accountDef(account).letta;
+  return p ? catalogModels(p) : listAccountModels(account);
+}
+
+type Info = { label: string | null; context: number | null; levels: string[] };
+/** What Letta Code's list says of each model (by handle): its name as people read it, its context window, its levels (least first). */
+async function catalogInfo(): Promise<Map<string, Info>> {
+  const by = new Map<string, Info>();
+  for (const e of await catalog().catch(() => [] as any[])) {
+    const h = typeof e?.handle === "string" ? e.handle : "";
+    if (!h) continue;
+    const x: Info = by.get(h) ?? { label: typeof e.label === "string" && e.label ? e.label : null, context: null, levels: [] };
+    const window = e.updateArgs?.context_window ?? e.context_window_limit;
+    if (!x.context && typeof window === "number" && window > 0) x.context = window;
+    const level = e.updateArgs?.reasoning_effort;
+    if (typeof level === "string" && !x.levels.includes(level)) x.levels.push(level);
+    by.set(h, x);
+  }
+  by.forEach((x) => x.levels.sort((a, b) => rank(a) - rank(b)));
+  return by;
+}
+
+/** One model's name as people read it, its levels and context window (AI Providers, the default model's line). */
+export async function modelInfo(handle: string): Promise<Info> {
+  return (await catalogInfo()).get(handle) ?? { label: null, context: null, levels: await levelsOf(handle) };
 }
 
 export const effortOf = (a: any): string | null => {
@@ -58,32 +98,48 @@ export async function thinkingOf(a: any): Promise<Thinking> {
   return { set: effortOf(a), levels: await levelsOf(handleOf(a)) };
 }
 
-/** Every connected model account, the main one first, with the handle each of its models gets. */
-function modelAccounts(main: string) {
+/** Every connected model account, the main one first, with the handle each of its models gets (named against the main account; for the default, each against its own). */
+function modelAccounts(main: string | null, forDefault = false) {
   const connected = new Set(providersView().accounts.filter((a) => a.connected).map((a) => a.id));
   return ACCOUNTS.filter((a) => (a.kind ?? "llm") === "llm" && connected.has(a.id)).sort((a, b) => Number(b.id === main) - Number(a.id === main))
-    .map((a) => ({ id: a.id, label: a.label, handle: (m: string) => `${LETTA_PROVIDER}/${a.id === main ? m : accountModel(a.id, m)}` }));
+    .map((a) => ({ id: a.id, label: a.label, own: !!accountDef(a.id).letta, handle: (m: string) => modelHandle(a.id, m, forDefault ? a.id : main) }));
 }
 
-/** One page of the connected accounts' models (the main account's first), searched by name (every word typed must be in it or in its account). */
-export async function listModels(opts: { q?: string; page?: number; current?: string | null }): Promise<ModelPage> {
+/**
+ * One page of the connected accounts' models (the main account's first, each by name), searched (every word typed must be in the model's
+ * name, its label or its account). An agent's models are named against the main account; the default's (`forDefault`) each as it is
+ * named once it is the default (its account the main one), and with no main model chosen yet too. For the default, a single word typed
+ * that Other does not list is offered as typed, on each connected Other account (first). `compactCap`: the model's own Auto Compact
+ * default (autoCompactRules.ts MODEL_CAPS), shown with it.
+ */
+export async function listModels(opts: { q?: string; page?: number; current?: string | null; forDefault?: boolean }): Promise<ModelPage> {
   const account = mainAccount();
   const current = opts.current ?? null;
-  const base = { account, current };
-  if (!account) return { rows: [], total: 0, page: 1, pages: 1, ...base, error: "No main model is chosen yet (Team & AI Settings, AI Providers)." };
-  const lists = await Promise.all(modelAccounts(account).map(async (a) => {
-    try { return { a, ids: [...new Set(await listAccountModels(a.id))], error: "" }; } catch (e: any) { return { a, ids: [] as string[], error: `${a.label}: ${e?.message || e}` }; }
+  const base = { account, current, size: PAGE_SIZE };
+  if (!account && !opts.forDefault) return { rows: [], total: 0, page: 1, pages: 1, ...base, error: "No main model is chosen yet (Team & AI Settings, AI Providers)." };
+  const accounts = modelAccounts(account, !!opts.forDefault);
+  const lists = await Promise.all(accounts.map(async (a) => {
+    try { return { a, ids: [...new Set(await modelsOf(a.id))], error: "" }; } catch (e: any) { return { a, ids: [] as string[], error: `${a.label}: ${e?.message || e}` }; }
   }));
-  const words = String(opts.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const info = await catalogInfo();
+  const q = String(opts.q ?? "").trim();
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const main = mainModelHandle();
-  const hit = lists.flatMap(({ a, ids }) => ids.filter((id) => words.every((w) => `${id} ${a.label}`.toLowerCase().includes(w)))
-    .sort((x, y) => x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" })).map((id) => ({ handle: a.handle(id), name: id, account: a.label })));
+  const byName = (x: string, y: string) => x.localeCompare(y, undefined, { numeric: true, sensitivity: "base" });
+  const hit = lists.flatMap(({ a, ids }) => ids.map((id) => ({ id, i: info.get(a.handle(id)) }))
+    .filter(({ id, i }) => words.every((w) => `${id} ${i?.label ?? ""} ${a.label}`.toLowerCase().includes(w)))
+    .sort((x, y) => byName(x.id, y.id))
+    .map(({ id, i }) => ({ handle: a.handle(id), name: id, label: i?.label ?? null, account: a.label, accountId: a.id, levels: i?.levels ?? [], context: i?.context ?? null, compactCap: modelCapOf(a.handle(id)) })));
+  const typed = opts.forDefault && /^\S{1,200}$/.test(q)
+    ? lists.filter(({ a, ids }) => !a.own && !ids.includes(q)).map(({ a }) => ({ handle: a.handle(q), name: q, label: null, account: a.label, accountId: a.id, levels: [] as string[], context: null, typed: true }))
+    : [];
+  const all = [...typed, ...hit];
   const failed = lists.filter((l) => l.error).map((l) => l.error);
-  const pages = Math.max(1, Math.ceil(hit.length / PAGE_SIZE));
+  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
   const page = Math.min(Math.max(1, Math.floor(Number(opts.page) || 1)), pages);
   return {
-    rows: hit.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => ({ ...r, current: r.handle === current, main: r.handle === main })),
-    total: hit.length, page, pages, ...base, ...(failed.length ? { error: `The models could not be read: ${failed.join("; ")}` } : {}),
+    rows: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((r) => ({ ...r, current: r.handle === current, main: r.handle === main })),
+    total: all.length, page, pages, ...base, ...(failed.length ? { error: `The models could not be read: ${failed.join("; ")}` } : {}),
   };
 }
 
@@ -94,33 +150,69 @@ export async function saveAgentEffort(agentId: string, level: string): Promise<v
   const c: any = getLettaCodeClient();
   const a: any = await withTimeout(c.agents.retrieve(agentId), 8000, "agents.retrieve");
   const levels = await levelsOf(handleOf(a));
-  if (!levels.includes(level)) throw new Error(levels.length ? `The model offers ${levels.join(", ")}, not "${level}".` : "This model offers no thinking levels.");
+  if (!levels.includes(level)) throw new Error(levels.length ? `The model offers ${levels.join(", ")}, not "${level}".` : "Letta Code has no thinking level to choose for this model.");
   if (effortOf(a) !== level) await withTimeout(c.agents.update(agentId, { modelSettings: { reasoning_effort: level } }), 8000, "agents.update");
 }
 
 /**
  * Gives the agent another model of a connected account. Refused while the agent runs a turn. Letta Code resets the model settings
- * to the new model's, so the definition's context window (when it sets one) is put back, and the thinking level is kept when the
- * new model offers it, else the least it offers (a model with no levels gets none).
+ * to the new model's, so the agent's Auto Compact point is put on the new model's window (autoCompact.ts), and the thinking level is
+ * kept when the new model offers it, else the least it offers (a model with no levels gets none).
  */
 export async function saveAgentModel(agentId: string, key: string, handle: string): Promise<{ model: string; level: string | null; kept: boolean }> {
   if (isBusy(key)) throw new BusyAgent(`${key} is busy: change the model when it is free.`);
+  if (!mainAccount()) throw new Error("No main model is chosen yet (Team & AI Settings, AI Providers).");
+  if (!(await usableModel(handle))) throw new Error(`"${handle}" is not a model of a connected account.`);
+  return giveModel(agentId, key, handle, keptOrLeast);
+}
+
+/** The level after a change of model: the one before when the new model offers it, else its least (none: it has no levels). */
+export const keptOrLeast = (levels: string[], before: string | null): string | null => (before && levels.includes(before) ? before : levels[0] ?? null);
+
+/** A model an agent can be given (one of a connected account's, named as an agent's model is), with what Letta Code's list says of it; null: none such. */
+export async function usableModel(handle: string): Promise<Info | null> {
   const account = mainAccount();
-  if (!account) throw new Error("No main model is chosen yet (Team & AI Settings, AI Providers).");
-  const known = await Promise.all(modelAccounts(account).map(async (a) => (await listAccountModels(a.id).catch(() => [] as string[])).map(a.handle)));
-  if (!known.flat().includes(handle)) throw new Error(`"${handle}" is not a model of a connected account.`);
+  if (!account) return null;
+  const known = await Promise.all(modelAccounts(account).map(async (a) => (await modelsOf(a.id).catch(() => [] as string[])).map(a.handle)));
+  return known.flat().includes(handle) ? modelInfo(handle) : null;
+}
+
+/** The agent on `handle` (its Auto Compact point put on the new model's window), then its level: `pick` chooses among the model's levels (none: Letta Code's default). */
+async function giveModel(agentId: string, key: string, handle: string, pick: (levels: string[], before: string | null) => string | null | undefined) {
   const c: any = getLettaCodeClient();
   const agent: any = await withTimeout(c.agents.retrieve(agentId), 8000, "agents.retrieve");
   const before = effortOf(agent);
-  const window = getAgentDef(key)?.contextWindowLimit;
   if (handleOf(agent) !== handle) {
     await withTimeout(c.agents.update(agentId, { model: handle }), 15000, "agents.update");
-    if (window) await withTimeout(c.agents.update(agentId, { contextWindowLimit: window }), 8000, "agents.update");
+    await applyAutoCompact(agentId, key);
   }
   const levels = await levelsOf(handle);
-  const level = !levels.length ? null : before && levels.includes(before) ? before : levels[0];
+  const level = levels.length ? pick(levels, before) ?? null : null;
   if (level) await saveAgentEffort(agentId, level);
   return { model: handle, level, kept: !!level && level === before };
+}
+
+/**
+ * An agent still on an openai-compatible name of an account that has Letta Code's own provider ("openai-compatible/<model>" of the main
+ * account, "openai-compatible/~<account>/<model>" of another) moves to that provider's name of the same model, when the account is
+ * connected and Letta Code's catalog has the model: the same model, now with Letta Code's levels, window, pictures and caching. Its level:
+ * the one it had when the model offers it, else the main one's (it ran the main model), else Letta Code's default. Returns the new name,
+ * or null (nothing to move).
+ */
+export async function moveToOwnProvider(agent: any, key: string): Promise<string | null> {
+  const h = handleOf(agent) ?? "";
+  if (!h.startsWith(`${LETTA_PROVIDER}/`)) return null;
+  const rest = h.slice(LETTA_PROVIDER.length + 1);
+  const mark = /^~([a-z0-9-]+)\/(.+)$/.exec(rest);
+  const account = mark ? mark[1] : mainAccount();
+  const model = mark ? mark[2] : rest;
+  if (!account || !isLlmAccount(account) || !accountDef(account).letta) return null;
+  if (!providersView().accounts.some((a) => a.id === account && a.connected)) return null;
+  const to = modelHandle(account, model, null);
+  if (!(await catalog()).some((e) => e?.handle === to)) return null;
+  const main = !mark ? mainEffort() : null;
+  await giveModel(agent.id, key, to, (levels, before) => (before && levels.includes(before) ? before : main && levels.includes(main) ? main : null));
+  return to;
 }
 
 // ---------------------------------------------------------------- the default (AI Providers, The agents' model)
@@ -137,13 +229,33 @@ export type AssignResult = { key: string; ok: boolean; error?: string };
  * has none.
  */
 export async function setDefaultModel(account: string, model: string, effort: string | null, agents: string[]) {
-  const levels = await levelsOf(`${LETTA_PROVIDER}/${model.trim()}`);
+  const handle = modelHandle(account, model.trim(), account);
+  // an account with Letta Code's own provider runs the models Letta Code knows for it
+  const p = accountDef(account).letta;
+  if (p && model.trim() && !(await catalogModels(p)).includes(model.trim())) throw new Error(`Letta Code does not know "${model.trim()}" for ${accountDef(account).label}: choose one of the list.`);
+  const levels = await levelsOf(handle);
   if (effort && levels.length && !levels.includes(effort)) throw new Error(`${model.trim()} offers ${levels.join(", ")}, not "${effort}".`);
   const level = levels.length ? effort : null;
   const keep = listShownAgentDefs().map((d) => d.key).filter((k) => !agents.includes(k));
   const r = await setMainModel(account, model, level, keep);
   const results: AssignResult[] = r.reconnected.ok && agents.length ? await assignDefault(agents) : [];
   return { ...r, level, results };
+}
+
+/** The default thinking effort alone (AI Providers' Thinking effort): one the default model offers; a model with no levels has none. */
+export async function setDefaultEffort(effort: string | null): Promise<string | null> {
+  const handle = mainModelHandle();
+  if (!handle) throw new Error("No default model is chosen yet.");
+  const levels = await levelsOf(handle);
+  const level = levels.length ? effort : null;
+  if (levels.length && (!level || !levels.includes(level))) throw new Error(`The default model offers ${levels.join(", ")}, not "${effort ?? ""}".`);
+  saveMainEffort(level);
+  return level;
+}
+
+/** Each agent gets the default model and thinking effort (Assign to agents, Apply): the default as it is saved, not changed. */
+export async function assignDefaultTo(keys: string[]): Promise<{ level: string | null; results: AssignResult[] }> {
+  return { level: mainEffort(), results: await assignDefault(keys) };
 }
 
 /** Each agent gets the default model and thinking effort. Per agent: done, or why not (busy, not set up yet). */

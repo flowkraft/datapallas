@@ -12,6 +12,7 @@ import { LIMITS, type AgentInfo, type TurnResult } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
 import { markClosing } from "./rooms";
 import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } from "./todo";
+import { RoomChoices } from "./roomChoices";
 import { agentMark, tellEdit } from "../feedback/feedback";
 
 /*
@@ -56,8 +57,8 @@ export class MeetingRoom implements TodoHost {
   lang: SpeakLang = "en";
   /** Continued from the History: its earlier part is kept, so it cannot be cancelled (only ended). */
   continued = false;
-  /** Each member's thinking level in this meeting only (Thinking on its card); none: its saved level. */
-  private efforts = new Map<string, string>();
+  /** Each member's model and thinking level in this meeting only (its card; roomChoices.ts); none: its own. */
+  readonly choices = new RoomChoices();
   private inbox: Slot[] = [];
   private speakingSince = 0;
   private hushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -200,12 +201,12 @@ export class MeetingRoom implements TodoHost {
     this.pump();
     return true;
   }
-  /** /plan-write: the first agent writes the minutes of the meeting so far, then a plan from them, through its queue at its thinking level in
+  /** /plan-write: the first agent writes the minutes of the meeting so far, then a plan from them, through its queue on its model and level in
    * this meeting (meeting/plan.ts minutesThenPlan); the meeting goes on. How it goes shows as notices. */
   private planWrite() {
     const notice = (text: string) => this.ui({ t: "notice", text });
     const ask: Ask = async (agent, text) => {
-      const r = await this.deps.turn(agent, text, new AbortController().signal, () => {}, "meeting", this.efforts.get(agent) ?? null);
+      const r = await this.deps.turn(agent, text, new AbortController().signal, () => {}, "meeting", this.choices.turn(agent));
       return { reply: r.text, failed: r.failed };
     };
     void minutesThenPlan(this.room, this.meeting.participants[0].key, (k) => this.nameOf(k), ask, notice)
@@ -254,10 +255,8 @@ export class MeetingRoom implements TodoHost {
   }
   /** "I speak": the speech to text is told this language from now on (and again when the worker joins anew). */
   listen(lang: SpeakLang) { this.lang = lang; this.ctl({ t: "listen", lang }); }
-  /** The member thinks at `level` in this meeting only (null: its saved level again). */
-  setEffort(agent: string, level: string | null) { if (level) this.efforts.set(agent, level); else this.efforts.delete(agent); }
-  /** After the meeting: the members it changed think at their saved levels again at once. */
-  private dropEfforts() { const keys = [...this.efforts.keys()]; this.efforts.clear(); for (const k of keys) void dropTurnEffort(k); }
+  /** After the meeting: the members it changed run on their own models at their saved levels again at once. */
+  private dropChoices() { for (const k of this.choices.drop()) void dropTurnEffort(k); }
   /** Cancel meeting: over, and nothing of it is kept: no minutes, no closing catch-up (the caller deletes its History). */
   async cancel() {
     if (this.ended) return;
@@ -268,7 +267,7 @@ export class MeetingRoom implements TodoHost {
     this.releaseHolders();
     this.releaseSpeech();
     this.meeting.cancel();
-    this.dropEfforts();
+    this.dropChoices();
     this.todo.close();
     await Promise.resolve(this.deps.close(this.room)).catch(() => {});
   }
@@ -283,7 +282,7 @@ export class MeetingRoom implements TodoHost {
     this.releaseSpeech();
     this.meeting.end(reason);
     markClosing(this.room, this.meeting.closing); // Continue and Write minutes wait until its minutes are written and sent
-    void this.meeting.closing.finally(() => this.dropEfforts()); // the closing catch-ups still at the meeting's levels
+    void this.meeting.closing.finally(() => this.dropChoices()); // the closing catch-ups still on the meeting's models and levels
     this.todo.close(); // it stays with the meeting, read only (the closing catch-ups tell every agent)
     this.ui({ t: "ended", reason });
     await Promise.resolve(this.deps.close(this.room)).catch(() => {});
@@ -348,7 +347,7 @@ export class MeetingRoom implements TodoHost {
     };
     let failed: string | null = null;
     try {
-      failed = (await this.deps.turn(agent.key, message, ac.signal, (t) => take(filter.push(t)), "meeting", this.efforts.get(agent.key) ?? null)).failed;
+      failed = (await this.deps.turn(agent.key, message, ac.signal, (t) => take(filter.push(t)), "meeting", this.choices.turn(agent.key))).failed;
     } catch (e) { failed = (e as Error)?.message || String(e); }
     take(filter.flush());
     flushText();
@@ -378,6 +377,7 @@ export function meetingFromCall(call: VoiceCall, invitee: AgentInfo, by: string,
   if (!first) return "The agent of this call cannot be in a meeting.";
   if (invitee.key === first.key) return `${first.displayName} is already in this call.`;
   const m = new MeetingRoom({ room: call.room, participants: [first, invitee], mode: call.mode, device: call.device, block: call.block, tz: call.tz, all, todo: call.todoBox }, deps);
+  m.choices.take(call.choices, [first.key]); // the call's model and level for its agent go on in the meeting
   const waiting = call.handOver();
   m.meeting.seed(call.lines.map((l) => ({ speaker: l.speaker, text: l.text, ...(l.via ? { via: l.via } : {}) })), first, invitee, by);
   m.hello(call.device);

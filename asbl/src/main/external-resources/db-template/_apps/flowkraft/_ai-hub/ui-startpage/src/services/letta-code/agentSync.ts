@@ -8,7 +8,8 @@ import { withAgentTurn } from "./queue";
 import { agentSeedFiles, skillCatalog, type SeedFile } from "./seeds";
 import { seedStep } from "./seedPlan";
 import { mainEffort, mainModelHandle } from "./aiProviders";
-import { saveAgentEffort } from "./modelChoice";
+import { moveToOwnProvider, saveAgentEffort } from "./modelChoice";
+import { applyAutoCompact } from "./autoCompact";
 
 export type SyncResult = {
   key: string;
@@ -19,7 +20,7 @@ export type SyncResult = {
   seeded: string[];
   /** Memory files that exist and were left alone: the repository's unchanged ones, and the agent's own (human.md, MEMORY.md) even if they differ. */
   kept: string[];
-  /** Agent fields that were changed (description, tags, contextWindowLimit). */
+  /** Agent fields that were changed (description, tags, contextWindowLimit, model: the same model moved to its account's own provider). */
   updated: string[];
   /** Skill files taken away: a hub skill the agent no longer has (Manage Skills, or a definition that dropped it). */
   removed: string[];
@@ -66,13 +67,20 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
   const agentId: string = agent.id;
   const result: SyncResult = { key: def.key, agentId, action: created ? "created" : "unchanged", seeded: [], kept: [], updated: [], removed: [] };
 
-  // The model of an agent that exists is the user's (AI Providers, the debug page): the definition's model only creates the agent.
+  // The model of an agent that exists is the user's (AI Providers, the debug page): the definition's model only creates the agent. The
+  // same model only moves from the openai-compatible provider to its account's own provider in Letta Code (modelChoice.ts moveToOwnProvider).
+  if (!created) {
+    const moved = await moveToOwnProvider(agent, def.key).catch((e: any) => { console.warn(`[agent-sync] ${def.key}: its model stays as it is: ${e?.message || e}`); return null; });
+    if (moved) { result.updated.push("model"); agent = await client.agents.retrieve(agentId); }
+  }
   const change: Record<string, unknown> = {};
   if (!created && (agent.description ?? "") !== def.description) { change.description = def.description; result.updated.push("description"); }
   if (def.tags && !sameTags(agent.tags, def.tags)) { change.tags = def.tags; result.updated.push("tags"); }
-  const currentWindow = agent.model_settings?.context_window_limit ?? agent.context_window_limit;
-  if (def.contextWindowLimit && currentWindow !== def.contextWindowLimit) { change.contextWindowLimit = def.contextWindowLimit; result.updated.push("contextWindowLimit"); }
   if (Object.keys(change).length) await client.agents.update(agentId, change);
+  // the window is Auto Compact's: the agent's point on its model, a definition's contextWindowLimit at most (autoCompact.ts)
+  const currentWindow = agent.model_settings?.context_window_limit ?? agent.context_window_limit;
+  const at = await applyAutoCompact(agentId, def.key);
+  if (at?.window && at.window !== currentWindow) result.updated.push("contextWindowLimit");
 
   for (const f of files) {
     const step = seedStep(f.path, await readMemoryFile(agentId, f.path), f.content);

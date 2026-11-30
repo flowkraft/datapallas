@@ -105,11 +105,20 @@ export async function configureAiProvider(page: Page, model: string = E2E_AI_MOD
     .catch(() => { throw new Error(`[cfg] the ${E2E_AI_ACCOUNT} account did not show "connected" after Save.`); });
   mark('key saved (kept by the key-proxy)');
 
-  await page.locator('#ai-main-model-account').selectOption(E2E_AI_ACCOUNT, { timeout: 6000 });
-  await page.locator('#ai-main-model-input').fill(model);
-  // Assign to agents opens the agents' list, all of them ticked; Apply is enabled once the list is read (Letta Code)
-  await page.locator('#ai-assign-button').click({ timeout: 6000 });
-  await page.locator('#ai-main-model-apply').click({ timeout: 30_000 });
+  // Change opens the models window: the model searched, then Use and Yes make it the default at once (the window closes)
+  await page.locator('#ai-main-model-change').click({ timeout: 6000 });
+  const win = page.locator('[data-testid="model-picker"]');
+  await win.locator('[data-testid="model-search"]').fill(model);
+  const row = win.locator(`[data-testid="model-row"][data-account="${E2E_AI_ACCOUNT}"][data-model="${model}"]`).first();
+  await row.waitFor({ state: 'visible', timeout: 30_000 })
+    .catch(() => { throw new Error(`[cfg] the models window does not list "${model}" for ${E2E_AI_ACCOUNT}.`); });
+  if (await row.locator('[data-testid="model-current"]').count()) await win.locator('[data-testid="model-picker-close"]').click();
+  else {
+    await row.locator('[data-testid="model-use"]').click({ timeout: 6000 });
+    await row.locator('[data-testid="sure-yes"]').click({ timeout: 6000 });
+    await win.waitFor({ state: 'detached', timeout: 120_000 })
+      .catch(() => { throw new Error(`[cfg] "${model}" did not become the default (the models window stayed open).`); });
+  }
   await page
     .waitForFunction(
       (m) => (document.querySelector('#ai-main-model-current')?.textContent || '').includes(m),
@@ -118,6 +127,21 @@ export async function configureAiProvider(page: Page, model: string = E2E_AI_MOD
     )
     .catch(() => { throw new Error(`[cfg] the agents' main model did not become "${model}".`); });
   mark(`main model = ${model}`);
+  // Assign to agents opens the agents' list, all of them ticked; Apply gives them the default (disabled while none is set up yet:
+  // they get the default when they are)
+  await page.locator('#ai-assign-button').click({ timeout: 6000 });
+  const apply = page.locator('#ai-main-model-apply');
+  await apply.waitFor({ state: 'visible', timeout: 6000 });
+  await page.waitForFunction(() => !document.querySelector('#ai-assign-menu .loading'), null, { timeout: 30_000 }).catch(() => {});
+  if (await apply.isEnabled()) {
+    await apply.click({ timeout: 6000 });
+    await page.locator('#ai-assign-menu').waitFor({ state: 'detached', timeout: 120_000 })
+      .catch(() => { throw new Error(`[cfg] Assign to agents did not give "${model}" to every agent.`); });
+    mark('given to the agents');
+  } else {
+    await page.locator('#ai-assign-cancel').click({ timeout: 6000 });
+    mark('no agent set up yet: they get the default when they are');
+  }
 }
 
 /** What /api/agents-lc answers: the shown agents' cards and the state of the sync. */

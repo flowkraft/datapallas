@@ -27,13 +27,14 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*
 ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/agent-browser/chrome/chrome
 
-# Each agent runs as its own Linux user (patches/README.md): the users, then the patch of Letta Code's bundle. The build stops when
-# the bundle is not the expected one.
+# Each agent runs as its own Linux user (patches/README.md): the users, then the patch of Letta Code's bundle. Then the model list's
+# ids (patches/catalog-ids.mjs), so no set of connected providers empties it. The build stops when the bundle is not the expected one.
 COPY helpers/letta-code/patches /patches
 RUN set -eux; \
     chmod 755 /patches; chmod 644 /patches/*; chmod 755 /patches/*.sh; \
     sh /patches/agent-users.sh; \
-    node /patches/agent-run.mjs "$(npm root -g)/@letta-ai/letta-code/letta.js"
+    node /patches/agent-run.mjs "$(npm root -g)/@letta-ai/letta-code/letta.js"; \
+    node /patches/catalog-ids.mjs "$(npm root -g)/@letta-ai/letta-code/letta.js"
 
 COPY --chmod=755 helpers/letta-code/start.sh /usr/local/bin/letta-code-start
 COPY --chmod=755 helpers/letta-code/move-old-artifacts.sh /usr/local/bin/move-old-artifacts.sh

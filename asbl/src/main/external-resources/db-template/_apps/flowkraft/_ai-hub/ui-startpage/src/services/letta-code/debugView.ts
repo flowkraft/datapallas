@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { getAgentDef, listAgentDefs } from "../../agents-lc/registry";
 import { getLettaCodeClient, withTimeout } from "./client";
 import { compactPointOf, contextWindowOf, LETTA_CODE_RESERVE, newbornOf } from "./context";
+import { autoCompactOf } from "./autoCompact";
+import type { Source } from "./autoCompactRules";
 import { eventSummaries, transcriptFacts } from "./events";
 import { agentRecordOf, conversationDir } from "./lettaData";
 import { lifelongConversationId } from "./lifelong";
@@ -22,7 +24,8 @@ export type GlanceRow = {
   model: string | null; thinking: { set: string | null; levels: string[] } | null; busy: string | null; lastRun: string | number | null;
   ctx: null | { used: number; window: number | null; threshold: number | null; pct: number | null; at: number; fromCompaction: boolean };
   newborn: null | { tokens: number; parts: { system: number; memory: number; skills: number; tools: number }; measured: { tokens: number; at: number; model: string | null } | null };
-  autoCompact: { threshold: number | null; reserve: number };
+  /** threshold: where it compacts now (its record's window); source: own value, its model's default, the global value or off (autoCompact.ts); modelWindow: the model's own. */
+  autoCompact: { threshold: number | null; reserve: number; source: Source | null; modelWindow: number | null };
   compactions: number; lastCompaction: number | null; toolCalls: number; failed: number; lastToolCall: number | null;
 };
 
@@ -41,6 +44,7 @@ export async function glanceRows(): Promise<GlanceRow[]> {
     const a = await agentRecordOf(def.key).catch(() => undefined);
     const facts = a ? await transcriptFacts(def.key).catch(() => null) : null;
     const window = contextWindowOf(a), threshold = compactPointOf(a);
+    const ac = a ? await autoCompactOf(def.key, a).catch(() => null) : null;
     const nb = a ? await newbornOf(def.key, a) : null;
     const s = sums[def.key];
     const last = facts?.last ?? null;
@@ -49,7 +53,7 @@ export async function glanceRows(): Promise<GlanceRow[]> {
       model: a?.model ?? null, thinking: a ? await thinkingOf(a).catch(() => null) : null, busy: busyLine(def.key), lastRun: a?.last_run_completion ?? null,
       ctx: last ? { used: last.used, window, threshold, pct: pct(last.used, threshold ?? window), at: last.at, fromCompaction: last.fromCompaction } : null,
       newborn: nb ? { tokens: nb.tokens, parts: nb.parts, measured: facts?.newborn ?? null } : null,
-      autoCompact: { threshold, reserve: LETTA_CODE_RESERVE },
+      autoCompact: { threshold, reserve: LETTA_CODE_RESERVE, source: ac?.source ?? null, modelWindow: ac?.modelWindow ?? null },
       compactions: s?.compactions ?? 0, lastCompaction: s?.lastCompaction ?? null,
       toolCalls: s?.toolCalls ?? 0, failed: s?.failed ?? 0, lastToolCall: s?.lastToolCall ?? null,
     };
@@ -133,12 +137,14 @@ export async function agentDebug(key: string) {
   const facts = await transcriptFacts(key).catch(() => null);
   const charsOf = (types: string[]) => msgs.messages.filter((m) => types.includes(m.type)).reduce((n, m) => n + m.text.length, 0);
   const window = contextWindowOf(a), threshold = compactPointOf(a);
+  const ac = await autoCompactOf(key, a).catch(() => null);
   const nb = await newbornOf(key, a);
   const items = facts?.items ?? [];
   const calls = items.filter((e) => e.type === "Tool call");
   return {
     key, name: def.displayName, dormant: !!def.dormant, created: true as const, agentId: a.id, model: a.model ?? null, thinking: await thinkingOf(a).catch(() => ({ set: null, levels: [] })),
     busy: isBusy(key), lastRun: a.last_run_completion ?? null, window, threshold, reserve: LETTA_CODE_RESERVE,
+    compactSource: ac?.source ?? null, modelWindow: ac?.modelWindow ?? null,
     context: facts?.last ? { ...facts.last, pct: pct(facts.last.used, threshold ?? window) } : null,
     newborn: nb ? { ...nb, measured: facts?.newborn ?? null } : null,
     baseSystem: String(a.system ?? ""),

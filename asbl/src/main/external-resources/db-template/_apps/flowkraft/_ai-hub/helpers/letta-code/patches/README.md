@@ -1,4 +1,4 @@
-# letta-code patches: each agent runs as its own Linux user
+# letta-code patches: each agent runs as its own Linux user (and the model list stays whole)
 
 The `letta-code` service (`../Dockerfile`) is the official Letta Code image at the pinned version. One Letta Code process, as root,
 serves all six agents. These files give each agent its own Linux user, so an agent's commands and file tools stay out of Letta Code's
@@ -29,10 +29,16 @@ The folder is copied into the image as `/patches` (root's, read-only for everyon
   Letta Code's data (except the agent's own memory and outputs), `/run/letta` (the App Server token), `/proc` and `/home`; the write
   tools write only in the installation, `/tmp` and the agent's own memory. Three places of `letta.js` change (`startShellProcess`, the
   guard in `evaluateCrossAgentGuard`, `trySpawnWithLauncher`).
+- `catalog-ids.mjs` (image build, not about the agents' users): patches `letta.js` so the model list stays whole whatever providers
+  are connected. Letta Code drops its whole local model catalog (every thinking level and context window) when two entries share an
+  id, and its ids can meet across providers: with OpenAI, OpenCode Go and OpenRouter connected, OpenAI's `gpt-6-luna` is named by its
+  handle `openai/gpt-6-luna` and OpenRouter's `openrouter/openai/gpt-6-luna` keeps its own id, the same `openai/gpt-6-luna`. The patch
+  names a shared id's entries by their handle (plus the level), so every entry is kept; ids that were unique stay as they are. One
+  place of `letta.js` changes (the `applyCatalogModels` call in `refreshRuntimeModelCatalog`). Drop it once Letta Code fixes this.
 
 **Update Letta Code:** change the version in `../Dockerfile` and in `ui-startpage/package.json` together. The image build stops with
-`agent-run: expected 1 x, found 0 x: ...` when a patched place moved: find the same code in the new `letta.js` and adjust that anchor
-in `agent-run.mjs`.
+`agent-run: expected 1 x, found 0 x: ...` (or `catalog-ids: ...`) when a patched place moved: find the same code in the new `letta.js`
+and adjust that anchor in `agent-run.mjs` (or `catalog-ids.mjs`).
 
 **Add an agent:** a line in `agent-users.conf` (the next free uid), named like the agent; rebuild the image. Until then its commands run
 as `agent-none`, which can open nothing of the agents'.

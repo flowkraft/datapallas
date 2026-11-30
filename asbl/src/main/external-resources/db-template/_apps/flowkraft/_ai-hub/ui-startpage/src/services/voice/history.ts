@@ -12,7 +12,9 @@ export type MinutesDoc = { state: "writing" | "ok" | "failed"; at: number; text?
 /** A meeting's plan (meeting/plan.ts, Write Plan): the file one of its agents writes from the minutes (`path`: the agents' path); `answers`:
  * what the writer said when the file was not written. */
 export type PlanDoc = { state: "writing" | "ok" | "failed"; at: number; writer: string; path: string; error?: string; answers?: string[] };
-export type RoomDoc = { title?: string; minutes?: MinutesDoc; plan?: PlanDoc; pad?: unknown; values?: Record<string, string>; todo?: { items?: { state?: string }[] } };
+export type RoomDoc = { title?: string; minutes?: MinutesDoc; plan?: PlanDoc; pad?: unknown; values?: Record<string, string>; todo?: { items?: { state?: string }[] };
+  /** A call's own model and thinking level for its agent (roomActions.ts), for its Continue. */
+  choice?: { agent: string; level: string | null; model: string | null } };
 /** The rooms the hub itself opens (the token route: `voice-<ms>-<8 hex>`). */
 export const REAL_ROOM = /^voice-\d{10,}-[0-9a-f]{8}$/;
 export const TITLE_MAX = 200;

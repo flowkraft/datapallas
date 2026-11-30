@@ -4,6 +4,7 @@ import { checkInvitation } from "./meeting/meeting";
 import type { AgentInfo } from "./meeting/types";
 import { MeetingRoom, restoredFrom } from "./meetingRoom";
 import { WRAPPING, addRoom, isClosing, liveRooms, meetingWith, roomOf, type LiveRoom } from "./rooms";
+import { restoreCallChoice } from "./roomActions";
 
 /*
  * Starting a call, a meeting, or the Continue of either (the token route): who may be in it, and the room's brain registered. An agent is in
@@ -60,6 +61,7 @@ export function continueRoom(room: string, where: Where & { mode?: Mode }, all: 
   const topic = typeof start?.data?.topic === "string" ? start.data.topic : undefined; // the agent is told it again
   const live = new VoiceCall({ room, agent: agent.key, voiceId: agent.voiceId, mode, device: where.device, block: where.block, tz: where.tz, continued: true, topic }, deps);
   addRoom(live);
+  void restoreCallChoice(live).catch(() => {}); // the model and level it had (roomActions.ts)
   live.todo.load(); // its todo list goes on, if it had one
   if (live.todo.list) live.todo.resume();
   return { ok: true, live };

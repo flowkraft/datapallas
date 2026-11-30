@@ -41,9 +41,7 @@ export type CallState = { agent: string; room: string; status: "connecting" | "o
   /** The todo list of the call or meeting (none until the user types /todolist); `todoOpen`: its window is shown (☑ d/t, Alt+3). */
   todo?: TodoView; todoOpen?: boolean;
   /** The microphone off in voice mode (Mute); `lang`: the language the user speaks (I speak); `continued`: from the History (no Cancel). */
-  muted?: boolean; lang?: SpeakLang; continued?: boolean;
-  /** A meeting's own thinking levels, per member (Thinking on its card): for this meeting only. */
-  efforts?: Record<string, string> };
+  muted?: boolean; lang?: SpeakLang; continued?: boolean };
 
 type LkRoom = {
   connect: (url: string, token: string) => Promise<void>; disconnect: () => Promise<void>;
@@ -289,6 +287,15 @@ export function meetingAction(action: "pick" | "skip" | "edit" | "edit-line" | "
   return post({ room: state.room, action, ...o });
 }
 /** A command of the room typed in its box (/todolist …): sent as typed, not shown as a line (the room answers with a notice). */
+/** /autocompact typed in a call or meeting: the AI Hub answers it, no agent gets it (Auto Compact). The answer, or why it failed. */
+export async function autoCompactCommand(text: string): Promise<string> {
+  if (!state || state.status === "ended") return "The call is over.";
+  try {
+    const r = await fetch("/api/voice/room", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room: state.room, action: "autocompact", text }) });
+    const j = await r.json().catch(() => ({}));
+    return r.ok ? String(j.said ?? "") : String(j.error || `the AI Hub answered ${r.status}`);
+  } catch { return "Could not reach the AI Hub."; }
+}
 export function sendCommand(text: string, block: string): Promise<string | null> {
   if (!state || state.status === "ended") return Promise.resolve("The call is over.");
   return post({ room: state.room, action: "typed", text, block });
@@ -334,13 +341,10 @@ export async function setSpeakLang(lang: SpeakLang): Promise<string | null> {
   set({ lang });
   return post({ room: state.room, action: "lang", lang });
 }
-/** A member's thinking level in this meeting only (its saved one again: the choice is dropped). The error, or null. */
-export async function setMeetingEffort(agent: string, level: string): Promise<string | null> {
-  if (state?.status !== "on" || state.kind !== "meeting") return "The meeting is over.";
-  const room = state.room;
-  const e = await post({ room, action: "thinking", agent, level });
-  if (!e && state?.room === room) set({ efforts: { ...state.efforts, [agent]: level } });
-  return e;
+/** An agent's thinking level (`level`) or model (`model`) in this call or meeting only (its own again: the choice is dropped). The error, or null. */
+export async function chooseInRoom(agent: string, what: { level: string } | { model: string }): Promise<string | null> {
+  if (state?.status !== "on") return state?.kind === "meeting" ? "The meeting is over." : "The call is over.";
+  return post({ room: state.room, action: "level" in what ? "thinking" : "model", agent, ...what });
 }
 /** Cancel meeting: it is over and nothing of it is kept (no minutes, no History row): back to New call. The error, or null. */
 export async function cancelMeeting(): Promise<string | null> {
