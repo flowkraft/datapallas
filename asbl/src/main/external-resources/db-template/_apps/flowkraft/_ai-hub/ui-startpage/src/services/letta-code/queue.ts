@@ -5,7 +5,7 @@
  * waiting when its caller leaves (its signal aborts) drops out of the line.
  * Kept on globalThis, so a hot reload does not forget who holds an agent.
  */
-export type Door = "chat" | "window" | "voice" | "meeting" | "api" | "kilo" | "prompts" | "a2a" | "sync" | "system";
+export type Door = "chat" | "window" | "voice" | "meeting" | "api" | "kilo" | "prompts" | "a2a" | "actions" | "sync" | "system";
 export type Holder = { agent: string; door: Door; label: string; since: number };
 type Waiter = { agent: string; door: Door; since: number };
 

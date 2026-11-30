@@ -1,0 +1,18 @@
+{
+  "actions": {
+    "status-line": {
+      "title": "One-Line Status",
+      "text": [
+        "Tell me in one line what you are working on now, and what is stuck, if anything."
+      ]
+    },
+    "remember-what-matters": {
+      "title": "Remember What Matters",
+      "ticked": false,
+      "text": [
+        "Look back over your recent work with me and save in your memory what is worth keeping for later: decisions, preferences, facts about my data and my reports.",
+        "Then tell me in one line what you saved, or that nothing new was worth saving."
+      ]
+    }
+  }
+}

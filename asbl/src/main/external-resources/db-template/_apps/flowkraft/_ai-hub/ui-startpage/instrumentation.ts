@@ -18,4 +18,6 @@ export async function register(): Promise<void> {
   whisper.ensureLoop();
   const { closeLostMeetingsAtStart } = await import('./src/services/voice/lost');
   void closeLostMeetingsAtStart().catch(() => {});
+  // the Actions window's turns a restart ended: failed (src/services/agent-actions/actions.ts)
+  try { (await import('./src/services/agent-actions/actions')).failUnfinishedAtStart(); } catch (e) { console.warn(`[actions] ${(e as Error).message}`); }
 }

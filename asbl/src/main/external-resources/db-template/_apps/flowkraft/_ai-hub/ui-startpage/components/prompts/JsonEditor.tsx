@@ -12,7 +12,8 @@ const INK: Record<Piece["kind"], string | undefined> = { key: "#79c0ff", string:
 
 const painted = (line: string) => paintJson(line).map((p, i) => (INK[p.kind] ? <span key={i} style={{ color: INK[p.kind] }}>{p.text}</span> : p.text));
 
-export function JsonEditor({ value, onChange, height, boxRef }: { value: string; onChange: (text: string) => void; height: string; boxRef?: Ref<HTMLTextAreaElement> }) {
+export function JsonEditor({ value, onChange, height, boxRef, testId = "prompts-doc", label = "The prompts file (JSON)" }:
+  { value: string; onChange: (text: string) => void; height: string; boxRef?: Ref<HTMLTextAreaElement>; testId?: string; label?: string }) {
   const err = useMemo(() => jsonError(value), [value]);
   const lines = useMemo(() => value.split("\n").map((l, i, all) => {
     const nl = i < all.length - 1 ? "\n" : "";
@@ -24,7 +25,7 @@ export function JsonEditor({ value, onChange, height, boxRef }: { value: string;
     <div style={{ height, overflowY: "auto", background: "#0d1117", color: "#e6edf3", borderRadius: ".375rem" }}>
       <div style={{ position: "relative", minHeight: "100%" }}>
         <pre aria-hidden style={{ ...FONT, color: "inherit", background: "transparent" }}>{lines}{"\n"}</pre>
-        <textarea ref={boxRef} data-testid="prompts-doc" aria-label="The prompts file (JSON)" spellCheck={false} autoCapitalize="off" autoComplete="off" value={value}
+        <textarea ref={boxRef} data-testid={testId} aria-label={label} spellCheck={false} autoCapitalize="off" autoComplete="off" value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); document.execCommand("insertText", false, "  "); } }} // Tab indents (and stays undoable)
           style={{ ...FONT, position: "absolute", inset: 0, width: "100%", height: "100%", outline: "none", resize: "none", overflow: "hidden", background: "transparent", color: "transparent", caretColor: "#e6edf3" }} />

@@ -116,9 +116,12 @@ const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((r) => { const t = setTimeout(r, ms); signal.addEventListener("abort", () => { clearTimeout(t); r(); }, { once: true }); });
 
 type TurnOutcome = { text: string; failed: string | null; usage: Usage };
+/** What a turn's caller may add: `onStart`, called when the turn is the agent's (it waited its turn in the queue); `label`, the queue's words for it. */
+export type TurnHooks = { onStart?: () => void; label?: string };
 
 /** The doors whose turns bring the agent the feedback on its messages (feedback.ts): the ones that talk with people, not the hub's own work. */
-const FEEDBACK_DOORS = new Set<Door>(["chat", "window", "voice", "meeting", "api", "prompts", "a2a"]);
+const FEEDBACK_DOORS = new Set<Door>(["chat", "window", "voice", "meeting", "api", "prompts", "a2a", "actions"]);
+const LABELS: Partial<Record<Door, string>> = { kilo: "Kilo Code", voice: "a call", meeting: "a meeting", prompts: "a prompt sent from the Prompts tab", a2a: "a message of another agent", actions: "an action sent from the Actions window" };
 
 /** The feedback block in front of a message (its first text part, for one with pictures). */
 function withFeedback(message: Sendable, block: string): Sendable {
@@ -134,8 +137,9 @@ function withFeedback(message: Sendable, block: string): Sendable {
  * turn, or takes the caller out of the queue (LeftTheQueue). `effort`: a meeting's own thinking level for the agent (turnEffort.ts);
  * none, the agent's saved one.
  */
-export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, effort: string | null = null): Promise<TurnOutcome> {
+export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, effort: string | null = null, hooks: TurnHooks = {}): Promise<TurnOutcome> {
   return withAgentTurn(known.def.key, door, async () => {
+    try { hooks.onStart?.(); } catch { /* the caller's own */ }
     // the feedback on its messages since its last turn, in front (given back below when the turn answers nothing)
     const fed = FEEDBACK_DOORS.has(door) ? takeFeedback(known.def.key) : [];
     const block = fed.length ? feedbackBlock(fed, known.def.key, (k) => getAgentDef(k)?.displayName ?? k) : "";
@@ -179,7 +183,7 @@ export async function runTurn(known: KnownAgent, message: Sendable, signal: Abor
       if (fed.length && failed && !text) giveBackFeedback(known.def.key, fed);
     }
     return { text, failed, usage };
-  }, { signal, label: door === "kilo" ? "Kilo Code" : door === "voice" ? "a call" : door === "meeting" ? "a meeting" : door === "prompts" ? "a prompt sent from the Prompts tab" : "OpenAI endpoint" });
+  }, { signal, label: hooks.label ?? LABELS[door] ?? "OpenAI endpoint" });
 }
 
 /** POST /api/openai/<agent>/v1/chat/completions. `pathAgent` is the path's agent (`kilo` for Kilo Code's one provider). */

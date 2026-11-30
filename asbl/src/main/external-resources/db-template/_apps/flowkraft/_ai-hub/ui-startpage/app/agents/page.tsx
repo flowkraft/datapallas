@@ -9,6 +9,7 @@ import { PlansView } from '@/components/agents-lc/PlansView';
 import { openTeamSettings } from '@/lib/team/teamSettings';
 import { MeetingsPanel } from '@/components/agents-lc/MeetingsPanel';
 import { openAgentChat } from '@/lib/hub-window/windowStore';
+import { ActionsButton } from '@/components/agents-lc/ActionsModal';
 
 /**
  * The Agents page on Letta Code, two tabs. The Team: a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the
@@ -98,6 +99,7 @@ export default function AgentsLcPage() {
               </button>
             ))}
           </div>
+          <ActionsButton />
         </div>
         {tab === 'team' && (
           <p className="text-base-content/60 -mt-2">

@@ -82,6 +82,11 @@ function ensureDb() {
     CREATE TABLE IF NOT EXISTS feedback_pending (id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS feedback_pending_agent ON feedback_pending (agent, id);
   `);
+  // Actions (src/services/agent-actions/actions.ts): one send of actions to several agents, and each agent's row of it
+  _sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS action_batch (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS action_row (batch TEXT NOT NULL, agent TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (batch, agent));
+  `);
   _sqlite.pragma("busy_timeout = 5000");
 
   // Seed defaults (INSERT OR IGNORE — atomic, no race condition)

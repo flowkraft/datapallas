@@ -90,6 +90,7 @@ const AI_ROUTES = [
   '/api/sensitive',
   '/api/prompts',
   '/api/feedback',
+  '/api/agent-actions',
   '/agents',
   '/agents-debug',
   '/workspaces',
