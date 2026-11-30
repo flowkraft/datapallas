@@ -17,6 +17,8 @@ import { loadDoc, voiceLabel } from "../voice/voiceSettings";
 export type TeamCard = {
   key: string;
   name: string;
+  /** Shown after the name on its card: "Athena (Data Lead)". */
+  role?: string;
   description: string;
   /** Mnemosyne's Chat is her own page; the others' opens the AI Hub window on their tab. */
   chatHref: string;
@@ -31,6 +33,7 @@ export function teamCards(defs: AgentDef[] = listShownAgentDefs()): TeamCard[] {
   return defs.filter((d) => !d.dormant).map((d) => ({
     key: d.key,
     name: d.displayName,
+    role: d.role,
     description: d.description,
     chatHref: d.key === "mnemosyne" ? "/chat2mnemo" : `/agents?chat=${d.key}`,
     hasBoard: BOARD_AGENTS.includes(d.key),

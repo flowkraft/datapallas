@@ -4,6 +4,7 @@ import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
 export const hermes: AgentDef = {
   key: "hermes",
   displayName: "Hermes",
+  role: "UI Apps - Grails",
   description: "Grails portals: self-service document portals and admin screens on Grails and Groovy.",
   model: DEFAULT_MODEL,
   tags: ["web-apps", "admin-panels", "self-service-document-portals", "analytics-dashboards", "stack:grails"],

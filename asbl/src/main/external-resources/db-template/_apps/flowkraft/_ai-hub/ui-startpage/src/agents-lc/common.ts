@@ -6,6 +6,8 @@ export type AgentDef = {
   /** Registry key. It is also the agent's name on the App Server (its Linux user maps from it) and the agent in the endpoint URL. */
   key: string;
   displayName: string;
+  /** The agent's role, after its name on its card of the Agents page: "Athena (Data Lead)". */
+  role?: string;
   /** Other names a user may call the agent by (meetings and speech-recognition hints); the display name stays the official one. */
   aliases?: string[];
   description: string;

@@ -10,6 +10,8 @@ import { openAgentChat } from "@/lib/hub-window/windowStore";
 export type CardView = {
   key: string;
   name: string;
+  /** After the name on the card: "Athena (Data Lead)". */
+  role?: string;
   description: string;
   chatHref: string;
   hasBoard: boolean;
@@ -75,7 +77,7 @@ export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView
             <Head agent={c.key} />
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-semibold">{c.name}</h3>
+                <h3 className="text-lg font-semibold">{c.name}{c.role ? ` (${c.role})` : ""}</h3>
                 <div className="dropdown dropdown-end">
                   <button type="button" tabIndex={0} className="btn btn-ghost btn-xs" aria-label={`More for ${c.name}`}>...</button>
                   <ul tabIndex={0} className="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-10 w-44 p-1 shadow">

@@ -4,6 +4,7 @@ import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
 export const hephaestus: AgentDef = {
   key: "hephaestus",
   displayName: "Hephaestus",
+  role: "Backend Apps & Jobs",
   description: "Backend apps and jobs on Spring Boot and Groovy: crons, ETL pipelines, automation, the data warehouse sync; sign-in (DataPallas users, LDAP, Active Directory, OIDC such as Keycloak) and Rundeck.",
   model: DEFAULT_MODEL,
   tags: ["etl-pipelines", "automation", "jobs", "crons", "scheduling", "backend", "apache-beam", "data-pipelines", "supabase", "redis", "auth"],

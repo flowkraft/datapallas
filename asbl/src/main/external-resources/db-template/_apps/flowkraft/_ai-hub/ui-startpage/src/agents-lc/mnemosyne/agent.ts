@@ -4,6 +4,7 @@ import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
 export const mnemosyne: AgentDef = {
   key: "mnemosyne",
   displayName: "Mnemosyne",
+  role: "Learning Tutor",
   description: "The data tutor: teaches SQL and data modelling by doing, with the DataZeus koans on the Northwind data. Not part of the building team.",
   model: DEFAULT_MODEL,
   tags: ["tutor", "learning", "DataZeus", "sql", "data-modeling", "koans", "education", "hands-on"],

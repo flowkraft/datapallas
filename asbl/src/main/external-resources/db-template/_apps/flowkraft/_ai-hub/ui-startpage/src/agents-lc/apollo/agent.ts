@@ -4,6 +4,7 @@ import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
 export const apollo: AgentDef = {
   key: "apollo",
   displayName: "Apollo",
+  role: "UI Apps - Next.js",
   description: "Next.js apps: self-service portals and dashboards on Next.js, React, TypeScript, Tailwind and daisyUI.",
   model: DEFAULT_MODEL,
   tags: ["web-apps", "admin-panels", "self-service-document-portals", "analytics-dashboards", "stack:nextjs-with-tailwind"],

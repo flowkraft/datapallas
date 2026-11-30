@@ -4,6 +4,7 @@ import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
 export const athena: AgentDef = {
   key: "athena",
   displayName: "Athena",
+  role: "Data Lead",
   description: "DataPallas guru and data modelling / business analysis expert: reports, bursting, distribution, dashboards, cubes, SQL and the installation's administration.",
   model: DEFAULT_MODEL,
   tags: ["DataPallas", "reporting", "sql", "data-modeling", "analytics", "data-warehousing", "olap", "business-analysis"],
