@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import type { Canvas } from "@/lib/db/schema";
 import {
   listCanvases, createCanvas as apiCreateCanvas, deleteCanvas as apiDeleteCanvas,
-  duplicateCanvas, updateCanvas, listDemoCanvases, createCanvasFromDemo,
+  duplicateCanvas, updateCanvas, listDemoCanvases, createCanvasFromDemo, fetchShowSamples,
 } from "@/lib/explore-data/rb-api";
 import { listShareLinks } from "@/lib/explore-data/share-api";
 import { ShareDialog } from "@/components/explore-data/export/ShareDialog";
@@ -40,6 +40,8 @@ export default function DataCanvasListPage() {
   const [demoBusy, setDemoBusy] = useState(false);
   const [newMenu, setNewMenu] = useState(false); // New Canvas's ▾: New from a demo
   const [demoQ, setDemoQ] = useState(""); // the demos' search: every word, in the name or the description
+  // New Canvas's ▾ (New from a demo) only while Show Samples is on: the demos run on the sample connections (rb-api.ts fetchShowSamples)
+  const [showSamples, setShowSamples] = useState(false);
 
   const fetchCanvases = async () => {
     const data = await listCanvases();
@@ -49,6 +51,7 @@ export default function DataCanvasListPage() {
 
   useEffect(() => {
     fetchCanvases();
+    fetchShowSamples().then(setShowSamples);
   }, []);
 
   const handleCreate = async () => {
@@ -176,12 +179,12 @@ export default function DataCanvasListPage() {
         <button
           id="btnNewCanvas"
           onClick={handleCreate}
-          className="flex items-center gap-2 px-4 py-2 rounded-l-lg bg-primary text-primary-content text-sm font-medium hover:bg-primary/90 transition-colors"
+          className={`flex items-center gap-2 px-4 py-2 ${showSamples ? "rounded-l-lg" : "rounded-lg"} bg-primary text-primary-content text-sm font-medium hover:bg-primary/90 transition-colors`}
         >
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>
           New Canvas
         </button>
-        <button
+        {showSamples && <button
           id="btnNewCanvasMore"
           type="button"
           onClick={() => setNewMenu(!newMenu)}
@@ -191,8 +194,8 @@ export default function DataCanvasListPage() {
           className="px-2 py-2 rounded-r-lg bg-primary text-primary-content border-l border-primary-content/25 hover:bg-primary/90 transition-colors"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4" aria-hidden="true"><path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" /></svg>
-        </button>
-        {newMenu && <>
+        </button>}
+        {showSamples && newMenu && <>
           <div className="fixed inset-0 z-30" onClick={() => setNewMenu(false)} />
           <div className="absolute right-0 top-full mt-1 z-40 w-64 bg-base-100 border border-base-300 rounded-box shadow-lg py-1">
             <button

@@ -400,6 +400,20 @@ export async function createCanvas(name: string): Promise<{ id: string }> {
   return res.json();
 }
 
+/** Whether Show Samples is on (Configuration ▸ More Settings; GET /api/system/preferences, open to everyone). "New from a demo" is
+ *  offered only then: the demos run on the sample connections, which the connection list shows only then. Not known (the call
+ *  failed): offered, as before. */
+export async function fetchShowSamples(): Promise<boolean> {
+  try {
+    const res = await fetch(`${RB_BASE}/system/preferences`);
+    if (!res.ok) return true;
+    const v = (await res.json())?.settings?.showsamples;
+    return v === true || v === "true";
+  } catch {
+    return true;
+  }
+}
+
 /** The canvases the dashboard demos ship (#36): what "New from a demo" offers. */
 export async function listDemoCanvases(): Promise<{ id: string; name: string; description?: string | null }[]> {
   const res = await fetch(`${RB_BASE}/explorations/demos`);
