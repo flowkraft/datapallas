@@ -9,7 +9,9 @@
 #   5. a rehearsal with parts APPROVED: record refuses a PASS while approval.proofs does not name each of them (a docker
 #      approval counts for no windows part, a red part stays red), records it once it does; require then says ok and
 #      names the parts not run;
-#   6. release-keep.sh: a step APPROVED is kept in the step list, read back by step-verdict, and is no failure.
+#   6. release-keep.sh: a step APPROVED is kept in the step list, read back by step-verdict, and is no failure;
+#   7. release-publish.sh preflight docker (UPLOAD=no, a dry run): with the approval, the Windows VM is not checked (the
+#      Windows proof is not run), said in a NOTE line. Without one it asks the VM, which this test never does.
 # Every folder is a scratch one; nothing is built, started or uploaded. Takes a few seconds.
 # Callers: a person or an agent, from the shell, after changing PROOFS_APPROVAL.
 #   bash asbl/ci/tests/test-proofs-approval.sh
@@ -95,6 +97,13 @@ check "  no failure for it; a FAIL step still is one" \
   bash -c '[[ "$0" != *"STEP 3/6"* ]] && [[ "$0" == *"STEP 4/6"* ]]' "$out"
 out=$($KEEP step docker 9.9.9 "$C" "DOCKER RELEASE STEP 5/6" SKIPPED "keep" 2>&1); rc=$?
 check "  any other verdict still refused" bash -c '[ "$0" = 2 ]' "$rc"
+
+echo "---- 7. release-publish.sh preflight docker ----"
+out=$(PROOFS_APPROVAL="owner approved" UPLOAD=no DRY_RUN=yes RELEASE_PUBLISH_ENV="$SCRATCH/no-release-publish.env" \
+      bash asbl/ci/release-publish.sh preflight docker 2>&1)
+check "approved: the Windows VM is not checked, said in a NOTE line" \
+  bash -c '[[ "$0" == *"NOTE the Windows VM is not checked: PROOFS_APPROVAL says owner approved"* ]] && [[ "$0" != *"Windows VM answers"* ]]' "$out"
+check "  the dry run recorded nothing" bash -c '[ "$(grep -c "^docker_windows=" "$0")" = 1 ]' "$A"
 
 if [ "$FAILED_CASES" = 0 ]; then echo "ALL PASS  test-proofs-approval"; exit 0; fi
 echo "FAILED  $FAILED_CASES case(s)  test-proofs-approval"; exit 1

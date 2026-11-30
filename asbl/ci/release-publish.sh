@@ -500,9 +500,15 @@ upload_kept() {
 # it says so and the VM is not checked: the orchestrator's linux and keep parts run while the VM packs or tests
 vm_part_in_this_run() {
   case "${DOCKER_RELEASE_PART:-}" in
-    ""|windows) return 0 ;;
+    ""|windows) ;;
     *) echo "NOTE the Windows VM is not checked: DOCKER_RELEASE_PART=$DOCKER_RELEASE_PART has no Windows proof"; return 1 ;;
   esac
+  # PROOFS_APPROVAL (release-state.sh): the Windows proof is not run, so nothing uses the VM (asked as a dry run: nothing
+  # recorded here; part 4 asks again and records it)
+  if DRY_RUN=yes bash "$HERE/release-state.sh" proofs-approval docker windows >/dev/null 2>&1; then
+    echo "NOTE the Windows VM is not checked: PROOFS_APPROVAL says owner approved, the Windows proof is not run"; return 1
+  fi
+  return 0
 }
 
 # preflight docker|files [public] [copy]: see the top of this file

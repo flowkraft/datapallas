@@ -2903,7 +2903,14 @@ win_release() {
   fi
   # the VM, its Docker Desktop, Java and Maven (parts 2 and 3, the light sets, need them), in seconds, before the step 1 guard
   # and the pack (a copy above needs none); it only reads, so a dry run checks it too
-  prereq vm vm-docker vm-java vm-mvn || { echo "FAILED: prerequisites missing (above): nothing packed, staged or copied"; return 1; }
+  # PROOFS_APPROVAL (release-state.sh): with the two light sets and Robot not run, nothing uses the VM's Docker Desktop
+  # (asked as a dry run: nothing recorded here; each part asks again and records it)
+  local vm_docker=vm-docker p
+  n=0; for p in server_light electron_light robot; do
+    RELEASE_COMMIT="$hostc" DRY_RUN=yes bash "$REPO/asbl/ci/release-state.sh" proofs-approval windows "$p" >/dev/null 2>&1 && n=$((n + 1))
+  done
+  [ "$n" != 3 ] || { vm_docker=""; echo "NOTE Docker Desktop on the VM is not checked: PROOFS_APPROVAL says owner approved, the light sets and Robot are not run"; }
+  prereq vm $vm_docker vm-java vm-mvn || { echo "FAILED: prerequisites missing (above): nothing packed, staged or copied"; return 1; }
   RELEASE_COMMIT="$hostc" bash "$REPO/asbl/ci/release-state.sh" step1-guard || return 1
   # the VM's rclone for the upload at the end: in place before the pack, so a failed install shows in a minute, not hours
   # later (a dry run only says whether it is there; UPLOAD=no only what it would do)
