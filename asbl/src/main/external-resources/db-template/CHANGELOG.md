@@ -2,21 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
-### For the next release (its "## <version> - <date>" heading goes above this line)
+## 16.7.0 - 2026-12-01
 
-- **The Agora's agents run on Letta Code** — Athena, Hephaestus, Hermes, Apollo and Mnemosyne are set up by the Agora
-  itself each time it starts: there is no Provision button any more. Provider keys are saved in **AI Providers**
-  (Settings on the Agents page), where the Agora keeps them out of the agents' reach; the Agora's `.env` holds no key.
-  The agents of an earlier version are not carried over: their memory and chat history stay in the old data volume,
-  untouched, and the new agents start fresh.
-- **Element and the Matrix chat are gone, and so is Ollama** — you talk to the agents in the Agora, and in Kilo Code
-  inside Code Server.
-- **The agents' offices** — what the agents write now goes into `_apps/flowkraft/_ai-hub/agents-headquarter/`: an
-  office per agent and a shared lobby for the documents every agent may read. An installation updated from an earlier
-  version gets its `agents-output-artifacts/` files moved into the offices once, at the first start; nothing is
-  overwritten.
-- **Claude Code in Code Server** uses the Anthropic account saved in AI Providers, or else a Claude login; no
-  Anthropic key is kept in Code Server.
+### Added
+
+- **The DataPallas Agora, a new home for your AI Crew** — Work with Athena and the rest of the AI Crew from one place. The agents are ready as soon as the Agora starts, remember your earlier conversations, and keep their work on task boards you can follow.
+- **Talk with the AI Crew** — Call an agent by voice, or bring several agents into one meeting. A meeting ends with its minutes, a to-do list and, if you want, a plan.
+- **Dashboards built for you** — In Explore Data, describe the dashboard you need and Athena builds it on the canvas.
+- **The AI you prefer** — Connect OpenAI, Anthropic, Google Gemini, many other AI providers or your own models, and choose the model the agents use. Your keys stay with DataPallas, never with the agents.
+
+### Changed
+
+- The agents start fresh: those of an earlier version are not carried over.
+- The separate team chat app is no longer included; you talk to the agents in the Agora.
+
+### Fixed
+
+- A report no longer runs without its parameters when **Generate** is pressed too early.
+- Dashboard widgets always show the result of your latest change.
+- Chat2DB works with the Northwind sample databases.
 
 ## 16.6.3 - 2026-11-06
 
