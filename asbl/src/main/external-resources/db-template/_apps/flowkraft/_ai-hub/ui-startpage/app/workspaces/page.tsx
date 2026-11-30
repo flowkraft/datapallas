@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { CodeEditor } from '@/components/CodeEditor';
 import { PreviewPanel } from '@/components/PreviewPanel';
 import { toast } from 'sonner';
+import { appUrl } from '@/lib/app-url';
+import { codeServerWorkspace } from '@/lib/hub-window/tabs';
 
 type FileNode = {
   path: string;
@@ -15,6 +17,16 @@ type FileNode = {
 };
 
 const PREVIEWABLE_EXTENSIONS = new Set(['html', 'htm', 'puml', 'plantuml', 'uml']);
+
+// The page's tabs after the offices: the Code Server on its two workspaces (../__devcontainer/workspaces), each in the
+// colour of its activity bar: the FlowKraft apps, blue; the whole DataPallas installation, red.
+const CODE_TABS = [
+  { key: 'code-flowkraft-apps', label: 'FlowKraft Apps', color: '#00CED1', workspace: '/workspaces/flowkraft-apps.code-workspace', what: 'the FlowKraft apps (_apps/flowkraft)' },
+  { key: 'code-datapallas', label: 'DataPallas', color: '#B22222', workspace: '/workspaces/datapallas.code-workspace', what: 'the whole DataPallas installation' },
+];
+
+const tabClass = (active: boolean) =>
+  `px-3 pb-1 border-b-2 text-xl font-bold ${active ? 'border-primary text-base-content' : 'border-transparent text-base-content/50 hover:text-base-content'}`;
 
 export default function WorkspacesPage() {
   const [selectedFile, setSelectedFile] = useState<FileNode | null>(null);
@@ -33,6 +45,13 @@ export default function WorkspacesPage() {
   const [agentDirMap, setAgentDirMap] = useState<Record<string, string>>({});
   const [draggedFile, setDraggedFile] = useState<FileNode | null>(null);
   const [dropTargetFolder, setDropTargetFolder] = useState<string | null>(null);
+  // 'offices' or a Code Server tab's key; a Code Server frame, once shown, stays (hidden behind the other tabs)
+  const [pageTab, setPageTab] = useState('offices');
+  const [codeOpened, setCodeOpened] = useState<string[]>([]);
+  const showCodeTab = (key: string) => {
+    setPageTab(key);
+    setCodeOpened((now) => (now.includes(key) ? now : [...now, key]));
+  };
 
   const showPreview = selectedFile
     ? PREVIEWABLE_EXTENSIONS.has(selectedFile.path.toLowerCase().split('.').pop() || '')
@@ -379,11 +398,25 @@ export default function WorkspacesPage() {
             <Link id="btn-back-to-agents" href="/agents" className="text-primary hover:underline">
               &larr; Back
             </Link>
-            <h1 id="workspaces-page-heading" className="text-xl font-bold">The Agents&apos; Offices</h1>
+            {/* The page's tabs: the offices first, then the Code Server on each of its two workspaces */}
+            <div role="tablist" className="flex items-end gap-1">
+              <button id="workspaces-page-heading" type="button" role="tab" aria-selected={pageTab === 'offices'}
+                onClick={() => setPageTab('offices')} className={tabClass(pageTab === 'offices')}>
+                The Agents&apos; Offices
+              </button>
+              {CODE_TABS.map((t) => (
+                <button key={t.key} id={`workspaces-tab-${t.key}`} type="button" role="tab" aria-selected={pageTab === t.key}
+                  onClick={() => showCodeTab(t.key)} title={`The Code Server on ${t.what}`}
+                  className={`flex items-center gap-2 ${tabClass(pageTab === t.key)}`}>
+                  <span className="inline-block h-3 w-3 rounded-sm" style={{ background: t.color }} />
+                  Code Server &middot; {t.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Mobile Panel Selector */}
-          <div className="flex md:hidden gap-1">
+          {/* Mobile Panel Selector (the offices tab) */}
+          <div className={`${pageTab === 'offices' ? 'flex' : 'hidden'} md:hidden gap-1`}>
             <Button
               variant={mobilePanel === 'files' ? 'default' : 'outline'}
               size="sm"
@@ -411,8 +444,8 @@ export default function WorkspacesPage() {
         </div>
       </div>
 
-      {/* Panel layout */}
-      <div className="flex-1 flex overflow-hidden">
+      {/* Panel layout (the offices tab) */}
+      <div className={`flex-1 overflow-hidden ${pageTab === 'offices' ? 'flex' : 'hidden'}`}>
         {/* LEFT PANEL: File Explorer */}
         <div
           id="file-explorer-panel"
@@ -572,6 +605,13 @@ export default function WorkspacesPage() {
           </>
         )}
       </div>
+
+      {/* The Code Server tabs: each frame is made when its tab is first shown, then kept, so VS Code keeps its state */}
+      {CODE_TABS.filter((t) => codeOpened.includes(t.key)).map((t) => (
+        <iframe key={t.key} id={`workspaces-code-frame-${t.key}`} src={appUrl(codeServerWorkspace(t.workspace))}
+          title={`The Code Server on ${t.what}`} className="flex-1 min-h-0 w-full border-0"
+          style={{ display: pageTab === t.key ? 'block' : 'none', background: '#1e1e1e' }} allow="clipboard-read; clipboard-write" />
+      ))}
     </div>
   );
 }

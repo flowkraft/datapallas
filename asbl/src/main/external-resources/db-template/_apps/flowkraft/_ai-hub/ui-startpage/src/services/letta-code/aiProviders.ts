@@ -467,7 +467,7 @@ export async function reconnectLettaCode(): Promise<{ ok: boolean; error?: strin
 
 /**
  * Sets the agents' main model: the settings, the proxy's `llm` service, then every registry agent that runs the main model (the
- * previous main, or none chosen yet) gets the new one. An agent given its own model (its debug page) keeps it, and so does one in `keep`
+ * previous main, or none chosen yet) gets the new one. An agent given its own model (its page) keeps it, and so does one in `keep`
  * (not ticked in AI Providers): on the previous main model it stays on it, under its account's own name when the main account changes.
  * `effort`: the default thinking effort, saved with it (modelChoice.ts setDefaultModel gives it to the agents ticked).
  */

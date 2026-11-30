@@ -1,17 +1,20 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { ChatMessage } from "./types";
+import { userContent } from "../hub-window/pictures";
 
 type SetMessages = Dispatch<SetStateAction<ChatMessage[]>>;
 
 /** A transport streams one assistant turn: it drives the message identified by
  *  `assistantId` from "streaming" to its terminal state (done | stopped | error).
- *  Which transport is used is decided by the page (chat2db for DB agents, the plain
+ *  Which transport is used is decided by the page (chat2db for Athena, the plain
  *  OpenAI adapter otherwise). */
 export type StreamOne = (
   setMessages: SetMessages,
   assistantId: string,
   question: string,
   signal: AbortSignal,
+  /** The pictures sent with the question (JPEG data: URLs), none mostly. */
+  pictures: string[],
 ) => Promise<void>;
 
 /** chat2db transport (Athena) — POST /api/chat2db, custom SSE frames.
@@ -27,13 +30,15 @@ export async function chat2dbStreamOne(
   sendSchema: boolean,
   /** The connected database the question is about; "" asks a product question. */
   connectionCode: string,
+  /** Pictures with the question: Chat2DB sends them to Athena after its prompt (letta_chat2db.py user_content). */
+  pictures: string[] = [],
 ): Promise<void> {
   let acc = "";
   try {
     const res = await fetch("/api/chat2db", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, send_schema: sendSchema, connection_code: connectionCode }),
+      body: JSON.stringify({ question, send_schema: sendSchema, connection_code: connectionCode, images: pictures }),
       signal,
     });
 
@@ -107,6 +112,8 @@ export async function openaiStreamOne(
   question: string,
   signal: AbortSignal,
   agentSlug: string,
+  /** Pictures with the question: image_url parts after its text. */
+  pictures: string[] = [],
 ): Promise<void> {
   let acc = "";
   const patch = (m: Partial<ChatMessage>) =>
@@ -116,7 +123,7 @@ export async function openaiStreamOne(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       // Only the new message — Letta is stateful and keeps the rest of the thread.
-      body: JSON.stringify({ messages: [{ role: "user", content: question }], stream: true }),
+      body: JSON.stringify({ messages: [{ role: "user", content: userContent(question, pictures) }], stream: true }),
       signal,
     });
 

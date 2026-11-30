@@ -33,6 +33,8 @@ export const PROJECTS: Record<string, string> = {
 };
 /** The Code Server on one folder, written for this machine (lib/app-url.ts turns it into the viewer's address). */
 export const codeServerOn = (folder: string) => `http://localhost:8442/?folder=${encodeURIComponent(folder)}`;
+/** The Code Server on a workspace file (it has ../__devcontainer/workspaces at /workspaces): its folder, in its colours. */
+export const codeServerWorkspace = (file: string) => `http://localhost:8442/?workspace=${encodeURIComponent(file)}`;
 export const officeFolder = (agent: string) => `${CODE_SERVER_HQ}/office-${agent}`;
 /** The folder the Code Server inner tab opens for an agent: a builder's project, Athena's office; none for the others. */
 export const codeFolderOf = (agent: string): string | undefined => PROJECTS[agent] ?? (agent === "athena" ? officeFolder(agent) : undefined);

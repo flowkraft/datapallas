@@ -1,7 +1,7 @@
 /*
- * Pictures for the Agora window's chat box (paste, drop, the gallery button): shrunk to 1600 px at most as JPEG (a phone photo is several MB),
- * at most 4 with a message. The hub saves them in the agent's office (from-user/) and sends them with the message
- * (src/services/letta-code/pictures.ts).
+ * Pictures for the Agora window's chat box and the chat pages (/chat2db, /chat2mnemo) (paste, drop, the gallery button): shrunk to 1600 px
+ * at most as JPEG (a phone photo is several MB), at most 4 with a message. The hub sends them with the message; the window's are also saved
+ * in the agent's office (from-user/, src/services/letta-code/pictures.ts).
  */
 export const MAX_PICTURES = 4;
 export const MAX_SIDE = 1600;
@@ -17,6 +17,12 @@ export function fitWithin(width: number, height: number, max = MAX_SIDE): { widt
 export function addPictures(waiting: string[], added: string[]): { pictures: string[]; dropped: number } {
   const room = Math.max(0, MAX_PICTURES - waiting.length);
   return { pictures: [...waiting, ...added.slice(0, room)], dropped: Math.max(0, added.length - room) };
+}
+
+/** A user message's content: the text alone, or with pictures the text first and then one image_url part each (the OpenAI shape the hub
+ *  reads: openaiHandler.ts newestUserMessage). */
+export function userContent(text: string, pictures: string[]): string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[] {
+  return pictures.length ? [{ type: "text", text }, ...pictures.map((url) => ({ type: "image_url" as const, image_url: { url } }))] : text;
 }
 
 /** A picture as a JPEG data: URL, shrunk (in the browser: createImageBitmap and a canvas; on white, as a JPEG has no transparency). */

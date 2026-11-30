@@ -10,7 +10,7 @@ import SystemClean from "./SystemClean";
  * Agents Events & Debug (/agents-debug), opened from the navbar's gear menu only: all agents' live status, model and context;
  * the other events (compactions and tool calls of every agent); the agents' messages to each other (Agent2Agent Communication); the
  * Manage Skills & Clean The System menu; Restart Letta Code.
- * Each agent's name opens its own debug page. For administrators (the middleware refuses it to anybody else).
+ * Each agent's name opens its page on the Debug tab. For administrators (the middleware refuses it to anybody else).
  */
 export default function AgentsDebugPage({ agents }: { agents: string[] }) {
   return (

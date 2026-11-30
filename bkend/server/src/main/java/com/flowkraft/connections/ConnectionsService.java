@@ -16,6 +16,7 @@ import com.flowkraft.jobs.services.JobExecutionService;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.reports.ReportsService;
 import com.sourcekraft.documentburster.job.CliJob;
+import com.sourcekraft.documentburster.common.db.DatazeusDatasets;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionDatabaseSettings;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionEmailSettings;
 
@@ -45,7 +46,8 @@ public class ConnectionsService {
 
 	/**
 	 * Returns true if the given connectionId is one of the synthesized
-	 * in-memory sample connections (Northwind on SQLite/DuckDB/ClickHouse).
+	 * in-memory sample connections (Northwind on SQLite/DuckDB/ClickHouse), or a DataZeus dataset
+	 * (DatazeusDatasets: Mnemosyne's chat page lists them).
 	 * Mirrors the same check in {@code ConnectionsController.isSampleConnectionCode}.
 	 */
 	private static boolean isSampleConnectionCode(String connectionId) {
@@ -53,7 +55,8 @@ public class ConnectionsService {
 		String lower = connectionId.trim().toLowerCase();
 		return lower.contains("rbt-sample-northwind-sqlite-4f2")
 				|| lower.contains("rbt-sample-northwind-duckdb-4f2")
-				|| lower.contains("rbt-sample-northwind-clickhouse-4f2");
+				|| lower.contains("rbt-sample-northwind-clickhouse-4f2")
+				|| DatazeusDatasets.isDatazeusCode(lower);
 	}
 
 	/**

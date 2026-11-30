@@ -24,7 +24,7 @@ export function useChatQueue(streamOne: StreamOne) {
   const streamOneRef = useRef(streamOne);
   streamOneRef.current = streamOne;
 
-  const queueRef = useRef<{ assistantId: string; question: string }[]>([]);
+  const queueRef = useRef<{ assistantId: string; question: string; pictures: string[] }[]>([]);
   const activeAbortRef = useRef<AbortController | null>(null);
   const pumpingRef = useRef(false);
 
@@ -40,7 +40,7 @@ export function useChatQueue(streamOne: StreamOne) {
         activeAbortRef.current = abort;
         setBusy(true);
         setMessages((prev) => prev.map((m) => (m.id === next.assistantId ? { ...m, status: "streaming" } : m)));
-        await streamOneRef.current(setMessages, next.assistantId, next.question, abort.signal);
+        await streamOneRef.current(setMessages, next.assistantId, next.question, abort.signal, next.pictures);
         activeAbortRef.current = null;
         setBusy(false);
       }
@@ -54,17 +54,17 @@ export function useChatQueue(streamOne: StreamOne) {
     activeAbortRef.current?.abort();
   }, []);
 
-  // Show the user bubble + a queued assistant placeholder, then queue the turn.
+  // Show the user bubble (with its pictures) + a queued assistant placeholder, then queue the turn.
   const enqueue = useCallback(
-    (question: string) => {
+    (question: string, pictures: string[] = []) => {
       const userId = nextId();
       const assistantId = nextId();
       setMessages((prev) => [
         ...prev,
-        { id: userId, role: "user", content: question },
+        { id: userId, role: "user", content: question, ...(pictures.length ? { pictures } : {}) },
         { id: assistantId, role: "assistant", content: "", status: "queued" },
       ]);
-      queueRef.current.push({ assistantId, question });
+      queueRef.current.push({ assistantId, question, pictures });
       pump();
     },
     [nextId, pump],

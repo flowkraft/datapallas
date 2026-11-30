@@ -18,15 +18,18 @@ import { isAutocompact, isTodolist, NO_TODOLIST_HERE } from "@/components/meetin
 import { StickyNote, TodoChip } from "@/components/meetings/TodoListModal";
 import { Key } from "./Key";
 import { openPrompts, usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
+import { useSentHistory } from "@/lib/chat/useSentHistory";
 
 /*
  * The Agora window's chat box with one agent: the lines of the agent's lifelong conversation said here, voice or typed (a call: the bar
  * under the head, lib/voice/callStore.ts; a line typed while the call is on goes to the call), its answers rendered as the chat pages render them (markdown, PlantUML, html), a line typed while the agent answers waits for its turn,
  * Stop ends the turn on its way. Pictures: pasted, dropped or picked with the gallery button, or, on a page that offers it (a canvas), the
  * camera's screenshot of the page as the user sees it (tabShot.ts); shrunk, at most 4, sent with the line (the hub saves them in the agent's office). `block()` is what the user is looking at, put in front of each line. Floating at the bottom right (Alt+2
- * shows or minimizes it; in a call, A too) or `inline` in the window's tab (the Kanban boards switched off).
+ * shows or minimizes it; in a call, A too) or `inline` in the window's tab (the Kanban boards switched off). Up / Down bring back the lines
+ * sent before (lib/chat/useSentHistory.ts, the same as the agent's chat page).
  */
-const GalleryIcon = () => (
+/** The gallery button's icon (also the chat pages': components/chat/ChatAgentPage.tsx). */
+export const GalleryIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="3" y="4" width="18" height="16" rx="2.5" /><circle cx="9" cy="10" r="1.8" /><path d="M21 16l-5-5-8 9" />
   </svg>
@@ -119,6 +122,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const busy = typedBusy || (inCall && ours.pose === "thinking");
   const cfg = CHAT_AGENTS[agent], name = cfg?.name ?? agent, Avatar = cfg?.Avatar;
   const [text, setText] = useState("");
+  const { keys: sentKeys, remember: rememberSent } = useSentHistory(`agent:${agent}`, setText);
   const [pictures, setPictures] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const gallery = useRef<HTMLInputElement>(null);
@@ -159,13 +163,14 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
   const send = () => {
     const t = text.trim();
     if (!t && !pictures.length) return;
+    if (t) rememberSent(t);
     if (inCall && isAutocompact(t)) { void autoCompactCommand(t).then(setNote); setText(""); return; } // the Agora answers it, not the agent
     if (inCall) { if (!t) return; void (isTodolist(t) ? sendCommand(t, block()) : sendTyped(t, block())).then((e) => setNote(e ?? "")); setText(""); return; }
     if (isTodolist(t)) { setNote(NO_TODOLIST_HERE); setText(""); return; }
     void sendLine(agent, t || "(a picture)", pictures, block());
     setText(""); setPictures([]); setNote("");
   };
-  const onKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } };
+  const onKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => { if (sentKeys(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } };
 
   return (
     <div ref={root} className={`flex flex-col min-h-0 ${inline ? "flex-1 border border-base-300 rounded-box" : "h-full"}`} data-testid="hub-chat" data-agent={agent} data-inline={inline ? "true" : "false"}

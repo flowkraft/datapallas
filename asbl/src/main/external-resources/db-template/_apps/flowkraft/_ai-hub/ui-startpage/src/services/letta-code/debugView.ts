@@ -15,7 +15,7 @@ import { isBusy, queueNow } from "./queue";
 import { callsOf, recentShapes, refreshUsage, toolsOf, usageReachable } from "./usageLog";
 
 /*
- * What Agents Events & Debug shows, read only: one row per agent (all six, dormant Pythia too) and an agent's own debug page.
+ * What Agents Events & Debug shows, read only: one row per agent (all six, dormant Pythia too) and an agent's Debug tab (its page).
  * The App Server gives the agent, its system prompt and its messages; the transcripts give the events and the context the last
  * model call carried (events.ts); the key-proxy's usage log gives the model calls and the shape of the last requests (usageLog.ts).
  */
@@ -118,7 +118,7 @@ export function reminderKinds(messages: ContextMessage[]): { kind: string; n: nu
 }
 
 /**
- * An agent's debug page: its model and thinking, the context and its map (what the last request carried, by part, from the
+ * An agent's Debug tab (and its Details tab's model card): its model and thinking, the context and its map (what the last request carried, by part, from the
  * key-proxy's shape of it, else the newborn estimate and the messages), its sources (system prompt, memory files, skills,
  * tools), its compactions, what it does right now and its tool calls. Null when the registry has no such agent.
  */

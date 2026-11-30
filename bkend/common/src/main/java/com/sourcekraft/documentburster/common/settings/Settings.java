@@ -35,6 +35,7 @@ import org.apache.commons.lang3.builder.ToStringStyle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.sourcekraft.documentburster.common.db.DatazeusDatasets;
 import com.sourcekraft.documentburster.common.settings.model.Attachment;
 import com.sourcekraft.documentburster.common.settings.model.BursterSettings;
 import com.sourcekraft.documentburster.utils.Utils;
@@ -596,6 +597,13 @@ public class Settings extends DumpToString {
 
 		// Virtual connections: synthesize settings for packaged sample databases
 		String codeLower = connectionCode == null ? "" : connectionCode.trim().toLowerCase();
+
+		// The DataZeus datasets in db/datazeus (Mnemosyne's chat page lists them): DuckDB on their files
+		DocumentBursterConnectionDatabaseSettings datazeus = DatazeusDatasets.settingsOf(codeLower);
+		if (datazeus != null) {
+			datazeus.connection.databaseserver.ensureDriverAndUrl();
+			return datazeus;
+		}
 
 		if (codeLower.contains("rbt-sample-northwind-duckdb-4f2")) {
 			String dbFilePath = null;

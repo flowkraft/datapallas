@@ -67,7 +67,7 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
   const agentId: string = agent.id;
   const result: SyncResult = { key: def.key, agentId, action: created ? "created" : "unchanged", seeded: [], kept: [], updated: [], removed: [] };
 
-  // The model of an agent that exists is the user's (AI Providers, the debug page): the definition's model only creates the agent. The
+  // The model of an agent that exists is the user's (AI Providers, the agent's page): the definition's model only creates the agent. The
   // same model only moves from the openai-compatible provider to its account's own provider in Letta Code (modelChoice.ts moveToOwnProvider).
   if (!created) {
     const moved = await moveToOwnProvider(agent, def.key).catch((e: any) => { console.warn(`[agent-sync] ${def.key}: its model stays as it is: ${e?.message || e}`); return null; });

@@ -33,6 +33,8 @@ export interface ChatMessage {
   role: "user" | "assistant" | "system";
   /** Streamed tokens (all transports) and the final markdown answer (OpenAI-adapter agents). */
   content: string;
+  /** The pictures sent with a user's message (JPEG data: URLs, lib/hub-window/pictures.ts). */
+  pictures?: string[];
   /** Structured result — chat2db/Athena only. Also carries `error` for every transport. */
   response?: Chat2DBResponse;
   /** Assistant turn lifecycle: queued → streaming → done | stopped | error. */

@@ -9,7 +9,7 @@ The Next.js frontend calls these endpoints and renders results natively.
 import json
 import math
 from contextlib import asynccontextmanager
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
@@ -56,6 +56,8 @@ class AskRequest(BaseModel):
     # The database the question is about, connected earlier through /api/connect.
     # Empty: a DataPallas product question, answered without a database.
     connection_code: Optional[str] = None
+    # Pictures sent with the question (data: URLs), passed to Athena after the prompt.
+    images: List[str] = []
 
 
 class SqlRequest(BaseModel):
@@ -177,7 +179,7 @@ def ask(req: AskRequest, x_datapallas_user: str = Header(default="")):
     # No connection guard on purpose: with no DB connected the question is a pure
     # DataPallas product question, which the engine routes to Athena accordingly.
     result = chat.ask(req.question, send_schema=req.send_schema,
-                      connection_code=req.connection_code, user=x_datapallas_user)
+                      connection_code=req.connection_code, user=x_datapallas_user, images=req.images)
     return _result_to_dict(result)
 
 
@@ -194,7 +196,8 @@ def ask_stream(req: AskRequest, x_datapallas_user: str = Header(default="")):
     def event_stream():
         try:
             for ev in chat.ask_stream(req.question, send_schema=req.send_schema,
-                                      connection_code=req.connection_code, user=x_datapallas_user):
+                                      connection_code=req.connection_code, user=x_datapallas_user,
+                                      images=req.images):
                 kind = ev.get("type")
                 if kind == "delta":
                     yield _sse({"type": "delta", "text": ev.get("text", "")})

@@ -15,6 +15,7 @@ import { MinutesTab } from "@/components/meetings/MinutesTab";
 import { ReadAlong } from "@/components/meetings/Karaoke";
 import { SlashMenu } from "@/components/meetings/SlashMenu";
 import { useSlashBox } from "@/components/meetings/useSlashBox";
+import { useSentHistory } from "@/lib/chat/useSentHistory";
 import { commandsOf, parseCommand } from "@/components/meetings/slashCommands";
 import { fetchPad, PadChip, SensitivePadModal, type PadView } from "@/components/meetings/SensitivePadModal";
 import { fetchTodo, StickyNote, TodoChip, TodoListModal } from "@/components/meetings/TodoListModal";
@@ -104,7 +105,7 @@ function NewCall({ cards }: { cards: CardView[] }) {
   return (
     <div className="flex flex-col gap-4" id="meetings-new-call">
       <div>
-        <div className="font-medium">Who do you want to talk to? <span className="text-sm font-normal text-base-content/60">One agent is a call, two to four are a meeting.</span></div>
+        <div className="font-medium">Who do you want to talk to?</div>
         <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label="Agents">
           {cards.map((c) => {
             const on = picked.includes(c.key);
@@ -207,6 +208,8 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
   const fb = useFeedback(on ? `room:${m.room}` : null); // the lines' reactions and WhisperJunk marks
   const commands = useMemo(() => commandsOf(true, !!m.firstWritesPlans), [m.firstWritesPlans]);
   const slash = useSlashBox(text, setText, commands);
+  // Up / Down bring back the lines typed in a meeting before (lib/chat/useSentHistory.ts); the command list, when open, has the arrows first
+  const { keys: sentKeys, remember: rememberSent } = useSentHistory("meeting", setText);
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const last = m.lines[m.lines.length - 1];
@@ -217,6 +220,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
   const send = () => {
     const t = text.trim();
     if (!t || !on) return;
+    rememberSent(t);
     setText(""); slash.changed();
     const c = parseCommand(t, commands);
     if (!c) { void act(sendTyped(t, block())); return; }
@@ -305,7 +309,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
                 <textarea ref={box} rows={2} className="textarea textarea-bordered textarea-sm w-full resize-none" id="meeting-input"
                   placeholder={call.mode === "voice" ? "Or type here (/ for commands)…" : "Type to the meeting (/ for commands)…"}
                   value={text} onChange={(e) => { setText(e.target.value); slash.changed(); }}
-                  onKeyDown={(e) => { if (slash.keys(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
+                  onKeyDown={(e) => { if (slash.keys(e)) return; if (sentKeys(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(); } }} />
                 {slash.ghost && <span className="pointer-events-none absolute left-3 top-2 text-sm opacity-40 whitespace-pre"><span className="invisible">{text}</span>{slash.ghost}</span>}
               </div>
               <button type="button" className="btn btn-sm btn-primary" id="meeting-send" disabled={!text.trim()} onClick={send}>Send</button>

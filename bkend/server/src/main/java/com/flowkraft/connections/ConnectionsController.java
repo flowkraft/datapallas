@@ -30,6 +30,7 @@ import com.flowkraft.iam.limits.LimitSettings;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.reports.ReportsService;
 import com.sourcekraft.documentburster.utils.Utils;
+import com.sourcekraft.documentburster.common.db.DatazeusDatasets;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper.TokenResult;
 import com.sourcekraft.documentburster.common.security.SecretsCipher;
@@ -469,7 +470,8 @@ public class ConnectionsController {
 		String lower = connectionId.trim().toLowerCase();
 		return lower.contains("rbt-sample-northwind-sqlite-4f2")
 				|| lower.contains("rbt-sample-northwind-duckdb-4f2")
-				|| lower.contains("rbt-sample-northwind-clickhouse-4f2");
+				|| lower.contains("rbt-sample-northwind-clickhouse-4f2")
+				|| DatazeusDatasets.isDatazeusCode(lower); // the DataZeus datasets: read-only too
 	}
 
 	private String maskIfSecret(String value) {

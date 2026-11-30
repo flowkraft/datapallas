@@ -81,7 +81,7 @@ export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView
                 <div className="dropdown dropdown-end">
                   <button type="button" tabIndex={0} className="btn btn-ghost btn-xs" aria-label={`More for ${c.name}`}>...</button>
                   <ul tabIndex={0} className="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-10 w-44 p-1 shadow">
-                    <li><Link href={c.pageHref}>{c.name}&apos;s page</Link></li>
+                    <li><Link href={c.pageHref} target="_blank" rel="noopener noreferrer" title={`${c.name}'s page, in a new tab`}>{c.name}&apos;s page</Link></li>
                   </ul>
                 </div>
               </div>

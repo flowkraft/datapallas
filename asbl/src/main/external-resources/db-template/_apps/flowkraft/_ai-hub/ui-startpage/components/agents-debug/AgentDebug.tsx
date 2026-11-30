@@ -1,17 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CHIP, ClearStuckRun, SOURCE, StatusDetail, useLive } from "./AgentsGlance";
-import { AgentFace, CopyBlock, Modal, Sure, YesNoFooter, ago, getJson, postJson, short, when } from "./common";
+import { CopyBlock, Modal, Sure, YesNoFooter, ago, getJson, postJson, short, when } from "./common";
 import EventsTable from "./EventsTable";
 import { ModelPicker, ThinkingEffort } from "@/components/agents-lc/AgentModelPickers";
 
 /*
- * An agent's debug page (/agents/<key>/debug), opened from Agents Events & Debug only: its model (any connected account's models) and
- * thinking level; its context with the map of what the last request carried; the messages in its context (remove one, clean the
- * older ones); its sources (system prompt, memory files, skills, tools); its compactions; what it does right now; its tool calls;
- * Reset Memory to Its Initial State.
+ * The Debug tab of an agent's page (/agents/<key>?tab=debug; Agents Events & Debug's agent names open it): its model (any connected
+ * account's models) and thinking level; its context with the map of what the last request carried; the messages in its context
+ * (remove one, clean the older ones); its sources (system prompt, memory files, skills, tools); its compactions; what it does right
+ * now; its tool calls; Reset Memory to Its Initial State. The model card is the Details tab's side card too.
  */
 type Chars = { system: number; user: number; assistant: number; toolResults: number; tools: number };
 export type Debug = {
@@ -202,38 +201,46 @@ function RightNow({ d }: { d: Debug }) {
   );
 }
 
-export default function AgentDebug({ agent }: { agent: string }) {
+/** An agent's debug data (/api/agents-debug/<key>); `load` reads it again (after a change, or Refresh). */
+export function useAgentDebug(agent: string) {
   const [d, setD] = useState<Debug | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(() => getJson<Debug>(`/api/agents-debug/${encodeURIComponent(agent)}`).then((j) => { setD(j); setError(""); }).catch((e) => setError(e.message)), [agent]);
   useEffect(() => { void load(); }, [load]);
-  const back = <Link href="/agents-debug" className="link text-sm text-base-content/60" data-testid="debug-back">← Agents Events &amp; Debug</Link>;
-  if (error) return <div className="max-w-6xl mx-auto py-8 px-4">{back}<div className="text-error mt-4">{error}</div></div>;
-  if (!d) return <div className="py-12 text-center"><span className="loading loading-spinner" /></div>;
-  if (!d.created) return <div className="max-w-6xl mx-auto py-8 px-4">{back}<h1 className="text-3xl font-bold mt-2">{d.name}</h1><p className="mt-4">Not on Letta Code yet: the sync creates it.</p></div>;
+  return { d, error, load };
+}
+
+/** The model (Change), its thinking level, and the context against the Auto Compact point: the Details tab's side card and the Debug tab's first. */
+export function ModelContextCard({ d, onChanged }: { d: Debug; onChanged: () => void }) {
   const limit = d.threshold ?? d.window ?? null;
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4 flex flex-col gap-6" id="agent-debug-page">
-      <div className="flex items-end justify-between gap-4">
-        <div>{back}<h1 id="agent-debug-heading" className="text-3xl font-bold mt-1 flex items-center gap-3"><AgentFace agent={d.key} size={40} withName={false} />{d.name}: Debug{d.dormant && <span className="badge badge-ghost">dormant</span>}</h1></div>
-        <button type="button" className="btn btn-sm" onClick={load}>Refresh</button>
+    <Section id="debug-model" title="Model and context window">
+      <ModelPicker d={d} onChanged={onChanged} /><ThinkingEffort d={d} onChanged={onChanged} />
+      <div className="text-xs text-base-content/60">Last run: {ago(d.lastRun ?? null)}</div>
+      <div className="text-sm" data-testid="debug-context-size">
+        {d.context ? <>Actual: <b>{short(d.context.used)}</b>{limit ? <> of {short(limit)} ({d.context.pct ?? 0} %)</> : null} <span className="text-xs text-base-content/60">· {d.context.fromCompaction ? "after its last compaction" : "its last model call"}, {ago(d.context.at)}</span></> : "No model call yet."}
+        {d.newborn && <div className="text-xs mt-1">Newborn: {d.newborn.measured ? <>measured {short(d.newborn.measured.tokens)}</> : <>≈ {short(d.newborn.tokens)}</>} (system prompt {short(d.newborn.parts.system)} + memory {short(d.newborn.parts.memory)} + skills {short(d.newborn.parts.skills)} + tools {short(d.newborn.parts.tools)})</div>}
+        <div className="text-xs" data-testid="debug-autocompact">Auto Compact: {d.threshold ? <>at {short(d.threshold)} ({SOURCE[d.compactSource ?? ""] ?? "window − Letta Code's reserve"}; window {short(d.window ?? 0)} − Letta Code&apos;s reserve {short((d.window ?? 0) - d.threshold)}{d.modelWindow ? <>, the model holds {short(d.modelWindow)}</> : null})</> : "the window is not known"}. Changed on Team &amp; AI Settings, AI Providers, Auto Compact (Context).</div>
       </div>
-      <Section id="debug-model" title="Model and thinking"><ModelPicker d={d} onChanged={load} /><ThinkingEffort d={d} onChanged={load} /><div className="text-xs text-base-content/60">Last run: {ago(d.lastRun ?? null)}</div></Section>
-      <Section id="debug-context" title="Context">
-        <div className="text-sm" data-testid="debug-context-size">
-          {d.context ? <>Actual: <b>{short(d.context.used)}</b>{limit ? <> of {short(limit)} ({d.context.pct ?? 0} %)</> : null} <span className="text-xs text-base-content/60">· {d.context.fromCompaction ? "after its last compaction" : "its last model call"}, {ago(d.context.at)}</span></> : "No model call yet."}
-          {d.newborn && <div className="text-xs mt-1">Newborn: {d.newborn.measured ? <>measured {short(d.newborn.measured.tokens)}</> : <>≈ {short(d.newborn.tokens)}</>} (system prompt {short(d.newborn.parts.system)} + memory {short(d.newborn.parts.memory)} + skills {short(d.newborn.parts.skills)} + tools {short(d.newborn.parts.tools)})</div>}
-          <div className="text-xs" data-testid="debug-autocompact">Auto Compact: {d.threshold ? <>at {short(d.threshold)} ({SOURCE[d.compactSource ?? ""] ?? "window − Letta Code's reserve"}; window {short(d.window ?? 0)} − Letta Code&apos;s reserve {short((d.window ?? 0) - d.threshold)}{d.modelWindow ? <>, the model holds {short(d.modelWindow)}</> : null})</> : "the window is not known"}. Changed on Team &amp; AI Settings, AI Providers, Auto Compact (Context).</div>
-        </div>
-        {d.context && limit ? <progress className={`progress ${(d.context.pct ?? 0) >= 90 ? "progress-error" : "progress-primary"} w-full`} value={d.context.pct ?? 0} max={100} /> : null}
-        <ContextMap d={d} />
-      </Section>
-      <Messages d={d} onChanged={load} />
+      {d.context && limit ? <progress className={`progress ${(d.context.pct ?? 0) >= 90 ? "progress-error" : "progress-primary"} w-full`} value={d.context.pct ?? 0} max={100} /> : null}
+    </Section>
+  );
+}
+
+/** The agent page's Debug tab (the data from useAgentDebug; `onChanged` reads it again). */
+export default function AgentDebug({ d, onChanged }: { d: Debug; onChanged: () => void }) {
+  if (!d.created) return <p className="text-sm text-base-content/60" id="agent-debug">Not on Letta Code yet: the sync creates it.</p>;
+  return (
+    <div className="flex flex-col gap-6" id="agent-debug">
+      <div className="flex justify-end -mb-3"><button type="button" className="btn btn-sm" onClick={onChanged} data-testid="debug-refresh">Refresh</button></div>
+      <ModelContextCard d={d} onChanged={onChanged} />
+      <Section id="debug-context" title="Context window map"><ContextMap d={d} /></Section>
+      <Messages d={d} onChanged={onChanged} />
       <Sources d={d} />
       <Section id="debug-compactions" title="Compactions"><EventsTable mode="compactions" agent={d.key} testId="debug-compactions-table" /></Section>
       <RightNow d={d} />
       <Section id="debug-tool-calls" title="Tool calls"><EventsTable mode="tools" agent={d.key} testId="debug-tool-calls-table" /></Section>
-      <ResetMemory agent={d.key} onDone={load} />
+      <ResetMemory agent={d.key} onDone={onChanged} />
     </div>
   );
 }

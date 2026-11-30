@@ -12,7 +12,9 @@ const CHAT2DB_URL = process.env.CHAT2DB_URL || 'http://flowkraft-ai-hub-chat2db:
  * {type:"error"}. The client's abort signal is forwarded upstream so pressing
  * Stop best-effort halts Athena's turn.
  *
- * Body: { question: string, send_schema?: boolean, connection_code?: string }
+ * Body: { question: string, send_schema?: boolean, connection_code?: string, images?: string[] }
+ *
+ * `images`: the pictures sent with the question (data: URLs); Chat2DB sends them to Athena after its prompt.
  *
  * `connection_code` is the database the question is about (empty: a product question). The sidecar
  * shares one connection per code among everybody, so the caller's right to the code is checked here
@@ -36,6 +38,7 @@ export async function POST(request: NextRequest) {
         question: body?.question,
         send_schema: body?.send_schema,
         connection_code: connectionCode || null,
+        images: Array.isArray(body?.images) ? body.images.filter((x: unknown) => typeof x === 'string') : [],
       }),
       signal: request.signal,
     });

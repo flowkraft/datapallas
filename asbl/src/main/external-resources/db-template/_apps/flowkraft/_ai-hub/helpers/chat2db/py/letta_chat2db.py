@@ -17,6 +17,14 @@ from typing import Optional, List, Dict, Any
 import httpx
 
 
+def user_content(text: str, images: Optional[List[str]] = None):
+    """The user message's content: the text alone, or with pictures the text first and then one
+    image_url part each (the OpenAI shape the hub's adapter reads: openaiHandler.ts newestUserMessage)."""
+    if not images:
+        return text
+    return [{"type": "text", "text": text}] + [{"type": "image_url", "image_url": {"url": u}} for u in images]
+
+
 @dataclass
 class LettaMessage:
     """Represents a message in a Letta conversation."""
@@ -217,17 +225,18 @@ class LettaChat2DB:
 
         return "\n".join(parts)
 
-    def _build_messages(self, user_message: str, include_context_tag: bool = True) -> List[Dict[str, str]]:
+    def _build_messages(self, user_message: str, include_context_tag: bool = True,
+                        images: Optional[List[str]] = None) -> List[Dict[str, Any]]:
         """Build the OpenAI-format messages array.
 
         All messages are sent as 'user' role only — never 'system'.
         Letta manages its own system prompt (memory blocks, persona, skills)
         and external system messages can interfere with that.
         The CHAT2DB_CONTEXT is already embedded in the user prompt
-        via _build_user_prompt().
+        via _build_user_prompt(). Pictures (images) go after the prompt (user_content).
         """
         messages = []
-        messages.append({"role": "user", "content": user_message})
+        messages.append({"role": "user", "content": user_content(user_message, images)})
         return messages
 
     def _debug_prompt(self, prompt: str) -> None:
@@ -239,7 +248,7 @@ class LettaChat2DB:
             print(prompt)
             print("=" * 60 + "\n")
 
-    def generate_sql(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_code: Optional[str] = None, db_type: Optional[str] = None) -> LettaResponse:
+    def generate_sql(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_code: Optional[str] = None, db_type: Optional[str] = None, images: Optional[List[str]] = None) -> LettaResponse:
         """
         Ask Athena a question, optionally with table index context.
 
@@ -252,6 +261,7 @@ class LettaChat2DB:
         Args:
             question: Natural language question or message.
             schema: Optional table index (table names only, not columns).
+            images: Optional pictures sent with the question (data: URLs), after the prompt.
 
         Returns:
             LettaResponse with content and extracted SQL (if applicable).
@@ -264,7 +274,7 @@ class LettaChat2DB:
         prompt = self._build_user_prompt(question, db_connected=db_connected)
         self._debug_prompt(prompt)
 
-        response = self.send_message(prompt, include_context_tag=True)
+        response = self.send_message(prompt, include_context_tag=True, images=images)
         enriched = self.enrich_response(response.content)
         enriched.raw_response = response.raw_response
         return enriched
@@ -289,7 +299,7 @@ class LettaChat2DB:
         response.content_segments = self._extract_content_segments(content)
         return response
 
-    def stream_generate(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_code: Optional[str] = None, db_type: Optional[str] = None):
+    def stream_generate(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_code: Optional[str] = None, db_type: Optional[str] = None, images: Optional[List[str]] = None):
         """Streaming counterpart of generate_sql — yields Athena's reply as text
         deltas (str) as they arrive. The caller accumulates the full text and then
         calls enrich_response() on it to extract SQL / viz / segments.
@@ -299,7 +309,7 @@ class LettaChat2DB:
         self._db_type = db_type
         prompt = self._build_user_prompt(question, db_connected=db_connected)
         self._debug_prompt(prompt)
-        yield from self.stream_message(prompt, include_context_tag=True)
+        yield from self.stream_message(prompt, include_context_tag=True, images=images)
 
     @staticmethod
     def _installation_key_header() -> Dict[str, str]:
@@ -336,14 +346,14 @@ class LettaChat2DB:
             pass
         return f"Adapter returned HTTP {response.status_code}"
 
-    def stream_message(self, message: str, include_context_tag: bool = True):
+    def stream_message(self, message: str, include_context_tag: bool = True, images: Optional[List[str]] = None):
         """POST to the OpenAI-compatible adapter with stream=True and yield the
         assistant's text deltas, parsing OpenAI `chat.completion.chunk` SSE lines.
         """
         url = f"{self.base_url}/chat/completions"
         payload = {
             "model": self.model,
-            "messages": self._build_messages(message, include_context_tag=include_context_tag),
+            "messages": self._build_messages(message, include_context_tag=include_context_tag, images=images),
             "stream": True,
         }
         with self._client.stream(
@@ -375,13 +385,14 @@ class LettaChat2DB:
                 if delta:
                     yield delta
 
-    def send_message(self, message: str, include_context_tag: bool = True) -> LettaResponse:
+    def send_message(self, message: str, include_context_tag: bool = True, images: Optional[List[str]] = None) -> LettaResponse:
         """
         Send a message to Athena via the OpenAI-compatible adapter.
 
         Args:
             message: Message content to send.
             include_context_tag: Whether to include [Chat2DB/Jupyter] context tag.
+            images: Optional pictures sent after the message (data: URLs).
 
         Returns:
             LettaResponse from Athena.
@@ -390,7 +401,7 @@ class LettaChat2DB:
 
         payload = {
             "model": self.model,
-            "messages": self._build_messages(message, include_context_tag=include_context_tag),
+            "messages": self._build_messages(message, include_context_tag=include_context_tag, images=images),
             "stream": False,
         }
 

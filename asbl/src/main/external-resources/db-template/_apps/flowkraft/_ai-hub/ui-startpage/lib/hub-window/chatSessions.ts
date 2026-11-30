@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { withLookingAt } from "./lookingAt";
+import { userContent } from "./pictures";
 
 /*
  * The Agora window's chat with each agent: typed lines on the agent's lifelong conversation, through the agent's queue (the hub's
@@ -42,9 +43,7 @@ export function useChat(agent: string) {
 
 /** The request body of one line: the text with the block in front, and its pictures as image parts. */
 export function requestBody(text: string, pictures: string[], block: string) {
-  const said = withLookingAt(block, text);
-  const content = pictures.length ? [{ type: "text", text: said }, ...pictures.map((url) => ({ type: "image_url", image_url: { url } }))] : said;
-  return { messages: [{ role: "user", content }], stream: true };
+  return { messages: [{ role: "user", content: userContent(withLookingAt(block, text), pictures) }], stream: true };
 }
 
 /** Reads the endpoint's stream into the line `id`. */

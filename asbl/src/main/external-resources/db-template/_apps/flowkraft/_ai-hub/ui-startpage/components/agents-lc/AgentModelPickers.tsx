@@ -7,7 +7,7 @@ import { Sure } from "@/components/shared/Sure";
 
 /*
  * Choosing a model: the models window (Change), on AI Providers (the default model; an agent's own, in Assign to agents) and on the
- * agent's debug page. It lists the models of every connected account (AI Providers), searched by name and paged ten at a time by the
+ * agent's page (its Details and Debug tabs). It lists the models of every connected account (AI Providers), searched by name and paged ten at a time by the
  * server, each with its account, the thinking levels Letta Code offers for it and its context window; Use asks "Sure?" first.
  * An agent's model and thinking level are saved at once (/api/agents-debug/<agent>/models and /thinking).
  */

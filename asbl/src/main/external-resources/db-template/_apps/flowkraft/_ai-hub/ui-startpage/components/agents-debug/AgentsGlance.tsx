@@ -9,7 +9,7 @@ import RestartLettaCode from "./RestartLettaCode";
  * "All Agents: Live Status, Model and Context": one row per agent, all six (dormant Pythia too). The status is live (every 2 s,
  * /api/agents-debug/live): working, waiting, stuck or idle, what it does now or its last action; the rest every 5 s
  * (/api/agents-debug): model and thinking level, the context of its last model call against its Auto Compact point, its newborn
- * context, compactions, tool calls and failures, its last run. The agent's name opens its debug page; a stuck agent has Clear stuck run.
+ * context, compactions, tool calls and failures, its last run. The agent's name opens its page's Debug tab; a stuck agent has Clear stuck run.
  */
 export type GlanceRow = {
   key: string; name: string; dormant: boolean; created: boolean; agentId: string | null; model: string | null;
@@ -164,7 +164,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
                   <tr key={r.key} data-testid="glance-row" data-agent={r.key} className={`border-l-4 ${CHIP[l?.state ?? "idle"].edge}`}>
                     <td className="align-top">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link href={`/agents/${r.key}/debug`} className="link link-hover" title={`Open ${r.name}'s debug page`} data-testid="glance-debug-link"><AgentFace agent={r.key} /></Link>
+                        <Link href={`/agents/${r.key}?tab=debug`} className="link link-hover" title={`Open ${r.name}'s Debug tab`} data-testid="glance-debug-link"><AgentFace agent={r.key} /></Link>
                         <StatusBadge r={r} l={l} />
                         {r.dormant && <span className="badge badge-sm badge-ghost" title="Only /chat2pythia, typed by the user, reaches her">dormant</span>}
                       </div>

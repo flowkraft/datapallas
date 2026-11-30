@@ -7,7 +7,7 @@ import { applyAutoCompact } from "./autoCompact";
 import { modelCapOf } from "./autoCompactRules";
 
 /*
- * The model and thinking level of one agent (its debug page). The models are those of every connected model account (AI Providers),
+ * The model and thinking level of one agent (its page's Details and Debug tabs). The models are those of every connected model account (AI Providers),
  * so an agent can be given any of them (aiProviders.ts modelHandle): an account with Letta Code's own provider offers the models of
  * Letta Code's catalog for that provider ("<provider>/<model>"), Other the models its address lists (openai-compatible/<model>, or
  * openai-compatible/~<account>/<model> when it is not the main account). An agent given its own model keeps it when the main model

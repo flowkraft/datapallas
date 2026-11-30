@@ -1,7 +1,7 @@
 import { agentDebug } from '../../../../src/services/letta-code/debugView';
 import { fail } from '../../../../src/services/letta-code/debugRoutes';
 
-/** GET /api/agents-debug/<agent>: the agent's debug page (model, thinking, context and its map, sources, compactions, right now, tool calls). */
+/** GET /api/agents-debug/<agent>: the Debug tab of the agent's page (model, thinking, context and its map, sources, compactions, right now, tool calls). */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 

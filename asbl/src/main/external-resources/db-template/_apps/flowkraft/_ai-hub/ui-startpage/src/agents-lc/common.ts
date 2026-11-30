@@ -39,7 +39,7 @@ export type AgentDef = {
   };
 };
 
-/** The model every agent uses unless its debug page overrides it. */
+/** The model every agent uses unless its page overrides it (Details or Debug tab). */
 export const DEFAULT_MODEL = `${process.env.LETTA_LLM_PROVIDER || "openai-compatible"}/${process.env.LETTA_LLM_MODEL || "unset"}`;
 
 /** Skills every agent has: the browser (decision 46), web search, what the block in front of each message says (the user's screen), and messages to a colleague. */

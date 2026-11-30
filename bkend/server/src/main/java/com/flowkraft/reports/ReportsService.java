@@ -35,6 +35,7 @@ import com.flowkraft.system.services.FileSystemService;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser;
 
+import com.sourcekraft.documentburster.common.db.DatazeusDatasets;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
 import com.sourcekraft.documentburster.common.security.SecretsCipher;
 import com.sourcekraft.documentburster.common.settings.Settings;
@@ -1338,6 +1339,13 @@ public class ReportsService {
 	public DocumentBursterConnectionDatabaseSettings getSampleConnectionAsDbSettings(String connectionId) {
 		if (connectionId == null) return null;
 		String id = connectionId.trim().toLowerCase();
+
+		// The DataZeus datasets (Mnemosyne's chat page): never listed here, written to disk on first use like the samples
+		DocumentBursterConnectionDatabaseSettings datazeus = DatazeusDatasets.settingsOf(id);
+		if (datazeus != null) {
+			datazeus.connection.databaseserver.ensureDriverAndUrl();
+			return datazeus;
+		}
 
 		DocumentBursterConnectionDatabaseSettings dto = new DocumentBursterConnectionDatabaseSettings();
 		dto.connection = new com.sourcekraft.documentburster.common.settings.model.ConnectionDatabaseSettings();

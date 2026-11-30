@@ -22,10 +22,8 @@ export function PromptInput({ onSubmit, children, className, ...props }: PromptI
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const text = (formData.get("prompt") as string)?.trim();
-    if (text) {
-      onSubmit({ text }, e);
-    }
+    // An empty text goes too: the page decides (a message of pictures only is sent; nothing else is)
+    onSubmit({ text: (formData.get("prompt") as string)?.trim() ?? "" }, e);
   };
 
   return (

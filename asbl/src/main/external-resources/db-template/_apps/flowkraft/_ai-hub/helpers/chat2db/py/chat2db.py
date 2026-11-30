@@ -546,7 +546,8 @@ class Chat2DB:
     # -------------------------------------------------------------------------
 
     def ask(self, question: str, send_schema: bool = True,
-            connection_code: Optional[str] = None, user: str = '') -> QueryResult:
+            connection_code: Optional[str] = None, user: str = '',
+            images: Optional[List[str]] = None) -> QueryResult:
         """
         Ask a natural language question about your data.
 
@@ -558,6 +559,7 @@ class Chat2DB:
             connection_code: The database the question is about, connected earlier with
                         connect_details(). Empty for a DataPallas product question.
             user: Who is asking; keeps their last result apart from everybody else's.
+            images: Pictures sent with the question (data: URLs); Athena sees them after the prompt.
 
         Returns:
             QueryResult with SQL, DataFrame, and optional explanation.
@@ -577,7 +579,7 @@ class Chat2DB:
         schema_to_send = database.schema if (send_schema and connected) else None
         conn_code = database.config.code.lower() if connected else None
         db_type = database.config.db_type if connected else None
-        response = self._letta.generate_sql(question, schema_to_send, db_connected=connected, connection_code=conn_code, db_type=db_type)
+        response = self._letta.generate_sql(question, schema_to_send, db_connected=connected, connection_code=conn_code, db_type=db_type, images=images)
         return self._finish(question, response, database, user)
 
     def _database_asked_about(self, connection_code: Optional[str]) -> Optional[OpenDatabase]:
@@ -596,7 +598,8 @@ class Chat2DB:
         return database
 
     def ask_stream(self, question: str, send_schema: bool = True,
-                   connection_code: Optional[str] = None, user: str = ''):
+                   connection_code: Optional[str] = None, user: str = '',
+                   images: Optional[List[str]] = None):
         """Streaming counterpart of ask(). Yields event dicts:
 
           {"type": "delta",  "text": str}                Athena's reply, token by token
@@ -605,7 +608,7 @@ class Chat2DB:
 
         Athena's narrative streams live; the SQL is executed and the chart rendered
         only after she finishes (they are Python post-steps), then emitted in "result".
-        connection_code and user as in ask().
+        connection_code, user and images as in ask().
         """
         try:
             database = self._database_asked_about(connection_code)
@@ -620,7 +623,7 @@ class Chat2DB:
         db_type = database.config.db_type if connected else None
         full = ""
         try:
-            for delta in self._letta.stream_generate(question, schema_to_send, db_connected=connected, connection_code=conn_code, db_type=db_type):
+            for delta in self._letta.stream_generate(question, schema_to_send, db_connected=connected, connection_code=conn_code, db_type=db_type, images=images):
                 full += delta
                 yield {"type": "delta", "text": delta}
         except Exception as e:

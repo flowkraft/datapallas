@@ -6,13 +6,16 @@ import { kanbanBoardsOn } from "../agent-board/boardReader";
 import { sensitivePadOn } from "../sensitive/pad";
 import { listAppServerAgents } from "./client";
 import { contextWindowOf } from "./context";
-import { listMemory, readMemoryFile } from "./memoryApi";
+import { listMemory, memoryHistory } from "./memoryApi";
 import { loadDoc, voiceLabel } from "../voice/voiceSettings";
 
 /*
- * What the hub's pages show of the agents: the team's cards (/agents) and an agent's page (its memory files), read from Letta
- * Code's App Server. Its debug page is Agents Events & Debug's (debugView.ts).
+ * What the hub's pages show of the agents: the team's cards (/agents) and an agent's page (its Details tab: its memory files and
+ * their history), read from Letta Code's App Server. The page's Debug tab reads debugView.ts.
  */
+
+/** Mnemosyne's Chat is her own page; the others' opens the Agora window on their tab. */
+const chatHrefOf = (key: string) => (key === "mnemosyne" ? "/chat2mnemo" : `/agents?chat=${key}`);
 
 export type TeamCard = {
   key: string;
@@ -35,7 +38,7 @@ export function teamCards(defs: AgentDef[] = listShownAgentDefs()): TeamCard[] {
     name: d.displayName,
     role: d.role,
     description: d.description,
-    chatHref: d.key === "mnemosyne" ? "/chat2mnemo" : `/agents?chat=${d.key}`,
+    chatHref: chatHrefOf(d.key),
     hasBoard: BOARD_AGENTS.includes(d.key),
     pageHref: `/agents/${d.key}`,
   }));
@@ -69,23 +72,29 @@ async function knownAgent(key: string) {
   return { def, agent: agent ?? null };
 }
 
-/** An agent's page: the definition, the Letta Code agent, and its memory files (path, size; the content of each on request). */
+/** An agent's page: the definition, the Letta Code agent, its memory files and its skills (each with its description and text:
+ *  a skill's is its SKILL.md), and the commits that changed its memory, newest first. */
 export async function agentDetail(key: string) {
   const k = await knownAgent(key);
   if (!k) return null;
   const { def, agent } = k;
-  const files = agent ? (await listMemory(agent.id)).map((e: any) => ({ path: e.relative_path, size: e.size ?? (e.content ?? "").length })) : [];
-  files.sort((a, b) => a.path.localeCompare(b.path));
+  const entries = agent ? await listMemory(agent.id) : [];
+  const sizeOf = (e: (typeof entries)[number]) => e.size ?? (e.content ?? "").length;
+  const memory = entries.filter((e) => !e.relative_path.startsWith("skills/")).map((e) => ({
+    path: e.relative_path, description: e.description ?? null, size: sizeOf(e), content: e.content ?? "", system: !!e.is_system,
+  }));
+  memory.sort((a, b) => a.path.localeCompare(b.path));
+  const skills = entries.filter((e) => /^skills\/[^/]+\/SKILL\.md$/.test(e.relative_path)).map((e) => ({
+    name: e.relative_path.split("/")[1], description: e.description ?? "", size: sizeOf(e), content: e.content ?? "",
+  }));
+  skills.sort((a, b) => a.name.localeCompare(b.name));
+  let history: { sha: string; message: string; timestamp: string }[] = [];
+  if (agent) {
+    try { history = await memoryHistory(agent.id, undefined, 30); } catch { /* the page shows none */ }
+  }
   return {
-    key: def.key, name: def.displayName, description: def.description, workdir: def.workdir, dormant: !!def.dormant,
-    created: !!agent, agentId: agent?.id ?? null, model: agent?.model ?? null, contextWindow: contextWindowOf(agent),
-    hasBoard: BOARD_AGENTS.includes(def.key), kanbanBoards: kanbanBoardsOn(), files,
+    key: def.key, name: def.displayName, role: def.role ?? null, description: def.description, chatHref: chatHrefOf(def.key), workdir: def.workdir,
+    dormant: !!def.dormant, created: !!agent, agentId: agent?.id ?? null, model: agent?.model ?? null, contextWindow: contextWindowOf(agent),
+    hasBoard: BOARD_AGENTS.includes(def.key), kanbanBoards: kanbanBoardsOn(), memory, skills, history,
   };
-}
-
-/** One memory file of an agent, or null. */
-export async function agentMemoryFile(key: string, path: string): Promise<string | null> {
-  const k = await knownAgent(key);
-  if (!k?.agent) return null;
-  return readMemoryFile(k.agent.id, path);
 }

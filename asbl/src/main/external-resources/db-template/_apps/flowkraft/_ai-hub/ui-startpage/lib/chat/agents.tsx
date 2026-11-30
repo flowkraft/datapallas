@@ -2,6 +2,8 @@ import type { ComponentType } from "react";
 import { AthenaAvatar, AthenaFull } from "@/components/shared/AthenaAvatar";
 import { MnemosyneAvatar, MnemosyneFull } from "@/components/shared/MnemosyneAvatar";
 import { AgentAvatar, AgentAvatarFull } from "@/components/chat/AgentAvatar";
+import type { DbConnection } from "./types";
+import { DATAZEUS_DATABASES } from "./datazeus-databases";
 
 /**
  * Per-agent display config for the unified ChatAgentPage. This is the ONLY thing that
@@ -9,9 +11,11 @@ import { AgentAvatar, AgentAvatarFull } from "@/components/chat/AgentAvatar";
  * is shared. It is intentionally lightweight (no Letta system prompts / memory blocks): the
  * heavy agent definitions live in `src/agents-lc/*` and must never enter the client bundle.
  *
- * `showDbConnection` is the one load-bearing flag: true ⇒ the page shows the DB connection
- * bar AND routes turns through the chat2db execution engine (Athena, the only agent that
- * runs SQL + renders charts server-side). false ⇒ the plain OpenAI-adapter transport.
+ * Two flags carry weight. `showDbConnection`: the page shows the DB connection bar (Athena,
+ * Mnemosyne). `chat2db`: turns go through the chat2db execution engine, which runs the SQL in the
+ * agent's reply and renders charts server-side (Athena only). Every other agent uses the plain
+ * OpenAI-adapter transport; with a database connected, a DB agent there (Mnemosyne, who tutors) is
+ * told about it with each question (lib/chat/db-context.ts) and never runs SQL.
  */
 export interface ChatAgentConfig {
   /** Letta agent key; also the `/api/openai/<slug>/…` adapter path segment. */
@@ -22,8 +26,10 @@ export interface ChatAgentConfig {
   accentClass: string;
   Avatar: ComponentType<{ size?: number; className?: string }>;
   AvatarFull: ComponentType<{ height?: number; className?: string }>;
-  /** Athena only — show the DB bar and use the chat2db execution transport. */
+  /** Show the DB connection bar (Athena, Mnemosyne). */
   showDbConnection: boolean;
+  /** Athena only — turns go through the chat2db execution engine, which runs the SQL in her reply. */
+  chat2db: boolean;
   /** Header brand title (left of the tagline). */
   brandTitle: string;
   /** One-liner shown next to the brand title. */
@@ -32,8 +38,10 @@ export interface ChatAgentConfig {
   emptyDescription: string;
   /** Input placeholder when idle (and, for DB agents, no connection yet). */
   placeholderIdle: string;
-  /** Athena only — placeholder once a database is connected. */
+  /** DB agents — placeholder once a database is connected. */
   placeholderConnected?: string;
+  /** Databases the page always lists, first, whatever "Show sample connections" says (Mnemosyne: the DataZeus datasets). */
+  alwaysConnections?: DbConnection[];
 }
 
 // Adapters so every agent exposes the identical {size}/{height} avatar call shape.
@@ -53,6 +61,7 @@ const CREW = (slug: string, name: string, tagline: string, emptyDescription: str
   Avatar: crewAvatar(slug),
   AvatarFull: crewAvatarFull(slug),
   showDbConnection: false,
+  chat2db: false,
   brandTitle: `Chat with ${name}`,
   headerTagline: tagline,
   emptyTitle: `Chat with ${name}`,
@@ -68,6 +77,7 @@ export const CHAT_AGENTS: Record<string, ChatAgentConfig> = {
     Avatar: AthenaAvatar,
     AvatarFull: AthenaFull,
     showDbConnection: true,
+    chat2db: true,
     brandTitle: "Chat2DB",
     headerTagline:
       "powered by Athena — ask in plain English, get SQL + results + charts. Refine, drill deeper, visualize.",
@@ -83,13 +93,16 @@ export const CHAT_AGENTS: Record<string, ChatAgentConfig> = {
     accentClass: "text-primary",
     Avatar: MnemosyneAvatar,
     AvatarFull: MnemosyneFull,
-    showDbConnection: false,
+    showDbConnection: true,
+    chat2db: false,
     brandTitle: "Chat with Mnemosyne",
     headerTagline: "— your Data Learning Tutor. Learn by doing, then run the koans.",
     emptyTitle: "Chat with Mnemosyne",
     emptyDescription:
-      "Learn data by doing it — not by watching. I'm your DataZeus tutor: ask me to walk you through a lesson, review a query you wrote, or explain a concept — then practice with the hands-on koans until it sticks. SQL first, data modeling next. I don't run your queries for you; you write them, and that's how it becomes yours.",
+      "Learn data by doing it — not by watching. I'm your DataZeus tutor: ask me to walk you through a lesson, review a query you wrote, or explain a concept — then practice with the hands-on koans until it sticks. SQL first, data modeling next. I don't run your queries for you; you write them, and that's how it becomes yours. Connect a database above to practise on your own tables: you run your SQL in the SQL panel, and I review it.",
     placeholderIdle: "Ask Mnemosyne to explain a concept, review your SQL, or walk you through a koan…",
+    placeholderConnected: "Ask Mnemosyne about this database, or for a query to practise on it…",
+    alwaysConnections: DATAZEUS_DATABASES,
   },
   hermes: CREW(
     "hermes",

@@ -8,7 +8,7 @@ import { agentModels, modelInfo } from '../../../../src/services/letta-code/mode
  *   GET ?levels=<model>&account=<id> -> { levels, label, context }: the thinking levels Letta Code offers for that account's model (none:
  *                       no level to choose), its name as people read it and its context window (Letta Code's list; null when it has
  *                       none); without account, the main account's
- * An agent's own model and effort are saved through /api/agents-debug/<agent>/models and /thinking (the debug page's).
+ * An agent's own model and effort are saved through /api/agents-debug/<agent>/models and /thinking (the agent page's Details and Debug tabs).
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
