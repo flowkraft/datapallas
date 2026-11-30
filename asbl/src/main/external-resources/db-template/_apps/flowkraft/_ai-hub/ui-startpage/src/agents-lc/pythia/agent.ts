@@ -9,7 +9,7 @@ export const pythia: AgentDef = {
   tags: ["web-apps", "admin-panels", "self-service-document-portals", "stack:wordpress-with-pods"],
   workdir: "/agents-hq/office-pythia",
   permissionMode: "unrestricted",
-  sharedMemory: ["team.md", "office.md", "working-with-the-user.md"],
+  sharedMemory: ["team.md", "office.md", "working-with-the-user.md", "feedback.md"],
   memoryDir: "memory",
   skills: [...COMMON_SKILLS, "rendering-diagrams-charts-mockups-in-chat", "plan-writing"],
   dormant: true,

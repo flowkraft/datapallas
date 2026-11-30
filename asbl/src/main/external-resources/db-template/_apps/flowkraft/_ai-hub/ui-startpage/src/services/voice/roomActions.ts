@@ -50,6 +50,12 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       const r = live.edit(b.id, text);
       return r.ok ? ok : no(r.reason, 409);
     }
+    case "edit-line": { // a line of the user's the agents have read: its readers are told (feedback.ts)
+      const from = String(b.from ?? ""), to = String(b.to ?? "").trim().slice(0, 32000);
+      if (!from.trim() || !to) return no("edit-line takes the line's words (from) and its new ones (to).");
+      const r = live.editLine(from, to);
+      return r.ok ? ok : no(r.reason, 409);
+    }
     case "drop": {
       if (typeof b.id !== "number") return no("drop takes the line's id.");
       const r = live.drop(b.id);
@@ -65,6 +71,6 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
       if (!levels.includes(level)) return no(`The model offers ${levels.join(", ") || "no levels"}, not "${level}".`);
       live.setEffort(who, level === effortOf(a) ? null : level); return ok;
     }
-    default: return no("action is typed, looking, mode, stop, end, lang, cancel, invite, pick, skip, edit, drop, leave or thinking.");
+    default: return no("action is typed, looking, mode, stop, end, lang, cancel, invite, pick, skip, edit, edit-line, drop, leave or thinking.");
   }
 }

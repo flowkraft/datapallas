@@ -20,6 +20,7 @@ import { fetchPad, PadChip, SensitivePadModal, type PadView } from "@/components
 import { fetchTodo, StickyNote, TodoChip, TodoListModal } from "@/components/meetings/TodoListModal";
 import type { TodoView } from "@/src/services/voice/todo";
 import type { CardView } from "./AgentCards";
+import { FeedbackBar, lookOf, useFeedback } from "@/components/feedback/Feedback";
 
 /*
  * The Meetings tab of the Agents page: New call (who: one agent is a call, two to four a meeting; a topic if wanted; for a meeting a facilitator if
@@ -228,6 +229,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
   const on = call.status !== "ended";
   const members = [...m.participants, ...m.observers];
   const models = useModels(members);
+  const fb = useFeedback(on ? `room:${m.room}` : null); // the lines' reactions and WhisperJunk marks
   const commands = useMemo(() => commandsOf(true, !!m.firstWritesPlans), [m.firstWritesPlans]);
   const slash = useSlashBox(text, setText, commands);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -258,10 +260,14 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
       {m.lines.map((l) => (
         <div key={l.id} className={`py-1 text-sm ${l.tag ? "opacity-70 italic text-xs" : ""}`} data-testid="meeting-line" data-who={l.who}>
           {l.who !== "note" && <span className="font-semibold mr-1">{nameOf(l.who)}{l.via === "typed" ? " (typed)" : ""}:</span>}
-          <span className="whitespace-pre-wrap">{l.text}</span>
+          <span className={`whitespace-pre-wrap ${l.who === "you" && lookOf(fb, l.text).junk ? "opacity-55 line-through" : ""}`}>{l.text}</span>
           {l.status === "streaming" && !l.text && <span className="loading loading-dots loading-xs ml-1" />}
           {l.status === "error" && <span className="text-error text-xs ml-2">{l.error}</span>}
           {l.tag === "edited" && <span className="text-xs opacity-60 ml-1">(corrected)</span>}
+          {on && (!l.tag || l.tag === "edited") && l.who !== "note" && !!l.text.trim() && (l.who === "you" || l.status === "done") && (
+            <FeedbackBar scope={`room:${m.room}`} members={members} nameOf={nameOf} text={l.text} who={l.who === "you" ? "user" : l.who} whisper={l.via === "spoken"} testId="meeting-feedback"
+              onEditLine={l.who === "you" ? (to) => meetingAction("edit-line", { from: l.text, to }) : undefined} />
+          )}
           {m.saying && l.turn === m.saying.turn && l.who === m.saying.agent && <div className="text-xs mt-0.5">🔊 <ReadAlong words={m.saying.words} since={m.saying.since} /></div>}
         </div>
       ))}

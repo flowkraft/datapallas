@@ -283,7 +283,7 @@ export async function sendTyped(text: string, block: string): Promise<string | n
   return post({ room: state.room, action: "typed", text, block });
 }
 /** A meeting's own actions: pick, skip, edit, drop, invite, leave (/api/voice/room). The error, or null. */
-export function meetingAction(action: "pick" | "skip" | "edit" | "drop" | "invite" | "leave", o: { agent?: string; id?: number; text?: string } = {}): Promise<string | null> {
+export function meetingAction(action: "pick" | "skip" | "edit" | "edit-line" | "drop" | "invite" | "leave", o: { agent?: string; id?: number; text?: string; from?: string; to?: string } = {}): Promise<string | null> {
   if (!state || state.status === "ended") return Promise.resolve("The meeting is over.");
   if (action === "edit" || action === "drop") setMeeting({ lanes: { ...state.meeting?.lanes } });
   return post({ room: state.room, action, ...o });

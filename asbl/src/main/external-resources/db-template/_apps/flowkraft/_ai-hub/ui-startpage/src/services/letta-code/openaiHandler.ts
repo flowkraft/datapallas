@@ -7,6 +7,7 @@ import { ownTurn } from "./ownRun";
 import { noteActiveRunRefused } from "./live";
 import { withSavedPictures } from "./pictures";
 import { applyTurnEffort } from "./turnEffort";
+import { feedbackBlock, giveBackFeedback, takeFeedback } from "../feedback/feedback";
 
 /*
  * The OpenAI-compatible endpoint of each agent, on top of the Letta Code SDK:
@@ -116,6 +117,15 @@ const sleep = (ms: number, signal: AbortSignal) =>
 
 type TurnOutcome = { text: string; failed: string | null; usage: Usage };
 
+/** The doors whose turns bring the agent the feedback on its messages (feedback.ts): the ones that talk with people, not the hub's own work. */
+const FEEDBACK_DOORS = new Set<Door>(["chat", "window", "voice", "meeting", "api", "prompts", "a2a"]);
+
+/** The feedback block in front of a message (its first text part, for one with pictures). */
+function withFeedback(message: Sendable, block: string): Sendable {
+  if (typeof message === "string") return `${block}\n\n${message}`;
+  return [{ type: "text", text: block }, ...message];
+}
+
 /**
  * One turn of the agent's lifelong conversation, in the agent's queue: `message` is sent and only its own run is read (ownRun.ts).
  * `onText` gets the answer as it comes. A run the App Server started by itself (a wake after a background task) can hold the
@@ -126,6 +136,10 @@ type TurnOutcome = { text: string; failed: string | null; usage: Usage };
  */
 export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, effort: string | null = null): Promise<TurnOutcome> {
   return withAgentTurn(known.def.key, door, async () => {
+    // the feedback on its messages since its last turn, in front (given back below when the turn answers nothing)
+    const fed = FEEDBACK_DOORS.has(door) ? takeFeedback(known.def.key) : [];
+    const block = fed.length ? feedbackBlock(fed, known.def.key, (k) => getAgentDef(k)?.displayName ?? k) : "";
+    if (block) message = withFeedback(message, block);
     await applyTurnEffort(known.id, effort);
     const started = Date.now();
     let text = "", failed: string | null = null, usage = zeroUsage(), released = false;
@@ -162,6 +176,7 @@ export async function runTurn(known: KnownAgent, message: Sendable, signal: Abor
     } finally {
       signal.removeEventListener("abort", onGone);
       await closeSession(session);
+      if (fed.length && failed && !text) giveBackFeedback(known.def.key, fed);
     }
     return { text, failed, usage };
   }, { signal, label: door === "kilo" ? "Kilo Code" : door === "voice" ? "a call" : door === "meeting" ? "a meeting" : door === "prompts" ? "a prompt sent from the Prompts tab" : "OpenAI endpoint" });

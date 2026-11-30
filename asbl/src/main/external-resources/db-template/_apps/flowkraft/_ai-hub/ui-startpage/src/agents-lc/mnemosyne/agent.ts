@@ -9,7 +9,7 @@ export const mnemosyne: AgentDef = {
   tags: ["tutor", "learning", "DataZeus", "sql", "data-modeling", "koans", "education", "hands-on"],
   workdir: "/agents-hq/office-mnemosyne",
   permissionMode: "unrestricted",
-  sharedMemory: ["office.md", "meetings.md", "spelling.md", "working-with-the-user.md"],
+  sharedMemory: ["office.md", "meetings.md", "spelling.md", "working-with-the-user.md", "feedback.md"],
   memoryDir: "memory",
   skills: [...COMMON_SKILLS, "datazeus-tutor", "data-modelling", "rendering-diagrams-charts-mockups-in-chat", "my-prompts"],
   optionalSkills: ["db-query"],

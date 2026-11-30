@@ -7,6 +7,7 @@ import remarkGfm from "remark-gfm";
 import "@/lib/chat/prism-setup";
 import { markdownComponents } from "@/components/chat/MarkdownCode";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
+import { FeedbackBar, lookOf, useFeedback } from "@/components/feedback/Feedback";
 import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/chatSessions";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
@@ -67,19 +68,24 @@ function CallBar({ call, name }: { call: CallState; name: string }) {
   );
 }
 
-function Line({ l, name, last }: { l: WindowLine; name: string; last: boolean }) {
+const fbName = (k: string) => CHAT_AGENTS[k]?.name ?? k;
+
+function Line({ l, agent, name, last }: { l: WindowLine; agent: string; name: string; last: boolean }) {
   const lastMark = last ? { "data-last": "true" } : {}; // the newest line of its side (the docs' screenshots take the newest pair)
+  // feedback on the line (reactions, WhisperJunk, corrections), on the agent's chat as its chat page's (components/feedback/Feedback.tsx)
+  const scope = `chat:${agent}`, look = lookOf(useFeedback(scope), l.text);
   if (l.role === "user") {
     return (
       <div className="chat chat-end" data-testid="hub-chat-line" data-role="user" data-call={l.call} {...lastMark}>
-        <div className="chat-bubble chat-bubble-primary whitespace-pre-wrap break-words text-sm">
+        <div className={`chat-bubble chat-bubble-primary whitespace-pre-wrap break-words text-sm ${look.junk ? "opacity-55 line-through" : ""}`}>
           {l.call === "spoken" && <span aria-label="said" title="Said in the call" className="mr-1">🎙</span>}
-          {l.text}
+          {look.shown}
           {!!l.pictures?.length && <div className="flex gap-1 mt-1 flex-wrap">{l.pictures.map((u, i) => (
             // eslint-disable-next-line @next/next/no-img-element -- a data: URL in the browser, nothing to optimize
             <img key={i} src={u} alt="sent" className="h-14 rounded border border-base-300" />
           ))}</div>}
         </div>
+        {!!l.text.trim() && <div className="chat-footer"><FeedbackBar scope={scope} members={[agent]} nameOf={fbName} text={l.text} who="user" whisper={l.call === "spoken"} testId="hub-chat-feedback" /></div>}
       </div>
     );
   }
@@ -97,6 +103,7 @@ function Line({ l, name, last }: { l: WindowLine; name: string; last: boolean })
             : <div className="text-sm text-error" data-testid="hub-chat-error" title={l.error}>{friendlyError(l.error ?? "")}<details className="text-xs opacity-70"><summary>technical details</summary>{l.error}</details></div>
         )}
       </div>
+      {l.status === "done" && !!l.text.trim() && <div className="chat-footer"><FeedbackBar scope={scope} members={[agent]} nameOf={fbName} text={l.text} who={agent} testId="hub-chat-feedback" /></div>}
     </div>
   );
 }
@@ -169,7 +176,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       {ours && <CallBar call={ours} name={name} />}
       {inMeeting && <div className="px-3 py-1 text-xs bg-info/10 border-b border-base-300" data-testid="hub-chat-in-meeting">{name} is in a meeting now: <Link className="link" href="/agents?meeting=on">the Meetings tab of Agents</Link>.</div>}
       <div className="flex-1 min-h-0 overflow-auto px-3 py-2" data-testid="hub-chat-lines">
-        {lines.map((l, i) => <Line key={l.id} l={l} name={name} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
+        {lines.map((l, i) => <Line key={l.id} l={l} agent={agent} name={name} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
         <div ref={end} />
       </div>
       {pictures.length > 0 && (

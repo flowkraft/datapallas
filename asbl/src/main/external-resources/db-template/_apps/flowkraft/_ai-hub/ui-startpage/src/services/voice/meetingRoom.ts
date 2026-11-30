@@ -12,6 +12,7 @@ import { LIMITS, type AgentInfo, type TurnResult } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
 import { markClosing } from "./rooms";
 import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } from "./todo";
+import { agentMark, tellEdit } from "../feedback/feedback";
 
 /*
  * The brain of one meeting in a LiveKit room: the user and two to four agents (and observers). Meeting (meeting/meeting.ts) decides who
@@ -229,6 +230,15 @@ export class MeetingRoom implements TodoHost {
   pick(key: string) { return this.meeting.pick(key); }
   skip(key: string) { return this.meeting.skip(key); }
   edit(id: number, text: string): Change { return this.meeting.editQueued(id, text); }
+  /** The user corrects a line of theirs the agents have read (one still waiting is corrected in place: edit): the transcript holds the new
+   * words, the page shows them, and the members who had read the old ones are told at their next turn (feedback.ts). */
+  editLine(from: string, to: string): Change {
+    const readers = this.meeting.correct(from, to);
+    if (!readers) return { ok: false, reason: "That line is not in the meeting's transcript." };
+    this.ui({ t: "line-edited", from, to });
+    tellEdit(readers, from, to, this.mode === "voice");
+    return { ok: true, from };
+  }
   drop(id: number): Change { return this.meeting.dropQueued(id); }
   /** /invite: the colleague comes in (the caller checked that it is in no other meeting). */
   invite(who: string, by = "user"): Change {
@@ -353,6 +363,8 @@ export class MeetingRoom implements TodoHost {
       else if (p.kind === "leave") out.leave = true;
       else if (p.kind === "autocorrect" && show) { this.ui({ t: "autocorrect", agent: agent.key, phrase: p.phrase }); this.log({ type: "agent.autocorrected", agent: agent.key, phrase: p.phrase }); }
       else if (p.kind === "did-you-mean" && show) { this.ui({ t: "did-you-mean", agent: agent.key, heard: p.heard, options: p.options }); this.log({ type: "agent.did-you-mean", agent: agent.key, heard: p.heard, options: p.options }); }
+      else if (p.kind === "junk" || p.kind === "react") // the others are told at their next turn (feedback.ts)
+        agentMark(`room:${this.room}`, agent.key, p.kind === "junk" ? { kind: "junk" } : { kind: "react", emoji: p.emoji }, p.words, this.meeting.transcript.filter((l) => l.speaker !== "app").map((l) => ({ who: l.speaker, text: l.text })), this.meeting.keys);
     }
     if (show) this.ui({ t: "reply-end", turn, agent: agent.key, ...(out.failed ? { failed: out.failed } : {}), ...(!out.reply && !out.failed ? { silent: true } : {}) });
     this.todo.turnEnded(agent.key); // what it finished goes to the keeper to check

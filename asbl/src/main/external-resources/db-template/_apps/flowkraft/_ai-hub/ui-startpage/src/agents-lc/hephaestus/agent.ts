@@ -9,7 +9,7 @@ export const hephaestus: AgentDef = {
   tags: ["etl-pipelines", "automation", "jobs", "crons", "scheduling", "backend", "apache-beam", "data-pipelines", "supabase", "redis", "auth"],
   workdir: "/agents-hq/office-hephaestus",
   permissionMode: "unrestricted",
-  sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md", "meetings.md", "spelling.md", "working-with-the-user.md"],
+  sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md", "meetings.md", "spelling.md", "working-with-the-user.md", "feedback.md"],
   memoryDir: "memory",
   skills: [...COMMON_SKILLS, "building-custom-apps", "datapallas-scripting", "olap-data-warehouse-analytics", "sql-queries-plain-english-queries-expert", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
   optionalSkills: ["db-query"],

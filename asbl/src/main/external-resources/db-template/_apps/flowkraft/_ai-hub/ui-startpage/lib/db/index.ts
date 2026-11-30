@@ -74,6 +74,16 @@ function ensureDb() {
     )
   `);
 
+  // The feedback on messages (src/services/feedback/feedback.ts): reactions and WhisperJunk marks per chat or room, the user's corrections of
+  // their own messages, and what each agent is told at its next turn
+  _sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS feedback_mark (scope TEXT NOT NULL, ref TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (scope, ref));
+    CREATE TABLE IF NOT EXISTS feedback_edit (scope TEXT NOT NULL, key TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (scope, key));
+    CREATE TABLE IF NOT EXISTS feedback_pending (id INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS feedback_pending_agent ON feedback_pending (agent, id);
+  `);
+  _sqlite.pragma("busy_timeout = 5000");
+
   // Seed defaults (INSERT OR IGNORE — atomic, no race condition)
   const now = new Date().toISOString();
   for (const [key, data] of Object.entries(schema.DEFAULT_CONFIG)) {
@@ -205,18 +215,27 @@ export function setVoiceRoom(room: string, data: string): void {
   ensureDb().sqlite.prepare("INSERT INTO voice_room (room, data) VALUES (?, ?) ON CONFLICT(room) DO UPDATE SET data = excluded.data").run(room, data);
 }
 
-/** Removes the rooms named (all of them without a list): their log, title, minutes, pad and todo list. How many rooms were removed. */
+/** Removes the rooms named (all of them without a list): their log, title, minutes, pad, todo list and feedback marks. How many rooms were removed. */
 export function deleteVoiceRooms(rooms?: string[]): number {
   const { sqlite } = ensureDb();
   if (!rooms) {
     const n = (sqlite.prepare("SELECT COUNT(*) AS n FROM (SELECT room FROM voice_log UNION SELECT room FROM voice_room)").get() as { n: number }).n;
-    sqlite.exec("DELETE FROM voice_log; DELETE FROM voice_room;");
+    sqlite.exec("DELETE FROM voice_log; DELETE FROM voice_room; DELETE FROM feedback_mark WHERE scope LIKE 'room:%';");
     return n;
   }
-  const del = sqlite.transaction((list: string[]) => { for (const r of list) { sqlite.prepare("DELETE FROM voice_log WHERE room = ?").run(r); sqlite.prepare("DELETE FROM voice_room WHERE room = ?").run(r); } });
+  const del = sqlite.transaction((list: string[]) => { for (const r of list) { sqlite.prepare("DELETE FROM voice_log WHERE room = ?").run(r); sqlite.prepare("DELETE FROM voice_room WHERE room = ?").run(r); sqlite.prepare("DELETE FROM feedback_mark WHERE scope = ?").run(`room:${r}`); } });
   del(rooms);
   return rooms.length;
 }
+
+// --- Plain statements, for the services that keep their own small tables (feedback, Actions, agent-to-agent messages) ---
+
+type Param = string | number | null;
+export const dbRun = (sql: string, ...params: Param[]) => ensureDb().sqlite.prepare(sql).run(...params);
+export const dbGet = <T>(sql: string, ...params: Param[]) => ensureDb().sqlite.prepare(sql).get(...params) as T | undefined;
+export const dbAll = <T>(sql: string, ...params: Param[]) => ensureDb().sqlite.prepare(sql).all(...params) as T[];
+/** `fn` in one transaction: all of it or nothing. */
+export const dbTx = <T>(fn: () => T): T => ensureDb().sqlite.transaction(fn)();
 
 // Export db path for debugging
 export const DATABASE_PATH = DB_PATH;

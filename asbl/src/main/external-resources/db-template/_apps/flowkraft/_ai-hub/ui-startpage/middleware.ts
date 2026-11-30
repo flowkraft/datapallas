@@ -89,6 +89,7 @@ const AI_ROUTES = [
   '/api/voice-lc',
   '/api/sensitive',
   '/api/prompts',
+  '/api/feedback',
   '/agents',
   '/agents-debug',
   '/workspaces',

@@ -7,6 +7,9 @@
  *   InviteToMeeting: <Name>    (the user asked to bring that colleague in: they join at once; a call becomes a meeting)
  *   LeaveMeeting               (alone on its line: the user told the agent it can leave the meeting)
  *   NoReply                    (alone on its line: the message was not for the agent, or it has nothing to add: nothing is said or shown)
+ *   WhisperJunk                (the user's newest message was speech-to-text noise; WhisperJunk: «<its opening words>» names an older one)
+ *   React: <emoji>             (one of 👍 👎 😀 😍 😕 😡 on the newest message not its own; React: <emoji> «<its opening words>» on another)
+ * Those two are the feedback on messages (src/services/feedback/feedback.ts): the others in the meeting are told at their next turn.
  * The todo list of the call or meeting (todo.ts), only while the user made one with /todolist; never spoken or shown:
  *   TodoAdd: <task>   TodoAdd for <Name>: <task>   TodoEdit <n>: <words>   TodoRemove <n>   TodoAssign <n>: <Name>   TodoStart <n>
  *   TodoFinished <n>   TodoDone <n>   TodoReopen <n>   TodoNote <n>: <words>   TodoGo <n>   TodoGo <n>: <Name>
@@ -19,6 +22,8 @@ export type Protocol =
   | { kind: "invite"; who: string }
   | { kind: "leave" }
   | { kind: "silence" }
+  | { kind: "junk"; words?: string }
+  | { kind: "react"; emoji: string; words?: string }
   | { kind: "todo"; op: TodoOp; ids: number[]; text?: string; who?: string };
 export type TodoOp = "add" | "edit" | "remove" | "assign" | "start" | "finished" | "done" | "reopen" | "note" | "go" | "sticky" | "unstick";
 
@@ -28,11 +33,15 @@ const HANDOFF = /^HandOffTo:\s*([\p{L}][\p{L} '-]{0,30})\.?$/u;
 const INVITE = /^InviteToMeeting:\s*([\p{L}][\p{L} '-]{0,30})\.?$/u;
 const SILENCE = /^NoReply\.?$/i;
 const LEAVE = /^LeaveMeeting\.?$/;
+/** A quote of a message's opening words: 8 to 200 characters, in «» or "" or bare. */
+const QUOTE = String.raw`(?:«([^»]{8,200})»|"([^"]{8,200})"|([^\s«"].{6,198}\S))`;
+const JUNK = new RegExp(String.raw`^WhisperJunk(?::\s*${QUOTE})?\s*\.?$`, "u");
+const REACT = new RegExp(String.raw`^React:\s*(👍|👎|😀|😍|😕|😡)(?:\s+${QUOTE})?\s*$`, "u");
 const TODO = /^(?:[-*]\s+)?Todo(Add|Edit|Remove|Assign|Start|Finished|Done|Reopen|Note|Go|Sticky|Unstick)\b\s*(.*)$/;
 /** A colleague's name in a todo line (the agents' names are Latin letters). */
 const NAME = "[A-Za-z\u00C0-\u024F][A-Za-z\u00C0-\u024F '-]{0,30}";
 const TODO_WORDS = ["Add", "Edit", "Remove", "Assign", "Start", "Finished", "Done", "Reopen", "Note", "Go", "Sticky", "Unstick"];
-const MARKERS = ["UserAutocorrectedBy", "DidYouMean:", "HandOffTo:", "InviteToMeeting:", "LeaveMeeting", "NoReply", ...["", "- ", "* "].flatMap((b) => TODO_WORDS.map((w) => `${b}Todo${w}`))];
+const MARKERS = ["UserAutocorrectedBy", "DidYouMean:", "HandOffTo:", "InviteToMeeting:", "LeaveMeeting", "NoReply", "WhisperJunk", "React:", ...["", "- ", "* "].flatMap((b) => TODO_WORDS.map((w) => `${b}Todo${w}`))];
 
 /** A todo line (todo.ts): the numbers it names (#4, 4, 5 and 6) and its words; null when it is not one after all. */
 function todoLine(l: string): Protocol | null {
@@ -63,6 +72,10 @@ export function parseProtocolLine(line: string): Protocol | null {
   const l = line.trim();
   if (SILENCE.test(l)) return { kind: "silence" };
   if (LEAVE.test(l)) return { kind: "leave" };
+  const j = JUNK.exec(l);
+  if (j) { const w = (j[1] ?? j[2] ?? j[3])?.trim(); return { kind: "junk", ...(w ? { words: w } : {}) }; }
+  const r = REACT.exec(l);
+  if (r) { const w = (r[2] ?? r[3] ?? r[4])?.trim(); return { kind: "react", emoji: r[1], ...(w ? { words: w } : {}) }; }
   if (TODO.test(l)) return todoLine(l);
   const h = HANDOFF.exec(l);
   if (h) return { kind: "handoff", to: h[1].trim() };

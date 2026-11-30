@@ -420,14 +420,18 @@ export class Meeting {
     for (const [k, n] of Array.from(this.cursors)) if (n > at) this.seen(k, n - 1);
   }
 
-  /** The user corrected a line already sent: the transcript holds the new words; the members who had read the old ones are returned (they are told). */
-  correct(from: string, to: string): string[] {
+  /** The user corrected a line already sent: the transcript holds the new words; the members who had read the old ones are returned (they are
+   * told); null: no such line of the user's. */
+  correct(from: string, to: string): string[] | null {
     const f = (t: string) => t.replace(/\s+/g, " ").trim();
     const line = [...this.transcript].reverse().find((l) => l.speaker === "user" && f(l.text) === f(from));
-    if (!line) return this.keys;
+    if (!line) return null;
     const at = this.transcript.indexOf(line);
     line.text = to; if (line.via) line.via = "corrected";
+    let waits = false;
+    for (const it of Array.from(this.items.values())) if (it.line === line) { it.text = to; waits = true; } // still waiting: its agent reads the new words
     this.d.write({ type: "line.edited", agent: this.participants[0].key, from, to });
+    if (waits) this.showLanes();
     return this.members.filter((m) => (this.cursors.get(m.key) ?? 0) > at).map((m) => m.key);
   }
 

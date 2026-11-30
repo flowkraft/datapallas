@@ -53,7 +53,8 @@ import { krokiUrl, openHtmlInBrowser, openImageInBrowser } from "@/lib/chat/krok
 import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
 import { useChatQueue } from "@/lib/chat/useChatQueue";
 import { chat2dbStreamOne, openaiStreamOne, type StreamOne } from "@/lib/chat/transports";
-import type { ChatAgentConfig } from "@/lib/chat/agents";
+import { CHAT_AGENTS, type ChatAgentConfig } from "@/lib/chat/agents";
+import { FeedbackBar, lookOf, useFeedback } from "@/components/feedback/Feedback";
 import type { DbConnection } from "@/lib/chat/types";
 
 /** Highlight SQL with inline styles — no CSS dependency. Used for Athena's executed-SQL
@@ -99,6 +100,9 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
   );
 
   const { messages, setMessages, busy, enqueue, handleStop, nextId } = useChatQueue(streamOne);
+  // feedback on the messages (reactions, WhisperJunk, corrections): the agent is told at its next turn (components/feedback/Feedback.tsx)
+  const fbScope = `chat:${cfg.slug}`, fb = useFeedback(fbScope);
+  const fbName = useCallback((k: string) => CHAT_AGENTS[k]?.name ?? k, []);
 
   // ── Load connections on mount (DB agents only). Same source as /explore-data: the
   //    DataPallas Java REST API (includes virtual in-memory "sample" connections). ──
@@ -374,10 +378,13 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
               if (msg.role === "user") {
                 // The latest user question carries #chat-user-last so e2e can frame the last Q+A pair.
                 const isLastUser = msg.id === messages.filter((m) => m.role === "user").at(-1)?.id;
+                const look = lookOf(fb, msg.content);
+                const sent = messages[messages.indexOf(msg) + 1]?.status !== "queued"; // still waiting to go: no feedback yet
                 return (
                   <Message key={msg.id} from="user" id={isLastUser ? "chat-user-last" : undefined}>
                     <MessageContent className="ml-auto">
-                      <div className="rounded-2xl px-4 py-2.5 text-sm bg-chat-user-bg text-chat-user-fg">{msg.content}</div>
+                      <div className={`rounded-2xl px-4 py-2.5 text-sm bg-chat-user-bg text-chat-user-fg ${look.junk ? "opacity-55 line-through" : ""}`}>{look.shown}</div>
+                      {sent && <div className="flex justify-end"><FeedbackBar scope={fbScope} members={[cfg.slug]} nameOf={fbName} text={msg.content} who="user" testId="chat-feedback" /></div>}
                     </MessageContent>
                   </Message>
                 );
@@ -620,6 +627,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                         </button>
                       </div>
                     )}
+                    {msg.status === "done" && !!msg.content && <FeedbackBar scope={fbScope} members={[cfg.slug]} nameOf={fbName} text={msg.content} who={cfg.slug} testId="chat-feedback" />}
                   </MessageContent>
                 </Message>
               );

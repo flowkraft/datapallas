@@ -6,6 +6,7 @@ import { namedOutside } from "./meeting/addressing";
 import type { AgentInfo } from "./meeting/types";
 import { ProtocolFilter, type Protocol } from "./protocol";
 import { TODOLIST, hostedTodo, todoCommand, type HostedTodo, type TodoHost } from "./todo";
+import { agentMark } from "../feedback/feedback";
 
 /*
  * The brain of one call: the user and one agent, in a LiveKit room. The voice worker hears and speaks; this decides. It holds what the user
@@ -306,6 +307,8 @@ export class VoiceCall implements TodoHost {
     if (p.kind === "todo") this.todo.apply(this.agent, p); // nothing without a list (todo.ts)
     else if (p.kind === "autocorrect") { this.ui({ t: "autocorrect", agent: this.agent, phrase: p.phrase }); this.log({ type: "agent.autocorrected", agent: this.agent, phrase: p.phrase }); }
     else if (p.kind === "did-you-mean") { this.ui({ t: "did-you-mean", agent: this.agent, heard: p.heard, options: p.options }); this.log({ type: "agent.did-you-mean", agent: this.agent, heard: p.heard, options: p.options }); }
+    else if (p.kind === "junk" || p.kind === "react") // on the agent's chat, as its call's lines are (the window shows them there)
+      agentMark(`chat:${this.agent}`, this.agent, p.kind === "junk" ? { kind: "junk" } : { kind: "react", emoji: p.emoji }, p.words, this.lines.map((l) => ({ who: l.speaker, text: l.text })), [this.agent]);
   }
 
   /** The agent's InviteToMeeting lines: the colleague comes in only when the user's own words named them; else the user is told how. */
