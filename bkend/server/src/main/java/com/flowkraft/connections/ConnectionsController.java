@@ -113,7 +113,7 @@ public class ConnectionsController {
 			@RequestParam(required = false, defaultValue = "email") String type) throws Exception {
 		if ("database".equals(type)) {
 			// A limited author sees only the database connections their groups allow, so every picker
-			// built on this list — reports, cubes, the AI Hub — offers only those. Read once: the
+			// built on this list — reports, cubes, the Agora — offers only those. Read once: the
 			// limits cannot change half-way down a list. The email list below is untouched, because
 			// the limit is on databases.
 			LimitSettings limits = limitsService.currentLimits();
@@ -130,8 +130,11 @@ public class ConnectionsController {
 	@GetMapping(value = "/{connectionId}", consumes = MediaType.ALL_VALUE)
 	public Mono<Object> loadConnection(@PathVariable String connectionId) throws Exception {
 		limitsService.assertDatabaseConnectionAllowed(connectionId);
-		if (connectionId.startsWith("db-")) {
-			String fullPath = connectionsService.resolveDbConnectionPath(connectionId);
+		// The Northwind samples (rbt-sample-...) are database connections too, and prepareConnectionFilePath writes a
+		// sample's file on first use. Read as email they failed with "Email connection file not found" (a 500), which
+		// the Agora's Chat2DB shows as "You are not allowed to use the connection".
+		if (connectionId.startsWith("db-") || isSampleConnectionCode(connectionId)) {
+			String fullPath = connectionsService.prepareConnectionFilePath(connectionId);
 			DocumentBursterConnectionDatabaseSettings result = reportsService.loadSettingsConnectionDatabase(fullPath);
 			if (result != null && result.connection != null && result.connection.databaseserver != null) {
 				result.connection.databaseserver.userpassword = maskIfSecret(result.connection.databaseserver.userpassword);
