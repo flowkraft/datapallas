@@ -913,7 +913,11 @@ if (Test-Path \$log) {
 }
 "@@OFF \$len"
 \$w = "$WIN_RUN_WATCH"
-if (\$w -and (Test-Path \$w)) { "@@WATCH " + (Get-Item \$w).Length } else { "@@WATCH 0" }
+# the watch file's length through an opened file: Get-Item's (the folder listing) can stay stale while the step writes it
+if (\$w -and (Test-Path \$w)) {
+  try { \$wf = [IO.File]::Open(\$w, 'Open', 'Read', 'ReadWrite'); "@@WATCH " + \$wf.Length; \$wf.Close() }
+  catch { "@@WATCH " + (Get-Item \$w).Length }
+} else { "@@WATCH 0" }
 if (Test-Path "$dir\\step.exit") {
   \$m = (Get-Content "$dir\\step.exit" -Raw)
   if (\$m) { \$m = \$m.Trim() }
@@ -946,7 +950,7 @@ PS
 # WIN_RUN_STALL    seconds with no new log output before it is called stalled (default 20m; 0 = never).
 #                  Callers whose step can legitimately go quiet for longer must raise it - win_e2e does.
 # WIN_RUN_EVERY    seconds between polls (default 20).
-# WIN_RUN_WATCH    a second file on the VM whose growth also counts as progress. The Windows pack
+# WIN_RUN_WATCH    a second file on the VM whose change of size also counts as progress. The Windows pack
 #                  scripts redirect Maven into their OWN log (asbl\pack-*.log) and print almost
 #                  nothing themselves, so step.log can sit unchanged for half an hour while the build
 #                  is perfectly healthy - and the stall timer would then kill it. Point this at that
@@ -991,8 +995,11 @@ win_run() {
       esac
     fi
 
-    # A growing watch file is the step working, just not talking.
-    if [ "$watch" -gt "$watch_prev" ] 2>/dev/null; then watch_prev="$watch"; last_out=$(date +%s); fi
+    # A watch file that changed size is the step working, just not talking: grown, or a new one smaller than the one
+    # before. The pack scripts delete the previous run's log only after their cleaning, so the first polls read that
+    # one: on 2026-11-30 the 16.7.0 pack's new log never grew past the 3.5 MB of the run before it, and the pack was
+    # killed as stalled at 7211 s while healthy (counting growth past the biggest size seen only).
+    if [ "$watch" != "$watch_prev" ] && [ "$watch" -ge 0 ] 2>/dev/null; then watch_prev="$watch"; last_out=$(date +%s); fi
 
     now=$(date +%s)
     quiet=$(( now - last_out ))
