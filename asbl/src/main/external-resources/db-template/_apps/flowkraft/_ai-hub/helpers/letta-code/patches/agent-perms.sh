@@ -11,8 +11,9 @@
 # - the hub's user (HUB_UID, 1001; it mounts the data volume for Agents Events & Debug): reads and writes the conversations, the agent
 #   records, every agent's memory repository and transcripts (ACL plus default ACL), and nothing else of Letta Code's data;
 # - the installation (/datapallas, and /agents-hq when it is mounted on its own): group agents reads and writes everything, existing
-#   and new (ACL plus default ACL), so every agent works on the whole installation (decision 4). Set once: skipped when the folder's
-#   default ACL already has it. On a file system without ACLs (a Windows bind mount) it prints a note and goes on: there every
+#   and new (ACL plus default ACL), so every agent works on the whole installation (decision 4). Set once; at each start after,
+#   only what came in since without the group's write gets it (a file copied in with its own mode, 644, narrows its ACL mask: an
+#   update, the testground's copy). On a file system without ACLs (a Windows bind mount) it prints a note and goes on: there every
 #   agent can write the installation anyway;
 # - the offices and the lobby (/agents-hq): the hub's user reads and writes them too (ACL plus default ACL, set once), to save a plan
 #   edited on the Plans tab, the pictures sent from the AI Hub window and the Workspaces page's moves.
@@ -95,7 +96,11 @@ done
 
 for d in /datapallas /agents-hq; do
   [ -d "$d" ] || continue
-  if getfacl -p "$d" 2>/dev/null | grep -qx 'default:group:agents:rwx'; then continue; fi
+  if getfacl -p "$d" 2>/dev/null | grep -qx 'default:group:agents:rwx'; then
+    n=$(find "$d" -xdev ! -type l ! -perm -g+w -print -exec setfacl -m g:agents:rwX {} + 2>/dev/null | wc -l)
+    [ "$n" = 0 ] || echo "agent-perms: group agents writes $n more in $d (they had come in read-only)"
+    continue
+  fi
   if setfacl -R -m g:agents:rwX,d:g:agents:rwX "$d" 2>/dev/null; then
     echo "agent-perms: group agents reads and writes $d"
   else
