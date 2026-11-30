@@ -192,7 +192,7 @@ const HELP = [
   "",
   `Until it is changed every agent compacts at ${fmt(DEFAULT_THRESHOLD)}. Sizes: 150k, 150000, 1m, 1.5m (at least ${fmt(MIN_THRESHOLD)}).`,
   "A model that costs more for long requests has its own default: Claude Haiku costs 5x above 100K tokens, so an agent on it compacts at 95K.",
-  "The same is on Team & AI Settings, AI Providers, Auto Compact. It applies from the agent's next turn.",
+  "The same is on Team & AI Settings, AI Providers, Auto Compact (Context). It applies from the agent's next turn.",
 ].join("\n");
 
 async function line(key: string): Promise<string> {

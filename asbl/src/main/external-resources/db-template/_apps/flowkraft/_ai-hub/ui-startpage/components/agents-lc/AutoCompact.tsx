@@ -10,6 +10,7 @@ import { TEAM } from "@/src/agents-lc/team";
  * AI Providers, Auto Compact (src/services/letta-code/autoCompact.ts): where the agents compact their conversation. The global value (Save,
  * Default, Off), then each agent: where it compacts, why (its own value, its model's default, the global value) and its model's window;
  * the agents ticked get an own value (Apply), Remove takes one back. /autocompact in any chat, call or meeting does the same.
+ * The panel starts folded: its heading shows and hides it.
  */
 type Source = "own" | "model" | "global" | "off";
 type Agent = { key: string; name: string; created: boolean; model: string | null; own: number | null; threshold: number | null; source: Source; modelWindow: number | null; point: number | null; priceStep: number | null };
@@ -32,6 +33,7 @@ export function AutoCompact() {
   const [own, setOwn] = useState("");
   const [ticked, setTicked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const load = useCallback(async () => {
     const r = await fetch("/api/llm-lc/auto-compact", { cache: "no-store" }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
@@ -45,7 +47,15 @@ export function AutoCompact() {
     catch (e) { toast.error((e as Error).message); return false; }
     finally { setBusy(false); }
   };
-  if (!v) return <section id="ai-auto-compact" className="flex flex-col gap-2"><h3 className="font-semibold">Auto Compact</h3><span className="loading loading-spinner loading-sm" /></section>;
+  const heading = (
+    <h3 className="font-semibold">
+      <button type="button" id="ai-auto-compact-toggle" className="hover:underline" aria-expanded={open} aria-controls="ai-auto-compact-body"
+        title={open ? "Hide" : "Show"} onClick={() => setOpen(!open)}>
+        {open ? "▾" : "▸"} Auto Compact (Context)
+      </button>
+    </h3>
+  );
+  if (!v) return <section id="ai-auto-compact" className="flex flex-col gap-2">{heading}{open && <span className="loading loading-spinner loading-sm" />}</section>;
 
   const shown = typed ?? (v.global ? sizeOf(v.global) : "");
   const nameOf = (k: string) => v.agents.find((a) => a.key === k)?.name ?? k;
@@ -55,8 +65,8 @@ export function AutoCompact() {
   };
   return (
     <section id="ai-auto-compact" className="flex flex-col gap-2">
-      <h3 className="font-semibold">Auto Compact</h3>
-      <div className="rounded-lg border border-base-300 px-3 py-2 flex flex-col gap-2">
+      {heading}
+      {open && <div id="ai-auto-compact-body" className="rounded-lg border border-base-300 px-3 py-2 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <label htmlFor="ai-autocompact-global">The agents compact their conversation at</label>
           <input id="ai-autocompact-global" className="input input-bordered input-sm w-24" value={shown} placeholder="off" disabled={busy}
@@ -105,7 +115,7 @@ export function AutoCompact() {
           Claude Haiku costs 5× above 100K tokens, so an agent on it compacts at 95K unless the global value is lower or it has its own value. Sizes: 150k, 150000,
           1m (at least {short(v.min)}). <code>/autocompact</code> in any chat, call or meeting does the same (<code>/autocompact help</code>).
         </p>
-      </div>
+      </div>}
     </section>
   );
 }

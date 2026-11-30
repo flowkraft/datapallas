@@ -75,7 +75,7 @@ export function ModelsWindow({ title, list, note, question, onUse, onClose }: {
                     <div className="font-semibold">{m.label ?? m.name}</div>
                     <div className="text-xs text-base-content/60 break-all">{m.handle}</div>
                     {m.typed && <div className="text-xs text-warning">Not in the list {m.account} gives: the name as typed.</div>}
-                    {m.compactCap ? <div className="text-xs text-warning" data-testid="model-compact-note">Auto Compact at {short(m.compactCap)} for this model by default: it costs more for long requests (an agent&apos;s own value on AI Providers, Auto Compact, wins).</div> : null}
+                    {m.compactCap ? <div className="text-xs text-warning" data-testid="model-compact-note">Auto Compact at {short(m.compactCap)} for this model by default: it costs more for long requests (an agent&apos;s own value on AI Providers, Auto Compact (Context), wins).</div> : null}
                   </td>
                   <td className="text-sm whitespace-nowrap">{m.account}{m.main && !m.current && <span className="badge badge-ghost badge-sm ml-1">the default</span>}</td>
                   <td>{m.levels.length ? m.levels.map((l) => <span key={l} className="badge badge-outline badge-sm mr-1">{capital(l)}</span>) : <span className="text-xs text-base-content/60">none to choose</span>}</td>
