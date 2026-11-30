@@ -16,7 +16,8 @@ import { TEAM } from "@/src/agents-lc/team";
 /*
  * AI Providers, in the Team & AI Settings window:
  *   Accounts          a key entered once, kept by the key-proxy, never shown again (the model accounts, and Vast.ai where the own GPUs are rented):
- *                     the connected ones one line each (Test, Remove), the others in one Connect an account dropdown with one key form
+ *                     the connected ones one line each (Test, Change key: the key form again, Save replaces the stored key, Remove), the
+ *                     others in one Connect an account dropdown with one key form
  *   The agents' model the default model (Change: the models window, every connected model account's models) and its thinking effort (the
  *                     levels of that model), each saved at once; Assign to agents (a dropdown: every agent ticked at first) gives them to
  *                     the ticked ones; each agent's own model and thinking in it too
@@ -51,10 +52,11 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
   const [baseUrl, setBaseUrl] = useState(a.baseUrl);
   const [busy, setBusy] = useState(false);
   const [tested, setTested] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
 
   const save = async () => {
     setBusy(true);
-    try { onSaved(await post({ action: "save", id: a.id, key: key || undefined, baseUrl: a.editableBaseUrl ? baseUrl : undefined })); setKey(""); toast.success(`${a.label} saved.`); }
+    try { onSaved(await post({ action: "save", id: a.id, key: key || undefined, baseUrl: a.editableBaseUrl ? baseUrl : undefined })); setKey(""); setChanging(false); toast.success(`${a.label} saved.`); }
     catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
   };
@@ -83,6 +85,22 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
     finally { setBusy(false); }
   };
 
+  // the key form: an account not connected yet, or a connected one getting a new key (Change key; the server replaces the stored one)
+  const keyFields = (
+    <>
+      {a.editableBaseUrl && (
+        <input className="input input-bordered input-sm w-full" placeholder="https://provider.example.com/v1 (its OpenAI-compatible address)"
+          value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+      )}
+      <div className="flex gap-2">
+        <input id={`ai-account-key-${a.id}`} type="password" autoComplete="off" className="input input-bordered input-sm flex-1"
+          placeholder={a.connected ? `New ${a.label} API key` : `${a.label} API key`} value={key} onChange={(e) => setKey(e.target.value)} />
+        <button id={`ai-account-save-${a.id}`} type="button" className="btn btn-sm btn-primary" disabled={busy || !key || (!!a.editableBaseUrl && !baseUrl.trim())} onClick={save}>Save</button>
+      </div>
+      {a.keyUrl && <a className="link text-xs text-base-content/60 self-start" href={a.keyUrl} target="_blank" rel="noreferrer">Where to get a key</a>}
+    </>
+  );
+
   if (a.connected) return (
     <div id={`ai-account-${a.id}`} className="flex flex-wrap items-center gap-3 py-2 border-b border-base-300 last:border-b-0">
       <span className="font-semibold">{a.label}</span>
@@ -91,24 +109,14 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
       <span id={`ai-account-status-${a.id}`} data-connected="true" className="text-xs text-success">connected</span>
       <span className="flex-1" />
       <button id={`ai-account-test-${a.id}`} type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={test}>Test</button>
+      <button id={`ai-account-change-key-${a.id}`} type="button" className="btn btn-sm btn-ghost" disabled={busy} aria-expanded={changing}
+        onClick={() => { setChanging(!changing); setKey(""); }}>{changing ? "Cancel" : "Change key"}</button>
       <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={forget}>Remove</button>
       {tested && <div id={`ai-account-tested-${a.id}`} className="basis-full text-xs text-base-content/60">{tested}</div>}
+      {changing && <div className="basis-full flex flex-col gap-2 max-w-2xl pb-2">{keyFields}</div>}
     </div>
   );
-  return (
-    <div id={`ai-account-${a.id}`} className="flex flex-col gap-2 max-w-2xl">
-      {a.editableBaseUrl && (
-        <input className="input input-bordered input-sm w-full" placeholder="https://provider.example.com/v1 (its OpenAI-compatible address)"
-          value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
-      )}
-      <div className="flex gap-2">
-        <input id={`ai-account-key-${a.id}`} type="password" autoComplete="off" className="input input-bordered input-sm flex-1"
-          placeholder={`${a.label} API key`} value={key} onChange={(e) => setKey(e.target.value)} />
-        <button id={`ai-account-save-${a.id}`} type="button" className="btn btn-sm btn-primary" disabled={busy || !key || (!!a.editableBaseUrl && !baseUrl.trim())} onClick={save}>Save</button>
-      </div>
-      {a.keyUrl && <a className="link text-xs text-base-content/60 self-start" href={a.keyUrl} target="_blank" rel="noreferrer">Where to get a key</a>}
-    </div>
-  );
+  return <div id={`ai-account-${a.id}`} className="flex flex-col gap-2 max-w-2xl">{keyFields}</div>;
 }
 
 const ENGINE: Record<string, string> = { espeak: "eSpeak, on this server", piper: "Piper, on this server" };
