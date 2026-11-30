@@ -16,6 +16,9 @@
 #   bash asbl/ci/release-state.sh parts rehearsal.docker|rehearsal.windows       that rehearsal's parts as recorded on the
 #                                                                                commit, "<part>=<result>" words (what the
 #                                                                                record of its upload names again)
+#   bash asbl/ci/release-state.sh proofs-approval docker|windows <part>         PROOFS_APPROVAL (below): exit 0 = that proof is
+#                                                                               not run, owner approved, recorded in
+#                                                                               approval.proofs; 1 = none given; 2 = refused
 #   bash asbl/ci/release-state.sh step1-guard                                    the release jobs' guard: exit 1 with one line, "REFUSED:
 #                                                                                step 1 is not green on <commit>: <lanes>. Run ...", unless
 #                                                                                the two lanes a release needs (its full set, the sign-in
@@ -114,6 +117,13 @@
 # this commit or else the newest on another one) and recorded on the commit as approval.step1 (DRY_RUN=yes|1: printed
 # only). Any other text = refused, the text shown, even when the lanes are green: a mistyped approval is never silent.
 # An approval is never a lane: a later check without one reads the lanes only.
+# PROOFS_APPROVAL (one release only, 16.7.0; the owner, 2026-11-30: "no e2e or robot framework execution at all"): free
+# text, empty by default. With the two words "owner approved" in it (any case), steps 2 and 3 run no proof: step 2's Linux
+# proof and Windows Docker proof, step 3's two light sets and its Robot UAT (the build, the pack and the pack's JUnit tests
+# run as always). Each such part asks `proofs-approval <channel> <part>`, which prints the decision (who, when, the text
+# verbatim) and adds <channel>_<part> to the commit's approval.proofs (DRY_RUN=yes|1: printed only); the part is then
+# APPROVED, never PASS, and records no step3.* lane. A rehearsal part APPROVED counts as green (record, require) only when
+# approval.proofs names it. Any other text = refused: that part is red, so the upload refuses the run.
 # THE STEPS TOGETHER (RELEASE_STEP1_AT_SIGNOFF=yes, release 16.6.3): the orchestrator starts steps 2 and 3 beside step 1
 # and checks step 1 at the run's sign-off, so it gives its step 2 and step 3 parts this switch, and step1-guard (at the
 # start of steps 2 and 3, and at step 2's keep) says SKIPPED and exits 0. Honoured only inside such a run: a pinned
@@ -181,9 +191,18 @@ rehearsal_parts() {  # rehearsal_parts <name>: its parts; nothing for a verdict 
 parts_not_green() {  # parts_not_green <name> <verdict file>: each part of that rehearsal not PASS there, as <part>=<value|none>
   local p v
   for p in $(rehearsal_parts "$1"); do
-    v=$(field "$2" "$p"); [ "$v" = PASS ] || printf '%s=%s ' "$p" "${v:-none}"
+    v=$(field "$2" "$p")
+    # APPROVED (not run, PROOFS_APPROVAL): green only when the commit's approval.proofs names that part of that channel
+    [ "$v" = APPROVED ] && [ -n "$(field "$(dirname "$2")/approval.proofs" "${1#rehearsal.}_$p")" ] && continue
+    [ "$v" = PASS ] || printf '%s=%s ' "$p" "${v:-none}"
   done
 }
+parts_approved() {  # parts_approved <name> <verdict file>: the parts not run, by PROOFS_APPROVAL, as <part>=APPROVED
+  local p
+  for p in $(rehearsal_parts "$1"); do [ "$(field "$2" "$p")" != APPROVED ] || printf '%s=APPROVED ' "$p"; done
+}
+# the parts PROOFS_APPROVAL may skip: the proofs only, never the build or the pack
+proof_parts() { case "$1" in docker) echo "linux windows" ;; windows) echo "server_light electron_light robot" ;; esac; }
 
 # The full e2e set alternates (owner, plan-release-build-prove-upload): each release runs the whole suite on one side only,
 # FULL_SIDES, web one release and docker-server the next, and step 1's other lane is the sign-in file.
@@ -465,7 +484,7 @@ version_check() {  # version_check docker|windows: prints why; rc 0 GO, 3 nothin
 
 cmd="${1:-}"; [ "$#" -gt 0 ] && shift
 case "$cmd" in
-  record|require|get|show|step1-guard|parts)
+  record|require|get|show|step1-guard|parts|proofs-approval)
     commit=$(commit_of) || true
     [ -n "$commit" ] || { echo "FAIL  cannot tell which commit (RELEASE_COMMIT='${RELEASE_COMMIT:-}', HEAD)"; exit 2; }
     dir="$RELEASE_STATE_DIR/$commit" ;;
@@ -609,6 +628,29 @@ case "$cmd" in
                 else echo "FULL_LANE $1: no record (no lane chosen for $1)"; exit 1; fi ;;
     esac
     ;;
+  proofs-approval)
+    # PROOFS_APPROVAL (above): exit 0 = the part is not run, the decision printed and added to approval.proofs (DRY_RUN:
+    # printed only); 1 = no text given, the part runs as always; 2 = a text without "owner approved", or not recordable
+    ch="${1:-}"; part="${2:-}"
+    case " $(proof_parts "$ch") " in *" $part "*) [ -n "$part" ] ;; *) false ;; esac ||
+      { echo "usage: $0 proofs-approval docker|windows <part>: docker $(proof_parts docker), windows $(proof_parts windows)"; exit 2; }
+    [ -n "${PROOFS_APPROVAL:-}" ] || exit 1
+    if ! printf '%s' "$PROOFS_APPROVAL" | grep -qiE 'owner[[:space:]]+approved'; then
+      echo "PROOFS_APPROVAL NOT ACCEPTED: the text does not say 'owner approved', so it is no approval and $ch $part is red. The text:"
+      printf '%s\n' "$PROOFS_APPROVAL" | sed 's/^/PROOFS_APPROVAL text: /'
+      exit 2
+    fi
+    user="${E2E_APPROVAL_USER:-}"; [ -n "$user" ] || user="(no Jenkins user: run by hand as $(id -un))"
+    now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+    echo "PROOFS_APPROVAL ACCEPTED on ${commit:0:8} by $user at $now: $ch $part is not run, it counts as APPROVED (never PASS)"
+    printf '%s\n' "$PROOFS_APPROVAL" | sed 's/^/PROOFS_APPROVAL text: /'
+    case "${DRY_RUN:-no}" in yes|1) echo "PROOFS_APPROVAL dry run: approval.proofs not recorded"; exit 0 ;; esac
+    mkdir -p "$dir" || exit 2
+    { [ -s "$dir/approval.proofs" ] || printf 'result=APPROVED\ncommit=%s\nversion=%s\n' "$commit" "$(version_of_asked_commit)"
+      printf '%s_%s=%s by %s: %s\n' "$ch" "$part" "$now" "$user" "$(printf '%s' "$PROOFS_APPROVAL" | tr '\r\n' '  ')"
+    } >> "$dir/approval.proofs" || { echo "FAIL  could not record approval.proofs in $dir"; exit 2; }
+    echo "PROOFS_APPROVAL recorded ${ch}_$part in approval.proofs on ${commit:0:8}"
+    ;;
   require)
     [ "$#" -gt 0 ] || { echo "usage: $0 require <name|step1>..."; exit 2; }
     lanes1=1; for n in "$@"; do case "$n" in step1|step1.*) ;; *) lanes1=0 ;; esac; done  # E2E_APPROVAL: step-1 lanes only
@@ -624,7 +666,9 @@ case "$cmd" in
         *)       f="$dir/$n"; r=$(field "$f" result); S1_HOW=""
                  # a rehearsal counts only with each of its parts PASS (WHAT EACH UPLOAD WAITS FOR)
                  not_green=$(parts_not_green "$n" "$f")
-                 if [ "$r" = PASS ] && [ -n "$not_green" ]; then r=FAIL; S1_HOW="recorded PASS without each of its parts PASS: ${not_green% }"; fi ;;
+                 if [ "$r" = PASS ] && [ -n "$not_green" ]; then r=FAIL; S1_HOW="recorded PASS without each of its parts PASS: ${not_green% }"; fi
+                 approved=$(parts_approved "$n" "$f")
+                 [ "$r" != PASS ] || [ -z "$approved" ] || S1_HOW="not run, owner approved (approval.proofs): ${approved% }" ;;
       esac
       case "$r" in
         PASS) echo "  ok       $n  (version $(field "$f" version), $(field "$f" time))${S1_HOW:+: $S1_HOW}" ;;
