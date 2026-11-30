@@ -11,6 +11,9 @@ import { MeetingsPanel } from '@/components/agents-lc/MeetingsPanel';
 import { openAgentChat } from '@/lib/hub-window/windowStore';
 import { ActionsButton } from '@/components/agents-lc/ActionsModal';
 
+/** The ⚡ Actions button (several agents, one send): hidden for now; its window and its API stay as they are. */
+const SHOW_ACTIONS = false;
+
 /**
  * The Agents page on Letta Code, two tabs. The Team: a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the
  * shared lobby and of the selected agents' offices, each opening on the AI Hub window's Plans tab; Kanban View, the selected agents' boards as
@@ -99,7 +102,7 @@ export default function AgentsLcPage() {
               </button>
             ))}
           </div>
-          <ActionsButton />
+          {SHOW_ACTIONS && <ActionsButton />}
         </div>
         {tab === 'team' && (
           <p className="text-base-content/60 -mt-2">
