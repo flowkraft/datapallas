@@ -3,7 +3,7 @@
 /**
  * Conversation components — AI Elements compatible.
  *
- * Provides a scrollable message thread with auto-scroll-to-bottom behavior.
+ * Provides a scrollable message thread that follows its end while the reader is there (see ConversationContent).
  * Replace with full AI Elements via: npx ai-elements@latest add conversation
  */
 
@@ -37,13 +37,24 @@ export const ConversationContent = React.forwardRef<
   const innerRef = React.useRef<HTMLDivElement>(null);
   const ref = (forwardedRef as React.RefObject<HTMLDivElement>) || innerRef;
 
-  // Auto-scroll to bottom when children change
+  // Follows the end only while the reader is there. A new message (the question asked, the answer on its way) scrolls to the end;
+  // scrolled up to read, the reader stays where they are (a re-render, a keystroke in the input, a growing answer never pulls them
+  // down) until they scroll back to the end themselves.
+  const atEnd = React.useRef(true);
+  const count = React.Children.count(children);
+  const lastCount = React.useRef(count);
   React.useEffect(() => {
     const el = ref.current;
-    if (el) {
-      el.scrollTop = el.scrollHeight;
-    }
+    if (!el) return;
+    if (count > lastCount.current) atEnd.current = true;
+    lastCount.current = count;
+    if (atEnd.current) el.scrollTop = el.scrollHeight;
   });
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+    props.onScroll?.(e);
+  };
 
   return (
     <div
@@ -53,6 +64,7 @@ export const ConversationContent = React.forwardRef<
         className,
       )}
       {...props}
+      onScroll={onScroll}
     >
       {children}
     </div>
