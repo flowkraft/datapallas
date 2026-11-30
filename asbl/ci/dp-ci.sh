@@ -173,7 +173,8 @@
 #   bash asbl/ci/dp-ci.sh dev [--live | --pinned <sha> | --refresh-content [--pinned]]
 #       --live [the default]: the dev web server (`npm run custom:start-server-and-ui-web`) in frend/reporting/testground/e2e,
 #       from this checkout as it is saved, hot-reloading, in container datapallas-dev: https://dp-dev-live.bkstg.flowkraft.com
-#       (https://dp-dev.bkstg.flowkraft.com is an alias). It also runs the AI Hub start page as `next dev` from its sources:
+#       (https://dp-dev.bkstg.flowkraft.com is an alias). It also runs the AI Hub as `next dev` from its sources, hot-reloading,
+#       in the app's own container flowkraft-ai-hub-frend (Letta Code, the key-proxy, the voice keys: the agents work there):
 #       https://dp-dev-aihub.bkstg.flowkraft.com. build, e2e and junit stop it while they run (they rebuild the backend and
 #       reset testground/e2e) and start it again when they end.
 #       --pinned <sha>: a separate clone parked at that commit (asbl/ci/dp-dev-pinned.sh), so a test session cannot move;
@@ -333,8 +334,8 @@ APPS_NETWORK=datapallas                               # the apps' own network (t
 RPROXY_CONTAINER=ints-rproxy-gateway-bkstg            # the bkstg reverse proxy; its per-host files:
 RPROXY_CONF_DIR=/var/kraft-internalsystems/rproxy-gateway-bkstg/config/nginx/reverse-proxy-confs/bkstg.flowkraft.com
 DEV_PORT=14201                                        # TCP forwarder to `ng serve` (localhost:4201) in that container
-AI_HUB_PORT=3000                                      # `next dev` for the AI Hub start page, in --live only
-# The route to that dev start page: nginx file dp-dev-aihub.subdomain.conf on this host sends it to
+AI_HUB_PORT=3000                                      # the AI Hub (ai_hub_dev), in --live only
+# The route to that dev AI Hub: nginx file dp-dev-aihub.subdomain.conf on this host sends it to
 # $DEV_CONTAINER:$AI_HUB_PORT, behind the same Authelia login as dp-dev itself. A private dev site
 # passes its own (DP_AIHUB_URL, and its own nginx file pointing at its own container).
 AI_HUB_URL=${DP_AIHUB_URL:-https://dp-dev-aihub.bkstg.flowkraft.com}
@@ -3311,7 +3312,7 @@ start_dev_container() {
     -v "$LOG_DIR":"$LOG_DIR" \
     -e REPO="$REPO" -e TASK=dev -e SHA="$sha" -e LOG="$log" \
     -e DP_API_URL="http://datapallas-server:9090/api" -e DP_APPS_URL="https://${host%%.*}-{port}.${host#*.}" \
-    -e SERVER_SERVLET_SESSION_COOKIE_DOMAIN="${host#*.}" \
+    -e SERVER_SERVLET_SESSION_COOKIE_DOMAIN="${host#*.}" -e DP_DEV_CONTAINER="$DEV_CONTAINER" \
     "$CI_IMAGE" bash "$REPO/asbl/ci/dp-ci.sh" --inside >/dev/null || return 1
   docker network connect --alias datapallas-server "$APPS_NETWORK" "$DEV_CONTAINER" || return 1
   dev_app_proxies "${host%%.*}" "${host#*.}" || echo "dp-dev apps: the app hosts are not in place"
@@ -3680,6 +3681,8 @@ f, u = sys.argv[1], sys.argv[2]
 s = open(f, newline='').read()
 i, j = s.index("\n  ai-hub-frend:\n"), s.index("\n  ai-hub-tools:\n")
 blk = s[i:j]
+# already pointed at the sources: dev --live starting again on the same testground (an e2e run starts from a fresh one)
+if "      target: devserver\n" in blk: sys.exit(0)
 def one(old, new):
     global blk
     assert blk.count(old) == 1, old
@@ -4042,19 +4045,20 @@ HTML
   # and starts the Spring Boot server from testground/e2e (9090), then `ng serve` (4201). ng serve listens on
   # localhost only, so a small TCP forwarder makes it reachable for the reverse proxy on $DEV_PORT. The proxy sends
   # Host/Origin "localhost:4201", which Angular's dev server requires. Nothing in package.json changes.
-  dev_server() {
+  # tcp_forward <port> <target port> <host>...: listens on 0.0.0.0:<port> and passes every connection on to
+  # <target port> of the first host that takes it, in the order given. Plain TCP, so WebSockets (hot reload) pass too.
+  tcp_forward() {
     node -e '
-      // ng serve binds "localhost", which may be ::1 or 127.0.0.1: try both, in that order.
       // pipe() ends the other side gracefully (pending data is flushed); destroy() only on errors,
       // otherwise large responses get cut off (nginx: "upstream prematurely closed connection").
       const net = require("net");
-      const HOSTS = ["::1", "127.0.0.1"];
+      const [PORT, TARGET, ...HOSTS] = process.argv.slice(1);
       net.createServer((c) => {
         let u = null;
         c.on("error", () => { c.destroy(); if (u) u.destroy(); });
         c.on("close", () => { if (u) u.destroy(); });
         const attempt = (i) => {
-          const s = net.connect({ port: 4201, host: HOSTS[i] });
+          const s = net.connect({ port: Number(TARGET), host: HOSTS[i] });
           let up = false;
           s.on("connect", () => {
             up = true; u = s;
@@ -4067,8 +4071,13 @@ HTML
           });
         };
         attempt(0);
-      }).listen(Number(process.argv[1]), "0.0.0.0");
-    ' "$DEV_PORT" &
+      }).listen(Number(PORT), "0.0.0.0");
+    ' "$@"
+  }
+
+  dev_server() {
+    # ng serve binds "localhost", which may be ::1 or 127.0.0.1: try both, in that order.
+    tcp_forward "$DEV_PORT" 4201 ::1 127.0.0.1 &
     # dp-dev is reachable from the internet, and it is secured -- not because anything here says so, but
     # because every DataPallas is. The browser reaching it through ng serve holds no installation key, so it
     # meets the login screen and signs in as a real account, exactly like a browser pointed at a Server.
@@ -4086,10 +4095,56 @@ HTML
     (cd frend/reporting && npm run custom:start-server-and-ui-web)
   }
 
-  # The AI Hub start page run as `next dev`, so it hot-reloads from its sources like the rest of the UI.
-  # Packaging still builds it the production way; this is only the dev lane. Never fatal: a dev server
-  # without the start page is still a usable dev server.
+  # The AI Hub of dp-dev: the app's own container, flowkraft-ai-hub-frend, running `next dev` from the sources of this
+  # checkout (aihub_from_sources above), so it hot-reloads like the rest of the UI AND is wired as an installation's is:
+  # its compose service mounts Letta Code's token, the key-proxy's files, Letta Code's data and the voice keys. (It was
+  # `next dev` inside this container, which had none of them, so every agent showed "not on Letta Code yet".)
+  # The route stays $DEV_CONTAINER:$AI_HUB_PORT: tcp_forward passes it on to the container.
+  # Two things differ from the e2e loop lane, because here the container keeps the app's real volumes:
+  #   - it runs as the hub's user, uid 1001, as the production image does: the key-proxy (uid 1001 too) reads the files
+  #     the hub writes with mode 600, and the hub's data has to stay writable for the production image;
+  #   - so next dev's output is the checkout's ui-startpage/.next (gitignored), given to that user, and not a volume
+  #     the image fills as root. node_modules comes from the image just built: the old container's anonymous volume
+  #     goes with it (compose rm -v), or it would outlive a package.json change.
+  # The AI Hub's containers have fixed names, one set per host, and they belong to dp-dev: a private dev site
+  # (DP_DEV_CONTAINER) keeps `next dev` in its own container (ai_hub_next_dev), as before.
+  # Packaging still builds the hub the production way; this is only the dev lane. Never fatal: a dev server
+  # without the AI Hub is still a usable dev server.
   ai_hub_dev() {
+    [ "$DEV_CONTAINER" = datapallas-dev ] || { ai_hub_next_dev; return 0; }
+    local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
+    local t="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub"
+    aihub_from_sources || { echo "ai-hub: not started"; return 0; }
+    python3 - "$t/docker-compose.yml" <<'AIHUBDEVPY' || { echo "ai-hub: could not give the container the hub's user, not started"; return 0; }
+import sys
+f = sys.argv[1]
+s = open(f, newline='').read()
+i, j = s.index("\n  ai-hub-frend:\n"), s.index("\n  ai-hub-tools:\n")
+blk = s[i:j]
+if '    user: "1001:65533"\n' in blk: sys.exit(0)
+def one(old, new):
+    global blk
+    assert blk.count(old) == 1, old
+    blk = blk.replace(old, new)
+# the production image's user and group (nextjs, nogroup), so every file the hub writes is the one it writes in production
+one("    image: ai-hub-ai-hub-frend:dev\n", '    image: ai-hub-ai-hub-frend:dev\n    user: "1001:65533"\n')
+# that uid has no home in the dev image; npm and next keep their few files there
+one("      - NODE_ENV=development\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
+# next dev writes into the sources' .next (given to that user below) instead of a root-owned volume
+one("      - /app/.next\n", "")
+open(f, "w", newline='').write(s[:i] + blk + s[j:])
+AIHUBDEVPY
+    mkdir -p "$u/.next" && chown -R 1001:65533 "$u/.next" || { echo "ai-hub: could not give $u/.next to the hub's user, not started"; return 0; }
+    # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
+    (cd "$t" && docker compose rm -sfv ai-hub-frend >/dev/null 2>&1; docker compose up -d ai-hub-frend) ||
+      { echo "ai-hub: docker compose up ai-hub-frend failed, not started"; return 0; }
+    tcp_forward "$AI_HUB_PORT" 3000 flowkraft-ai-hub-frend &
+    echo "ai-hub: flowkraft-ai-hub-frend runs next dev from $u, at $AI_HUB_URL"
+  }
+
+  # A private dev site's AI Hub: `next dev` in its own container, on port $AI_HUB_PORT. It has no Letta Code token
+  # and no key-proxy, so its agents do not answer; the pages and the Canvas work.
+  ai_hub_next_dev() {
     local d="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
     [ -d "$d" ] || { echo "ai-hub: no sources at $d, next dev not started"; return 0; }
     cd "$d" || return 0
