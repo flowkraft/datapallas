@@ -87,6 +87,11 @@ function ensureDb() {
     CREATE TABLE IF NOT EXISTS action_batch (id TEXT PRIMARY KEY, at INTEGER NOT NULL, data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS action_row (batch TEXT NOT NULL, agent TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (batch, agent));
   `);
+  // The agents' messages to each other (src/services/a2a/a2a.ts): one row per exchange, its request and its answer
+  _sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS a2a_message (id TEXT PRIMARY KEY, at INTEGER NOT NULL, from_agent TEXT NOT NULL, to_agent TEXT NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS a2a_message_at ON a2a_message (at);
+  `);
   _sqlite.pragma("busy_timeout = 5000");
 
   // Seed defaults (INSERT OR IGNORE — atomic, no race condition)

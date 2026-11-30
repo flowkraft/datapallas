@@ -17,7 +17,7 @@ import { withAgentTurn } from "./queue";
  *   memory:  its memory files go back to its definition; wipe also deletes the git history, the transcripts and the backups;
  *   helpers: the helper agents it started (reflection and other subagents) are deleted with their conversations; a working one is left alone.
  * Delete All Meetings and Calls is not per agent: /api/agents-debug/meetings-clean empties the History of calls and meetings at once (never while
- * one is on). The Agent2Agent parts are dropped (the hub's agents do not message each other).
+ * one is on). Neither is Delete All Agent2Agent Messages: /api/agents-debug/a2a-clean (never while one is on its way).
  */
 export type CleanAction = "history" | "memory" | "helpers";
 export const CLEAN_ACTIONS: CleanAction[] = ["history", "memory", "helpers"];

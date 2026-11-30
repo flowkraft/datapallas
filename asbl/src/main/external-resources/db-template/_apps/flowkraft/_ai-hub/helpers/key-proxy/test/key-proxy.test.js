@@ -301,3 +301,50 @@ test('bad files: each error names the place, never a value', () => {
     } finally { delete process.env.KEY_PROXY_LISTEN_HOSTS; }
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test('/_a2a: an agent\'s message goes to the hub named by its uid (never by what it says); anybody else is refused; off until the hub sets it up', async () => {
+  const seen = [];
+  const hub = http.createServer((req, res) => {
+    let b = '';
+    req.on('data', (x) => { b += x; });
+    req.on('end', () => {
+      seen.push({ url: req.url, key: req.headers['x-a2a-key'], body: JSON.parse(b) });
+      res.writeHead(202, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ id: 'm1', status: 'queued' }));
+    });
+  });
+  const hubPort = await listen(hub);
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'key-proxy-a2a-'));
+  const p = { config: path.join(d, 'config.json'), keys: path.join(d, 'keys.json'), agents: path.join(d, 'agent-users.conf') };
+  const A2A_KEY = 'a2a-key-0123456789abcdef0123456789abcdef';
+  write(p.agents, '# user uid\nathena 2001\nagent-none 2099\n');
+  write(p.config, { listen: { hosts: ['127.0.0.1'], port: 0 } });
+  write(p.keys, {});
+  const px = start(p, { quiet: true, uidOf: () => who, port: 0 });
+  await px.ready;
+  const pp = px.httpServer.address().port;
+  const send = (uid, body = { to: 'hermes', text: 'hello' }, url = '/_a2a/send', method = 'POST') =>
+    request(pp, { method, url, uid, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    const off = await send(ATHENA);
+    assert.strictEqual(off.status, 404);
+    assert.match(off.body, /not set up/);
+    write(p.config, { listen: { hosts: ['127.0.0.1'], port: 0 }, a2a: { hub: `http://127.0.0.1:${hubPort}/api/a2a-agent` } });
+    write(p.keys, { a2a: { key: A2A_KEY } });
+    const r = await send(ATHENA, { to: 'hermes', text: 'hello', agent: 'zeus', op: 'other' });
+    assert.strictEqual(r.status, 202, 'the hub\'s own status');
+    assert.deepStrictEqual(JSON.parse(r.body), { id: 'm1', status: 'queued' });
+    assert.deepStrictEqual(seen[0], { url: '/api/a2a-agent', key: A2A_KEY, body: { to: 'hermes', text: 'hello', agent: 'athena', op: 'send' } });
+    for (const uid of [ROOT, AGENT_NONE, HUB_USER, undefined, 2002]) assert.strictEqual((await send(uid)).status, 403, `uid ${uid}`);
+    assert.strictEqual((await send(ATHENA, {}, '/_a2a/send', 'GET')).status, 405);
+    assert.strictEqual((await send(ATHENA, {}, '/_a2a/Bad-Op')).status, 404);
+    assert.strictEqual(seen.length, 1, 'nothing else reached the hub');
+    assert.ok(!logs.join('').includes(A2A_KEY), 'the key is never logged');
+    write(p.keys, { a2a: { key: 'SHORTSECRET' } });
+    assert.throws(() => load(p.config, p.keys), (e) => /keys: a2a.key is a string of at least 32/.test(e.message) && !/SECRET/.test(e.message));
+  } finally {
+    await Promise.race([px.close(), new Promise((ok) => setTimeout(ok, 500))]);
+    hub.close();
+    fs.rmSync(d, { recursive: true, force: true });
+  }
+});

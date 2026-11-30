@@ -217,6 +217,22 @@ export function writePrivateQuery(want: { hub: string; chat2db: string; key: str
   writeJson(configFile(), want ? { ...restConfig, privateQuery: { hub: want.hub, chat2db: want.chat2db } } : restConfig);
 }
 
+/**
+ * The key-proxy's /_a2a (the agents' messages to each other, src/services/a2a/a2a.ts): where it asks the hub (config.json a2a.hub) and the
+ * key it shows the hub (keys.json a2a.key, made once). The key first, so the proxy never asks the hub without it; written only when
+ * something changed.
+ */
+export function writeA2aProxy(hub: string): void {
+  const keys = readJson(keysFile());
+  if (!(typeof keys.a2a?.key === "string" && keys.a2a.key.length >= 32)) writeJson(keysFile(), { ...keys, a2a: { key: randomBytes(32).toString("hex") } });
+  const config = readJson(configFile());
+  if (config.a2a?.hub !== hub) writeJson(configFile(), { ...config, a2a: { hub } });
+}
+/** The key the key-proxy shows with an agent's message (keys.json a2a.key); "" while there is none. */
+export function a2aKey(): string {
+  try { const k = readJson(keysFile()).a2a?.key; return typeof k === "string" && k.length >= 32 ? k : ""; } catch { return ""; }
+}
+
 export function vastConnected(): boolean {
   try { return keyOf("vast").length > 0; } catch { return false; }
 }

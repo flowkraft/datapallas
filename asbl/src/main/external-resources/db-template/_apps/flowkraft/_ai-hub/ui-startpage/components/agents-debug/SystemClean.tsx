@@ -5,10 +5,10 @@ import { Modal, YesNoFooter, nameOf, postJson } from "./common";
 import SkillsMap from "./SkillsMap";
 
 /*
- * The "Manage Skills & Clean The System (Across All Agents)" menu. It has no Agent2Agent item (the hub's agents do not
- * message each other). Every action first asks the server what it would do (nothing is changed), says it plainly, and only Yes
- * does it, one agent after the other (all six, Pythia too). Delete All Meetings and Calls empties the History of calls and
- * meetings (their transcripts, minutes and pads) in one go, never while one is on.
+ * The "Manage Skills & Clean The System (Across All Agents)" menu. Every action first asks the server what it would do (nothing
+ * is changed), says it plainly, and only Yes does it, one agent after the other (all six, Pythia too). Delete All Meetings and
+ * Calls empties the History of calls and meetings (their transcripts, minutes and pads) in one go, never while one is on; Delete
+ * All Agent2Agent Messages empties the log of the agents' messages to each other, never while one is on its way.
  */
 export type Action = "history" | "memory" | "helpers";
 export const MENU = "Manage Skills & Clean The System (Across All Agents)";
@@ -19,7 +19,8 @@ export const TITLE: Record<Action, string> = {
 };
 const ALL_NAME = "Clean The System (Across all Agents)";
 const MEETINGS_NAME = "Delete All Meetings and Calls";
-export const MENU_ITEMS = ["Manage Skills", TITLE.history, TITLE.memory, TITLE.helpers, ALL_NAME, MEETINGS_NAME];
+const A2A_NAME = "Delete All Agent2Agent Messages";
+export const MENU_ITEMS = ["Manage Skills", TITLE.history, TITLE.memory, TITLE.helpers, ALL_NAME, MEETINGS_NAME, A2A_NAME];
 
 type Row = { key: string; error?: string; total?: number; summaries?: number; conversations?: number; removed?: number; toolOutputs?: number; rewrite?: number; remove?: number; same?: number; wiped?: boolean; helpers?: number; working?: number; deleted?: number };
 const sum = (rows: Row[], f: (r: Row) => number | undefined) => rows.reduce((n, r) => n + (f(r) ?? 0), 0);
@@ -193,10 +194,40 @@ function DeleteMeetings({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** The large orange dropdown: Manage Skills, the cleaning actions, all of them in one go, and Delete All Meetings and Calls. */
+/** Delete All Agent2Agent Messages: how many there are first, then Yes deletes them all (refused while one is on its way). */
+function DeleteA2a({ onClose }: { onClose: () => void }) {
+  const [info, setInfo] = useState<{ messages: number; pending: number } | null>(null);
+  const [done, setDone] = useState<number | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { fetch("/api/agents-debug/a2a-clean", { cache: "no-store" }).then((r) => r.json()).then(setInfo, () => setErr("Could not reach the AI Hub.")); }, []);
+  const go = async () => {
+    setBusy(true); setErr("");
+    try { const j = await postJson<{ deleted: number }>("/api/agents-debug/a2a-clean", {}); setDone(j.deleted); }
+    catch (e) { setErr((e as Error).message); }
+    setBusy(false);
+  };
+  const pending = info?.pending ?? 0;
+  return (
+    <Modal testId="a2a-clean-modal" title={A2A_NAME} busy={busy} onClose={onClose}
+      footer={done !== null ? <button type="button" className="btn btn-sm btn-ghost" data-testid="a2a-clean-close" onClick={onClose}>Close</button> : <YesNoFooter testId="a2a-clean" busy={busy} yesDisabled={!info || !info.messages || pending > 0} onYes={go} onNo={onClose} />}>
+      {done !== null ? <div data-testid="a2a-clean-done">Done: {done} message(s) deleted.</div> : (
+        <>
+          <div>Are you sure? This <b>permanently deletes the log of the agents&apos; messages to each other</b> (Agent2Agent Communication). The agents&apos; own conversations keep what they said.</div>
+          <div className="text-xs mt-3 border-t border-base-300 pt-2" data-testid="a2a-clean-info">
+            {!info ? "Counting…" : pending ? <b className="text-error">{pending} message(s) are still on their way: try again when they are answered.</b> : info.messages ? <>{info.messages} message(s) in the log.</> : <b>Nothing to do.</b>}
+          </div>
+        </>
+      )}
+      {err && <div className="text-error text-xs mt-2" data-testid="a2a-clean-error">{err}</div>}
+    </Modal>
+  );
+}
+
+/** The large orange dropdown: Manage Skills, the cleaning actions, all of them in one go, Delete All Meetings and Calls, and Delete All Agent2Agent Messages. */
 export default function SystemClean({ agents }: { agents: string[] }) {
   const [menu, setMenu] = useState(false);
-  const [action, setAction] = useState<Action | "all" | "skills" | "meetings" | null>(null);
+  const [action, setAction] = useState<Action | "all" | "skills" | "meetings" | "a2a" | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!menu) return;
@@ -204,7 +235,7 @@ export default function SystemClean({ agents }: { agents: string[] }) {
     document.addEventListener("mousedown", away);
     return () => document.removeEventListener("mousedown", away);
   }, [menu]);
-  const pick = (a: Action | "all" | "skills" | "meetings") => { setMenu(false); setAction(a); };
+  const pick = (a: Action | "all" | "skills" | "meetings" | "a2a") => { setMenu(false); setAction(a); };
   return (
     <div className="relative my-6" ref={ref} data-testid="system-clean">
       <button type="button" className="btn btn-lg w-full bg-[#f08a24] border-[#f08a24] hover:bg-[#d97a1e] text-white" aria-expanded={menu} data-testid="system-clean-button" onClick={() => setMenu(!menu)}>{MENU} ▾</button>
@@ -218,12 +249,14 @@ export default function SystemClean({ agents }: { agents: string[] }) {
           <li><button type="button" className="font-semibold" data-testid="system-clean-all" onClick={() => pick("all")}>{ALL_NAME}</button></li>
           <li role="separator" className="my-1 border-t border-base-content/60" />
           <li><button type="button" data-testid="system-clean-meetings" onClick={() => pick("meetings")}>{MEETINGS_NAME}</button></li>
+          <li><button type="button" data-testid="system-clean-a2a" onClick={() => pick("a2a")}>{A2A_NAME}</button></li>
         </ul>
       )}
       {action === "skills" && <SkillsMap onClose={() => setAction(null)} />}
       {action === "all" && <CleanAll keys={agents} onClose={() => setAction(null)} />}
       {action === "meetings" && <DeleteMeetings onClose={() => setAction(null)} />}
-      {action && action !== "all" && action !== "skills" && action !== "meetings" && <Confirm action={action} keys={agents} onClose={() => setAction(null)} />}
+      {action === "a2a" && <DeleteA2a onClose={() => setAction(null)} />}
+      {action && action !== "all" && action !== "skills" && action !== "meetings" && action !== "a2a" && <Confirm action={action} keys={agents} onClose={() => setAction(null)} />}
     </div>
   );
 }

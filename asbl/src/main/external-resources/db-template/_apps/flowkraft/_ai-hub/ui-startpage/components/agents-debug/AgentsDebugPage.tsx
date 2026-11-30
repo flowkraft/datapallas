@@ -1,5 +1,6 @@
 "use client";
 
+import A2aLog from "./A2aLog";
 import AgentsGlance from "./AgentsGlance";
 import EventsTable from "./EventsTable";
 import RestartLettaCode from "./RestartLettaCode";
@@ -7,7 +8,8 @@ import SystemClean from "./SystemClean";
 
 /**
  * Agents Events & Debug (/agents-debug), opened from the navbar's gear menu only: all agents' live status, model and context;
- * the other events (compactions and tool calls of every agent); the Manage Skills & Clean The System menu; Restart Letta Code.
+ * the other events (compactions and tool calls of every agent); the agents' messages to each other (Agent2Agent Communication); the
+ * Manage Skills & Clean The System menu; Restart Letta Code.
  * Each agent's name opens its own debug page. For administrators (the middleware refuses it to anybody else).
  */
 export default function AgentsDebugPage({ agents }: { agents: string[] }) {
@@ -21,6 +23,8 @@ export default function AgentsDebugPage({ agents }: { agents: string[] }) {
       <AgentsGlance />
       <h2 className="text-xl font-semibold mt-10 mb-4">Other Events</h2>
       <EventsTable mode="events" testId="other-events" />
+      <h2 className="text-xl font-semibold mt-10 mb-4">Agent2Agent Communication</h2>
+      <A2aLog />
       <SystemClean agents={agents} />
     </div>
   );

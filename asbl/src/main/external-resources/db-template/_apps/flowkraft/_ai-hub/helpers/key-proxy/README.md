@@ -103,6 +103,17 @@ Chat2DB and hands the rows to the hub, for the pad of the call or meeting that a
 The hub writes `privateQuery { hub, chat2db }` into `config.json` and `privateQuery { key }` (the tools key the hub checks) into
 `keys.json` while the pad is on, and takes them out when it is off.
 
+## Messages between agents: `/_a2a/<op>`
+
+The agent2agent-communication skill (an agent asks a colleague something; the hub's `src/services/a2a/a2a.ts`) sends
+`POST /_a2a/send` with `{ to, text }`, or `POST /_a2a/status` with `{ id }`. The proxy passes the body to the hub with `agent` and
+`op` set by itself, and answers with the hub's own status and JSON.
+
+- Only an agent's own Linux user may ask, as for the private query (the kernel names the uid, `/etc/agent-users.conf` says which
+  agent). Letta Code itself, `agent-none` and the containers are refused (403); whatever `agent` the body names is replaced.
+- Off (404) until the hub has written `a2a { hub }` into `config.json` and `a2a { key }` (the key the hub checks, made once) into
+  `keys.json`; the hub writes both at every start.
+
 ## The two files
 
 On the `key-proxy-files` volume, mounted read-only at `/etc/key-proxy`. No agent container mounts it. The hub writes both from

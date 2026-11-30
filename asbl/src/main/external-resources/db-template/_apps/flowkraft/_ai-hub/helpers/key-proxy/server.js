@@ -22,6 +22,7 @@
 //                            callers config.json names in usage.callers (the hub) only
 //   PUT|GET /_route          where the agents' own GPU is, and what the llm service did with it (the same callers only; below)
 //   POST /_private-query     an agent's read-only query whose rows go to the user's sensitive-data pad, not to the agent (below)
+//   POST /_a2a/<op>          an agent's message to a colleague agent, passed to the hub with the asking agent's name (below)
 //
 // The hub writes both files (AI Providers); the proxy reads them again when either changes (and on SIGHUP). Missing files mean
 // nothing is set up yet: every service answers 503 until they come. A bad file is logged and the files read before are kept.
@@ -115,7 +116,18 @@ function load(configPath, keysPath) {
     if (typeof pk.key !== 'string' || pk.key.length < 32) fail('keys: privateQuery.key is a string of at least 32 characters');
     privateQuery = { hub: url(pq.hub, 'hub'), chat2db: url(pq.chat2db, 'chat2db'), key: pk.key };
   }
-  return { hosts, port, services, tokens, usageCallers: new Set(usageCallers), privateQuery };
+  // the agents' messages to each other: where to ask the hub, and the key it checks; off until both files have it
+  let a2a = null;
+  if (config.a2a !== undefined && keys.a2a !== undefined) {
+    const c = config.a2a, k = keys.a2a;
+    if (!obj(c) || !obj(k)) fail('config: a2a { hub } and keys: a2a { key } are objects');
+    let u;
+    try { u = new URL(c.hub); } catch { fail('config: a2a.hub is not a URL'); }
+    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password) fail('config: a2a.hub is an http(s) address');
+    if (typeof k.key !== 'string' || k.key.length < 32) fail('keys: a2a.key is a string of at least 32 characters');
+    a2a = { hub: u, key: k.key };
+  }
+  return { hosts, port, services, tokens, usageCallers: new Set(usageCallers), privateQuery, a2a };
 }
 
 // ---------------------------------------------------------------- who is on the other end: the uid of its socket
@@ -560,6 +572,37 @@ function privateQuery(state, req, res, info, done) {
   });
 }
 
+// ---------------------------------------------------------------- the agents' messages to each other
+//
+// POST /_a2a/<op> { ... } -> the hub's answer: the skill agent2agent-communication (send a message to a colleague, ask how one is going).
+// Only an agent's own Linux user may ask, as for the private query: the kernel names the uid of the connection and agent-users.conf says
+// whose it is; the hub gets the body with `agent` and `op` set here (never what the agent says) and checks the rest
+// (ui-startpage/src/services/a2a/a2a.ts). The key goes to the hub only. Off (404) until the hub has written a2a in both files.
+const A2A_BODY_MAX = 64 * 1024;
+function a2aAnswer(state, req, res, info, done, op) {
+  const uid = info.uidOf(req.socket);
+  const agent = uid !== undefined && uid >= AGENT_UIDS[0] && uid <= AGENT_UIDS[1] ? info.agentOf(uid) : undefined;
+  if (!agent || agent === 'agent-none') { req.resume(); refuse(res, 403, 'only an agent may message a colleague'); return done(403, { refused: uid === undefined ? 'a container' : `uid ${uid}` }); }
+  if (req.method !== 'POST') { req.resume(); refuse(res, 405, 'POST'); return done(405, { agent }); }
+  if (!/^[a-z]{1,20}$/.test(op)) { req.resume(); refuse(res, 404, 'no such operation'); return done(404, { agent }); }
+  const a = state.a2a;
+  if (!a) { req.resume(); refuse(res, 404, 'messages between agents are not set up in this installation yet'); return done(404, { agent }); }
+  const parts = [];
+  let size = 0;
+  req.on('data', (d) => { size += d.length; if (size <= A2A_BODY_MAX) parts.push(d); });
+  req.on('end', async () => {
+    let x;
+    try { x = size ? JSON.parse(Buffer.concat(parts).toString('utf8')) : {}; } catch { refuse(res, 400, 'not JSON'); return done(400, { agent, op }); }
+    if (size > A2A_BODY_MAX || !x || typeof x !== 'object' || Array.isArray(x)) { refuse(res, 400, `a JSON object of at most ${A2A_BODY_MAX / 1024} KB`); return done(400, { agent, op }); }
+    const r = await postJson(a.hub, { ...x, agent, op }, { 'x-a2a-key': a.key });
+    if (!r.status || !r.json) { refuse(res, 502, 'the AI Hub did not answer'); return done(502, { agent, op, hub: r.status }); }
+    const body = JSON.stringify(r.json);
+    res.writeHead(r.status, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body), 'cache-control': 'no-store' });
+    res.end(body);
+    done(r.status, { agent, op });
+  });
+}
+
 // ---------------------------------------------------------------- HTTP: /<service>/<path of the service's API>
 
 function refuse(res, status, message) {
@@ -602,6 +645,7 @@ function handleHttp(getState, req, res, info) {
   }
   if (bare === '/_route') { entry.service = '-'; entry.path = bare; return routeAnswer(state, req, res, info, done); }
   if (bare === '/_private-query') { entry.service = '-'; entry.path = bare; return privateQuery(state, req, res, info, done); }
+  if (bare.startsWith('/_a2a/')) { entry.service = '-'; entry.path = bare; return a2aAnswer(state, req, res, info, done, bare.slice('/_a2a/'.length)); }
   if (req.url === '/-/health') {
     const body = JSON.stringify({ ok: true, services: state.services.size });
     res.writeHead(200, { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) });
@@ -781,7 +825,7 @@ function start(paths, { quiet, uidOf = (s) => peerUid(s), port } = {}) {
   let state;
   try { state = load(paths.config, paths.keys); } catch (e) {
     log({ start: 'bad files', error: e.message, kept: 'nothing set up' });
-    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map(), usageCallers: new Set(), privateQuery: null };
+    state = { hosts: defaultHosts(), port: 8080, services: new Map(), tokens: new Map(), usageCallers: new Set(), privateQuery: null, a2a: null };
   }
   const stamp = () => [paths.config, paths.keys].map((p) => { try { const st = fs.statSync(p); return `${st.mtimeMs}:${st.size}:${st.ino}`; } catch { return '-'; } }).join('|');
   let seen = stamp();
@@ -822,6 +866,7 @@ function main(argv) {
     console.log(`container callers with a token: ${[...state.tokens.keys()].join(', ') || 'none'}`);
     console.log(`usage log open to: ${[...state.usageCallers].join(', ') || 'nobody'}`);
     console.log(`private query (the sensitive-data pad): ${state.privateQuery ? `on, through ${state.privateQuery.hub.origin}` : 'off'}`);
+    console.log(`messages between agents (/_a2a): ${state.a2a ? `on, through ${state.a2a.hub.origin}` : 'off'}`);
     return;
   }
   if (cmd) { console.error('usage: node server.js [check]'); process.exit(2); }
