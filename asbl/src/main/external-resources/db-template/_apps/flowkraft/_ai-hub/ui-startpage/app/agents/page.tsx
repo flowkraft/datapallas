@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { AgentCards, TeamChips, TeamViews, type CardView, type TeamView } from '@/components/agents-lc/AgentCards';
 import { useBoards } from '@/components/agent-board/BoardsTab';
 import { TeamKanban } from '@/components/agent-board/BoardCard';
@@ -16,7 +17,7 @@ const SHOW_ACTIONS = false;
 
 /**
  * The Agents page on Letta Code, two tabs. The Team: a chip per agent; Agents View, the cards with their Kanban boards; Plans, the plans of the
- * shared lobby and of the selected agents' offices, each opening on the AI Hub window's Plans tab; Kanban View, the selected agents' boards as
+ * shared lobby and of the selected agents' offices, each opening on the Agora window's Plans tab; Kanban View, the selected agents' boards as
  * one. Meetings: a call with an agent (a card's Talk or /agents?talk=<agent> starts it), a meeting of several agents and the History of both
  * (/agents?meeting=<room> opens one). Above both, the state of the sync the hub runs by itself whenever Letta Code starts. The boards show while the
  * switch AGENTS_KANBAN_BOARDS is on. No Provision: the agents are created and refreshed without a button. Settings opens
@@ -94,13 +95,20 @@ export default function AgentsLcPage() {
     <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto flex flex-col gap-6">
         <div className="flex items-end justify-between gap-4 border-b border-base-300">
-          <div id="agents-page-heading" role="tablist" aria-label="The Team or Meetings" className="flex gap-2">
-            {([['team', 'The Team'], ['meetings', 'Meetings']] as const).map(([k, label]) => (
-              <button key={k} type="button" role="tab" id={`agents-tab-${k}`} aria-selected={tab === k} onClick={() => setTab(k)}
-                className={`px-4 pb-2 -mb-px border-b-2 text-2xl font-bold ${tab === k ? 'border-primary text-base-content' : 'border-transparent text-base-content/50 hover:text-base-content'}`}>
-                {label}
-              </button>
-            ))}
+          <div className="flex items-end gap-2">
+            <div id="agents-page-heading" role="tablist" aria-label="The Team or Meetings" className="flex gap-2">
+              {([['team', 'The Team'], ['meetings', 'Meetings']] as const).map(([k, label]) => (
+                <button key={k} type="button" role="tab" id={`agents-tab-${k}`} aria-selected={tab === k} onClick={() => setTab(k)}
+                  className={`px-4 pb-2 -mb-px border-b-2 text-2xl font-bold ${tab === k ? 'border-primary text-base-content' : 'border-transparent text-base-content/50 hover:text-base-content'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {/* Looks like a tab, but it is a link: the agents' offices (/workspaces) open in a new browser tab */}
+            <Link id="agents-link-workspaces" href="/workspaces" target="_blank" rel="noopener noreferrer" title="The agents' offices, in a new tab"
+              className="px-4 pb-2 -mb-px border-b-2 border-transparent text-2xl font-bold text-base-content/50 hover:text-base-content">
+              Workspaces
+            </Link>
           </div>
           {SHOW_ACTIONS && <ActionsButton />}
         </div>
