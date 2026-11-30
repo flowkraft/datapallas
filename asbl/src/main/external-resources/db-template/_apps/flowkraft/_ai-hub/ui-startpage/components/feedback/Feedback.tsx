@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { REACTIONS, editOf, markOf, type Edit, type Mark } from "@/lib/feedback/feedbackRef";
 
 /*
@@ -29,9 +29,12 @@ function subscribe(scope: string, f: () => void) {
   return () => { e.subs.delete(f); if (!e.subs.size && e.timer) { clearInterval(e.timer); e.timer = null; } };
 }
 
-/** The marks and corrections of a chat (`chat:<agent>`) or meeting (`room:<room>`); null: none. */
+/** The marks and corrections of a chat (`chat:<agent>`) or meeting (`room:<room>`); null: none. The subscription is the same function
+ *  while the scope is: a new one at each render would drop and take the subscription again, and each take reads at once (a read
+ *  re-renders: a loop of reads). */
 export function useFeedback(scope: string | null): Data {
-  return useSyncExternalStore((f) => (scope ? subscribe(scope, f) : () => {}), () => (scope ? entryOf(scope).data : EMPTY), () => EMPTY);
+  const sub = useCallback((f: () => void) => (scope ? subscribe(scope, f) : () => {}), [scope]);
+  return useSyncExternalStore(sub, () => (scope ? entryOf(scope).data : EMPTY), () => EMPTY);
 }
 
 /** Sends one piece of feedback; the error, or null. */
