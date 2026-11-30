@@ -17,12 +17,18 @@ A Data Canvas is what the user builds on `/explore-data`: widgets on a 12-column
 the page uses); **Publish Dashboard** turns one into a dashboard report. I read and change canvases with this
 script; how to design the dashboard itself is in my `datapallas-dashboards` and `datapallas-dashboard-patterns` skills.
 
+**Before I build a dashboard or change its shape (its widgets, their kinds, its filters), I load my
+`datapallas-dashboard-patterns` skill and follow it** (its `references/layout-and-widgets.md`: the finding in the title,
+the KPI row, a relative date default, which chart for which data). A demo's canvas shows how a widget is made, not
+whether the page is good: the skill says that.
+
 ```bash
 python3 <skill directory>/scripts/canvases.py list                                # the canvases, newest first
 python3 <skill directory>/scripts/canvases.py get <id> --summary                  # its widgets' ids and types, its parameters
 python3 <skill directory>/scripts/canvases.py get <id> --out /tmp/canvas.json     # all of it, the state as JSON, to edit
 python3 <skill directory>/scripts/canvases.py update <id> --from /tmp/canvas.json  # sends name, description, connectionId, state
 python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /tmp/new.json
+python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <connectionId> --selection /tmp/sel.json  # a cube widget's SQL
 ```
 
 `<skill directory>` is the "Skill directory:" path shown at the end of this skill when it was loaded.
@@ -30,7 +36,11 @@ python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /t
 - `update` sends only what the file holds (any of `name`, `description`, `connectionId`, `state`); the rest stays.
   The file `get --out` writes can go back as it is, after my edits.
 - The script reads the installation's API key from its file and sends it; it never prints it, and I never read or
-  show that file myself. `DP_API_URL` overrides the backend's address (default `http://host.docker.internal:9090/api`).
+  show that file myself. `DP_API_URL` is the backend's address, already set for me in every mode (default
+  `http://host.docker.internal:9090/api`): I never pass another one, nor an address I found by looking around.
+- This script is my only way to the backend. I never call it myself (curl, a script of mine) and never run a query for
+  its rows: what each widget shows reaches me with each line (its rows counted, its error), and data is the `db-query`
+  skill's, only when the user gave it to me in Manage Skills.
 - A `state` that the page could not read is refused before it is sent (exit code 2), with the reason.
 
 ## The canvas as JSON
@@ -59,6 +69,15 @@ python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /t
 - `dataSource.mode`: `visual` (a `visualQuery` on a table, or `kind: "cube"` with `cubeId` and `cubeSelection`),
   `sql` (`sql`), `ai-sql`, or `script` (Groovy the server runs: only for a user allowed to run scripts, else the
   backend refuses the whole change). `dataSource: null` is a widget not set up yet.
+- **A cube widget** runs the SQL it holds (`dataSource.generatedSql`), not its `cubeSelection`: after I set or change
+  the selection, `cube-sql` gets that SQL from the backend (the page's own call). The members are the cube's own names
+  (its definition on disk: my `datapallas-semantic-layer-cubes` skill); one the cube does not have is left out without
+  a word (`-- No fields selected` when nothing is left). The filter bar's `paramBindings` go into the `filters` I give
+  `cube-sql`, as the page adds them (`selectionWithBindings` in `lib/explore-data/cube-selection.ts`); the low-code
+  twins of the demos (below) show the three side by side.
+- **The `type` I set holds only with `displayConfig.userPicked: true`** (the palette's click sets it): without it the page
+  picks the type itself from the widget's first result and saves that (`setWidgetQueryResult` in
+  `lib/stores/canvas-store.ts`), so a number or a pivot can come back as a Data Table or a chart.
 - A new widget: a new unique `id` (`w-<milliseconds>-<5 letters>`), `columns` and `shape` null (the page fills them
   when it runs the query), `displayConfig` `{}` unless I know the setting.
 - The full types are the AI Hub's `lib/stores/canvas-store.ts` (`Widget`, `DataSource`, `VisualQuery`,
