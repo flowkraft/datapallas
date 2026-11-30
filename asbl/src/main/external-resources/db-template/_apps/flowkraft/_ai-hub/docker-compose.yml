@@ -144,6 +144,8 @@ services:
       - DISABLE_AUTOUPDATER=1
       # Provider calls go through the key-proxy in this container's network namespace; no provider key here.
       - LETTA_LLM_BASE_URL=${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm}
+      # The DataPallas backend the agents' scripts call (explore-data-canvases and the other skills), the same as the hub's.
+      - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
     volumes:
       # Letta Code's state: agents, memory, conversations, provider settings.
       - letta-code-data:/root/.letta

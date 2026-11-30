@@ -49,6 +49,9 @@ own_agent() {  # <agent id> <user> <uid>
 
 if [ "${1:-}" = --agent ]; then
   [ "$#" -eq 4 ] || fail "usage: agent-perms.sh --agent <id> <user> <uid>"
+  # Letta Code narrows its data folder to 700 again whenever it writes its cron store there (setSecureDirMode): the way to the
+  # agent's own folders is opened again before each of its commands, as below at the start
+  chmod 711 /root "$DATA" "$LB" "$LB/memfs" "$DATA/transcripts" "$DATA/projects" || fail "reopen the way to its folders"
   own_agent "$2" "$3" "$4"
   exit 0
 fi
@@ -75,9 +78,11 @@ done < "$CONF"
 [ "$n" -gt 0 ] || fail "no users in $CONF"
 
 # the agents already created: their own folders (agents created later get them at their first command, agent-run.sh)
-for rec in "$LB"/agents/agent-local-*.json; do
+for rec in "$LB"/agents/*.json; do
   [ -f "$rec" ] || continue
-  id=$(basename "$rec" .json)
+  # named after the id in base64url (Letta Code's encodePathSegment): the id is the record's own
+  id=$(jq -r '.id // empty' "$rec" 2>/dev/null)
+  case "$id" in agent-local-*[!A-Za-z0-9-]*) continue ;; agent-local-?*) ;; *) continue ;; esac
   name=$(jq -r '.name // empty' "$rec" 2>/dev/null | tr 'A-Z' 'a-z')
   [ -n "$name" ] && [ "$name" != agent-none ] || continue
   uid=$(awk -v n="$name" '$1 !~ /^#/ && $1 == n { print $2; exit }' "$CONF")

@@ -1,4 +1,4 @@
-// Each AI Hub agent works as its own Linux user (see README.md). Three changes to the bundle letta.js of the pinned Letta Code:
+// Each AI Hub agent works as its own Linux user (see README.md). Four changes to the bundle letta.js of the pinned Letta Code:
 // 1. the shell: startShellProcess (every shell tool: Bash, exec_command, Monitor, the worktree tool) starts its launcher through
 //    /patches/agent-run.sh <agent id>, which runs it as the agent's user (unknown agent: agent-none). The id comes from Letta Code's
 //    runtime: the agent of the current turn, or, in a sub-agent process (a reflection helper), the parent agent that started it; never
@@ -14,6 +14,10 @@
 //    memory folder. The offices are not locked from each other: every agent works on the whole installation (decision 4).
 // 3. hooks: Letta Code loads hook commands also from <working directory>/.letta/settings.json and settings.local.json, i.e. from the
 //    agent's own office, and spawned them as root. trySpawnWithLauncher starts them through agent-run.sh too, as the agent of the turn.
+// 4. Letta Code's data folder stays open for passing (711, agent-perms.sh): Letta Code narrows to 700 the folder it writes a file in
+//    (a lock, a state file, its credentials), which for a file right in its data folder is the data folder itself. Every agent's way
+//    to its own memory (its commands, its memory's git) and the hub's way to the conversations go through it. So at the top of the
+//    bundle, before any of its code runs, a chmod of that one folder keeps its x bits (700 becomes 711); every other chmod as before.
 // The agent's user is the line of agent-users.conf named like the agent (its Letta Code name, any case), read from the agent's record
 // in Letta Code's data at each call: the hub creates the agents at run time, so their ids are not known in advance.
 // What this is for: one Letta Code process, as root, serves all agents. These changes keep an agent's commands and file tools out of
@@ -36,7 +40,7 @@ const users = readFileSync(new URL("agent-users.conf", import.meta.url), "utf8")
 if (!users.some((u) => u.name === "agent-none") || users.length < 2) { console.error("agent-run: agent-users.conf has no agents or no agent-none"); process.exit(1); }
 
 // the bundle functions the new code calls: each must exist exactly once
-for (const f of ["getCurrentAgentId", "canonicalToolName", "canonicalizeRoot", "resolveMemoryTargetPath", "extractFilePath", "extractApplyPatchPaths", "startShellProcess", "evaluateCrossAgentGuard", "trySpawnWithLauncher"]) once(`\nfunction ${f}(`);
+for (const f of ["getCurrentAgentId", "encodePathSegment", "canonicalToolName", "canonicalizeRoot", "resolveMemoryTargetPath", "extractFilePath", "extractApplyPatchPaths", "startShellProcess", "evaluateCrossAgentGuard", "trySpawnWithLauncher"]) once(`\nfunction ${f}(`);
 
 const CODE = `function agentRunAgentId() {
   if (process.env.LETTA_CODE_AGENT_ROLE === "subagent") return process.env.LETTA_PARENT_AGENT_ID || "";
@@ -47,8 +51,8 @@ function agentRunMe() {
   if (!/^agent-local-[A-Za-z0-9-]+$/.test(id)) return null;
   let name = "";
   try {
-    const rec = JSON.parse(process.getBuiltinModule("node:fs").readFileSync(AGENT_RUN_DATA + "/lc-local-backend/agents/" + id + ".json", "utf8"));
-    name = typeof rec.name === "string" ? rec.name.trim().toLowerCase() : "";
+    const rec = JSON.parse(process.getBuiltinModule("node:fs").readFileSync(AGENT_RUN_DATA + "/lc-local-backend/agents/" + encodePathSegment(id) + ".json", "utf8"));
+    name = rec?.id === id && typeof rec.name === "string" ? rec.name.trim().toLowerCase() : "";
   } catch { return null; }
   const user = AGENT_RUN_USERS.find((u) => u.name !== "agent-none" && u.name === name);
   return user ? { name: user.name, id } : null;
@@ -133,5 +137,20 @@ swap(SHELL_AT, `\n${HELPERS}function startShellProcess(launcher, options) {\n`);
 swap(SHELL_FROM, SHELL_TO);
 swap(GUARD_FROM, GUARD_TO);
 swap(HOOK_FROM, HOOK_TO);
+// 4. the data folder stays open for passing: at the top of the bundle, before any of its code runs
+const DATA = process.env.AGENT_RUN_LETTA_DATA || "/root/.letta";
+const KEEP_OPEN = `// agent-run.mjs part 4: a chmod of Letta Code's data folder keeps its x bits (see /patches/agent-run.mjs)
+{
+  const fs = process.getBuiltinModule("node:fs"), { resolve } = process.getBuiltinModule("node:path");
+  const keep = (p, mode) => (typeof p === "string" && typeof mode === "number" && resolve(p) === ${JSON.stringify(DATA)} ? mode | 0o111 : mode);
+  const { chmod, chmodSync } = fs, chmodAsync = fs.promises.chmod;
+  fs.chmodSync = (p, mode) => chmodSync(p, keep(p, mode));
+  fs.chmod = (p, mode, cb) => chmod(p, keep(p, mode), cb);
+  fs.promises.chmod = (p, mode) => chmodAsync(p, keep(p, mode));
+  process.getBuiltinModule("node:module").syncBuiltinESMExports();
+}
+`;
+const first = s.startsWith("#!") ? s.indexOf("\n") + 1 : 0;
+s = s.slice(0, first) + KEEP_OPEN + s.slice(first);
 writeFileSync(file, s);
 console.log(`agent-run: patched (shell and hooks as the agent's user, file tools kept out of Letta Code's data and writing only where allowed; ${users.length} users)`);

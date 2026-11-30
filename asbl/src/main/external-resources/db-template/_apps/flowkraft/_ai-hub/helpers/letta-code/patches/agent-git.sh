@@ -59,6 +59,10 @@ fi
 is_agent "$owner" || exec "$REAL" "$@"
 
 user=$(id -nu "$owner" 2>/dev/null) && gid=$(id -g "$owner" 2>/dev/null) || fail "uid $owner has no user"
+# Letta Code narrows its data folder to 700 again whenever it writes its cron store there: the way to the agents' memory folders is
+# opened again before git runs as the agent, as agent-perms.sh does at the start and before each command of an agent
+DATA="${LETTA_DATA:-/root/.letta}"
+chmod 711 /root "$DATA" "$DATA/lc-local-backend" "$DATA/lc-local-backend/memfs" || fail "cannot open the way to the agents' folders"
 as_agent() {
   /usr/bin/env -i PATH=/usr/bin:/bin /usr/bin/setpriv --reuid="$owner" --regid="$gid" --init-groups --inh-caps=-all --bounding-set=-all \
     --no-new-privs -- "$@"
