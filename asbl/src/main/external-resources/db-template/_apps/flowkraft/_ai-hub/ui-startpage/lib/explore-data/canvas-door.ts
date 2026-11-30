@@ -16,14 +16,16 @@ type WidgetLike = {
   displayConfig?: Record<string, unknown> | null;
   dataSource?: { mode?: string; visualQuery?: { kind?: string; table?: string; tableSchema?: string; cubeId?: string } } | null;
 };
-/** A widget's query answer as the canvas store keeps it (queryResults): what the widget shows now. */
-export type ResultLike = { result: { data: Record<string, unknown>[]; rowCount?: number } | null; error: string | null; loading: boolean };
+/** A widget's query answer as the canvas store keeps it (queryResults): what the widget shows now; `ms`, how long the answer took. */
+export type ResultLike = { result: { data: Record<string, unknown>[]; rowCount?: number } | null; error: string | null; loading: boolean; ms?: number };
 export type CanvasView = {
   id: string; name: string; connectionId: string | null; widgets: WidgetLike[]; selectedWidgetId: string | null;
   /** Each widget's query answer (none: the widget has not asked yet). */
   results?: Record<string, ResultLike | undefined>;
-  /** The filter bar's values. */
+  /** The filter bar's values: compared with the saved defaults, never said. */
   filterValues?: Record<string, string>;
+  /** The canvas's filters (parametersConfig.parameters): their ids and saved defaults. */
+  filters?: { id: string; defaultValue?: unknown }[];
   /** false: the DataPallas web components are not there, the widgets show "Loading components..." instead of their data. */
   componentsReady?: boolean;
 };
@@ -37,7 +39,7 @@ const sourceOf = (w: WidgetLike) => {
   return d.mode ? `${d.mode} data source` : "";
 };
 
-const MAX_ROWS = 10, MAX_COLUMNS = 12, MAX_CELL = 40, MAX_ERROR = 300, MAX_ABOUT = 6000;
+const MAX_ERROR = 300, MAX_ABOUT = 6000, MAX_MISSING = 5;
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** A widget as the block names it: id, type, its title (Display tab, widgetHeadingOf), where its data comes from. */
@@ -45,42 +47,74 @@ const label = (w: WidgetLike) => {
   const title = typeof w.displayConfig?.widgetTitle === "string" ? w.displayConfig.widgetTitle.trim() : "", src = sourceOf(w);
   return `${w.id} (${w.type}${title ? ` "${title}"` : ""}${src ? `, ${src}` : ""})`;
 };
-/** What a widget with data shows now: loading, its error, how many rows; "" when it has no data or has not asked yet. */
+/** How long the query a widget was loading took, now that it answered (the canvas store times it: setWidgetQueryLoading notes when it
+ *  was sent); undefined when it was not loading or not timed. */
+export const queryTookMs = (prev: { loading: boolean; startedAt?: number } | undefined, now = Date.now()) =>
+  prev?.loading && typeof prev.startedAt === "number" ? now - prev.startedAt : undefined;
+/** How long a query took to answer, as the browser timed it (the backend and the way there and back). */
+const took = (ms?: number) => (typeof ms !== "number" || ms < 0 ? "" : ms < 100 ? "under 0.1 s" : ms < 10000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 1000)} s`);
+const strings = (v: unknown) => (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string" && x !== "");
+const dig = (o: unknown, ...path: string[]) => path.reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Record<string, unknown>)[k] : undefined), o);
+/** The columns a widget's settings name for it to show (Display tab), by its kind; the widget checks them against its result itself and,
+ *  for one that is not there, quietly shows a column it picks or leaves it out (lib/hooks/use-effective-field.ts, ChartWidget). */
+const setToShow = (w: WidgetLike): string[] => {
+  const d = w.displayConfig ?? {}, dsl = d.dslConfig;
+  switch (w.type) {
+    case "number": return strings(d.numberField);
+    case "gauge": case "progress": return strings(d.field);
+    case "trend": return strings([d.dateField, d.valueField]);
+    case "sankey": return strings([d.sourceField, d.targetField, d.valueField]);
+    case "chart": {
+      const sets = dig(dsl, "data", "datasets");
+      return strings([dig(dsl, "data", "labelField"), dig(dsl, "data", "seriesField"), ...(Array.isArray(sets) ? sets.map((x) => dig(x, "field")) : [])]);
+    }
+    case "pivot": return strings([...strings(dig(dsl, "rows")), ...strings(dig(dsl, "cols")), ...strings(dig(dsl, "vals"))]);
+    default: return [];
+  }
+};
+/** The columns a widget is set to show that its rows do not have (known only when a row came back): the names only, never a value. */
+const missingOf = (w: WidgetLike, r: ResultLike) => {
+  const row = r.result?.data?.[0];
+  if (!row) return "";
+  const gone = [...new Set(setToShow(w))].filter((k) => !(k in row));
+  if (!gone.length) return "";
+  const said = gone.slice(0, MAX_MISSING).join(", ") + (gone.length > MAX_MISSING ? ` … and ${gone.length - MAX_MISSING} more` : "");
+  return `; set to show ${said}, which its result does not have (the widget shows another column or leaves it out)`;
+};
+/** What a widget with data shows now: loading, its error, how many rows, how long the answer took, and the columns it is set to show that
+ *  its result does not have; "" when it has no data or has not asked yet. Never a value of the data. */
 const shownBy = (w: WidgetLike, r?: ResultLike) => {
   if (!w.dataSource || !r) return "";
   if (r.loading) return "loading";
-  if (r.error) return `error: ${clip(r.error.replace(/\s+/g, " ").trim(), MAX_ERROR)}`;
-  return r.result ? plural(r.result.rowCount ?? r.result.data.length, "row") : "";
+  const t = took(r.ms);
+  if (r.error) return `error${t ? ` after ${t}` : ""}: ${clip(r.error.replace(/\s+/g, " ").trim(), MAX_ERROR)}`;
+  if (!r.result) return "";
+  return `${plural(r.result.rowCount ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${missingOf(w, r)}`;
 };
-const cell = (v: unknown) => clip(v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v), MAX_CELL).replace(/\s+/g, " ");
-/** The first rows a widget got, as a small table (its first columns, its cells cut short). */
-const firstRows = (r?: ResultLike) => {
-  const data = r && !r.loading && !r.error ? r.result?.data ?? [] : [];
-  if (!data.length) return [];
-  const all = Object.keys(data[0]), cols = all.slice(0, MAX_COLUMNS), shown = data.slice(0, MAX_ROWS);
-  const n = r?.result?.rowCount ?? data.length;
-  return [
-    `${shown.length < n ? `Its first ${shown.length} of ${n} rows` : `Its ${plural(n, "row")}`}${cols.length < all.length ? `, the first ${cols.length} of ${all.length} columns` : ""}:`,
-    cols.join(" | "), ...shown.map((row) => cols.map((k) => cell(row[k])).join(" | ")),
-  ];
-};
+/** The filters as the bar holds them now, without their values: at the saved default, changed on screen, or empty. */
+const filtersSaid = (c: CanvasView) => (c.filters ?? []).map((p) => {
+  const now = c.filterValues?.[p.id] ?? "", saved = p.defaultValue == null ? "" : String(p.defaultValue);
+  return `${p.id} ${now === "" ? "empty" : now === saved ? "at its saved default" : saved === "" ? "set on screen" : "changed on screen (not its saved default)"}`;
+});
 
 /**
- * The canvas for the "looking at" block, as the screen shows it: its id, name and connection; whether the web components loaded; the
- * filter values; each widget, top to bottom, with what it shows now (loading, its error, how many rows); the selected widget and its
- * first rows. What the canvas is made of (queries, settings) Athena reads herself (her explore-data-canvases skill).
+ * The canvas for the "looking at" block: what only the running page knows. Its id, name and connection; whether the web components
+ * loaded; each filter at its saved default, changed or empty (never its value); each widget, top to bottom, with what it shows now
+ * (loading, its error, how many rows, how long the answer took, a column it is set to show that its result does not have); the selected
+ * widget. No value of the data, and nothing the canvas is made of: its queries, titles and settings Athena reads herself, as saved
+ * (her explore-data-canvases skill; the pending autosave is saved before her turn, canvasTurnHooks).
  */
 export function canvasAbout(c: CanvasView): string {
   const lines = [`The canvas: "${c.name || "Untitled Canvas"}" (id ${c.id}), connection ${c.connectionId || "none"}, ${plural(c.widgets.length, "widget")}`];
   if (c.componentsReady === false && c.widgets.length) lines.push(`The DataPallas web components have not loaded (yet): the widgets show "Loading components..." instead of their data.`);
-  const filters = Object.entries(c.filterValues ?? {}).filter(([, v]) => v !== "");
-  if (filters.length) lines.push(`Filter values: ${filters.map(([k, v]) => `${k} = ${v}`).join("; ")}`);
+  const filters = filtersSaid(c);
+  if (filters.length) lines.push(`Filters (their values are not said): ${filters.join("; ")}`);
   const at = (w: WidgetLike) => [w.gridPosition?.y ?? 0, w.gridPosition?.x ?? 0];
   const ordered = [...c.widgets].sort((a, b) => at(a)[0] - at(b)[0] || at(a)[1] - at(b)[1]);
   if (ordered.length) lines.push("The widgets, top to bottom, and what each shows now:");
   for (const w of ordered) { const now = shownBy(w, c.results?.[w.id]); lines.push(`- ${label(w)}${now ? `: ${now}` : ""}`); }
   const w = c.selectedWidgetId ? c.widgets.find((x) => x.id === c.selectedWidgetId) : undefined;
-  if (w) lines.push(`The selected widget: ${label(w)}`, ...firstRows(c.results?.[w.id]));
+  if (w) lines.push(`The selected widget: ${label(w)}`);
   return clip(lines.join("\n"), MAX_ABOUT);
 }
 

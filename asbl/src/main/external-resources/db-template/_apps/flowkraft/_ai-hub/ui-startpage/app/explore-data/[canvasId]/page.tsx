@@ -123,14 +123,14 @@ export default function CanvasEditorPage({ params }: PageProps) {
 
   const handleSave = useCallback(() => { void flushSave(); }, [flushSave]);
 
-  // The AI Hub window on this canvas (canvas-door.ts): the "looking at" block says the canvas as the screen shows it (each widget's
-  // rows or error, the filter values, the selected widget's first rows); Athena's turn finds the pending autosave saved, and the canvas
+  // The AI Hub window on this canvas (canvas-door.ts): the "looking at" block says what only the running page knows (each widget's
+  // rows or error and how long it took, the filters set or not, the selected widget); Athena's turn finds the pending autosave saved, and the canvas
   // she changed is shown as she left it.
-  const { name, connectionId, widgets, queryResults, filterValues } = store;
+  const { name, connectionId, widgets, queryResults, filterValues, parametersConfig } = store;
   const componentsReady = useRbElementReady("rb-chart"); // one bundle defines them all
   useEffect(() => {
-    if (!loading) setPageContext(canvasAbout({ id: canvasId, name, connectionId, widgets, selectedWidgetId, results: queryResults, filterValues, componentsReady }));
-  }, [loading, canvasId, name, connectionId, widgets, selectedWidgetId, queryResults, filterValues, componentsReady]);
+    if (!loading) setPageContext(canvasAbout({ id: canvasId, name, connectionId, widgets, selectedWidgetId, results: queryResults, filterValues, filters: parametersConfig.parameters, componentsReady }));
+  }, [loading, canvasId, name, connectionId, widgets, selectedWidgetId, queryResults, filterValues, parametersConfig, componentsReady]);
   useEffect(() => () => setPageContext(""), []);
   // the chat box's camera: the canvas as the user sees it (its toolbar, filters, widgets and panels)
   useEffect(() => {

@@ -12,6 +12,7 @@ import {
 } from "@/lib/explore-data/widget-defaults";
 import { shapeFromColumns } from "@/lib/explore-data/smart-defaults/widget-picker";
 import { clearWidgetExecCache } from "@/lib/explore-data/widget-exec-cache";
+import { queryTookMs } from "@/lib/explore-data/canvas-door";
 
 // --- Types ---
 
@@ -234,6 +235,10 @@ export interface WidgetQueryResult {
   result: QueryResult | null;
   error: string | null;
   loading: boolean;
+  /** When the query now loading was sent (Date.now()), and how long the last one took to answer, in ms: for Athena's "looking at"
+   *  block (canvas-door.ts). Absent on an answer that was not timed (the query was not sent from here). */
+  startedAt?: number;
+  ms?: number;
 }
 
 /** Single parameter definition — matches the rb-parameters web component
@@ -651,7 +656,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     set({
       queryResults: {
         ...state.queryResults,
-        [widgetId]: { result: prev?.result ?? null, error: null, loading: true },
+        [widgetId]: { result: prev?.result ?? null, error: null, loading: true, startedAt: Date.now() },
       },
     });
   },
@@ -663,7 +668,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       // Widget was removed between query launch and result land — still cache
       // the result so any stragglers can read it.
       set({
-        queryResults: { ...state.queryResults, [widgetId]: { result, error: null, loading: false } },
+        queryResults: { ...state.queryResults, [widgetId]: { result, error: null, loading: false, ms: queryTookMs(state.queryResults[widgetId]) } },
       });
       return;
     }
@@ -759,7 +764,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
         ),
         queryResults: {
           ...state.queryResults,
-          [widgetId]: { result, error: null, loading: false },
+          [widgetId]: { result, error: null, loading: false, ms: queryTookMs(state.queryResults[widgetId]) },
         },
       });
     } finally {
@@ -785,10 +790,11 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   setWidgetQueryError: (widgetId, error) => {
+    const queryResults = get().queryResults;
     set({
       queryResults: {
-        ...get().queryResults,
-        [widgetId]: { result: null, error, loading: false },
+        ...queryResults,
+        [widgetId]: { result: null, error, loading: false, ms: queryTookMs(queryResults[widgetId]) },
       },
     });
   },
