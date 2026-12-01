@@ -264,13 +264,14 @@ export class AppsTestHelper {
    * Wait for an app whose Start was just clicked to show 'running' - and end as soon as the page shows that the
    * start failed, with the server's reason in the error.
    *
-   * The card alone never shows it. The server answers a start with "pending" and runs `docker compose up` by itself
-   * (StarterPacksManagementService), so when compose fails the card stays on 'starting': the page holds a start in
-   * flight (docker-lifecycle.service.ts resolveNextStatus) until its polling gives up, after 3 h. What the page does
-   * show is the server's verdict: ServicesManager logs "Failed to start app" to errors.log and the status bar turns
-   * into #btnErrors (status-bar.template.html). Chain a's Agora (3f5c21f0, 2026-10-25) showed it 6 min after Start
-   * and its wait went on for 40 min more; chain b's (889001e6) spent 67 + 62 min there. A start the server refuses at
-   * once marks the card instead: 'border-error' on #appPanel_<id> (isAppError, apps-manager.template.html).
+   * The server answers a start with "pending" and runs `docker compose up` by itself (StarterPacksManagementService).
+   * A failed compose used to leave the card on 'starting' for up to 3 h, the page holding the start in flight
+   * (docker-lifecycle.service.ts resolveNextStatus): chain a's Agora (3f5c21f0, 2026-10-25) failed 6 min after Start
+   * and its wait went on for 40 min more; chain b's (889001e6) spent 67 + 62 min there. Now the card goes back to
+   * Start with the reason beside it (#startFailure_<id>), but only in the browser tab that clicked Start. The server's
+   * verdict shows in any case: ServicesManager logs "Failed to start app" to errors.log and the status bar turns
+   * into #btnErrors (status-bar.template.html). A start the server refuses at once marks the card instead:
+   * 'border-error' on #appPanel_<id> (isAppError, apps-manager.template.html).
    *
    * A red bar could also be another request's error, so the start's own lines decide, read past `startLines` as
    * waitUntilComposeDown reads a stop: 'handleAppStart: composePath=' and then a non-zero 'Command exit code: N'.

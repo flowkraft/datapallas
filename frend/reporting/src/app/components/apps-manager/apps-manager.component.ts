@@ -147,6 +147,11 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
     return this.dockerLifecycle.startLine(app.id);
   }
 
+  /** Why the last start of this app failed, beside its Start button again; '' when it did not fail. */
+  startFailure(app: ManagedApp): string {
+    return this.dockerLifecycle.startFailure(app.id);
+  }
+
   isAppStarting(app: ManagedApp | undefined): boolean {
     if (!app || !app.state) return false;
     return app.state === 'starting';

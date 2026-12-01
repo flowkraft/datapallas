@@ -218,6 +218,15 @@
                   [title]="line"
                   >{{ line }}</span>
               }
+              <!-- After a failed start: why, beside the Start button again -->
+              @if ((pack.status === 'stopped' || pack.status === 'unknown' || pack.status === 'error') && dockerLifecycle.startFailure(pack.id); as failure) {
+                <span
+                  [id]="'startFailure_' + pack.id"
+                  class="text-xs text-error"
+                  style="flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                  [title]="failure"
+                  >{{ failure }}</span>
+              }
             </div>
             <br/>
             <!-- Supabase website link + extended description (only for Supabase packs) -->

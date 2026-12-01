@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -25,6 +26,10 @@ import org.zeroturnaround.exec.stream.LogOutputStream;
  *
  * <p>Each text keeps the moment it was first seen, so the UI can say how long the current action has been
  * going: a long npm install shows its own growing time, even while other services print in between.
+ *
+ * <p>A start that breaks says why ({@link #fail}) and is marked failed. The start runs in the background and its
+ * command answers "pending" at once, so this is the only way the page learns of it: it ends the wait and keeps the
+ * reason beside the Start button.
  */
 public final class StartProgress {
 
@@ -92,6 +97,38 @@ public final class StartProgress {
 		}
 	}
 
+	/** {@link #fail(String)} for a start that broke with an exception: "Failed: " and its {@link #reason}. */
+	public static void fail(Throwable e) {
+		fail("Failed: " + reason(e));
+	}
+
+	/**
+	 * Why a start broke, in a few words for the line beside its button: the first message in the cause chain that
+	 * says something of its own (a wrapper made from its cause alone repeats it), its first line, at most 200
+	 * characters. A process timeout says only that: zt-exec's message holds the whole command and all it printed.
+	 */
+	static String reason(Throwable e) {
+		Throwable t = e;
+		for (int depth = 0; t != null && depth < 10; depth++) {
+			if (t instanceof TimeoutException) {
+				return "Docker did not finish in time";
+			}
+			String message = t.getMessage() == null ? "" : t.getMessage().strip();
+			Throwable cause = t.getCause();
+			if (cause != null && (message.isEmpty() || message.equals(cause.toString()))) {
+				t = cause;
+				continue;
+			}
+			if (message.isEmpty()) {
+				return t.getClass().getSimpleName();
+			}
+			int eol = message.indexOf('\n');
+			String first = eol < 0 ? message : message.substring(0, eol).strip();
+			return first.length() > 200 ? first.substring(0, 199) + "…" : first;
+		}
+		return e == null ? "unknown error" : e.getClass().getSimpleName();
+	}
+
 	/**
 	 * A process output stream for zt-exec: logs each line at INFO on the given logger (null: no logging) and
 	 * feeds it to the run bound to the calling thread at the time this is called.
@@ -112,7 +149,7 @@ public final class StartProgress {
 		};
 	}
 
-	/** The current text of each known run: {id: {text, ageMs, done}}; unknown ids are left out. */
+	/** The current text of each known run: {id: {text, ageMs, done, failed}}; unknown ids are left out. */
 	public static Map<String, Map<String, Object>> of(Collection<String> ids) {
 		long now = System.currentTimeMillis();
 		Map<String, Map<String, Object>> out = new LinkedHashMap<>();
@@ -179,6 +216,7 @@ public final class StartProgress {
 			v.put("text", text);
 			v.put("ageMs", Math.max(0, now - since));
 			v.put("done", done);
+			v.put("failed", failed);
 			return v;
 		}
 	}

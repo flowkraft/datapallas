@@ -13,7 +13,10 @@ export function elapsedText(ms: number): string {
   return `${Math.floor(m / 60)} h ${m % 60} m`;
 }
 
-/** One start being followed: the backend's last text for it, and how old that text was when fetched. */
+/**
+ * One start being followed: the backend's last text for it, and how old that text was when fetched. A start the
+ * backend says failed keeps its text (the reason) for the card's Start button.
+ */
 interface FollowedStart {
   progressId: string;
   text: string;
@@ -21,7 +24,13 @@ interface FollowedStart {
   fetchedAt: number;
   askedAt: number;
   done: boolean;
+  failed: boolean;
+  failedAt: number;
+  failureShown: boolean;
 }
+
+/** How long a failure no card has shown yet is kept for one (the backend keeps an ended start as long). */
+const KEEP_UNSHOWN_FAILURE_MS = 15 * 60_000;
 
 /**
  * Shared Docker lifecycle service — single source of truth for Docker container
@@ -35,7 +44,8 @@ interface FollowedStart {
  *   truly reflects the new state — protects long-startup containers like Oracle
  *   from flipping back to 'stopped' mid-transition)
  * - Docker daemon status sync (isDockerInstalled/isDockerDaemonRunning/version)
- * - The one-line progress next to a Starting button (what Docker is doing now, refreshed every few seconds)
+ * - The one-line progress next to a Starting button (what Docker is doing now, refreshed every few seconds), and
+ *   for a start that failed: the end of its wait, and the reason beside the Start button
  */
 @Injectable({ providedIn: 'root' })
 export class DockerLifecycleService {
@@ -87,6 +97,8 @@ export class DockerLifecycleService {
 
   markCommandStart(id: string): void {
     this.commandsInFlight.add(id);
+    // A new command for this item: what an earlier start said (or why it failed) no longer applies
+    this.followedStarts.delete(id);
   }
 
   markCommandEnd(id: string): void {
@@ -128,6 +140,9 @@ export class DockerLifecycleService {
       fetchedAt: this.followNow,
       askedAt: this.followNow,
       done: false,
+      failed: false,
+      failedAt: 0,
+      failureShown: false,
     });
     if (!this.followTimer) {
       this.followTimer = setInterval(() => this.followTick(), 1000);
@@ -138,7 +153,7 @@ export class DockerLifecycleService {
   /**
    * One short line for a card while it is starting, e.g.
    * "Building chat2db: step 2 of 7, installing system packages · 1 m 40 s"; '' while nothing is known.
-   * Asking for it is what keeps a start followed: one nobody shows for a minute is dropped.
+   * Asking for it is what keeps an ended start followed: one nobody shows for a minute is dropped.
    */
   startLine(id: string): string {
     const start = this.followedStarts.get(id);
@@ -148,10 +163,22 @@ export class DockerLifecycleService {
     return `${start.text} · ${elapsedText(start.ageMs + (this.followNow - start.fetchedAt))}`;
   }
 
+  /**
+   * Why the last start of an item failed, e.g. "Failed to start (exit code 1)", for its card once the wait has
+   * ended; '' when it did not fail. Kept until the item gets a new command, or no card has shown it for a minute.
+   */
+  startFailure(id: string): string {
+    const start = this.followedStarts.get(id);
+    if (!start || !start.failed) return '';
+    start.askedAt = this.followNow;
+    start.failureShown = true;
+    return start.text;
+  }
+
   private followTick(): void {
     this.followNow = Date.now();
     for (const [id, start] of this.followedStarts) {
-      if (this.followNow - start.askedAt > 60_000) this.followedStarts.delete(id);
+      if (this.forgotten(start)) this.followedStarts.delete(id);
     }
     if (this.followedStarts.size === 0) {
       clearInterval(this.followTimer!);
@@ -159,25 +186,43 @@ export class DockerLifecycleService {
       return;
     }
     this.followTicks++;
-    if (this.followTicks % Math.round(PollingHelper.POLLING_INTERVAL_MS / 1000) === 0) {
-      this.pollFollowedStarts();
+    const pollEvery = Math.round(PollingHelper.POLLING_INTERVAL_MS / 1000);
+    if (this.followTicks % pollEvery === 0) {
+      // Starts no card shows now are asked about too, less often: their failure must still end the wait
+      this.pollFollowedStarts(this.followTicks % (pollEvery * 5) === 0);
     }
   }
 
-  /** Asks the backend for the starts some card is showing now; a failed ask keeps the last line. */
-  private async pollFollowedStarts(): Promise<void> {
+  /**
+   * A start still running stays followed, shown or not. An ended one goes once no card has shown it for a minute;
+   * a failure no card has shown yet waits for one a while longer.
+   */
+  private forgotten(start: FollowedStart): boolean {
+    if (!start.done) return false;
+    if (start.failed && !start.failureShown) return this.followNow - start.failedAt > KEEP_UNSHOWN_FAILURE_MS;
+    return this.followNow - start.askedAt > 60_000;
+  }
+
+  /**
+   * Asks the backend for the running starts some card is showing now (all running ones with includeUnshown); a
+   * failed ask keeps the last line. A start it says failed is no longer in flight: the next status poll shows what
+   * Docker has (Stopped, or Running after all), and the card shows the reason.
+   */
+  private async pollFollowedStarts(includeUnshown = false): Promise<void> {
     if (this.followPolling) return;
-    const shown = [...this.followedStarts.values()].filter(
-      (start) => !start.done && this.followNow - start.askedAt <= 10_000,
+    const asked = [...this.followedStarts].filter(
+      ([, start]) => !start.done && (includeUnshown || this.followNow - start.askedAt <= 10_000),
     );
-    if (shown.length === 0) return;
+    if (asked.length === 0) return;
     this.followPolling = true;
     try {
       const answer = await this.apiService.get('/system/services/progress', {
-        ids: shown.map((start) => start.progressId).join(','),
+        ids: asked.map(([, start]) => start.progressId).join(','),
       });
       const fetchedAt = Date.now();
-      for (const start of shown) {
+      for (const [id, start] of asked) {
+        // The item got a new command while this ask was out: the answer is about a start no longer followed
+        if (this.followedStarts.get(id) !== start) continue;
         const progress = answer?.[start.progressId];
         if (!progress) {
           // The backend no longer knows this start (restarted): keep what is shown, stop asking
@@ -188,6 +233,11 @@ export class DockerLifecycleService {
         start.ageMs = typeof progress.ageMs === 'number' ? progress.ageMs : 0;
         start.fetchedAt = fetchedAt;
         start.done = !!progress.done;
+        if (progress.failed && !start.failed) {
+          start.failed = true;
+          start.failedAt = fetchedAt;
+          this.markCommandEnd(id);
+        }
       }
     } catch (e) {
       // Keep the last line; the next tick asks again

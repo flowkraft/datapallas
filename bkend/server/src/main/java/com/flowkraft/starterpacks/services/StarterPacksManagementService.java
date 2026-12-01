@@ -110,7 +110,7 @@ public class StarterPacksManagementService {
                 log.info("Command completed: {}", cmd);
             } catch (Throwable e) {
                 log.error("Command failed: {}", e.getMessage(), e);
-                StartProgress.fail("Failed: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+                StartProgress.fail(e);
             }
         }));
 

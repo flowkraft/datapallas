@@ -79,7 +79,7 @@ public class StarterPacksController {
 
 	/**
 	 * The line next to each Starting button: what Docker is doing now for each start, by the progress ids
-	 * the execute answers gave ({@code ids} comma-separated). {id: {text, ageMs, done}}; unknown ids are left out.
+	 * the execute answers gave ({@code ids} comma-separated). {id: {text, ageMs, done, failed}}; unknown ids are left out.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
 	@GetMapping("/progress")

@@ -4,16 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeoutException;
 
 import org.junit.jupiter.api.Test;
 import org.zeroturnaround.exec.stream.LogOutputStream;
 
 /**
  * The line next to a Starting button: real Docker Compose / BuildKit output lines (taken from an AI Hub
- * start) in, short texts out; and how a run keeps its text and time.
+ * start) in, short texts out; how a run keeps its text and time; and how a start that broke says so and why.
  */
 public class StartProgressTest {
 
@@ -156,5 +158,61 @@ public class StartProgressTest {
 		}
 		StartProgress.say("nobody hears this");
 		assertEquals("Starting container flowkraft-x", StartProgress.of(List.of(id)).get(id).get("text"));
+	}
+
+	@Test
+	public void aRunThatBrokeSaysSoAndWhy() {
+		String id = StartProgress.begin("Asking Docker to start");
+		StartProgress.within(id, () -> {
+			StartProgress.say("Waiting for the database to accept connections");
+			// how Failsafe gives up: a wrapper made from its cause alone
+			StartProgress.fail(new RuntimeException(new IOException("Port 5432 is not open.")));
+			StartProgress.say("Removing container x");
+		});
+		Map<String, Object> v = StartProgress.of(List.of(id)).get(id);
+		assertEquals("Failed: Port 5432 is not open.", v.get("text"));
+		assertEquals(true, v.get("failed"));
+		assertEquals(true, v.get("done"));
+
+		String fine = StartProgress.begin("Asking Docker to start");
+		StartProgress.within(fine, () -> StartProgress.say("Containers are up, waiting for the app to answer"));
+		assertEquals(false, StartProgress.of(List.of(fine)).get(fine).get("failed"));
+	}
+
+	@Test
+	public void theReasonIsShortAndInTheExceptionsOwnWords() {
+		assertEquals("Cannot run program \"docker\": error=2, No such file or directory",
+				StartProgress.reason(new IOException("Cannot run program \"docker\": error=2, No such file or directory",
+						new IOException("error=2, No such file or directory"))));
+		// zt-exec's timeout message holds the whole command and all it printed
+		assertEquals("Docker did not finish in time", StartProgress.reason(new TimeoutException(
+				"Timed out waiting for Process[pid=55, exitValue=\"not exited\"] to finish, timeout: 7200 seconds, "
+						+ "executed command [docker, compose, up, -d], output was 52113 bytes:\n#1 [internal] load")));
+		assertEquals("Docker did not finish in time",
+				StartProgress.reason(new RuntimeException(new TimeoutException("x"))));
+		assertEquals("first line", StartProgress.reason(new IllegalStateException("  first line\n\tat the second")));
+		assertEquals("IllegalStateException", StartProgress.reason(new IllegalStateException()));
+		String cut = StartProgress.reason(new RuntimeException("x".repeat(500)));
+		assertEquals(200, cut.length());
+		assertTrue(cut.endsWith("…"));
+	}
+
+	@Test
+	public void aStartWithAMistypedPackOrFamilyFailsAtOnce() {
+		String[][] typos = { { "database start cach redis", "Failed: Unknown pack name 'cach' in family 'database'." },
+				{ "databse start cache redis", "Failed: Unknown family or command: databse" } };
+		for (String[] typo : typos) {
+			String id = StartProgress.begin("Asking Docker to start");
+			StartProgress.within(id, () -> {
+				try {
+					assertEquals("error", ServicesManager.execute(typo[0]).status);
+				} catch (Exception e) {
+					throw new RuntimeException(e);
+				}
+			});
+			Map<String, Object> v = StartProgress.of(List.of(id)).get(id);
+			assertEquals(typo[1], v.get("text"));
+			assertEquals(true, v.get("failed"));
+		}
 	}
 }

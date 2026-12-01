@@ -77,6 +77,15 @@ public class ServicesManager {
 	}
 
 	/**
+	 * The answer for a command or name this class does not know. A start whose command box has a mistyped pack or
+	 * family ends here without an exception, so it says so beside its Starting button too.
+	 */
+	private static Result unknown(String text) {
+		StartProgress.fail("Failed: " + text);
+		return new Result("error", text);
+	}
+
+	/**
 	 * Unified command executor used by both main() and external callers. Supports
 	 * global commands (help, exit) and database family commands (start, stop, list,
 	 * info, query, help).
@@ -121,7 +130,7 @@ public class ServicesManager {
 						return new Result(status, out);
 					}
 					default:
-						return new Result("error", "Unknown database command: " + subCmd);
+						return unknown("Unknown database command: " + subCmd);
 				}
 			} else if (packName.equals(CACHE_PACK)) {
 				// Cache services (e.g. Redis): just docker compose, skip Northwind provisioning
@@ -136,7 +145,7 @@ public class ServicesManager {
 						return new Result("stopped", out);
 					}
 					default:
-						return new Result("error", "Unknown cache command: " + subCmd);
+						return unknown("Unknown cache command: " + subCmd);
 				}
 			} else if (packName.equals(TIMESERIES_PACK)) {
 				// Time-series DBs (e.g. TimescaleDB): just docker compose, skip Northwind provisioning
@@ -151,10 +160,10 @@ public class ServicesManager {
 						return new Result("stopped", out);
 					}
 					default:
-						return new Result("error", "Unknown timeseries command: " + subCmd);
+						return unknown("Unknown timeseries command: " + subCmd);
 				}
 			} else {
-				return new Result("error", "Unknown pack name '" + packName + "' in family '" + DB_FAMILY + "'.");
+				return unknown("Unknown pack name '" + packName + "' in family '" + DB_FAMILY + "'.");
 			}
 		}
 
@@ -183,11 +192,11 @@ public class ServicesManager {
 					return new Result(status, out);
 				}
 				default:
-					return new Result("error", "Unknown app command: " + subCmd);
+					return unknown("Unknown app command: " + subCmd);
 			}
 		}
 
-		return new Result("error", "Unknown family or command: " + tokens[0]);
+		return unknown("Unknown family or command: " + tokens[0]);
 	}
 
 	// Capture System.out for programmatic use without changing existing handlers

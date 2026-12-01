@@ -31,6 +31,7 @@ import org.slf4j.LoggerFactory;
 
 import com.sourcekraft.documentburster.GlobalContext;
 import com.sourcekraft.documentburster.common.ServicesManager;
+import com.sourcekraft.documentburster.common.StartProgress;
 import com.sourcekraft.documentburster.engine.jasper.JasperReportRunner;
 import com.sourcekraft.documentburster.common.db.DatabaseConnectionTester;
 import com.sourcekraft.documentburster.common.db.DatabaseSchemaFetcher;
@@ -709,6 +710,10 @@ public class CliJob {
 		try {
 			jobFile = _createJobFile(serviceName, commandLine);
 			ServicesManager.execute(commandLine);
+		} catch (Exception e) {
+			// A start that breaks says why beside its Starting button (no-op for any other command)
+			StartProgress.fail(e);
+			throw e;
 		} finally {
 			_deleteJobFileWithRetry(jobFile);
 		}
