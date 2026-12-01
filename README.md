@@ -5,7 +5,7 @@
 *Helps you reach **"I get it"** and then **"it's live and beautiful"** for any data requirement — faster than any other platform.*
 
 <a href="https://datapallas.com" target="_blank">
-  <img src=".github/0030-algo-trading-dashboard-reveal.gif" alt="DataPallas — Building an Algo Trading BI Dashboard">
+  <img src=".github/0040-athena-builds-a-dashboard.gif" alt="DataPallas — Athena Builds a Sales Dashboard from One Request">
 </a>
 
 </div>
@@ -14,9 +14,9 @@
 
 ## An End-to-End Data Platform
 
-DataPallas is a full-stack BI platform — interactive dashboards and pivot tables (like Tableau or Power BI) alongside pixel-perfect report generation (like Crystal Reports), all in one tool. The video above covers building dashboards for an algorithmic trading platform, but DataPallas can be easily used across ERP, CRM, Finance, Accounting, or any other domain.
+DataPallas is a full-stack BI platform — interactive dashboards and pivot tables (like Tableau or Power BI) alongside pixel-perfect report generation (like Crystal Reports), all in one tool. The animation above shows Athena building a sales dashboard from one plain request, but DataPallas can be easily used across ERP, CRM, Finance, Accounting, or any other domain.
 
-For a deep-dive into the algo trading dashboards shown above, read <a href="https://datapallas.com/blog/algo-trading-data-model" target="_blank">this blog post</a>.
+For a deep-dive into building BI dashboards for an algorithmic trading platform, read <a href="https://datapallas.com/blog/algo-trading-data-model" target="_blank">this blog post</a>.
 
 To explore the full range of what DataPallas can do — from PDF bursting to SQL-driven reports to live BI dashboards — read on.
 
