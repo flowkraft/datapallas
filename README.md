@@ -8,13 +8,23 @@
   <img src=".github/0040-athena-builds-a-dashboard.gif" alt="DataPallas — Athena Builds a Sales Dashboard from One Request">
 </a>
 
+<br>
+<br>
+
+**Chat2DB** — ask Athena about your data in plain English.<br>
+She writes and runs the SQL, draws the charts, and remembers where you left off.
+
+<a href="https://datapallas.com/docs/data-exploration/chat2db-ai" target="_blank">
+  <img src=".github/0050-athena-chat2db.gif" alt="DataPallas — Chat2DB: Ask Athena About Your Data in Plain English">
+</a>
+
 </div>
 
 <br>
 
 ## An End-to-End Data Platform
 
-DataPallas is a full-stack BI platform — interactive dashboards and pivot tables (like Tableau or Power BI) alongside pixel-perfect report generation (like Crystal Reports), all in one tool. The animation above shows Athena building a sales dashboard from one plain request, but DataPallas can be easily used across ERP, CRM, Finance, Accounting, or any other domain.
+DataPallas is a full-stack BI platform — interactive dashboards and pivot tables (like Tableau or Power BI) alongside pixel-perfect report generation (like Crystal Reports), all in one tool. The animations above show Athena building a sales dashboard from one plain request and exploring a database in Chat2DB, but DataPallas can be easily used across ERP, CRM, Finance, Accounting, or any other domain.
 
 For a deep-dive into building BI dashboards for an algorithmic trading platform, read <a href="https://datapallas.com/blog/algo-trading-data-model" target="_blank">this blog post</a>.
 
