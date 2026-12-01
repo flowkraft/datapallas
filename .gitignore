@@ -218,6 +218,8 @@ $RECYCLE.BIN/
 _ai_crew_chat_with*
 .workspace-*
 .claude/
+.roo/
+.kilo/
 
 Dockerfile.assembled
 
