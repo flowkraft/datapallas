@@ -407,12 +407,21 @@ export default function WorkspacesPage() {
                 The Agents&apos; Offices
               </button>
               {CODE_TABS.map((t) => (
-                <button key={t.key} id={`workspaces-tab-${t.key}`} type="button" role="tab" aria-selected={pageTab === t.key}
-                  onClick={() => showCodeTab(t.key)} title={`The Code Server on ${t.what}`}
-                  className={`flex items-center gap-2 ${tabClass(pageTab === t.key)}`}>
-                  <span className="inline-block h-3 w-3 rounded-sm" style={{ background: t.color }} />
-                  Code Server &middot; {t.label}
-                </button>
+                <div key={t.key} className="flex items-end">
+                  <button id={`workspaces-tab-${t.key}`} type="button" role="tab" aria-selected={pageTab === t.key}
+                    onClick={() => showCodeTab(t.key)} title={`The Code Server on ${t.what}`}
+                    className={`flex items-center gap-2 ${tabClass(pageTab === t.key)}`}>
+                    <span className="inline-block h-3 w-3 rounded-sm" style={{ background: t.color }} />
+                    Code Server &middot; {t.label}
+                  </button>
+                  {/* The same Code Server in its own browser tab, as big as the window (F11: the whole screen) */}
+                  <a id={`workspaces-open-${t.key}`} href={appUrl(codeServerWorkspace(t.workspace))} target="_blank"
+                    rel="noopener noreferrer" title={`Open the Code Server on ${t.what} in its own browser tab`}
+                    aria-label={`Open the Code Server on ${t.what} in its own browser tab`}
+                    className="-ml-1 px-1 pb-2 border-b-2 border-transparent text-base-content/50 hover:text-base-content">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-5 w-5"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg>
+                  </a>
+                </div>
               ))}
             </div>
           </div>
