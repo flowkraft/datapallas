@@ -16,8 +16,6 @@
 
 DataPallas is a full-stack BI platform — interactive dashboards and pivot tables (like Tableau or Power BI) alongside pixel-perfect report generation (like Crystal Reports), all in one tool. The animation above shows Athena building a sales dashboard from one plain request, but DataPallas can be easily used across ERP, CRM, Finance, Accounting, or any other domain.
 
-For a deep-dive into building BI dashboards for an algorithmic trading platform, read <a href="https://datapallas.com/blog/algo-trading-data-model" target="_blank">this blog post</a>.
-
 To explore the full range of what DataPallas can do — from PDF bursting to SQL-driven reports to live BI dashboards — read on.
 
 <br>
