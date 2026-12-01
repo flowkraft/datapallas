@@ -281,6 +281,14 @@ export class DockerLifecycleService {
     }
 
     if (inFlight) {
+      // A start is more than its containers: a database start loads the sample data after Docker
+      // already reports the container running. The card says Running (and offers Stop) only once
+      // the backend says the start command ended. A start that failed or that the backend no
+      // longer knows is done, so this never holds a card on Starting.
+      const start = this.followedStarts.get(id);
+      if (currentStatus === 'starting' && start && !start.done && !start.failed) {
+        return { status: 'starting', clearInFlight: false };
+      }
       // docker compose down still running → container reports 'running' but we're mid-stop
       if (currentStatus === 'stopping' && dockerStatus === 'running') {
         return { status: 'stopping', clearInFlight: false };

@@ -2,6 +2,7 @@ package com.sourcekraft.documentburster.common;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -105,13 +106,15 @@ public class ServicesManager {
 			if (packName.equals(NORTHWIND_PACK)) {
 				switch (subCmd) {
 					case CMD_START: {
-						String out = captureOutput(() -> handleNorthwindStart(managerArgsString));
+						String out = oneAtATime(packName, managerArgsString,
+								() -> captureOutput(() -> handleNorthwindStart(managerArgsString)));
 						String status = (out.contains("✓ Northwind") || out.contains("database is running")) ? "running"
 								: (out.contains("✗") ? "error" : "running");
 						return new Result(status, out);
 					}
 					case CMD_STOP: {
-						String out = captureOutput(() -> handleNorthwindStop(managerArgsString));
+						String out = oneAtATime(packName, managerArgsString,
+								() -> captureOutput(() -> handleNorthwindStop(managerArgsString)));
 						return new Result("stopped", out);
 					}
 					case CMD_LIST: {
@@ -136,12 +139,14 @@ public class ServicesManager {
 				// Cache services (e.g. Redis): just docker compose, skip Northwind provisioning
 				switch (subCmd) {
 					case CMD_START: {
-						String out = captureOutput(() -> handleCacheStart(managerArgsString));
+						String out = oneAtATime(packName, managerArgsString,
+								() -> captureOutput(() -> handleCacheStart(managerArgsString)));
 						String status = out.contains("✓") ? "running" : (out.contains("✗") ? "error" : "running");
 						return new Result(status, out);
 					}
 					case CMD_STOP: {
-						String out = captureOutput(() -> handleCacheStop(managerArgsString));
+						String out = oneAtATime(packName, managerArgsString,
+								() -> captureOutput(() -> handleCacheStop(managerArgsString)));
 						return new Result("stopped", out);
 					}
 					default:
@@ -151,12 +156,14 @@ public class ServicesManager {
 				// Time-series DBs (e.g. TimescaleDB): just docker compose, skip Northwind provisioning
 				switch (subCmd) {
 					case CMD_START: {
-						String out = captureOutput(() -> handleTimeseriesStart(managerArgsString));
+						String out = oneAtATime(packName, managerArgsString,
+								() -> captureOutput(() -> handleTimeseriesStart(managerArgsString)));
 						String status = out.contains("✓") ? "running" : (out.contains("✗") ? "error" : "running");
 						return new Result(status, out);
 					}
 					case CMD_STOP: {
-						String out = captureOutput(() -> handleTimeseriesStop(managerArgsString));
+						String out = oneAtATime(packName, managerArgsString,
+								() -> captureOutput(() -> handleTimeseriesStop(managerArgsString)));
 						return new Result("stopped", out);
 					}
 					default:
@@ -199,24 +206,62 @@ public class ServicesManager {
 		return unknown("Unknown family or command: " + tokens[0]);
 	}
 
-	// Capture System.out for programmatic use without changing existing handlers
 	@FunctionalInterface
 	private interface ThrowableRunnable {
 		void run() throws Exception;
 	}
 
+	/** The capture of the command running on this thread; unset outside {@link #captureOutput}. */
+	private static final ThreadLocal<PrintStream> CAPTURE = new ThreadLocal<>();
+
+	/** Where this class prints: the capture of the command running on this thread, else the console. */
+	private static PrintStream out() {
+		PrintStream capture = CAPTURE.get();
+		return capture != null ? capture : System.out;
+	}
+
+	/**
+	 * Runs a handler and returns what it printed through {@link #out()}. The capture belongs to the
+	 * calling thread only, so commands running at the same time (a start of one pack, a stop of
+	 * another) never see each other's lines, and System.out stays the console for everyone else.
+	 */
 	private static String captureOutput(ThrowableRunnable action) throws Exception {
 		ByteArrayOutputStream baos = new ByteArrayOutputStream();
-		PrintStream original = System.out;
-		PrintStream ps = new PrintStream(baos);
-		try {
-			System.setOut(ps);
+		PrintStream before = CAPTURE.get();
+		try (PrintStream ps = new PrintStream(baos, true, StandardCharsets.UTF_8)) {
+			CAPTURE.set(ps);
 			action.run();
 		} finally {
-			System.setOut(original);
-			ps.close();
+			if (before == null) {
+				CAPTURE.remove();
+			} else {
+				CAPTURE.set(before);
+			}
 		}
-		return baos.toString();
+		return baos.toString(StandardCharsets.UTF_8);
+	}
+
+	/**
+	 * One start or stop at a time per database, as {@link #APP_LOCKS} does for the apps. A start does
+	 * more than {@code docker compose up}: it waits for the database to answer and loads the sample
+	 * data, which can take minutes after Docker already reports the container running. A stop that
+	 * arrives meanwhile waits for the start to end, then stops a database that is whole, instead of
+	 * removing the container from under the load.
+	 */
+	private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.locks.ReentrantLock> DB_LOCKS =
+			new java.util.concurrent.ConcurrentHashMap<>();
+
+	private static String oneAtATime(String packName, String managerArgsString,
+			java.util.concurrent.Callable<String> action) throws Exception {
+		String target = managerArgsString.trim().split("\\s+")[0].toLowerCase();
+		java.util.concurrent.locks.ReentrantLock lock = DB_LOCKS.computeIfAbsent(packName + "/" + target,
+				k -> new java.util.concurrent.locks.ReentrantLock());
+		lock.lock();
+		try {
+			return action.call();
+		} finally {
+			lock.unlock();
+		}
 	}
 
 	/**
@@ -300,10 +345,10 @@ public class ServicesManager {
 		ProcessResult result = executor.execute();
 
 		if (result.getExitValue() == 0) {
-			System.out.println("✓ Cache service '" + serviceName + "' started successfully.");
+			out().println("✓ Cache service '" + serviceName + "' started successfully.");
 			StartProgress.say("Container is up, waiting for it to answer");
 		} else {
-			System.out.println("✗ Failed to start cache service '" + serviceName + "'. Exit code: " + result.getExitValue());
+			out().println("✗ Failed to start cache service '" + serviceName + "'. Exit code: " + result.getExitValue());
 			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
 		}
 	}
@@ -500,7 +545,7 @@ public class ServicesManager {
 				.timeout(120, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE)
 				.execute();
 
-		System.out.println("✓ Cache service '" + serviceName + "' stopped.");
+		out().println("✓ Cache service '" + serviceName + "' stopped.");
 	}
 
 	/**
@@ -542,10 +587,10 @@ public class ServicesManager {
 		ProcessResult result = executor.execute();
 
 		if (result.getExitValue() == 0) {
-			System.out.println("✓ Time-series DB '" + serviceName + "' started successfully.");
+			out().println("✓ Time-series DB '" + serviceName + "' started successfully.");
 			StartProgress.say("Container is up, waiting for it to answer");
 		} else {
-			System.out.println("✗ Failed to start time-series DB '" + serviceName + "'. Exit code: " + result.getExitValue());
+			out().println("✗ Failed to start time-series DB '" + serviceName + "'. Exit code: " + result.getExitValue());
 			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
 		}
 	}
@@ -574,7 +619,7 @@ public class ServicesManager {
 				.timeout(120, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE)
 				.execute();
 
-		System.out.println("✓ Time-series DB '" + serviceName + "' stopped.");
+		out().println("✓ Time-series DB '" + serviceName + "' stopped.");
 	}
 
 	/**
@@ -955,7 +1000,7 @@ public class ServicesManager {
 			ProcessResult downResult = downExecutor.execute();
 			log.info("Down command exit code: {}", downResult.getExitValue());
 			if (downResult.getExitValue() != 0) {
-				System.out.println(
+				out().println(
 						"✗ Failed to run docker compose down for full mode. Exit code: " + downResult.getExitValue());
 			}
 		}
@@ -984,7 +1029,7 @@ public class ServicesManager {
 			ProcessResult buildResult = buildExecutor.execute();
 			if (buildResult.getExitValue() != 0) {
 				StartProgress.fail("Failed to build (exit code " + buildResult.getExitValue() + ")");
-				System.out.println("✗ Failed to build app '" + serviceName + "' with --no-cache. Exit code: "
+				out().println("✗ Failed to build app '" + serviceName + "' with --no-cache. Exit code: "
 						+ buildResult.getExitValue());
 				return;
 			}
@@ -1004,7 +1049,7 @@ public class ServicesManager {
 
 		log.info("Command exit code: {}", result.getExitValue());
 		if (result.getExitValue() == 0) {
-			System.out.println("✓ App '" + serviceName + "' started successfully.");
+			out().println("✓ App '" + serviceName + "' started successfully.");
 			StartProgress.say("Containers are up, waiting for the app to answer");
 		} else {
 			// Confirmed failure: escalate to ERROR with context so it surfaces in errors.log
@@ -1013,7 +1058,7 @@ public class ServicesManager {
 			// stays at INFO so normal progress/warning chatter (npm, browserslist, ...) never cries wolf.
 			log.error("Failed to start app '{}' (exit code {}). Compose: {}, workingDir: {}", serviceName,
 					result.getExitValue(), composePath, workingDir);
-			System.out.println("✗ Failed to start app '" + serviceName + "'. Exit code: " + result.getExitValue());
+			out().println("✗ Failed to start app '" + serviceName + "'. Exit code: " + result.getExitValue());
 			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
 		}
 	}
@@ -1139,12 +1184,12 @@ public class ServicesManager {
 
 		log.info("Command exit code: {}", result.getExitValue());
 		if (result.getExitValue() == 0) {
-			System.out.println("✓ App '" + serviceName + "' stopped successfully.");
+			out().println("✓ App '" + serviceName + "' stopped successfully.");
 		} else {
 			// Confirmed failure: escalate to ERROR with context (see handleAppStart for rationale).
 			log.error("Failed to stop app '{}' (exit code {}). Compose: {}, workingDir: {}", serviceName,
 					result.getExitValue(), composePath, workingDir);
-			System.out.println("✗ Failed to stop app '" + serviceName + "'. Exit code: " + result.getExitValue());
+			out().println("✗ Failed to stop app '" + serviceName + "'. Exit code: " + result.getExitValue());
 		}
 	}
 
@@ -1198,12 +1243,12 @@ public class ServicesManager {
 		log.info("handleAppRestart exit code: {}", result.getExitValue());
 		String svcList = String.join(", ", services);
 		if (result.getExitValue() == 0) {
-			System.out.println("✓ Service(s) '" + svcList + "' recreated (re-read .env, depends_on order honored).");
+			out().println("✓ Service(s) '" + svcList + "' recreated (re-read .env, depends_on order honored).");
 		} else {
 			// Confirmed failure: escalate to ERROR with context (see handleAppStart for rationale).
 			log.error("Failed to recreate service(s) '{}' (exit code {}). Compose: {}, workingDir: {}", svcList,
 					result.getExitValue(), composePath, workingDir);
-			System.out.println("✗ Failed to recreate service(s) '" + svcList + "'. Exit code: " + result.getExitValue());
+			out().println("✗ Failed to recreate service(s) '" + svcList + "'. Exit code: " + result.getExitValue());
 		}
 	}
 

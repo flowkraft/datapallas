@@ -97,9 +97,18 @@ public class AcademyDatasetsSeeder {
 				earlierRebuilt = true;
 			}
 		} finally {
+			// The lock belongs to this session and ends with it. On a connection the server already
+			// dropped there is nothing to release, and an error here would replace the one that
+			// ended the load.
 			if (postgres) {
-				try (Statement st = connection.createStatement()) {
-					st.execute("SELECT pg_advisory_unlock(" + POSTGRES_LOCK_KEY + ")");
+				try {
+					if (!connection.isClosed()) {
+						try (Statement st = connection.createStatement()) {
+							st.execute("SELECT pg_advisory_unlock(" + POSTGRES_LOCK_KEY + ")");
+						}
+					}
+				} catch (SQLException e) {
+					log.warn("Could not release the academy datasets lock: {}", e.getMessage());
 				}
 			}
 		}

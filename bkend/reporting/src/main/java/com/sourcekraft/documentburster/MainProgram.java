@@ -75,10 +75,26 @@ public class MainProgram implements Callable<Integer> {
 		return 0;
 	}
 
+	/**
+	 * Runs one command for a caller inside the app (the server). A command that fails throws, with the
+	 * exception that ended it as the cause and its message in the text, so the caller's log says why
+	 * and not only the exit code.
+	 */
 	public void execute(String[] args) throws Throwable {
-		int exitCode = new CommandLine(this).execute(args);
+		Exception[] failure = new Exception[1];
+		CommandLine commandLine = new CommandLine(this);
+		commandLine.setExecutionExceptionHandler((ex, cmd, parseResult) -> {
+			failure[0] = ex;
+			return cmd.getCommandSpec().exitCodeOnExecutionException();
+		});
+		commandLine.setParameterExceptionHandler((ex, badArgs) -> {
+			failure[0] = ex;
+			return ex.getCommandLine().getCommandSpec().exitCodeOnInvalidInput();
+		});
+		int exitCode = commandLine.execute(args);
 		if (exitCode != 0) {
-			throw new RuntimeException("Command execution failed with exit code: " + exitCode);
+			String reason = failure[0] == null ? "" : ": " + failure[0];
+			throw new RuntimeException("Command execution failed with exit code: " + exitCode + reason, failure[0]);
 		}
 	}
 
