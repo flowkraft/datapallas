@@ -1,9 +1,8 @@
 package com.flowkraft.system.services;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.OutputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -17,9 +16,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -186,15 +187,43 @@ public class SystemService {
 			}
 		}
 
-		File f = new File(path);
-		f.getParentFile().mkdirs();
 		JAXBContext jc = JAXBContext.newInstance(DocumentBursterSettingsInternal.class);
 		Marshaller m = jc.createMarshaller();
 		m.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, true);
-		try (OutputStream os = new FileOutputStream(f)) {
-			m.marshal(settings, os);
-		}
+		ByteArrayOutputStream xml = new ByteArrayOutputStream();
+		m.marshal(settings, xml);
+
+		writeAtomically(Paths.get(path), xml.toByteArray());
 		Settings.invalidateShowSamplesCache();
+	}
+
+	/**
+	 * Readers poll this file all the time (preferences, the showsamples flag), so it is never written in
+	 * place: a reader landing between the truncate and the last byte would get a half-written document.
+	 * The new content goes to a temp file beside it, which then replaces the file in one rename - a reader
+	 * sees the old file or the new one, nothing in between.
+	 *
+	 * <p>Windows refuses the rename while anything holds the file open - one of those readers, an
+	 * antivirus scan - so the rename is retried briefly; a reader holds this small file for milliseconds.
+	 */
+	private static void writeAtomically(Path target, byte[] content) throws Exception {
+		Files.createDirectories(target.getParent());
+		Path tmp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+		try {
+			Files.write(tmp, content);
+			for (int attempt = 1;; attempt++) {
+				try {
+					Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+					return;
+				} catch (AccessDeniedException e) {
+					if (attempt >= 10)
+						throw e;
+					Thread.sleep(50L * attempt);
+				}
+			}
+		} finally {
+			Files.deleteIfExists(tmp);
+		}
 	}
 
 	/**
