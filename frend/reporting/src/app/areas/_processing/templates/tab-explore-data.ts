@@ -104,21 +104,33 @@ export const tabExploreDataTemplate = `<ng-template
                 <span style="color: #777; font-size: 12px;">
                   Showing {{ dashboardPageStart + 1 }}-{{ dashboardPageEnd }} of {{ dashboardFilteredReports.length }}
                 </span>
-                <ul class="pagination pagination-sm" style="margin: 0;">
-                  <li [ngClass]="{ 'disabled': dashboardPage === 0 }">
-                    <a href="#" (click)="dashboardPrevPage(); $event.preventDefault()">&laquo;</a>
-                  </li>
-                  @for (p of dashboardPageNumbers; track $index) {
-                    <li
-                      [ngClass]="{ 'active': p === dashboardPage }"
-                    >
-                      <a href="#" (click)="dashboardGoToPage(p); $event.preventDefault()">{{ p + 1 }}</a>
-                    </li>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <div class="join" style="margin: 0;">
+                    <button type="button" class="join-item btn btn-sm" [disabled]="dashboardPage === 0"
+                      (click)="dashboardPrevPage(); $event.preventDefault()">&laquo;</button>
+                    @for (p of dashboardPageNumbers; track $index) {
+                      @if (p === -1) {
+                        <button type="button" class="join-item btn btn-sm btn-disabled">&hellip;</button>
+                      } @else {
+                        <button type="button" class="join-item btn btn-sm"
+                          [ngClass]="{ 'btn-active': p === dashboardPage }"
+                          (click)="dashboardGoToPage(p); $event.preventDefault()">{{ p + 1 }}</button>
+                      }
+                    }
+                    <button type="button" class="join-item btn btn-sm" [disabled]="dashboardPage >= dashboardTotalPages - 1"
+                      (click)="dashboardNextPage(); $event.preventDefault()">&raquo;</button>
+                  </div>
+                  @if (dashboardTotalPages > dashboardPageWindowMax) {
+                    <span style="color: #777; font-size: 12px; display: flex; align-items: center; gap: 4px;">
+                      Page
+                      <input type="number" min="1" [max]="dashboardTotalPages" [value]="dashboardPage + 1"
+                        class="input input-bordered input-xs" style="width: 4rem;"
+                        (focus)="$any($event.target).select()"
+                        (change)="dashboardJumpToPage($event)" (keyup.enter)="dashboardJumpToPage($event)" />
+                      of {{ dashboardTotalPages }}
+                    </span>
                   }
-                  <li [ngClass]="{ 'disabled': dashboardPage >= dashboardTotalPages - 1 }">
-                    <a href="#" (click)="dashboardNextPage(); $event.preventDefault()">&raquo;</a>
-                  </li>
-                </ul>
+                </div>
               </div>
             </nav>
           }

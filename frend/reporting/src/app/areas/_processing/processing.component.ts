@@ -42,6 +42,7 @@ import { tabLicenseTemplate } from './templates/tab-license';
 import { resumeJobsTemplate } from './templates/resume-jobs';
 
 import Utilities from '../../helpers/utilities';
+import { PAGE_WINDOW_MAX, buildPageWindow } from '../../helpers/pagination';
 import { ConfirmService } from '../../components/dialog-confirm/confirm.service';
 import { InfoService } from '../../components/dialog-info/info.service';
 import { SampleInfo, SamplesService } from '../../providers/samples.service';
@@ -260,7 +261,18 @@ export class ProcessingComponent implements OnInit {
     return Math.min(this.dashboardFilteredReports.length, this.dashboardPageStart + this.dashboardPageSize);
   }
   get dashboardPageNumbers(): number[] {
-    return Array.from({ length: this.dashboardTotalPages }, (_, i) => i);
+    return buildPageWindow(this.dashboardTotalPages, this.dashboardPage);
+  }
+  // Exposed for the template: the jump-to-page input only appears once pages are
+  // collapsed behind a "…" (more pages than the windowed bar can show).
+  readonly dashboardPageWindowMax = PAGE_WINDOW_MAX;
+
+  dashboardJumpToPage(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const n = parseInt(input.value, 10);
+    const target = isNaN(n) ? this.dashboardPage + 1 : Math.min(Math.max(n, 1), this.dashboardTotalPages);
+    input.value = String(target);
+    this.dashboardGoToPage(target - 1);
   }
   get dashboardPagedReports(): CfgTmplFileInfo[] {
     return this.dashboardFilteredReports.slice(this.dashboardPageStart, this.dashboardPageEnd);
