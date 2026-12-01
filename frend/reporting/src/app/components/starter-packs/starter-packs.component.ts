@@ -362,6 +362,7 @@ export class StarterPacksComponent implements OnInit, OnDestroy {
       if (response && response.status && response.status !== 'error') {
         // Keep transitional state until polling picks up the real Docker status.
         pack.status = action === 'start' ? 'starting' : 'stopping';
+        this.dockerLifecycle.followStart(pack.id, response.progressId);
         pack.lastOutput = response.output || `${pack.displayName} container ${action}ed, waiting for health check...`;
       } else {
         pack.status = 'error';

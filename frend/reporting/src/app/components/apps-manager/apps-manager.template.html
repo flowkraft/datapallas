@@ -298,6 +298,15 @@
                           </button>
                         }
                       </div>
+                      <!-- While starting: one line saying what Docker is doing now -->
+                      @if (isAppStarting(app) && startLine(app); as line) {
+                        <span
+                          [id]="'startProgress_' + sanitizeAppId(app.id)"
+                          class="text-xs text-base-content/70"
+                          style="flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                          [title]="line"
+                          >{{ line }}</span>
+                      }
                       <div>
                         <!-- Launch Button — unified: hidden if launch===false, native disabled button when stopped -->
                         @if (app.type !== 'desktop' && app.launch !== false) {

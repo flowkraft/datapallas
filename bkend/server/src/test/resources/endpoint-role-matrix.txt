@@ -144,6 +144,7 @@ GET /api/system/license/about -> (none)
 GET /api/system/license/status -> (none)
 # Reading stays open to every signed-in caller because the frontend loads preferences during startup, before it knows the caller's role. Writing them is REPORT_AUTHOR - see PUT /api/system/preferences.
 GET /api/system/preferences -> (none)
+GET /api/system/services/progress -> REPORT_AUTHOR
 GET /api/system/services/status -> JOB_OPERATOR
 GET /api/system/test-url -> JOB_OPERATOR
 # The caller's own dp_ values, and nobody else's: the authoring canvas asks for them so the SQL

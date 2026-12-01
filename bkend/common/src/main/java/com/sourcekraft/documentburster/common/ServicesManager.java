@@ -278,6 +278,7 @@ public class ServicesManager {
 				.command(command)
 				.directory(workingDir.toFile())
 				.readOutput(true)
+				.redirectOutput(StartProgress.lines(null))
 				.timeout(300, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE);
 
 		if (customPort != null) {
@@ -291,8 +292,10 @@ public class ServicesManager {
 
 		if (result.getExitValue() == 0) {
 			System.out.println("✓ Cache service '" + serviceName + "' started successfully.");
+			StartProgress.say("Container is up, waiting for it to answer");
 		} else {
 			System.out.println("✗ Failed to start cache service '" + serviceName + "'. Exit code: " + result.getExitValue());
+			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
 		}
 	}
 
@@ -517,6 +520,7 @@ public class ServicesManager {
 				.command(command)
 				.directory(workingDir.toFile())
 				.readOutput(true)
+				.redirectOutput(StartProgress.lines(null))
 				.timeout(300, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE);
 
 		if (customPort != null) {
@@ -530,8 +534,10 @@ public class ServicesManager {
 
 		if (result.getExitValue() == 0) {
 			System.out.println("✓ Time-series DB '" + serviceName + "' started successfully.");
+			StartProgress.say("Container is up, waiting for it to answer");
 		} else {
 			System.out.println("✗ Failed to start time-series DB '" + serviceName + "'. Exit code: " + result.getExitValue());
+			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
 		}
 	}
 
@@ -885,8 +891,8 @@ public class ServicesManager {
 				ProcessResult helperResult = new ProcessExecutor()
 					.command(helperCmd)
 					.directory(workingDir.toFile())
-					.redirectOutput(Slf4jStream.of(log).asInfo())
-					.redirectError(Slf4jStream.of(log).asInfo())
+					.redirectOutput(StartProgress.lines(log))
+					.redirectError(StartProgress.lines(log))
 					.timeout(600, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE)
 					.environment(env)
 					.execute();
@@ -932,8 +938,8 @@ public class ServicesManager {
 			downCmd.add("local");
 			
 			ProcessExecutor downExecutor = new ProcessExecutor().command(downCmd).directory(workingDir.toFile())
-					.redirectOutput(Slf4jStream.of(log).asInfo())
-					.redirectError(Slf4jStream.of(log).asInfo())
+					.redirectOutput(StartProgress.lines(log))
+					.redirectError(StartProgress.lines(log))
 					.timeout(300, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE)
 					.environment(env);
 			log.info("Executing down command (full mode): {} in directory: {}", downCmd, workingDir);
@@ -960,14 +966,15 @@ public class ServicesManager {
 			buildCommand.add(buildTarget);
 
 			ProcessExecutor buildExecutor = new ProcessExecutor().command(buildCommand).directory(workingDir.toFile())
-					.redirectOutput(Slf4jStream.of(log).asInfo())
-					.redirectError(Slf4jStream.of(log).asInfo())
+					.redirectOutput(StartProgress.lines(log))
+					.redirectError(StartProgress.lines(log))
 					.timeout(7200, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE)
 					.environment(env);
 
 			log.info("Executing build command: {} in directory: {}", buildCommand, workingDir);
 			ProcessResult buildResult = buildExecutor.execute();
 			if (buildResult.getExitValue() != 0) {
+				StartProgress.fail("Failed to build (exit code " + buildResult.getExitValue() + ")");
 				System.out.println("✗ Failed to build app '" + serviceName + "' with --no-cache. Exit code: "
 						+ buildResult.getExitValue());
 				return;
@@ -978,8 +985,8 @@ public class ServicesManager {
 
 		// Use ProcessExecutor like NorthwindManager for better output handling
 		ProcessExecutor executor = new ProcessExecutor().command(command).directory(workingDir.toFile())
-				.redirectOutput(Slf4jStream.of(log).asInfo()) // Capture stdout to log
-				.redirectError(Slf4jStream.of(log).asInfo()) // Capture stderr to log
+				.redirectOutput(StartProgress.lines(log)) // Capture stdout to log (and the line next to the Start button)
+				.redirectError(StartProgress.lines(log)) // Capture stderr to log (Compose writes its progress here)
 				.timeout(7200, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE) // Add timeout to prevent hanging
 				.environment(env); // Pass environment variables including HOST_PORT and
 									// ENABLE_LIQUIBASE_GROOVY_MIGRATIONS
@@ -989,6 +996,7 @@ public class ServicesManager {
 		log.info("Command exit code: {}", result.getExitValue());
 		if (result.getExitValue() == 0) {
 			System.out.println("✓ App '" + serviceName + "' started successfully.");
+			StartProgress.say("Containers are up, waiting for the app to answer");
 		} else {
 			// Confirmed failure: escalate to ERROR with context so it surfaces in errors.log
 			// and the Errors/Warnings indicator. The Docker output itself already streamed to
@@ -997,6 +1005,7 @@ public class ServicesManager {
 			log.error("Failed to start app '{}' (exit code {}). Compose: {}, workingDir: {}", serviceName,
 					result.getExitValue(), composePath, workingDir);
 			System.out.println("✗ Failed to start app '" + serviceName + "'. Exit code: " + result.getExitValue());
+			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
 		}
 	}
 

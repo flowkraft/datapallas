@@ -209,6 +209,15 @@
                 }
                 {{ pack.status === 'running' ? 'Stop' : pack.status === 'starting' ? 'Starting' : pack.status === 'stopping' ? 'Stopping' : 'Start' }}
               </button>
+              <!-- While starting: one line saying what Docker is doing now -->
+              @if (pack.status === 'starting' && dockerLifecycle.startLine(pack.id); as line) {
+                <span
+                  [id]="'startProgress_' + pack.id"
+                  class="text-xs text-base-content/70"
+                  style="flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                  [title]="line"
+                  >{{ line }}</span>
+              }
             </div>
             <br/>
             <!-- Supabase website link + extended description (only for Supabase packs) -->

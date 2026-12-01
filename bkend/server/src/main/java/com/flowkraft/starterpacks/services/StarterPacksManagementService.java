@@ -2,6 +2,7 @@ package com.flowkraft.starterpacks.services;
 
 import com.flowkraft.starterpacks.dtos.ExecuteCommandResponseDto;
 import com.sourcekraft.documentburster.MainProgram;
+import com.sourcekraft.documentburster.common.StartProgress;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -98,15 +99,23 @@ public class StarterPacksManagementService {
 
         // Async: returns immediately with "pending" for long-running commands (docker compose).
         // The frontend polls /system/services/status for actual state.
-        executor.submit(() -> {
+        // A start also gets a progress id: the line next to its Starting button follows what Docker is
+        // doing through GET /system/services/progress.
+        final String progressId = args.length > 3 && "start".equalsIgnoreCase(args[3])
+                ? StartProgress.begin("Asking Docker to start")
+                : null;
+        executor.submit(() -> StartProgress.within(progressId, () -> {
             try {
                 new MainProgram().execute(args);
                 log.info("Command completed: {}", cmd);
             } catch (Throwable e) {
                 log.error("Command failed: {}", e.getMessage(), e);
+                StartProgress.fail("Failed: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
             }
-        });
+        }));
 
-        return Mono.just(new ExecuteCommandResponseDto("Executing: " + cmd, "pending"));
+        ExecuteCommandResponseDto response = new ExecuteCommandResponseDto("Executing: " + cmd, "pending");
+        response.setProgressId(progressId);
+        return Mono.just(response);
     }
 }

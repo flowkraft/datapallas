@@ -9,6 +9,8 @@ import java.util.Objects;
 public class ExecuteCommandResponseDto {
 	private String output;
 	private String status;
+	/** A start only: the id to ask GET /api/system/services/progress about. */
+	private String progressId;
 
 	public ExecuteCommandResponseDto() {
 	}
@@ -32,6 +34,14 @@ public class ExecuteCommandResponseDto {
 
 	public void setStatus(String status) {
 		this.status = status;
+	}
+
+	public String getProgressId() {
+		return progressId;
+	}
+
+	public void setProgressId(String progressId) {
+		this.progressId = progressId;
 	}
 
 	@Override

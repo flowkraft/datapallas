@@ -3,6 +3,10 @@ package com.flowkraft.starterpacks.controllers;
 import com.flowkraft.starterpacks.dtos.ExecuteCommandRequestDto;
 import com.flowkraft.starterpacks.dtos.ExecuteCommandResponseDto;
 import com.flowkraft.starterpacks.services.StarterPacksManagementService;
+import com.sourcekraft.documentburster.common.StartProgress;
+
+import java.util.Arrays;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -10,9 +14,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import reactor.core.publisher.Mono;
@@ -69,5 +75,17 @@ public class StarterPacksController {
 			log.info("Command result: status={}, output='{}'", response.getStatus(), response.getOutput());
 			return ResponseEntity.ok(response);
 		});
+	}
+
+	/**
+	 * The line next to each Starting button: what Docker is doing now for each start, by the progress ids
+	 * the execute answers gave ({@code ids} comma-separated). {id: {text, ageMs, done}}; unknown ids are left out.
+	 */
+	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@GetMapping("/progress")
+	public Mono<Map<String, Map<String, Object>>> startProgress(
+			@RequestParam(name = "ids", defaultValue = "") String ids) {
+		return Mono.just(StartProgress.of(Arrays.stream(ids.split(",")).map(String::trim)
+				.filter(id -> !id.isEmpty()).limit(50).toList()));
 	}
 }

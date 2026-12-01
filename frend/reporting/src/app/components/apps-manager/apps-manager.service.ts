@@ -578,6 +578,7 @@ export class AppsManagerService {
     try {
       const response = await this.dockerLifecycle.executeCommand(commandStr);
       if (response && response.status && response.status !== 'error') {
+        this.dockerLifecycle.followStart(app.id, response.progressId);
         // Keep in-flight — backend runs async (fire-and-forget), Docker may not have
         // started yet. refreshAllStatuses() preserves transitional state while in-flight.
         this.appStates[app.id] = 'starting';
@@ -628,6 +629,7 @@ export class AppsManagerService {
       const response = await this.dockerLifecycle.executeCommand(commandStr);
       this.dockerLifecycle.markCommandEnd(app.id);
       if (response && response.status && response.status !== 'error') {
+        this.dockerLifecycle.followStart(app.id, response.progressId);
         this.appStates[app.id] = 'starting';
         this.appLastOutputs[app.id] = response.output || `✓ Reprovision started for ${app.name}`;
         app.state = 'starting';

@@ -15,6 +15,7 @@ import { PollingHelper } from '../../providers/polling.helper';
 import { iconSvg } from '../../shared/icon-svgs';
 import { AuthService } from '../../providers/auth.service';
 import { ConfigurationRepository } from '../../providers/configuration-repository.service';
+import { DockerLifecycleService } from '../../providers/docker-lifecycle.service';
 
 // This interface should be defined in a shared models file
 
@@ -76,6 +77,7 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
     protected messagesService: ToastrMessagesService,
     protected authService: AuthService,
     protected settingsService: ConfigurationRepository,
+    protected dockerLifecycle: DockerLifecycleService,
   ) { }
 
   /**
@@ -138,6 +140,11 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
   isAppStopped(app: ManagedApp | undefined): boolean {
     if (!app || !app.state) return false;
     return app.state === 'stopped' || app.state === 'unknown' || app.state === 'error';
+  }
+
+  /** The line next to the Starting button: what Docker is doing now, or '' while nothing is known. */
+  startLine(app: ManagedApp): string {
+    return this.dockerLifecycle.startLine(app.id);
   }
 
   isAppStarting(app: ManagedApp | undefined): boolean {

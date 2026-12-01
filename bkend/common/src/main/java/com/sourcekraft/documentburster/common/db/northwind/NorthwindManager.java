@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.zeroturnaround.exec.ProcessExecutor;
 import org.zeroturnaround.exec.ProcessResult;
 import com.sourcekraft.documentburster.common.ServicesManager;
+import com.sourcekraft.documentburster.common.StartProgress;
 import com.sourcekraft.documentburster.common.db.AcademyDatasetsSeeder;
 import com.sourcekraft.documentburster.common.db.ContainerAddresses;
 import com.sourcekraft.documentburster.common.db.SeedScriptRunner;
@@ -207,6 +208,7 @@ public class NorthwindManager implements AutoCloseable {
 
 		// --- Initialize Data (if needed) ---
 		if (needsInitialization) {
+			StartProgress.say("Loading the Northwind sample data");
 			initializeDatabaseWithGenerator(vendor, hostDataPath);
 		}
 
@@ -214,6 +216,7 @@ public class NorthwindManager implements AutoCloseable {
 		// container that already held Northwind gets them too, and a load a stop cut short is
 		// finished. A dataset already loaded is left alone.
 		if (vendor == DatabaseVendor.POSTGRES) {
+			StartProgress.say("Loading the academy datasets");
 			seedAcademyDatasets(vendor, hostDataPath);
 		}
 
@@ -256,6 +259,7 @@ public class NorthwindManager implements AutoCloseable {
 				// .redirectOutput(Slf4jStream.of(getClass()).asInfo())
 				// .redirectError(Slf4jStream.of(getClass()).asError())
 				.readOutput(true)
+				.redirectOutput(StartProgress.lines(null)) // stderr is merged in: Compose progress for the Start button
 				.timeout(vendor.getDefaultTimeout().toSeconds(), TimeUnit.SECONDS);
 
 		// If a custom port is provided, set it as an environment variable for the
@@ -282,10 +286,12 @@ public class NorthwindManager implements AutoCloseable {
 				result.getExitValue(), result.outputUTF8());
 
 		if (result.getExitValue() != 0) {
+			StartProgress.fail("Failed to start the database (exit code " + result.getExitValue() + ")");
 			throw new IOException("Docker Compose command failed with exit code " + result.getExitValue()
 					+ " for service " + serviceName);
 		}
 
+		StartProgress.say("Waiting for the database to accept connections");
 		waitForDatabaseToBeReady(vendor, hostPort);
 	}
 
