@@ -19,6 +19,8 @@
 #
 # MODE=rehearsal: build, prove, keep, upload, in that order; nothing users get changes. Every part runs to its end whatever
 # the one before it said (a red proof does not stop the other proof or the keeping); only the upload refuses a red run.
+# PROOFS_APPROVAL (release-state.sh, one release only): with "owner approved" in it, parts 3/6 and 4/6 run no proof and
+# count as APPROVED, recorded on the commit (approval.proofs); the build, the keeping, the guard and the upload as always.
 #   DOCKER RELEASE STEP 1/6  the version gate and the prerequisites: this checkout on origin/main (nothing built), then
 #                            release-state.sh version-check docker. Nothing to release ends here, green. Then the
 #                            prerequisites, within seconds (asbl/ci/release-publish.sh preflight docker: the Windows VM of
@@ -268,38 +270,45 @@ rehearse() {
     proof=(bash asbl/ci/e2e-runners.sh host-lane); proof_logs=$(bash asbl/ci/e2e-runners.sh host-lane-log-dir); proof_image=""
   fi
   t0=$(date +%s)
-  if E2E_TARGET=docker-server E2E_MODE=production-packaged E2E_SPEC=light E2E_GREP="" E2E_RETRIES=1 E2E_DOCKER_FROM_URL="" E2E_DOCKER_ONE_COMMAND=yes \
+  # PROOFS_APPROVAL (release-state.sh proofs-approval): the owner's written decision: no proof, APPROVED, recorded on the commit
+  RELEASE_COMMIT="$c" $STATE proofs-approval docker linux; arc=$?
+  if [ "$arc" = 0 ]; then res_linux=APPROVED
+  elif [ "$arc" != 1 ]; then res_linux=FAIL
+  elif E2E_TARGET=docker-server E2E_MODE=production-packaged E2E_SPEC=light E2E_GREP="" E2E_RETRIES=1 E2E_DOCKER_FROM_URL="" E2E_DOCKER_ONE_COMMAND=yes \
      E2E_BUILD_IMAGE_FILE="$proof_image" FOLLOW_PIDFILE="" "${proof[@]}"; then res_linux=PASS; else res_linux=FAIL; fi
-  log=$(newest_log "$proof_logs/latest.log" "$t0"); json="${log:+${log%.log}-playwright.json}"
+  log=""; [ "$arc" != 1 ] || log=$(newest_log "$proof_logs/latest.log" "$t0"); json="${log:+${log%.log}-playwright.json}"
   echo "DOCKER_RELEASE_LINUX_PROOF=$res_linux log=${log:-none} report=${json:-none}"
   $KEEP step docker "$v" "$c" "DOCKER RELEASE STEP 3/6" "$res_linux" "Linux proof: the docker zip installed as the self-host page says, the light set ($light), the one-command run" "$log" "$json"
-  mark_end "$([ "$res_linux" = PASS ] && echo 0 || echo 1)"
+  mark_end "$(green "$res_linux" && echo 0 || echo 1)"
   fi
   if [ "$PART" = linux ]; then
     echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v part=linux build=PASS linux=$res_linux (then DOCKER_RELEASE_PART=windows on the VM, and keep)"
-    [ "$res_linux" = PASS ]; return
+    green "$res_linux"; return
   fi
   if [ "$PART" = linux-proof ]; then
     echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v part=linux-proof linux=$res_linux (then DOCKER_RELEASE_PART=keep)"
-    [ "$res_linux" = PASS ]; return
+    green "$res_linux"; return
   fi
   if [ -z "$PART" ] || [ "$PART" = windows ]; then
   [ -z "$PART" ] || mark_end 0   # a later part: 2/6, the build found, closes here
   mark_start "DOCKER RELEASE STEP 4/6" "Windows proof, no registry: the same image loaded on the VM, the same zip installed in its Docker Desktop, the light set"
   # empty filters = the lane's light set ($light, retries 1); E2E_DOCKER_FROM_URL empty = the build's image copied over, the build's zip
   t0=$(date +%s)
-  if E2E_MODE=production-packaged E2E_SPEC="" E2E_GREP="" E2E_RETRIES="" E2E_DOCKER_FROM_URL="" E2E_BUILD_IMAGE_FILE="$image_tar" FOLLOW_PIDFILE="$(win_vm_pidfile)" \
+  RELEASE_COMMIT="$c" $STATE proofs-approval docker windows; arc=$?
+  if [ "$arc" = 0 ]; then res_windows=APPROVED
+  elif [ "$arc" != 1 ]; then res_windows=FAIL
+  elif E2E_MODE=production-packaged E2E_SPEC="" E2E_GREP="" E2E_RETRIES="" E2E_DOCKER_FROM_URL="" E2E_BUILD_IMAGE_FILE="$image_tar" FOLLOW_PIDFILE="$(win_vm_pidfile)" \
      bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh docker-e2e; then res_windows=PASS; else res_windows=FAIL; fi
-  log=$(newest_log "$(win_vm_latest_log)" "$t0")
+  log=""; [ "$arc" != 1 ] || log=$(newest_log "$(win_vm_latest_log)" "$t0")
   json=$([ -n "$log" ] && grep -aoP '^WIN_E2E_REPORT=\K\S+' "$log" | tail -1)
   [ -n "$json" ] || json="${log:+${log%.log}-step-playwright.json}"
   echo "DOCKER_RELEASE_WINDOWS_PROOF=$res_windows log=${log:-none} report=${json:-none}"
   $KEEP step docker "$v" "$c" "DOCKER RELEASE STEP 4/6" "$res_windows" "Windows proof: the same image and zip in the VM's Docker Desktop, the light set ($light)" "$log" "$json"
-  mark_end "$([ "$res_windows" = PASS ] && echo 0 || echo 1)"
+  mark_end "$(green "$res_windows" && echo 0 || echo 1)"
   fi
   if [ "$PART" = windows ]; then
     echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v part=windows windows=$res_windows (then DOCKER_RELEASE_PART=keep)"
-    [ "$res_windows" = PASS ]; return
+    green "$res_windows"; return
   fi
   if [ "$PART" = keep ]; then
     # the two proofs ran in their own parts: their verdicts as they recorded them in the kept folder (none = NOT_RUN)
@@ -329,7 +338,7 @@ rehearse() {
   $KEEP step docker "$v" "$c" "DOCKER RELEASE STEP 5/6" "$res_keep" "keep: the zip and the image in $folder" "$folder/keep-docker.log" >/dev/null
   mark_end "$([ "$res_keep" = PASS ] && echo 0 || echo 1)"
 
-  if [ "$res_linux" != PASS ] || [ "$res_windows" != PASS ] || [ "$res_keep" != PASS ]; then
+  if ! green "$res_linux" || ! green "$res_windows" || [ "$res_keep" != PASS ]; then
     mark_start "DOCKER RELEASE STEP 6/6" "no upload: the run is red"
     RELEASE_COMMIT="$c" $STATE record rehearsal.docker FAIL "version=$v" "linux=$res_linux" "windows=$res_windows" "keep=$res_keep" "upload=NOT_RUN" "image=$RELEASE_IMAGE_REPO:$tag"
     echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v rehearsal=FAIL linux=$res_linux windows=$res_windows keep=$res_keep upload=NOT_RUN (nothing pushed or staged: Docker Hub and the bucket are as they were)"
@@ -353,24 +362,27 @@ rehearse() {
   if [ "$UPLOAD" = yes ]; then echo "the upload, UPLOAD=yes: :$v pushed, the docker zip in rehearsal/$v-${c:0:8}/ (release-publish.sh stage-docker)"
   else echo "the upload, UPLOAD=no: nothing pushed or uploaded, the commands it would run printed (release-publish.sh stage-docker)"; fi
   RELEASE_COMMIT="$c" RELEASE_PROVEN_IMAGE_ID="$image_id" RELEASE_PROVEN_ZIP_SHA256="$zip_sha" bash asbl/ci/release-publish.sh stage-docker || {
-    RELEASE_COMMIT="$c" $STATE record rehearsal.docker FAIL "version=$v" "linux=PASS" "windows=PASS" "upload=FAIL"; echo "FAILED: not uploaded (above)"
-    echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v rehearsal=FAIL linux=PASS windows=PASS upload=FAIL"
+    RELEASE_COMMIT="$c" $STATE record rehearsal.docker FAIL "version=$v" "linux=$res_linux" "windows=$res_windows" "upload=FAIL"; echo "FAILED: not uploaded (above)"
+    echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v rehearsal=FAIL linux=$res_linux windows=$res_windows upload=FAIL"
     $KEEP step docker "$v" "$c" "DOCKER RELEASE STEP 6/6" FAIL "the upload (release-publish.sh stage-docker, UPLOAD=$UPLOAD)" >/dev/null
     mark_end 1; $KEEP finish docker "$v" "$c" FAIL "${RELEASE_LOG:-}"; return 1; }
   if [ "$UPLOAD" != yes ]; then
-    RELEASE_COMMIT="$c" $STATE record rehearsal.docker PASS "version=$v" "linux=PASS" "windows=PASS" "upload=no" "image=$RELEASE_IMAGE_REPO:$tag" "zip_sha256=$zip_sha"
-    echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v rehearsal=PASS linux=PASS windows=PASS upload=no (proven and kept; nothing pushed or staged, nothing for MODE=public to copy: release day uploads the kept files, MODE=upload UPLOAD=yes)"
+    RELEASE_COMMIT="$c" $STATE record rehearsal.docker PASS "version=$v" "linux=$res_linux" "windows=$res_windows" "upload=no" "image=$RELEASE_IMAGE_REPO:$tag" "zip_sha256=$zip_sha"
+    echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v rehearsal=PASS linux=$res_linux windows=$res_windows upload=no (proven and kept; nothing pushed or staged, nothing for MODE=public to copy: release day uploads the kept files, MODE=upload UPLOAD=yes)"
     $KEEP step docker "$v" "$c" "DOCKER RELEASE STEP 6/6" PASS "UPLOAD=no: nothing pushed or uploaded, the commands printed" >/dev/null
     mark_end 0; $KEEP finish docker "$v" "$c" PASS "${RELEASE_LOG:-}"
     return 0
   fi
   rehearsal=$(RELEASE_COMMIT="$c" $STATE get rehearsal.docker-stage rehearsal)
   url="$RELEASE_DOWNLOAD_BASE/${rehearsal%/}/datapallas-server-docker.zip"
-  RELEASE_COMMIT="$c" $STATE record rehearsal.docker PASS "version=$v" "linux=PASS" "windows=PASS" "upload=yes" "zip=$url"
-  echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v rehearsal=PASS linux=PASS windows=PASS upload=yes"
+  RELEASE_COMMIT="$c" $STATE record rehearsal.docker PASS "version=$v" "linux=$res_linux" "windows=$res_windows" "upload=yes" "zip=$url"
+  echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v rehearsal=PASS linux=$res_linux windows=$res_windows upload=yes"
   $KEEP step docker "$v" "$c" "DOCKER RELEASE STEP 6/6" PASS "UPLOAD=yes: :$v pushed, the zip staged in ${rehearsal:-rehearsal/}" >/dev/null
   mark_end 0; $KEEP finish docker "$v" "$c" PASS "${RELEASE_LOG:-}"
 }
+
+# green <result>: a proof that lets the run go on to the upload: PASS, or APPROVED (not run: PROOFS_APPROVAL, release-state.sh)
+green() { [ "$1" = PASS ] || [ "$1" = APPROVED ]; }
 
 # finish_red <version> <commit> <why>: a run that stopped short still writes its verdict, its failure report and its summary
 finish_red() {

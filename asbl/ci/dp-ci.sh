@@ -2841,6 +2841,11 @@ win_robot_rerun() {
 # win_release_runs <lane>: this win_release run runs that part (the whole step, after-pack, or that lane's half): $half is
 # win_release's
 win_release_runs() { [ -z "$half" ] || [ "$half" = after-pack ] || [ "$half" = "$1" ]; }
+# release_part_green <result>: a part of step 3 that lets the upload go: PASS, or APPROVED (not run: PROOFS_APPROVAL)
+release_part_green() { [ "$1" = PASS ] || [ "$1" = APPROVED ]; }
+# proofs_approved <part>: PROOFS_APPROVAL (release-state.sh proofs-approval) for that part of step 3 on win_release's $vmc:
+# 0 = not run, owner approved, recorded; else PROOFS_RC 1 = none given (the part runs as always), 2 = refused (red)
+proofs_approved() { RELEASE_COMMIT="$vmc" bash "$REPO/asbl/ci/release-state.sh" proofs-approval windows "$1"; PROOFS_RC=$?; [ "$PROOFS_RC" = 0 ]; }
 win_release() {
   local base vmc hostc files ok=1 rc gate res_pack=NOT_RUN res_server_light=NOT_RUN res_electron_light=NOT_RUN res_robot=NOT_RUN
   local res_keep=NOT_RUN res_stage=NOT_RUN mode dry reh n folder inc server_log server_evidence light_log kept="" log keep="bash $REPO/asbl/ci/release-keep.sh" half after
@@ -2905,7 +2910,14 @@ win_release() {
   fi
   # the VM, its Docker Desktop, Java and Maven (parts 2 and 3, the light sets, need them), in seconds, before the step 1 guard
   # and the pack (a copy above needs none); it only reads, so a dry run checks it too
-  prereq vm vm-docker vm-java vm-mvn || { echo "FAILED: prerequisites missing (above): nothing packed, staged or copied"; return 1; }
+  # PROOFS_APPROVAL (release-state.sh): with the two light sets and Robot not run, nothing uses the VM's Docker Desktop
+  # (asked as a dry run: nothing recorded here; each part asks again and records it)
+  local vm_docker=vm-docker p
+  n=0; for p in server_light electron_light robot; do
+    RELEASE_COMMIT="$hostc" DRY_RUN=yes bash "$REPO/asbl/ci/release-state.sh" proofs-approval windows "$p" >/dev/null 2>&1 && n=$((n + 1))
+  done
+  [ "$n" != 3 ] || { vm_docker=""; echo "NOTE Docker Desktop on the VM is not checked: PROOFS_APPROVAL says owner approved, the light sets and Robot are not run"; }
+  prereq vm $vm_docker vm-java vm-mvn || { echo "FAILED: prerequisites missing (above): nothing packed, staged or copied"; return 1; }
   RELEASE_COMMIT="$hostc" bash "$REPO/asbl/ci/release-state.sh" step1-guard || return 1
   # the VM's rclone for the upload at the end: in place before the pack, so a failed install shows in a minute, not hours
   # later (a dry run only says whether it is there; UPLOAD=no only what it would do)
@@ -3063,17 +3075,20 @@ PS
   if [ "$res_pack" != PASS ] || [ "$res_keep" != PASS ]; then
     echo "not run: there is no kept pack (pack=$res_pack keep=$res_keep) whose datapallas-server.zip it would install"
     res_server_light="NOT_RUN(no kept pack)"
+  elif proofs_approved server_light; then res_server_light=APPROVED
+  elif [ "$PROOFS_RC" != 1 ]; then res_server_light="FAIL(PROOFS_APPROVAL refused)"
   elif ( export RELEASE_KEPT="$folder" REBUILD_PACK=no E2E_MODE=production-packaged E2E_SPEC=light E2E_GREP="" E2E_RETRIES="" WIN_E2E_LOG="$server_log" \
            WIN_RUN_WATCH="" WIN_RUN_STALL="" WIN_RUN_TIMEOUT="$LIGHT_SET_CAP_SERVER_LANES"; mark_run win_server_e2e ); then
     res_server_light=PASS
   else res_server_light=FAIL; fi
-  RELEASE_COMMIT="$vmc" RELEASE_LOG="$server_log" bash "$REPO/asbl/ci/release-state.sh" record step3.windows-vm-server-light \
+  # an APPROVED part ran nothing: no lane recorded
+  [ "$res_server_light" = APPROVED ] || RELEASE_COMMIT="$vmc" RELEASE_LOG="$server_log" bash "$REPO/asbl/ci/release-state.sh" record step3.windows-vm-server-light \
     "$([ "$res_server_light" = PASS ] && echo PASS || echo FAIL)" "version=$RELEASE_VERSION" "lane=$res_server_light" \
     "zip=$folder/datapallas-server.zip" "by=step 3, dp-ci.sh win release RELEASE STEP 2/5"
   server_evidence="$server_log"
   [ -f "$server_log" ] || server_evidence="$log"
-  $keep step windows "$RELEASE_VERSION" "$vmc" "RELEASE STEP 2/5" "${res_server_light%%(*}" "the server light set (E2E_SPEC=light, asbl/ci/light-set.txt) on the pack's datapallas-server.zip ($res_server_light)" "$server_evidence" "${server_log%.log}-playwright.json" >/dev/null
-  mark_end "$([ "$res_server_light" = PASS ] && echo 0 || echo 1)"
+  $keep step windows "$RELEASE_VERSION" "$vmc" "RELEASE STEP 2/5" "${res_server_light%%(*}" "the server light set (E2E_SPEC=light, asbl/ci/light-set.txt) on the pack's datapallas-server.zip ($res_server_light)" "$server_evidence" "$([ "$res_server_light" = APPROVED ] || echo "${server_log%.log}-playwright.json")" >/dev/null
+  mark_end "$(release_part_green "$res_server_light" && echo 0 || echo 1)"
   fi
 
   if win_release_runs electron-light; then
@@ -3084,10 +3099,12 @@ PS
   if [ "$res_pack" != PASS ] || [ "$res_keep" != PASS ]; then
     echo "not run: there is no kept pack (pack=$res_pack keep=$res_keep) whose datapallas.zip it would install"
     res_electron_light="NOT_RUN(no kept pack)"
+  elif proofs_approved electron_light; then res_electron_light=APPROVED
+  elif [ "$PROOFS_RC" != 1 ]; then res_electron_light="FAIL(PROOFS_APPROVAL refused)"
   elif ( export RELEASE_KEPT="$folder" REBUILD_PACK=no E2E_MODE=production-packaged E2E_SPEC=light E2E_GREP="" E2E_RETRIES="" \
          WIN_E2E_LOG="$light_log" WIN_RUN_WATCH="" WIN_RUN_STALL="" WIN_RUN_TIMEOUT="${RELEASE_LIGHT_TIMEOUT:-$LIGHT_SET_CAP_ELECTRON}"
          mark_run win_e2e ); then res_electron_light=PASS; else res_electron_light=FAIL; fi
-  RELEASE_COMMIT="$vmc" RELEASE_LOG="$light_log" bash "$REPO/asbl/ci/release-state.sh" record step3.windows-vm-electron-light \
+  [ "$res_electron_light" = APPROVED ] || RELEASE_COMMIT="$vmc" RELEASE_LOG="$light_log" bash "$REPO/asbl/ci/release-state.sh" record step3.windows-vm-electron-light \
     "$([ "$res_electron_light" = PASS ] && echo PASS || echo FAIL)" "version=$RELEASE_VERSION" "lane=$res_electron_light" \
     "zip=$folder/datapallas.zip" "by=step 3, dp-ci.sh win release RELEASE STEP 3/5"
   # The lane can die before it writes its own log (the pack leaves the checkout dirty, the driver never starts):
@@ -3095,14 +3112,16 @@ PS
   # nobody will ever find (2026-10-25, group E: the report pointed at a log that did not exist).
   light_evidence="$light_log"
   [ -f "$light_log" ] || light_evidence="$log"
-  $keep step windows "$RELEASE_VERSION" "$vmc" "RELEASE STEP 3/5" "${res_electron_light%%(*}" "the electron light set (E2E_SPEC=light, asbl/ci/light-set.txt) on the pack's datapallas.zip ($res_electron_light)" "$light_evidence" "${light_log%.log}-playwright.json" >/dev/null
-  mark_end "$([ "$res_electron_light" = PASS ] && echo 0 || echo 1)"
+  $keep step windows "$RELEASE_VERSION" "$vmc" "RELEASE STEP 3/5" "${res_electron_light%%(*}" "the electron light set (E2E_SPEC=light, asbl/ci/light-set.txt) on the pack's datapallas.zip ($res_electron_light)" "$light_evidence" "$([ "$res_electron_light" = APPROVED ] || echo "${light_log%.log}-playwright.json")" >/dev/null
+  mark_end "$(release_part_green "$res_electron_light" && echo 0 || echo 1)"
   fi
 
   if win_release_runs robot; then
   mark_start "RELEASE STEP 4/5" "Robot Framework UAT: the pack's zips in asbl\\dist (put back from the kept copy when needed), then asbl\\src\\uat\\run-tests.bat"
   if [ "$res_pack" != PASS ]; then
     echo "not run: there is no pack ($res_pack) to test"
+  elif proofs_approved robot; then res_robot=APPROVED
+  elif [ "$PROOFS_RC" != 1 ]; then res_robot=FAIL
   elif ! win_put_dist "$folder" $(sed -n 's/^sha256   \([0-9a-f]\{64\}\)  [0-9]*  \([A-Za-z0-9._-]*\)$/\2:\1/p' "$base-release-files.txt"); then
     echo "not run: the pack's zips are not in the VM's asbl\\dist and could not be put back (above)"
   else
@@ -3110,14 +3129,14 @@ PS
     res_robot=$WIN_ROBOT_RESULT
   fi
   $keep step windows "$RELEASE_VERSION" "$vmc" "RELEASE STEP 4/5" "$res_robot" "the Robot UAT (asbl\\src\\uat\\run-tests.bat, all seven suites) on the pack's zips" "$log" "$([ -d "$base-robot" ] && echo "$base-robot/output.xml")" >/dev/null
-  mark_end "$([ "$res_robot" = PASS ] && echo 0 || echo 1)"
+  mark_end "$(release_part_green "$res_robot" && echo 0 || echo 1)"
   fi
 
   case "$half" in
     server-light|electron-light|robot)
       n="res_${half//-/_}"
       echo "RELEASE_RESULT commit=${vmc:0:8} version=$RELEASE_VERSION half=$half ${half//-/_}=${!n} (the channel's verdict: WIN_RELEASE_HALF=verdict)"
-      [ "${!n}" = PASS ]; return ;;
+      release_part_green "${!n}"; return ;;
     verdict)
       # the parts each lane's half recorded in the kept folder's step list (each on its own VM)
       res_server_light=$($keep step-verdict windows "$RELEASE_VERSION" "$vmc" "RELEASE STEP 2/5"); res_server_light="${res_server_light:-NOT_RUN}"
@@ -3128,9 +3147,10 @@ PS
 
   mark_start "RELEASE STEP 5/5" "what it kept, then the upload, UPLOAD=$UPLOAD: datapallas.zip, datapallas-server.zip, datapallas-src.zip to rehearsal/$RELEASE_VERSION-${vmc:0:8}/, checked by download"
   [ "$res_keep" = PASS ] && bash "$REPO/asbl/ci/release-keep.sh" check "$folder" windows
-  # what the Windows upload waits for (owner, 2026-11-03): the pack, both light sets and Robot, each green
-  if [ "$res_pack" != PASS ] || [ "$res_keep" != PASS ] || [ "$res_server_light" != PASS ] || [ "$res_electron_light" != PASS ] ||
-     [ "$res_robot" != PASS ]; then
+  # what the Windows upload waits for (owner, 2026-11-03): the pack, both light sets and Robot, each green (a proof
+  # APPROVED: not run, PROOFS_APPROVAL, release-state.sh)
+  if [ "$res_pack" != PASS ] || [ "$res_keep" != PASS ] || ! release_part_green "$res_server_light" ||
+     ! release_part_green "$res_electron_light" || ! release_part_green "$res_robot"; then
     echo "not uploaded: the run is red (pack=$res_pack keep=$res_keep server_light=$res_server_light electron_light=$res_electron_light robot=$res_robot)"
     RELEASE_COMMIT="$vmc" RELEASE_LOG="$log" bash "$REPO/asbl/ci/release-state.sh" record rehearsal.windows FAIL \
       "version=$RELEASE_VERSION" "pack=$res_pack" "keep=$res_keep" "server_light=$res_server_light" \
@@ -3151,12 +3171,12 @@ PS
     # the VM uploads the three zips itself, from its asbl\dist (release-publish.sh stage-files -> win stage-upload); this
     # host cleans earlier rehearsals first and checks each upload by download. UPLOAD=no: the commands, nothing written.
     # RELEASE_PROVEN_PARTS: the parts that proved them, which its record of the upload names
-    if RELEASE_COMMIT="$vmc" RELEASE_LOG="$log" RELEASE_PROVEN_PARTS="pack=PASS server_light=PASS electron_light=PASS robot=PASS" \
+    if RELEASE_COMMIT="$vmc" RELEASE_LOG="$log" RELEASE_PROVEN_PARTS="pack=$res_pack server_light=$res_server_light electron_light=$res_electron_light robot=$res_robot" \
        bash "$REPO/asbl/ci/release-publish.sh" stage-files "$RELEASE_VERSION" "$base-release-files.txt"; then
       res_stage=PASS
       if [ "$UPLOAD" != yes ]; then
         RELEASE_COMMIT="$vmc" RELEASE_LOG="$log" bash "$REPO/asbl/ci/release-state.sh" record rehearsal.windows PASS \
-          "version=$RELEASE_VERSION" "pack=PASS" "server_light=PASS" "electron_light=PASS" "robot=PASS" "upload=no" "kept=$folder" \
+          "version=$RELEASE_VERSION" "pack=$res_pack" "server_light=$res_server_light" "electron_light=$res_electron_light" "robot=$res_robot" "upload=no" "kept=$folder" \
           "sha256=$(sed -n 's/^sha256   \([0-9a-f]\{64\}\)  [0-9]*  \([A-Za-z0-9._-]*\)$/\2:\1/p' "$base-release-files.txt" | tr '\n' ' ' | sed 's/ $//')"
         res_stage=SKIPPED
       fi
