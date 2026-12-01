@@ -321,8 +321,17 @@ public class NorthwindManager implements AutoCloseable {
 				command.add(serviceName);
 			}
 
-			new ProcessExecutor().command(command).directory(workingDir.toFile())
-					.execute();
+			ProcessResult result = new ProcessExecutor().command(command).directory(workingDir.toFile())
+					.readOutput(true).timeout(5, TimeUnit.MINUTES).execute();
+			if (result.getExitValue() != 0) {
+				throw new IOException("Docker Compose stop failed with exit code " + result.getExitValue()
+						+ " for service " + serviceName + ": " + result.outputUTF8());
+			}
+
+			if (vendor != DatabaseVendor.SUPABASE) {
+				Integer hostPort = activeHostPorts.getOrDefault(vendor, getDefaultHostPort(vendor));
+				stopSamePackFromAnotherInstall(vendor, hostPort);
+			}
 		}
 
 		// --- Update State ---
@@ -330,6 +339,68 @@ public class NorthwindManager implements AutoCloseable {
 		activeDataPaths.remove(vendor);
 		activeHostPorts.remove(vendor);
 		log.info("Service {} stopped.", vendor);
+	}
+
+	/**
+	 * `docker compose stop` only reaches this installation's compose project. The same sample database
+	 * started by another DataPallas installation (another version's folder, or the rb-* containers of
+	 * older installs) belongs to a different project, so compose leaves it running while the Starter Packs
+	 * card - which recognises any {prefix}-northwind-{service} container - keeps showing it as this pack.
+	 * Such a container is stopped by name, but only when it also publishes this pack's host port, so an
+	 * unrelated container is never touched.
+	 */
+	private void stopSamePackFromAnotherInstall(DatabaseVendor vendor, Integer hostPort) throws Exception {
+		if (hostPort == null)
+			return;
+
+		ProcessResult ps = new ProcessExecutor().command("docker", "ps", "--format", "{{.Names}}\t{{.Ports}}")
+				.readOutput(true).timeout(20, TimeUnit.SECONDS).execute();
+		if (ps.getExitValue() != 0) {
+			throw new IOException("docker ps failed with exit code " + ps.getExitValue() + ": " + ps.outputUTF8());
+		}
+
+		for (String name : samePackContainers(ps.outputUTF8(), vendor.getDockerComposeServiceName(), hostPort)) {
+			log.info("[{}] {} publishes port {} but belongs to another installation - stopping it by name",
+					vendor, name, hostPort);
+			ProcessResult stop = new ProcessExecutor().command("docker", "stop", name).readOutput(true)
+					.timeout(5, TimeUnit.MINUTES).execute();
+			if (stop.getExitValue() != 0) {
+				throw new IOException("docker stop " + name + " failed with exit code " + stop.getExitValue() + ": "
+						+ stop.outputUTF8());
+			}
+		}
+	}
+
+	/**
+	 * Names, from `docker ps --format "{{.Names}}\t{{.Ports}}"`, of the running containers named
+	 * {prefix}-northwind-{service} that publish hostPort. A ports column looks like
+	 * "0.0.0.0:5432-&gt;5432/tcp, [::]:5432-&gt;5432/tcp".
+	 */
+	static List<String> samePackContainers(String dockerPsOutput, String serviceName, int hostPort) {
+		List<String> names = new ArrayList<>();
+		if (dockerPsOutput == null)
+			return names;
+		String suffix = "-northwind-" + serviceName.toLowerCase();
+		for (String line : dockerPsOutput.split("\\R")) {
+			String[] columns = line.split("\t");
+			if (columns.length < 2)
+				continue;
+			String name = columns[0].trim();
+			if (!name.toLowerCase().endsWith(suffix))
+				continue;
+			for (String mapping : columns[1].split(",")) {
+				String m = mapping.trim();
+				int arrow = m.indexOf("->");
+				if (arrow < 0)
+					continue;
+				String left = m.substring(0, arrow);
+				if (left.substring(left.lastIndexOf(':') + 1).equals(String.valueOf(hostPort))) {
+					names.add(name);
+					break;
+				}
+			}
+		}
+		return names;
 	}
 
 	/**
