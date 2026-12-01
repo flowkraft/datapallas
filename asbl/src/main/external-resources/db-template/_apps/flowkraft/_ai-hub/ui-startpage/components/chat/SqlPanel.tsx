@@ -174,9 +174,11 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
               type="button"
               onClick={onCollapse}
               title="Hide the SQL panel"
-              className="rounded-md p-1 text-base-content transition-colors hover:bg-base-200"
+              className="flex flex-col items-center rounded-md px-1 text-base-content transition-colors hover:bg-base-200"
             >
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
+              {/* the word under the arrow: an arrow alone is easy to miss */}
+              <span className="text-[10px] font-bold leading-none">hide</span>
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 text-xs">
