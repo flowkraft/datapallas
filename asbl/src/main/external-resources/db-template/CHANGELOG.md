@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.7.1 - 2026-12-02
+
+### Added
+
+- **See what happens while an app starts** — Next to **Starting**, a short line says what Docker is doing. If the start fails, the wait ends and the reason is shown.
+
+### Fixed
+
+- The **Dashboards** list in Explore Data now pages with a short row of page buttons, not a long list of every page number.
+
 ## 16.7.0 - 2026-12-01
 
 ### Added
