@@ -383,14 +383,16 @@ export default function WorkspacesPage() {
 
   if (loading) {
     return (
-      <div className="w-full h-screen flex items-center justify-center">
+      <div className="w-full h-[calc(100vh-4rem)] flex items-center justify-center">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-8 h-8 animate-spin text-primary"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
       </div>
     );
   }
 
+  // The height under the fixed 4rem navbar (main has pt-16), as explore-data: h-screen overflowed by 4rem, and focus
+  // inside a Code Server frame (VS Code focusing its chat box) scrolled the page, the tabs going under the navbar
   return (
-    <div className="w-full h-screen flex flex-col">
+    <div className="w-full h-[calc(100vh-4rem)] flex flex-col">
       {/* Header */}
       <div className="border-b border-base-300 px-4 py-3">
         <div className="flex items-center justify-between">
