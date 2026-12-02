@@ -139,7 +139,8 @@ public class DatabaseSchemaFetcher {
         Connection connection = null;
         try {
             // --- Step 1: Establish Connection ---
-            connection = getConnection(serverSettings);
+            // A DataZeus dataset: its tables by their plain names, and their schema the default one.
+            connection = DatazeusDatasets.prepare(dbSettings.connection.code, getConnection(serverSettings));
             log.info("Successfully established connection for schema fetching.");
 
             // --- Step 2: Fetch Metadata ---

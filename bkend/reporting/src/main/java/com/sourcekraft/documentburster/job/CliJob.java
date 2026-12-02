@@ -793,10 +793,12 @@ public class CliJob {
 			}
 
 			List<Map<String, Object>> rows = new java.util.ArrayList<>();
-			try (java.sql.Connection conn = java.sql.DriverManager.getConnection(
+			// A DataZeus dataset: its tables by their plain names, as in the SQL panel (DatazeusDatasets.sessionSqlOf).
+			try (java.sql.Connection conn = com.sourcekraft.documentburster.common.db.DatazeusDatasets.prepare(
+					dbSettings.connection.code, java.sql.DriverManager.getConnection(
 					dbSettings.connection.databaseserver.url,
 					dbSettings.connection.databaseserver.userid,
-					decryptedPassword);
+					decryptedPassword));
 					java.sql.Statement stmt = conn.createStatement();
 					java.sql.ResultSet rs = stmt.executeQuery(sql)) {
 				java.sql.ResultSetMetaData meta = rs.getMetaData();

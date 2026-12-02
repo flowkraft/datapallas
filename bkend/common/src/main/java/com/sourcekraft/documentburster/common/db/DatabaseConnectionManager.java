@@ -112,7 +112,8 @@ public class DatabaseConnectionManager implements AutoCloseable {
 			if (StringUtils.isNotBlank(decryptedPassword))
 				props.setProperty("password", decryptedPassword);
 			props.setProperty("duckdb.read_only", "true");
-			return DriverManager.getConnection(settings.databaseserver.url, props);
+			// A DataZeus dataset: its tables by their plain names (DatazeusDatasets.sessionSqlOf).
+			return DatazeusDatasets.prepare(cCode, DriverManager.getConnection(settings.databaseserver.url, props));
 		}
 		return DriverManager.getConnection(settings.databaseserver.url, settings.databaseserver.userid,
 				decryptedPassword);
@@ -246,6 +247,9 @@ public class DatabaseConnectionManager implements AutoCloseable {
 			// the credentials so DriverDataSource omits them and the config matches exactly.
 			config.setUsername(null);
 			config.setPassword(null);
+			// A DataZeus dataset: every pooled connection finds its tables by their plain names, as the
+			// SQL panel sends them through /api/queries/run-sql (DatazeusDatasets.sessionSqlOf).
+			config.setConnectionInitSql(DatazeusDatasets.sessionSqlOf(connectionCode));
 		}
 		log.trace("Hikari pool properties set for code: {}", connectionCode);
 

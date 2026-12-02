@@ -42,4 +42,14 @@ class DatazeusDatasetsTest {
 		assertTrue(server.database.replace('\\', '/').endsWith("/db/datazeus/datasets/northwind-co/northwind_co.duckdb"), server.database);
 		assertEquals("jdbc:duckdb:" + server.database, server.url);
 	}
+
+	/** Only Northwind Co needs its schema set; Tiny's tables are in DuckDB's main (DatazeusDatasetsPlainTableNamesTest opens one). */
+	@Test
+	void onlyNorthwindCoGetsASearchPath() {
+		assertEquals("SET search_path = 'northwind_co_s'", DatazeusDatasets.sessionSqlOf(DatazeusDatasets.NORTHWIND_CO_SMALL));
+		assertEquals("SET search_path = 'northwind_co_s'", DatazeusDatasets.sessionSqlOf(" RBT-DataZeus-Northwind-Co-Small-DuckDB "));
+		assertNull(DatazeusDatasets.sessionSqlOf(DatazeusDatasets.NORTHWIND_TINY));
+		assertNull(DatazeusDatasets.sessionSqlOf("db-northwind"));
+		assertNull(DatazeusDatasets.sessionSqlOf(null));
+	}
 }
