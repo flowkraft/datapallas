@@ -14,3 +14,9 @@ docker-compose* text eol=lf
 # files (strips leading characters from each command).
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# GitHub-only files (the README's GIFs, the workflows): left out of datapallas-src.zip (git archive); GitHub still
+# shows them. The first line keeps git archive from writing an empty .github/, the second marks each file, so the
+# source assembler's check (git ls-files without export-ignore) leaves them out too.
+.github/ export-ignore
+.github/** export-ignore

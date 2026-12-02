@@ -86,8 +86,10 @@ public class DataPallasSourceAssembler extends AbstractAssembler {
 					.withFailMessage("Required path not found verifyFilePath: " + verifyFilePath).isTrue();
 		}
 
-		// And it must hold exactly the commit's files, nothing more: `git ls-files` is what git archive wrote.
-		long trackedFiles = runGit(new File(Utils.getTopProjectFolderPath()), "ls-files").lines().count();
+		// And it must hold exactly the commit's files, nothing more: `git ls-files` is what git archive wrote, less the
+		// files .gitattributes marks export-ignore (git archive leaves them out: .github/).
+		long trackedFiles = runGit(new File(Utils.getTopProjectFolderPath()), "ls-files", "--", ":(attr:!export-ignore)")
+				.lines().count();
 		long packagedFiles;
 		try (Stream<Path> paths = Files.walk(new File(verifyDirPath + "/" + topFolderName).toPath())) {
 			packagedFiles = paths.filter(path -> !Files.isDirectory(path)).count();
