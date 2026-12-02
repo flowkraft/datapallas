@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.7.2 - 2026-12-02
+
+### Fixed
+
+- A starter pack's database shows **Running** only once its sample data is loaded, so **Stop** no longer cuts the load short.
+
 ## 16.7.1 - 2026-12-02
 
 ### Added
