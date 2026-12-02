@@ -18,7 +18,7 @@
 #   file is not in the manifest's file list: the image id, a hash of its content that docker load checks, says it is the one.
 #
 #   bash asbl/ci/release-keep.sh begin <channel> <version> <commit>        a run starts: its step list is emptied; prints the folder
-#   bash asbl/ci/release-keep.sh step <channel> <version> <commit> <label> PASS|FAIL|NOT_RUN|APPROVED <what> [<log>] [<report>]
+#   bash asbl/ci/release-keep.sh step <channel> <version> <commit> <label> PASS|FAIL|NOT_RUN <what> [<log>] [<report>]
 #                                                                           one step of the run, its verdict, its log and its
 #                                                                           test report (a Playwright .json or a Robot output.xml)
 #   bash asbl/ci/release-keep.sh step-verdict <channel> <version> <commit> <label>   that step's newest verdict in the
@@ -263,8 +263,7 @@ for st in steps:
     elif st['report']:
         note = 'no test report at %s (the step did not get that far)' % st['report']
     if note: notes[st['label']] = note
-    # APPROVED: a proof not run, by PROOFS_APPROVAL (release-state.sh): no failure
-    if st['verdict'] not in ('PASS', 'APPROVED') and len(failures) == n:
+    if st['verdict'] != 'PASS' and len(failures) == n:
         where = (st['log'] or '-') if not st['log'] or os.path.isfile(st['log']) else st['log'] + ' (never written)'
         failures.append(dict(step=st['label'], kind='step', file='', title='', report=st['report'],
             test='(the step itself: %s)' % st['what'], where=where,
@@ -683,8 +682,7 @@ case "$cmd" in
     : > "$(steps_file "$F" "$1")"; echo "$F" ;;
   step)
     [ "$#" -ge 6 ] || usage; channel_ok "$1"; folder_of "$2" "$3" || exit 2
-    # APPROVED: a proof not run, by the owner's PROOFS_APPROVAL (release-state.sh proofs-approval)
-    case "$5" in PASS|FAIL|NOT_RUN|APPROVED) ;; *) echo "FAIL  step: the verdict must be PASS, FAIL, NOT_RUN or APPROVED (got '$5')"; exit 2 ;; esac
+    case "$5" in PASS|FAIL|NOT_RUN) ;; *) echo "FAIL  step: the verdict must be PASS, FAIL or NOT_RUN (got '$5')"; exit 2 ;; esac
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$4" "$5" "$6" "${7:-}" "${8:-}" "$(now)" | tr -d '\r' >> "$(steps_file "$F" "$1")"
     echo "STEP  $4 $5: $6" ;;
   step-verdict)
