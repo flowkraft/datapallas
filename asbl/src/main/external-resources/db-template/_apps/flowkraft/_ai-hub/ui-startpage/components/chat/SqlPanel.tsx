@@ -13,7 +13,9 @@
  * (AdHocSqlGuard), a read-only transaction that is always rolled back, the row cap, the audit log.
  * Run (or Ctrl/Cmd+Enter in the editor) takes the selection, or else the statement the cursor is in, so a paste of
  * several queries runs one at a time (lib/chat/sql-panel.ts). <rb-tabulator> shows the rows, and only
- * the rows. The line between the tables and the editor is dragged to make the tables wider (ResizeHandle).
+ * the rows. The line between the tables and the editor is dragged to make the tables wider (ResizeHandle), the line
+ * under the editor to make it taller. The arrow at the end of the Run row hides the rows, so the editor takes the
+ * whole height for a long query, and shows them again; Run shows them too.
  */
 
 import type React from "react";
@@ -65,6 +67,11 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
   const tableRef = useRef<HTMLElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const [tablesWidth, setTablesWidth] = useState<number>(PANE.tablesFirst);
+  // The editor's height once its line is dragged (null: the first 32vh), and the rows hidden for a long query.
+  const [editorHeight, setEditorHeight] = useState<number | null>(null);
+  const [rowsHidden, setRowsHidden] = useState(false);
+  const editorColumnRef = useRef<HTMLDivElement | null>(null);
+  const runRowRef = useRef<HTMLDivElement | null>(null);
   const ready = useRbElementReady("rb-tabulator");
 
   const dialect = dialectFor(dbType);
@@ -107,6 +114,7 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
     if (!statement || !connectionCode) return;
     const id = ++lastRunId.current;
     const label = statement.count > 1 ? `statement ${statement.index} of ${statement.count}` : "";
+    setRowsHidden(false);
     setRun({ state: "running", id, sql: statement.sql, label });
     const started = performance.now();
     try {
@@ -251,21 +259,34 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
         />
 
         {/* Editor, Run, the rows */}
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div id="sql-panel-editor" className="border-b" onKeyDownCapture={runOnModEnter}>
+        <div ref={editorColumnRef} className="flex min-w-0 flex-1 flex-col">
+          <div id="sql-panel-editor" className={rowsHidden ? "min-h-0 flex-1 border-b" : ""} onKeyDownCapture={runOnModEnter}>
             <CodeMirror
               value={sql}
               onChange={setSql}
               onCreateEditor={(view) => { viewRef.current = view; }}
               extensions={extensions}
-              height="32vh"
+              height={rowsHidden ? "100%" : editorHeight === null ? "32vh" : `${editorHeight}px`}
+              className={rowsHidden ? "h-full" : undefined}
               theme="dark"
               placeholder="Paste or write SQL. Ctrl+Enter runs the statement the cursor is in."
               basicSetup={{ lineNumbers: true, foldGutter: false, highlightActiveLine: true, autocompletion: true }}
             />
           </div>
+          {!rowsHidden && (
+            <ResizeHandle
+              id="sql-panel-editor-resize"
+              orientation="horizontal"
+              title="Drag to make the editor taller or shorter"
+              onDrag={(y) => {
+                const box = editorColumnRef.current?.getBoundingClientRect();
+                const runRow = runRowRef.current?.offsetHeight ?? 0;
+                if (box) setEditorHeight(paneWidth(y - box.top, PANE.editorMinHeight, box.height - runRow - PANE.rowsMinHeight));
+              }}
+            />
+          )}
 
-          <div className="flex items-center gap-2 border-b px-3 py-1.5 text-xs">
+          <div ref={runRowRef} className="flex items-center gap-2 border-b px-3 py-1.5 text-xs">
             <button
               id="btn-sql-panel-run"
               type="button"
@@ -294,9 +315,20 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
                 [run.label, `${run.rowCount} row${run.rowCount === 1 ? "" : "s"}`, `${run.ms.toFixed(0)} ms`].filter(Boolean).join(" · ")}
               {run?.state === "failed" && [run.label, "failed"].filter(Boolean).join(" · ")}
             </span>
+            <button
+              id="btn-sql-panel-rows"
+              type="button"
+              onClick={() => setRowsHidden((hidden) => !hidden)}
+              title={rowsHidden ? "Show the results again" : "Hide the results: the editor takes the whole height, for a long query"}
+              className="flex shrink-0 flex-col items-center rounded-md px-1 text-base-content transition-colors hover:bg-base-200"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d={rowsHidden ? "m4.5 15.75 7.5-7.5 7.5 7.5" : "m19.5 8.25-7.5 7.5-7.5-7.5"} /></svg>
+              <span className="text-[10px] font-bold leading-none">{rowsHidden ? "show" : "hide"}</span>
+            </button>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto p-2">
+          {/* Hidden, not removed: the table keeps its rows for "show" */}
+          <div className={rowsHidden ? "hidden" : "min-h-0 flex-1 overflow-auto p-2"}>
             {run?.state === "failed" && (
               <div id="sql-panel-error" className="whitespace-pre-wrap break-words rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
                 {run.error}

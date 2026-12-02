@@ -186,11 +186,11 @@ export function askAboutSql(sql: string, error?: string): string {
   return error ? `${fenced}\nIt failed with: ${error}` : fenced;
 }
 
-/** The panes' widths in pixels: the tables' first width, and the least each pane keeps when a handle is dragged (the SQL
- * panel beside the chat, the tables beside the editor). */
-export const PANE = { sqlMin: 420, chatMin: 360, tablesFirst: 208, tablesMin: 140, editorMin: 240 } as const;
+/** The panes' sizes in pixels: the tables' first width, and the least each pane keeps when a handle is dragged (the SQL
+ * panel beside the chat, the tables beside the editor; the editor's and the rows' heights, one above the other). */
+export const PANE = { sqlMin: 420, chatMin: 360, tablesFirst: 208, tablesMin: 140, editorMin: 240, editorMinHeight: 80, rowsMinHeight: 80 } as const;
 
-/** A pane's width as its handle is dragged: where the pointer is, kept between `min` and `max`; `min` wins when there is
+/** A pane's width (or the editor's height) as its handle is dragged: where the pointer is, kept between `min` and `max`; `min` wins when there is
  * no room for both. */
 export function paneWidth(want: number, min: number, max: number): number {
   return Math.round(Math.max(min, Math.min(max, want)));
