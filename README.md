@@ -60,15 +60,15 @@ Also includes: [4. report bursting](https://datapallas.com/docs/report-bursting)
 - Embed [datatables](https://datapallas.com/docs/bi-analytics/web-components/datatables), [charts](https://datapallas.com/docs/bi-analytics/web-components/charts), and [pivot tables](https://datapallas.com/docs/bi-analytics/web-components/pivottables) as web components directly in your own apps
 - Build a [data warehouse](https://datapallas.com/docs/bi-analytics/data-warehouse-olap) with OLTP-to-OLAP sync via CDC — powered by DuckDB, ClickHouse, and dbt
 
-**[3. Report Bursting & Automation](https://datapallas.com/docs/report-bursting)**
-- Split, personalize, and auto-deliver reports to the right people — via email, FTP, or cloud storage, at scale, on schedule
-- Built-in [quality assurance](https://datapallas.com/docs/report-distribution-qa) guarantees every delivery
-- Automate payslips, invoicing, and payment processing workflows
-
-**[4. Report Generation](https://datapallas.com/docs/report-generation)**
+**[3. Report Generation](https://datapallas.com/docs/report-generation)**
 - Design pixel-perfect PDFs, Excel, HTML, and Word documents from any data source
 - Multi-format input: SQL, Excel, XML, CSV
 - [Large-scale generation](https://datapallas.com/docs/report-generation/large-scale) — seed millions of records and benchmark on your hardware
+
+**[4. Report Bursting & Automation](https://datapallas.com/docs/report-bursting)**
+- Split, personalize, and auto-deliver reports to the right people — via email, FTP, or cloud storage, at scale, on schedule
+- Built-in [quality assurance](https://datapallas.com/docs/report-distribution-qa) guarantees every delivery
+- Automate payslips, invoicing, and payment processing workflows
 
 **[5. Self-Service Document Portals](https://datapallas.com/docs/document-portal)**
 - Build secure portals for employees, customers, and partners — HR, billing, payments, education
