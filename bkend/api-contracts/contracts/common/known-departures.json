@@ -1,0 +1,5 @@
+{
+  "config/ShippedConfigSpec": {
+    "asbl/src/main/external-resources/db-template/config/_defaults/reporting.xml": "has <showadditionaltransformations> (ReportingSettings reads the singular) and <transformationoptions>, which no code reads (Findings, TODO 6)"
+  }
+}

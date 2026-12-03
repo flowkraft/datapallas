@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:27:53Z, tmux kraft-dp-api-contracts): RUNNING — TODO 5 ticked (CLI commands and server arguments specs green), committing; TODO 6 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:46:09Z, tmux kraft-dp-api-contracts): RUNNING — TODO 6 ticked (scripts, DSL, cube SQL and config specs green), committing; TODO 7 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -865,6 +865,12 @@ CLI and REST:
 - Seen by TODOs 4 and 5 (2026-12-03): `jasper` is registered twice, at the root and as `job jasper`
   (`cli/commands.txt`); the license endpoints are registered as `/api/system/license/`, with the trailing slash
   Angular calls (`rest/endpoints.txt`).
+- Seen by TODO 6 (2026-12-03): `config/_defaults/reporting.xml` has `<showadditionaltransformations>` (the class
+  reads `showadditionaltransformation`) and `<transformationoptions>`, which no code reads (in
+  `known-departures.json`); no settings loader sets a JAXB event handler, so an element the code no longer reads is
+  skipped silently in customers' files; the `olap-data-warehouse-analytics` skill shows a one-argument
+  `ctx.reportData(rows)`, which `BurstingContext` does not have (it takes the id and the rows); three running-total
+  measures (`RevenueRunning`, `RevenueYTD`, `InvoicedYTD`) generate SQL only with a date (`dsl/cube-sql.txt`).
 
 REST naming and shapes:
 
@@ -1660,7 +1666,7 @@ Phase 1, the safety net:
     test group are written optional (the group is 0..1). Lint: `ExecuteCommandResponseDto.progressId` is
     `@Nullable` (Spring's, a start only), closing 2 NullAway warnings (774 to 772), the code base's first
     `@Nullable`.
-- [ ] 6. Scripts, DSL and config files. In `scripts/`, `ShippedScriptsSpec`: every `ctx.<name>` in the shipped
+- [x] 6. Scripts, DSL and config files. In `scripts/`, `ShippedScriptsSpec`: every `ctx.<name>` in the shipped
   `.groovy` files and in the AI prompt examples exists on `BurstingContext` (reflection); every shipped script
   compiles (`GroovyShell.parse`, nothing runs). In `dsl/`, `ShippedDslFilesSpec`: every shipped DSL file of every type
   parses with its real parser and uses no unknown keyword (the known ones are those `KeywordsSpec` reads from the
@@ -1673,6 +1679,19 @@ Phase 1, the safety net:
   fails with a message naming the updater rule to add (`migrateScriptFile` or `migrateSettingsFile` in `updater.ts`).
   Done when: they pass in seconds on today's files (departures listed in `known-departures.json` with reasons), and a
   misspelled `ctx` name or a renamed DSL keyword in a scratch copy fails.
+  - Ticked 2026-12-03: 1681 rows green in about a minute on today's files (ShippedDslFilesSpec 149 in 15 s,
+    ShippedScriptsSpec 357 in 11 s, CubeSqlSpec 894, KeywordsSpec 254, ShippedConfigSpec 27). Throwaways in the
+    scratch copy failed as they should: `ctx.setings` in a shipped sample script, `labelField` renamed in
+    `ChartOptionsScript` (4 keyword rows, 42 shipped chart files), a renamed `BurstingContext` field. Choices: the
+    `ctx` names and the lifecycle script names are contracts of their own (`scripts/ctx.txt`, `scripts/lifecycle.txt`,
+    both ways, so a rename fails even where no shipped file uses it); the data script bindings are read by running the
+    real `Scripting` on a script that writes its own binding; shipped means `asbl` and the reporting template outside
+    `_apps` and `_internal`, the prompts being the AI prompt classes, the configuration screen's help and the AI Hub
+    skills; `cube-sql.txt` asks each member alone (a segment with the first measure), parameters unbound, and keeps
+    the generator's own "fails:" answer for the three running totals; a settings file fails on unknown elements only
+    (empty values the loader fills on purpose are not counted); cube metadata is checked against the tags the cube code
+    reads; `Payslips.xml` (data), WinSW's `rbsj.xml` and a Maven `pom.xml` are not settings. One departure:
+    `_defaults/reporting.xml` (Findings). All shipped scripts compile.
 - [ ] 7. Variables and the markers in customers' documents. In `variables/`, `VariablesSpec` writes
   `variables/names.txt` from `Variables.java` (every built-in name and the user variables `var0` to `var19`) and
   checks that every `${...}` in the shipped settings files, scripts, templates and samples names one of them

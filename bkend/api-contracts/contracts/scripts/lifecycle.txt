@@ -1,0 +1,31 @@
+# The lifecycle scripts: the setting of Scripts that names each one, and its file under scripts/burst (or its
+# internal folder), where every installation has it. CONTROLLER always runs, under that name.
+#
+# One line each: setting | file name.
+#
+# Customers' scripts/burst folders hold these files with their own code in them (protected area 1, the section "NO
+# BACKWARD COMPATIBILITY" of README.md). ShippedScriptsSpec writes the same lines from Scripts, checks both ways and
+# that each file ships. If a rename is meant, add the rule to migrateScriptFile in
+# frend/reporting/src/app/areas/electron-nodejs/updater.ts and update this file in the same commit; otherwise undo it.
+
+CONTROLLER | controller.groovy
+archive | archive.groovy
+beforeTemplateProcessing | beforeTemplateProcessing.groovy
+distributeReportErrorHandling | distributeReportErrorHandling.groovy
+distributedBy | distributed_by.groovy
+email | email.groovy
+endBursting | endBursting.groovy
+endDistributeDocument | endDistributeDocument.groovy
+endExtractDocument | endExtractDocument.groovy
+endParsePage | endParsePage.groovy
+parsePageTokens | parsePageTokens.groovy
+quarantineDocument | quarantineDocument.groovy
+sms | twilio.groovy
+startBursting | startBursting.groovy
+startDistributeDocument | startDistributeDocument.groovy
+startExtractDocument | startExtractDocument.groovy
+startParsePage | startParsePage.groovy
+stats | stats.groovy
+transformFetchedData | transformFetchedData.groovy
+upload | upload.groovy
+webUpload | web_upload.groovy

@@ -1,0 +1,57 @@
+# What a script reaches on ctx (BurstingContext): every public field and method, with its type.
+#
+# One line each: name | field | type, or name(argument types) | method | return type. Groovy also reaches a getter
+# as a property (ctx.lastException).
+#
+# Customers' own scripts use these names, and they are kept across versions (protected area 1, the section "NO
+# BACKWARD COMPATIBILITY" of README.md). ShippedScriptsSpec writes the same lines from the class and checks both ways,
+# and checks that every ctx name in the shipped scripts and the AI prompts is one of them. If a change is meant, add
+# the rule to migrateScriptFile in frend/reporting/src/app/areas/electron-nodejs/updater.ts, update the shipped files
+# and this file in the same commit; otherwise undo the change.
+
+additionalInformation | field | Object
+archiveFilePath | field | String
+attachments | field | List<String>
+backupFolder | field | String
+burstTokens | field | List<String>
+configurationFilePath | field | String
+currentPageIndex | field | int
+currentPageText | field | String
+currentPageTokens | field | String[]
+dbManager | field | DatabaseConnectionManager
+dbSql | field | Sql
+emailConnection | field | EmailConnection
+extractedFilePath | field | String
+extractedFilePaths | field | Map<String, String>
+extractedFilePathsAfterSplitting2ndTime | field | Map<String, String>
+getConnection(String) | method | Sql
+getLastException() | method | Exception
+inputDocumentFilePath | field | String
+isQARunningMode | field | boolean
+lastException | field | Exception
+logsArchivesFolder | field | String
+logsFolder | field | String
+namedDbSql | field | Map<String, Sql>
+numberOfDistributedFiles | field | int
+numberOfExtractedFiles | field | int
+numberOfMessagesSent | field | int
+numberOfPages | field | int
+numberOfQuarantinedFiles | field | int
+numberOfSkippedFiles | field | int
+outputFolder | field | String
+previousPageText | field | String
+quarantineFolder | field | String
+reportColumnNames | field | List<String>
+reportData | field | List<LinkedHashMap<String, Object>>
+reportData(String, List<?>) | method | void
+scripts | field | Scripts
+setLastException(Exception) | method | void
+settings | field | Settings
+skipCurrentFileDistribution | field | boolean
+sql | field | SqlExecutor
+statementTimeoutSeconds | field | int
+tempFolder | field | String
+testName | field | String
+toString() | method | String
+token | field | String
+variables | field | Variables
