@@ -296,8 +296,10 @@ services:
 
       # The token Claude Code shows the key-proxy (see environment above), read-only
       - code-server-key-proxy:/run/key-proxy:ro
+    # This machine only: code-server runs with --auth none (an editor and a terminal in this container), and the
+    # Agora links to it at http://localhost:8442 (CODE_SERVER_URL above).
     ports:
-      - "8442:8443"  # Code Server (VS Code in browser)
+      - "127.0.0.1:8442:8443"  # Code Server (VS Code in browser)
     restart: unless-stopped
     networks:
       - ai-hub-network

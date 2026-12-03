@@ -228,7 +228,9 @@ services:
     image: supabase/studio:2026.02.16-sha-26c615c
     restart: unless-stopped
     ports:
-      - "${SUPABASE_STUDIO_PORT:-3100}:3000/tcp"
+      # This machine only (127.0.0.1): Studio has no sign-in of its own (the dashboard user and password are
+      # Kong's, on SUPABASE_KONG_PORT), and every URL here is localhost.
+      - "127.0.0.1:${SUPABASE_STUDIO_PORT:-3100}:3000/tcp"
     depends_on:
       analytics:
         condition: service_healthy

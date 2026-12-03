@@ -35,8 +35,9 @@ services:
       --IdentityProvider.token=''
       --ServerApp.password=''
       --ServerApp.root_dir=/home/jovyan/work
+    # This machine only (127.0.0.1): with no token and no password, a notebook runs any code.
     ports:
-      - "${HOST_PORT:-8888}:8888"
+      - "127.0.0.1:${HOST_PORT:-8888}:8888"
     restart: unless-stopped
     healthcheck:
       # /api is the lightest endpoint that proves the server is actually serving, not just
