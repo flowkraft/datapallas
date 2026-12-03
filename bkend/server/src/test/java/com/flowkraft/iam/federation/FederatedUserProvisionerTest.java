@@ -251,7 +251,7 @@ class FederatedUserProvisionerTest {
 	@Test
 	void anUnknownConfiguredTenantFallsBackToDefault() {
 
-		provisioner.provision("jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, "no-such-tenant");
+		provisioner.provision(idOf("jane.smith"), "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, "no-such-tenant");
 
 		assertEquals(Role.JOB_OPERATOR, roleOf("jane.smith"));
 	}
@@ -272,19 +272,19 @@ class FederatedUserProvisionerTest {
 				new IamUserDetailsService(iamService), provisioner);
 		groupRoleMap.put("DataPallas-Admins", "ADMIN");
 
-		assertFalse(bridge.adopt("jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE).isEmpty(),
-				"an active person is let in");
+		assertFalse(bridge.adopt(idOf("jane.smith"), "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE).authorities().isEmpty(), "an active person is let in");
 
 		iamService.disableUser("jane.smith");
 
-		assertTrue(bridge.adopt("jane.smith", List.of("ROLE_DataPallas-Admins"), groupRoleMap, DEFAULT_ROLE,
-				Tenant.DEFAULT_CODE).isEmpty(), "a disabled person gets no session");
+		assertTrue(bridge.adopt(idOf("jane.smith"), "jane.smith", List.of("ROLE_DataPallas-Admins"), groupRoleMap,
+				DEFAULT_ROLE, Tenant.DEFAULT_CODE).authorities().isEmpty(), "a disabled person gets no session");
 		assertEquals(Role.JOB_OPERATOR, roleOf("jane.smith"), "and the attempt must not change their role");
 
 		iamService.enableUser("jane.smith");
 
-		assertFalse(bridge.adopt("jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE).isEmpty(),
-				"Enable lets them back in");
+		assertFalse(bridge.adopt(idOf("jane.smith"), "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE).authorities().isEmpty(), "Enable lets them back in");
 	}
 
 	/**
@@ -307,11 +307,123 @@ class FederatedUserProvisionerTest {
 	}
 
 	// ============================================================
+	// linking: by the provider's subject, never by the name alone
+	// ============================================================
+
+	/** A returning person is found by their subject, whatever name the provider sends this time. */
+	@Test
+	void aReturningIdentityIsFoundBySubjectWhateverNameItSends() {
+
+		long id = provisioner.provision(KC_JANE, "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE).orElseThrow().id();
+
+		AppUser again = provisioner.provision(KC_JANE, "jane.renamed", List.of(), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE).orElseThrow();
+
+		assertEquals(id, again.id());
+		assertEquals("jane.smith", again.username());
+		assertTrue(repository.findUserByUsername("jane.renamed").isEmpty(), "no second record for the new name");
+	}
+
+	/** Another identity sending a name already linked does not become that user: not from the same provider, not from another. */
+	@Test
+	void aSecondIdentityWithATakenNameIsRefused() {
+
+		provisioner.provision(KC_JANE, "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE)
+				.orElseThrow();
+
+		assertTrue(provisioner.provision(new FederatedUserProvisioner.Identity("oidc:keycloak", "someone-else"),
+				"jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE).isEmpty());
+		assertTrue(provisioner.provision(new FederatedUserProvisioner.Identity("oidc:other-idp", "x-1"),
+				"jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE).isEmpty());
+		assertEquals(1, repository.countFederatedIdentities(repository.findUserByUsername("jane.smith").orElseThrow().id()));
+	}
+
+	/** A local account somebody signs in to with a password, or a platform administrator, is never taken by name. */
+	@Test
+	void aLocalAccountWithAPasswordIsNotLinkedByName() {
+
+		repository.insertUser("bob", null, new BCryptPasswordEncoder().encode("secret-1"), false);
+		repository.insertUser("platform", null, null, true);
+		groupRoleMap.put("Admins", "ADMIN");
+
+		for (String name : List.of("bob", "platform", IamService.DEFAULT_SERVER_USERNAME)) {
+			assertTrue(provisioner.provision(new FederatedUserProvisioner.Identity("oidc:any", "sub-" + name), name,
+					List.of("Admins"), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE).isEmpty(), name);
+			assertEquals(0, repository.countFederatedIdentities(repository.findUserByUsername(name).orElseThrow().id()), name);
+		}
+
+		FederatedIdentityBridge bridge = new FederatedIdentityBridge(iamService,
+				new IamUserDetailsService(iamService), provisioner);
+		assertTrue(bridge.adopt(new FederatedUserProvisioner.Identity("oidc:any", "sub-admin"),
+				IamService.DEFAULT_SERVER_USERNAME, List.of("Admins"), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE)
+				.authorities().isEmpty(), "no session as the default administrator");
+	}
+
+	/** A record with no password and no link (made by an earlier build) is linked to the first identity, then kept. */
+	@Test
+	void aRecordWithoutPasswordOrLinkIsLinkedOnce() {
+
+		long id = repository.insertUser("legacy", null, null, false).id();
+
+		assertEquals(id, provisioner.provision(KC_JANE, "legacy", List.of(), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE).orElseThrow().id());
+		assertTrue(provisioner.provision(new FederatedUserProvisioner.Identity("ldap", "cn=legacy"), "legacy",
+				List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE).isEmpty());
+	}
+
+	/** The session carries the linked record's name, not the claim the provider sent this time. */
+	@Test
+	void theBridgeAdoptsTheLinkedName() {
+
+		FederatedIdentityBridge bridge = new FederatedIdentityBridge(iamService,
+				new IamUserDetailsService(iamService), provisioner);
+		bridge.adopt(KC_JANE, "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE);
+
+		FederatedIdentityBridge.Adopted adopted = bridge.adopt(KC_JANE, "jsmith", List.of(), groupRoleMap,
+				DEFAULT_ROLE, Tenant.DEFAULT_CODE);
+
+		assertEquals("jane.smith", adopted.username());
+		assertFalse(adopted.authorities().isEmpty());
+	}
+
+	/** No subject, no sign-in: the name alone is not enough to find or make anybody. */
+	@Test
+	void anIdentityWithoutSubjectIsRefused() {
+
+		assertTrue(provisioner.provision(new FederatedUserProvisioner.Identity("oidc:keycloak", " "), "jane.smith",
+				List.of(), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE).isEmpty());
+		assertTrue(repository.findUserByUsername("jane.smith").isEmpty());
+	}
+
+	/** Deleting a user takes their links with them, so the subject can be placed afresh. */
+	@Test
+	void deletingAUserRemovesItsLinks() {
+
+		long id = provisioner.provision(KC_JANE, "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE).orElseThrow().id();
+		repository.deleteUser(id);
+
+		assertEquals(0, repository.countFederatedIdentities(id));
+		assertTrue(provisioner.provision(KC_JANE, "jane.smith", List.of(), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE).isPresent());
+	}
+
+	// ============================================================
 	// helpers
 	// ============================================================
 
+	private static final FederatedUserProvisioner.Identity KC_JANE = new FederatedUserProvisioner.Identity(
+			"oidc:keycloak", "6f1c-jane");
+
+	/** Each test name stands for one person at one provider. */
+	private static FederatedUserProvisioner.Identity idOf(String username) {
+		return new FederatedUserProvisioner.Identity("test", "sub-" + username);
+	}
+
 	private void provision(String username, String... groups) {
-		provisioner.provision(username, List.of(groups), groupRoleMap, DEFAULT_ROLE, Tenant.DEFAULT_CODE);
+		provisioner.provision(idOf(username), username, List.of(groups), groupRoleMap, DEFAULT_ROLE,
+				Tenant.DEFAULT_CODE);
 	}
 
 	private Role roleOf(String username) {

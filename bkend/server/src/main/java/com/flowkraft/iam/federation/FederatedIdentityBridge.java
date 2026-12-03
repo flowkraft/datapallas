@@ -3,6 +3,7 @@ package com.flowkraft.iam.federation;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
@@ -46,23 +47,36 @@ public class FederatedIdentityBridge {
 	}
 
 	/**
-	 * Provision the user and return the authorities their session should carry.
+	 * The local user a federated sign-in becomes: the name the session carries (the linked record's, which
+	 * need not be the provider's current username claim) and its authorities. No authorities: no session.
+	 */
+	public record Adopted(String username, List<GrantedAuthority> authorities) {
+
+		static final Adopted NONE = new Adopted(null, List.of());
+	}
+
+	/**
+	 * Provision the user and return who the session is for and the authorities it should carry.
 	 *
-	 * @return DataPallas authorities, or an empty list if the user could not be placed or has been
-	 *         disabled — an empty list means a session with no rights, which is the correct outcome for
+	 * @return the local username and DataPallas authorities; no authorities if the identity may not use
+	 *         this installation (see {@link FederatedUserProvisioner#provision}), the user could not be
+	 *         placed or has been disabled — a session with no rights, which is the correct outcome for
 	 *         someone the identity provider vouches for but DataPallas cannot situate or has switched off.
 	 */
-	public List<GrantedAuthority> adopt(String username, Collection<String> groups, Map<String, String> groupRoleMap,
-			String defaultRole, String defaultTenant) {
+	public Adopted adopt(FederatedUserProvisioner.Identity identity, String username, Collection<String> groups,
+			Map<String, String> groupRoleMap, String defaultRole, String defaultTenant) {
 
 		// Somebody an administrator has disabled gets no session, whatever the provider says — and is not
-		// provisioned either, so Enable puts them back with the role and groups they had.
-		if (iamService.findUser(username).filter(user -> !user.isActive()).isPresent())
-			return List.of();
+		// provisioned either (the provisioner leaves a disabled record as it is), so Enable puts them back
+		// with the role and groups they had.
+		Optional<AppUser> user = provisioner.provision(identity, username, groups, groupRoleMap, defaultRole,
+				defaultTenant);
+		if (user.isEmpty() || !user.get().isActive())
+			return Adopted.NONE;
 
-		provisioner.provision(username, groups, groupRoleMap, defaultRole, defaultTenant);
-
-		return iamService.findUser(username).map(this::authoritiesOf).orElseGet(List::of);
+		return iamService.findUser(user.get().username())
+				.map(found -> new Adopted(found.username(), authoritiesOf(found)))
+				.orElse(Adopted.NONE);
 	}
 
 	private List<GrantedAuthority> authoritiesOf(AppUser user) {

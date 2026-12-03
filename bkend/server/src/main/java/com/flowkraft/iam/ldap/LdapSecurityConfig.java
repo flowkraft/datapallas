@@ -17,11 +17,13 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
 
 import com.flowkraft.iam.federation.FederatedIdentityBridge;
+import com.flowkraft.iam.federation.FederatedUserProvisioner;
 import org.springframework.security.ldap.authentication.BindAuthenticator;
 import org.springframework.security.ldap.authentication.LdapAuthenticationProvider;
 import org.springframework.security.ldap.authentication.ad.ActiveDirectoryLdapAuthenticationProvider;
 import org.springframework.security.ldap.search.FilterBasedLdapUserSearch;
 import org.springframework.security.ldap.userdetails.DefaultLdapAuthoritiesPopulator;
+import org.springframework.security.ldap.userdetails.LdapUserDetails;
 
 /**
  * Points DataPallas at a corporate directory — and does nothing at all unless asked to.
@@ -91,14 +93,15 @@ public class LdapSecurityConfig {
 				List<String> groups = authenticated.getAuthorities().stream()
 						.map(GrantedAuthority::getAuthority).toList();
 
-				List<GrantedAuthority> authorities = bridge.adopt(authenticated.getName(), groups,
-						properties.getGroupRoleMap(), properties.getDefaultRole(), properties.getDefaultTenant());
+				FederatedIdentityBridge.Adopted user = bridge.adopt(ldapIdentity(authenticated),
+						authenticated.getName(), groups, properties.getGroupRoleMap(), properties.getDefaultRole(),
+						properties.getDefaultTenant());
 
-				if (authorities.isEmpty())
+				if (user.authorities().isEmpty())
 					throw new BadCredentialsException("No DataPallas role for directory user");
 
 				UsernamePasswordAuthenticationToken adopted = new UsernamePasswordAuthenticationToken(
-						authenticated.getName(), null, authorities);
+						user.username(), null, user.authorities());
 				adopted.setDetails(authenticated.getDetails());
 
 				return adopted;
@@ -109,6 +112,18 @@ public class LdapSecurityConfig {
 				return directory.supports(authenticationClass);
 			}
 		};
+	}
+
+	/**
+	 * What a returning directory user is found by: the entry's DN when the directory gives one (it is the
+	 * entry, whatever name is typed), else the name the directory accepted.
+	 */
+	static FederatedUserProvisioner.Identity ldapIdentity(Authentication authenticated) {
+		String subject = authenticated.getPrincipal() instanceof LdapUserDetails details
+				&& StringUtils.isNotBlank(details.getDn())
+						? details.getDn()
+						: StringUtils.lowerCase(StringUtils.trimToNull(authenticated.getName()));
+		return new FederatedUserProvisioner.Identity("ldap", subject);
 	}
 
 	/**

@@ -75,6 +75,22 @@ public class IamRepository {
 		return queryOne("SELECT * FROM app_user WHERE username = ?", this::readUser, username);
 	}
 
+	/** The user an identity provider's subject was linked to on its first sign-in. */
+	public Optional<AppUser> findUserByFederatedIdentity(String provider, String subject) {
+		return queryOne("SELECT u.* FROM app_user u JOIN federated_identity f ON f.user_id = u.id"
+				+ " WHERE f.provider = ? AND f.subject = ?", this::readUser, provider, subject);
+	}
+
+	/** How many provider identities sign in as this user. */
+	public int countFederatedIdentities(long userId) {
+		return count("SELECT COUNT(*) FROM federated_identity WHERE user_id = ?", userId);
+	}
+
+	public void linkFederatedIdentity(long userId, String provider, String subject) {
+		execute("INSERT INTO federated_identity (provider, subject, user_id, created_at) VALUES (?, ?, ?, datetime('now'))",
+				provider, subject, userId);
+	}
+
 	public List<AppUser> findUsersInTenant(long tenantId) {
 		return queryMany(
 				"SELECT u.* FROM app_user u JOIN membership m ON m.user_id = u.id "

@@ -39,24 +39,46 @@ public class FederatedUserProvisioner {
 	}
 
 	/**
-	 * Ensure the user has a local record and a role, and keep the role in step with their groups on
-	 * every sign-in.
+	 * Who the identity provider says this is: the provider (for example {@code oidc:keycloak}, {@code ldap}) and its
+	 * stable subject for the person (OIDC {@code sub}, the directory's DN). Never the display or user name, which
+	 * some providers let people choose.
+	 */
+	public record Identity(String provider, String subject) {
+
+		public boolean isComplete() {
+			return StringUtils.isNotBlank(provider) && StringUtils.isNotBlank(subject);
+		}
+	}
+
+	/**
+	 * Find or create the local record for this identity, and keep its role in step with the groups on every
+	 * sign-in.
+	 *
+	 * <p>The record is found by the identity, linked on its first sign-in. The username claim only names a new
+	 * record, or picks an existing one for that first link, and only when nobody else can sign in to it: no
+	 * password and no other provider identity. Anything else is refused, so a provider that lets people choose
+	 * their name cannot sign anybody in as an existing account, an administrator's included. An administrator who
+	 * wants a local account to be signed in to from a provider removes its password first.
 	 *
 	 * <p>Re-applying the mapping each time is deliberate: removing someone from the admins group at the
 	 * identity provider should take their rights away here too, without anybody remembering to mirror
-	 * the change. A role set by hand in DataPallas is preserved only while no group matches.
+	 * the change. A role set by hand in DataPallas is preserved only while no group matches. A disabled
+	 * record is returned untouched (the caller refuses it).
 	 *
+	 * @param identity      the provider and its subject for this person
+	 * @param username      the name the provider gave, for a new record
 	 * @param groups        group or role names as the identity provider reports them
 	 * @param groupRoleMap  provider group to DataPallas role; may be empty
 	 * @param defaultRole   used on first sign-in when no group matched
 	 * @param defaultTenant tenant the user is placed in
+	 * @return the local record, or empty when this identity may not sign in here
 	 */
-	public void provision(String username, Collection<String> groups, Map<String, String> groupRoleMap,
-			String defaultRole, String defaultTenant) {
+	public Optional<AppUser> provision(Identity identity, String username, Collection<String> groups,
+			Map<String, String> groupRoleMap, String defaultRole, String defaultTenant) {
 
 		String cleanUsername = StringUtils.trimToEmpty(username);
-		if (StringUtils.isBlank(cleanUsername))
-			return;
+		if (identity == null || !identity.isComplete() || StringUtils.isBlank(cleanUsername))
+			return Optional.empty();
 
 		Tenant tenant = repository.findTenantByCode(StringUtils.defaultIfBlank(defaultTenant, Tenant.DEFAULT_CODE))
 				.or(() -> repository.findTenantByCode(Tenant.DEFAULT_CODE))
@@ -64,14 +86,13 @@ public class FederatedUserProvisioner {
 
 		if (tenant == null) {
 			log.error("Cannot place federated user '{}': tenant '{}' does not exist", cleanUsername, defaultTenant);
-			return;
+			return Optional.empty();
 		}
 
-		// No password: the identity provider is the only way to authenticate as this person.
-		AppUser user = repository.findUserByUsername(cleanUsername).orElseGet(() -> {
-			log.info("First sign-in for federated user '{}' — creating a local record", cleanUsername);
-			return repository.insertUser(cleanUsername, null, null, false);
-		});
+		Optional<AppUser> found = linkedOrNew(identity, cleanUsername);
+		if (found.isEmpty() || !found.get().isActive())
+			return found;
+		AppUser user = found.get();
 
 		Optional<Role> mapped = roleFromGroups(groups, groupRoleMap);
 
@@ -80,6 +101,40 @@ public class FederatedUserProvisioner {
 		} else if (repository.findRole(user.id(), tenant.id()).isEmpty()) {
 			repository.upsertMembership(user.id(), tenant.id(), parseRole(defaultRole));
 		}
+
+		return Optional.of(user);
+	}
+
+	private Optional<AppUser> linkedOrNew(Identity identity, String username) {
+
+		Optional<AppUser> linked = repository.findUserByFederatedIdentity(identity.provider(), identity.subject());
+		if (linked.isPresent())
+			return linked;
+
+		Optional<AppUser> named = repository.findUserByUsername(username);
+		if (named.isEmpty()) {
+			// No password: the identity provider is the only way to authenticate as this person.
+			log.info("First sign-in for federated user '{}' ({}) — creating a local record", username,
+					identity.provider());
+			AppUser created = repository.insertUser(username, null, null, false);
+			repository.linkFederatedIdentity(created.id(), identity.provider(), identity.subject());
+			return Optional.of(created);
+		}
+
+		AppUser existing = named.get();
+		if (StringUtils.isNotEmpty(existing.passwordHash()) || existing.platformAdmin()
+				|| repository.countFederatedIdentities(existing.id()) > 0) {
+			log.warn("{} sign-in refused: the name '{}' belongs to a local account that has a password or is"
+					+ " already linked to another identity. To let this identity use it, an administrator removes"
+					+ " that account's password (or its other link), or renames one of the two.",
+					identity.provider(), username);
+			return Optional.empty();
+		}
+
+		log.info("Federated user '{}' ({}) linked to the existing local record of that name, which had no password",
+				username, identity.provider());
+		repository.linkFederatedIdentity(existing.id(), identity.provider(), identity.subject());
+		return Optional.of(existing);
 	}
 
 	/**

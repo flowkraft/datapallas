@@ -60,6 +60,7 @@ public class FederatedLoginSuccessHandler implements AuthenticationSuccessHandle
 
 	private final FederatedIdentityBridge bridge;
 	private final Function<Authentication, Map<String, Object>> claims;
+	private final Function<Authentication, FederatedUserProvisioner.Identity> identityOf;
 	private final List<String> usernameKeys;
 	private final List<String> groupKeys;
 	private final Map<String, String> groupRoleMap;
@@ -71,12 +72,14 @@ public class FederatedLoginSuccessHandler implements AuthenticationSuccessHandle
 	private final SavedRequestAwareAuthenticationSuccessHandler redirect = new SavedRequestAwareAuthenticationSuccessHandler();
 
 	public FederatedLoginSuccessHandler(FederatedIdentityBridge bridge, String protocol,
-			Function<Authentication, Map<String, Object>> claims, List<String> usernameKeys, List<String> groupKeys,
-			Map<String, String> groupRoleMap, String defaultRole, String defaultTenant) {
+			Function<Authentication, Map<String, Object>> claims,
+			Function<Authentication, FederatedUserProvisioner.Identity> identityOf, List<String> usernameKeys,
+			List<String> groupKeys, Map<String, String> groupRoleMap, String defaultRole, String defaultTenant) {
 
 		this.bridge = bridge;
 		this.protocol = protocol;
 		this.claims = claims;
+		this.identityOf = identityOf;
 		this.usernameKeys = usernameKeys;
 		this.groupKeys = groupKeys;
 		this.groupRoleMap = groupRoleMap;
@@ -102,15 +105,25 @@ public class FederatedLoginSuccessHandler implements AuthenticationSuccessHandle
 			return;
 		}
 
+		FederatedUserProvisioner.Identity identity = identityOf.apply(authentication);
+		if (identity == null || !identity.isComplete()) {
+			log.warn("{} login succeeded but the provider gave no stable subject for '{}'", protocol, username);
+			denyAccess(request, response);
+			return;
+		}
+
 		Set<String> groups = FederatedClaims.groups(attributes, groupKeys);
 
-		List<GrantedAuthority> authorities = bridge.adopt(username, groups, groupRoleMap, defaultRole, defaultTenant);
+		FederatedIdentityBridge.Adopted adoptedUser = bridge.adopt(identity, username, groups, groupRoleMap,
+				defaultRole, defaultTenant);
+		List<GrantedAuthority> authorities = adoptedUser.authorities();
 
 		if (authorities.isEmpty()) {
 			log.warn("{} user '{}' has no DataPallas role — refusing the session", protocol, username);
 			denyAccess(request, response);
 			return;
 		}
+		username = adoptedUser.username();
 
 		log.info("{} login for '{}' — groups {} mapped to {}", protocol, username, groups,
 				authorities.stream().map(GrantedAuthority::getAuthority).collect(Collectors.joining(", ")));

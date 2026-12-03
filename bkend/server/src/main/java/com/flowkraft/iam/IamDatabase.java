@@ -181,6 +181,19 @@ public class IamDatabase {
 					    PRIMARY KEY (user_id, tenant_id)
 					)""");
 
+			// Who an identity provider says a federated user is: the provider and its stable subject (OIDC
+			// sub, the directory's DN), never the name, which a provider may let people choose. A returning
+			// person is found by this row; a name only ever leads to a first link, and only to an account
+			// nobody else can sign in to (see FederatedUserProvisioner).
+			st.execute("""
+					CREATE TABLE IF NOT EXISTS federated_identity (
+					    provider   TEXT    NOT NULL,
+					    subject    TEXT    NOT NULL,
+					    user_id    INTEGER NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+					    created_at TEXT    NOT NULL,
+					    PRIMARY KEY (provider, subject)
+					)""");
+
 			// Machine callers: the Agora proxy, and any embedding app that needs a credential it can
 			// actually carry. Only the hash is stored — a lost token is reissued, never recovered.
 			st.execute("""
@@ -307,6 +320,7 @@ public class IamDatabase {
 			backfillGroupSlugs(conn);
 
 			st.execute("CREATE INDEX IF NOT EXISTS idx_membership_user ON membership(user_id)");
+			st.execute("CREATE INDEX IF NOT EXISTS idx_federated_identity_user ON federated_identity(user_id)");
 			st.execute("CREATE INDEX IF NOT EXISTS idx_share_resource ON share_token(resource_type, resource_id)");
 			st.execute("CREATE INDEX IF NOT EXISTS idx_user_group_member_user ON user_group_member(user_id)");
 			st.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_user_group_slug ON user_group(tenant_id, slug)");

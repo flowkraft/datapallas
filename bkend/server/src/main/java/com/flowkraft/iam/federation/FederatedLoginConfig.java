@@ -8,6 +8,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
 /**
@@ -64,6 +66,7 @@ public class FederatedLoginConfig {
 		FederatedLoginSuccessHandler success = new FederatedLoginSuccessHandler(bridge, "OIDC",
 				authentication -> authentication.getPrincipal() instanceof OAuth2User user ? user.getAttributes()
 						: Map.of(),
+				FederatedLoginConfig::oidcIdentity,
 				properties.getUsernameClaims(), properties.getGroupsClaims(), properties.getGroupRoleMap(),
 				properties.getDefaultRole(), properties.getDefaultTenant());
 
@@ -71,5 +74,22 @@ public class FederatedLoginConfig {
 				// The Angular login route, so a failed federated sign-in lands somewhere that can say so
 				// rather than on Spring's generated error page.
 				.failureUrl("/#/login?federation=failed"));
+	}
+
+	/**
+	 * What a returning OIDC user is found by: the client registration they signed in through and the
+	 * {@code sub} claim, which the provider never reassigns, unlike the username claims; {@code id} for a
+	 * plain OAuth2 provider that sends no {@code sub}.
+	 */
+	static FederatedUserProvisioner.Identity oidcIdentity(Authentication authentication) {
+		String registration = authentication instanceof OAuth2AuthenticationToken token
+				? token.getAuthorizedClientRegistrationId()
+				: "";
+		Map<String, Object> attributes = authentication.getPrincipal() instanceof OAuth2User user
+				? user.getAttributes()
+				: Map.of();
+		Object subject = attributes.get("sub") != null ? attributes.get("sub") : attributes.get("id");
+		return new FederatedUserProvisioner.Identity("oidc:" + registration,
+				subject == null ? null : subject.toString().trim());
 	}
 }
