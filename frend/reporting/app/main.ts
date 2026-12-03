@@ -271,6 +271,12 @@ const OWN_DASHBOARD_PAGE = new RegExp(`^http://(localhost|127\\.0\\.0\\.1):${SER
  * Server edition signs people in, and its browser is sent to sign in like any other.
  */
 async function openInUsersBrowser(url: string): Promise<void> {
+  // Web pages and mail only. Anything else (file:, smb:, a protocol some program registered) would
+  // hand the operating system a link the page chose, and that can start a program.
+  if (!LEAVES_FOR_THE_BROWSER.has(schemeOf(url))) {
+    log.warn(`openInUsersBrowser: not opening a ${schemeOf(url) || 'malformed'} link`);
+    return;
+  }
   let target = url;
   const ownDashboard = isServerEdition() ? null : OWN_DASHBOARD_PAGE.exec(url);
   const key = ownDashboard ? readInstallationKey() : '';
@@ -292,6 +298,46 @@ async function openInUsersBrowser(url: string): Promise<void> {
     }
   }
   await shell.openExternal(target);
+}
+
+const LEAVES_FOR_THE_BROWSER = new Set(['http:', 'https:', 'mailto:']);
+
+function schemeOf(url: string): string {
+  try {
+    return new URL(url).protocol;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Whether a navigation keeps the window on the page it is showing: the same origin for a page served
+ * over http, the same file for the packaged app (its routes change only the part after #).
+ */
+function staysOnThisPage(target: string, current: string): boolean {
+  try {
+    const to = new URL(target);
+    const from = new URL(current);
+    if (from.protocol === 'file:') return to.protocol === 'file:' && to.pathname === from.pathname;
+    return to.origin === from.origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The file explorer's Download: a page change to the window's own backend that answers with an
+ * attachment, so Electron saves the file and the page stays. Sent to the browser instead, it would
+ * arrive without the installation key this window's requests carry.
+ */
+function isOwnDownload(target: string): boolean {
+  try {
+    const to = new URL(target);
+    return (to.origin === `http://localhost:${SERVER_PORT}` || to.origin === `http://127.0.0.1:${SERVER_PORT}`)
+      && to.pathname === '/api/system/fs/explorer/file-downloader';
+  } catch {
+    return false;
+  }
 }
 
 // wait for a TCP connection to a port (returns true if connected within timeout)
@@ -376,7 +422,10 @@ function createWindow(): BrowserWindow {
     webPreferences: {
       ['enableRemoteModule' as any]: true,
       nodeIntegration: true,
-      webSecurity: false,
+      // The packaged app is a file:// page calling its backend on http://localhost, which only works
+      // with this off. The Server edition loads from the server it talks to (below), so it keeps the
+      // browser's own rules.
+      webSecurity: isServerEdition(),
       allowRunningInsecureContent: serve,
       contextIsolation: false,
     },
@@ -399,6 +448,16 @@ function createWindow(): BrowserWindow {
   win.webContents.setWindowOpenHandler(({ url }) => {
     openInUsersBrowser(url).catch((err) => log.warn('openInUsersBrowser failed', err));
     return { action: 'deny' };
+  });
+
+  // This window runs with Node, so it shows the app and nothing else: a link to anywhere else opens
+  // in the user's browser instead. Compared with the page on screen, so a sign-in form of the
+  // identity provider the server redirected to (Server edition) still posts back to itself.
+  const mainContents = win.webContents;
+  mainContents.on('will-navigate', (event, url) => {
+    if (staysOnThisPage(url, mainContents.getURL()) || isOwnDownload(url)) return;
+    event.preventDefault();
+    openInUsersBrowser(url).catch((err) => log.warn('openInUsersBrowser failed', err));
   });
 
   const electronRemote = require('@electron/remote/main');
