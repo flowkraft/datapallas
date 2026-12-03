@@ -8,6 +8,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.flowkraft.common.Constants;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -39,6 +41,14 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         this.apiKeyManager = apiKeyManager;
     }
     
+    /**
+     * {@code /api/ws} and the paths SockJS adds under it ({@code /info},
+     * {@code /{server}/{session}/{transport}}), which carry the query string of the endpoint URL.
+     */
+    static boolean isWebSocketEndpoint(String path) {
+        return path != null && (path.equals(Constants.WS_ENDPOINT) || path.startsWith(Constants.WS_ENDPOINT + "/"));
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, 
                                     HttpServletResponse response, 
@@ -60,8 +70,9 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
             String apiKey = request.getHeader(API_KEY_HEADER);
 
             // SockJS cannot set headers on its handshake, so the WebSocket endpoint accepts the key as
-            // a query parameter instead.
-            if ((apiKey == null || apiKey.isEmpty()) && request.getRequestURI().contains("/ws")) {
+            // a query parameter instead - that endpoint only, never elsewhere, where a key in a URL
+            // would end up in logs and browser history for nothing.
+            if ((apiKey == null || apiKey.isEmpty()) && isWebSocketEndpoint(path)) {
                 apiKey = request.getParameter(ACCESS_TOKEN_PARAM);
             }
 

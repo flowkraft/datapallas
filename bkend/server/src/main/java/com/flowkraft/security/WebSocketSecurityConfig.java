@@ -1,6 +1,8 @@
 package com.flowkraft.security;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import java.security.Principal;
+import java.util.Map;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -12,112 +14,67 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
+import com.flowkraft.common.Constants;
+import com.flowkraft.iam.Role;
 
 /**
- * WebSocket Security Configuration.
- * 
- * Secures WebSocket/STOMP connections using the same dual authentication pattern as REST:
- * 
- * 1. SESSION (for Angular web mode):
- *    - SockJS automatically includes cookies (JSESSIONID)
- *    - Session is already authenticated via Spring Security
- *    - Validated during handshake via WebSocketHandshakeInterceptor
- * 
- * 2. API KEY (for Electron/Grails/WordPress):
- *    - Passed as query parameter: /api/ws?access_token=XXX
- *    - Validated during STOMP CONNECT via ChannelInterceptor
- * 
- * This is the standard Spring Security approach for WebSocket security.
+ * Who may listen on which WebSocket topic.
+ *
+ * <p>Who may connect at all is decided once, by the HTTP chain: the SockJS handshake on {@code /api/ws}
+ * is an ordinary request that needs a signed-in caller - a session cookie, or the installation key
+ * ({@code X-API-Key}, or {@code ?access_token} on that endpoint, see ApiKeyAuthenticationFilter). The
+ * caller it authenticated is the WebSocket session's user.
+ *
+ * <p>What a connected caller may hear is decided here, on SUBSCRIBE, per topic: both topics carry
+ * Processing information (the jobs that run, the log lines being tailed), so both need the role that
+ * may read logs, {@link Role#JOB_OPERATOR} (held by every stronger role too). Any other destination is
+ * refused. A refused SUBSCRIBE ends the connection with an ERROR frame.
  */
 @Configuration
 @Order(Ordered.HIGHEST_PRECEDENCE + 99)
 public class WebSocketSecurityConfig implements WebSocketMessageBrokerConfigurer {
 
-    @Autowired
-    private ApiKeyManager apiKeyManager;
+	@Value("${DataPallas.security.enabled:true}")
+	private boolean securityEnabled;
 
-    @Value("${DataPallas.security.enabled:true}")
-    private boolean securityEnabled;
+	@Override
+	public void configureClientInboundChannel(ChannelRegistration registration) {
+		registration.interceptors(new SubscribeCheck(securityEnabled));
+	}
 
-    @Override
-    public void configureClientInboundChannel(ChannelRegistration registration) {
-        registration.interceptors(new ChannelInterceptor() {
-            @Override
-            public Message<?> preSend(Message<?> message, MessageChannel channel) {
-                StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+	/** The role each topic needs. */
+	static final Map<String, Role> TOPIC_ROLES = Map.of(
+			Constants.WS_TOPIC_EXECUTION_STATS, Role.JOB_OPERATOR,
+			Constants.WS_TOPIC_TAILER, Role.JOB_OPERATOR);
 
-                if (!securityEnabled) {
-                    // Security disabled - allow all
-                    return message;
-                }
+	static final class SubscribeCheck implements ChannelInterceptor {
 
-                if (StompCommand.CONNECT.equals(accessor.getCommand())) {
-                    // Check if already authenticated via session (web mode)
-                    // The WebSocketHandshakeInterceptor will have set user on the session
-                    if (accessor.getUser() != null) {
-                        // Already authenticated via session
-                        return message;
-                    }
-                    
-                    // TEMP (2025-12-19): API key authentication disabled for rollback.
-                    // We return early to avoid executing the API key/STOMP authentication block below
-                    // which is preserved (commented) for easy re-enabling in the future.
-                    return message;
+		private final boolean securityEnabled;
 
-                    /* ORIGINAL AUTHENTICATION LOGIC (PRESERVED FOR RE-ENABLING)
-                    // Check for API key in STOMP headers (Electron/Grails/WordPress)
-                    String apiKey = accessor.getFirstNativeHeader("X-API-Key");
-                    
-                    // Also check in session attributes (set by handshake interceptor from query param)
-                    if (apiKey == null) {
-                        Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
-                        if (sessionAttributes != null) {
-                            apiKey = (String) sessionAttributes.get("apiKey");
-                        }
-                    }
+		SubscribeCheck(boolean securityEnabled) {
+			this.securityEnabled = securityEnabled;
+		}
 
-                    if (apiKey != null && apiKeyManager.isValidApiKey(apiKey)) {
-                        // Valid API key - create authentication
-                        List<SimpleGrantedAuthority> authorities = 
-                            Collections.singletonList(new SimpleGrantedAuthority("ROLE_API"));
-                        UsernamePasswordAuthenticationToken auth = 
-                            new UsernamePasswordAuthenticationToken("api-client", null, authorities);
-                        accessor.setUser(auth);
-                        SecurityContextHolder.getContext().setAuthentication(auth);
-                        return message;
-                    }
+		@Override
+		public Message<?> preSend(Message<?> message, MessageChannel channel) {
+			StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+			if (!securityEnabled || accessor == null || !StompCommand.SUBSCRIBE.equals(accessor.getCommand()))
+				return message;
 
-                    // Check if session-authenticated user exists
-                    Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
-                    if (sessionAttributes != null) {
-                        Object authenticated = sessionAttributes.get("authenticated");
-                        if (Boolean.TRUE.equals(authenticated)) {
-                            // Already authenticated via session handshake
-                            List<SimpleGrantedAuthority> authorities = 
-                                Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER"));
-                            UsernamePasswordAuthenticationToken auth = 
-                                new UsernamePasswordAuthenticationToken("web-user", null, authorities);
-                            accessor.setUser(auth);
-                            return message;
-                        }
-                    }
+			Role needed = TOPIC_ROLES.get(accessor.getDestination());
+			if (needed == null || !holds(accessor.getUser(), needed))
+				throw new AccessDeniedException("Not allowed to subscribe to " + accessor.getDestination());
+			return message;
+		}
 
-                    // No valid authentication found - reject connection
-                    throw new SecurityException("WebSocket connection requires authentication. " +
-                        "Provide either a valid session (web mode) or X-API-Key header/access_token parameter (Electron mode).");
-                    END ORIGINAL */
-                }
-
-                return message;
-            }
-        });
-    }
+		private static boolean holds(Principal user, Role role) {
+			return user instanceof Authentication authentication && authentication.isAuthenticated()
+					&& authentication.getAuthorities().stream()
+							.anyMatch(granted -> role.authority().equals(granted.getAuthority()));
+		}
+	}
 }
