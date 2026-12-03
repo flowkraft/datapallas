@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!-- The same parent as bkend/server: the module starts that server, so it resolves the libraries at the versions
+	     the server itself is built and tested with. -->
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>3.5.3</version>
+		<relativePath />
+	</parent>
+
+	<groupId>com.flowkraft</groupId>
+	<artifactId>rb-api-contracts</artifactId>
+	<version>${revision}</version>
+	<name>api contracts module</name>
+	<description>The contracts of every DataPallas API, checked by fast tests against the real code and a started server
+		(README.md)</description>
+
+	<properties>
+		<revision>16.7.2</revision>
+		<!-- the same as bkend/server's, see its pom -->
+		<log4j2.version>2.26.1</log4j2.version>
+		<groovy.version>4.0.27</groovy.version>
+		<spock.version>2.3-groovy-4.0</spock.version>
+		<!-- the module ships nothing: no main jar, no install of an empty artifact's sources -->
+		<maven.install.skip>true</maven.install.skip>
+		<maven.deploy.skip>true</maven.deploy.skip>
+		<!-- the temporary installation the started server runs on (StartedServer) -->
+		<contracts.installation>${project.build.directory}/contract-server/installation</contracts.installation>
+	</properties>
+
+	<dependencies>
+
+		<!-- the code under test: the server (its plain jar, see bkend/server's spring-boot-maven-plugin), the engine
+		     and the shared code -->
+		<dependency>
+			<groupId>com.flowkraft</groupId>
+			<artifactId>rb-server</artifactId>
+			<version>${revision}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.sourcekraft.documentburster</groupId>
+			<artifactId>rb-reporting</artifactId>
+			<version>${revision}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.sourcekraft.documentburster</groupId>
+			<artifactId>rb-common</artifactId>
+			<version>${revision}</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- NorthwindFixture: the sample data, made the way the packager makes it -->
+		<dependency>
+			<groupId>com.sourcekraft.documentburster</groupId>
+			<artifactId>rb-common</artifactId>
+			<version>${revision}</version>
+			<type>test-jar</type>
+			<scope>test</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>org.apache.groovy</groupId>
+			<artifactId>groovy</artifactId>
+			<version>${groovy.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.groovy</groupId>
+			<artifactId>groovy-json</artifactId>
+			<version>${groovy.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.spockframework</groupId>
+			<artifactId>spock-core</artifactId>
+			<version>${spock.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- LauncherSessionListener: the started server is stopped when the test run ends -->
+		<dependency>
+			<groupId>org.junit.platform</groupId>
+			<artifactId>junit-platform-launcher</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<!-- Maven compiles no Groovy by itself: this compiles the specs under src/test/groovy -->
+			<plugin>
+				<groupId>org.codehaus.gmavenplus</groupId>
+				<artifactId>gmavenplus-plugin</artifactId>
+				<version>4.1.1</version>
+				<executions>
+					<execution>
+						<goals>
+							<goal>addTestSources</goal>
+							<goal>compileTests</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<includes>
+						<include>**/*Spec.class</include>
+					</includes>
+					<!-- AppPaths reads the installation from the JVM's own arguments, as the shipped launchers pass it -->
+					<argLine>-DPORTABLE_EXECUTABLE_DIR=${contracts.installation}</argLine>
+					<trimStackTrace>false</trimStackTrace>
+				</configuration>
+			</plugin>
+			<!-- the module has no main code: no empty jar (and, above, nothing to install) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-jar-plugin</artifactId>
+				<configuration>
+					<skipIfEmpty>true</skipIfEmpty>
+				</configuration>
+			</plugin>
+			<!-- `npm run server`: the started server alone, on the same installation, for running one test file by hand -->
+			<plugin>
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>exec-maven-plugin</artifactId>
+				<version>3.5.0</version>
+				<configuration>
+					<executable>java</executable>
+					<classpathScope>test</classpathScope>
+					<arguments>
+						<argument>-DPORTABLE_EXECUTABLE_DIR=${contracts.installation}</argument>
+						<argument>-classpath</argument>
+						<classpath />
+						<argument>com.flowkraft.contracts.common.StartedServer</argument>
+					</arguments>
+				</configuration>
+			</plugin>
+		</plugins>
+	</build>
+</project>

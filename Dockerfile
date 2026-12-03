@@ -236,7 +236,7 @@ COPY --from=frontend-build /app/frend/dist /app/lib/frend
 COPY --from=frontend-build /app/rb-webcomponents/dist /app/tools/rb-webcomponents
 COPY --from=backend-build /app/bkend/reporting/target/dependencies /app/lib/burst
 COPY --from=backend-build /app/bkend/reporting/target/rb-reporting.jar /app/lib/burst/rb-reporting.jar
-COPY --from=backend-build /app/bkend/server/target/rb-server.jar /app/lib/server/rb-server.jar
+COPY --from=backend-build /app/bkend/server/target/rb-server-exec.jar /app/lib/server/rb-server.jar
 
 # `jr analyze` answers "will my reports run" and is launched straight from its source file, which needs a
 # compiler - and this image ships a JRE. The builder stage has a JDK, so the analyzer is compiled there and

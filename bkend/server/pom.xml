@@ -551,9 +551,14 @@
 					</compilerArgs>
 				</configuration>
 			</plugin>
+			<!-- Two jars: rb-server.jar, the plain classes other modules can depend on (bkend/api-contracts), and
+			     rb-server-exec.jar, the executable one the package ships as lib/server/rb-server.jar. -->
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<classifier>exec</classifier>
+				</configuration>
 			</plugin>
 			<!-- Compile custom grammar files into java classes -->
 			<plugin>

@@ -128,8 +128,8 @@ public class NoExeAssembler extends AbstractAssembler {
 		FileUtils.copyFile(new File(Utils.getTopProjectFolderPath() + "/bkend/reporting/target/rb-reporting.jar"),
 				new File(packageDirPath + "/" + topFolderName + "/lib/burst/rb-reporting.jar"));
 
-		// copy "FAT UBER" rb-server.jar
-		FileUtils.copyFile(new File(Utils.getTopProjectFolderPath() + "/bkend/server/target/rb-server.jar"),
+		// copy the "FAT UBER" rb-server-exec.jar, shipped as lib/server/rb-server.jar
+		FileUtils.copyFile(new File(Utils.getTopProjectFolderPath() + "/bkend/server/target/rb-server-exec.jar"),
 				new File(packageDirPath + "/" + topFolderName + "/lib/server/rb-server.jar"));
 
 		System.out.println(
@@ -1852,7 +1852,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		File packagedServerJar = new File(verifyDirPath + "/" + topFolderName + "/lib/server/rb-server.jar");
 		assertThat(packagedServerJar).isFile();
 		assertThat(FileUtils.contentEquals(packagedServerJar,
-				new File(Utils.getTopProjectFolderPath() + "/bkend/server/target/rb-server.jar"))).isTrue();
+				new File(Utils.getTopProjectFolderPath() + "/bkend/server/target/rb-server-exec.jar"))).isTrue();
 
 		System.out.println(
 				"------------------------------------- VERIFIED_04:NoExeAssembler rb-reporting.jar, rb-server.jar files are there ... -------------------------------------");

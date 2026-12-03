@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "paths": {
+      "@/*": ["../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/*"]
+    }
+  },
+  "include": ["src/test/typescript/**/*.ts"]
+}

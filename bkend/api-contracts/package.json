@@ -1,0 +1,17 @@
+{
+  "name": "datapallas-api-contracts",
+  "private": true,
+  "type": "module",
+  "description": "The contracts of every DataPallas API, checked against the real code and a started server (README.md)",
+  "scripts": {
+    "test": "mvn -q test",
+    "test:groovy": "mvn -q test -Dtest=!LanesSpec",
+    "test:typescript": "node src/test/run-lane.mjs typescript",
+    "test:python": "node src/test/run-lane.mjs python",
+    "server": "mvn -q test-compile exec:exec"
+  },
+  "devDependencies": {
+    "happy-dom": "21.0.4",
+    "tsx": "4.21.0"
+  }
+}

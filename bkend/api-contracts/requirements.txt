@@ -1,0 +1,3 @@
+# The Python lane (src/test/python): pytest, and Chat2DB's own packages, so the tests run its real FastAPI app.
+pytest==8.3.4
+-r ../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/helpers/chat2db/requirements.txt
