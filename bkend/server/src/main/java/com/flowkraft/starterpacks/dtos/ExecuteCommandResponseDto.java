@@ -2,6 +2,8 @@ package com.flowkraft.starterpacks.dtos;
 
 import java.util.Objects;
 
+import org.springframework.lang.Nullable;
+
 /**
  * DTO representing the immediate response after attempting to execute a
  * command, typically for starter packs.
@@ -10,6 +12,7 @@ public class ExecuteCommandResponseDto {
 	private String output;
 	private String status;
 	/** A start only: the id to ask GET /api/system/services/progress about. */
+	@Nullable
 	private String progressId;
 
 	public ExecuteCommandResponseDto() {
@@ -36,11 +39,12 @@ public class ExecuteCommandResponseDto {
 		this.status = status;
 	}
 
+	@Nullable
 	public String getProgressId() {
 		return progressId;
 	}
 
-	public void setProgressId(String progressId) {
+	public void setProgressId(@Nullable String progressId) {
 		this.progressId = progressId;
 	}
 

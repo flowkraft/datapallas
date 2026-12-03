@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:08:34Z, tmux kraft-dp-api-contracts): RUNNING — TODO 4 ticked (REST endpoints and roles specs green), committing; TODO 5 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:27:53Z, tmux kraft-dp-api-contracts): RUNNING — TODO 5 ticked (CLI commands and server arguments specs green), committing; TODO 6 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -862,6 +862,9 @@ CLI and REST:
   `system test-sms`); `jasper` sits outside the three groups; the licence state is `system license check` in the CLI
   and `GET /api/system/license/status` in REST.
 - Dead code: `JobsService.doResume` and `doBurst` (no callers); `oauth/EmailOAuthController.java` (no `@RestController`).
+- Seen by TODOs 4 and 5 (2026-12-03): `jasper` is registered twice, at the root and as `job jasper`
+  (`cli/commands.txt`); the license endpoints are registered as `/api/system/license/`, with the trailing slash
+  Angular calls (`rest/endpoints.txt`).
 
 REST naming and shapes:
 
@@ -1637,13 +1640,26 @@ Phase 1, the safety net:
     `useAi` back no DataPallas door, said in the spec). Comments naming the old test updated in
     `SecurityConfig`, `AuthController` and one e2e spec (comment only). No product code changed, so no lint
     findings to close; the module's Groovy compiles with 0 warnings.
-- [ ] 5. The CLI contract. `cli/commands.txt` lists every command, option and parameter of the picocli tree
+- [x] 5. The CLI contract. `cli/commands.txt` lists every command, option and parameter of the picocli tree
   (`MainProgram`), written by `CommandsSpec`, which walks `CommandLine.getSubcommands()`.
   `ServerArgumentsSpec` captures the arguments the server really builds (`JobsController` for burst, generate and
   merge with every test option, `GenericSeedExecutor`, `LicenseService`, resume, `PollScheduler`, the services prefix)
   with mocks of what executes them, and parses each with `new CommandLine(new MainProgram()).parseArgs(...)` (parsing
   executes nothing). Done when: both pass, run alone in seconds, and a renamed option in a scratch copy fails one of
   them.
+  - Ticked 2026-12-03: `mvn test -Dtest=CommandsSpec,ServerArgumentsSpec` passes on today's code (CommandsSpec 238
+    rows in 0.3 s, needs no server; ServerArgumentsSpec 27 rows in 1.4 s once the server is up). In the scratch
+    copy `-ta` renamed (`bkend/reporting` built in the reactor) failed 12 rows of CommandsSpec (the line and the
+    "exclusive with" of its group, with the update hint) and 2 of ServerArgumentsSpec (picocli's "Unknown option:
+    '-ta'" for burst and generate). Choices: the captured arguments come from the started server's own beans
+    (JobsController burst/generate/merge with every test option, both resumes, GenericSeedExecutor, LicenseService,
+    a PollScheduler on a temp folder polled twice) with `JobExecutionService` replaced by a recorder in the object
+    behind the proxy (`cli/CapturedExecution`; no byte-buddy for Spock mocks); the starter packs' prefix and split
+    moved into `StarterPacksManagementService.cliArgumentsOf`, so the spec runs the real code (that service starts
+    `MainProgram` itself); `JobsService.doResume` left out (dead code, Findings). Options of picocli's exclusive
+    test group are written optional (the group is 0..1). Lint: `ExecuteCommandResponseDto.progressId` is
+    `@Nullable` (Spring's, a start only), closing 2 NullAway warnings (774 to 772), the code base's first
+    `@Nullable`.
 - [ ] 6. Scripts, DSL and config files. In `scripts/`, `ShippedScriptsSpec`: every `ctx.<name>` in the shipped
   `.groovy` files and in the AI prompt examples exists on `BurstingContext` (reflection); every shipped script
   compiles (`GroovyShell.parse`, nothing runs). In `dsl/`, `ShippedDslFilesSpec`: every shipped DSL file of every type

@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -38,6 +39,18 @@ public class StarterPacksManagementService {
     });
 
     /**
+     * The CLI arguments of a starter pack command, as DataPallas.bat would get them: the command split on
+     * whitespace, under "system service" (where ServiceCommand lives) when the caller left that prefix out.
+     */
+    static String[] cliArgumentsOf(String command) {
+        String cleanCommand = command.trim();
+        if (!cleanCommand.toLowerCase(Locale.ROOT).startsWith("system service ")) {
+            cleanCommand = "system service " + cleanCommand;
+        }
+        return cleanCommand.split("\\s+");
+    }
+
+    /**
      * Execute a starter pack command in the background and answer "pending" at once.
      *
      * The command string uses the same format as the CLI:
@@ -48,18 +61,11 @@ public class StarterPacksManagementService {
     public Mono<ExecuteCommandResponseDto> executeCommand(String command) {
         log.info("Executing command: {}", command);
 
-        String cleanCommand = command.trim();
-        if (cleanCommand.isEmpty()) {
+        if (command.trim().isEmpty()) {
             return Mono.just(new ExecuteCommandResponseDto("Error: empty command.", "error"));
         }
 
-        // Ensure "system service" prefix — ServiceCommand lives under SystemCommand since B5+B6
-        if (!cleanCommand.toLowerCase().startsWith("system service ")) {
-            cleanCommand = "system service " + cleanCommand;
-        }
-
-        // Split into args array for MainProgram.execute() — same as DataPallas.bat
-        final String[] args = cleanCommand.split("\\s+");
+        final String[] args = cliArgumentsOf(command);
         final String cmd = command;
 
         // Async: returns immediately with "pending" for long-running commands (docker compose).
