@@ -125,6 +125,9 @@ export async function middleware(request: NextRequest) {
       // sign in. Authentication is the first question; the role is only the second.
       if (who && who.authenticated === false) return refuse(request);
 
+      // An identity that cannot be read is not a yes: pages load, this app's API waits for DataPallas.
+      if (!who || !who.capabilities || typeof who.capabilities !== 'object') return unsure(request);
+
       if (mayAuthor(who)) return isAiRoute(pathname) && !mayUseAi(who) ? refuseAi(request) : NextResponse.next();
 
       // Signed in, cannot author — but a dashboard viewer has a home here, so they are shown it
@@ -136,14 +139,25 @@ export async function middleware(request: NextRequest) {
 
     if (identity.status === 401) return refuse(request);
 
-    // Any other answer means the backend is unhappy rather than the caller — do not lock people out
-    // of the app because DataPallas returned a 500.
-    return NextResponse.next();
+    // Any other answer means the backend is unhappy rather than the caller: see unsure().
+    return unsure(request);
   } catch {
-    // DataPallas unreachable: let the app load. It will show its own "backend is not running"
-    // state, which is far more useful than an unexplained redirect.
-    return NextResponse.next();
+    // DataPallas unreachable: see unsure().
+    return unsure(request);
   }
+}
+
+/**
+ * DataPallas could not say who is asking (unreachable, an answer other than 200 or 401, or an identity that cannot
+ * be read). Pages still load, so the app shows its own "backend is not running" state rather than an unexplained
+ * redirect; this app's own API answers 503 until DataPallas answers, since nobody can be told allowed or not.
+ */
+function unsure(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith('/api/')) {
+    return NextResponse.json({ error: 'DataPallas cannot say who is asking right now; try again shortly.' }, { status: 503 });
+  }
+
+  return NextResponse.next();
 }
 
 /**
@@ -173,18 +187,11 @@ async function readIdentity(response: Response): Promise<Identity | null> {
 }
 
 /**
- * May this caller author? Reads the backend's own capability rather than judging role names.
- *
- * <p>An identity that could not be read, or one from a backend too old to send capabilities, answers
- * true: the endpoints behind this door enforce independently, and locking everyone out of the app
- * because a JSON parse failed would be worse than letting a request through to be refused properly.
+ * May this caller author? Reads the backend's own capability rather than judging role names. Only a
+ * readable identity gets here (see unsure()), and only an explicit yes is a yes.
  */
 function mayAuthor(identity: Identity | null): boolean {
-  try {
-    return identity?.capabilities?.editReports !== false;
-  } catch {
-    return true;
-  }
+  return identity?.capabilities?.editReports === true;
 }
 
 function isAiRoute(pathname: string): boolean {
@@ -195,13 +202,11 @@ function isAiRoute(pathname: string): boolean {
 }
 
 /**
- * May this caller use the AI? The backend's {@code useAi}, administrators only.
- *
- * <p>Absent answers true, as in {@link mayAuthor}: only a backend too old to send the flag, or an
- * unreadable identity, leaves it out — an anonymous identity carries every flag, set to false.
+ * May this caller use the AI? The backend's {@code useAi}, administrators only; only an explicit yes
+ * is a yes, as in {@link mayAuthor}.
  */
 function mayUseAi(identity: Identity | null): boolean {
-  return identity?.capabilities?.useAi !== false;
+  return identity?.capabilities?.useAi === true;
 }
 
 /**
@@ -217,11 +222,8 @@ function refuseAi(request: NextRequest) {
 }
 
 /**
- * Is this caller a dashboard viewer — someone whose whole use of this app is /view?
- *
- * <p>Fails CLOSED, unlike {@link mayAuthor}: an unreadable identity has already been let through as
- * an author above, and answering true here would take the app away from somebody instead of giving
- * it to them.
+ * Is this caller a dashboard viewer — someone whose whole use of this app is /view? Fails closed,
+ * like {@link mayAuthor}.
  */
 function viewsDashboards(identity: Identity | null): boolean {
   return identity?.capabilities?.dashboardsOnly === true;
