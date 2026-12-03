@@ -51,6 +51,12 @@ grails:
         taglib: none
         staticparts: none
 quartz.autoStartup: true
+# The reports this app's pages show (comma-separated): RbUtils.embedToken mints an embed token for
+# these and no other, because the API key it signs with can read every report. Add a report here
+# when one of your pages starts showing it.
+datapallas:
+  embed:
+    reports: charts-examples,dashboard-cfo,par-employee-hire-dates,piv-examples,piv-northwind-warehouse-browser,piv-northwind-warehouse-duckdb,piv-northwind-warehouse-clickhouse,rep-employee-payslip,tab-examples
 dataSource:
   driverClassName: org.sqlite.JDBC
   dialect: org.hibernate.community.dialect.SQLiteDialect

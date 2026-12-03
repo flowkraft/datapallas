@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 
+import { mayEmbed } from "@/lib/embeddable-reports"
 import { mintEmbedToken } from "@/lib/rb-config"
 
 /**
@@ -11,12 +12,20 @@ import { mintEmbedToken } from "@/lib/rb-config"
  *
  * Handing that token to the browser is the design, not a leak: it is exactly what goes into the
  * `embed-token` attribute, and it unlocks only the data the page is already displaying.
+ *
+ * It mints only for the reports this app's pages show (lib/embeddable-reports.ts): the API key can
+ * read every report, and ?reportId= is whatever the caller types. A real portal also checks its own
+ * signed-in user here first, and mints only for the reports that user may see.
  */
 export async function GET(request: NextRequest) {
   const reportId = request.nextUrl.searchParams.get("reportId")
 
   if (!reportId) {
     return NextResponse.json({ error: "reportId is required" }, { status: 400 })
+  }
+
+  if (!mayEmbed(reportId)) {
+    return NextResponse.json({ error: "This app shows no such report" }, { status: 404 })
   }
 
   return NextResponse.json({ token: await mintEmbedToken(reportId) })

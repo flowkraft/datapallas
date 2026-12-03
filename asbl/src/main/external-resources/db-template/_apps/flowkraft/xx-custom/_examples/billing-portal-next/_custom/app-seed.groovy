@@ -97,6 +97,11 @@ if (!composeFile.exists()) {
         // type-checks every file in the project, not just the reachable ones. Left behind, it fails
         // the Docker build.
         'lib/db/seed.ts',
+        // The playground's embed-token route and what only it uses: the portal shows no report, and
+        // the route signs with the installation's API key.
+        'app/api/embed-token',
+        'lib/use-embed-token.ts',
+        'lib/embeddable-reports.ts',
     ]
     int stripped = 0
     strip.each { rel ->

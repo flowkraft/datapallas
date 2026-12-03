@@ -126,6 +126,12 @@ strips samples, applies `overrides/**`, writes the DataPallas report config, and
 
 ---
 
+## Embedded reports
+
+The portal shows no DataPallas report: its `application.yml` override has no `datapallas.embed.reports`,
+so `RbUtils.embedToken` mints nothing. To embed one, list the report there and check the signed-in
+customer before the page asks for its token.
+
 ## Going live: the portal URL
 
 The seed writes `http://localhost:8500` into this app's report (`config/reports/billing-portal-grails/settings.xml`)

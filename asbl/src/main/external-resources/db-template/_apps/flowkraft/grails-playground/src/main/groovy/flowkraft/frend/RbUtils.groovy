@@ -112,6 +112,12 @@ class RbUtils {
 
         if (!reportId) return ''
 
+        // The API key can read every report: mint only for the ones this app's pages show.
+        if (!embeddableReports.contains(reportId)) {
+            log.warn("Not minting an embed token for '${reportId}': it is not in datapallas.embed.reports")
+            return ''
+        }
+
         CachedToken cached = tokenCache[reportId]
         if (cached != null && cached.expiresAtMillis > System.currentTimeMillis()) {
             return cached.token
@@ -167,6 +173,17 @@ class RbUtils {
             log.warn("Could not mint an embed token for '${reportId}': ${e.message}")
             return ''
         }
+    }
+
+    /**
+     * The reports this app's pages show, from {@code datapallas.embed.reports} in application.yml
+     * (comma-separated): the only ones {@link #embedToken(String)} mints a token for. Empty when the
+     * setting is missing, so an app that shows no report mints nothing.
+     */
+    static List<String> getEmbeddableReports() {
+        def config = Holders.grailsApplication?.config
+        String reports = config?.getProperty('datapallas.embed.reports', String, '') ?: ''
+        return reports.split(',')*.trim().findAll { it }
     }
 
     private static class CachedToken {

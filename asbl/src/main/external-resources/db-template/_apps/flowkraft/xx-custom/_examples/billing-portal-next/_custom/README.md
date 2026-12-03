@@ -19,6 +19,12 @@ Structure (the `_custom` convention — same as every custom app):
 
 Run it from any DB connection's **Seed Data / Apps** tab → **Billing Portal (Next.js)** → Run.
 
+## Embedded reports
+
+The portal shows no DataPallas report, so the seed strips the playground's `/api/embed-token` route
+with the sample pages. To embed one, bring the route back from `next-playground`, list the report in
+its `lib/embeddable-reports.ts`, and check the signed-in customer in the route before it mints a token.
+
 ## Going live: the portal URL
 
 The seed writes `http://localhost:8501` into this app's report (`config/reports/billing-portal-next/settings.xml`)

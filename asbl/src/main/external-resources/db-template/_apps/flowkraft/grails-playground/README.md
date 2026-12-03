@@ -89,6 +89,16 @@ docker-compose logs -f
 docker-compose down
 ```
 
+## Embedded reports and their tokens
+
+The pages embed DataPallas components with an `embed-token` that `RbUtils.embedToken(reportId)`
+mints on this app's server, signed with the DataPallas API key. That key can read every report, so
+`embedToken` mints only for the reports listed in `datapallas.embed.reports` (`application.yml`);
+add yours there when a page starts showing it.
+
+A real portal checks its own signed-in user first, before it mints anything: only for the reports
+that user may see, and with their locked parameters and attributes in the token.
+
 ## Environment Variables
 
 | Variable | Description | Default |
