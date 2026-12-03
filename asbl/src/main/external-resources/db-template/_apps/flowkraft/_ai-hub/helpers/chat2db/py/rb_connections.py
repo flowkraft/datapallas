@@ -184,7 +184,7 @@ class DataPallasConnections:
 
     def connection_from_dbserver(self, code: str, name: Optional[str], dbserver: dict) -> DatabaseConnection:
         """Build a DatabaseConnection from the `dbserver` block the DataPallas Java
-        REST API returns (passed through by the browser — the SAME source /explore-data
+        REST API returns (read by the Agora for the caller — the SAME source /explore-data
         lists from). File paths are remapped to the container mount; driver and JDBC URL
         are auto-derived from db_type + the remapped path/host in __post_init__."""
         db_type = (dbserver.get('type') or '').strip()

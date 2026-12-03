@@ -6,12 +6,15 @@ All SQL execution and visualization rendering happens here (Python + JDBC).
 The Next.js frontend calls these endpoints and renders results natively.
 """
 
+import hmac
 import json
 import math
+import os
+import secrets
 from contextlib import asynccontextmanager
 from typing import List, Optional
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
@@ -24,10 +27,47 @@ from chat2db import Chat2DB
 
 chat: Optional[Chat2DB] = None
 
+# This install's key, which the Agora shows on connect and on questions (X-Chat2DB-Key). Made here at the first start
+# into the chat2db-key volume, which only this service (read-write) and the Agora (read-only) mount.
+KEY_FILE = os.environ.get("CHAT2DB_KEY_FILE", "/chat2db-key/key")
+
+
+def ensure_key(path: str = KEY_FILE) -> None:
+    """Make the key file if there is none yet (64 hex characters, readable by the Agora's user)."""
+    if os.path.isfile(path) and os.path.getsize(path) > 0:
+        return
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = f"{path}.tmp"
+    with open(tmp, "w") as f:
+        f.write(secrets.token_hex(32))
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+    print("chat2db: a new key was made for this install")
+
+
+def _key(path: str = KEY_FILE) -> str:
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def require_key(x_chat2db_key: str = Header(default="")) -> None:
+    """Connect and questions answer only the Agora: it checked the caller's right to the connection with DataPallas
+    and sends the connection details DataPallas holds. No key file: nobody is accepted."""
+    want = _key()
+    if not want or not hmac.compare_digest(x_chat2db_key.encode(), want.encode()):
+        raise HTTPException(status_code=401, detail="not accepted")
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     global chat
+    try:
+        ensure_key()
+    except OSError as e:
+        print(f"chat2db: no key could be made at {KEY_FILE} ({e}); connect and questions are refused")
     chat = Chat2DB()
     yield
     if chat:
@@ -45,7 +85,7 @@ app = FastAPI(title="Chat2DB Fast", lifespan=lifespan)
 class ConnectRequest(BaseModel):
     connection_code: str
     connection_name: Optional[str] = None
-    # Full `dbserver` block from the DataPallas REST API, forwarded by the browser
+    # Full `dbserver` block DataPallas returned to the Agora for this code and caller
     # (type, database, host, port, userid, userpassword, url, driver, ...).
     dbserver: Optional[dict] = None
 
@@ -127,11 +167,11 @@ def health():
     }
 
 
-@app.post("/api/connect")
+@app.post("/api/connect", dependencies=[Depends(require_key)])
 def connect(req: ConnectRequest):
-    """Open a JDBC connection using the details the browser read from the DataPallas
-    REST API (the same source /explore-data lists from). Connection listing lives in
-    the Java backend now — there is no /api/connections here on purpose.
+    """Open a JDBC connection using the details the Agora read from the DataPallas
+    REST API for this caller (the same source /explore-data lists from). Connection
+    listing lives in the Java backend now — there is no /api/connections here on purpose.
 
     One connection per connection code, shared by everybody asking about that database:
     connecting a code that is already open reuses it."""
@@ -174,7 +214,7 @@ def _sse(obj: dict) -> str:
     return f"data: {json.dumps(obj)}\n\n"
 
 
-@app.post("/api/ask")
+@app.post("/api/ask", dependencies=[Depends(require_key)])
 def ask(req: AskRequest, x_datapallas_user: str = Header(default="")):
     # No connection guard on purpose: with no DB connected the question is a pure
     # DataPallas product question, which the engine routes to Athena accordingly.
@@ -183,7 +223,7 @@ def ask(req: AskRequest, x_datapallas_user: str = Header(default="")):
     return _result_to_dict(result)
 
 
-@app.post("/api/ask/stream")
+@app.post("/api/ask/stream", dependencies=[Depends(require_key)])
 def ask_stream(req: AskRequest, x_datapallas_user: str = Header(default="")):
     """Streaming version of /api/ask (Server-Sent Events).
 

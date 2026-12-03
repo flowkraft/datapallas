@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { refuseUnlessAllowed, usernameOf } from '@/lib/chat2db-access';
+import { chat2dbHeaders, refuseUnlessAllowed, usernameOf } from '@/lib/chat2db-access';
 
 const CHAT2DB_URL = process.env.CHAT2DB_URL || 'http://flowkraft-ai-hub-chat2db:8888';
 
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     const res = await fetch(`${CHAT2DB_URL}/api/ask/stream`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-DataPallas-User': await usernameOf(request) },
+      headers: { 'Content-Type': 'application/json', 'X-DataPallas-User': await usernameOf(request), ...chat2dbHeaders() },
       body: JSON.stringify({
         question: body?.question,
         send_schema: body?.send_schema,

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -41,6 +42,44 @@ const DP_TARGET = process.env.DP_API_URL || 'http://localhost:9090/api';
  * code somebody else connected must be refused here exactly as the connect would have been.
  */
 export async function refuseUnlessAllowed(request: NextRequest, connectionCode: string): Promise<Response | null> {
+  const verdict = await askDataPallas(request, connectionCode);
+  return 'refusal' in verdict ? verdict.refusal : null;
+}
+
+/** A connection's details as DataPallas holds them: its name and its `dbserver` block (secrets masked, as in every REST answer). */
+export type AllowedConnection = { name: string; dbserver: Record<string, unknown> };
+
+/**
+ * The same check as {@link refuseUnlessAllowed}, keeping DataPallas's answer: the details Chat2DB connects with are the
+ * ones DataPallas returned for this caller, never the ones a request brings. A yes without a `databaseserver` block is
+ * refused like any other answer that is not a yes.
+ */
+export async function allowedConnection(
+  request: NextRequest,
+  connectionCode: string,
+): Promise<{ refusal: Response } | { connection: AllowedConnection }> {
+  const verdict = await askDataPallas(request, connectionCode);
+  if ('refusal' in verdict) return verdict;
+  const body = (await verdict.answer.json().catch(() => null)) as
+    | { connection?: { name?: unknown; databaseserver?: unknown } | null }
+    | null;
+  const dbserver = body?.connection?.databaseserver;
+  if (!dbserver || typeof dbserver !== 'object' || Array.isArray(dbserver)) {
+    return {
+      refusal: NextResponse.json(
+        { detail: `'${connectionCode}' is not a database connection DataPallas could describe.` },
+        { status: 403 },
+      ),
+    };
+  }
+  const name = typeof body?.connection?.name === 'string' && body.connection.name ? body.connection.name : connectionCode;
+  return { connection: { name, dbserver: dbserver as Record<string, unknown> } };
+}
+
+async function askDataPallas(
+  request: NextRequest,
+  connectionCode: string,
+): Promise<{ refusal: Response } | { answer: Response }> {
   const headers = new Headers();
   const cookie = request.headers.get('cookie');
   if (cookie) headers.set('cookie', cookie);
@@ -53,32 +92,53 @@ export async function refuseUnlessAllowed(request: NextRequest, connectionCode: 
       redirect: 'manual',
     });
   } catch (e: any) {
-    return NextResponse.json(
-      {
-        detail: 'DataPallas is not reachable, so this connection could not be checked.',
-        target: DP_TARGET,
-        error: String(e?.message || e),
-      },
-      { status: 502 },
-    );
+    return {
+      refusal: NextResponse.json(
+        {
+          detail: 'DataPallas is not reachable, so this connection could not be checked.',
+          target: DP_TARGET,
+          error: String(e?.message || e),
+        },
+        { status: 502 },
+      ),
+    };
   }
 
-  if (verdict.ok) return null;
+  if (verdict.ok) return { answer: verdict };
 
   // 401 and 403 are DataPallas's own answers and are passed through as they are. Anything else —
   // a redirect to the sign-in page, a 404, a 500 — is not a yes either, and is reported as the
   // refusal it amounts to rather than as somebody else's status code.
   const status = verdict.status === 401 || verdict.status === 403 ? verdict.status : 403;
 
-  return NextResponse.json(
-    {
-      detail:
-        status === 401
-          ? 'Sign in to DataPallas before connecting a database here.'
-          : `You are not allowed to use the connection '${connectionCode}'.`,
-    },
-    { status },
-  );
+  return {
+    refusal: NextResponse.json(
+      {
+        detail:
+          status === 401
+            ? 'Sign in to DataPallas before connecting a database here.'
+            : `You are not allowed to use the connection '${connectionCode}'.`,
+      },
+      { status },
+    ),
+  };
+}
+
+/** Where this install's Chat2DB key is: made by the chat2db service at its first start, in the chat2db-key volume. */
+export const chat2dbKeyFile = () => process.env.CHAT2DB_KEY_FILE || '/chat2db-key/key';
+
+/**
+ * The header Chat2DB asks of the Agora on connect and on questions (X-Chat2DB-Key). Read on every call, so a key made
+ * after the Agora started is picked up; while there is none, no header (and Chat2DB refuses).
+ */
+export function chat2dbHeaders(file = chat2dbKeyFile()): Record<string, string> {
+  let key = '';
+  try {
+    key = readFileSync(file, 'utf8').trim();
+  } catch {
+    key = '';
+  }
+  return key ? { 'X-Chat2DB-Key': key } : {};
 }
 
 /**

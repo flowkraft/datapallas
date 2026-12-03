@@ -90,6 +90,8 @@ services:
       - letta-code-data:/letta-data
       # LiveKit's keys (made by the livekit service at its first start), read-only
       - livekit-keys:/livekit-keys:ro
+      # Chat2DB's key (made by the chat2db service at its first start), read-only: sent on connect and on questions
+      - chat2db-key:/chat2db-key:ro
       # the voice worker's token for the key-proxy (written by the hub, read by the voice worker only)
       - voice-worker-key-proxy:/voice-worker-key-proxy
     restart: unless-stopped
@@ -330,6 +332,8 @@ services:
       # DataPallas root — Python code derives all paths from /datapallas
       # (config/connections, lib, db) via hardcoded defaults in rb_connections.py
       - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas:ro
+      # The key connect and questions ask for (made here at the first start; the Agora reads it)
+      - chat2db-key:/chat2db-key
     # No port exposed — accessed only by ai-hub-frend via Docker network
     restart: unless-stopped
     networks:
@@ -364,6 +368,7 @@ volumes:
   code-server-claude:
   code-server-key-proxy:
   livekit-keys:
+  chat2db-key:
   voice-worker-key-proxy:
   voice-worker-piper:
 

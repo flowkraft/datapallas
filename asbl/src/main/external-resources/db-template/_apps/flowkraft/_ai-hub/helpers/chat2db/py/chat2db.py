@@ -132,9 +132,9 @@ class Chat2DB:
         self._stop_sweeping = threading.Event()
         threading.Thread(target=self._sweep_idle_loop, name='chat2db-idle-sweep', daemon=True).start()
 
-        # Connect if a config was provided. Connect-by-code is retired: the browser
-        # now supplies full connection details via connect_details(), because virtual
-        # "sample" connections don't exist as files to look up on disk.
+        # Connect if a config was provided. Connect-by-code is retired: the Agora
+        # supplies full connection details, as DataPallas returns them, via
+        # connect_details(), because virtual "sample" connections don't exist as files.
         if connection_config:
             self.connect_with_config(connection_config)
 
@@ -163,10 +163,10 @@ class Chat2DB:
         return database
 
     def connect_details(self, code: str, name, dbserver: dict) -> OpenDatabase:
-        """Connect using the connection details supplied by the browser, which read
-        them from the DataPallas REST API — the same source /explore-data lists from.
-        (Sample connections are virtual/in-memory and never exist as files, so the
-        browser-provided details are the only reliable source.)"""
+        """Connect using the connection details the Agora read from the DataPallas REST
+        API for the caller — the same source /explore-data lists from. (Sample
+        connections are virtual/in-memory and never exist as files, so DataPallas's
+        answer is the only reliable source.)"""
         config = self._conn_manager.connection_from_dbserver(code, name, dbserver)
         return self.connect_with_config(config)
 

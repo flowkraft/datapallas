@@ -14,9 +14,10 @@ ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
 # Create non-root user
+# /chat2db-key: the chat2db-key volume takes this folder's owner at its first mount, so appuser can make the key there.
 RUN useradd --create-home appuser \
-    && mkdir -p /app/py \
-    && chown -R appuser:appuser /app
+    && mkdir -p /app/py /chat2db-key \
+    && chown -R appuser:appuser /app /chat2db-key
 
 USER appuser
 WORKDIR /app

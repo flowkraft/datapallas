@@ -5,7 +5,8 @@ export interface DbConnection {
   name: string;
   db_type: string;
   is_default: boolean;
-  /** Full `dbserver` block from the Java API — forwarded to the backend on connect. */
+  /** Full `dbserver` block from the Java API (its type picks the SQL dialect). Connect sends only the code: the
+   *  Agora takes the details from DataPallas itself. */
   dbserver?: Record<string, any>;
 }
 

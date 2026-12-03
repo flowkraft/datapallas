@@ -200,8 +200,6 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             connection_code: selectedCode,
-            connection_name: conn?.name,
-            dbserver: conn?.dbserver,
           }),
         });
         const data = await res.json();
