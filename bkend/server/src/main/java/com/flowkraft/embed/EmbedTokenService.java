@@ -158,6 +158,21 @@ public class EmbedTokenService {
 	 */
 	public String mint(String reportId, long ttlSeconds, Map<String, Object> lockedParams,
 			Map<String, String> attributes, String timezone, String locale, List<String> embeddedReports) {
+		return mint(reportId, ttlSeconds, lockedParams, attributes, timezone, locale, embeddedReports, 0);
+	}
+
+	/**
+	 * Mint a token that ends no later than {@code notAfter}, however long the TTL.
+	 *
+	 * <p>For a token handed out in exchange for another: the new one keeps the old one's end, so
+	 * trading a token again and again never carries it past the moment it was first given to end.
+	 *
+	 * @param notAfter the latest expiry, in epoch seconds ({@link Claims#expiresAt()} of the token
+	 *                 being exchanged); zero or less sets no end beyond the TTL
+	 */
+	public String mint(String reportId, long ttlSeconds, Map<String, Object> lockedParams,
+			Map<String, String> attributes, String timezone, String locale, List<String> embeddedReports,
+			long notAfter) {
 
 		if (StringUtils.isBlank(reportId))
 			throw new IllegalArgumentException("reportId is required");
@@ -169,6 +184,8 @@ public class EmbedTokenService {
 
 		long ttl = ttlSeconds <= 0 ? DEFAULT_TTL_SECONDS : Math.min(ttlSeconds, MAX_TTL_SECONDS);
 		long expiresAt = System.currentTimeMillis() / 1000 + ttl;
+		if (notAfter > 0)
+			expiresAt = Math.min(expiresAt, notAfter);
 
 		ObjectNode claims = MAPPER.createObjectNode();
 		claims.put("rid", reportId);
@@ -273,7 +290,8 @@ public class EmbedTokenService {
 
 			return Optional.of(new Claims(reportId, lockedParams, attributes,
 					Preferences.isValidZone(timezone) ? timezone.trim() : null,
-					Preferences.isValidLocale(locale) ? locale.trim() : null, List.copyOf(embeddedReports)));
+					Preferences.isValidLocale(locale) ? locale.trim() : null, List.copyOf(embeddedReports),
+					expiresAt.asLong()));
 
 		} catch (Exception e) {
 			return Optional.empty();
@@ -306,13 +324,13 @@ public class EmbedTokenService {
 	}
 
 	/**
-	 * What a verified token says: the report it opens, the dashboards that report's page embeds, and
-	 * the parameter values they are read with. Locks and embedded reports are empty for a token that
-	 * carries none, never null, so a caller never has to ask twice whether a token locks or opens
-	 * anything more.
+	 * What a verified token says: the report it opens, the dashboards that report's page embeds, the
+	 * parameter values they are read with, and when it expires (epoch seconds). Locks and embedded
+	 * reports are empty for a token that carries none, never null, so a caller never has to ask twice
+	 * whether a token locks or opens anything more.
 	 */
 	public record Claims(String reportId, Map<String, Object> lockedParams, Map<String, String> attributes,
-			String timezone, String locale, List<String> embeddedReports) {
+			String timezone, String locale, List<String> embeddedReports, long expiresAt) {
 
 		/** A token that says nothing about its viewer beyond the report and its locks. */
 		public Claims(String reportId, Map<String, Object> lockedParams) {
@@ -322,7 +340,7 @@ public class EmbedTokenService {
 		/** A token for one report alone: it embeds nothing, as every token did before {@code emb}. */
 		public Claims(String reportId, Map<String, Object> lockedParams, Map<String, String> attributes,
 				String timezone, String locale) {
-			this(reportId, lockedParams, attributes, timezone, locale, List.of());
+			this(reportId, lockedParams, attributes, timezone, locale, List.of(), 0);
 		}
 	}
 }

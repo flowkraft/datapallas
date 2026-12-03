@@ -100,6 +100,7 @@ public class DashboardController {
 			@RequestParam(required = false) String token, HttpServletRequest httpRequest) {
 
 		String embedToken = "";
+		long embedTokenSeconds = EmbedTokenService.DEFAULT_TTL_SECONDS;
 
 		// The signed-in way in: a dashboard viewer opens what their groups grant them and nothing else.
 		// The share-link way in is checked below by the token itself, and the request the authorization
@@ -142,9 +143,10 @@ public class DashboardController {
 						shared.get().embeddedReports());
 			} else {
 				// Not a share link: the desktop's Try it, whose link carries an embed token the shell
-				// minted with the installation key (app/main.ts). It hands over to the page's own token
-				// the same way, so the reload before that one expires lands on "no longer available"
-				// once the link's token has expired too.
+				// minted with the installation key (app/main.ts). It hands over to the page's own token,
+				// which ends when the link's token ends: a token traded for a new one keeps its end, so
+				// no token can be traded on forever, and the reload once it is over lands on "no longer
+				// available".
 				Optional<EmbedTokenService.Claims> linked = embedTokenService.verify(token)
 						.filter(claims -> EmbedTokenAuthorizationManager.admits(claims.reportId(),
 								claims.embeddedReports(), reportCode));
@@ -155,13 +157,15 @@ public class DashboardController {
 
 				embedToken = embedTokenService.mint(reportCode, EmbedTokenService.DEFAULT_TTL_SECONDS,
 						linked.get().lockedParams(), linked.get().attributes(), linked.get().timezone(),
-						linked.get().locale(), linked.get().embeddedReports());
+						linked.get().locale(), linked.get().embeddedReports(), linked.get().expiresAt());
+				embedTokenSeconds = Math.min(EmbedTokenService.DEFAULT_TTL_SECONDS,
+						Math.max(1, linked.get().expiresAt() - System.currentTimeMillis() / 1000));
 			}
 		}
 
 		// Two minutes' margin, so the page is replaced before anything it holds can be refused, and
 		// never sooner than a minute after it loaded whatever the TTL is set to.
-		long renewAfterSeconds = Math.max(60, EmbedTokenService.DEFAULT_TTL_SECONDS - 120);
+		long renewAfterSeconds = Math.max(60, embedTokenSeconds - 120);
 
 		String html = "<!DOCTYPE html>\n"
 				+ htmlOpenTag(pageTheme()) + "\n"
@@ -189,7 +193,7 @@ public class DashboardController {
 				+ "    report-id=\"" + escapeHtml(reportCode) + "\"\n"
 				+ (embedToken.isEmpty() ? "" : "    embed-token=\"" + escapeHtml(embedToken) + "\"\n")
 				+ (embedToken.isEmpty() ? ""
-						: "    data-embed-token-ttl=\"" + EmbedTokenService.DEFAULT_TTL_SECONDS + "\"\n")
+						: "    data-embed-token-ttl=\"" + embedTokenSeconds + "\"\n")
 				+ "    api-base-url=\"/api\">\n"
 				+ "  </rb-dashboard>\n"
 				// A signed-in visitor needs none of this: their cookie outlives the page. Only a page

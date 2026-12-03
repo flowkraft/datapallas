@@ -122,6 +122,31 @@ class EmbedTokenServiceTest {
 		assertTrue(service.verifyAndGetReportId(tampered).isEmpty());
 	}
 
+	/** A token minted in exchange for another keeps that one's end, whatever TTL is asked for. */
+	@Test
+	void aTokenMintedWithAnEndNeverOutlivesIt() {
+
+		String first = service.mint("sales-summary", 300);
+		long firstEnd = service.verify(first).orElseThrow().expiresAt();
+
+		String renewed = service.mint("sales-summary", EmbedTokenService.DEFAULT_TTL_SECONDS, null, null, null,
+				null, null, firstEnd);
+
+		assertEquals(firstEnd, service.verify(renewed).orElseThrow().expiresAt());
+		assertEquals(String.valueOf(firstEnd), claim(renewed, "exp"));
+	}
+
+	/** An end later than the TTL changes nothing: it caps a lifetime, it never lengthens one. */
+	@Test
+	void anEndLaterThanTheTtlDoesNotLengthenIt() {
+
+		long before = System.currentTimeMillis() / 1000;
+		String token = service.mint("sales-summary", 300, null, null, null, null, null, far());
+		long end = service.verify(token).orElseThrow().expiresAt();
+
+		assertTrue(end >= before + 300 && end <= System.currentTimeMillis() / 1000 + 300);
+	}
+
 	/** A token signed by a different installation must not be accepted by this one. */
 	@Test
 	void aTokenSignedWithAnotherKeyIsRefused() throws Exception {
