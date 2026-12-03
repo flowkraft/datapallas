@@ -1,5 +1,9 @@
 {
   "config/ShippedConfigSpec": {
     "asbl/src/main/external-resources/db-template/config/_defaults/reporting.xml": "has <showadditionaltransformations> (ReportingSettings reads the singular) and <transformationoptions>, which no code reads (Findings, TODO 6)"
+  },
+  "rest/CallerUrlsSpec": {
+    "GET /api/system/fs/inspect/{}": "FsService.inspect asks the path in the URL; the server takes it as ?path= (Findings, TODO 8)",
+    "POST /api/system/license/{}": "LicenseService.verifyLicense posts to /system/license/{action}, action being activate or deactivate, both registered"
   }
 }

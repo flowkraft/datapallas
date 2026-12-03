@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:56:27Z, tmux kraft-dp-api-contracts): RUNNING — TODO 7 ticked (variables, document markers and install checks green), committing; TODO 8 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:02:50Z, tmux kraft-dp-api-contracts): RUNNING — TODO 8 ticked (caller URLs and copied constants green), committing; TODO 9 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -871,6 +871,8 @@ CLI and REST:
   skipped silently in customers' files; the `olap-data-warehouse-analytics` skill shows a one-argument
   `ctx.reportData(rows)`, which `BurstingContext` does not have (it takes the id and the rows); three running-total
   measures (`RevenueRunning`, `RevenueYTD`, `InvoicedYTD`) generate SQL only with a date (`dsl/cube-sql.txt`).
+- Seen by TODO 8 (2026-12-03): `FsService.inspect` (Angular) asks `GET /api/system/fs/inspect/{path}`, while the
+  server answers `GET /api/system/fs/inspect?path=` (no caller of `inspect` was found, so it looks dead).
 
 REST naming and shapes:
 
@@ -1715,7 +1717,7 @@ Phase 1, the safety net:
     document made with PDFBox carries `<s>`, `<skip>` and the 2nd-split delimiters, which no sample uses; the image
     version in `install.txt` is `<version>` (the release sets it); `yaml` 2.9.1 (exact) added to read the compose
     file.
-- [ ] 8. Client URLs. In `rest/`, `CallerUrlsSpec` reads, as text, the Angular services (every `apiService`
+- [x] 8. Client URLs. In `rest/`, `CallerUrlsSpec` reads, as text, the Angular services (every `apiService`
   call site, all HTTP methods), the Agora's `rb-api.ts`, `share-api.ts`, `chat2db-access.ts`, `rbApiClient.ts`,
   `use-dsl-config.ts`, `FilterBar.tsx` and the portal samples' calls (`RbUtils.groovy`, next-playground, the two
   billing portal examples); it turns each call into `METHOD /api/path/{}` and checks it against `rest/endpoints.txt`.
@@ -1723,6 +1725,16 @@ Phase 1, the safety net:
   equal in the web components, the Agora and `ScriptAssembler.java` (`other/copied-constants.txt`). Done when: both
   pass on today's code (any real mismatch listed in `known-departures.json`) and a renamed endpoint in a scratch copy
   names every caller.
+  - Ticked 2026-12-03: CallerUrlsSpec 147 rows (173 calls in 147 distinct `METHOD path`) and
+    `other/copied-constants.test.ts` green in seconds; eslint and tsc clean. Throwaways failed as they should:
+    `merge-prepare-list` renamed in `rest/endpoints.txt` named its caller (`jobs.service.ts:107`); `__slicer_`
+    changed in `ScriptAssembler` alone. Choices: the Angular app is read whole (`frend/reporting/src/app`, every
+    `apiService` call; a name argument resolved from its assignment, both sides of a `? :`); the other callers count a
+    URL that starts with their server base (`RB_BASE`, the Agora's proxy for `/api`; `DP_TARGET`; `apiBaseUrl`;
+    RbUtils' `baseUrl`), the method from the `method:`/`requestMethod` that follows; the billing portal examples call
+    no endpoint (they receive the push) and FilterBar calls through `rb-api.ts`; the copied constants are imported
+    from the real modules, the server's read from `ScriptAssembler` (private). Two departures: `fs/inspect` (Findings)
+    and the license `{action}` call (activate or deactivate, both registered).
 - [ ] 9. The web components' declared API and the JSON-only widgets' options. `web-components/declared-api.test.ts`
   parses the 18 `.wc.svelte` files with the components' own installed Svelte compiler and writes, per tag, the
   attributes and properties (type, default), the events (detail keys) and the public methods, in the Custom Elements

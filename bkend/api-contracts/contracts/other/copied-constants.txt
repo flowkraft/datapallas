@@ -1,0 +1,9 @@
+# The constants the web components, the Agora and the server each keep a copy of, because a dashboard the Agora
+# writes is served by the server and read by the web components: one line each, its value and where it is copied.
+#
+# other/copied-constants.test.ts imports the web components' and the Agora's modules, reads ScriptAssembler's private
+# constants and compares, line for line. Change every copy and this file in the same commit.
+
+SLICER_PARAM_PREFIX | __slicer_ | web components, Agora, server
+DRILL_PARAM_PREFIX | __drill_ | web components, Agora, server
+CROSS_FILTER_EVENT | crossFilterSelect | web components, Agora
