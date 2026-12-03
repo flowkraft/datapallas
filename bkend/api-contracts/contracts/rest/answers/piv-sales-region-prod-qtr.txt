@@ -1,0 +1,87 @@
+# The started server's answers for this shipped frend-only sample, as a host page asks for them (AnswersSpec): its
+# config, then its data per component its config names (or once, when it names none).
+#
+# One line each: <request> <key> | <type>. Every key of an answer, and the keys one level in (an object's keys, or
+# the keys of an array's objects as key[].inner), with the JSON type of their values. Deeper levels are the DSLs'
+# options and the rows' values, which other contracts check.
+#
+# AnswersSpec checks both ways. If it fails and the change was meant, update this file in the same commit: host pages
+# and the web components read these keys. If it was not meant, undo the change.
+config chartDsl | null
+config chartOptions | null
+config configurationFilePath | string
+config dashboardTemplate | null
+config detailConfigJson | null
+config detailOptions | null
+config dsInputType | string
+config gaugeConfigJson | null
+config gaugeOptions | null
+config hasChart | boolean
+config hasDetail | boolean
+config hasGauge | boolean
+config hasMap | boolean
+config hasParameters | boolean
+config hasPivotTable | boolean
+config hasProgress | boolean
+config hasSankey | boolean
+config hasSlicer | boolean
+config hasTabulator | boolean
+config hasTrend | boolean
+config hasValue | boolean
+config lockedParameters | null
+config mapConfigJson | null
+config mapOptions | null
+config namedChartOptions | null
+config namedDetailOptions | null
+config namedGaugeOptions | null
+config namedMapOptions | null
+config namedPivotTableOptions | null
+config namedProgressOptions | null
+config namedSankeyOptions | null
+config namedSlicerOptions | null
+config namedTabulatorOptions | null
+config namedTrendOptions | null
+config namedValueOptions | null
+config outputType | string
+config parameters | null
+config parametersDsl | null
+config pivotEngineMode | string
+config pivotTableDsl | string
+config pivotTableOptions | object
+config pivotTableOptions.aggregatorName | string
+config pivotTableOptions.colOrder | string
+config pivotTableOptions.cols | array
+config pivotTableOptions.rendererName | string
+config pivotTableOptions.rowOrder | string
+config pivotTableOptions.rows | array
+config pivotTableOptions.vals | array
+config progressConfigJson | null
+config progressOptions | null
+config reportCode | string
+config reportName | string
+config sankeyConfigJson | null
+config sankeyOptions | null
+config slicerDsl | null
+config slicerOptions | null
+config tabulatorDsl | null
+config tabulatorOptions | null
+config trendConfigJson | null
+config trendOptions | null
+config valueConfigJson | null
+config valueOptions | null
+data data | array
+data data[].Cost | number
+data data[].Product | string
+data data[].Profit | number
+data data[].Quantity | number
+data data[].Quarter | string
+data data[].Region | string
+data data[].Revenue | number
+data data[].SalesRep | string
+data entityCode | null
+data executionTimeMillis | number
+data last_page | number
+data renderedHtml | null
+data reportColumnNames | array
+data totalRows | number
+data truncated | boolean

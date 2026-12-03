@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:44:30Z, tmux kraft-dp-api-contracts): RUNNING — TODO 10 ticked (13 widget files green on the started server), committing; TODO 11 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:57:24Z, tmux kraft-dp-api-contracts): RUNNING — TODO 11 ticked (sample answers green), committing; TODO 12 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1796,10 +1796,19 @@ Phase 1, the safety net:
   - Choice: "reload or its current equivalent" per widget: `reload()`, `fetchData()`, `refresh()`, `fetchConfig()`,
     or rb-value's `rb-value-reload` page event.
   - Choice: a refused request is a token minted for another report (the server answers 401).
-- [ ] 11. The server's answers match the samples. In `rest/`, `AnswersSpec` asks the started server for the
+- [x] 11. The server's answers match the samples. In `rest/`, `AnswersSpec` asks the started server for the
   `/config` and `/data` of the shipped sample reports that run on SQLite, nothing stubbed, and checks the answers'
   keys against `rest/answers/`, the reviewed shapes. Done when: it passes, and a key removed from the answer in a
   scratch copy fails it.
+  - Ticked 2026-12-03: `AnswersSpec` passes (3171 features, about 25 s after the server is up) against
+    `rest/answers/<sample>.txt` for the 8 shipped frend-only samples that run on SQLite or rows of their own. A
+    `@JsonIgnore` on `ReportFullConfigDto.reportName` in a scratch copy failed it, once per sample.
+  - Choice: the samples asked are the frend-only ones the server completes itself (`config/samples/_frend`); the
+    gallery samples get their settings only when the package is assembled. The two named for DuckDB and ClickHouse
+    are left out.
+  - Choice: a shape is every key of an answer and the keys one level in, each with its JSON type; deeper levels are
+    the DSLs' options and the rows' values, which other contracts check. `/data` is asked per component the config
+    names, the way the widgets ask.
 - [ ] 12. The Agora's, the agents' and Chat2DB's contracts. `agora/routes.test.ts` lists every
   `AGORA/app/api/**/route.ts` but the agents', with the methods it exports, compared with `agora/routes.txt` (each
   route's access decision and kind of caller come with the sign-in contract); `agents/routes.test.ts` does the same
