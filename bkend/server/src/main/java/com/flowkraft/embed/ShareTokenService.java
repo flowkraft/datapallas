@@ -18,6 +18,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import com.flowkraft.iam.IamDatabase;
@@ -129,8 +132,8 @@ public class ShareTokenService {
 		String expiresAt = (expiresInDays == null || expiresInDays <= 0) ? null
 				: "datetime('now', '+" + expiresInDays + " days')";
 
-		String sql = "INSERT INTO share_token (tenant_id, resource_type, resource_id, token_hash, locked_params, attributes, embedded_reports, expires_at, created_at) "
-				+ "VALUES (?, ?, ?, ?, ?, ?, ?, " + (expiresAt == null ? "NULL" : expiresAt) + ", datetime('now'))";
+		String sql = "INSERT INTO share_token (tenant_id, resource_type, resource_id, token_hash, locked_params, attributes, embedded_reports, created_by, expires_at, created_at) "
+				+ "VALUES (?, ?, ?, ?, ?, ?, ?, ?, " + (expiresAt == null ? "NULL" : expiresAt) + ", datetime('now'))";
 
 		try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
 			ps.setLong(1, tenantId);
@@ -140,6 +143,7 @@ public class ShareTokenService {
 			ps.setString(5, LockedParams.toJson(lockedParams));
 			ps.setString(6, CallerAttributes.toJson(attributes));
 			ps.setString(7, EmbeddedReports.toJson(embeddedReports));
+			ps.setString(8, currentUsername());
 			ps.executeUpdate();
 		} catch (SQLException e) {
 			throw new IllegalStateException("Could not create the share link", e);
@@ -237,6 +241,34 @@ public class ShareTokenService {
 		}
 	}
 
+	/** What became of a request to revoke a link. */
+	public enum Revocation {
+		REVOKED, NO_SUCH_LINK, NOT_YOURS
+	}
+
+	/**
+	 * Revoke a link for the person asking: the person who created it, or an administrator. A link
+	 * stored before creators were kept has none, so only an administrator revokes it.
+	 */
+	public Revocation revoke(long shareTokenId, String caller, boolean administrator) {
+		String createdBy;
+		try (Connection conn = db.getConnection();
+				PreparedStatement ps = conn.prepareStatement("SELECT created_by FROM share_token WHERE id = ?")) {
+			ps.setLong(1, shareTokenId);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (!rs.next())
+					return Revocation.NO_SUCH_LINK;
+				createdBy = rs.getString("created_by");
+			}
+		} catch (SQLException e) {
+			throw new IllegalStateException("Could not read the share link", e);
+		}
+		if (!administrator && (createdBy == null || !createdBy.equals(caller)))
+			return Revocation.NOT_YOURS;
+		revoke(shareTokenId);
+		return Revocation.REVOKED;
+	}
+
 	/** Revocation is deletion: the link stops working on the next page load. */
 	public void revoke(long shareTokenId) {
 		try (Connection conn = db.getConnection();
@@ -265,6 +297,13 @@ public class ShareTokenService {
 		} catch (Exception e) {
 			throw new IllegalStateException("Could not hash the share token", e);
 		}
+	}
+
+	/** The signed-in person or machine caller creating a link, or null when nobody is signed in. */
+	private static String currentUsername() {
+		Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+		return auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken ? null
+				: auth.getName();
 	}
 
 	private long currentTenantId() {

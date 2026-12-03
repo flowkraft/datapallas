@@ -147,6 +147,58 @@ class ShareTokenServiceTest {
 				|| shareTokenService.resolveReportId(second).isPresent());
 	}
 
+	/** Any author may see a report's links; only the link's creator, or an administrator, revokes one. */
+	@Test
+	void aLinkIsRevokedByItsCreatorOrAnAdministratorOnly() {
+
+		String annsLink = createAs("ann");
+		long id = shareTokenService.listShareLinks("sales-summary").get(0).id();
+
+		assertEquals(ShareTokenService.Revocation.NOT_YOURS, shareTokenService.revoke(id, "bob", false));
+		assertTrue(shareTokenService.resolveReportId(annsLink).isPresent(), "another author leaves it working");
+
+		assertEquals(ShareTokenService.Revocation.REVOKED, shareTokenService.revoke(id, "ann", false));
+		assertTrue(shareTokenService.resolveReportId(annsLink).isEmpty(), "its creator revokes it");
+
+		String another = createAs("ann");
+		long anotherId = shareTokenService.listShareLinks("sales-summary").get(0).id();
+		assertEquals(ShareTokenService.Revocation.REVOKED, shareTokenService.revoke(anotherId, "root", true));
+		assertTrue(shareTokenService.resolveReportId(another).isEmpty(), "and so does an administrator");
+	}
+
+	/** A link stored before creators were kept names nobody: only an administrator revokes it. */
+	@Test
+	void aLinkWithNoCreatorIsRevokedByAnAdministratorOnly() {
+
+		org.springframework.security.core.context.SecurityContextHolder.clearContext();
+		String token = shareTokenService.createShareToken("sales-summary", null);
+		long id = shareTokenService.listShareLinks("sales-summary").get(0).id();
+
+		assertEquals(ShareTokenService.Revocation.NOT_YOURS, shareTokenService.revoke(id, "ann", false));
+		assertEquals(ShareTokenService.Revocation.NOT_YOURS, shareTokenService.revoke(id, null, false));
+		assertTrue(shareTokenService.resolveReportId(token).isPresent());
+
+		assertEquals(ShareTokenService.Revocation.REVOKED, shareTokenService.revoke(id, "root", true));
+		assertTrue(shareTokenService.resolveReportId(token).isEmpty());
+	}
+
+	@Test
+	void revokingALinkThatIsNotThereSaysSo() {
+		assertEquals(ShareTokenService.Revocation.NO_SUCH_LINK, shareTokenService.revoke(4711, "root", true));
+	}
+
+	/** Create a link signed in as {@code username}, the way the share dialog does. */
+	private String createAs(String username) {
+		org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+				new org.springframework.security.authentication.TestingAuthenticationToken(username, null,
+						"ROLE_REPORT_AUTHOR"));
+		try {
+			return shareTokenService.createShareToken("sales-summary", null);
+		} finally {
+			org.springframework.security.core.context.SecurityContextHolder.clearContext();
+		}
+	}
+
 	@Test
 	void anExpiredLinkStopsWorking() throws Exception {
 

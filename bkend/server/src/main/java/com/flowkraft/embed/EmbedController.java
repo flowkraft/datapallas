@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -235,8 +237,16 @@ public class EmbedController {
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
 	@DeleteMapping("/share-link/{id}")
-	public ResponseEntity<Void> revokeShareLink(@PathVariable long id) {
-		shareTokenService.revoke(id);
-		return ResponseEntity.ok().build();
+	public ResponseEntity<?> revokeShareLink(@PathVariable long id, Authentication authentication) {
+		// Any author may list a report's links; only the one who created a link, or an administrator,
+		// takes it away from the people it was sent to.
+		boolean administrator = authentication.getAuthorities().stream()
+				.anyMatch(granted -> "ROLE_ADMIN".equals(granted.getAuthority()));
+		return switch (shareTokenService.revoke(id, authentication.getName(), administrator)) {
+			case REVOKED -> ResponseEntity.ok().build();
+			case NO_SUCH_LINK -> ResponseEntity.notFound().build();
+			case NOT_YOURS -> ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+					Map.of("error", "Only the person who created this link, or an administrator, can revoke it"));
+		};
 	}
 }

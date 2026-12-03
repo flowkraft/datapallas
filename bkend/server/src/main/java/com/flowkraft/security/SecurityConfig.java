@@ -203,9 +203,10 @@ public class SecurityConfig {
 				.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
 				.csrfTokenRequestHandler(requestHandler)
 				// Stateless token callers cannot be CSRF'd — no ambient credential to borrow. An embed
-				// token counts only when it is valid for the report the request names.
+				// token counts only when it is valid for the report the request names. An Authorization
+				// header is not one of them: nothing here signs in with it, and a browser sends cached
+				// Basic credentials (a proxy in front) by itself, exactly like a cookie.
 				.ignoringRequestMatchers(request -> request.getHeader("X-API-Key") != null
-						|| request.getHeader("Authorization") != null
 						|| embedTokens.carriesValidEmbedToken(request)));
 	}
 

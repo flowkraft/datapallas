@@ -154,28 +154,9 @@ public class ReportsController {
 		}
 	}
 
-	/**
-	 * Only mask values that look like actual secrets — not empty strings,
-	 * not placeholder/help text (e.g., "From Email Password").
-	 * Encrypted values (ENC(...)) and short non-placeholder values are masked.
-	 */
+	/** See {@link com.flowkraft.security.SecretMask#of}. */
 	private String maskIfSecret(String value) {
-		if (value == null || value.isEmpty()) {
-			return value; // Empty = no secret, don't mask
-		}
-		if (value.startsWith("ENC(")) {
-			return PASSWORD_MASK; // Encrypted = real secret, always mask
-		}
-		// Variable references like ${var3} are template placeholders, not secrets
-		if (value.contains("${")) {
-			return value;
-		}
-		// Placeholder text contains spaces or is long descriptive text — don't mask
-		if (value.contains(" ") && value.length() > 10) {
-			return value;
-		}
-		// Short values without spaces are likely real passwords — mask them
-		return PASSWORD_MASK;
+		return com.flowkraft.security.SecretMask.of(value);
 	}
 
 	/**

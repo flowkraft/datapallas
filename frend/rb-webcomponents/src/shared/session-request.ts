@@ -1,7 +1,7 @@
 /**
  * How a web component asks the server for something when it rides on the browser's own session.
  *
- * <p>A page that carries a credential of its own - an embed token, an API key, a bearer - names its
+ * <p>A page that carries a credential of its own - an embed token or an API key - names its
  * caller inside the request, and the server takes that as the answer: those requests are exempt
  * from CSRF (see {@code SecurityConfig.configureCsrf}). A page that carries none of them is asking
  * as whoever is signed in on this browser, through a session cookie the browser attaches by itself
@@ -15,7 +15,7 @@
  */
 
 /** The credentials that name their own caller: a request carrying one is not a session request. */
-const OWN_CREDENTIALS = ['x-embed-token', 'x-api-key', 'authorization'];
+const OWN_CREDENTIALS = ['x-embed-token', 'x-api-key'];
 
 /** One cookie's value out of a `document.cookie` text, or '' when that cookie is not in it. */
 export function cookieValue(name: string, cookieText: string): string {

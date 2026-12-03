@@ -23,9 +23,9 @@ describe('a write that rides on the browser session carries the token the server
   });
 
   test('a request that names its own caller is left exactly as it was', () => {
-    // These three are the ones the server exempts from CSRF, so adding a token would be noise -
+    // These two are the ones the server exempts from CSRF, so adding a token would be noise -
     // and an embedded page has no session cookie to take one from in the first place.
-    for (const credential of ['X-Embed-Token', 'X-API-Key', 'Authorization']) {
+    for (const credential of ['X-Embed-Token', 'X-API-Key']) {
       const asked = { ...JSON_HEADERS, [credential]: 'whatever' };
       const headers = withCsrfHeader(asked, COOKIES);
       assert.equal(headers['X-XSRF-TOKEN'], undefined, credential + ' needs no CSRF token');
@@ -33,6 +33,12 @@ describe('a write that rides on the browser session carries the token the server
     }
     // The header's spelling is the server's business, not the caller's.
     assert.equal(withCsrfHeader({ 'x-api-key': 'k' }, COOKIES)['X-XSRF-TOKEN'], undefined);
+  });
+
+  test('an Authorization header is no credential of its own: the token still goes along', () => {
+    // The server signs nobody in with it, and does not exempt it from CSRF.
+    const headers = withCsrfHeader({ ...JSON_HEADERS, Authorization: 'Bearer x' }, COOKIES);
+    assert.equal(headers['X-XSRF-TOKEN'], 'tok-42');
   });
 
   test('with no such cookie nothing is invented', () => {

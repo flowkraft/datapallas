@@ -475,11 +475,7 @@ public class ConnectionsController {
 	}
 
 	private String maskIfSecret(String value) {
-		if (value == null || value.isEmpty()) return value;
-		if (value.startsWith("ENC(")) return PASSWORD_MASK;
-		if (value.contains("${")) return value;
-		if (value.contains(" ") && value.length() > 10) return value;
-		return PASSWORD_MASK;
+		return com.flowkraft.security.SecretMask.of(value);
 	}
 
 	private void maskConnectionFileInfoPasswords(ConnectionFileInfo connFileInfo) {

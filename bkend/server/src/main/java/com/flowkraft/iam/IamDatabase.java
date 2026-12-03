@@ -301,6 +301,9 @@ public class IamDatabase {
 		// The dashboards a shared page embeds, fixed when the link was created. A link stored before
 		// this column opens exactly its own report, which is what it always did.
 		addColumnIfMissing(conn, "share_token", "embedded_reports", "TEXT");
+			// Who created the link: the one person besides an administrator who may revoke it. A link
+			// stored before this column has none, so only an administrator revokes it.
+			addColumnIfMissing(conn, "share_token", "created_by", "TEXT");
 
 			// Where a person is and what they read in. A dashboard filtered on ${dp_today} has to mean
 			// the caller's today, and a Tokyo viewer's today is not a Lisbon viewer's today, so the zone
