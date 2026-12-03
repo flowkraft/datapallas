@@ -1,0 +1,24 @@
+# The markers customers put in their own documents, and what the real burster reads from documents that use them.
+#
+# The first lines are the markers: the burst token delimiters of the shipped settings, the user variables and the
+# skip markers. Then, per document burst (samples/burst/Invoices-Oct.pdf, and a document DocumentMarkersSpec makes
+# for the markers no sample uses: {alpha} <0>first value</0> <1>second value</1>, {beta} <skip>true</skip>,
+# {gamma} <s>yes</s>, [delta] {epsilon}), its burst tokens and, per token, the user variables and skip it read.
+#
+# DocumentMarkersSpec bursts the documents with the shipped settings and checks both ways. The markers live in
+# customers' own documents: never changed (protected area 3, the section "NO BACKWARD COMPATIBILITY" of README.md).
+
+burst token | {token}
+burst token, split a 2nd time | [token]
+user variables | <0>value</0> to <19>value</19>
+skip | <s>value</s> or <skip>value</skip>
+Invoices-Oct.pdf, its burst tokens | 0011, 0012, 0013, 0014
+Invoices-Oct.pdf, 0011 | var0=Oct 10, 2011 | var1=Alpha Electric | var2=accounting@alphaelectric.biz | skip=false
+Invoices-Oct.pdf, 0012 | var0=Oct 13, 2011 | var1=General Industries Co. | var2=accounting@generalindustries.us | skip=false
+Invoices-Oct.pdf, 0013 | var0=Oct 15, 2011 | var1=Goldstream Fuel | var2=accounting@goldstreamfuel.com | skip=false
+Invoices-Oct.pdf, 0014 | var0=Oct 16, 2011 | var1=Red Valley Mining | var2=accounting@redvalley.ca | skip=false
+made document, its burst tokens | alpha, beta, gamma, epsilon
+made document, alpha | var0=first value | var1=second value | skip=false
+made document, beta | skip=true
+made document, gamma | skip=yes
+made document, epsilon | skip=false

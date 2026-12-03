@@ -1,0 +1,81 @@
+# The variable names a burst gives, as customers write them in their settings, templates and scripts: ${name}.
+#
+# One line each: name | kind. A built-in is filled by the burst; the user variables come from the document's
+# <0>value</0> markers (bursts) or the data's columns (reports, which also call them col0, col1, ...); skip is read
+# from the document's skip marker.
+#
+# VariablesSpec writes the same lines from the real Variables, with the shipped number of user variables, and checks
+# both ways; it also checks every ${...} in the shipped settings files and every user variable the shipped scripts,
+# templates and samples write. The names stay as they are (open question 10): a renamed or removed variable fails.
+
+burst_index | built-in
+burst_token | built-in
+col0 | user variable, the reports' name for var0
+col1 | user variable, the reports' name for var1
+col10 | user variable, the reports' name for var10
+col11 | user variable, the reports' name for var11
+col12 | user variable, the reports' name for var12
+col13 | user variable, the reports' name for var13
+col14 | user variable, the reports' name for var14
+col15 | user variable, the reports' name for var15
+col16 | user variable, the reports' name for var16
+col17 | user variable, the reports' name for var17
+col18 | user variable, the reports' name for var18
+col19 | user variable, the reports' name for var19
+col2 | user variable, the reports' name for var2
+col3 | user variable, the reports' name for var3
+col4 | user variable, the reports' name for var4
+col5 | user variable, the reports' name for var5
+col6 | user variable, the reports' name for var6
+col7 | user variable, the reports' name for var7
+col8 | user variable, the reports' name for var8
+col9 | user variable, the reports' name for var9
+dashboard_url | built-in
+extracted_file_path | built-in
+extracted_file_paths_after_splitting_2nd_time | built-in
+input_document_extension | built-in
+input_document_name | built-in
+now | built-in
+now_default_date | built-in
+now_default_time | built-in
+now_full_date | built-in
+now_full_time | built-in
+now_long_date | built-in
+now_long_time | built-in
+now_medium_date | built-in
+now_medium_time | built-in
+now_quarter | built-in
+now_short_date | built-in
+now_short_time | built-in
+num_files_distributed | built-in
+num_files_extracted | built-in
+num_files_quarantined | built-in
+num_files_skipped_distribution | built-in
+num_messages_sent | built-in
+num_pages | built-in
+num_tokens | built-in
+output_folder | built-in
+output_type_extension | built-in
+quarantine_folder | built-in
+skip | the skip marker's value
+stats_info | built-in
+var0 | user variable
+var1 | user variable
+var10 | user variable
+var11 | user variable
+var12 | user variable
+var13 | user variable
+var14 | user variable
+var15 | user variable
+var16 | user variable
+var17 | user variable
+var18 | user variable
+var19 | user variable
+var2 | user variable
+var3 | user variable
+var4 | user variable
+var5 | user variable
+var6 | user variable
+var7 | user variable
+var8 | user variable
+var9 | user variable

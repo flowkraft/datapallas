@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:46:09Z, tmux kraft-dp-api-contracts): RUNNING — TODO 6 ticked (scripts, DSL, cube SQL and config specs green), committing; TODO 7 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:56:27Z, tmux kraft-dp-api-contracts): RUNNING — TODO 7 ticked (variables, document markers and install checks green), committing; TODO 8 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1692,7 +1692,7 @@ Phase 1, the safety net:
     (empty values the loader fills on purpose are not counted); cube metadata is checked against the tags the cube code
     reads; `Payslips.xml` (data), WinSW's `rbsj.xml` and a Maven `pom.xml` are not settings. One departure:
     `_defaults/reporting.xml` (Findings). All shipped scripts compile.
-- [ ] 7. Variables and the markers in customers' documents. In `variables/`, `VariablesSpec` writes
+- [x] 7. Variables and the markers in customers' documents. In `variables/`, `VariablesSpec` writes
   `variables/names.txt` from `Variables.java` (every built-in name and the user variables `var0` to `var19`) and
   checks that every `${...}` in the shipped settings files, scripts, templates and samples names one of them
   (FreeMarker's own built-ins, such as `?string`, allowed). `DocumentMarkersSpec` bursts shipped sample documents that
@@ -1704,6 +1704,17 @@ Phase 1, the safety net:
   COMPATIBILITY")". `other/install.test.ts` writes `other/install.txt` from `asbl/docker/docker-compose.yml`
   (services, ports and their settings, mounted folders), checked lightly. Done when: they pass, and a renamed variable
   or delimiter in a scratch copy fails.
+  - Ticked 2026-12-03: VariablesSpec 171 rows, DocumentMarkersSpec 30 (the real `PdfBurster` with the shipped
+    settings and lifecycle scripts, into a temp folder, about 2 s) and `other/install.test.ts` green; eslint and tsc
+    clean. Throwaways failed as they should: `burst_token` renamed in `Variables` (with the open question 10 message),
+    the shipped start delimiter `{` changed to `{{` (22 rows, protected area 3 message), a mailhog port changed.
+    Choices: the names come from the real `Variables` with the shipped `numberofuservariables` and the reports' `col`
+    alias (read from `AbstractReporter`); every `${...}` in the shipped settings files must be a variable, while in
+    scripts, templates and samples only the user variables (`var3`, `col3`) are checked, the other `${...}` there
+    being report parameters, Groovy strings and Docker variables; the burster's license check is left out; a
+    document made with PDFBox carries `<s>`, `<skip>` and the 2nd-split delimiters, which no sample uses; the image
+    version in `install.txt` is `<version>` (the release sets it); `yaml` 2.9.1 (exact) added to read the compose
+    file.
 - [ ] 8. Client URLs. In `rest/`, `CallerUrlsSpec` reads, as text, the Angular services (every `apiService`
   call site, all HTTP methods), the Agora's `rb-api.ts`, `share-api.ts`, `chat2db-access.ts`, `rbApiClient.ts`,
   `use-dsl-config.ts`, `FilterBar.tsx` and the portal samples' calls (`RbUtils.groovy`, next-playground, the two

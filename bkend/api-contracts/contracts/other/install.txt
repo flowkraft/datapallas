@@ -1,0 +1,30 @@
+# The Docker install as asbl/docker/docker-compose.yml declares it: per service its image (the version is the
+# release's), ports, environment, mounted folders and restart policy, and the network.
+#
+# One line each: service | setting. other/install.test.ts reads the compose file and compares, line for line.
+# Customers' installs keep these ports and folders: if a change is meant, update this file in the same commit.
+
+datapallas-server | image flowkraft/datapallas-server:<version>
+datapallas-server | port ${SERVER_PORT:-9090}:9090
+datapallas-server | environment SERVER_PORT=9090
+datapallas-server | folder /var/run/docker.sock:/var/run/docker.sock
+datapallas-server | folder ./_apps:/app/_apps
+datapallas-server | folder ./backup:/app/backup
+datapallas-server | folder ./config:/app/config
+datapallas-server | folder ./db:/app/db
+datapallas-server | folder ./input-files:/app/input-files
+datapallas-server | folder ./logs:/app/logs
+datapallas-server | folder ./output:/app/output
+datapallas-server | folder ./poll:/app/poll
+datapallas-server | folder ./quarantine:/app/quarantine
+datapallas-server | folder ./samples:/app/samples
+datapallas-server | folder ./scripts:/app/scripts
+datapallas-server | folder ./temp:/app/temp
+datapallas-server | folder ./templates:/app/templates
+datapallas-server | folder ./tools/jasper-legacy/lib:/app/tools/jasper-legacy/lib
+datapallas-server | restart unless-stopped
+mailhog | image mailhog/mailhog
+mailhog | port 1025:1025
+mailhog | port 8025:8025
+mailhog | restart unless-stopped
+network default | name datapallas
