@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T20:45:06Z, tmux kraft-dp-api-contracts): RUNNING — TODO 1, module built and its three lanes green; last start checks (owner 20:41: no stop point, the run goes to TODO 41)
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T21:12:24Z, tmux kraft-dp-api-contracts): RUNNING — TODO 3, the linters (TODOs 1-2 ticked and committed)
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1485,7 +1485,7 @@ Phase 1, the safety net:
     `asbl/src/uat/resources/utilities.py:127-150,603` match the shipped jar's process; `ServerApplication.java:51`
     speaks of the packaged jar; `dev-watch-backend.js` uses `target/classes`; the upgrade tests' zip names are other
     files.
-- [ ] 2. The module in every build. Add it to both module lists of the root `pom.xml`. From then on its tests run
+- [x] 2. The module in every build. Add it to both module lists of the root `pom.xml`. From then on its tests run
   wherever the build runs tests: the Linux CI build (`asbl/ci/dp-ci.sh build`) and the Windows pack
   (`asbl/pack-datapallas.bat` runs `AssemblerTest`, whose `NoExeAssembler` runs `mvn -pl -asbl clean install -am -U`
   with the tests). The module's test run installs what its lanes import itself, the way their own builds do: its own
@@ -1496,6 +1496,26 @@ Phase 1, the safety net:
   lane skipped, no check of the operating system. Done when: from the root, `mvn -pl bkend/api-contracts -am install
   -DskipTests` and then `mvn -pl bkend/api-contracts install` (the other modules' tests are not run) run the three
   lanes in a container of the Linux CI image, and the note says what the Windows build machine has and needs.
+  - Done 2026-12-03 (21:12Z). The root `pom.xml` lists the module in the default profile, after bkend/server. Not in
+    the `docker` profile (choice): the Docker image's build copies only the four shipped modules and runs
+    `-DskipTests`, so the module would add compile time and nothing to test there; the profile runs no tests.
+  - The lanes install what they import themselves (`src/test/run-lane.mjs`), the way each package's own build does,
+    only when it is missing or older than its lock or `package.json`: the module's and the web components' packages
+    with `npm ci`, the Agora's with `npm install --legacy-peer-deps` (its Dockerfile's way; it has no lock), the
+    Python packages into `target/venv` (made with the first of `python3`, `python`, `py` that imports venv; on the
+    Windows machine `python3` is the Store's placeholder), reinstalled when `requirements.txt` or Chat2DB's change. No
+    check of the operating system, no lane skipped. The CI image (`asbl/ci/Dockerfile`) gets `python3-venv` as its own
+    last layer (Debian's python3 has no ensurepip without it); `dp-ci.sh` builds the image from that file itself.
+  - Proved on a scratch copy with no `node_modules` and no `target/`, in the image built from the edited Dockerfile
+    (tag `datapallas-ci:apicontracts-test`; `datapallas-ci:latest` left to `dp-ci.sh`): from the root, `mvn -pl
+    bkend/api-contracts -am install -DskipTests`, then `mvn -pl bkend/api-contracts install`: BUILD SUCCESS, 3 of 3,
+    the three npm installs and the venv made by the run, TS 1/1, pytest 1/1, 8:36 min the first time (installs about
+    7 min), about 1:30 after.
+  - The Windows build machine (win10-dev, read over ssh): JDK 17 in `C:\ci\tools\jdk-17` (not on the PATH of a plain
+    ssh session; the pack's own set-up provides it), Maven, Node 20.20.2, Python 3.13.7 with venv and ensurepip. It
+    needs nothing new; the pack's first run downloads the npm and pip packages (network). Not run there: whether pip
+    finds Python 3.13 wheels for every pin of Chat2DB's `requirements.txt` shows in the next Windows pack, for the
+    owner.
 - [ ] 3. The linters run (the owner, 17:39 and 17:50). Every linter of the repo runs with one known command and gives
   a result. Fix the Angular lint crash (Context, "The linters today") the proper way: ESLint and angular-eslint at
   versions that work together, not the template rules switched off. Add `ruff`, pinned in the module's

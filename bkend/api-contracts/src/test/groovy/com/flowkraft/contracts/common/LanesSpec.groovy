@@ -25,6 +25,11 @@ class LanesSpec extends StartedServerSpec {
 		int exitValue
 		String output
 
+		@Override
+		String toString() {
+			"exit ${exitValue}"
+		}
+
 		static LaneRun of(String lane) {
 			Process process = new ProcessBuilder('node', 'src/test/run-lane.mjs', lane)
 					.directory(StartedServer.MODULE.toFile())
