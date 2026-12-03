@@ -130,6 +130,12 @@ the server after any change**:
 - **Docker:** `docker compose restart`, in the folder that holds `docker-compose.yml` (its `config`
   folder is the one mounted into the container).
 
+> **DataPallas desktop answers this computer only.** Started from the desktop window, the server
+> listens on `127.0.0.1`: the window, and the AI Hub and portal containers on this computer (through
+> `host.docker.internal`), reach it; other machines do not. To open it to the network, add
+> `server.address=0.0.0.0` to this file and restart. DataPallas Server and the Docker image listen on
+> every interface as before.
+
 > **Secrets.** Client secrets and directory bind passwords sit in this file in plain text, so restrict
 > it to the account the server runs as. To keep a secret out of the file, read it from an environment
 > variable instead — for example `client-secret=${DP_OIDC_SECRET}`.

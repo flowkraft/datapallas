@@ -1,5 +1,7 @@
 package com.flowkraft;
 
+import java.util.Map;
+
 import org.springframework.boot.ExitCodeGenerator;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
@@ -34,6 +36,8 @@ public class ServerApplication implements ExitCodeGenerator {
             exitCode = SpringApplication.exit(appBuilder.run(args));
         } else {
             appBuilder.web(WebApplicationType.SERVLET);
+            appBuilder.properties(listenDefaults(
+                    System.getProperty("ELECTRON_PID", System.getenv("ELECTRON_PID"))));
             appBuilder.listeners(event -> {
                 if (event instanceof org.springframework.boot.context.event.ApplicationReadyEvent) {
                     System.out.println("Started ServerApplication with PID " + pid + " serveWeb=true");
@@ -48,6 +52,24 @@ public class ServerApplication implements ExitCodeGenerator {
         // is nothing to switch off. The only thing the old line did was kill the dev restart
         // loop: with it gone, a recompiled class under bkend/server/target/classes restarts the
         // context in a few seconds instead of needing a full rebuild of the dev server.
+    }
+
+    /**
+     * Where the web server listens unless told otherwise.
+     *
+     * <p>The desktop shell starts this backend with ELECTRON_PID (it ends when the shell does). That
+     * backend serves the shell's window and the containers on the same computer, which reach it through
+     * host.docker.internal (Docker Desktop hands those connections to the computer's loopback), so it
+     * listens on 127.0.0.1 and other machines on the network get no answer. A backend started any other
+     * way (the Server zip, the Docker image) keeps listening on every interface.
+     *
+     * <p>These are Spring's default properties, the lowest precedence there is: {@code server.address}
+     * set anywhere else wins, e.g. {@code server.address=0.0.0.0} in
+     * {@code <install>/config/application.properties} opens the desktop to the network again (and is
+     * what a Linux machine needs whose containers reach the host through plain Docker's bridge).
+     */
+    static Map<String, Object> listenDefaults(String electronPid) {
+        return electronPid == null || electronPid.isBlank() ? Map.of() : Map.of("server.address", "127.0.0.1");
     }
 
     private static long getPid() {
