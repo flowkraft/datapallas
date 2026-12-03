@@ -21,6 +21,7 @@ from datetime import datetime
 import pandas as pd
 import sqlparse
 
+from guards import check_read_only, run_chart_code
 from rb_connections import DataPallasConnections, DatabaseConnection
 from letta_chat2db import LettaChat2DB, LettaResponse
 
@@ -479,8 +480,9 @@ class Chat2DB:
         """
         Execute Athena's visualization code and capture the result as base64 PNG.
 
-        The code runs in a sandboxed namespace with `df` (the query result),
-        `pd` (pandas), and plotting libraries pre-injected.
+        The code runs with `df` (the query result), `pd` (pandas) and the plotting
+        libraries pre-injected, under guards.run_chart_code's lid (what it imports,
+        which built-ins it has, which names it may use).
 
         Args:
             viz_code: Python code from Athena (matplotlib, seaborn or pandas .plot; only a matplotlib figure is captured).
@@ -521,7 +523,7 @@ class Chat2DB:
                 pass
 
             # Execute Athena's code
-            exec(viz_code, namespace)
+            run_chart_code(viz_code, namespace)
 
             # Capture the current matplotlib figure
             fig = plt.gcf()
@@ -754,7 +756,11 @@ class Chat2DB:
         Returns:
             pandas DataFrame with results, at most max_rows rows. Read-only and rolled
             back like every query here (see _query).
+
+        Raises ValueError for anything but one SELECT/WITH query: DataPallas's run-sql
+        rule (guards.check_read_only), checked before the database is touched.
         """
+        check_read_only(query)
         database = self.database(connection_code)
         if database is None:
             raise LookupError(f"The connection '{connection_code}' is not connected in Chat2DB. Use connect() first.")

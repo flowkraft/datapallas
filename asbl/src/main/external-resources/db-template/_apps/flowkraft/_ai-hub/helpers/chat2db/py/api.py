@@ -270,7 +270,7 @@ def raw_sql(req: SqlRequest):
 
     try:
         df = chat.sql(req.query, code)
-    except LookupError as e:
+    except (LookupError, ValueError) as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {
         "data": _df_to_records(df),
