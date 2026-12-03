@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T21:12:24Z, tmux kraft-dp-api-contracts): RUNNING — TODO 3, the linters (TODOs 1-2 ticked and committed)
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T21:45:55Z, tmux kraft-dp-api-contracts): RUNNING — TODO 3 ticked (linters run, baseline in Findings), committing; TODO 4 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1027,6 +1027,80 @@ Groovy DSLs and data scripts (re-check each; counts from the shipped files):
   `dsl/jsononly/README.md` requires each DTO to match its web component's `options`.
 - No `slicer` DSL file is shipped; the Agora's DSL mappers (`dsl-sync/*.ts`) have no unit tests (re-check).
 
+Linters, the baseline (TODO 3, measured 2026-12-03 in `datapallas-ci` on a scratch copy; a measure, not a target, the
+hand-over counts again with the same commands). Commands, from the repo root unless said: the Java compile `mvn -pl
+bkend/server clean compile` (javac now prints every warning, not the first 100); SpotBugs `mvn spotbugs:spotbugs -pl
+bkend/common,bkend/update,bkend/reporting,bkend/server` and PMD `mvn -fae pmd:pmd` over the same modules, after `mvn
+install -DskipTests` (as `dp-ci.sh quality`); Angular `npx ng lint` in `frend/reporting` (after `npm install --force`,
+the project's install); the Agora `npx eslint .` in `_ai-hub/ui-startpage`; `npm run check` in
+`frend/rb-webcomponents` (`svelte-check`, then `tsc` of the Vite config, which has 0); ruff `npm run
+lint:ai-hub-python` in `bkend/api-contracts`. The module's own `npm run lint` (ESLint, `tsc`, ruff) has 0 and its
+Groovy compiles with 0 warnings. "Not linted" below: files outside the tsconfigs `.eslintrc.json` names
+(`parserOptions.project`: stories, environments, the empty-web barrels, the screenshot specs), which ESLint skips with
+an error each; the TODO that changes them closes them. `svelte-check` has no rule ids: its count is per file.
+
+- Java compile of `bkend/server` (Error Prone, NullAway): 774 warnings. `NullAway` 758, `DefaultCharset` 15, `removal`
+  1.
+- SpotBugs `bkend/common`: 302 findings. `PATH_TRAVERSAL_IN` 93, `EI_EXPOSE_REP2` 44, `EI_EXPOSE_REP` 30,
+  `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` 27, `CRLF_INJECTION_LOGS` 19, `UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` 16,
+  `PA_PUBLIC_PRIMITIVE_ATTRIBUTE` 11, `NP_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` 9, `SQL_INJECTION_JDBC` 8,
+  `SE_BAD_FIELD` 5, `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` 4, `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` 3,
+  `DMI_RANDOM_USED_ONLY_ONCE` 3, `REDOS` 2, `GROOVY_SHELL` 2, `OBL_UNSATISFIED_OBLIGATION` 2, `PREDICTABLE_RANDOM` 2,
+  `REC_CATCH_EXCEPTION` 2, `DM_DEFAULT_ENCODING` 1, `NP_NULL_ON_SOME_PATH` 1, `RV_RETURN_VALUE_IGNORED` 1,
+  `RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE` 1, `CT_CONSTRUCTOR_THROW` 1, `UMAC_UNCALLABLE_METHOD_OF_ANONYMOUS_CLASS`
+  1, `SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE` 1, `HARD_CODE_PASSWORD` 1,
+  `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` 1, `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` 1, `HARD_CODE_KEY` 1,
+  `MS_SHOULD_BE_FINAL` 1, `MS_CANNOT_BE_FINAL` 1, `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` 1, `SF_SWITCH_NO_DEFAULT`
+  1, `DB_DUPLICATE_BRANCHES` 1, `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` 1, `TEMPLATE_INJECTION_FREEMARKER` 1,
+  `UNENCRYPTED_SOCKET` 1, `URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD` 1.
+- SpotBugs `bkend/reporting`: 148 findings. `PATH_TRAVERSAL_IN` 85, `EI_EXPOSE_REP2` 9, `PATH_TRAVERSAL_OUT` 9,
+  `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` 9, `EI_EXPOSE_REP` 4, `REC_CATCH_EXCEPTION` 3, `DM_DEFAULT_ENCODING` 3,
+  `DLS_DEAD_LOCAL_STORE` 3, `TEMPLATE_INJECTION_FREEMARKER` 3, `WEAK_TRUST_MANAGER` 3,
+  `RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE` 1, `UC_USELESS_CONDITION` 1, `MS_SHOULD_BE_FINAL` 1,
+  `OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE` 1, `XXE_DTD_TRANSFORM_FACTORY` 1, `XXE_XSLT_TRANSFORM_FACTORY` 1,
+  `NP_NULL_ON_SOME_PATH` 1, `DM_BOXED_PRIMITIVE_FOR_PARSING` 1, `PREDICTABLE_RANDOM` 1,
+  `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` 1, `XPATH_INJECTION` 1, `XXE_DOCUMENT` 1, `PA_PUBLIC_PRIMITIVE_ATTRIBUTE`
+  1, `SQL_INJECTION_JDBC` 1, `COMMAND_INJECTION` 1, `CT_CONSTRUCTOR_THROW` 1, `SSL_CONTEXT` 1.
+- SpotBugs `bkend/server`: 728 findings. `PATH_TRAVERSAL_IN` 217, `EI_EXPOSE_REP2` 142, `EI_EXPOSE_REP` 117,
+  `CRLF_INJECTION_LOGS` 40, `NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE` 30, `URF_UNREAD_PUBLIC_OR_PROTECTED_FIELD` 25,
+  `SQL_INJECTION_JDBC` 22, `VA_FORMAT_STRING_USES_NEWLINE` 18, `DM_DEFAULT_ENCODING` 13,
+  `MS_SHOULD_BE_REFACTORED_TO_BE_FINAL` 9, `GROOVY_SHELL` 9, `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` 8,
+  `POTENTIAL_XML_INJECTION` 7, `REC_CATCH_EXCEPTION` 6, `PATH_TRAVERSAL_OUT` 6, `COMMAND_INJECTION` 5,
+  `DE_MIGHT_IGNORE` 5, `RV_RETURN_VALUE_IGNORED_NO_SIDE_EFFECT` 5, `MS_SHOULD_BE_FINAL` 4, `OS_OPEN_STREAM` 4,
+  `UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` 4, `RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE` 4,
+  `SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE` 3, `SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING` 3,
+  `DMI_RANDOM_USED_ONLY_ONCE` 3, `NP_NULL_PARAM_DEREF` 2, `NP_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD` 2,
+  `SIC_INNER_SHOULD_BE_STATIC` 2, `DMI_HARDCODED_ABSOLUTE_FILENAME` 2, `DLS_DEAD_LOCAL_STORE` 1, `REDOS` 1,
+  `CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE` 1, `CT_CONSTRUCTOR_THROW` 1, `PREDICTABLE_RANDOM` 1, `DM_EXIT` 1,
+  `ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD` 1, `UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD` 1,
+  `SPRING_CSRF_PROTECTION_DISABLED` 1, `BX_UNBOXING_IMMEDIATELY_REBOXED` 1, `OVERLY_PERMISSIVE_FILE_PERMISSION` 1.
+- SpotBugs `bkend/update`: 9 findings. `PATH_TRAVERSAL_IN` 4, `RV_RETURN_VALUE_IGNORED_BAD_PRACTICE` 3,
+  `COMMAND_INJECTION` 1, `NP_NULL_PARAM_DEREF` 1.
+- PMD `bkend/common`: 135 findings. `CyclomaticComplexity` 55, `CognitiveComplexity` 38, `NPathComplexity` 24,
+  `NcssCount` 10, `GodClass` 8.
+- PMD `bkend/reporting`: 98 findings. `CyclomaticComplexity` 39, `CognitiveComplexity` 20, `NPathComplexity` 19,
+  `NcssCount` 11, `GodClass` 9.
+- PMD `bkend/server`: 350 findings. `CyclomaticComplexity` 136, `CognitiveComplexity` 87, `NPathComplexity` 80,
+  `GodClass` 32, `NcssCount` 15.
+- PMD `bkend/update`: 1 findings. `CyclomaticComplexity` 1.
+- Angular ESLint, `ng lint` project app: 62 problems. `@angular-eslint/template/eqeqeq` 23, `not linted, outside the
+  tsconfigs the lint names (error)` 22, `@angular-eslint/no-output-on-prefix` 9,
+  `@angular-eslint/no-empty-lifecycle-method (error)` 5, `@angular-eslint/use-lifecycle-interface` 3.
+- Angular ESLint, `ng lint` project e2e: 23 problems. `not linted, outside the tsconfigs the lint names (error)` 23.
+- Agora ESLint: 167 problems. `@typescript-eslint/no-unused-vars` 58, `react-hooks/set-state-in-effect (error)` 33,
+  `react-hooks/exhaustive-deps` 28, `@typescript-eslint/no-explicit-any (error)` 12, `react/no-unescaped-entities
+  (error)` 8, `@next/next/no-img-element` 7, `react-hooks/refs (error)` 6, `react-hooks/immutability (error)` 4,
+  `react-hooks/use-memo (error)` 3, `react-hooks/preserve-manual-memoization (error)` 2,
+  `import/no-anonymous-default-export` 2, `@typescript-eslint/no-empty-object-type (error)` 1, `react-hooks/purity
+  (error)` 1, `jsx-a11y/role-has-required-aria-props` 1, `prefer-const (error)` 1.
+- `svelte-check` of the web components, per file: 28 problems. `RbCubeRenderer.wc.svelte` 4, `App.svelte` 4,
+  `demo-ready.ts (error)` 3, `RbParameters.wc.svelte` 3, `RbReport.wc.svelte` 3, `cube-tour.ts (error)` 2,
+  `RbSlicer.wc.svelte` 2, `cube-tour.test.ts (error)` 1, `dashboard-tour.test.ts (error)` 1, `RbTabulator.wc.svelte
+  (error)` 1, `RbPivotTable.wc.svelte (error)` 1, `RbParameters.wc.svelte (error)` 1, `RbMap.wc.svelte` 1,
+  `web-components.ts (error)` 1.
+- ruff over Chat2DB and the skills' scripts: 163 findings. `UP045` 74, `BLE001` 30, `UP006` 23, `I001` 9, `UP035` 8,
+  `F401` 7, `S110` 4, `F541` 3, `TRY004` 2, `RUF012` 1, `S102` 1, `SIM102` 1.
+
 ## Conventions (Claude's proposal, draft 1; TODO 14 turns it into `common/glossary.json`, the owner reviews it at the end)
 
 The rule behind all of it: **one name per concept, written in each layer's own style.** Java stays Java, TypeScript
@@ -1516,7 +1590,7 @@ Phase 1, the safety net:
     needs nothing new; the pack's first run downloads the npm and pip packages (network). Not run there: whether pip
     finds Python 3.13 wheels for every pin of Chat2DB's `requirements.txt` shows in the next Windows pack, for the
     owner.
-- [ ] 3. The linters run (the owner, 17:39 and 17:50). Every linter of the repo runs with one known command and gives
+- [x] 3. The linters run (the owner, 17:39 and 17:50). Every linter of the repo runs with one known command and gives
   a result. Fix the Angular lint crash (Context, "The linters today") the proper way: ESLint and angular-eslint at
   versions that work together, not the template rules switched off. Add `ruff`, pinned in the module's
   `requirements.txt`, over Chat2DB and the skills' scripts with its default rules. The module's own code gets its
@@ -1526,6 +1600,16 @@ Phase 1, the safety net:
   Angular and Agora ESLint, `svelte-check`, ruff. This TODO fixes the tools; the findings are closed by the TODOs that
   change their code (TESTS). Done when: each linter runs, its counts are in Findings, `ng lint` lints the templates
   again, the Angular app still builds, and the module's own code has no finding.
+  - Ticked 2026-12-03: every linter runs and its counts are in Findings ("Linters, the baseline"). Checked in
+    `datapallas-ci` on a scratch copy: `ng lint` lints the templates again (`template/eqeqeq` 23) and `ng build` exits 0;
+    the module's `npm run lint` and its Groovy compile have 0. Choices: angular-eslint 19.8.1 with typescript-eslint
+    8.74.0 and ESLint 8.57.1 (the last 8.x, the project keeps `.eslintrc`), installed with `npm install --force` as
+    `dp-ci.sh` installs it, the lock changed only in the ESLint packages; javac's `-Xmaxwarns 100000` in
+    `bkend/server/pom.xml`, because the default cap of 100 hid most NullAway warnings; ruff 0.17.6 in the module's
+    `requirements.txt`, run by `npm run lint:ai-hub-python`; the web components' `tsc` of the Vite config failed on
+    `rollup-plugin-terser` 7, a Rollup 2 plugin (it pulled a second Rollup, 2.79, beside Vite's 4.40): replaced with its
+    successor `@rollup/plugin-terser` 0.4.4, same options, same bundle bytes; the hand-written terser declaration and the
+    `types` entry went, and the two small Vite plugins are typed `Plugin` (no `any` left in the config).
 - [ ] 4. The REST contract. Move `EndpointRoleMatrixTest` and its matrix into `rest/` (as `RolesSpec`, rewritten in
   the BDD shape, and `rest/roles.txt`). Add `EndpointsSpec`: from the started server's registered request mappings
   (Spring's own, not the annotations read by hand), writing per endpoint the method, path, path variables, request

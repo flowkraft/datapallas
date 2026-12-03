@@ -97,7 +97,12 @@ function pythonLane() {
   return run(venvPython(), ['-m', 'pytest']);
 }
 
-const lanes = { typescript: typescriptLane, python: pythonLane };
+/** Not a test lane: ruff over the folders given, from the same Python environment (`npm run lint`). */
+function ruff() {
+  return run(venvPython(), ['-m', 'ruff', 'check', ...process.argv.slice(3)]);
+}
+
+const lanes = { typescript: typescriptLane, python: pythonLane, ruff };
 if (!lanes[lane]) {
   console.error(`Usage: node src/test/run-lane.mjs ${Object.keys(lanes).join('|')}`);
   process.exit(2);

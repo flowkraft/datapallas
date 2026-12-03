@@ -538,6 +538,9 @@
 					<compilerArgs>
 						<arg>-XDcompilePolicy=simple</arg>
 						<arg>-Xplugin:ErrorProne -XepDisableAllChecks -XepDisableWarningsInGeneratedCode -Xep:DefaultCharset:WARN -Xep:NullAway:WARN -XepOpt:NullAway:AnnotatedPackages=com.flowkraft</arg>
+						<!-- javac prints only the first 100 warnings by default: every one, so the count is the real one -->
+						<arg>-Xmaxwarns</arg>
+						<arg>100000</arg>
 						<arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
 						<arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
 						<arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED</arg>

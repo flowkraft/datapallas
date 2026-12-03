@@ -1,25 +1,21 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { resolve, dirname } from "path";
 import { existsSync, readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { transform } from "esbuild";
-import { terser } from "rollup-plugin-terser";
+import terser from "@rollup/plugin-terser";
 
 // Compute __dirname for ES Modules:
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Optional custom minification plugin using esbuild
-function minifyEs() {
+function minifyEs(): Plugin {
   return {
     name: "minifyEs",
     renderChunk: {
-      order: "post" as const,
-      async handler(
-        code: string | Uint8Array,
-        chunk: any,
-        outputOptions: { format: string }
-      ) {
+      order: "post",
+      async handler(code, _chunk, outputOptions) {
         if (outputOptions.format === "es") {
           const result = await transform(code, { minify: true });
           return result.code;
@@ -46,7 +42,7 @@ function minifyEs() {
  * the application's folder is. A build that cannot find it would ship a dashboard that is light
  * whatever the application is set to, silently, so it fails instead.
  */
-function daisyUiThemes() {
+function daisyUiThemes(): Plugin {
   const from = resolve(__dirname, "node_modules/daisyui/themes.css");
   return {
     name: "daisyUiThemes",
@@ -59,7 +55,7 @@ function daisyUiThemes() {
             "follow the theme the application is on."
         );
       }
-      (this as any).emitFile({
+      this.emitFile({
         type: "asset",
         fileName: "themes.css",
         source: readFileSync(from, "utf8"),

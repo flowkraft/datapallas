@@ -1,3 +1,5 @@
 # The Python lane (src/test/python): pytest, and Chat2DB's own packages, so the tests run its real FastAPI app.
 pytest==8.3.4
+# the Python linter (npm run lint, npm run lint:ai-hub-python), with its default rules
+ruff==0.17.6
 -r ../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/helpers/chat2db/requirements.txt
