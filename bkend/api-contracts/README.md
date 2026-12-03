@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:15:51Z, tmux kraft-dp-api-contracts): RUNNING — TODO 9 ticked (declared API and JSON-only options green), committing; TODO 10 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:44:30Z, tmux kraft-dp-api-contracts): RUNNING — TODO 10 ticked (13 widget files green on the started server), committing; TODO 11 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -879,6 +879,14 @@ CLI and REST:
   the JSON sidecars as plain maps, so none of these fails a load today. `rb-value` takes `apiKey` and never sends it;
   the X-API-Key line is commented out in rb-chart, rb-parameters, rb-pivot-table and rb-report too (only
   rb-cube-renderer sends it).
+- Seen by TODO 10 (2026-12-03): `rb-report` hands its named tables and charts `report-id`, `api-base-url` and
+  `api-key` but never its `embed-token`, so on an embedded page they are refused (401) and never ask for their data;
+  it asks for its own config and data twice; it sends no event and has no public method. `rb-value` sends no event
+  when a request fails, and its reload is a document-wide `rb-value-reload` event. The same jobs have different
+  names: the failure event is `fetchError`, but `error` in `rb-pivot-table`; reloading is `reload()` (JSON-only
+  widgets, which then send no `dataFetched`), `fetchData()` (chart, tabulator, pivot table), `refresh()` (slicer),
+  `fetchConfig()` or `reloadNow()` (parameters). `rb-parameters`, `rb-report` and `rb-slicer` send
+  `Content-Type: application/json` on GET. `rb-map` takes its shapes from `/geojson/` on the page's own origin.
 
 REST naming and shapes:
 
@@ -1763,13 +1771,31 @@ Phase 1, the safety net:
   - Choice: the server reads the sidecars as plain maps, so the load into the DTO is the test's own strict Jackson
     load.
   - Choice: a widget without an `options` prop (rb-value) "reads" the options it has a prop for.
-- [ ] 10. The web components' behaviour. `npm run test:typescript` builds the bundle first (the build would otherwise
+- [x] 10. The web components' behaviour. `npm run test:typescript` builds the bundle first (the build would otherwise
   run it later), then one test file per data widget in `web-components/` loads `dist/rb-webcomponents.umd.js` into
   happy-dom, points each widget at a shipped sample report on the started server, so its requests and answers are
   real, and checks the request (method, URL, headers: the embed token), the events and their details, `reload` or its
   current equivalent, and the failure path (a real error answer, e.g. an unknown report). Charts, maps and the sankey
   are checked at the data and event level only. Today's gaps are recorded as `known-departures.json` entries, not
   hidden. Done when: the files pass and a removed header or event in a scratch copy fails one of them.
+  - Ticked 2026-12-03: 13 files, one per data widget (`web-components/rb-*.test.ts`, shared checks in
+    `data-widget.ts` and `widget-page.ts`), pass on the started server with the rest of the lane (50 tests, about
+    15 s after the server is up). Each widget is put on a happy-dom page with the built bundle, on a shipped
+    frend-only sample, and checked for its requests with the embed token, the event that says what it got (against
+    the server's own answer), its reload and a refused request. Dropping the embed token from rb-gauge's data request
+    and dropping rb-trend's `dataFetched` each failed. rb-report's and rb-value's gaps are in
+    `known-departures.json` (Findings).
+  - Choice: the started server now has the shipped frend-only samples (`config/samples/_frend`) and the sample
+    Northwind file where they look for it; they run in-memory rows or SQLite, and the server completes their
+    settings itself.
+  - Choice: the tests mint embed tokens at `POST /api/embed/token` with the temporary installation's own API key.
+    StartedServer writes that key to `target/contract-server.json`, taken from the running server (never from its
+    file), and deletes it when the server stops.
+  - Choice: the lane builds the bundle with the components' own `npm run build`, only when it is missing or older
+    than its sources (not the package's staging script, which writes into frend/reporting).
+  - Choice: "reload or its current equivalent" per widget: `reload()`, `fetchData()`, `refresh()`, `fetchConfig()`,
+    or rb-value's `rb-value-reload` page event.
+  - Choice: a refused request is a token minted for another report (the server answers 401).
 - [ ] 11. The server's answers match the samples. In `rest/`, `AnswersSpec` asks the started server for the
   `/config` and `/data` of the shipped sample reports that run on SQLite, nothing stubbed, and checks the answers'
   keys against `rest/answers/`, the reviewed shapes. Done when: it passes, and a key removed from the answer in a

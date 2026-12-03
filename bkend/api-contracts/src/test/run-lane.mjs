@@ -2,7 +2,8 @@
 // `npm run test:typescript`, `npm run test:python` and the Maven test run (LanesSpec) all run it, so a lane runs
 // the same way by hand and in the build, on every machine. A lane first installs what it imports, the way each
 // package's own build does, and only when that is missing or older than its package files: so a build machine
-// needs only a JDK, Node and Python 3 with venv.
+// needs only a JDK, Node and Python 3 with venv. The TypeScript lane also builds the web components' bundle its widget
+// tests load, when it is missing or older than its sources: the package build (asbl) builds it only later.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,11 +13,13 @@ import { fileURLToPath } from 'node:url';
 const moduleDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const repoDir = join(moduleDir, '..', '..');
 const lane = process.argv[2];
+const componentsDir = join(repoDir, 'frend', 'rb-webcomponents');
+const bundle = join(componentsDir, 'dist', 'rb-webcomponents.umd.js');
 
 /** The npm packages each lane imports: the module's own, the web components' and the Agora's. */
 const npmPackages = [
   { dir: moduleDir, install: ['ci'] },
-  { dir: join(repoDir, 'frend', 'rb-webcomponents'), install: ['ci'] },
+  { dir: componentsDir, install: ['ci'] },
   {
     // no lock file: its Dockerfile installs it this way
     dir: join(repoDir, 'asbl', 'src', 'main', 'external-resources', 'db-template', '_apps', 'flowkraft', '_ai-hub', 'ui-startpage'),
@@ -43,11 +46,29 @@ function installNpmPackages({ dir, install }) {
   return run('npm', [...install, '--no-audit', '--no-fund'], { cwd: dir, shell: true });
 }
 
+/** The last change to what the web components' bundle is built from: its sources and its build's own files. */
+function lastSourceChange() {
+  const buildFiles = ['package.json', 'package-lock.json', 'vite.config.ts', 'svelte.config.js', 'tsconfig.json',
+    'tsconfig.app.json'].map((name) => join(componentsDir, name));
+  const sources = readdirSync(join(componentsDir, 'src'), { recursive: true }).map((file) => join(componentsDir, 'src', file));
+  return Math.max(...[...buildFiles, ...sources].map(modifiedAt));
+}
+
+/** The bundle the widget tests load, built by the components' own `npm run build` when missing or out of date. */
+function buildWebComponents() {
+  if (modifiedAt(bundle) >= lastSourceChange()) return 0;
+  console.log(`Building the web components' bundle ${bundle}`);
+  // shell: npm is npm.cmd on Windows
+  return run('npm', ['run', 'build'], { cwd: componentsDir, shell: true });
+}
+
 function typescriptLane() {
   for (const npmPackage of npmPackages) {
     const status = installNpmPackages(npmPackage);
     if (status !== 0) return status;
   }
+  const built = buildWebComponents();
+  if (built !== 0) return built;
   const testsDir = join(moduleDir, 'src', 'test', 'typescript');
   const tests = readdirSync(testsDir, { recursive: true })
     .filter((file) => file.endsWith('.test.ts'))

@@ -1,0 +1,16 @@
+// rb-trend's requests, events, reload and refusal, on a shipped sample report the started server runs.
+import { describeDataWidget, rowsAgree } from './data-widget.ts';
+
+describeDataWidget({
+  test: 'web-components/rb-trend.test.ts',
+  tag: 'rb-trend',
+  reportId: 'dashboard-cfo',
+  componentId: 'revenueTrend',
+  requests: [
+    'GET /api/reports/dashboard-cfo/config',
+    'GET /api/reports/dashboard-cfo/data?componentId=revenueTrend',
+  ],
+  fetched: { event: 'dataFetched', agrees: rowsAgree('/api/reports/dashboard-cfo/data?componentId=revenueTrend') },
+  reload: { how: (page, widget) => page.call(widget, 'reload'), request: 'GET /api/reports/dashboard-cfo/data?componentId=revenueTrend' },
+  failed: 'fetchError',
+});

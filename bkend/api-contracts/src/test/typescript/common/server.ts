@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 export interface StartedServer {
   baseUrl: string;
   installation: string;
+  /** The temporary installation's own API key, as a host application holds it: gone with the installation. */
+  apiKey: string;
 }
 
 const addressFile = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'target', 'contract-server.json');

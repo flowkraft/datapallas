@@ -10,5 +10,22 @@
   },
   "web-components/json-only-options.test.ts": {
     "rb-map reads clicksFilter, which MapOptions has not": "the Agora map config panel writes clicksFilter and rb-map reads it, but MapOptions has no such field, so a map config that turns it on loads with an unknown key (Findings, TODO 34)"
+  },
+  "web-components/rb-report.test.ts": {
+    "rb-report asks: GET /api/reports/dashboard-cfo/config without the embed token": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
+    "rb-report asks: GET /api/reports/dashboard-cfo/config answered 401": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
+    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=topCustomers": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
+    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=revenueTrend": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
+    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=revenueByCategory": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
+    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=arAging": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
+    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=revenueByCountry": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
+    "rb-report asks: GET /api/reports/dashboard-cfo/config once more": "it asks for its own config twice (Findings, TODO 25)",
+    "rb-report asks: GET /api/reports/dashboard-cfo/data? once more": "it asks for its own data twice, each time running every block of the script (Findings, TODO 25)",
+    "rb-report tells: no event says what it got": "it sends no event at all, so a host page cannot tell when the dashboard has its data (Findings, TODO 26)",
+    "rb-report reloads: no way to reload it": "it has no public method; only its own parameters form makes it ask again (Findings, TODO 26)",
+    "rb-report fails: no event says the server refused": "it shows the error and sends no event (Findings, TODO 26)"
+  },
+  "web-components/rb-value.test.ts": {
+    "rb-value fails: no event says the server refused": "it shows -- with the error as its title and sends no event; the other data widgets send fetchError (Findings, TODO 26)"
   }
 }
