@@ -337,8 +337,8 @@ public class SecurityConfig {
 				// cube they are already looking at. /sql is one of them because it says less than the
 				// rows do: the statement those same rows came from, and only where the widget's author
 				// turned it on. Spelled out rather than taken from a constant, because
-				// EndpointRoleMatrixTest reads this list as text - a symbol would let a sixth path in
-				// without anybody deciding. That test also checks this list against
+				// RolesSpec (bkend/api-contracts) reads this list as text - a symbol would let a sixth path in
+				// without anybody deciding. That spec also checks this list against
 				// EmbedTokenAuthorizationManager.CUBE_PATHS, in both directions.
 				// parameter-options is the config's own filter options asked again for the values the
 				// viewer picked (a city list for the country chosen), so it answers to the same token.

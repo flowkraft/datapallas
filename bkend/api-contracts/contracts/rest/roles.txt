@@ -1,11 +1,13 @@
 # Who may open each door of this server: the decision, in one place.
 #
-# Every line is METHOD path -> ROLE, derived from the @PreAuthorize annotations by
-# EndpointRoleMatrixTest and compared against this file. Changing an annotation, adding an
-# endpoint or removing one makes that test fail until somebody decides what this file should say.
-# That is the point: a role is a decision, not whatever the code happened to end up with.
+# Every line is METHOD path -> ROLE. RolesSpec derives the same lines from the @PreAuthorize
+# annotations of every endpoint the started server registered and compares them with this file,
+# then asks the real authorization manager that each door opens for exactly the roles written here.
+# Changing an annotation, adding an endpoint or removing one makes that spec fail until somebody
+# decides what this file should say. That is the point: a role is a decision, not whatever the code
+# happened to end up with.
 #
-# IF THE TEST FAILS: do not paste the derived matrix over this file to make it green. Read the lines
+# IF THE SPEC FAILS: do not paste the derived matrix over this file to make it green. Read the lines
 # it names, one at a time, and decide each one - a row here is somebody's access to their own work,
 # and a row that changes without being read is how a door opens quietly. (Same rule, and for the same
 # reason, as the golden lines in NorthwindFrozenTest.)
@@ -13,7 +15,7 @@
 # ROLE is the weakest role admitted; every stronger role is admitted too (see Role.includes).
 # "(none)" means no annotation, which is itself a decision - the door is opened by SecurityConfig
 # or narrowed by a data check inside the handler. Each of those carries, on the comment line
-# directly above it, the reason it is open; the test refuses a "(none)" line without one.
+# directly above it, the reason it is open; the spec refuses a "(none)" line without one.
 
 DELETE /api/analytics/cache -> ADMIN
 DELETE /api/connections/{connectionId} -> ADMIN
@@ -37,6 +39,9 @@ DELETE /api/reports/{reportId} -> REPORT_AUTHOR
 # filter-options, drill and sql only, so a share link falls through to anyRequest().authenticated().
 DELETE /api/reports/{reportId}/cube/{componentId}/my-view -> (none)
 DELETE /api/system/fs -> REPORT_AUTHOR
+# The root URL: FrontendController hands the browser the Angular application, a static page that
+# signs nobody in. SecurityConfig opens "/" with the other static files.
+GET / -> (none)
 GET /api/analytics/aggregators -> REPORT_AUTHOR
 GET /api/analytics/aggregators/display-names -> REPORT_AUTHOR
 GET /api/analytics/cache/stats -> REPORT_AUTHOR
@@ -137,7 +142,7 @@ GET /api/system/info/news -> (none)
 # Read-only product information, as above. It deliberately takes no path at all - What's New is shown to everyone, while the filesystem API that could otherwise serve the file is administrator-only.
 GET /api/system/info/release-notes -> (none)
 # Public in SecurityConfig, deliberately and with its consequences written down there: a licence is a property of the installation, the License tab sits on every screen, and the desktop has no sign-in at all. Narrowing this later is one annotation on LicenseController.
-GET /api/system/license -> (none)
+GET /api/system/license/ -> (none)
 # Public with the rest of /api/system/license/** - see the note on GET /api/system/license.
 GET /api/system/license/about -> (none)
 # Public with the rest of /api/system/license/** - see the note on GET /api/system/license.
@@ -283,5 +288,5 @@ PUT /api/reports/{reportId}/template -> REPORT_AUTHOR
 PUT /api/reports/{reportId}/template/{type} -> REPORT_AUTHOR
 PUT /api/system/fs/content -> REPORT_AUTHOR
 # Public with the rest of /api/system/license/** - see the note on POST /api/system/license/activate.
-PUT /api/system/license -> (none)
+PUT /api/system/license/ -> (none)
 PUT /api/system/preferences -> REPORT_AUTHOR

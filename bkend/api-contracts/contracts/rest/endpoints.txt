@@ -1,0 +1,198 @@
+# The DataPallas server's REST endpoints, as the started server registers them.
+#
+# One line per endpoint: METHOD path | path: <path variables> | params: <request parameters> | body: <request
+# body> | answer: <answer type>. A name ending in ? is optional; (header) and (part) mark a request header and a
+# multipart part; a body is its type with the JSON properties a caller sends, Map when it takes any JSON; - is none;
+# ANY is a mapping that names no method.
+#
+# EndpointsSpec writes the same lines from Spring's own request mappings and checks both ways: every endpoint the
+# server registered is here, and every line here is registered exactly as written. If it fails and the change was
+# meant, update this file in the same commit; if it was not, undo the change.
+
+ANY /error | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+ANY /error | path: - | params: - | body: - | answer: ModelAndView
+DELETE /api/analytics/cache | path: - | params: engine? | body: - | answer: ResponseEntity<Map<String, Object>>
+DELETE /api/connections/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<ResponseEntity<Void>>
+DELETE /api/cubes/{cubeId} | path: cubeId | params: - | body: - | answer: Mono<Void>
+DELETE /api/embed/share-link/{id} | path: id | params: - | body: - | answer: ResponseEntity<?>
+DELETE /api/explorations/{id} | path: id | params: keepPublished? | body: - | answer: ResponseEntity<Map<String, Object>>
+DELETE /api/explorations/{id}/export | path: id | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+DELETE /api/iam/groups/{groupId} | path: groupId | params: - | body: - | answer: ResponseEntity<?>
+DELETE /api/iam/users/{username} | path: username | params: - | body: - | answer: ResponseEntity<?>
+DELETE /api/jobs/logs/{logFileName} | path: logFileName | params: - | body: - | answer: Mono<ResponseEntity<Void>>
+DELETE /api/jobs/quarantine | path: - | params: - | body: - | answer: Mono<ResponseEntity<Void>>
+DELETE /api/jobs/resume-file | path: - | params: path | body: - | answer: ResponseEntity<Void>
+DELETE /api/jobs/temp/{folderName} | path: folderName | params: - | body: - | answer: Mono<ResponseEntity<Void>>
+DELETE /api/jobs/{id} | path: id | params: - | body: - | answer: ResponseEntity<Void>
+DELETE /api/reports/{reportId} | path: reportId | params: - | body: - | answer: Mono<ResponseEntity<Void>>
+DELETE /api/reports/{reportId}/cube/{componentId}/my-view | path: reportId, componentId | params: - | body: - | answer: ResponseEntity<Void>
+DELETE /api/system/fs | path: - | params: path | body: - | answer: Mono<Boolean>
+GET / | path: - | params: - | body: - | answer: String
+GET /api/analytics/aggregators | path: - | params: engine? | body: - | answer: ResponseEntity<List<String>>
+GET /api/analytics/aggregators/display-names | path: - | params: - | body: - | answer: ResponseEntity<Map<String, String>>
+GET /api/analytics/cache/stats | path: - | params: engine? | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/analytics/health | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/auth/first-run | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/auth/me | path: - | params: - | body: - | answer: ResponseEntity<IdentityDto>
+GET /api/auth/providers | path: - | params: - | body: - | answer: ResponseEntity<List<FederatedLogin>>
+GET /api/connections | path: - | params: type? | body: - | answer: Flux<ConnectionFileInfo>
+GET /api/connections/seed-templates | path: - | params: - | body: - | answer: Mono<List<Map<String, Object>>>
+GET /api/connections/{connectionCode}/run-seed/{jobId} | path: connectionCode, jobId | params: - | body: - | answer: Mono<ResponseEntity<Map<String, Object>>>
+GET /api/connections/{connectionCode}/seed-status | path: connectionCode | params: - | body: - | answer: Mono<Map<String, Object>>
+GET /api/connections/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<Object>
+GET /api/connections/{connectionId}/metadata/{type} | path: connectionId, type | params: - | body: - | answer: Mono<ResponseEntity<Map<String, String>>>
+GET /api/connections/{connectionId}/oauth-flow/{flowId}/events | path: connectionId, flowId | params: - | body: - | answer: SseEmitter
+GET /api/cubes | path: - | params: - | body: - | answer: Mono<List<Map<String, String>>>
+GET /api/cubes/dialects | path: - | params: - | body: - | answer: Mono<List<Map<String, String>>>
+GET /api/cubes/{cubeId} | path: cubeId | params: - | body: - | answer: Mono<Map<String, Object>>
+GET /api/embed/share-link | path: - | params: reportId | body: - | answer: ResponseEntity<?>
+GET /api/explorations | path: - | params: - | body: - | answer: List<Map<String, Object>>
+GET /api/explorations/demos | path: - | params: - | body: - | answer: List<Map<String, Object>>
+GET /api/explorations/{id} | path: id | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/iam/dashboards | path: - | params: - | body: - | answer: List<PublishedDashboard>
+GET /api/iam/groups | path: - | params: tenantCode? | body: - | answer: List<GroupDto>
+GET /api/iam/reports | path: - | params: - | body: - | answer: List<CatalogReport>
+GET /api/iam/tenants | path: - | params: - | body: - | answer: List<Tenant>
+GET /api/iam/users | path: - | params: tenantCode? | body: - | answer: List<TenantUserDto>
+GET /api/jobs | path: - | params: status?, limit? | body: - | answer: ResponseEntity<List<Map<String, Object>>>
+GET /api/jobs/logs | path: - | params: - | body: - | answer: Flux<FileInfo>
+GET /api/jobs/{id} | path: id | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/jobs/{id}/logs | path: id | params: - | body: - | answer: SseEmitter
+GET /api/me/dashboards | path: - | params: - | body: - | answer: MyDashboardsDto
+GET /api/queries/data-today/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<Map<String, Object>>
+GET /api/queries/schema/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<SchemaInfo>
+GET /api/reports | path: - | params: withDetails?, type? | body: - | answer: Flux<ConfigurationFileInfo>
+GET /api/reports/load-by-path | path: - | params: path | body: - | answer: Mono<DocumentBursterSettings>
+GET /api/reports/preview-template | path: - | params: path | body: - | answer: Mono<ResponseEntity<String>>
+GET /api/reports/serve-asset | path: - | params: path | body: - | answer: Mono<ResponseEntity<?>>
+GET /api/reports/{id} | path: id | params: - | body: - | answer: Mono<ConfigurationFileInfo>
+GET /api/reports/{id}/preview | path: id | params: - | body: - | answer: ResponseEntity<String>
+GET /api/reports/{reportId}/config | path: reportId | params: - | body: - | answer: Mono<ReportFullConfigDto>
+GET /api/reports/{reportId}/cube/{componentId}/meta | path: reportId, componentId | params: - | body: - | answer: Mono<Map<String, Object>>
+GET /api/reports/{reportId}/cube/{componentId}/my-view | path: reportId, componentId | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/reports/{reportId}/data | path: reportId | params: page?, size?, testMode?, componentId?, * | body: - | answer: Mono<ReportDataResult>
+GET /api/reports/{reportId}/datasource | path: reportId | params: - | body: - | answer: Mono<ReportingSettings>
+GET /api/reports/{reportId}/script/{scriptType} | path: reportId, scriptType | params: - | body: - | answer: Mono<String>
+GET /api/reports/{reportId}/settings | path: reportId | params: - | body: - | answer: Mono<DocumentBursterSettings>
+GET /api/reports/{reportId}/template | path: reportId | params: - | body: - | answer: Mono<String>
+GET /api/reports/{reportId}/template/{type} | path: reportId, type | params: - | body: - | answer: Mono<String>
+GET /api/system/ai-prompts | path: - | params: - | body: - | answer: Mono<List<Map<String, Object>>>
+GET /api/system/ai-prompts/{id} | path: id | params: - | body: - | answer: Mono<ResponseEntity<Map<String, Object>>>
+GET /api/system/apps | path: - | params: - | body: - | answer: Mono<List<Map<String, Object>>>
+GET /api/system/fs/content | path: - | params: path | body: - | answer: Mono<String>
+GET /api/system/fs/exists | path: - | params: path | body: - | answer: Mono<String>
+GET /api/system/fs/explorer/file-downloader | path: - | params: file | body: - | answer: Mono<ResponseEntity<FileSystemResource>>
+GET /api/system/fs/explorer/file-tree | path: - | params: dir | body: - | answer: Mono<FileTreeVO>
+GET /api/system/fs/explorer/file-viewer | path: - | params: file | body: - | answer: Mono<ResponseEntity<String>>
+GET /api/system/fs/explorer/meta-info | path: - | params: - | body: - | answer: Mono<Map<String, Object>>
+GET /api/system/fs/find | path: - | params: path, matching, files?, directories?, recursive?, ignoreCase? | body: - | answer: Mono<List<String>>
+GET /api/system/fs/inspect | path: - | params: path, checksum?, mode?, times?, absolutePath?, symlinks? | body: - | answer: Mono<Optional<InspectResultDto>>
+GET /api/system/fs/list | path: - | params: path | body: - | answer: Flux<FileInfo>
+GET /api/system/fs/resolve | path: - | params: path | body: - | answer: Map<String, String>
+GET /api/system/gallery/templates/{templateId}/ai-prompt | path: templateId | params: type, variant? | body: - | answer: Mono<ResponseEntity<String>>
+GET /api/system/gallery/templates/{templateId}/content | path: templateId | params: variant? | body: - | answer: Mono<ResponseEntity<Map<String, String>>>
+GET /api/system/gallery/templates/{templateId}/readme | path: templateId | params: variant? | body: - | answer: Mono<ResponseEntity<String>>
+GET /api/system/gallery/templates/{templateId}/view | path: templateId | params: variant? | body: - | answer: Mono<ResponseEntity<String>>
+GET /api/system/info | path: - | params: - | body: - | answer: Mono<SystemInfo>
+GET /api/system/info/changelog | path: - | params: itemName | body: - | answer: Mono<Map<String, String>>
+GET /api/system/info/copilot-url | path: - | params: - | body: - | answer: Mono<String>
+GET /api/system/info/news | path: - | params: - | body: - | answer: Mono<String>
+GET /api/system/info/release-notes | path: - | params: - | body: - | answer: Mono<String>
+GET /api/system/license/ | path: - | params: - | body: - | answer: Mono<LicenseDetails>
+GET /api/system/license/about | path: - | params: - | body: - | answer: Mono<AboutInfo>
+GET /api/system/license/status | path: - | params: - | body: - | answer: void
+GET /api/system/preferences | path: - | params: - | body: - | answer: Mono<DocumentBursterSettingsInternal>
+GET /api/system/services/progress | path: - | params: ids? | body: - | answer: Mono<Map<String, Map<String, Object>>>
+GET /api/system/services/status | path: - | params: forceProbe?, skipProbe? | body: - | answer: Mono<List<ServiceStatusInfo>>
+GET /api/system/test-url | path: - | params: url | body: - | answer: Mono<Boolean>
+GET /api/user-variables | path: - | params: - | body: - | answer: Mono<Map<String, String>>
+GET /dashboard/{reportCode} | path: reportCode | params: token? | body: - | answer: Mono<ResponseEntity<String>>
+GET /swagger-ui.html | path: - | params: - | body: - | answer: ResponseEntity<Void>
+GET /v3/api-docs | path: - | params: apiDocsUrl? | body: - | answer: byte[]
+GET /v3/api-docs.yaml | path: - | params: apiDocsUrl? | body: - | answer: byte[]
+GET /v3/api-docs/swagger-config | path: - | params: - | body: - | answer: Map<String, Object>
+PATCH /api/jobs/{id} | path: id | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+POST /api/analytics/explore | path: - | params: - | body: ExploreRequest {connectionCode, fields, limit, selections, tableName, tableSchema} | answer: ResponseEntity<?>
+POST /api/analytics/file-sample | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/analytics/file-schema | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/analytics/pivot | path: - | params: reportId? | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionCode, dateBin, dateColumn, engine, filters, includeSubtotals, limit, orderByColumn, partitionByColumn, periodComparison, reportId, reportParams, rowOrder, rows, tableName, timeAggregation, vals, windowFunction} | answer: ResponseEntity<?>
+POST /api/analytics/query-file | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/auth/login | path: - | params: - | body: LoginRequestDto {password, username} | answer: ResponseEntity<?>
+POST /api/auth/logout | path: - | params: - | body: - | answer: ResponseEntity<Void>
+POST /api/connections/{connectionCode}/run-seed | path: connectionCode | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/connections/{connectionId}/oauth-flow/{flowId}/cancel | path: connectionId, flowId | params: - | body: - | answer: ResponseEntity<Void>
+POST /api/connections/{connectionId}/oauth-sign-in | path: connectionId | params: - | body: OAuthStartRequest {authorizeUrl, clientId, provider, scope, tenantId, tokenUrl} | answer: ResponseEntity<OAuthStartResponse>
+POST /api/connections/{connectionId}/reveal-password | path: connectionId | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, String>>>
+POST /api/connections/{connectionId}/test-database | path: connectionId | params: - | body: Map? | answer: Mono<ResponseEntity<Map<String, Object>>>
+POST /api/connections/{connectionId}/test-email | path: connectionId | params: - | body: Map? | answer: Mono<ResponseEntity<Map<String, Object>>>
+POST /api/connections/{connectionId}/test-sms | path: connectionId | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
+POST /api/cubes | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
+POST /api/cubes/generate-sql | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/cubes/parse-dsl | path: - | params: - | body: Map | answer: Mono<CubeOptions>
+POST /api/cubes/{cubeId}/drill | path: cubeId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/cubes/{cubeId}/duplicate | path: cubeId | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
+POST /api/cubes/{cubeId}/filter-options | path: cubeId | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/cubes/{cubeId}/generate-sql | path: cubeId | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/cubes/{cubeId}/query | path: cubeId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/dsl/{type}/parse | path: type | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+POST /api/dsl/{type}/serialize | path: type | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+POST /api/embed/share-link | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/embed/token | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/explorations | path: - | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+POST /api/explorations/demos/{demoId} | path: demoId | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+POST /api/explorations/{id}/export | path: id | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+POST /api/iam/groups | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/iam/tenants | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/iam/users | path: - | params: - | body: CreateUserRequestDto {email, groupIds, password, role, tenantCode, username} | answer: ResponseEntity<?>
+POST /api/iam/users/{username}/disable | path: username | params: - | body: - | answer: ResponseEntity<?>
+POST /api/iam/users/{username}/enable | path: username | params: - | body: - | answer: ResponseEntity<?>
+POST /api/jobs | path: - | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+POST /api/jobs/logs/tailer | path: - | params: - | body: TailCommandInfo {command, fileName} | answer: Mono<ResponseEntity<Void>>
+POST /api/jobs/merge-prepare-list | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, String>>>
+POST /api/jobs/resume | path: - | params: - | body: Map | answer: ResponseEntity<Void>
+POST /api/jobs/upload-and-burst | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
+POST /api/jobs/upload-and-burst-many | path: - | params: files (part) | body: - | answer: Flux<FileInfo>
+POST /api/jobs/upload-and-qa | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
+POST /api/queries/run-script | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/queries/run-sql | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/reports | path: - | params: - | body: Map | answer: Mono<ResponseEntity<ConfigurationFileInfo>>
+POST /api/reports/{reportId}/cube/{componentId}/drill | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/reports/{reportId}/cube/{componentId}/filter-options | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/reports/{reportId}/cube/{componentId}/query | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/reports/{reportId}/cube/{componentId}/sql | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/reports/{reportId}/duplicate | path: reportId | params: - | body: Map | answer: Mono<ResponseEntity<ConfigurationFileInfo>>
+POST /api/reports/{reportId}/parameter-options | path: reportId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/reports/{reportId}/restore-defaults | path: reportId | params: - | body: - | answer: Mono<ResponseEntity<Void>>
+POST /api/system/feedback/feature-request | path: - | params: - | body: Map | answer: Mono<ProcessOutputResultDto>
+POST /api/system/fs/copy | path: - | params: fromPath, toPath, overwrite?, matching?, ignoreCase? | body: - | answer: Mono<Void>
+POST /api/system/fs/dir | path: - | params: path | body: Optional {} | answer: Mono<Void>
+POST /api/system/fs/explorer/upload | path: - | params: file (part), dir | body: - | answer: Mono<Boolean>
+POST /api/system/fs/file | path: - | params: path | body: Optional {} | answer: Mono<String>
+POST /api/system/fs/move | path: - | params: fromPath, toPath, overwrite? | body: - | answer: Mono<Void>
+POST /api/system/install/chocolatey | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
+POST /api/system/license/activate | path: - | params: - | body: - | answer: void
+POST /api/system/license/deactivate | path: - | params: - | body: - | answer: void
+POST /api/system/services/execute | path: - | params: - | body: ExecuteCommandRequestDto {command} | answer: Mono<ResponseEntity<ExecuteCommandResponseDto>>
+POST /api/system/test-email-server/start | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
+POST /api/system/test-email-server/stop | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
+POST /api/system/uninstall/chocolatey | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
+POST /api/system/update/apply | path: - | params: - | body: Map | answer: Mono<ProcessOutputResultDto>
+PUT /api/connections/{connectionId} | path: connectionId | params: - | body: Map | answer: Mono<ResponseEntity<Void>>
+PUT /api/connections/{connectionId}/metadata/{type} | path: connectionId, type | params: - | body: Map | answer: Mono<ResponseEntity<Void>>
+PUT /api/cubes/{cubeId} | path: cubeId | params: - | body: Map | answer: Mono<Void>
+PUT /api/explorations/{id} | path: id | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+PUT /api/iam/groups/{groupId} | path: groupId | params: - | body: Map | answer: ResponseEntity<?>
+PUT /api/iam/tenants/{code}/preferences | path: code | params: - | body: Map | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/groups | path: username | params: - | body: Map | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/password | path: username | params: - | body: Map | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/preferences | path: username | params: - | body: Map | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/role | path: username | params: - | body: Map | answer: ResponseEntity<?>
+PUT /api/reports/{reportId}/cube/{componentId}/my-view | path: reportId, componentId | params: - | body: Map? | answer: ResponseEntity<Map<String, Object>>
+PUT /api/reports/{reportId}/datasource | path: reportId | params: - | body: ReportingSettings {report} | answer: void
+PUT /api/reports/{reportId}/script/{scriptType} | path: reportId, scriptType | params: - | body: Optional {} | answer: Mono<ResponseEntity<Void>>
+PUT /api/reports/{reportId}/settings | path: reportId | params: - | body: DocumentBursterSettings {settings} | answer: void
+PUT /api/reports/{reportId}/template | path: reportId | params: - | body: Optional {} | answer: Mono<ResponseEntity<Void>>
+PUT /api/reports/{reportId}/template/{type} | path: reportId, type | params: assetSourceDir? | body: Optional {} | answer: Mono<ResponseEntity<Map<String, String>>>
+PUT /api/system/fs/content | path: - | params: path | body: Optional {} | answer: Mono<Void>
+PUT /api/system/license/ | path: - | params: - | body: LicenseDetails {changelog, customeremail, customername, expires, instanceid, key, lastverdict, latestversion, licenseid, licensetype, maintenanceuntil, maxtenants, maxusers, product, seats, status} | answer: Mono<ResponseEntity<Void>>
+PUT /api/system/preferences | path: - | params: - | body: DocumentBursterSettingsInternal {settings} | answer: Mono<Void>

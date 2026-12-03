@@ -300,8 +300,8 @@ public class AuthController {
 	 *       key, which is ADMIN, whoever talks to them</li>
 	 * </ul>
 	 *
-	 * <p>Door by door, the whole list is {@code bkend/server/src/test/resources/endpoint-role-matrix.txt},
-	 * which {@code EndpointRoleMatrixTest} derives from the annotations and compares against this table
+	 * <p>Door by door, the whole list is {@code bkend/api-contracts/contracts/rest/roles.txt},
+	 * which {@code RolesSpec} derives from the annotations and compares against this table
 	 * — so a bullet above going stale is a failing test rather than a comment nobody re-reads.
 	 *
 	 * <p>Package-private so the tests can pin the table down without a Spring context.

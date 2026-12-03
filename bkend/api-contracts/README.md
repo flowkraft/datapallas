@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T21:45:55Z, tmux kraft-dp-api-contracts): RUNNING — TODO 3 ticked (linters run, baseline in Findings), committing; TODO 4 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T22:08:34Z, tmux kraft-dp-api-contracts): RUNNING — TODO 4 ticked (REST endpoints and roles specs green), committing; TODO 5 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1610,7 +1610,7 @@ Phase 1, the safety net:
     `rollup-plugin-terser` 7, a Rollup 2 plugin (it pulled a second Rollup, 2.79, beside Vite's 4.40): replaced with its
     successor `@rollup/plugin-terser` 0.4.4, same options, same bundle bytes; the hand-written terser declaration and the
     `types` entry went, and the two small Vite plugins are typed `Plugin` (no `any` left in the config).
-- [ ] 4. The REST contract. Move `EndpointRoleMatrixTest` and its matrix into `rest/` (as `RolesSpec`, rewritten in
+- [x] 4. The REST contract. Move `EndpointRoleMatrixTest` and its matrix into `rest/` (as `RolesSpec`, rewritten in
   the BDD shape, and `rest/roles.txt`). Add `EndpointsSpec`: from the started server's registered request mappings
   (Spring's own, not the annotations read by hand), writing per endpoint the method, path, path variables, request
   parameters (name, required), body (DTO property names, or `Map` when untyped) and answer type, compared with
@@ -1619,6 +1619,24 @@ Phase 1, the safety net:
   it, update rest/endpoints.txt in the same commit". Done when: both tests pass on today's code, run alone in seconds
   once the server is up, and a throwaway change in a scratch copy outside the repo (a renamed path, a removed
   parameter) fails with that message.
+  - Ticked 2026-12-03: `mvn test -Dtest=RolesSpec,EndpointsSpec` in the module passes on today's code (RolesSpec 602
+    rows in 2.5 s, EndpointsSpec 376 rows in 0.6 s once the server is up; about 1:30 for the whole Maven run with
+    the start). A throwaway change in the scratch copy (`/api/system/license/deactivate` renamed, `keepPublished`
+    removed from `DELETE /api/explorations/{id}`, `bkend/server` built in the reactor) failed 4 rows of
+    EndpointsSpec and 3 of RolesSpec, each naming the line, the other side's line for the same method and path,
+    and "If you meant it, update contracts/rest/endpoints.txt in the same commit". Choices: both specs read
+    Spring's `requestMappingHandlerMapping` of the started server (`rest/RegisteredEndpoint`); RolesSpec keeps
+    the old test's way of proving a door opens (the real `PreAuthorizeAuthorizationManager` asked about each
+    controller method, `rest/DoorKeeper`), since requests per role and door would run handlers that write; the
+    old admitted/refused tests are one behaviour per door, "opens for exactly the roles decided". Registered
+    mappings instead of a scan of `@RestController` classes add `GET /` (the Angular root, a `@Controller`; its
+    reason is in `roles.txt`) and show that the license endpoints are registered as `/api/system/license/`
+    (trailing slash, as Angular calls them; the old test cut the slash). `rest/endpoints.txt` also lists the
+    endpoints Spring Boot (`/error`) and SpringDoc (`/v3/api-docs`, `/swagger-ui.html`) register. The
+    capability check is now both ways (a capability added without a tier fails too; `dashboardsOnly` and
+    `useAi` back no DataPallas door, said in the spec). Comments naming the old test updated in
+    `SecurityConfig`, `AuthController` and one e2e spec (comment only). No product code changed, so no lint
+    findings to close; the module's Groovy compiles with 0 warnings.
 - [ ] 5. The CLI contract. `cli/commands.txt` lists every command, option and parameter of the picocli tree
   (`MainProgram`), written by `CommandsSpec`, which walks `CommandLine.getSubcommands()`.
   `ServerArgumentsSpec` captures the arguments the server really builds (`JobsController` for burst, generate and

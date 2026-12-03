@@ -17,7 +17,7 @@ import groovy.json.JsonOutput
 
 /**
  * The real DataPallas server, started once for the whole test run and stopped when it ends
- * ({@link StopTheServerWhenTheRunEnds}), never per test or per spec.
+ * ({@link StopServerAfterRun}), never per test or per spec.
  *
  * <p>It is the shipped {@link ServerApplication} on a temporary installation made the way the journey tests in
  * bkend/server make theirs: the shipped settings, a writable copy of the Northwind sample data, the folders the
@@ -66,7 +66,8 @@ final class StartedServer {
 	/** {@code npm run server}: the started server alone, until the process is stopped (Ctrl+C). */
 	static void main(String[] args) {
 		context()
-		println "The DataPallas server for the contract tests answers on ${baseUrl()} (${ADDRESS_FILE}); Ctrl+C stops it."
+		println "The DataPallas server for the contract tests answers on ${baseUrl()} (${ADDRESS_FILE}); " +
+				'Ctrl+C stops it.'
 		Runtime.runtime.addShutdownHook(new Thread({ stop() }))
 		Thread.currentThread().join()
 	}
