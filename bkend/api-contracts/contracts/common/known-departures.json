@@ -1,9 +1,14 @@
 {
   "config/ShippedConfigSpec": {
-    "asbl/src/main/external-resources/db-template/config/_defaults/reporting.xml": "has <showadditionaltransformations> (ReportingSettings reads the singular) and <transformationoptions>, which no code reads (Findings, TODO 6)"
+    "asbl/src/main/external-resources/db-template/config/_defaults/reporting.xml": "has <showadditionaltransformations> (ReportingSettings reads the singular) and <transformationoptions>, which no code reads (Findings, TODO 6)",
+    "ValueOptions.label": "32 shipped *-value-config.json files have label, which ValueOptions and rb-value have not: the value widget shows no label (Findings, TODO 34)",
+    "ValueOptions.decimals": "g-dd-sales-overview-value-config.json has decimals, which ValueOptions has not (format carries it; Findings, TODO 34)"
   },
   "rest/CallerUrlsSpec": {
     "GET /api/system/fs/inspect/{}": "FsService.inspect asks the path in the URL; the server takes it as ?path= (Findings, TODO 8)",
     "POST /api/system/license/{}": "LicenseService.verifyLicense posts to /system/license/{action}, action being activate or deactivate, both registered"
+  },
+  "web-components/json-only-options.test.ts": {
+    "rb-map reads clicksFilter, which MapOptions has not": "the Agora map config panel writes clicksFilter and rb-map reads it, but MapOptions has no such field, so a map config that turns it on loads with an unknown key (Findings, TODO 34)"
   }
 }

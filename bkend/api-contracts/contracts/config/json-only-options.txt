@@ -1,0 +1,51 @@
+# The JSON-only widgets' options: what each widget's `{report}-{widget}-config.json` may hold, as the
+# dsl/jsononly/*Options.java classes declare them (Jackson's view of the class).
+#
+# One line each: widget | option | type. A nested class is Outer.Inner.
+#
+# ShippedConfigSpec reads the same lines from the classes and checks both ways, and loads every shipped
+# *-config.json into its class, failing on a key the class has not. json-only-options.test.ts checks that each
+# widget reads exactly these options. If one fails and the change was meant, update this file, the widget and the
+# shipped files in the same commit; if it was not, undo the change.
+detail | columnFormats | Map<String,DetailOptions.ColumnFormat>
+detail | columnTitles | Map<String,String>
+detail | hiddenColumns | List<String>
+detail | interactive | boolean
+detail | rowIndex | Integer
+gauge | bands | List<GaugeOptions.Band>
+gauge | field | String
+gauge | format | String
+gauge | label | String
+gauge | max | Double
+gauge | min | Double
+map | attribution | String
+map | center | List<Double>
+map | colorScale | List<String>
+map | dimension | String
+map | fitBounds | Boolean
+map | geoJsonKey | String
+map | geoJsonUrl | String
+map | latField | String
+map | lonField | String
+map | mapType | String
+map | metric | String
+map | region | String
+map | tileUrl | String
+map | zoom | Integer
+progress | color | String
+progress | field | String
+progress | format | String
+progress | goal | Double
+progress | label | String
+sankey | nodePadding | Double
+sankey | nodeWidth | Double
+sankey | palette | List<String>
+sankey | sourceField | String
+sankey | targetField | String
+sankey | valueField | String
+trend | dateField | String
+trend | format | String
+trend | label | String
+trend | valueField | String
+value | field | String
+value | format | String

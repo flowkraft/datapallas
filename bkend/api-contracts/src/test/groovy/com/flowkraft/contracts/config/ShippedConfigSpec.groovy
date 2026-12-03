@@ -1,18 +1,28 @@
 package com.flowkraft.contracts.config
 
+import com.flowkraft.contracts.common.ContractFile
 import com.flowkraft.contracts.common.KnownDepartures
 import com.flowkraft.contracts.scripts.ShippedScripts
 
+import spock.lang.Shared
 import spock.lang.Specification
 
 /**
  * Every shipped XML file outside {@code config/_internal} loads with its real loader and has no element its loader
  * does not read. The settings files are customers' own (protected area 2, the section "NO BACKWARD COMPATIBILITY"):
- * an element the code stops reading fails with the updater rule a meant change needs. Needs no server.
+ * an element the code stops reading fails with the updater rule a meant change needs. The JSON-only widgets' options
+ * against {@code config/json-only-options.txt}, and every shipped {@code *-<widget>-config.json} loaded into its
+ * options class. Needs no server.
  */
 class ShippedConfigSpec extends Specification {
 
 	static final String TEST = 'config/ShippedConfigSpec'
+
+	@Shared
+	ContractFile jsonOnly = ContractFile.of('config/json-only-options.txt')
+
+	@Shared
+	List<String> jsonOnlyDeclared = JsonOnlyOptions.lines()
 
 	def "the settings file #file loads with its real loader and has only elements #type.simpleName reads"() {
 		when: "Settings loads it, and JAXB reads it again reporting the elements it skips"
@@ -49,5 +59,52 @@ class ShippedConfigSpec extends Specification {
 
 		where:
 		file << ShippedSettings.files().findAll { String file -> ShippedSettings.isCubeMetadata(file) }
+	}
+
+	def "the JSON-only option #line is in config/json-only-options.txt"() {
+		when: "the file is searched for the option"
+		boolean written = jsonOnly.has(line)
+
+		then: "it is there, exactly"
+		assert written, jsonOnly.differs(line, false, jsonOnlyDeclared)
+
+		where:
+		line << jsonOnlyDeclared
+	}
+
+	def "#line, as config/json-only-options.txt writes it, is an option of its class"() {
+		when: "the classes' options are searched for it"
+		boolean declared = jsonOnlyDeclared.contains(line)
+
+		then: "the class declares exactly that"
+		assert declared, jsonOnly.differs(line, true, jsonOnlyDeclared)
+
+		where:
+		line << jsonOnly.lines()
+	}
+
+	def "the shipped JSON-only config #file loads into its options class with no unknown key"() {
+		when: "Jackson loads each of its blocks into the class, noting the keys no class reads"
+		Set<String> unknown = JsonOnlyOptions.unknownKeysIn(file)
+		Set<String> unlisted = unknown.findAll { String key -> KnownDepartures.reasonFor(TEST, key) == null } as Set
+
+		then: "every key is an option, or departs as common/known-departures.json says"
+		assert unlisted.isEmpty(), ("$file has keys its widget's options class does not read: ${unlisted.join(', ')}. "
+				+ 'Rename them in the file, or add the option to the class (and config/json-only-options.txt) in the '
+				+ 'same commit.')
+
+		where:
+		file << JsonOnlyOptions.shippedFiles()
+	}
+
+	def "the JSON-only departure #key still departs in a shipped config"() {
+		when: "the shipped configs are loaded"
+		boolean departs = JsonOnlyOptions.shippedFiles().any { String file -> key in JsonOnlyOptions.unknownKeysIn(file) }
+
+		then: "some file still has the key"
+		assert departs, "No shipped config has $key any more: remove it from contracts/common/known-departures.json."
+
+		where:
+		key << KnownDepartures.of(TEST).findAll { String item -> item ==~ /[A-Z]\w*\.\w+/ }
 	}
 }

@@ -1,0 +1,4466 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbChart.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbChart",
+          "customElement": true,
+          "tagName": "rb-chart",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "clicks-filter",
+              "fieldName": "clicksFilter"
+            },
+            {
+              "name": "clicksfilter",
+              "fieldName": "clicksFilter"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "configdsl",
+              "fieldName": "configDsl"
+            },
+            {
+              "name": "cross-filter-field",
+              "fieldName": "crossFilterField"
+            },
+            {
+              "name": "crossfilterfield",
+              "fieldName": "crossFilterField"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "fill-height",
+              "fieldName": "fillHeight"
+            },
+            {
+              "name": "fillheight",
+              "fieldName": "fillHeight"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "loading",
+              "fieldName": "loading"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "palette",
+              "fieldName": "palette"
+            },
+            {
+              "name": "plugins",
+              "fieldName": "plugins"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "responsive",
+              "fieldName": "responsive"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "type",
+              "fieldName": "type"
+            },
+            {
+              "name": "width",
+              "fieldName": "width"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "clicksFilter",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "configDsl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "crossFilterField",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "any"
+              },
+              "default": "{ labels: [], datasets: [] }"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "fetchData",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, any>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "fillHeight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "method",
+              "name": "getChartInstance",
+              "parameters": []
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "any"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "palette",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "plugins",
+              "type": {
+                "text": "any[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "responsive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "string | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "method",
+              "name": "updateChartData",
+              "parameters": [
+                {
+                  "name": "newData",
+                  "type": {
+                    "text": "any"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "updateChartOptions",
+              "parameters": [
+                {
+                  "name": "newOptions",
+                  "type": {
+                    "text": "any"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            }
+          ],
+          "events": [
+            {
+              "name": "chartClick",
+              "type": {
+                "text": "CustomEvent<{ datasetIndex, element, event, index }>"
+              }
+            },
+            {
+              "name": "chartError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "configLoaded",
+              "type": {
+                "text": "CustomEvent<{ config, configDsl }>"
+              }
+            },
+            {
+              "name": "crossFilterSelect",
+              "type": {
+                "text": "CustomEvent<{ field, value }>"
+              }
+            },
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data, executionTimeMillis, reportColumnNames, totalRows, truncated }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "initError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ chart }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-chart",
+          "declaration": {
+            "name": "RbChart",
+            "module": "frend/rb-webcomponents/src/wc/RbChart.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbCubeRenderer.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbCubeRenderer",
+          "customElement": true,
+          "tagName": "rb-cube-renderer",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "connection-id",
+              "fieldName": "connectionId"
+            },
+            {
+              "name": "connectionid",
+              "fieldName": "connectionId"
+            },
+            {
+              "name": "cube-config",
+              "fieldName": "cubeConfig"
+            },
+            {
+              "name": "cube-id",
+              "fieldName": "cubeId"
+            },
+            {
+              "name": "cube-name",
+              "fieldName": "cubeName"
+            },
+            {
+              "name": "cubeconfig",
+              "fieldName": "cubeConfig"
+            },
+            {
+              "name": "cubeid",
+              "fieldName": "cubeId"
+            },
+            {
+              "name": "cubename",
+              "fieldName": "cubeName"
+            },
+            {
+              "name": "default-fields",
+              "fieldName": "defaultFields"
+            },
+            {
+              "name": "defaultfields",
+              "fieldName": "defaultFields"
+            },
+            {
+              "name": "display",
+              "fieldName": "display"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "fetchfilteroptions",
+              "fieldName": "fetchFilterOptions"
+            },
+            {
+              "name": "initialfilters",
+              "fieldName": "initialFilters"
+            },
+            {
+              "name": "local-state",
+              "fieldName": "localState"
+            },
+            {
+              "name": "localstate",
+              "fieldName": "localState"
+            },
+            {
+              "name": "read-only",
+              "fieldName": "readOnly"
+            },
+            {
+              "name": "readonly",
+              "fieldName": "readOnly"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "show-hidden",
+              "fieldName": "showHidden"
+            },
+            {
+              "name": "showhidden",
+              "fieldName": "showHidden"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "applySelection",
+              "parameters": [
+                {
+                  "name": "query",
+                  "type": {
+                    "text": "any"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "connectionId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "cubeConfig",
+              "type": {
+                "text": "any"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "cubeId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "cubeName",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "defaultFields",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "display",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "fetchFilterOptions",
+              "type": {
+                "text": "((dimension: string, search: string) => Promise<any>) | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "initialFilters",
+              "type": {
+                "text": "any[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "localState",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "any"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "method",
+              "name": "resetForTour",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "Promise<void>"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "showHidden",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "method",
+              "name": "tourClose",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "tourReady",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "tourSteps",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "TourStep[]"
+                }
+              }
+            }
+          ],
+          "events": [
+            {
+              "name": "dataLoaded",
+              "type": {
+                "text": "CustomEvent<{ ... }>"
+              }
+            },
+            {
+              "name": "error",
+              "type": {
+                "text": "CustomEvent<{ code, message }>"
+              }
+            },
+            {
+              "name": "rb-cube-sql-vendor-offer",
+              "type": {
+                "text": "CustomEvent<{ dialects, vendor }>"
+              }
+            },
+            {
+              "name": "selectionChanged",
+              "type": {
+                "text": "CustomEvent<{ cubeName, dimensions, filters, granularities, measures, segments, selectedDimensions, selectedFilters, selectedLimit, selectedMeasures, selectedOrder, selectedSegments }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-cube-renderer",
+          "declaration": {
+            "name": "RbCubeRenderer",
+            "module": "frend/rb-webcomponents/src/wc/RbCubeRenderer.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbDashboardTour.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbDashboardTour",
+          "customElement": true,
+          "tagName": "rb-dashboard-tour",
+          "attributes": [
+            {
+              "name": "label",
+              "fieldName": "label"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Take the Tour'"
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-dashboard-tour",
+          "declaration": {
+            "name": "RbDashboardTour",
+            "module": "frend/rb-webcomponents/src/wc/RbDashboardTour.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbDetail.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbDetail",
+          "customElement": true,
+          "tagName": "rb-detail",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "width",
+              "fieldName": "width"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, unknown>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "{ hiddenColumns?: string[]; rowIndex?: number; /** Per-column format specs (from type-formatters.ts). Keys are column * names; values `{ kind, currency?, currencyStyle?, decimals?, scale?, * prefix?, suffix?, compact?, dateUnit?, locale? }`. * When a column has a format, the value is rendered via the matching * HTML formatter (link/image/etc.) instead of escaped text. */ columnFormats?: Record<string, { kind: string; currency?: string; currencyStyle?: \"symbol\" | \"code\" | \"name\"; decimals?: number; scale?: number; prefix?: string; suffix?: string; compact?: boolean; dateUnit?: string; locale?: string; }>; /** Per-column header label overrides. */ columnTitles?: Record<string, string>; /** When true, renders a small gear button next to each key; clicking it * bubbles a `.rb-col-settings` click that the React wrapper catches. */ interactive?: boolean; }"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ fieldCount, rowIndex }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-detail",
+          "declaration": {
+            "name": "RbDetail",
+            "module": "frend/rb-webcomponents/src/wc/RbDetail.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbDrillRows.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbDrillRows",
+          "customElement": true,
+          "tagName": "rb-drill-rows",
+          "attributes": [
+            {
+              "name": "closeid",
+              "fieldName": "closeId"
+            },
+            {
+              "name": "columns",
+              "fieldName": "columns"
+            },
+            {
+              "name": "error",
+              "fieldName": "error"
+            },
+            {
+              "name": "heading",
+              "fieldName": "heading"
+            },
+            {
+              "name": "idprefix",
+              "fieldName": "idPrefix"
+            },
+            {
+              "name": "loading",
+              "fieldName": "loading"
+            },
+            {
+              "name": "rows",
+              "fieldName": "rows"
+            },
+            {
+              "name": "truncated",
+              "fieldName": "truncated"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "closeId",
+              "type": {
+                "text": "string"
+              },
+              "default": "'btnDrillRowsClose'"
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "any[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "error",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "heading",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "idPrefix",
+              "type": {
+                "text": "string"
+              },
+              "default": "'drill'"
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "any[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "truncated",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "events": [
+            {
+              "name": "close",
+              "type": {
+                "text": "CustomEvent"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-drill-rows",
+          "declaration": {
+            "name": "RbDrillRows",
+            "module": "frend/rb-webcomponents/src/wc/RbDrillRows.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbGauge.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbGauge",
+          "customElement": true,
+          "tagName": "rb-gauge",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "width",
+              "fieldName": "width"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, unknown>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "{ field?: string; min?: number; max?: number; bands?: { to: number; color: string }[]; label?: string; format?: \"number\" | \"currency\" | \"percent\" | \"raw\"; }"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ value }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-gauge",
+          "declaration": {
+            "name": "RbGauge",
+            "module": "frend/rb-webcomponents/src/wc/RbGauge.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbMap.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbMap",
+          "customElement": true,
+          "tagName": "rb-map",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "clicks-filter",
+              "fieldName": "clicksFilter"
+            },
+            {
+              "name": "clicksfilter",
+              "fieldName": "clicksFilter"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "loading",
+              "fieldName": "loading"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "width",
+              "fieldName": "width"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "clicksFilter",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, unknown>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "getMapInstance",
+              "parameters": []
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "loading",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "{ mapType?: \"auto\" | \"region\" | \"pin\" | \"grid\"; region?: \"auto\" | \"us_states\" | \"world_countries\"; dimension?: string; metric?: string; latField?: string; lonField?: string; geoJsonUrl?: string; geoJsonKey?: string; // feature.properties key to match rows against tileUrl?: string; attribution?: string; colorScale?: string[]; zoom?: number | null; center?: [number, number] | null; fitBounds?: boolean; /** A click on a region or a point selects its dimension value (`slicer-filters.ts`). */ clicksFilter?: boolean; }"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            }
+          ],
+          "events": [
+            {
+              "name": "crossFilterSelect",
+              "type": {
+                "text": "CustomEvent<{ field, value }>"
+              }
+            },
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data, totalRows }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "pointClick",
+              "type": {
+                "text": "CustomEvent<{ lat, lon, row }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ map }>"
+              }
+            },
+            {
+              "name": "regionClick",
+              "type": {
+                "text": "CustomEvent<{ feature, key, row }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-map",
+          "declaration": {
+            "name": "RbMap",
+            "module": "frend/rb-webcomponents/src/wc/RbMap.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbParameters.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbParameters",
+          "customElement": true,
+          "tagName": "rb-parameters",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "configdsl",
+              "fieldName": "configDsl"
+            },
+            {
+              "name": "datatoday",
+              "fieldName": "dataToday"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "lockedparameters",
+              "fieldName": "lockedParameters"
+            },
+            {
+              "name": "parameters",
+              "fieldName": "parameters"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "show-reload",
+              "fieldName": "showReload"
+            },
+            {
+              "name": "showreload",
+              "fieldName": "showReload"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "configDsl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "dataToday",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "describeStory",
+              "parameters": [
+                {
+                  "name": "values",
+                  "type": {
+                    "text": "{ [id: string]: any }"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "fetchConfig",
+              "parameters": []
+            },
+            {
+              "kind": "method",
+              "name": "getValues",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "{ [id: string]: any }"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "isFormValid",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "boolean"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "lockedParameters",
+              "type": {
+                "text": "{ [id: string]: any }"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "markInvolved",
+              "parameters": [
+                {
+                  "name": "mode",
+                  "type": {
+                    "text": "'' | 'pending' | 'applied'"
+                  }
+                },
+                {
+                  "name": "involved",
+                  "type": {
+                    "text": "string[]"
+                  },
+                  "default": "[]"
+                },
+                {
+                  "name": "changes",
+                  "type": {
+                    "text": "{ id: string; from: string; to: string }[]"
+                  },
+                  "default": "[]"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "parameters",
+              "type": {
+                "text": "ParamMeta[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "method",
+              "name": "reloadNow",
+              "parameters": []
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "reset",
+              "parameters": []
+            },
+            {
+              "kind": "method",
+              "name": "setDependentOptions",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "text": "string"
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "text": "any[]"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "setOptions",
+              "parameters": [
+                {
+                  "name": "id",
+                  "type": {
+                    "text": "string"
+                  }
+                },
+                {
+                  "name": "options",
+                  "type": {
+                    "text": "any[]"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "setValues",
+              "parameters": [
+                {
+                  "name": "values",
+                  "type": {
+                    "text": "{ [id: string]: any }"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "showReload",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "method",
+              "name": "showStory",
+              "parameters": [
+                {
+                  "name": "values",
+                  "type": {
+                    "text": "{ [id: string]: any }"
+                  }
+                }
+              ]
+            }
+          ],
+          "events": [
+            {
+              "name": "configLoaded",
+              "type": {
+                "text": "CustomEvent<{ config, configDsl }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "optionsChange",
+              "type": {
+                "text": "CustomEvent<{ id, values }>"
+              }
+            },
+            {
+              "name": "searchChange",
+              "type": {
+                "text": "CustomEvent<{ id, search }>"
+              }
+            },
+            {
+              "name": "submit",
+              "type": {
+                "text": "CustomEvent<{ ... }>"
+              }
+            },
+            {
+              "name": "validChange",
+              "type": {
+                "text": "CustomEvent<{ ... }>"
+              }
+            },
+            {
+              "name": "valueChange",
+              "type": {
+                "text": "CustomEvent<{ ... }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-parameters",
+          "declaration": {
+            "name": "RbParameters",
+            "module": "frend/rb-webcomponents/src/wc/RbParameters.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbPivotTable.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbPivotTable",
+          "customElement": true,
+          "tagName": "rb-pivot-table",
+          "attributes": [
+            {
+              "name": "aggregatorname",
+              "fieldName": "aggregatorName"
+            },
+            {
+              "name": "aggregators",
+              "fieldName": "aggregators"
+            },
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "colorder",
+              "fieldName": "colOrder"
+            },
+            {
+              "name": "cols",
+              "fieldName": "cols"
+            },
+            {
+              "name": "coltotals",
+              "fieldName": "colTotals"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "configdsl",
+              "fieldName": "configDsl"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "derivedattributes",
+              "fieldName": "derivedAttributes"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "engine",
+              "fieldName": "engine"
+            },
+            {
+              "name": "hiddenattributes",
+              "fieldName": "hiddenAttributes"
+            },
+            {
+              "name": "hiddenfromaggregators",
+              "fieldName": "hiddenFromAggregators"
+            },
+            {
+              "name": "hiddenfromdragdrop",
+              "fieldName": "hiddenFromDragDrop"
+            },
+            {
+              "name": "menulimit",
+              "fieldName": "menuLimit"
+            },
+            {
+              "name": "renderername",
+              "fieldName": "rendererName"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "roworder",
+              "fieldName": "rowOrder"
+            },
+            {
+              "name": "rows",
+              "fieldName": "rows"
+            },
+            {
+              "name": "rowtotals",
+              "fieldName": "rowTotals"
+            },
+            {
+              "name": "sorters",
+              "fieldName": "sorters"
+            },
+            {
+              "name": "tableclickcallback",
+              "fieldName": "tableClickCallback"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "unusedorientationcutoff",
+              "fieldName": "unusedOrientationCutoff"
+            },
+            {
+              "name": "vals",
+              "fieldName": "vals"
+            },
+            {
+              "name": "valuefilter",
+              "fieldName": "valueFilter"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "aggregatorName",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Count'"
+            },
+            {
+              "kind": "field",
+              "name": "aggregators",
+              "type": {
+                "text": "Record<string, AggregatorFactory>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "changeAggregator",
+              "parameters": [
+                {
+                  "name": "newAggregator",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "changeRenderer",
+              "parameters": [
+                {
+                  "name": "newRenderer",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "changeValueField",
+              "parameters": [
+                {
+                  "name": "valueName",
+                  "type": {
+                    "text": "string"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "colOrder",
+              "type": {
+                "text": "SortOrder"
+              },
+              "default": "'key_a_to_z'"
+            },
+            {
+              "kind": "field",
+              "name": "cols",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "colTotals",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "configDsl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, any>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "derivedAttributes",
+              "type": {
+                "text": "Record<string, (record: Record<string, any>) => any>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "engine",
+              "type": {
+                "text": "PivotEngine"
+              },
+              "default": "'browser'"
+            },
+            {
+              "kind": "method",
+              "name": "exportTSV",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "string"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "fetchData",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, any>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "method",
+              "name": "getPivotData",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "PivotData"
+                }
+              }
+            },
+            {
+              "kind": "method",
+              "name": "getState",
+              "parameters": [],
+              "return": {
+                "type": {
+                  "text": "PivotTableState"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "hiddenAttributes",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "hiddenFromAggregators",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "hiddenFromDragDrop",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "menuLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "500"
+            },
+            {
+              "kind": "method",
+              "name": "moveDimension",
+              "parameters": [
+                {
+                  "name": "dimension",
+                  "type": {
+                    "text": "string"
+                  }
+                },
+                {
+                  "name": "targetZone",
+                  "type": {
+                    "text": "'rows' | 'cols' | 'unused'"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "rendererName",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Table'"
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "rowOrder",
+              "type": {
+                "text": "SortOrder"
+              },
+              "default": "'key_a_to_z'"
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "rowTotals",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true"
+            },
+            {
+              "kind": "method",
+              "name": "setFilter",
+              "parameters": [
+                {
+                  "name": "dimensionName",
+                  "type": {
+                    "text": "string"
+                  }
+                },
+                {
+                  "name": "valuesToExclude",
+                  "type": {
+                    "text": "string[]"
+                  }
+                }
+              ],
+              "return": {
+                "type": {
+                  "text": "void"
+                }
+              }
+            },
+            {
+              "kind": "field",
+              "name": "sorters",
+              "type": {
+                "text": "any"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "tableClickCallback",
+              "type": {
+                "text": "TableClickCallback | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "unusedOrientationCutoff",
+              "type": {
+                "text": "number"
+              },
+              "default": "85"
+            },
+            {
+              "kind": "field",
+              "name": "vals",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "valueFilter",
+              "type": {
+                "text": "ValueFilter"
+              },
+              "default": "{}"
+            }
+          ],
+          "events": [
+            {
+              "name": "change",
+              "type": {
+                "text": "CustomEvent<{ ... }>"
+              }
+            },
+            {
+              "name": "configLoaded",
+              "type": {
+                "text": "CustomEvent<{ config, configDsl }>"
+              }
+            },
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data, executionTimeMillis, reportColumnNames, totalRows, truncated }>"
+              }
+            },
+            {
+              "name": "error",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "pivotEngineDetected",
+              "type": {
+                "text": "CustomEvent<{ detectedEngine }>"
+              }
+            },
+            {
+              "name": "pivotExecuted",
+              "type": {
+                "text": "CustomEvent<{ metadata }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-pivot-table",
+          "declaration": {
+            "name": "RbPivotTable",
+            "module": "frend/rb-webcomponents/src/wc/RbPivotTable.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbProgress.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbProgress",
+          "customElement": true,
+          "tagName": "rb-progress",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "width",
+              "fieldName": "width"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, unknown>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "{ field?: string; goal?: number; label?: string; format?: \"number\" | \"currency\" | \"percent\"; color?: string; }"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ goal, pct, value }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-progress",
+          "declaration": {
+            "name": "RbProgress",
+            "module": "frend/rb-webcomponents/src/wc/RbProgress.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbReport.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbReport",
+          "customElement": true,
+          "tagName": "rb-report",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "entity-code",
+              "fieldName": "entityCode"
+            },
+            {
+              "name": "entitycode",
+              "fieldName": "entityCode"
+            },
+            {
+              "name": "lazy",
+              "fieldName": "lazy"
+            },
+            {
+              "name": "print-button-label",
+              "fieldName": "printButtonLabel"
+            },
+            {
+              "name": "printbuttonlabel",
+              "fieldName": "printButtonLabel"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "show-print-button",
+              "fieldName": "showPrintButton"
+            },
+            {
+              "name": "show-stories",
+              "fieldName": "showStories"
+            },
+            {
+              "name": "showprintbutton",
+              "fieldName": "showPrintButton"
+            },
+            {
+              "name": "showstories",
+              "fieldName": "showStories"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "entityCode",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "lazy",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "printButtonLabel",
+              "type": {
+                "text": "string"
+              },
+              "default": "'Print'"
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "showPrintButton",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "showStories",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-report",
+          "declaration": {
+            "name": "RbReport",
+            "module": "frend/rb-webcomponents/src/wc/RbReport.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbSankey.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbSankey",
+          "customElement": true,
+          "tagName": "rb-sankey",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "width",
+              "fieldName": "width"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, unknown>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "{ sourceField?: string; targetField?: string; valueField?: string; nodePadding?: number; nodeWidth?: number; palette?: string[]; }"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data, totalRows }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "linkClick",
+              "type": {
+                "text": "CustomEvent<{ source, target, value }>"
+              }
+            },
+            {
+              "name": "nodeClick",
+              "type": {
+                "text": "CustomEvent<{ name, value }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ linkCount, nodeCount }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-sankey",
+          "declaration": {
+            "name": "RbSankey",
+            "module": "frend/rb-webcomponents/src/wc/RbSankey.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbSlicer.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbSlicer",
+          "customElement": true,
+          "tagName": "rb-slicer",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "associatedvalues",
+              "fieldName": "associatedValues"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "configdsl",
+              "fieldName": "configDsl"
+            },
+            {
+              "name": "connection-id",
+              "fieldName": "connectionId"
+            },
+            {
+              "name": "connectionid",
+              "fieldName": "connectionId"
+            },
+            {
+              "name": "control",
+              "fieldName": "control"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "default-value",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "defaultvalue",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "excludedvalues",
+              "fieldName": "excludedValues"
+            },
+            {
+              "name": "field",
+              "fieldName": "field"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "label",
+              "fieldName": "label"
+            },
+            {
+              "name": "max-values",
+              "fieldName": "maxValues"
+            },
+            {
+              "name": "maxvalues",
+              "fieldName": "maxValues"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "selectedvalues",
+              "fieldName": "selectedValues"
+            },
+            {
+              "name": "show-count",
+              "fieldName": "showCount"
+            },
+            {
+              "name": "show-search",
+              "fieldName": "showSearch"
+            },
+            {
+              "name": "showcount",
+              "fieldName": "showCount"
+            },
+            {
+              "name": "showsearch",
+              "fieldName": "showSearch"
+            },
+            {
+              "name": "sort",
+              "fieldName": "sort"
+            },
+            {
+              "name": "table-name",
+              "fieldName": "tableName"
+            },
+            {
+              "name": "tablename",
+              "fieldName": "tableName"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "associatedValues",
+              "type": {
+                "text": "string[] | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "configDsl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "connectionId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "control",
+              "type": {
+                "text": "'multiselect' | 'select'"
+              },
+              "default": "'multiselect'"
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, any>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "excludedValues",
+              "type": {
+                "text": "string[] | null"
+              },
+              "default": "null"
+            },
+            {
+              "kind": "field",
+              "name": "field",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string"
+              },
+              "default": "'auto'"
+            },
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "maxValues",
+              "type": {
+                "text": "number"
+              },
+              "default": "500"
+            },
+            {
+              "kind": "method",
+              "name": "refresh",
+              "parameters": []
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "selectedValues",
+              "type": {
+                "text": "string[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "showCount",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "showSearch",
+              "type": {
+                "text": "boolean | 'auto'"
+              },
+              "default": "'auto'"
+            },
+            {
+              "kind": "field",
+              "name": "sort",
+              "type": {
+                "text": "'asc' | 'desc' | 'count_desc' | 'none'"
+              },
+              "default": "'asc'"
+            },
+            {
+              "kind": "field",
+              "name": "tableName",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ componentId, executionTimeMillis, field, totalRows }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ componentId, field, message }>"
+              }
+            },
+            {
+              "name": "slicerSelect",
+              "type": {
+                "text": "CustomEvent<{ action, field, multiSelect, value }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-slicer",
+          "declaration": {
+            "name": "RbSlicer",
+            "module": "frend/rb-webcomponents/src/wc/RbSlicer.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbSqlVendor.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbSqlVendor",
+          "customElement": true,
+          "tagName": "rb-sql-vendor",
+          "attributes": [
+            {
+              "name": "vendor",
+              "fieldName": "vendor"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "vendor",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            }
+          ],
+          "events": [
+            {
+              "name": "rb-cube-sql-vendor",
+              "type": {
+                "text": "CustomEvent<{ vendor }>"
+              }
+            },
+            {
+              "name": "rb-cube-sql-vendor-ask",
+              "type": {
+                "text": "CustomEvent"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-sql-vendor",
+          "declaration": {
+            "name": "RbSqlVendor",
+            "module": "frend/rb-webcomponents/src/wc/RbSqlVendor.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbTabulator.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbTabulator",
+          "customElement": true,
+          "tagName": "rb-tabulator",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "clicks-filter",
+              "fieldName": "clicksFilter"
+            },
+            {
+              "name": "clicksfilter",
+              "fieldName": "clicksFilter"
+            },
+            {
+              "name": "columns",
+              "fieldName": "columns"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "configdsl",
+              "fieldName": "configDsl"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "data-page"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "theme",
+              "fieldName": "theme"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "clicksFilter",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "ColumnDefinition[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "configDsl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "any[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "method",
+              "name": "fetchData",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, any>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "any"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "redraw",
+              "parameters": []
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "theme",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            }
+          ],
+          "events": [
+            {
+              "name": "cellClick",
+              "type": {
+                "text": "CustomEvent<{ event, field, rowData, value }>"
+              }
+            },
+            {
+              "name": "configLoaded",
+              "type": {
+                "text": "CustomEvent<{ config, configDsl }>"
+              }
+            },
+            {
+              "name": "crossFilterSelect",
+              "type": {
+                "text": "CustomEvent<{ field, value }>"
+              }
+            },
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data, executionTimeMillis, reportColumnNames, totalRows, truncated }>"
+              }
+            },
+            {
+              "name": "dataFiltered",
+              "type": {
+                "text": "CustomEvent<{ filters, rowCount }>"
+              }
+            },
+            {
+              "name": "dataLoaded",
+              "type": {
+                "text": "CustomEvent<{ data }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "initError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ table }>"
+              }
+            },
+            {
+              "name": "rowClick",
+              "type": {
+                "text": "CustomEvent<{ event, row, rowData }>"
+              }
+            },
+            {
+              "name": "tableError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-tabulator",
+          "declaration": {
+            "name": "RbTabulator",
+            "module": "frend/rb-webcomponents/src/wc/RbTabulator.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbTour.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbTour",
+          "customElement": true,
+          "tagName": "rb-tour",
+          "attributes": [
+            {
+              "name": "autostart",
+              "fieldName": "autostart"
+            },
+            {
+              "name": "padding",
+              "fieldName": "padding"
+            },
+            {
+              "name": "steps",
+              "fieldName": "steps"
+            },
+            {
+              "name": "waitms",
+              "fieldName": "waitMs"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "autostart",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "padding",
+              "type": {
+                "text": "number"
+              },
+              "default": "8"
+            },
+            {
+              "kind": "method",
+              "name": "start",
+              "parameters": []
+            },
+            {
+              "kind": "field",
+              "name": "steps",
+              "type": {
+                "text": "TourStep[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "method",
+              "name": "stop",
+              "parameters": [
+                {
+                  "name": "finished",
+                  "type": {
+                    "text": "boolean"
+                  },
+                  "default": "false"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "waitMs",
+              "type": {
+                "text": "number"
+              },
+              "default": "3000"
+            }
+          ],
+          "events": [
+            {
+              "name": "tourend",
+              "type": {
+                "text": "CustomEvent<{ finished, step }>"
+              }
+            },
+            {
+              "name": "tourstep",
+              "type": {
+                "text": "CustomEvent<{ step, total }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-tour",
+          "declaration": {
+            "name": "RbTour",
+            "module": "frend/rb-webcomponents/src/wc/RbTour.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbTrend.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbTrend",
+          "customElement": true,
+          "tagName": "rb-trend",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "height",
+              "fieldName": "height"
+            },
+            {
+              "name": "options",
+              "fieldName": "options"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "width",
+              "fieldName": "width"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, unknown>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "height",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "{ dateField?: string; valueField?: string; format?: \"number\" | \"currency\" | \"percent\" | \"raw\"; label?: string; }"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "width",
+              "type": {
+                "text": "string | number | undefined"
+              },
+              "default": "undefined"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            },
+            {
+              "name": "ready",
+              "type": {
+                "text": "CustomEvent<{ current, delta, prior }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-trend",
+          "declaration": {
+            "name": "RbTrend",
+            "module": "frend/rb-webcomponents/src/wc/RbTrend.wc.svelte"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "frend/rb-webcomponents/src/wc/RbValue.wc.svelte",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "RbValue",
+          "customElement": true,
+          "tagName": "rb-value",
+          "attributes": [
+            {
+              "name": "api-base-url",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "api-key",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "apibaseurl",
+              "fieldName": "apiBaseUrl"
+            },
+            {
+              "name": "apikey",
+              "fieldName": "apiKey"
+            },
+            {
+              "name": "component-id",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "componentid",
+              "fieldName": "componentId"
+            },
+            {
+              "name": "currency",
+              "fieldName": "currency"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
+            },
+            {
+              "name": "embed-token",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "embedtoken",
+              "fieldName": "embedToken"
+            },
+            {
+              "name": "field",
+              "fieldName": "field"
+            },
+            {
+              "name": "format",
+              "fieldName": "format"
+            },
+            {
+              "name": "prefix",
+              "fieldName": "prefix"
+            },
+            {
+              "name": "report-id",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "reportid",
+              "fieldName": "reportId"
+            },
+            {
+              "name": "reportparams",
+              "fieldName": "reportParams"
+            },
+            {
+              "name": "suffix",
+              "fieldName": "suffix"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "apiBaseUrl",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "apiKey",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "componentId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "currency",
+              "type": {
+                "text": "string"
+              },
+              "default": "'USD'"
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, any>[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "embedToken",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "field",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "format",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "prefix",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "reportId",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "reportParams",
+              "type": {
+                "text": "Record<string, string>"
+              },
+              "default": "{}"
+            },
+            {
+              "kind": "field",
+              "name": "suffix",
+              "type": {
+                "text": "string"
+              },
+              "default": "''"
+            }
+          ],
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data }>"
+              }
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "rb-value",
+          "declaration": {
+            "name": "RbValue",
+            "module": "frend/rb-webcomponents/src/wc/RbValue.wc.svelte"
+          }
+        }
+      ]
+    }
+  ]
+}

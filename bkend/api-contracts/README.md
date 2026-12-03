@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:02:50Z, tmux kraft-dp-api-contracts): RUNNING — TODO 8 ticked (caller URLs and copied constants green), committing; TODO 9 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:15:51Z, tmux kraft-dp-api-contracts): RUNNING — TODO 9 ticked (declared API and JSON-only options green), committing; TODO 10 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -873,6 +873,12 @@ CLI and REST:
   measures (`RevenueRunning`, `RevenueYTD`, `InvoicedYTD`) generate SQL only with a date (`dsl/cube-sql.txt`).
 - Seen by TODO 8 (2026-12-03): `FsService.inspect` (Angular) asks `GET /api/system/fs/inspect/{path}`, while the
   server answers `GET /api/system/fs/inspect?path=` (no caller of `inspect` was found, so it looks dead).
+- Seen by TODO 9 (2026-12-03): 32 shipped `*-value-config.json` files have `label`, which neither `ValueOptions` nor
+  `rb-value` has, and `g-dd-sales-overview-value-config.json` has `decimals`; the Agora map config panel writes
+  `clicksFilter`, which `rb-map` reads and `MapOptions` has not (all in `known-departures.json`). The server reads
+  the JSON sidecars as plain maps, so none of these fails a load today. `rb-value` takes `apiKey` and never sends it;
+  the X-API-Key line is commented out in rb-chart, rb-parameters, rb-pivot-table and rb-report too (only
+  rb-cube-renderer sends it).
 
 REST naming and shapes:
 
@@ -1735,7 +1741,7 @@ Phase 1, the safety net:
     no endpoint (they receive the push) and FilterBar calls through `rb-api.ts`; the copied constants are imported
     from the real modules, the server's read from `ScriptAssembler` (private). Two departures: `fs/inspect` (Findings)
     and the license `{action}` call (activate or deactivate, both registered).
-- [ ] 9. The web components' declared API and the JSON-only widgets' options. `web-components/declared-api.test.ts`
+- [x] 9. The web components' declared API and the JSON-only widgets' options. `web-components/declared-api.test.ts`
   parses the 18 `.wc.svelte` files with the components' own installed Svelte compiler and writes, per tag, the
   attributes and properties (type, default), the events (detail keys) and the public methods, in the Custom Elements
   Manifest format, compared with `web-components/custom-elements.json`. The JSON-only widgets (value, detail, gauge,
@@ -1744,6 +1750,19 @@ Phase 1, the safety net:
   (today's departures in `known-departures.json`); `web-components/json-only-options.test.ts` checks that each
   JSON-only widget reads exactly those options. Done when: they pass, run in seconds, and a renamed attribute, event
   or JSON-only option in a scratch copy fails with a message naming the file to update.
+  - Ticked 2026-12-03: `declared-api.test.ts` and `json-only-options.test.ts` pass (8 tests, about 5 s);
+    `ShippedConfigSpec` passes (188 features), with `config/json-only-options.txt` (47 options) and
+    `web-components/custom-elements.json` (18 tags). A renamed host attribute, a renamed event, a GaugeOptions field
+    renamed in the class and the same option renamed in rb-gauge each failed, naming the file to update.
+    Departures: `ValueOptions.label` and `ValueOptions.decimals` (shipped value configs) and rb-map's `clicksFilter`
+    (Findings).
+  - Choice: an attribute is what Svelte registers (the lower-cased prop) plus each kebab name the component reads
+    off its own element.
+  - Choice: an event named by a constant is written by its value, and one named through a helper's parameter by
+    each name its callers pass.
+  - Choice: the server reads the sidecars as plain maps, so the load into the DTO is the test's own strict Jackson
+    load.
+  - Choice: a widget without an `options` prop (rb-value) "reads" the options it has a prop for.
 - [ ] 10. The web components' behaviour. `npm run test:typescript` builds the bundle first (the build would otherwise
   run it later), then one test file per data widget in `web-components/` loads `dist/rb-webcomponents.umd.js` into
   happy-dom, points each widget at a shipped sample report on the started server, so its requests and answers are
