@@ -9,7 +9,13 @@ export const ASK = {
   athena: 'Athena, what can you build for me from this page?',
   hermes: 'Hermes, how do I add a page to the customer portal?',
   dashboard: 'Build me a small dashboard on this canvas: the freight by ship country.',
+  notes: 'Hermes, write the full release notes of the customer portal.',
+  headline: 'Hermes, just the headline of the release notes then.',
 };
+
+/** Hermes' long answer, which the user stops before it comes (it never shows), and his short one. */
+export const LONG_NOTES = 'Release notes of the customer portal, in full:';
+export const HEADLINE = 'The customer portal now shows the invoices of the signed-in customer.';
 
 export const CHAT_BOX_SCRIPTS: ScriptBook = {
   scripts: [
@@ -18,6 +24,8 @@ export const CHAT_BOX_SCRIPTS: ScriptBook = {
       when: 'what can you build for me from this page',
       turns: [{ text: 'From here I can build a dashboard on a Data Canvas, write the SQL of a report, or draw how your tables connect.' }],
     },
+    { name: 'hermes-long-notes', when: 'write the full release notes of the customer portal', turns: [{ waitMs: 30_000, text: `${LONG_NOTES} invoices, payments, the PDF downloads.` }] },
+    { name: 'hermes-headline', when: 'just the headline of the release notes', turns: [{ text: HEADLINE }] },
     {
       name: 'hermes-portal-page',
       when: 'add a page to the customer portal',

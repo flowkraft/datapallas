@@ -4,11 +4,11 @@ import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { ScriptedAiProvider } from '../../helpers/scripted-ai-provider';
 import { AgoraRun, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
-import { ASK, CHAT_BOX_SCRIPTS, FREIGHT_WIDGET_ID, dashboardScript } from './apps-ai-hub-chat-box.scripts';
+import { ASK, CHAT_BOX_SCRIPTS, FREIGHT_WIDGET_ID, HEADLINE, LONG_NOTES, dashboardScript } from './apps-ai-hub-chat-box.scripts';
 
 /**
  * The chat box (the chat widget at the bottom right, Alt+2): a user asks an agent from any page of the Agora, switches
- * agents, sizes the box, and has Athena build a dashboard on a Data Canvas. The agents' answers are scripted; Athena's
+ * agents, stops an answer on its way, sizes the box, and has Athena build a dashboard on a Data Canvas. The agents' answers are scripted; Athena's
  * dashboard turn calls her real canvas script in Letta Code, so the canvas the page shows again is the backend's. The
  * canvas's database is a DataPallas connection made for the file ("Northwind Test", the sample Northwind SQLite).
  */
@@ -98,6 +98,27 @@ test.describe('Agora: the chat box', () => {
       .click('#agent-chat-hermes')
       .waitOnElementToContainText('[data-testid="hub-chat-line"][data-role="user"]', ASK.hermes)
       .waitOnElementToContainText(ANSWER, 'grails-app/views/portal');
+  });
+
+  test('A user stops Hermes\' long answer while it is on its way, asks him for less, and gets the short answer', async () => {
+    await agora()
+      .gotoAgora('/agents')
+      .openAgentsTab('team')
+      .click('#agent-chat-hermes')
+      .elementAttributeShouldHaveValue(BOX, 'data-agent', 'hermes')
+      .setValue('[data-testid="hub-chat-input"]', ASK.notes)
+      .click('[data-testid="hub-chat-send"]')
+      // his model was asked (it takes its time): the user stops the answer
+      .scriptShouldHaveAnswered('hermes-long-notes')
+      .click('[data-testid="hub-chat-stop"]')
+      .waitOnElementToContainText(`${ANSWER}[data-status="stopped"]`, 'Stopped.')
+      .elementShouldNotBeVisible('[data-testid="hub-chat-stop"]')
+      .askInChatBox(ASK.headline)
+      .scriptShouldHaveAnswered('hermes-headline')
+      .chatBoxAnswerShouldContain(HEADLINE)
+      // the stopped answer never comes
+      .elementShouldNotBeVisible(`${ANSWER}:has-text("${LONG_NOTES}")`)
+      .noOutsideCallsSoFar();
   });
 
   test('A user makes the chat box bigger with + and finds it as big after a reload, then makes it smaller again with -', async () => {

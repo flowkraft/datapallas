@@ -152,7 +152,8 @@ test.describe('Agora: Data Greeks (AI Crew), The Team', () => {
       .waitOnElementToContainText('[data-testid="team-plans-total"]', `${COUNTRIES.length} plans`);
   });
 
-  test('A user talks to Hermes from his card: the Meetings tab opens on the call, typed, and ending it closes it', async () => {
+  // what is said in a call is in apps-ai-hub-meetings.spec.ts: here, the card's Talk starts it
+  test('A user talks to Hermes from his card: the Meetings tab opens on a call with him, and ending it closes it', async () => {
     await agora()
       .gotoAgora('/agents')
       .openAgentsTab('team')
@@ -161,12 +162,6 @@ test.describe('Agora: Data Greeks (AI Crew), The Team', () => {
       .waitOnElementToBecomeVisible('#meeting-live')
       .waitOnElementToBecomeVisible('#meeting-tile-hermes')
       .elementAttributeShouldHaveValue('#meeting-state', 'data-state', 'on')
-      .click('#meeting-live-mode-text')
-      .waitOnElementToContainText('#meeting-mode', 'text mode')
-      .setValue('#meeting-input', ASK.hermesCall)
-      .click('#meeting-send')
-      .scriptShouldHaveAnswered('hermes-in-a-call')
-      .waitOnElementToContainText('[data-testid="meeting-line"][data-who="hermes"]', 'invoices.gsp')
       .click('#meeting-end')
       .elementAttributeShouldHaveValue('#meeting-state', 'data-state', 'over')
       .click('#meeting-close')

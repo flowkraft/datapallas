@@ -2,8 +2,8 @@ import { ScriptBook } from '../../helpers/scripted-ai-provider';
 
 /**
  * The agents' scripted answers for apps-ai-hub-the-team.spec.ts (Data Greeks (AI Crew), The Team tab). Athena writes her
- * plans and her Kanban board, Hephaestus his board, each with a real shell command in Letta Code, in their own office;
- * Hermes answers in a typed call.
+ * plans and her Kanban board, Hephaestus his board, each with a real shell command in Letta Code, in their own office.
+ * (Talking with an agent in a call is in apps-ai-hub-meetings.spec.ts.)
  */
 
 export const PLANS_DIR = '/agents-hq/office-athena/plans/e2e-team';
@@ -73,7 +73,6 @@ const hephaestusWrites = [`mkdir -p $(dirname ${boardOf('hephaestus')})`, writeF
 export const ASK = {
   athena: 'Athena, plan a sales dashboard for each country, one plan per country, and keep your Kanban board.',
   hephaestus: 'Hephaestus, put the France orders load on your Kanban board, for the France dashboard plan.',
-  hermesCall: 'Hermes, which portal page shows the invoices?',
 };
 
 export const TEAM_SCRIPTS: ScriptBook = {
@@ -93,11 +92,6 @@ export const TEAM_SCRIPTS: ScriptBook = {
         { text: 'I add the card.', tools: [{ shell: hephaestusWrites, description: 'Add the card to the board' }] },
         { text: 'It is on my board, in To Do, linked to TODO 1 of the France dashboard plan.' },
       ],
-    },
-    {
-      name: 'hermes-in-a-call',
-      when: 'which portal page shows the invoices',
-      turns: [{ text: 'The Invoices page of the customer portal: grails-app/views/portal/invoices.gsp.' }],
     },
   ],
 };
