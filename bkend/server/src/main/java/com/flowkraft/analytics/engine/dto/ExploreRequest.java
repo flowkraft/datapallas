@@ -16,7 +16,7 @@ import java.util.function.UnaryOperator;
 public class ExploreRequest {
 
     /** Connection code (resolved from settings) */
-    private String connectionCode;
+    private String connectionId;
 
     /** Table or view to explore */
     private String tableName;
@@ -52,8 +52,8 @@ public class ExploreRequest {
     public ExploreRequest() {}
 
     // Getters and Setters
-    public String getConnectionCode() { return connectionCode; }
-    public void setConnectionCode(String connectionCode) { this.connectionCode = connectionCode; }
+    public String getConnectionId() { return connectionId; }
+    public void setConnectionId(String connectionId) { this.connectionId = connectionId; }
 
     public String getTableName() { return tableName; }
     public void setTableName(String tableName) { this.tableName = tableName; }

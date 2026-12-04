@@ -305,7 +305,7 @@ class OperatorAndViewerJourneyTest {
 		// Door 2 - the config every widget of that page reads first.
 		door(closed, "the report config", () -> {
 			JsonNode config = json(viewer.get("/api/reports/" + GRANTED_DASHBOARD + "/config"));
-			assertEquals(GRANTED_DASHBOARD, config.path("reportCode").asText(),
+			assertEquals(GRANTED_DASHBOARD, config.path("reportId").asText(),
 					"the config that came back is this dashboard's: " + config);
 		});
 
@@ -410,7 +410,7 @@ class OperatorAndViewerJourneyTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionCode", CONNECTION_A, "tableName", TABLE, "rows", List.of("Country"),
+		return Map.of("connectionId", CONNECTION_A, "tableName", TABLE, "rows", List.of("Country"),
 				"vals", List.of("CustomerID"), "aggregatorName", "Count");
 	}
 

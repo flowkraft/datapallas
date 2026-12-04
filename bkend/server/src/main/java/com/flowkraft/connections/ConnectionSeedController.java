@@ -19,8 +19,8 @@ import reactor.core.publisher.Mono;
 /**
  * REST endpoints for the Seed Data tab in the Connection Details modal.
  *
- * POST /api/connections/{connectionCode}/run-seed     — execute a Groovy seed script (a job: GET /api/jobs/{jobId})
- * GET  /api/connections/{connectionCode}/seed-status  — check seed_inv_* table state
+ * POST /api/connections/{connectionId}/run-seed     — execute a Groovy seed script (a job: GET /api/jobs/{jobId})
+ * GET  /api/connections/{connectionId}/seed-status  — check seed_inv_* table state
  * GET  /api/connections/seed-templates                — list bundled .groovy templates
  *
  * <p>{@code ADMIN} throughout. The tab lives inside the Connection Details modal, which is an
@@ -49,10 +49,10 @@ public class ConnectionSeedController {
      * when there is no script.
      */
     @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping(value = "/api/connections/{connectionCode}/run-seed",
+    @PostMapping(value = "/api/connections/{connectionId}/run-seed",
                  consumes = MediaType.APPLICATION_JSON_VALUE)
     public Mono<Map<String, Object>> runCustomSeed(
-            @PathVariable String connectionCode,
+            @PathVariable String connectionId,
             @RequestBody Map<String, Object> body) {
 
         return Mono.fromCallable(() -> {
@@ -63,8 +63,8 @@ public class ConnectionSeedController {
             }
             @SuppressWarnings("unchecked")
             Map<String, Object> params = (Map<String, Object>) body.get("params");
-            log.info("run-custom-seed: connectionCode={}, scriptLen={}", connectionCode, script.length());
-            return seedExecutor.execute(connectionCode, script, params);
+            log.info("run-custom-seed: connectionId={}, scriptLen={}", connectionId, script.length());
+            return seedExecutor.execute(connectionId, script, params);
         });
     }
 
@@ -73,12 +73,12 @@ public class ConnectionSeedController {
      *
      * Response: { "hasSeedData": bool, "tables": [{ "name": string, "count": long }] }
      */
-    @GetMapping(value = "/api/connections/{connectionCode}/seed-status",
+    @GetMapping(value = "/api/connections/{connectionId}/seed-status",
                 consumes = MediaType.ALL_VALUE)
-    public Mono<Map<String, Object>> seedStatus(@PathVariable String connectionCode) {
+    public Mono<Map<String, Object>> seedStatus(@PathVariable String connectionId) {
         return Mono.fromCallable(() -> {
-            log.debug("seed-status: connectionCode={}", connectionCode);
-            return seedExecutor.checkSeedStatus(connectionCode);
+            log.debug("seed-status: connectionId={}", connectionId);
+            return seedExecutor.checkSeedStatus(connectionId);
         });
     }
 

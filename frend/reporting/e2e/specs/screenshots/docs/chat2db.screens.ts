@@ -1480,7 +1480,7 @@ async function publishDashboard(page: Page): Promise<{ reportId: string; dashboa
   await confirmBtn.waitFor({ state: 'visible', timeout: 5_000 });
   const [response] = await Promise.all([
     page.waitForResponse(
-      r => /\/explorations\/[^/]+\/export$/.test(r.url()) && r.request().method() === 'POST',
+      r => /\/canvases\/[^/]+\/export$/.test(r.url()) && r.request().method() === 'POST',
       { timeout: 90_000 }),
     confirmBtn.click(),
   ]);

@@ -198,8 +198,8 @@
         
         // Locks first: they change how the parameters below are seeded and rendered, and
         // assigning them after would init the form once unlocked and once locked.
-        if (config.lockedParameters && typeof config.lockedParameters === 'object') {
-          lockedParameters = config.lockedParameters;
+        if (config.lockedParams && typeof config.lockedParams === 'object') {
+          lockedParameters = config.lockedParams;
         }
 
         if (typeof config.dataToday === 'string') dataToday = config.dataToday;

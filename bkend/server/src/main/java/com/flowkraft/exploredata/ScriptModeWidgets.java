@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.lang.Nullable;
 
 /**
  * Whether a canvas has a widget that feeds itself with Groovy.
@@ -21,7 +22,7 @@ public final class ScriptModeWidgets {
 
 	/** The canvas state as it arrives on a request: a JSON string, a map, or absent. */
 	@SuppressWarnings("unchecked")
-	public static boolean presentIn(Object state, ObjectMapper mapper) {
+	public static boolean presentIn(@Nullable Object state, ObjectMapper mapper) {
 
 		if (state == null)
 			return false;
@@ -38,7 +39,7 @@ public final class ScriptModeWidgets {
 	}
 
 	@SuppressWarnings("unchecked")
-	public static boolean presentIn(Map<String, Object> state) {
+	public static boolean presentIn(@Nullable Map<String, Object> state) {
 
 		if (state == null)
 			return false;

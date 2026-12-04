@@ -13,7 +13,7 @@ public class PivotRequest {
 
     /**
      * Report code (e.g., "piv-northwind-warehouse-duckdb").
-     * When provided, the backend resolves connectionCode + tableName from reporting.xml.
+     * When provided, the backend resolves connectionId + tableName from reporting.xml.
      * This is the ONLY field clients should send.
      */
     private String reportId;
@@ -34,7 +34,7 @@ public class PivotRequest {
      * INTERNAL: Connection code - resolved from reportId by the backend.
      * Do NOT send this from the client.
      */
-    private String connectionCode;
+    private String connectionId;
 
     /**
      * INTERNAL: Table name - resolved from reportId by the backend.
@@ -69,8 +69,8 @@ public class PivotRequest {
     public PivotRequest() {
     }
 
-    public PivotRequest(String connectionCode, String tableName) {
-        this.connectionCode = connectionCode;
+    public PivotRequest(String connectionId, String tableName) {
+        this.connectionId = connectionId;
         this.tableName = tableName;
     }
 
@@ -99,12 +99,12 @@ public class PivotRequest {
         this.reportParams = reportParams == null ? new HashMap<>() : new HashMap<>(reportParams);
     }
 
-    public String getConnectionCode() {
-        return connectionCode;
+    public String getConnectionId() {
+        return connectionId;
     }
 
-    public void setConnectionCode(String connectionCode) {
-        this.connectionCode = connectionCode;
+    public void setConnectionId(String connectionId) {
+        this.connectionId = connectionId;
     }
 
     public String getTableName() {
@@ -254,7 +254,7 @@ public class PivotRequest {
     @Override
     public String toString() {
         return "PivotRequest{" +
-                "connectionCode='" + connectionCode + '\'' +
+                "connectionId='" + connectionId + '\'' +
                 ", tableName='" + tableName + '\'' +
                 ", engine='" + engine + '\'' +
                 ", rows=" + rows +

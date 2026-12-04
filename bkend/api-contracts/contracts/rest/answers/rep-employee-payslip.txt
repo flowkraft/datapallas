@@ -28,7 +28,7 @@ config hasSlicer | boolean
 config hasTabulator | boolean
 config hasTrend | boolean
 config hasValue | boolean
-config lockedParameters | null
+config lockedParams | null
 config mapConfigJson | null
 config mapOptions | null
 config namedChartOptions | null
@@ -50,7 +50,7 @@ config pivotTableDsl | null
 config pivotTableOptions | null
 config progressConfigJson | null
 config progressOptions | null
-config reportCode | string
+config reportId | string
 config reportName | string
 config sankeyConfigJson | null
 config sankeyOptions | null

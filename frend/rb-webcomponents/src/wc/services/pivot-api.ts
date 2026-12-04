@@ -8,7 +8,7 @@ import { withCsrfHeader } from '../../shared/session-request';
 
 // Server-side request/response types matching Java DTOs
 export interface ServerPivotRequest {
-  /** Server resolves connectionCode + tableName from the reportId. */
+  /** Server resolves connectionId + tableName from the reportId. */
   reportId: string;
   /** The pivot widget inside the report: a dashboard's script answers each widget by its id, so a
    *  pivot of script data reads this widget's rows and not the first widget's. */
@@ -235,7 +235,7 @@ export function convertValueFilterToServerFilters(
 
 /**
  * Helper to build ServerPivotRequest from PivotTable state.
- * Uses reportId so the server resolves connectionCode + tableName internally.
+ * Uses reportId so the server resolves connectionId + tableName internally.
  */
 export function buildServerPivotRequest(
   reportId: string,

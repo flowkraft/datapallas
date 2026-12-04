@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,7 +26,7 @@ import java.util.Map;
  * and the UI renders them inline (keeps errors.log clean).
  */
 @RestController
-@RequestMapping("/api/explorations")
+@RequestMapping("/api/canvases")
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
 public class ExploreDataController {
 
@@ -44,102 +45,102 @@ public class ExploreDataController {
 
     // ── Canvas CRUD ───────────────────────────────────────────────────────────
 
-    /** GET /api/explorations — list all canvases, newest-first. */
+    /** GET /api/canvases — list all canvases, newest-first. */
     @GetMapping
     public List<Map<String, Object>> listCanvases() throws Exception {
         return service.listCanvases();
     }
 
-    /** POST /api/explorations — create a new canvas. */
+    /** POST /api/canvases — create a new canvas. */
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createCanvas(@RequestBody Map<String, Object> body)
+    public ResponseEntity<Map<String, Object>> createCanvas(@RequestBody CanvasRequest body)
             throws Exception {
-        assertWidgetsAllowed(body);
-        return ResponseEntity.status(201).body(service.createCanvas(body));
+        assertWidgetsAllowed(body.state());
+        return ResponseEntity.status(201).body(service.createCanvas(body.given()));
     }
 
-    /** GET /api/explorations/demos — the canvases the dashboard demos ship, to start one from (#36). */
+    /** GET /api/canvases/demos — the canvases the dashboard demos ship, to start one from (#36). */
     @GetMapping("/demos")
     public List<Map<String, Object>> listDemoCanvases() throws Exception {
         return service.listDemoCanvases();
     }
 
-    /** POST /api/explorations/demos/{demoId} — a new canvas, a copy of that demo's (#36). */
+    /** POST /api/canvases/demos/{demoId} — a new canvas, a copy of that demo's (#36). */
     @PostMapping("/demos/{demoId}")
     public ResponseEntity<Map<String, Object>> createCanvasFromDemo(@PathVariable String demoId)
             throws Exception {
         var demo = service.demoCanvas(demoId);
         if (demo.isEmpty())
             return ResponseEntity.notFound().build();
-        assertWidgetsAllowed(java.util.Collections.singletonMap("state", demo.get().get("state")));
+        assertWidgetsAllowed(demo.get().get("state"));
         return ResponseEntity.status(201).body(service.createCanvasFromDemo(demo.get()));
     }
 
-    /** GET /api/explorations/{id} — get one canvas by ID. */
-    @GetMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> getCanvas(@PathVariable String id) throws Exception {
-        return service.getCanvas(id)
+    /** GET /api/canvases/{canvasId} — get one canvas by ID. */
+    @GetMapping("/{canvasId}")
+    public ResponseEntity<Map<String, Object>> getCanvas(@PathVariable String canvasId) throws Exception {
+        return service.getCanvas(canvasId)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** PUT /api/explorations/{id} — update name / description / connectionId / state. */
-    @PutMapping("/{id}")
+    /** PUT /api/canvases/{canvasId} — update name / description / connectionId / state. */
+    @PutMapping("/{canvasId}")
     public ResponseEntity<Map<String, Object>> updateCanvas(
-            @PathVariable String id, @RequestBody Map<String, Object> body) throws Exception {
-        assertWidgetsAllowed(body);
-        return service.updateCanvas(id, body)
+            @PathVariable String canvasId, @RequestBody CanvasRequest body) throws Exception {
+        assertWidgetsAllowed(body.state());
+        return service.updateCanvas(canvasId, body.given())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     /**
-     * DELETE /api/explorations/{id} — delete a canvas, and with it the dashboard it published.
+     * DELETE /api/canvases/{canvasId} — delete a canvas, and with it the dashboard it published.
      *
      * <p>{@code keepPublished=true} leaves that dashboard and its share links answering: the
      * delete dialog offers it, and says either way what goes (D2).
      */
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Map<String, Object>> deleteCanvas(@PathVariable String id,
+    @DeleteMapping("/{canvasId}")
+    public ResponseEntity<Map<String, Object>> deleteCanvas(@PathVariable String canvasId,
             @RequestParam(name = "keepPublished", defaultValue = "false") boolean keepPublished)
             throws Exception {
-        service.deleteCanvas(id, keepPublished);
+        service.deleteCanvas(canvasId, keepPublished);
         return ResponseEntity.ok(Map.of("ok", true));
     }
 
     /**
-     * DELETE /api/explorations/{id}/export — unpublish: the dashboard goes, the canvas stays.
+     * DELETE /api/canvases/{canvasId}/export — unpublish: the dashboard goes, the canvas stays.
      *
-     * <p>The mirror of {@code POST /{id}/export}, under the same path for the same reason: what it
+     * <p>The mirror of {@code POST /{canvasId}/export}, under the same path for the same reason: what it
      * takes away is what that call made. The answer says what went, so the Canvas can tell the
      * person exactly that.
      */
-    @DeleteMapping("/{id}/export")
-    public ResponseEntity<Map<String, Object>> unpublishCanvas(@PathVariable String id) throws Exception {
-        return ResponseEntity.ok(service.unpublish(id));
+    @DeleteMapping("/{canvasId}/export")
+    public ResponseEntity<Map<String, Object>> unpublishCanvas(@PathVariable String canvasId) throws Exception {
+        return ResponseEntity.ok(service.unpublish(canvasId));
     }
 
     /**
      * A script-mode widget is Groovy that the server runs, both in the canvas and in the dashboard
      * it is exported to, so for an author who may not run scripts, saving one is running one.
      */
-    private void assertWidgetsAllowed(Map<String, Object> body) {
-        if (ScriptModeWidgets.presentIn(body.get("state"), objectMapper))
+    private void assertWidgetsAllowed(@Nullable Object state) {
+        if (ScriptModeWidgets.presentIn(state, objectMapper))
             limitsService.assertScriptsAllowed("save a canvas widget that runs a script");
     }
 
     // ── Export ────────────────────────────────────────────────────────────────
 
     /**
-     * POST /api/explorations/{id}/export — export the canvas to a DataPallas
+     * POST /api/canvases/{canvasId}/export — export the canvas to a DataPallas
      * dashboard report.  No request body required: all canvas data (name,
      * connectionId, widgets, parametersConfig) is read from SQLite. The dashboard
      * slug is derived server-side from {@code exportedReportCode} (re-export)
      * or by slugifying the canvas name (first export).
      */
-    @PostMapping("/{id}/export")
-    public ResponseEntity<Map<String, Object>> exportCanvas(@PathVariable String id) throws Exception {
-        return ResponseEntity.ok(exportService.export(id));
+    @PostMapping("/{canvasId}/export")
+    public ResponseEntity<Map<String, Object>> exportCanvas(@PathVariable String canvasId) throws Exception {
+        return ResponseEntity.ok(exportService.export(canvasId));
     }
 
 }

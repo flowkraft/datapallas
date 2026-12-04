@@ -284,7 +284,7 @@ public class AuthController {
 	 *       starting the Agora and the sample-database starter packs is part of authoring, so an author
 	 *       does not have to ask somebody else before they can begin</li>
 	 *   <li>{@code editReports} / {@code authorScripts} — the writing half of {@code /api/reports/**},
-	 *       and all of {@code /api/cubes}, {@code /api/explorations}, {@code /api/queries},
+	 *       and all of {@code /api/cubes}, {@code /api/canvases}, {@code /api/queries},
 	 *       {@code /api/dsl}, {@code /api/analytics}</li>
 	 *   <li>{@code viewConfiguration} — the read side of the same set; this is what shows or hides the
 	 *       Configuration menu and the Samples modal's View Configuration button</li>

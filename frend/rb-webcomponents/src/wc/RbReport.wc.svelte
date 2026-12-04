@@ -266,7 +266,7 @@
         // bar gives none: its parameters are its cards' own questions (Cube Stories, `hasFilterBar`).
         if (Array.isArray(config.parameters) && config.parameters.length > 0
             && hasFilterBar(config.dashboardTemplate))
-          currentDashboardParams = openingValues(config.parameters, config.lockedParameters,
+          currentDashboardParams = openingValues(config.parameters, config.lockedParams,
             typeof window !== 'undefined' ? window.location : null, reportId);
         dashboardTemplate = config.dashboardTemplate;
         loading = false;

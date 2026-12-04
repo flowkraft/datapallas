@@ -1816,7 +1816,7 @@ export class ConfigurationComponent implements OnInit {
       await this.apiService.post('/connections/settings/test-sms', {
         fromNumber: this.modalSMSInfo.fromNumber,
         toNumber: this.modalSMSInfo.toNumber,
-        configPath: this.settingsService.currentConfigurationTemplatePath,
+        reportId: this.currentReportId,
       });
       this.messagesService.showSuccess('Test SMS sent successfully');
     } catch (e) {

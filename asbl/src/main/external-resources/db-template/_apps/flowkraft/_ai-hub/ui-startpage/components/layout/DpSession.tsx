@@ -25,7 +25,7 @@ type DpSession = {
    *
    * <p>The flag is `editReports`, computed by the backend in `AuthController.capabilitiesOf()` — the
    * same one the main application hides its Configuration menu by, and the same decision that
-   * `@PreAuthorize("hasRole('REPORT_AUTHOR')")` on `/api/explorations` and `/api/cubes` enforces. This
+   * `@PreAuthorize("hasRole('REPORT_AUTHOR')")` on `/api/canvases` and `/api/cubes` enforces. This
    * app deciding for itself, from role names, is exactly how the two would drift into disagreeing.
    *
    * <p>Defaults to true so the desktop — and the moment before the answer arrives — shows everything.

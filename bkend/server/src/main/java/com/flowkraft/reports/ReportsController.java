@@ -299,15 +299,11 @@ public class ReportsController {
 	 * never offered. A filtered list is a courtesy; this is the rule.
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
-	@GetMapping(value = "/{id}", consumes = MediaType.ALL_VALUE)
-	public Mono<ConfigurationFileInfo> getReportDetails(@PathVariable String id) throws Exception {
-		reportAccess.assertReportRunnable(id);
-		String path = resolveSettingsPath(id);
+	@GetMapping(value = "/{reportId}", consumes = MediaType.ALL_VALUE)
+	public Mono<ConfigurationFileInfo> getReportDetails(@PathVariable String reportId) throws Exception {
+		reportAccess.assertReportRunnable(reportId);
+		String path = resolveSettingsPath(reportId);
 		ConfigurationFileInfo details = rbSettingsService.loadConfigDetails(path);
-		// System.out.println("[RB-DIAG] getReportDetails id=" + id + " path=" + path
-		// 		+ " details=" + (details != null ? "OK" : "null")
-		// 		+ " reportParameters=" + (details != null && details.reportParameters != null
-		// 				? details.reportParameters.size() : "null"));
 		return details != null ? Mono.just(details) : Mono.empty();
 	}
 
@@ -331,7 +327,7 @@ public class ReportsController {
 
 		Map<String, Object> lockedParams = LockedParams.of(httpRequest);
 		if (!lockedParams.isEmpty())
-			config.lockedParameters = lockedParams;
+			config.lockedParams = lockedParams;
 
 		return Mono.just(config);
 	}
@@ -404,7 +400,7 @@ public class ReportsController {
 		// question below goes through the same override a few dozen lines down.
 		Map<String, Object> locked = LockedParams.of(httpRequest);
 		if (!locked.isEmpty() && meta.containsKey("parameters"))
-			meta.put("lockedParameters", locked);
+			meta.put("lockedParams", locked);
 
 		return Mono.just(meta);
 	}
@@ -952,13 +948,12 @@ public class ReportsController {
 	// ── Simplified template endpoints (backend resolves path from config) ──
 
 	/**
-	 * GET /api/reports/{id}/preview — return the saved HTML dashboard template fragment
-	 * (moved from ExploreDataController GET /api/explorations/template/{reportId}).
+	 * GET /api/reports/{reportId}/preview — return the saved HTML dashboard template fragment.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
-	@GetMapping(value = "/{id}/preview", produces = MediaType.TEXT_HTML_VALUE, consumes = MediaType.ALL_VALUE)
-	public ResponseEntity<String> getDashboardPreview(@PathVariable String id) throws Exception {
-		String html = canvasExportService.getTemplateHtml(id);
+	@GetMapping(value = "/{reportId}/preview", produces = MediaType.TEXT_HTML_VALUE, consumes = MediaType.ALL_VALUE)
+	public ResponseEntity<String> getDashboardPreview(@PathVariable String reportId) throws Exception {
+		String html = canvasExportService.getTemplateHtml(reportId);
 		if (html == null) return ResponseEntity.notFound().build();
 		return ResponseEntity.ok().contentType(MediaType.TEXT_HTML).body(html);
 	}
@@ -1135,38 +1130,10 @@ public class ReportsController {
 	// ── Private helpers for ID-based path resolution ──
 
 	private String resolveSettingsPath(String reportId) {
-		// Check all config locations: reports, samples, _frend samples, reports-jasper, burst (legacy)
-		String reportsPath = resolvePathAgainstPortableDir("config/reports/" + reportId + "/settings.xml");
-		if (new File(reportsPath).exists())
-			return reportsPath;
-
-		String samplesPath = resolvePathAgainstPortableDir("config/samples/" + reportId + "/settings.xml");
-		if (new File(samplesPath).exists())
-			return samplesPath;
-
-		String frendSamplesPath = resolvePathAgainstPortableDir("config/samples/_frend/" + reportId + "/settings.xml");
-		if (new File(frendSamplesPath).exists())
-			return frendSamplesPath;
-
-		String jasperPath = resolvePathAgainstPortableDir("config/reports-jasper/" + reportId + "/settings.xml");
-		if (new File(jasperPath).exists())
-			return jasperPath;
-
-		String jasperLegacyPath = resolvePathAgainstPortableDir(
-				"config/reports-jasper-legacy/" + reportId + "/settings.xml");
-		if (new File(jasperLegacyPath).exists())
-			return jasperLegacyPath;
-
-		String burstPath = resolvePathAgainstPortableDir("config/burst/settings.xml");
-		if ("burst".equals(reportId) && new File(burstPath).exists())
-			return burstPath;
-
 		String defaultsPath = resolvePathAgainstPortableDir("config/_defaults/settings.xml");
 		if ("_defaults".equals(reportId) && new File(defaultsPath).exists())
 			return defaultsPath;
-
-		// Default to reports path even if doesn't exist yet (for create)
-		return reportsPath;
+		return ReportSettingsFiles.findOrNew(reportId);
 	}
 
 	private String resolveTemplatePath(String reportId, String type) {

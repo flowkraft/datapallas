@@ -19,6 +19,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.lang.Nullable;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -137,7 +138,7 @@ public class EmbedTokenService {
 	 * @param locale     a BCP 47 tag, on the same terms
 	 */
 	public String mint(String reportId, long ttlSeconds, Map<String, Object> lockedParams,
-			Map<String, String> attributes, String timezone, String locale) {
+			Map<String, String> attributes, @Nullable String timezone, @Nullable String locale) {
 		return mint(reportId, ttlSeconds, lockedParams, attributes, timezone, locale, null);
 	}
 
@@ -157,7 +158,8 @@ public class EmbedTokenService {
 	 *                        token the overload above does
 	 */
 	public String mint(String reportId, long ttlSeconds, Map<String, Object> lockedParams,
-			Map<String, String> attributes, String timezone, String locale, List<String> embeddedReports) {
+			Map<String, String> attributes, @Nullable String timezone, @Nullable String locale,
+			List<String> embeddedReports) {
 		return mint(reportId, ttlSeconds, lockedParams, attributes, timezone, locale, embeddedReports, 0);
 	}
 
@@ -171,8 +173,8 @@ public class EmbedTokenService {
 	 *                 being exchanged); zero or less sets no end beyond the TTL
 	 */
 	public String mint(String reportId, long ttlSeconds, Map<String, Object> lockedParams,
-			Map<String, String> attributes, String timezone, String locale, List<String> embeddedReports,
-			long notAfter) {
+			Map<String, String> attributes, @Nullable String timezone, @Nullable String locale,
+			List<String> embeddedReports, long notAfter) {
 
 		if (StringUtils.isBlank(reportId))
 			throw new IllegalArgumentException("reportId is required");

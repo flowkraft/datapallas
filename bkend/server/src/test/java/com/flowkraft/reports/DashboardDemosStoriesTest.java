@@ -166,7 +166,7 @@ class DashboardDemosStoriesTest {
 		assertFalse(answer.getBody().contains("\"stories\""),
 				"a dashboard with no stories file must not gain a field: " + answer.getBody());
 		assertFalse(JSON.readTree(answer.getBody()).has("stories"));
-		assertEquals(WITHOUT_STORIES, JSON.readTree(answer.getBody()).get("reportCode").asText());
+		assertEquals(WITHOUT_STORIES, JSON.readTree(answer.getBody()).get("reportId").asText());
 	}
 
 	private JsonNode configOf(String reportId) throws Exception {

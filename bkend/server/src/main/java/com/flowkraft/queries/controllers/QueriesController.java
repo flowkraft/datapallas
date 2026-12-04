@@ -4,7 +4,6 @@ import com.flowkraft.iam.limits.ConnectionNotAllowedException;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.queries.services.QueriesService;
 import com.flowkraft.scripts.ScriptsService;
-import com.sourcekraft.documentburster.common.db.schema.SchemaInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -70,13 +69,6 @@ public class QueriesController {
             log.debug("Ad-hoc query failed on '{}': {}", connectionId, e.getMessage());
             return Mono.just(Map.of("error", e.getMessage() != null ? e.getMessage() : e.toString()));
         }
-    }
-
-    /** GET /api/queries/schema/{connectionId} — fetch schema for a connection. */
-    @GetMapping(value = "/schema/{connectionId}", consumes = MediaType.ALL_VALUE)
-    public Mono<SchemaInfo> getSchema(@PathVariable String connectionId) throws Exception {
-        log.info("Fetching schema for connection '{}'", connectionId);
-        return Mono.just(queriesService.getSchema(connectionId));
     }
 
     /**

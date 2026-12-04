@@ -48,8 +48,10 @@ import com.flowkraft.connections.ConnectionsController;
 import com.flowkraft.connections.ConnectionsService;
 import com.flowkraft.embed.EmbedController;
 import com.flowkraft.embed.EmbeddedReports;
+import com.flowkraft.embed.EmbedTokenRequest;
 import com.flowkraft.embed.EmbedTokenService;
 import com.flowkraft.embed.LockedParamsValidator;
+import com.flowkraft.embed.ShareLinkRequest;
 import com.flowkraft.embed.ShareTokenService;
 import com.flowkraft.exploredata.ExploreDataService;
 import com.flowkraft.fs.config.FileExplorerConfiguration;
@@ -68,6 +70,7 @@ import com.flowkraft.license.LicenseService;
 import com.flowkraft.license.model.LicenseDetails;
 import com.flowkraft.queries.services.QueriesService;
 import com.flowkraft.reporting.dsl.common.DslController;
+import com.flowkraft.reporting.dsl.common.DslParseRequest;
 import com.flowkraft.reporting.services.ReportingService;
 import com.flowkraft.reports.ReportsController;
 import com.flowkraft.reports.ReportsService;
@@ -410,7 +413,7 @@ class ConnectionLimitsEnforcementTest {
 		// A blank DSL: the sandbox lets it straight through, so what refuses here can only be the
 		// connection check. `options: 'SELECT ...'` in a real one is what the check exists for.
 		assertThrows(ConnectionNotAllowedException.class,
-				() -> dsl.parse("reportparameters", Map.of("dslCode", "", "connectionCode", BLOCKED)));
+				() -> dsl.parse("reportparameters", new DslParseRequest("", BLOCKED)));
 
 		verify(reporting, never()).resolveParameterSqlOptions(any(), anyString());
 	}
@@ -419,7 +422,7 @@ class ConnectionLimitsEnforcementTest {
 	void aParametersDslOnAnAllowedConnectionStillResolvesItsOptions() throws Exception {
 		ReportingService reporting = mock(ReportingService.class);
 
-		dslController(reporting).parse("reportparameters", Map.of("dslCode", "", "connectionCode", ALLOWED));
+		dslController(reporting).parse("reportparameters", new DslParseRequest("", ALLOWED));
 
 		verify(reporting, times(1)).resolveParameterSqlOptions(any(), anyString());
 	}
@@ -428,7 +431,7 @@ class ConnectionLimitsEnforcementTest {
 	void aWidgetDslWithNoConnectionAtAllIsParsedAsBefore() throws Exception {
 		ReportingService reporting = mock(ReportingService.class);
 
-		dslController(reporting).parse("chart", Map.of("dslCode", ""));
+		dslController(reporting).parse("chart", new DslParseRequest("", null));
 
 		verify(reporting, never()).resolveParameterSqlOptions(any(), anyString());
 	}
@@ -515,7 +518,7 @@ class ConnectionLimitsEnforcementTest {
 		EmbedController controller = embedController(tokens, mock(ShareTokenService.class), UNRUNNABLE_REPORT);
 
 		assertThrows(ReportNotRunnableException.class,
-				() -> controller.mintToken(Map.of("reportId", UNRUNNABLE_REPORT, "ttlSeconds", 3600)));
+				() -> controller.mintToken(new EmbedTokenRequest(UNRUNNABLE_REPORT, 3600L, null, null, null, null)));
 
 		verify(tokens, never()).mint(anyString(), anyLong(), any(), any(), any(), any(), any());
 	}
@@ -526,7 +529,7 @@ class ConnectionLimitsEnforcementTest {
 		when(tokens.mint(anyString(), anyLong(), any(), any(), any(), any(), any())).thenReturn("a-token");
 
 		ResponseEntity<?> minted = embedController(tokens, mock(ShareTokenService.class), UNRUNNABLE_REPORT)
-				.mintToken(Map.of("reportId", "sales-report"));
+				.mintToken(new EmbedTokenRequest("sales-report", null, null, null, null, null));
 
 		assertEquals(HttpStatus.OK, minted.getStatusCode());
 		verify(tokens, times(1)).mint(anyString(), anyLong(), any(), any(), any(), any(), any());
@@ -538,7 +541,7 @@ class ConnectionLimitsEnforcementTest {
 		EmbedController controller = embedController(mock(EmbedTokenService.class), links, UNRUNNABLE_REPORT);
 
 		assertThrows(ReportNotRunnableException.class,
-				() -> controller.createShareLink(Map.of("reportId", UNRUNNABLE_REPORT, "expiresInDays", 30)));
+				() -> controller.createShareLink(new ShareLinkRequest(UNRUNNABLE_REPORT, 30, null, null)));
 
 		verify(links, never()).createShareToken(anyString(), any(), any(), any(), any());
 	}
@@ -549,7 +552,7 @@ class ConnectionLimitsEnforcementTest {
 		when(links.createShareToken(anyString(), any(), any(), any(), any())).thenReturn("a-share-token");
 
 		ResponseEntity<?> created = embedController(mock(EmbedTokenService.class), links, UNRUNNABLE_REPORT)
-				.createShareLink(Map.of("reportId", "sales-report"));
+				.createShareLink(new ShareLinkRequest("sales-report", null, null, null));
 
 		assertEquals(HttpStatus.OK, created.getStatusCode());
 		verify(links, times(1)).createShareToken(anyString(), any(), any(), any(), any());
@@ -676,7 +679,7 @@ class ConnectionLimitsEnforcementTest {
 
 	private static ExploreRequest exploreOf(String conncode) {
 		ExploreRequest request = new ExploreRequest();
-		request.setConnectionCode(conncode);
+		request.setConnectionId(conncode);
 		request.setTableName("employees");
 		request.setFields(List.of("salary"));
 		return request;
@@ -684,7 +687,7 @@ class ConnectionLimitsEnforcementTest {
 
 	private static PivotRequest pivotOfATable(String conncode) {
 		PivotRequest request = new PivotRequest();
-		request.setConnectionCode(conncode);
+		request.setConnectionId(conncode);
 		request.setTableName("employees");
 		request.setRows(List.of("department"));
 		request.setVals(List.of("salary"));
@@ -693,7 +696,7 @@ class ConnectionLimitsEnforcementTest {
 
 	/** The body /query-file, /file-schema and /file-sample all read the connection out of. */
 	private static Map<String, Object> fileRequest(String conncode) {
-		return Map.of("connectionCode", conncode, "filePath", "temp/people.csv", "format", "csv",
+		return Map.of("connectionId", conncode, "filePath", "temp/people.csv", "format", "csv",
 				"query", "SELECT * FROM people");
 	}
 

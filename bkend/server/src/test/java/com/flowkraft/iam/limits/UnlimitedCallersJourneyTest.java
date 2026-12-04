@@ -347,7 +347,7 @@ class UnlimitedCallersJourneyTest {
 		JsonNode metadata = json(caller.get("/api/connections/" + IN_NO_GROUP + "/metadata/er-diagram"), who);
 		assertTrue(metadata.has("exists"), who + " got the metadata door's own answer: " + metadata);
 
-		JsonNode schema = json(caller.get("/api/queries/schema/" + IN_NO_GROUP), who);
+		JsonNode schema = json(caller.get("/api/connections/" + IN_NO_GROUP + "/schema"), who);
 		assertTrue(tableNames(schema).contains(TABLE),
 				who + " really read this database's schema: " + tableNames(schema));
 
@@ -358,7 +358,7 @@ class UnlimitedCallersJourneyTest {
 				who + " got every row the database holds: " + rows.path("rowCount").asInt());
 
 		JsonNode chart = json(caller.postJson("/api/dsl/chart/parse",
-				Map.of("dslCode", CHART_DSL, "connectionCode", IN_NO_GROUP)), who);
+				Map.of("dslCode", CHART_DSL, "connectionId", IN_NO_GROUP)), who);
 		assertEquals("bar", chart.path("options").path("type").asText(),
 				who + " got the chart the DSL describes: " + chart);
 
@@ -367,7 +367,7 @@ class UnlimitedCallersJourneyTest {
 				who + " got the cube the DSL describes: " + cube);
 
 		JsonNode explored = json(caller.postJson("/api/analytics/explore",
-				Map.of("connectionCode", IN_NO_GROUP, "tableName", TABLE, "fields", List.of("Country"))), who);
+				Map.of("connectionId", IN_NO_GROUP, "tableName", TABLE, "fields", List.of("Country"))), who);
 		assertTrue(explored.toString().contains("Country"),
 				who + " got the exploration they asked for: " + explored);
 
@@ -379,17 +379,17 @@ class UnlimitedCallersJourneyTest {
 
 
 		JsonNode fileSchema = json(caller.postJson("/api/analytics/file-schema",
-				Map.of("connectionCode", FILES_CONNECTION, "filePath", csvPath, "format", "CSV")), who);
+				Map.of("connectionId", FILES_CONNECTION, "filePath", csvPath, "format", "CSV")), who);
 		assertTrue(fileSchema.toString().contains("city"),
 				who + " read the file's own columns: " + fileSchema);
 
 		JsonNode fileSample = json(caller.postJson("/api/analytics/file-sample",
-				Map.of("connectionCode", FILES_CONNECTION, "filePath", csvPath, "format", "CSV", "limit", 10)), who);
+				Map.of("connectionId", FILES_CONNECTION, "filePath", csvPath, "format", "CSV", "limit", 10)), who);
 		assertTrue(fileSample.toString().contains("Lisbon"),
 				who + " read the file's own rows: " + fileSample);
 
 		JsonNode fileQuery = json(caller.postJson("/api/analytics/query-file",
-				Map.of("connectionCode", FILES_CONNECTION, "filePath", csvPath, "format", "CSV",
+				Map.of("connectionId", FILES_CONNECTION, "filePath", csvPath, "format", "CSV",
 						"query", "SELECT city FROM data ORDER BY id")), who);
 		assertTrue(fileQuery.toString().contains("Berlin"),
 				who + " queried the file and got its data back: " + fileQuery);
@@ -493,7 +493,7 @@ class UnlimitedCallersJourneyTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionCode", IN_NO_GROUP, "tableName", TABLE,
+		return Map.of("connectionId", IN_NO_GROUP, "tableName", TABLE,
 				"rows", List.of("Country"), "vals", List.of("CustomerID"), "aggregatorName", "Count");
 	}
 

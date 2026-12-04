@@ -75,7 +75,7 @@ export function ensureConnectionsLoaded(): Promise<ConnectionInfo[]> {
 }
 
 export async function fetchSchema(connectionId: string): Promise<SchemaInfo> {
-  const res = await fetch(`${RB_BASE}/queries/schema/${encodeURIComponent(connectionId)}`);
+  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/schema`);
   if (!res.ok) throw new Error("Failed to load schema");
   return res.json();
 }
@@ -385,13 +385,13 @@ export async function parseCubeDsl(dslCode: string, cubeName?: string | null): P
 // --- Canvas CRUD ---
 
 export async function listCanvases(): Promise<unknown[]> {
-  const res = await fetch(`${RB_BASE}/explorations`);
+  const res = await fetch(`${RB_BASE}/canvases`);
   if (!res.ok) return [];
   return res.json();
 }
 
 export async function createCanvas(name: string): Promise<{ id: string }> {
-  const res = await fetch(`${RB_BASE}/explorations`, {
+  const res = await fetch(`${RB_BASE}/canvases`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
@@ -416,14 +416,14 @@ export async function fetchShowSamples(): Promise<boolean> {
 
 /** The canvases the dashboard demos ship (#36): what "New from a demo" offers. */
 export async function listDemoCanvases(): Promise<{ id: string; name: string; description?: string | null }[]> {
-  const res = await fetch(`${RB_BASE}/explorations/demos`);
+  const res = await fetch(`${RB_BASE}/canvases/demos`);
   if (!res.ok) return [];
   return res.json();
 }
 
 /** A new canvas, a copy of one shipped demo's (#36). */
 export async function createCanvasFromDemo(demoId: string): Promise<{ id: string }> {
-  const res = await fetch(`${RB_BASE}/explorations/demos/${encodeURIComponent(demoId)}`, { method: "POST" });
+  const res = await fetch(`${RB_BASE}/canvases/demos/${encodeURIComponent(demoId)}`, { method: "POST" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
@@ -444,13 +444,13 @@ export async function duplicateCanvas(canvasId: string): Promise<{ id: string }>
 }
 
 export async function fetchCanvas(canvasId: string): Promise<unknown> {
-  const res = await fetch(`${RB_BASE}/explorations/${encodeURIComponent(canvasId)}`);
+  const res = await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
 }
 
 export async function updateCanvas(canvasId: string, body: unknown): Promise<void> {
-  const res = await fetch(`${RB_BASE}/explorations/${encodeURIComponent(canvasId)}`, {
+  const res = await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -467,7 +467,7 @@ export async function updateCanvas(canvasId: string, body: unknown): Promise<voi
  */
 export async function deleteCanvas(canvasId: string, keepPublished = false): Promise<void> {
   const q = keepPublished ? "?keepPublished=true" : "";
-  await fetch(`${RB_BASE}/explorations/${encodeURIComponent(canvasId)}${q}`, { method: "DELETE" });
+  await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}${q}`, { method: "DELETE" });
 }
 
 /**
@@ -479,7 +479,7 @@ export async function deleteCanvas(canvasId: string, keepPublished = false): Pro
 export async function unpublishDashboard(
   canvasId: string,
 ): Promise<{ reportId?: string; shareLinks?: number }> {
-  const res = await fetch(`${RB_BASE}/explorations/${encodeURIComponent(canvasId)}/export`, {
+  const res = await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}/export`, {
     method: "DELETE",
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -513,7 +513,7 @@ export interface ExploreResponse {
  * Works transparently across DuckDB, ClickHouse, and regular SQL databases.
  */
 export async function exploreAssociations(
-  connectionCode: string,
+  connectionId: string,
   table: TableRef | string,
   selections: ExploreSelection[],
   fields: string[],
@@ -528,7 +528,7 @@ export async function exploreAssociations(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      connectionCode,
+      connectionId,
       tableName: ref.name,
       tableSchema: ref.schema,
       selections,

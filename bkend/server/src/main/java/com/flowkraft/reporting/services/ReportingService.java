@@ -258,7 +258,7 @@ public class ReportingService {
 		log.debug("PORTABLE_EXECUTABLE_DIR_PATH = " + AppPaths.PORTABLE_EXECUTABLE_DIR_PATH);
 		
 		ReportFullConfigDto config = new ReportFullConfigDto();
-		config.reportCode = reportCode;
+		config.reportId = reportCode;
 		
 		// Try config/reports first, then config/samples
 		Path reportsDir = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "reports", reportCode);

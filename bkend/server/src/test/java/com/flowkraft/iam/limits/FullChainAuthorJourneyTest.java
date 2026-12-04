@@ -230,7 +230,7 @@ class FullChainAuthorJourneyTest {
 		JsonNode metadata = json(author.get("/api/connections/" + CONNECTION_A + "/metadata/er-diagram"));
 		assertTrue(metadata.has("exists"), "the metadata door answered with its own shape: " + metadata);
 
-		JsonNode schema = json(author.get("/api/queries/schema/" + CONNECTION_A));
+		JsonNode schema = json(author.get("/api/connections/" + CONNECTION_A + "/schema"));
 		assertTrue(tableNames(schema).contains(TABLE),
 				"the schema really came from this database: " + tableNames(schema));
 
@@ -242,12 +242,12 @@ class FullChainAuthorJourneyTest {
 		assertEquals("CompanyName", firstRowFieldName(rows, 1), "the rows carry the columns asked for");
 
 		JsonNode chart = json(author.postJson("/api/dsl/chart/parse",
-				Map.of("dslCode", CHART_DSL, "connectionCode", CONNECTION_A)));
+				Map.of("dslCode", CHART_DSL, "connectionId", CONNECTION_A)));
 		assertEquals("bar", chart.path("options").path("type").asText(),
 				"the DSL parsed into the chart it describes: " + chart);
 
 		JsonNode explored = json(author.postJson("/api/analytics/explore",
-				Map.of("connectionCode", CONNECTION_A, "tableName", TABLE, "fields", List.of("Country"))));
+				Map.of("connectionId", CONNECTION_A, "tableName", TABLE, "fields", List.of("Country"))));
 		assertTrue(explored.toString().contains("Country"),
 				"the explore answered about the field it was asked about: " + explored);
 
@@ -321,15 +321,15 @@ class FullChainAuthorJourneyTest {
 						"capReportGenerationMailMerge", true)).getStatusCode());
 		pointDatasourceAt(NEW_REPORT, CONNECTION_A);
 
-		refused(author.get("/api/queries/schema/" + CONNECTION_C), "schema");
+		refused(author.get("/api/connections/" + CONNECTION_C + "/schema"), "schema");
 		refused(author.get("/api/connections/" + CONNECTION_C), "the connection itself");
 		refused(author.get("/api/connections/" + CONNECTION_C + "/metadata/er-diagram"), "metadata");
 		refused(author.postJson("/api/queries/run-sql",
 				Map.of("connectionId", CONNECTION_C, "sql", QUERY)), "run-sql");
 		refused(author.postJson("/api/dsl/chart/parse",
-				Map.of("dslCode", CHART_DSL, "connectionCode", CONNECTION_C)), "the DSL parser");
+				Map.of("dslCode", CHART_DSL, "connectionId", CONNECTION_C)), "the DSL parser");
 		refused(author.postJson("/api/analytics/explore",
-				Map.of("connectionCode", CONNECTION_C, "tableName", TABLE, "fields", List.of("Country"))),
+				Map.of("connectionId", CONNECTION_C, "tableName", TABLE, "fields", List.of("Country"))),
 				"explore");
 		refused(author.postJson("/api/analytics/pivot", pivotBodyOn(CONNECTION_C)), "a pivot by table");
 		refused(author.postJson("/api/queries/run-script",
@@ -418,7 +418,7 @@ class FullChainAuthorJourneyTest {
 	}
 
 	private Map<String, Object> pivotBodyOn(String connectionCode) {
-		return Map.of("connectionCode", connectionCode, "tableName", TABLE,
+		return Map.of("connectionId", connectionCode, "tableName", TABLE,
 				"rows", List.of("Country"), "vals", List.of("CustomerID"), "aggregatorName", "Count");
 	}
 

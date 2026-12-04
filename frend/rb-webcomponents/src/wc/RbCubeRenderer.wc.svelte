@@ -1343,8 +1343,8 @@
       sqlError = '';
       paramBindings = Array.isArray(meta?.paramBindings) ? meta.paramBindings : [];
       metaParameters = Array.isArray(meta?.parameters) ? meta.parameters : [];
-      cardLocked = meta?.lockedParameters && typeof meta.lockedParameters === 'object'
-        ? meta.lockedParameters
+      cardLocked = meta?.lockedParams && typeof meta.lockedParams === 'object'
+        ? meta.lockedParams
         : {};
       cardValues = seedCardValues(metaParameters, cardLocked);
       cubeConfig = cubeOfMeta(meta);

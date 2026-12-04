@@ -118,7 +118,7 @@ export function canvasAbout(c: CanvasView): string {
   return clip(lines.join("\n"), MAX_ABOUT);
 }
 
-/** A canvas as the backend keeps it (GET /api/explorations/<id>; `state` is the JSON text of widgets, parametersConfig, dashboardSettings). */
+/** A canvas as the backend keeps it (GET /api/canvases/<canvasId>; `state` is the JSON text of widgets, parametersConfig, dashboardSettings). */
 export type CanvasRecord = { name?: string | null; description?: string | null; connectionId?: string | null; state?: string | null };
 /** What a change of the canvas changes: two records with the same signature are the same canvas. */
 export const canvasSignature = (c: CanvasRecord) => JSON.stringify([c.name ?? "", c.description ?? "", c.connectionId ?? null, c.state || "{}"]);

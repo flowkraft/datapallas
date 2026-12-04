@@ -61,11 +61,10 @@ import groovy.lang.Script;
  * via {@link BlockFormEmitter} with widget-specific {@link BlockFormRules}.
  * Output is canonical block form across ALL DSL types (chart, tabulator, pivot,
  * slicer, cube, reportparameters) — single quotes, command-chain syntax,
- * builder blocks for list-of-maps where applicable. {@code priorDslCode} is
- * accepted in the payload for future AST-preserving emission; today it's
- * ignored since the parsers already capture unknown keys via methodMissing
- * (chart/tabulator/cube) and the strict schemas (slicer/pivot) expose
- * every accepted key via the UI.
+ * builder blocks for list-of-maps where applicable. The parsers already
+ * capture unknown keys via methodMissing (chart/tabulator/cube) and the strict
+ * schemas (slicer/pivot) expose every accepted key via the UI, so the options
+ * alone are enough to emit the text again.
  */
 @RestController
 @RequestMapping(value = "/api/dsl", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -94,9 +93,9 @@ public class DslController {
     @PostMapping(value = "/{type}/parse", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> parse(
             @PathVariable String type,
-            @RequestBody Map<String, Object> body) {
-        String dslCode = (String) body.getOrDefault("dslCode", "");
-        String connectionCode = (String) body.getOrDefault("connectionCode", null);
+            @RequestBody DslParseRequest body) {
+        String dslCode = body.text();
+        String connectionId = body.connectionId();
 
         // Before the try: a refusal is 403, not the 400 that a DSL the parser dislikes gets.
         limitsSandbox.check(dslCode);
@@ -106,9 +105,10 @@ public class DslController {
         // which makes this endpoint a way to query a database — so which database the caller may
         // reach is answered here, before anything is parsed, exactly as run-sql answers it.
         // Checked in the controller and not in the resolver: the resolver also serves
-        // GET /api/reports/{id}/config, where opening a report someone else pointed at a
+        // GET /api/reports/{reportId}/config, where opening a report someone else pointed at a
         // connection stays allowed for everyone, limited or not.
-        limitsService.assertConnectionAllowed(connectionCode);
+        if (connectionId != null)
+            limitsService.assertConnectionAllowed(connectionId);
 
         try {
             // reportparameters uses a dedicated parser and returns { parameters: [...] }
@@ -117,8 +117,8 @@ public class DslController {
                 List<ReportParameter> params = dslCode.isBlank()
                         ? List.of()
                         : ReportParametersHelper.parseGroovyParametersDslCode(dslCode);
-                if (connectionCode != null && !connectionCode.isEmpty()) {
-                    reportingService.resolveParameterSqlOptions(params, connectionCode);
+                if (connectionId != null && !connectionId.isEmpty()) {
+                    reportingService.resolveParameterSqlOptions(params, connectionId);
                 }
                 List<Map<String, Object>> paramMaps = params.stream()
                         .map(DslController::reportParameterToMap)
@@ -141,13 +141,12 @@ public class DslController {
     }
 
     @PostMapping(value = "/{type}/serialize", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @SuppressWarnings("unchecked")
     public ResponseEntity<Map<String, Object>> serialize(
             @PathVariable String type,
-            @RequestBody Map<String, Object> body) {
+            @RequestBody DslSerializeRequest body) {
         try {
-            Object rawOptions = body.get("options");
-            if (!(rawOptions instanceof Map)) {
+            Map<String, Object> options = body.options();
+            if (options == null) {
                 Map<String, Object> err = new LinkedHashMap<>();
                 err.put("error", "Request body must include an 'options' object.");
                 return ResponseEntity.badRequest().body(err);
@@ -159,7 +158,7 @@ public class DslController {
             // strings, 2-space indent. Per-type plural-key rules in BlockFormRules.
             String dslCode = BlockFormEmitter.emit(
                 rootKeyword,
-                (Map<String, Object>) rawOptions,
+                options,
                 BlockFormRules.forType(type));
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("dslCode", dslCode);

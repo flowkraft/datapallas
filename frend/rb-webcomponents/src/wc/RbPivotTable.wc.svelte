@@ -275,7 +275,7 @@
     serverMetadata = null;
 
     try {
-      // Server resolves connectionCode + tableName from reportId internally
+      // Server resolves connectionId + tableName from reportId internally
       const engineToUse = engine as 'duckdb' | 'clickhouse' | undefined;
 
       const request = buildServerPivotRequest(reportId, {

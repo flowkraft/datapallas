@@ -70,7 +70,7 @@ public class AnalyticsController {
 
 
     /**
-     * Resolve connectionCode and tableName from a reportCode by reading reporting.xml.
+     * Resolve connectionId and tableName from a reportCode by reading reporting.xml.
      * Populates the PivotRequest with the resolved values.
      *
      * @param request The pivot request with reportCode set
@@ -120,18 +120,18 @@ public class AnalyticsController {
         String dsType = ds.type;
         log.debug("resolveConnectionFromReportCode - datasource type: {}", dsType);
 
-        String connectionCode = null;
+        String connectionId = null;
 
         // Extract connection code from the appropriate section
         if ("ds.sqlquery".equals(dsType) && ds.sqloptions != null) {
-            connectionCode = ds.sqloptions.conncode;
+            connectionId = ds.sqloptions.conncode;
         } else if (("ds.scriptfile".equals(dsType) || "ds.dashboard".equals(dsType)) && ds.scriptoptions != null) {
-            connectionCode = ds.scriptoptions.conncode;
+            connectionId = ds.scriptoptions.conncode;
         }
 
-        log.debug("resolveConnectionFromReportCode - extracted connectionCode: {}", connectionCode);
+        log.debug("resolveConnectionFromReportCode - extracted connectionId: {}", connectionId);
 
-        if (connectionCode == null || connectionCode.isEmpty()) {
+        if (connectionId == null || connectionId.isEmpty()) {
             throw new RuntimeException("No connection code found in reporting.xml for report: " + reportCode);
         }
 
@@ -155,33 +155,33 @@ public class AnalyticsController {
         }
 
         // Populate the request
-        request.setConnectionCode(connectionCode);
+        request.setConnectionId(connectionId);
         request.setTableName(tableName);
 
         // Smart auto-substitution: if client explicitly requests DuckDB but report has non-DuckDB connection,
         // auto-configure virtual DuckDB connection (only if not already DuckDB)
         String clientEngine = request.getEngine();
         if ("duckdb".equalsIgnoreCase(clientEngine)) {
-            String detectedEngine = detectEngineFromConnection(connectionCode, cm);
+            String detectedEngine = detectEngineFromConnection(connectionId, cm);
             if (!"duckdb".equalsIgnoreCase(detectedEngine)) {
                 log.info("Client requested DuckDB engine but report uses '{}' connection - auto-configuring virtual DuckDB",
-                        connectionCode);
-                request.setConnectionCode("rbt-sample-northwind-duckdb-4f2");
+                        connectionId);
+                request.setConnectionId("rbt-sample-northwind-duckdb-4f2");
             }
         }
 
-        log.info("Resolved reportCode '{}' to connectionCode='{}', tableName='{}'",
-                reportCode, connectionCode, tableName);
+        log.info("Resolved reportCode '{}' to connectionId='{}', tableName='{}'",
+                reportCode, connectionId, tableName);
     }
 
     /**
      * Auto-detect the appropriate OLAP engine from the database connection type.
      *
-     * @param connectionCode The connection code to look up
+     * @param connectionId The connection to look up
      * @return The detected engine: "duckdb", "clickhouse", or "browser"
      */
-    private String detectEngineFromConnection(String connectionCode, DatabaseConnectionManager cm) throws Exception {
-        ServerDatabaseSettings dbSettings = cm.getServerDatabaseSettings(connectionCode);
+    private String detectEngineFromConnection(String connectionId, DatabaseConnectionManager cm) throws Exception {
+        ServerDatabaseSettings dbSettings = cm.getServerDatabaseSettings(connectionId);
         String dbType = dbSettings.type != null ? dbSettings.type.toLowerCase() : "";
 
         switch (dbType) {
@@ -216,7 +216,7 @@ public class AnalyticsController {
      *
      * Request body example (Option 2 - legacy):
      * {
-     *   "connectionCode": "my-connection",
+     *   "connectionId": "my-connection",
      *   "tableName": "orders",
      *   "engine": "duckdb",
      *   "rows": ["country", "city"],
@@ -276,7 +276,7 @@ public class AnalyticsController {
         // for a limited author, here as everywhere else. Refused before anything is opened, as
         // the other analytics endpoints refuse.
         if (request.getReportId() == null || request.getReportId().isBlank())
-            limitsService.assertConnectionAllowed(request.getConnectionCode());
+            limitsService.assertConnectionAllowed(request.getConnectionId());
 
         try (DatabaseConnectionManager cm = ConnectionFactory.newConnectionManager()) {
             DuckDBAnalyticsService duckDBService = new DuckDBAnalyticsService(cm);
@@ -288,15 +288,15 @@ public class AnalyticsController {
                 // The report's script reads these values: a required filter the request left empty is its
                 // default, and a relative date - a link's or a default's - is a day.
                 request.setReportParams(reportingService.withRequiredValues(request.getReportId(), request.getReportParams()));
-                request.setReportParams(reportingService.withRelativeDays(request.getReportParams(), request.getConnectionCode()));
+                request.setReportParams(reportingService.withRelativeDays(request.getReportParams(), request.getConnectionId()));
             } else {
                 log.info("Received pivot request for table: {}, engine: {}",
                         request.getTableName(), request.getEngine());
             }
 
-            if (request.getConnectionCode() == null || request.getConnectionCode().isEmpty()) {
+            if (request.getConnectionId() == null || request.getConnectionId().isEmpty()) {
                 return ResponseEntity.badRequest()
-                        .body(createErrorResponse("connectionCode is required (or provide reportCode)"));
+                        .body(createErrorResponse("connectionId is required (or provide reportCode)"));
             }
             if (request.getTableName() == null || request.getTableName().isEmpty()) {
                 return ResponseEntity.badRequest()
@@ -308,8 +308,8 @@ public class AnalyticsController {
                 engine = request.getEngine().toLowerCase();
                 log.debug("Using explicitly provided engine: {}", engine);
             } else {
-                engine = detectEngineFromConnection(request.getConnectionCode(), cm);
-                log.info("Auto-detected engine '{}' from connection '{}'", engine, request.getConnectionCode());
+                engine = detectEngineFromConnection(request.getConnectionId(), cm);
+                log.info("Auto-detected engine '{}' from connection '{}'", engine, request.getConnectionId());
             }
 
             if ("browser".equals(engine)) {
@@ -339,8 +339,8 @@ public class AnalyticsController {
             if (response.getMetadata().getAvailableColumns() == null
                     || response.getMetadata().getAvailableColumns().isEmpty()) {
                 java.util.List<String> availableColumns = "clickhouse".equals(engine)
-                        ? clickHouseService.getTableColumns(request.getConnectionCode(), request.getTableName())
-                        : duckDBService.getTableColumns(request.getConnectionCode(), request.getTableName());
+                        ? clickHouseService.getTableColumns(request.getConnectionId(), request.getTableName())
+                        : duckDBService.getTableColumns(request.getConnectionId(), request.getTableName());
                 if (availableColumns != null) {
                     response.getMetadata().setAvailableColumns(availableColumns);
                 }
@@ -366,7 +366,7 @@ public class AnalyticsController {
      *
      * Request body example:
      * {
-     *   "connectionCode": "northwind-duckdb",
+     *   "connectionId": "northwind-duckdb",
      *   "tableName": "orders",
      *   "selections": [
      *     { "field": "ShipCountry", "value": "Germany" }
@@ -380,8 +380,8 @@ public class AnalyticsController {
      */
     @PostMapping("/explore")
     public ResponseEntity<?> explore(@RequestBody ExploreRequest request) throws Exception {
-        if (request.getConnectionCode() == null || request.getConnectionCode().isEmpty()) {
-            return ResponseEntity.badRequest().body(createErrorResponse("connectionCode is required"));
+        if (request.getConnectionId() == null || request.getConnectionId().isEmpty()) {
+            return ResponseEntity.badRequest().body(createErrorResponse("connectionId is required"));
         }
         if (request.getTableName() == null || request.getTableName().isEmpty()) {
             return ResponseEntity.badRequest().body(createErrorResponse("tableName is required"));
@@ -392,7 +392,7 @@ public class AnalyticsController {
 
         // Named by table, so the connection is the caller's choice and the limit applies --
         // the same question POST /api/queries/run-sql answers before it runs anything.
-        limitsService.assertConnectionAllowed(request.getConnectionCode());
+        limitsService.assertConnectionAllowed(request.getConnectionId());
 
         log.info("Received explore request for table: {}, selections: {}, fields: {}",
                 request.getTableName(), request.getSelections().size(), request.getFields().size());
@@ -401,7 +401,7 @@ public class AnalyticsController {
             DuckDBAnalyticsService duckDBService = new DuckDBAnalyticsService(cm);
             ClickHouseAnalyticsService clickHouseService = new ClickHouseAnalyticsService(cm);
 
-            String engine = detectEngineFromConnection(request.getConnectionCode(), cm);
+            String engine = detectEngineFromConnection(request.getConnectionId(), cm);
 
             ExploreResponse response;
             switch (engine) {
@@ -516,7 +516,7 @@ public class AnalyticsController {
      *
      * Request body example:
      * {
-     *   "connectionCode": "my-connection",
+     *   "connectionId": "my-connection",
      *   "filePath": "/path/to/data.csv",
      *   "format": "CSV",
      *   "query": "SELECT * FROM data WHERE amount > 100",
@@ -533,18 +533,18 @@ public class AnalyticsController {
     public ResponseEntity<?> queryFile(@RequestBody Map<String, Object> request) throws Exception {
         log.info("Received file query request");
 
-        String connectionCode = (String) request.get("connectionCode");
+        String connectionId = (String) request.get("connectionId");
         String filePath = (String) request.get("filePath");
         String format = (String) request.get("format");
         String query = (String) request.get("query");
 
-        if (connectionCode == null || connectionCode.isEmpty()) {
+        if (connectionId == null || connectionId.isEmpty()) {
             return ResponseEntity.badRequest()
-                    .body(createErrorResponse("connectionCode is required"));
+                    .body(createErrorResponse("connectionId is required"));
         }
         // The connection supplies the DuckDB session the file is read through, so reading a
         // file here is reading it through that connection, limit and all.
-        limitsService.assertConnectionAllowed(connectionCode);
+        limitsService.assertConnectionAllowed(connectionId);
         if (filePath == null || filePath.isEmpty()) {
             return ResponseEntity.badRequest()
                     .body(createErrorResponse("filePath is required"));
@@ -572,7 +572,7 @@ public class AnalyticsController {
 
         DuckDBFileHandler.FileQueryConfig config = new DuckDBFileHandler.FileQueryConfig(filePath, fileFormat, options);
         try (DatabaseConnectionManager cm = ConnectionFactory.newConnectionManager()) {
-            List<Map<String, Object>> results = new DuckDBAnalyticsService(cm).queryFile(connectionCode, config, query);
+            List<Map<String, Object>> results = new DuckDBAnalyticsService(cm).queryFile(connectionId, config, query);
             Map<String, Object> response = new HashMap<>();
             response.put("data", results);
             response.put("rowCount", results.size());
@@ -589,7 +589,7 @@ public class AnalyticsController {
      *
      * Request body example:
      * {
-     *   "connectionCode": "my-connection",
+     *   "connectionId": "my-connection",
      *   "filePath": "/path/to/data.csv",
      *   "format": "CSV"
      * }
@@ -601,17 +601,17 @@ public class AnalyticsController {
     public ResponseEntity<?> getFileSchema(@RequestBody Map<String, Object> request) throws Exception {
         log.info("Received file schema request");
 
-        String connectionCode = (String) request.get("connectionCode");
+        String connectionId = (String) request.get("connectionId");
         String filePath = (String) request.get("filePath");
         String format = (String) request.get("format");
 
-        if (connectionCode == null || connectionCode.isEmpty()) {
+        if (connectionId == null || connectionId.isEmpty()) {
             return ResponseEntity.badRequest()
-                    .body(createErrorResponse("connectionCode is required"));
+                    .body(createErrorResponse("connectionId is required"));
         }
         // The connection supplies the DuckDB session the file is read through, so reading a
         // file here is reading it through that connection, limit and all.
-        limitsService.assertConnectionAllowed(connectionCode);
+        limitsService.assertConnectionAllowed(connectionId);
         if (filePath == null || filePath.isEmpty()) {
             return ResponseEntity.badRequest()
                     .body(createErrorResponse("filePath is required"));
@@ -631,7 +631,7 @@ public class AnalyticsController {
 
         DuckDBFileHandler.FileQueryConfig config = new DuckDBFileHandler.FileQueryConfig(filePath, fileFormat);
         try (DatabaseConnectionManager cm = ConnectionFactory.newConnectionManager()) {
-            List<Map<String, String>> schema = new DuckDBAnalyticsService(cm).getFileSchema(connectionCode, config);
+            List<Map<String, String>> schema = new DuckDBAnalyticsService(cm).getFileSchema(connectionId, config);
             Map<String, Object> response = new HashMap<>();
             response.put("schema", schema);
             response.put("filePath", filePath);
@@ -647,7 +647,7 @@ public class AnalyticsController {
      *
      * Request body example:
      * {
-     *   "connectionCode": "my-connection",
+     *   "connectionId": "my-connection",
      *   "filePath": "/path/to/data.csv",
      *   "format": "CSV",
      *   "limit": 10
@@ -660,18 +660,18 @@ public class AnalyticsController {
     public ResponseEntity<?> getFileSample(@RequestBody Map<String, Object> request) throws Exception {
         log.info("Received file sample request");
 
-        String connectionCode = (String) request.get("connectionCode");
+        String connectionId = (String) request.get("connectionId");
         String filePath = (String) request.get("filePath");
         String format = (String) request.get("format");
         Integer limit = request.containsKey("limit") ? (Integer) request.get("limit") : 10;
 
-        if (connectionCode == null || connectionCode.isEmpty()) {
+        if (connectionId == null || connectionId.isEmpty()) {
             return ResponseEntity.badRequest()
-                    .body(createErrorResponse("connectionCode is required"));
+                    .body(createErrorResponse("connectionId is required"));
         }
         // The connection supplies the DuckDB session the file is read through, so reading a
         // file here is reading it through that connection, limit and all.
-        limitsService.assertConnectionAllowed(connectionCode);
+        limitsService.assertConnectionAllowed(connectionId);
         if (filePath == null || filePath.isEmpty()) {
             return ResponseEntity.badRequest()
                     .body(createErrorResponse("filePath is required"));
@@ -691,7 +691,7 @@ public class AnalyticsController {
 
         DuckDBFileHandler.FileQueryConfig config = new DuckDBFileHandler.FileQueryConfig(filePath, fileFormat);
         try (DatabaseConnectionManager cm = ConnectionFactory.newConnectionManager()) {
-            List<Map<String, Object>> sample = new DuckDBAnalyticsService(cm).getFileSample(connectionCode, config, limit);
+            List<Map<String, Object>> sample = new DuckDBAnalyticsService(cm).getFileSample(connectionId, config, limit);
             Map<String, Object> response = new HashMap<>();
             response.put("data", sample);
             response.put("rowCount", sample.size());

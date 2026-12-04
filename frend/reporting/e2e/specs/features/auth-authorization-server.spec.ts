@@ -2491,7 +2491,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         'the allowed database answers exactly as it does for anybody else',
       ).toBeUndefined();
       expect(
-        await statusAs(author, 'GET', `/api/queries/schema/${ALLOWED_CONNECTION}`),
+        await statusAs(author, 'GET', `/api/connections/${ALLOWED_CONNECTION}/schema`),
         'and its schema loads, so the SQL editor can still help them write the query',
       ).toBe(200);
 
@@ -2499,7 +2499,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         (await runSql(author, BLOCKED_CONNECTION, 'SELECT 1 AS one')).status,
         'the blocked one is a refusal, not an error rendered beside the SQL',
       ).toBe(403);
-      expect(await statusAs(author, 'GET', `/api/queries/schema/${BLOCKED_CONNECTION}`)).toBe(403);
+      expect(await statusAs(author, 'GET', `/api/connections/${BLOCKED_CONNECTION}/schema`)).toBe(403);
 
       const codes = (await jsonAs(author, '/api/connections?type=database')).map(
         (c: { connectionCode: string }) => c.connectionCode,
@@ -2681,7 +2681,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
       expect(metadata.status, 'the metadata door answers them').toBe(200);
       expect(metadata.json, 'and answers with its own shape, not an empty body').toBeTruthy();
 
-      const schema = await answerAs(author, 'GET', `/api/queries/schema/${ALLOWED_CONNECTION}`);
+      const schema = await answerAs(author, 'GET', `/api/connections/${ALLOWED_CONNECTION}/schema`);
       expect(schema.status).toBe(200);
       expect(
         (schema.json?.tables ?? []).map((t: { tableName: string }) => t.tableName),
@@ -2696,13 +2696,13 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
       const chart = await answerAs(author, 'POST', '/api/dsl/chart/parse', {
         dslCode: CHART_DSL,
-        connectionCode: ALLOWED_CONNECTION,
+        connectionId: ALLOWED_CONNECTION,
       });
       expect(chart.status).toBe(200);
       expect(chart.json?.options?.type, 'the DSL parsed into the chart it describes').toBe('bar');
 
       const explored = await answerAs(author, 'POST', '/api/analytics/explore', {
-        connectionCode: ALLOWED_CONNECTION,
+        connectionId: ALLOWED_CONNECTION,
         tableName: 'Customers',
         fields: ['Country'],
       });
@@ -2712,7 +2712,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
       );
 
       const pivotOfATable = await answerAs(author, 'POST', '/api/analytics/pivot', {
-        connectionCode: ALLOWED_CONNECTION,
+        connectionId: ALLOWED_CONNECTION,
         tableName: 'Customers',
         rows: ['Country'],
         vals: ['CustomerID'],
@@ -2832,7 +2832,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
       blockedSettings.report.datasource.sqloptions.conncode = BLOCKED_CONNECTION;
 
       const doors: Array<[string, () => Promise<{ status: number; text: string }>]> = [
-        ['the schema', () => answerAs(author, 'GET', `/api/queries/schema/${BLOCKED_CONNECTION}`)],
+        ['the schema', () => answerAs(author, 'GET', `/api/connections/${BLOCKED_CONNECTION}/schema`)],
         ['the connection itself', () => answerAs(author, 'GET', `/api/connections/${BLOCKED_CONNECTION}`)],
         [
           'its metadata',
@@ -2840,15 +2840,15 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         ],
         ['the DSL parser', () => answerAs(author, 'POST', '/api/dsl/chart/parse', {
           dslCode: CHART_DSL,
-          connectionCode: BLOCKED_CONNECTION,
+          connectionId: BLOCKED_CONNECTION,
         })],
         ['the explore', () => answerAs(author, 'POST', '/api/analytics/explore', {
-          connectionCode: BLOCKED_CONNECTION,
+          connectionId: BLOCKED_CONNECTION,
           tableName: 'Customers',
           fields: ['Country'],
         })],
         ['a pivot by table', () => answerAs(author, 'POST', '/api/analytics/pivot', {
-          connectionCode: BLOCKED_CONNECTION,
+          connectionId: BLOCKED_CONNECTION,
           tableName: 'Customers',
           rows: ['Country'],
           vals: ['CustomerID'],
@@ -2927,7 +2927,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         expect(metadata.status, `the metadata of ${code}`).toBe(200);
         expect(metadata.json, 'answered with its own shape, not an empty body').toBeTruthy();
 
-        const schema = await answerAs(admin, 'GET', `/api/queries/schema/${code}`);
+        const schema = await answerAs(admin, 'GET', `/api/connections/${code}/schema`);
         expect(schema.status, `the schema of ${code}`).toBe(200);
         expect(
           (schema.json?.tables ?? []).map((t: { tableName: string }) => t.tableName),
@@ -2940,13 +2940,13 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
         const chart = await answerAs(admin, 'POST', '/api/dsl/chart/parse', {
           dslCode: CHART_DSL,
-          connectionCode: code,
+          connectionId: code,
         });
         expect(chart.status, `the DSL parser on ${code}`).toBe(200);
         expect(chart.json?.options?.type).toBe('bar');
 
         const explored = await answerAs(admin, 'POST', '/api/analytics/explore', {
-          connectionCode: code,
+          connectionId: code,
           tableName: 'Customers',
           fields: ['Country'],
         });
@@ -2954,7 +2954,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         expect(explored.text).toContain('Country');
 
         const pivot = await answerAs(admin, 'POST', '/api/analytics/pivot', {
-          connectionCode: code,
+          connectionId: code,
           tableName: 'Customers',
           rows: ['Country'],
           vals: ['CustomerID'],
@@ -3067,7 +3067,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
             .status,
         ).toBe(200);
 
-        const schema = await answerAs(author, 'GET', `/api/queries/schema/${BLOCKED_CONNECTION}`);
+        const schema = await answerAs(author, 'GET', `/api/connections/${BLOCKED_CONNECTION}/schema`);
         expect(schema.status).toBe(200);
         expect(
           (schema.json?.tables ?? []).map((t: { tableName: string }) => t.tableName),
@@ -3078,7 +3078,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         expect(rows.body.rowCount).toBeGreaterThan(0);
 
         const explored = await answerAs(author, 'POST', '/api/analytics/explore', {
-          connectionCode: BLOCKED_CONNECTION,
+          connectionId: BLOCKED_CONNECTION,
           tableName: 'Customers',
           fields: ['Country'],
         });
@@ -3086,7 +3086,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         expect(explored.text).toContain('Country');
 
         const pivot = await answerAs(author, 'POST', '/api/analytics/pivot', {
-          connectionCode: BLOCKED_CONNECTION,
+          connectionId: BLOCKED_CONNECTION,
           tableName: 'Customers',
           rows: ['Country'],
           vals: ['CustomerID'],
@@ -4468,7 +4468,7 @@ async function exploreAndPublishAs(
     // them is a different question, asked by the tests that ask it.
     const admin = await login(ADMIN.username, ADMIN.password);
     if (reportId) await statusAs(admin, 'DELETE', `/api/reports/${reportId}`);
-    if (canvasId) await statusAs(admin, 'DELETE', `/api/explorations/${canvasId}`);
+    if (canvasId) await statusAs(admin, 'DELETE', `/api/canvases/${canvasId}`);
   }
 }
 
@@ -5221,7 +5221,7 @@ test.describe('Auth — Server: the Agora door', () => {
         // The canvas saves itself 1.2 s after a change, so the widget the dropped table made reaches
         // the server shortly after it shows its data, not with it.
         const stored = async () => {
-          const canvas = await jsonAs(author, `/api/explorations/${canvasId}`);
+          const canvas = await jsonAs(author, `/api/canvases/${canvasId}`);
           const state =
             typeof canvas.state === 'string' ? JSON.parse(canvas.state) : (canvas.state ?? {});
           return { canvas, state };
@@ -5238,7 +5238,7 @@ test.describe('Auth — Server: the Agora door', () => {
         // Back as the API holds it, a JSON string: the canvas page parses `state` as one, and an
         // object here left the reloaded canvas on "Loading canvas..." for good.
         expect(
-          await statusAs(author, 'PUT', `/api/explorations/${canvasId}`, {
+          await statusAs(author, 'PUT', `/api/canvases/${canvasId}`, {
             ...canvas,
             state: JSON.stringify(state),
           }),

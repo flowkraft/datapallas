@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
+import com.flowkraft.reports.ReportSettingsFiles;
 import com.flowkraft.reports.ReportsService;
 import com.sourcekraft.documentburster.common.settings.model.ReportSettings;
 import com.sourcekraft.documentburster.common.settings.model.ReportingSettings;
@@ -128,31 +129,9 @@ public class ReportsDeclaredConnections implements ReportConnectionCatalog {
 	// paths
 	// ============================================================
 
-	/**
-	 * The same search order {@code JobsController.resolveSettingsPath} and
-	 * {@code ReportsController.resolveSettingsPath} use, so a report id resolves to the file that
-	 * would actually run and not to a different one.
-	 */
-	private String settingsPathOf(String reportId) {
-
-		for (String candidate : List.of("config/reports/" + reportId + "/settings.xml",
-				"config/samples/" + reportId + "/settings.xml",
-				"config/samples/_frend/" + reportId + "/settings.xml",
-				"config/reports-jasper/" + reportId + "/settings.xml",
-				"config/reports-jasper-legacy/" + reportId + "/settings.xml")) {
-
-			String path = Utils.resolvePathAgainstPortableDir(candidate);
-			if (new File(path).isFile())
-				return path;
-		}
-
-		if ("burst".equals(reportId)) {
-			String burst = Utils.resolvePathAgainstPortableDir("config/burst/settings.xml");
-			if (new File(burst).isFile())
-				return burst;
-		}
-
-		return null;
+	/** The file that would actually run for this report id (one search order, {@link ReportSettingsFiles}). */
+	private @Nullable String settingsPathOf(String reportId) {
+		return ReportSettingsFiles.find(reportId);
 	}
 
 	private String absolute(String settingsFilePath) {

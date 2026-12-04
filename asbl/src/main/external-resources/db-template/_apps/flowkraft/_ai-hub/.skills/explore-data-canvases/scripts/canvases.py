@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read, create and change the Data Canvases of /explore-data through the DataPallas backend's /api/explorations
+"""Read, create and change the Data Canvases of /explore-data through the DataPallas backend's /api/canvases
 (see ../SKILL.md). python3 standard library only. The installation's API key is read from its file and sent as
 X-API-Key; it is never printed."""
 import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
@@ -33,7 +33,7 @@ def call(method, path, body=None, timeout=60):
 
 
 def one(canvas_id):
-    return "/explorations/" + urllib.parse.quote(canvas_id, safe="")
+    return "/canvases/" + urllib.parse.quote(canvas_id, safe="")
 
 
 def as_object(c):
@@ -138,7 +138,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.cmd == "list":
-            rows = call("GET", "/explorations") or []
+            rows = call("GET", "/canvases") or []
             print(json.dumps([{k: r.get(k) for k in ("id", "name", "connectionId", "updatedAt", "exportedReportCode") if k in r} for r in rows], indent=2))
         elif a.cmd == "get":
             canvas = call("GET", one(a.id))
@@ -153,7 +153,7 @@ def main(argv=None):
         elif a.cmd == "create":
             body = changes(a.src) if a.src else {}
             body.pop("name", None)
-            made = call("POST", "/explorations", {"name": a.name})
+            made = call("POST", "/canvases", {"name": a.name})
             if body:
                 call("PUT", one(made["id"]), body)
             print(json.dumps({"id": made["id"], "name": a.name, "page": f"/explore-data/{made['id']}"}))

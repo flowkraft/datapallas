@@ -97,14 +97,14 @@ export async function createShareLink(
 async function errorMessage(res: Response): Promise<string> {
   try {
     const body = await res.json();
-    return typeof body?.error === "string" ? body.error : "";
+    return typeof body?.message === "string" ? body.message : "";
   } catch {
     return "";
   }
 }
 
-export async function revokeShareLink(id: number): Promise<void> {
-  const res = await fetch(`${RB_BASE}/embed/share-link/${id}`, { method: "DELETE" });
+export async function revokeShareLink(linkId: number): Promise<void> {
+  const res = await fetch(`${RB_BASE}/embed/share-link/${linkId}`, { method: "DELETE" });
   if (!res.ok) throw new Error("Could not revoke the share link");
 }
 
@@ -134,7 +134,7 @@ export async function mintEmbedToken(
   const res = await fetch(`${RB_BASE}/embed/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reportId, ttlSeconds, lockedParams, attrs: attributes }),
+    body: JSON.stringify({ reportId, ttlSeconds, lockedParams, attributes }),
   });
   if (!res.ok) throw new Error((await errorMessage(res)) || "Could not create the embed token");
   return res.json();

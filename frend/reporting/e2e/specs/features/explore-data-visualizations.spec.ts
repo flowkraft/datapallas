@@ -1337,7 +1337,7 @@ test.describe('Data Canvas Visualizations', () => {
 
     // Where the server has the widget: its column (x) and row (y) on the 12-column grid.
     const storedPlace = async (): Promise<{ x: number; y: number; w: number }> => {
-      const response = await page.request.get(`http://localhost:9090/api/explorations/${canvasId}`);
+      const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
       expect(response.status(), `the saved canvas ${canvasId} can be read`).toBe(200);
       const state = JSON.parse(((await response.json()).state as string) || '{}');
       const w = (state.widgets as Array<Record<string, any>>).find((x) => x.id === widgetId);

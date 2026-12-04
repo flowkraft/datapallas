@@ -23,7 +23,7 @@ interface SaveResult {
 export async function saveDashboardToDataPallas(canvasId: string): Promise<SaveResult> {
   try {
     const res = await fetch(
-      `${RB_BASE}/explorations/${encodeURIComponent(canvasId)}/export`,
+      `${RB_BASE}/canvases/${encodeURIComponent(canvasId)}/export`,
       { method: "POST" },
     );
 

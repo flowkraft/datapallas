@@ -10,6 +10,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -146,6 +148,23 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", message));
     }
 
+    /**
+     * A request body that cannot be read as what the endpoint takes (a typed body with a value of
+     * the wrong type, or no JSON at all) is the caller's mistake: 400 with what could not be read,
+     * not the catch-all's 500.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", unreadable(ex)));
+    }
+
+    /** What could not be read in a request body, in one sentence. */
+    public static String unreadable(HttpMessageNotReadableException ex) {
+        String cause = ex.getMostSpecificCause().getMessage();
+        String firstLine = cause == null ? "" : cause.split("\n", 2)[0];
+        return "The request body could not be read: " + firstLine;
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<Map<String, String>> handleNoResourceFound(NoResourceFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -209,7 +228,7 @@ public class GlobalExceptionHandler {
      * keyed on English text would have passed every test written for it and then failed silently on a
      * customer's machine.
      */
-    private static boolean clientWentAway(Throwable original, HttpServletResponse response) {
+    private static boolean clientWentAway(@Nullable Throwable original, HttpServletResponse response) {
         return original instanceof IOException && response.isCommitted();
     }
 
@@ -239,7 +258,7 @@ public class GlobalExceptionHandler {
      * dispatcher type of {@code INCLUDE}. A committed response is precisely the case this method
      * exists for, so gating on {@code ERROR} would skip every occurrence it was written to catch.
      */
-    private static Throwable originalFailure(HttpServletRequest request) {
+    private static @Nullable Throwable originalFailure(HttpServletRequest request) {
 
         if (request.getDispatcherType() == DispatcherType.REQUEST)
             return null;

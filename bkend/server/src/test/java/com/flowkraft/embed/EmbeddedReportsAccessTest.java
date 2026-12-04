@@ -267,7 +267,7 @@ class EmbeddedReportsAccessTest {
 		// 2 - each tile's own config, which every rb-* component reads before anything else.
 		for (String embedded : List.of(COUNTRY_DASHBOARD, PLAIN_DASHBOARD)) {
 			JsonNode config = json(withEmbedToken(GET, "/api/reports/" + embedded + "/config", null, embedToken));
-			assertEquals(embedded, config.path("reportCode").asText(),
+			assertEquals(embedded, config.path("reportId").asText(),
 					"a tile of the page must be able to read its own config: " + config);
 			assertEquals("output.dashboard", config.path("outputType").asText(),
 					"and it is a published dashboard's config: " + config);
@@ -277,14 +277,14 @@ class EmbeddedReportsAccessTest {
 		// declares a parameter of that name, and no further.
 		JsonNode lockedConfig = json(withEmbedToken(GET,
 				"/api/reports/" + COUNTRY_DASHBOARD + "/config", null, embedToken));
-		assertEquals(LOCKED_COUNTRY, lockedConfig.path("lockedParameters").path("country").asText(),
+		assertEquals(LOCKED_COUNTRY, lockedConfig.path("lockedParams").path("country").asText(),
 				"the dashboard that declares country must be told the value is fixed: " + lockedConfig);
 
 		JsonNode unlockedConfig = json(withEmbedToken(GET,
 				"/api/reports/" + PLAIN_DASHBOARD + "/config", null, embedToken));
 		assertTrue(lockedParameterCount(unlockedConfig) == 0,
 				"a dashboard that declares no such parameter must be left unlocked, not handed a value"
-						+ " it would draw as fixed: " + unlockedConfig.path("lockedParameters"));
+						+ " it would draw as fixed: " + unlockedConfig.path("lockedParams"));
 
 		// 4 - the rows behind the tiles. A failed fetch comes back 200 carrying one ERROR_MESSAGE row
 		// (CliJob.doFetchData), which is the empty tile this test exists to catch, so the rows are
@@ -307,7 +307,7 @@ class EmbeddedReportsAccessTest {
 		// 6 - the same doors with the link itself in the query string, which is how a tile that was
 		// handed the URL rather than the token asks.
 		assertTrue(json(anonymous(GET, "/api/reports/" + COUNTRY_DASHBOARD + "/config?token=" + shareToken, null,
-				null)).path("reportCode").asText().equals(COUNTRY_DASHBOARD),
+				null)).path("reportId").asText().equals(COUNTRY_DASHBOARD),
 				"the link itself must open an embedded dashboard's config");
 	}
 
@@ -315,7 +315,7 @@ class EmbeddedReportsAccessTest {
 	void aMintedTokenCarriesTheSameListAndOpensTheSameDashboards() throws Exception {
 
 		JsonNode minted = mintToken(Map.of("reportId", GALLERY, "ttlSeconds", 600,
-				"attrs", Map.of("home", HOME_COUNTRY)));
+				"attributes", Map.of("home", HOME_COUNTRY)));
 
 		assertEquals(List.of(COUNTRY_DASHBOARD, PLAIN_DASHBOARD), idsOf(minted.path("embeddedReports")),
 				"a token for the page opens the page's dashboards: " + minted);
@@ -381,7 +381,7 @@ class EmbeddedReportsAccessTest {
 		// Every card reads its own config with that one credential, which is the whole page rendering.
 		for (String reportId : demos) {
 			JsonNode config = json(withEmbedToken(GET, "/api/reports/" + reportId + "/config", null, embedToken));
-			assertEquals(reportId, config.path("reportCode").asText(),
+			assertEquals(reportId, config.path("reportId").asText(),
 					"a card of the Gallery must be able to read its own config: " + config);
 		}
 
@@ -452,7 +452,7 @@ class EmbeddedReportsAccessTest {
 		// the link being broken.
 		assertEquals(COUNTRY_DASHBOARD,
 				json(anonymous(GET, "/api/reports/" + COUNTRY_DASHBOARD + "/config?token=" + tileToken))
-						.path("reportCode").asText(),
+						.path("reportId").asText(),
 				"the link for the tile must open the tile");
 
 		assertTrue(admitted.isEmpty(), admitted.size() + " request(s) were admitted that must not be:\n"
@@ -489,13 +489,13 @@ class EmbeddedReportsAccessTest {
 					idsOf(after.path("embeddedReports")), "a link made now opens the page as it is now: " + after);
 			assertEquals(LATER_DASHBOARD,
 					json(anonymous(GET, "/api/reports/" + LATER_DASHBOARD + "/config?token="
-							+ after.path("token").asText())).path("reportCode").asText(),
+							+ after.path("token").asText())).path("reportId").asText(),
 					"and really opens the dashboard that was added");
 
 			// A link stored before any of this existed has no list at all, and opens its own report.
 			String legacyLink = shareTokenService.createShareToken(GALLERY, null);
 			assertEquals(GALLERY, json(anonymous(GET, "/api/reports/" + GALLERY + "/config?token=" + legacyLink))
-					.path("reportCode").asText(), "a link stored with no list must still open its own report");
+					.path("reportId").asText(), "a link stored with no list must still open its own report");
 			refuses(admitted, "an embedded dashboard, by a link stored with no list",
 					anonymous(GET, "/api/reports/" + COUNTRY_DASHBOARD + "/config?token=" + legacyLink));
 
@@ -513,14 +513,14 @@ class EmbeddedReportsAccessTest {
 
 	/** A share link, made at the door that reads the page — never by calling the service. */
 	private JsonNode shareLink(Map<String, Object> request) {
-		ResponseEntity<?> made = embedController.createShareLink(new LinkedHashMap<>(request));
+		ResponseEntity<?> made = embedController.createShareLink(JSON.convertValue(request, ShareLinkRequest.class));
 		assertTrue(made.getStatusCode().is2xxSuccessful(), "creating the link must succeed: " + made.getBody());
 		return JSON.valueToTree(made.getBody());
 	}
 
 	/** An embed token, made at the same kind of door, for the host application that renders the page. */
 	private JsonNode mintToken(Map<String, Object> request) {
-		ResponseEntity<?> minted = embedController.mintToken(new LinkedHashMap<>(request));
+		ResponseEntity<?> minted = embedController.mintToken(JSON.convertValue(request, EmbedTokenRequest.class));
 		assertTrue(minted.getStatusCode().is2xxSuccessful(), "minting must succeed: " + minted.getBody());
 		return JSON.valueToTree(minted.getBody());
 	}
@@ -555,7 +555,7 @@ class EmbeddedReportsAccessTest {
 	}
 
 	private int lockedParameterCount(JsonNode config) {
-		JsonNode locked = config.path("lockedParameters");
+		JsonNode locked = config.path("lockedParams");
 		return locked.isMissingNode() || locked.isNull() ? 0 : locked.size();
 	}
 
@@ -625,7 +625,7 @@ class EmbeddedReportsAccessTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionCode", CONNECTION, "tableName", "Customers", "rows", List.of("Country"),
+		return Map.of("connectionId", CONNECTION, "tableName", "Customers", "rows", List.of("Country"),
 				"vals", List.of("CustomerID"), "aggregatorName", "Count");
 	}
 

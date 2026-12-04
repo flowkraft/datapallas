@@ -9,6 +9,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.flowkraft.common.AppPaths;
@@ -178,12 +179,11 @@ public class ConnectionsService {
 	/**
 	 * Test SMS via Twilio by sending a test message.
 	 */
-	public void testSms(String fromNumber, String toNumber, String configFilePath) throws Exception {
+	public void testSms(@Nullable String fromNumber, @Nullable String toNumber, String settingsFilePath)
+			throws Exception {
 		log.info("Testing SMS: from={}, to={}", fromNumber, toNumber);
 
-		String fullConfigPath = Utils.resolvePathAgainstPortableDir(configFilePath.replaceFirst("^/", ""));
-
-		CliJob job = new CliJob(fullConfigPath);
+		CliJob job = new CliJob(settingsFilePath);
 		job.doCheckTwilio(fromNumber, toNumber);
 
 		log.info("SMS test completed");

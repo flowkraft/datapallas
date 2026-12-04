@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.lang.Nullable;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -104,13 +105,13 @@ public final class CallerAttributes {
 	 *
 	 * @throws IllegalArgumentException naming the attribute, which the controllers turn into a 400
 	 */
-	public static Map<String, String> validated(Object raw) {
+	public static Map<String, String> validated(@Nullable Object raw) {
 
 		if (raw == null)
 			return Map.of();
 
 		if (!(raw instanceof Map<?, ?> given))
-			throw new IllegalArgumentException("attrs must be an object of name/value pairs");
+			throw new IllegalArgumentException("attributes must be an object of name/value pairs");
 
 		Map<String, String> attributes = new LinkedHashMap<>();
 

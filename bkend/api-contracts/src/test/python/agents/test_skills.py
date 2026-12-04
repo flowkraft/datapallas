@@ -198,7 +198,7 @@ class TestTheCanvasesSkillAgainstTheStartedServer:
             canvases.main(["update", made["id"], "--from", str(tmp_path / "changes.json")]),
         ]
         canvases.main(["cube-sql", "no-such-cube", "--connection", "x", "--selection", str(tmp_path / "selection.json")])
-        urllib.request.urlopen(urllib.request.Request(f"{server['baseUrl']}/api/explorations/{made['id']}",
+        urllib.request.urlopen(urllib.request.Request(f"{server['baseUrl']}/api/canvases/{made['id']}",
                                                       headers={"X-API-Key": server["apiKey"]}, method="DELETE"))
 
         # then

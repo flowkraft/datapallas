@@ -13,7 +13,7 @@ compatibility: python3; DataPallas running (its backend on port 9090).
 # Data Canvases (explore-data-canvases)
 
 A Data Canvas is what the user builds on `/explore-data`: widgets on a 12-column grid, the canvas's filters
-(parameters) and its dashboard settings. The DataPallas backend keeps each canvas (`/api/explorations`, the same API
+(parameters) and its dashboard settings. The DataPallas backend keeps each canvas (`/api/canvases`, the same API
 the page uses); **Publish Dashboard** turns one into a dashboard report. I read and change canvases with this
 script; how to design the dashboard itself is in my `datapallas-dashboards` and `datapallas-dashboard-patterns` skills.
 

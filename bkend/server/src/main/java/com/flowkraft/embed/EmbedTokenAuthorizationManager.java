@@ -42,7 +42,7 @@ public class EmbedTokenAuthorizationManager implements AuthorizationManager<Requ
 	 * Share links are the one exception, because a browser navigating to a URL cannot set a header.
 	 * The page mitigates the exposure with {@code referrer: no-referrer}, and the token is revocable.
 	 * The dashboard page also takes an embed token here, for the same reason: the desktop's Try it
-	 * opens the user's browser on {@code /dashboard/{id}?token=…}, and nothing else does.
+	 * opens the user's browser on {@code /dashboard/{reportId}?token=…}, and nothing else does.
 	 */
 	private static final String SHARE_TOKEN_PARAM = "token";
 
@@ -298,7 +298,7 @@ public class EmbedTokenAuthorizationManager implements AuthorizationManager<Requ
 				.filter(claims -> admits(claims.reportId(), claims.embeddedReports(), reportId));
 	}
 
-	/** A browser opening a dashboard page: GET /dashboard/{id}, nothing deeper. */
+	/** A browser opening a dashboard page: GET /dashboard/{reportId}, nothing deeper. */
 	private boolean isDashboardPage(HttpServletRequest request) {
 		String path = pathOf(request);
 		return path != null && "GET".equalsIgnoreCase(request.getMethod()) && DASHBOARD.matcher(path).matches();

@@ -97,7 +97,7 @@ export async function deleteCanvasViaUI(
 
 /** What the server saved for a canvas: `{id, name, state: '<json>', …}`. */
 export async function readCanvas(page: Page, canvasId: string): Promise<Record<string, any>> {
-  const response = await page.request.get(`${SERVER_URL}/api/explorations/${canvasId}`);
+  const response = await page.request.get(`${SERVER_URL}/api/canvases/${canvasId}`);
   expect(response.status(), `the saved canvas ${canvasId} can be read`).toBe(200);
   return response.json();
 }

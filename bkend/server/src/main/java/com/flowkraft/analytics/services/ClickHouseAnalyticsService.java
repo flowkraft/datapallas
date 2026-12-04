@@ -68,7 +68,7 @@ public class ClickHouseAnalyticsService {
         log.debug("Generated ClickHouse SQL: {}", sql);
 
         // Check cache
-        String cacheKey = QueryCache.generateKey(request.getConnectionCode(), sql);
+        String cacheKey = QueryCache.generateKey(request.getConnectionId(), sql);
         PivotResponse cachedResponse = queryCache.get(cacheKey);
         if (cachedResponse != null) {
             log.info("Returning cached result for ClickHouse query (cache hit)");
@@ -76,7 +76,7 @@ public class ClickHouseAnalyticsService {
         }
 
         // Execute query
-        List<Map<String, Object>> results = executeQuery(request.getConnectionCode(), sql);
+        List<Map<String, Object>> results = executeQuery(request.getConnectionId(), sql);
 
         // Build response
         PivotResponse response = new PivotResponse();
@@ -151,7 +151,7 @@ public class ClickHouseAnalyticsService {
                 request.getTableName(), request.getSelections().size(), request.getFields().size());
 
         long startTime = System.currentTimeMillis();
-        String connectionCode = request.getConnectionCode();
+        String connectionCode = request.getConnectionId();
         int limit = request.getLimit() > 0 ? request.getLimit() : 500;
 
         Map<String, ExploreResponse.FieldState> fieldStates = new LinkedHashMap<>();

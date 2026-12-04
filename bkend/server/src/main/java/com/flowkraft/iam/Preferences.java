@@ -4,6 +4,7 @@ import java.time.ZoneId;
 import java.util.Locale;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.lang.Nullable;
 
 /**
  * The two things a person (or a whole tenant) can say about themselves that change what a dashboard
@@ -59,7 +60,7 @@ public final class Preferences {
 	 * @throws IllegalArgumentException with a message naming the value, which the controllers turn
 	 *                                  into a 400 the form shows next to the field
 	 */
-	public static void assertValid(String timezone, String locale) {
+	public static void assertValid(@Nullable String timezone, @Nullable String locale) {
 
 		if (StringUtils.isNotBlank(timezone) && !isValidZone(timezone))
 			throw new IllegalArgumentException(

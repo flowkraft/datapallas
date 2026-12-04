@@ -572,7 +572,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
       mailMergeConfigurations?.length || 0;
 
     // Explore Data & Build Dashboards and Customer Portal are authoring screens that happen to live
-    // under Processing — the dashboards they list are served by /api/explorations, which is
+    // under Processing — the dashboards they list are served by /api/canvases, which is
     // REPORT_AUTHOR. An operator would see two tabs whose every panel came back empty or refused, so
     // they do not get the tabs at all.
     if (!this.authService.canEditReports()) {

@@ -45,6 +45,7 @@ import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.jobs.services.JobExecutionService;
 import com.flowkraft.jobs.services.JobStore;
 import com.flowkraft.jobs.services.JobsService;
+import com.flowkraft.reports.ReportSettingsFiles;
 
 import reactor.core.publisher.Mono;
 
@@ -422,26 +423,8 @@ public class JobsController {
 		}
 	}
 
-	private String resolveSettingsPath(String reportId) {
-		String reportsPath = Utils.resolvePathAgainstPortableDir("config/reports/" + reportId + "/settings.xml");
-		if (new File(reportsPath).exists()) return reportsPath;
-
-		String samplesPath = Utils.resolvePathAgainstPortableDir("config/samples/" + reportId + "/settings.xml");
-		if (new File(samplesPath).exists()) return samplesPath;
-
-		String frendSamplesPath = Utils.resolvePathAgainstPortableDir("config/samples/_frend/" + reportId + "/settings.xml");
-		if (new File(frendSamplesPath).exists()) return frendSamplesPath;
-
-		String jasperPath = Utils.resolvePathAgainstPortableDir("config/reports-jasper/" + reportId + "/settings.xml");
-		if (new File(jasperPath).exists()) return jasperPath;
-
-		String jasperLegacyPath = Utils.resolvePathAgainstPortableDir("config/reports-jasper-legacy/" + reportId + "/settings.xml");
-		if (new File(jasperLegacyPath).exists()) return jasperLegacyPath;
-
-		String burstPath = Utils.resolvePathAgainstPortableDir("config/burst/settings.xml");
-		if ("burst".equals(reportId) && new File(burstPath).exists()) return burstPath;
-
-		return reportsPath;
+	private static String resolveSettingsPath(String reportId) {
+		return ReportSettingsFiles.findOrNew(reportId);
 	}
 
 	private String resolveFilePath(String filePath) {

@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,15 +23,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.iam.limits.LimitSettings;
 import com.flowkraft.iam.limits.LimitsService;
+import com.flowkraft.queries.services.QueriesService;
+import com.flowkraft.reports.ReportSettingsFiles;
 import com.flowkraft.reports.ReportsService;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.sourcekraft.documentburster.common.db.DatazeusDatasets;
+import com.sourcekraft.documentburster.common.db.schema.SchemaInfo;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper.TokenResult;
 import com.sourcekraft.documentburster.common.security.SecretsCipher;
@@ -76,6 +81,9 @@ public class ConnectionsController {
 	@Autowired
 	private LimitsService limitsService;
 
+	@Autowired
+	private QueriesService queriesService;
+
 	/** In-flight OAuth flows: flowId → SSE emitter bound to the waiting Angular client. */
 	private final ConcurrentHashMap<String, SseEmitter> flows = new ConcurrentHashMap<>();
 
@@ -98,9 +106,9 @@ public class ConnectionsController {
 
 	public record OAuthEvent(
 			String status,
-			String userEmail,
-			String refreshToken,
-			String error) {
+			@Nullable String userEmail,
+			@Nullable String refreshToken,
+			@Nullable String error) {
 
 		static OAuthEvent pending() { return new OAuthEvent("pending", null, null, null); }
 		static OAuthEvent success(String email, String rt) { return new OAuthEvent("success", email, rt, null); }
@@ -109,21 +117,28 @@ public class ConnectionsController {
 
 	// ========== LIST ALL CONNECTIONS (V3.1) ==========
 
+	/**
+	 * The connections, of one type ({@code email} or {@code database}) or, without {@code type}, of both: the
+	 * email connections first, as the CLI's {@code connection list} prints them.
+	 */
 	@GetMapping(consumes = MediaType.ALL_VALUE)
-	public Flux<ConnectionFileInfo> listConnections(
-			@RequestParam(required = false, defaultValue = "email") String type) throws Exception {
-		if ("database".equals(type)) {
-			// A limited author sees only the database connections their groups allow, so every picker
-			// built on this list — reports, cubes, the Agora — offers only those. Read once: the
-			// limits cannot change half-way down a list. The email list below is untouched, because
-			// the limit is on databases.
-			LimitSettings limits = limitsService.currentLimits();
-			return Flux.fromStream(reportsService.loadSettingsConnectionDatabaseAll()
-					.filter(info -> limits == null || limits.allowsConnection(info.connectionCode))
-					.peek(this::maskConnectionFileInfoPasswords));
-		}
-		return Flux.fromStream(reportsService.loadSettingsConnectionEmailAll()
-				.peek(this::maskConnectionFileInfoPasswords));
+	public Flux<ConnectionFileInfo> listConnections(@RequestParam(required = false) @Nullable String type)
+			throws Exception {
+		if (type != null && !"email".equals(type) && !"database".equals(type))
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"type is email or database (or absent, for both), not " + type);
+		Flux<ConnectionFileInfo> email = "database".equals(type) ? Flux.empty()
+				: Flux.fromStream(reportsService.loadSettingsConnectionEmailAll());
+		if ("email".equals(type))
+			return email.doOnNext(this::maskConnectionFileInfoPasswords);
+		// A limited author sees only the database connections their groups allow, so every picker
+		// built on this list — reports, cubes, the Agora — offers only those. Read once: the
+		// limits cannot change half-way down a list. The email connections are untouched, because
+		// the limit is on databases.
+		LimitSettings limits = limitsService.currentLimits();
+		Flux<ConnectionFileInfo> database = Flux.fromStream(reportsService.loadSettingsConnectionDatabaseAll()
+				.filter(info -> limits == null || limits.allowsConnection(info.connectionCode)));
+		return email.concatWith(database).doOnNext(this::maskConnectionFileInfoPasswords);
 	}
 
 	// ========== LOAD SINGLE CONNECTION (V3.2) ==========
@@ -245,12 +260,14 @@ public class ConnectionsController {
 	@PostMapping(value = "/{connectionId}/test-sms", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<Map<String, Object>>> testSms(
 			@PathVariable String connectionId,
-			@RequestBody Map<String, String> request) throws Exception {
-		String fromNumber = request.get("fromNumber");
-		String toNumber = request.get("toNumber");
-		String configPath = request.get("configPath");
-		log.info("Testing SMS for connection {}: from={}, to={}", connectionId, fromNumber, toNumber);
-		connectionsService.testSms(fromNumber, toNumber, configPath);
+			@RequestBody SmsTestRequest request) throws Exception {
+		String reportId = request.reportId() == null || request.reportId().isBlank() ? "burst" : request.reportId();
+		String settingsPath = ReportSettingsFiles.find(reportId);
+		if (settingsPath == null)
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No report " + reportId);
+		log.info("Testing SMS for connection {}: from={}, to={}", connectionId, request.fromNumber(),
+				request.toNumber());
+		connectionsService.testSms(request.fromNumber(), request.toNumber(), settingsPath);
 		return Mono.just(ResponseEntity.ok(Map.<String, Object>of(
 				"status", "success",
 				"message", "SMS test sent successfully")));
@@ -350,12 +367,19 @@ public class ConnectionsController {
 		return Mono.just(ResponseEntity.ok().<Void>build());
 	}
 
+	/** The connection's schema: its tables and their columns, read from the database now. */
+	@GetMapping(value = "/{connectionId}/schema", consumes = MediaType.ALL_VALUE)
+	public Mono<SchemaInfo> getSchema(@PathVariable String connectionId) throws Exception {
+		log.info("Fetching schema for connection '{}'", connectionId);
+		return Mono.just(queriesService.getSchema(connectionId));
+	}
+
 	@GetMapping(value = "/{connectionId}/metadata/{type}", consumes = MediaType.ALL_VALUE)
 	public Mono<ResponseEntity<Map<String, String>>> getMetadata(
 			@PathVariable String connectionId,
 			@PathVariable String type) throws Exception {
 		// The information schema, the table names, the ER diagram and the glossary of a connection
-		// are that connection's schema under another name, and GET /api/queries/schema/{id} refuses
+		// are that connection's schema under another name, and GET /api/connections/{connectionId}/schema refuses
 		// a hidden one. Refusing it here too is what keeps "hidden" meaning hidden.
 		limitsService.assertDatabaseConnectionAllowed(connectionId);
 		String content = connectionsService.getMetadata(connectionId, type);

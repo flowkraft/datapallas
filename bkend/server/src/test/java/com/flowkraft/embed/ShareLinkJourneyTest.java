@@ -182,7 +182,7 @@ class ShareLinkJourneyTest {
 		door(closed, "the report config", () -> {
 			JsonNode config = json(withEmbedToken(HttpMethod.GET,
 					"/api/reports/" + SHARED_DASHBOARD + "/config", null, embedToken));
-			assertEquals(SHARED_DASHBOARD, config.path("reportCode").asText(),
+			assertEquals(SHARED_DASHBOARD, config.path("reportId").asText(),
 					"the config that came back is this dashboard's: " + config);
 			assertEquals("output.dashboard", config.path("outputType").asText(),
 					"and it is a published dashboard's config: " + config);
@@ -430,7 +430,7 @@ class ShareLinkJourneyTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionCode", CONNECTION, "tableName", TABLE, "rows", List.of("Country"),
+		return Map.of("connectionId", CONNECTION, "tableName", TABLE, "rows", List.of("Country"),
 				"vals", List.of("CustomerID"), "aggregatorName", "Count");
 	}
 

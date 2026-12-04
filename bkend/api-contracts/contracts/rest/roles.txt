@@ -20,9 +20,9 @@
 DELETE /api/analytics/cache -> ADMIN
 DELETE /api/connections/{connectionId} -> ADMIN
 DELETE /api/cubes/{cubeId} -> REPORT_AUTHOR
-DELETE /api/embed/share-link/{id} -> REPORT_AUTHOR
-DELETE /api/explorations/{id} -> REPORT_AUTHOR
-DELETE /api/explorations/{id}/export -> REPORT_AUTHOR
+DELETE /api/embed/share-link/{linkId} -> REPORT_AUTHOR
+DELETE /api/canvases/{canvasId} -> REPORT_AUTHOR
+DELETE /api/canvases/{canvasId}/export -> REPORT_AUTHOR
 DELETE /api/iam/groups/{groupId} -> ADMIN
 DELETE /api/iam/users/{username} -> ADMIN
 DELETE /api/jobs/logs/{logFileName} -> JOB_OPERATOR
@@ -57,7 +57,7 @@ GET /api/auth/providers -> (none)
 # the limit is on databases.
 GET /api/connections -> REPORT_AUTHOR
 GET /api/connections/seed-templates -> ADMIN
-GET /api/connections/{connectionCode}/seed-status -> ADMIN
+GET /api/connections/{connectionId}/seed-status -> ADMIN
 # and then by data: limitsService.assertDatabaseConnectionAllowed - a connection outside the
 # caller's limits is refused by name, not quietly emptied.
 GET /api/connections/{connectionId} -> REPORT_AUTHOR
@@ -67,9 +67,9 @@ GET /api/cubes -> REPORT_AUTHOR
 GET /api/cubes/dialects -> REPORT_AUTHOR
 GET /api/cubes/{cubeId} -> REPORT_AUTHOR
 GET /api/embed/share-link -> REPORT_AUTHOR
-GET /api/explorations -> REPORT_AUTHOR
-GET /api/explorations/demos -> REPORT_AUTHOR
-GET /api/explorations/{id} -> REPORT_AUTHOR
+GET /api/canvases -> REPORT_AUTHOR
+GET /api/canvases/demos -> REPORT_AUTHOR
+GET /api/canvases/{canvasId} -> REPORT_AUTHOR
 GET /api/iam/dashboards -> ADMIN
 GET /api/iam/groups -> ADMIN
 GET /api/iam/reports -> ADMIN
@@ -82,7 +82,7 @@ GET /api/jobs/{jobId}/logs -> JOB_OPERATOR
 # Signed in is the whole requirement, deliberately: a dashboard viewer is answered with their own groups' grants and nothing else, every other role with the published catalog. The filtering is the authorization, and it lives in the handler because it depends on who is asking.
 GET /api/me/dashboards -> (none)
 GET /api/queries/data-today/{connectionId} -> REPORT_AUTHOR
-GET /api/queries/schema/{connectionId} -> REPORT_AUTHOR
+GET /api/connections/{connectionId}/schema -> REPORT_AUTHOR
 # and then by data: visibleToCaller filters the list to the reports this caller could actually
 # run - the same question dispatch asks, so nothing is offered that would be refused on submit.
 GET /api/reports -> JOB_OPERATOR
@@ -91,8 +91,8 @@ GET /api/reports/preview-template -> REPORT_AUTHOR
 GET /api/reports/serve-asset -> REPORT_AUTHOR
 # and then by data: reportAccess.assertReportRunnable (layer 1 the report's connection, layer 2
 # the group's report grants).
-GET /api/reports/{id} -> JOB_OPERATOR
-GET /api/reports/{id}/preview -> REPORT_AUTHOR
+GET /api/reports/{reportId} -> JOB_OPERATOR
+GET /api/reports/{reportId}/preview -> REPORT_AUTHOR
 # Not a role but a report: opened either by an embed token for this one report (SecurityConfig) or by a signed-in caller, and then narrowed in the handler by dashboardAccess.check plus reportAccess.assertReportReadable. A role annotation here would be the wrong question.
 GET /api/reports/{reportId}/config -> (none)
 # The field tree of a live cube of a published dashboard: same door as that dashboard's data, and guarded by the same two checks in the handler. Which cube it answers about is decided by the report's own -cube-widgets.json, never by the request, so a viewer of a dashboard sees the cubes that dashboard publishes.
@@ -155,7 +155,7 @@ GET /api/system/test-url -> JOB_OPERATOR
 # it runs through run-sql binds what a viewer's SQL will bind. Same role as run-sql itself.
 GET /api/user-variables -> REPORT_AUTHOR
 # The shared dashboard page: a share token or an embed token opens it without a session (SecurityConfig), and the handler then runs dashboardAccess.check and reportAccess.assertReportReadable. Report access, not role access.
-GET /dashboard/{reportCode} -> (none)
+GET /dashboard/{reportId} -> (none)
 PATCH /api/jobs/{jobId} -> JOB_OPERATOR
 # and then by data: limitsService.assertConnectionAllowed.
 POST /api/analytics/explore -> REPORT_AUTHOR
@@ -174,7 +174,7 @@ POST /api/analytics/query-file -> REPORT_AUTHOR
 POST /api/auth/login -> (none)
 # No role because every role may end its own session, and it is already behind SecurityConfig's catch-all: a caller with no session has nothing to log out of.
 POST /api/auth/logout -> (none)
-POST /api/connections/{connectionCode}/run-seed -> ADMIN
+POST /api/connections/{connectionId}/run-seed -> ADMIN
 POST /api/connections/{connectionId}/oauth-flow/{flowId}/cancel -> ADMIN
 POST /api/connections/{connectionId}/oauth-sign-in -> ADMIN
 POST /api/connections/{connectionId}/reveal-password -> ADMIN
@@ -197,9 +197,9 @@ POST /api/embed/share-link -> REPORT_AUTHOR
 # and then by data: reportAccess.assertReportRunnable - a token may only be minted for a report
 # the person minting it could run.
 POST /api/embed/token -> JOB_OPERATOR
-POST /api/explorations -> REPORT_AUTHOR
-POST /api/explorations/demos/{demoId} -> REPORT_AUTHOR
-POST /api/explorations/{id}/export -> REPORT_AUTHOR
+POST /api/canvases -> REPORT_AUTHOR
+POST /api/canvases/demos/{demoId} -> REPORT_AUTHOR
+POST /api/canvases/{canvasId}/export -> REPORT_AUTHOR
 POST /api/iam/groups -> ADMIN
 POST /api/iam/tenants -> ADMIN
 POST /api/iam/users -> ADMIN
@@ -259,7 +259,7 @@ POST /api/system/update/apply -> ADMIN
 PUT /api/connections/{connectionId} -> ADMIN
 PUT /api/connections/{connectionId}/metadata/{type} -> ADMIN
 PUT /api/cubes/{cubeId} -> REPORT_AUTHOR
-PUT /api/explorations/{id} -> REPORT_AUTHOR
+PUT /api/canvases/{canvasId} -> REPORT_AUTHOR
 PUT /api/iam/groups/{groupId} -> ADMIN
 # A tenant's default time zone and language, for everybody in it: an administrative decision,
 # like every other door under /api/iam.

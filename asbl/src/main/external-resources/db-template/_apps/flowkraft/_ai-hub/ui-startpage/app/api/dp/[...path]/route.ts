@@ -17,8 +17,8 @@ import { NextRequest, NextResponse } from 'next/server';
  * WHY `/api/dp` AND NOT PLAIN `/api`
  *
  * `/api/*` is already this app's own route namespace — `app/api/agents`, `app/api/chat`,
- * `app/api/config`, `app/api/explorations` and more. Two of those collide by name with backend routes
- * (`/api/explorations`, `/api/config`), and Next.js resolves a specific segment before a catch-all, so
+ * `app/api/config`, `app/api/explorations` and more. Some of those collide by name with backend routes
+ * (`/api/config`), and Next.js resolves a specific segment before a catch-all, so
  * a proxy mounted at `/api/[...path]` would silently keep serving this app's own handler for those
  * paths and never reach the backend. A distinct prefix removes the ambiguity.
  *

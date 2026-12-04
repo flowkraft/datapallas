@@ -61,7 +61,7 @@ async function publishDashboard(page: Page): Promise<{ reportId: string; dashboa
 
   const [response] = await Promise.all([
     page.waitForResponse(
-      r => /\/explorations\/[^/]+\/export$/.test(r.url()) && r.request().method() === 'POST',
+      r => /\/canvases\/[^/]+\/export$/.test(r.url()) && r.request().method() === 'POST',
       { timeout: 90_000 },
     ),
     confirmBtn.click(),
@@ -78,7 +78,7 @@ async function publishDashboard(page: Page): Promise<{ reportId: string; dashboa
 async function deleteCanvasViaUI(page: Page, canvasName: string): Promise<void> {
   // The canvas list's delete buttons are named after the canvas id; the test knows its canvas by name.
   const canvases: Array<{ id: string; name: string }> =
-    await (await page.request.get('http://localhost:9090/api/explorations')).json();
+    await (await page.request.get('http://localhost:9090/api/canvases')).json();
   const named = canvases.filter((canvas) => canvas.name === canvasName);
   expect(named, `one canvas is called ${canvasName}`).toHaveLength(1);
   await page.goto(DATA_CANVAS_URL);

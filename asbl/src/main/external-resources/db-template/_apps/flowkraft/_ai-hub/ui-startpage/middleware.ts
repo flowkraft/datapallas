@@ -22,7 +22,7 @@ import { NextRequest, NextResponse } from 'next/server';
  *
  * <p>The test is the backend's own {@code editReports} capability, never a role name compared here.
  * That is the same flag DataPallas hides its Configuration menu by and the same decision
- * {@code @PreAuthorize("hasRole('REPORT_AUTHOR')")} enforces on /api/explorations and /api/cubes, so
+ * {@code @PreAuthorize("hasRole('REPORT_AUTHOR')")} enforces on /api/canvases and /api/cubes, so
  * the door and the endpoints behind it can never disagree about who may pass.
  *
  * THE AI IS FOR ADMINISTRATORS

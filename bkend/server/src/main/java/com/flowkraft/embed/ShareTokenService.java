@@ -18,6 +18,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -118,7 +119,7 @@ public class ShareTokenService {
 	 *                        link the overload above does, and so does every link created before this
 	 *                        column existed
 	 */
-	public String createShareToken(String reportId, Integer expiresInDays, Map<String, Object> lockedParams,
+	public String createShareToken(String reportId, @Nullable Integer expiresInDays, Map<String, Object> lockedParams,
 			Map<String, String> attributes, List<String> embeddedReports) {
 
 		if (StringUtils.isBlank(reportId))

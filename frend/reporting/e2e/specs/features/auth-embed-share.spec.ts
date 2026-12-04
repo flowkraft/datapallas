@@ -730,11 +730,11 @@ test.describe('Embedding and sharing: tokens and share links', () => {
     const locked = await fetch(`${BASE_URL}/api/reports/${REPORT}/config`, {
       headers: { 'X-Embed-Token': token },
     }).then((r) => r.json());
-    expect(locked.lockedParameters).toEqual({ [LOCKED_PARAM]: LOCKED_VALUE });
+    expect(locked.lockedParams).toEqual({ [LOCKED_PARAM]: LOCKED_VALUE });
 
     const plain = await adminFetch(`${BASE_URL}/api/reports/${REPORT}/config`).then((r) => r.json());
     expect(
-      plain.lockedParameters,
+      plain.lockedParams,
       'an ordinary reader is offered the parameter, not told it is fixed',
     ).toBeFalsy();
   });
@@ -755,7 +755,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
       ]) {
         const link = await createShareLink(REPORT, bad);
         expect(link.status, `a share link locking ${JSON.stringify(bad)}`).toBe(400);
-        expect((await link.json()).error, 'and it says what was wrong').toBeTruthy();
+        expect((await link.json()).message, 'and it says what was wrong').toBeTruthy();
 
         const token = await mintToken(REPORT, bad);
         expect(token.status, `an embed token locking ${JSON.stringify(bad)}`).toBe(400);
@@ -902,7 +902,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
       const doors: Array<[string, string, string, unknown?]> = [
         ['the connection itself', 'GET', `/api/connections/${connectionCode}`],
         ['its metadata', 'GET', `/api/connections/${connectionCode}/metadata/er-diagram`],
-        ['its schema', 'GET', `/api/queries/schema/${connectionCode}`],
+        ['its schema', 'GET', `/api/connections/${connectionCode}/schema`],
         [
           'run-sql on it',
           'POST',
@@ -913,7 +913,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
           'an exploration of it',
           'POST',
           '/api/analytics/explore',
-          { connectionCode, tableName: 'Customers', fields: ['Country'] },
+          { connectionId: connectionCode, tableName: 'Customers', fields: ['Country'] },
         ],
         [
           'reading its file',

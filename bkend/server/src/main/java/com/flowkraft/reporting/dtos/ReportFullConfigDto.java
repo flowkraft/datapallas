@@ -15,7 +15,7 @@ import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 public class ReportFullConfigDto {
     
     /** Report folder name (e.g., "sales-summary") */
-    public String reportCode;
+    public String reportId;
     
     /** Display name from settings.xml */
     public String reportName;
@@ -26,22 +26,22 @@ public class ReportFullConfigDto {
     /** Relative path to settings.xml */
     public String configurationFilePath;
     
-    /** Parameters parsed from {reportCode}-report-parameters-spec.groovy */
+    /** Parameters parsed from {reportId}-report-parameters-spec.groovy */
     public List<ReportParameter> parameters;
     
-    /** Tabulator options parsed from {reportCode}-tabulator-config.groovy */
+    /** Tabulator options parsed from {reportId}-tabulator-config.groovy */
     public Map<String, Object> tabulatorOptions;
     
-    /** Chart options parsed from {reportCode}-chart-config.groovy */
+    /** Chart options parsed from {reportId}-chart-config.groovy */
     public Map<String, Object> chartOptions;
     
-    /** Pivot table options parsed from {reportCode}-pivot-config.groovy */
+    /** Pivot table options parsed from {reportId}-pivot-config.groovy */
     public Map<String, Object> pivotTableOptions;
 
-    /** Slicer options parsed from {reportCode}-slicer-config.groovy */
+    /** Slicer options parsed from {reportId}-slicer-config.groovy */
     public Map<String, Object> slicerOptions;
 
-    /** Map options parsed from {reportCode}-map-config.json.
+    /** Map options parsed from {reportId}-map-config.json.
      *  Unlike the other widget configs this is plain JSON (no DSL) — map has
      *  no callback surface, so Groovy buys us nothing. Shape mirrors the
      *  `options` prop of <rb-map>: { mapType, region, dimension, metric,
@@ -49,7 +49,7 @@ public class ReportFullConfigDto {
     public Map<String, Object> mapOptions;
 
     /** Sankey, gauge, trend, progress, detail options — same JSON-sidecar pattern
-     *  as map. Each viz reads its own {reportCode}-{viz}-config.json file.
+     *  as map. Each viz reads its own {reportId}-{viz}-config.json file.
      *  Single-block form: top-level keys are option names.
      *  Named-blocks form: top-level keys are componentIds, values are options. */
     public Map<String, Object> sankeyOptions;
@@ -85,7 +85,7 @@ public class ReportFullConfigDto {
     public Map<String, Map<String, Object>> namedProgressOptions;
     public Map<String, Map<String, Object>> namedDetailOptions;
 
-    /** Value/Number widget options parsed from {reportCode}-value-config.json.
+    /** Value/Number widget options parsed from {reportId}-value-config.json.
      *  Same named-blocks shape as the other JSON sidecars:
      *  single-block: top-level keys are option names (field, format, label, …).
      *  Named-blocks: top-level keys are componentIds, values are options. */
@@ -122,7 +122,7 @@ public class ReportFullConfigDto {
      * change something the server is going to overwrite anyway. Null for a signed-in caller.
      * The server override on /data is the guard; this is only so the viewer is not misled.
      */
-    public Map<String, Object> lockedParameters;
+    public Map<String, Object> lockedParams;
 
     /** Output type from reporting.xml (e.g., "output.html", "output.dashboard") */
     public String outputType;
@@ -131,7 +131,7 @@ public class ReportFullConfigDto {
     public String dashboardTemplate;
 
     /**
-     * The questions this dashboard was written to answer, as its {@code <reportCode>-stories.json}
+     * The questions this dashboard was written to answer, as its {@code <reportId>-stories.json}
      * holds them - {@code [{id, question, text, params, check}]} - read as it is and passed through.
      * A cube's hints travel with its metadata the same way.
      *

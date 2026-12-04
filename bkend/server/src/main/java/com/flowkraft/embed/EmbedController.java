@@ -8,9 +8,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,7 +21,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.flowkraft.common.ErrorAnswer;
+import com.flowkraft.common.GlobalExceptionHandler;
 import com.flowkraft.iam.limits.ReportAccess;
 
 /**
@@ -69,38 +75,32 @@ public class EmbedController {
 	 * forces on whoever it renders the page for. This is where a portal turns "the sales dashboard"
 	 * into "this customer's sales dashboard", from its own signed-in user, on every render.
 	 *
-	 * @return {@code {"token": "...", "expiresInSeconds": 3600, "lockedParams": {...}}}
+	 * <p>Optional {@code attributes} — {@code {"customer_id": "4711"}} — say who the viewer is, and
+	 * {@code tz} and {@code locale} what they read in.
+	 *
+	 * @return {@code {"token": "...", "expiresInSeconds": 3600, "lockedParams": {...}, "attributes": {...}}}
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
 	@PostMapping("/token")
-	public ResponseEntity<?> mintToken(@RequestBody Map<String, Object> request) {
+	public ResponseEntity<?> mintToken(@RequestBody EmbedTokenRequest request) {
 
-		String reportId = request.get("reportId") == null ? null : String.valueOf(request.get("reportId"));
-
-		long ttlSeconds = EmbedTokenService.DEFAULT_TTL_SECONDS;
-		Object requestedTtl = request.get("ttlSeconds");
-		if (requestedTtl != null) {
-			try {
-				ttlSeconds = Long.parseLong(String.valueOf(requestedTtl));
-			} catch (NumberFormatException ignored) {
-				// A malformed ttl falls back to the default rather than failing the render.
-			}
-		}
+		String reportId = request.reportId();
+		long ttlSeconds = request.ttlSeconds() != null ? request.ttlSeconds() : EmbedTokenService.DEFAULT_TTL_SECONDS;
 
 		if (reportId == null || reportId.isBlank())
-			return ResponseEntity.badRequest().body(Map.of("error", "reportId is required"));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, "reportId is required");
 
 		reportAccess.assertReportRunnable(reportId);
 
 		try {
-			Map<String, Object> lockedParams = lockedParamsValidator.validate(reportId, request.get("lockedParams"));
+			Map<String, Object> lockedParams = lockedParamsValidator.validate(reportId, request.lockedParams());
 
 			// Who the page is being rendered for: the attribute bag, and the zone and tag that viewer
 			// reads in. Both are checked inside mint, where a bad name or a zone nobody can read is
 			// answered to the host application's face rather than stored and ignored per request.
-			Map<String, String> attributes = CallerAttributes.validated(request.get("attrs"));
-			String timezone = text(request.get("tz"));
-			String locale = text(request.get("locale"));
+			Map<String, String> attributes = CallerAttributes.validated(request.attributes());
+			String timezone = text(request.tz());
+			String locale = text(request.locale());
 
 			// A gallery page is mostly other dashboards: the token opens the ones this caller could
 			// mint a token for on their own, and says which it left out. A host application reading
@@ -111,10 +111,10 @@ public class EmbedController {
 			String token = embedTokenService.mint(reportId, ttlSeconds, lockedParams, attributes, timezone, locale,
 					embedded);
 			return ResponseEntity.ok(Map.of("token", token, "expiresInSeconds", ttlSeconds,
-					"lockedParams", lockedParams, "attrs", attributes,
+					"lockedParams", lockedParams, "attributes", attributes,
 					"embeddedReports", embedded, "omittedEmbeddedReports", omitted));
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, String.valueOf(e.getMessage()));
 		}
 	}
 
@@ -145,33 +145,25 @@ public class EmbedController {
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
 	@PostMapping("/share-link")
-	public ResponseEntity<?> createShareLink(@RequestBody Map<String, Object> request) {
+	public ResponseEntity<?> createShareLink(@RequestBody ShareLinkRequest request) {
 
-		String reportId = request.get("reportId") == null ? null : String.valueOf(request.get("reportId"));
-
-		Integer expiresInDays = null;
-		if (request.get("expiresInDays") != null) {
-			try {
-				expiresInDays = Integer.parseInt(String.valueOf(request.get("expiresInDays")));
-			} catch (NumberFormatException ignored) {
-				// Unparseable means "no expiry", which is the documented default.
-			}
-		}
+		String reportId = request.reportId();
+		Integer expiresInDays = request.expiresInDays();
 
 		if (reportId == null || reportId.isBlank())
-			return ResponseEntity.badRequest().body(Map.of("error", "reportId is required"));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, "reportId is required");
 
 		// An author hands out a link to a dashboard they may open themselves — the link cannot be a way
 		// to give away what its author was never allowed to see.
 		reportAccess.assertReportRunnable(reportId);
 
 		try {
-			Map<String, Object> lockedParams = lockedParamsValidator.validate(reportId, request.get("lockedParams"));
+			Map<String, Object> lockedParams = lockedParamsValidator.validate(reportId, request.lockedParams());
 
 			// Validation first, then creation: a link that named a parameter the report does not have
 			// would look restricted in the list and show every row, and nobody ever opens it again to
 			// find out.
-			Map<String, String> attributes = CallerAttributes.validated(request.get("attributes"));
+			Map<String, String> attributes = CallerAttributes.validated(request.attributes());
 
 			// What this link opens besides the page itself, decided once, now. Removing a dashboard
 			// from the page later does not take it out of links already made: revoke the link and
@@ -189,7 +181,7 @@ public class EmbedController {
 					"embeddedReports", embedded,
 					"omittedEmbeddedReports", omitted));
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, String.valueOf(e.getMessage()));
 		}
 	}
 
@@ -224,8 +216,8 @@ public class EmbedController {
 	}
 
 	/** A request body value as text, or null when it is absent or blank - which means "not said". */
-	private static String text(Object value) {
-		String text = value == null ? null : String.valueOf(value).trim();
+	private static @Nullable String text(@Nullable String value) {
+		String text = value == null ? null : value.trim();
 		return text == null || text.isEmpty() ? null : text;
 	}
 
@@ -236,17 +228,33 @@ public class EmbedController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
-	@DeleteMapping("/share-link/{id}")
-	public ResponseEntity<?> revokeShareLink(@PathVariable long id, Authentication authentication) {
+	@DeleteMapping("/share-link/{linkId}")
+	public ResponseEntity<?> revokeShareLink(@PathVariable long linkId, Authentication authentication) {
 		// Any author may list a report's links; only the one who created a link, or an administrator,
 		// takes it away from the people it was sent to.
 		boolean administrator = authentication.getAuthorities().stream()
 				.anyMatch(granted -> "ROLE_ADMIN".equals(granted.getAuthority()));
-		return switch (shareTokenService.revoke(id, authentication.getName(), administrator)) {
+		return switch (shareTokenService.revoke(linkId, authentication.getName(), administrator)) {
 			case REVOKED -> ResponseEntity.ok().build();
-			case NO_SUCH_LINK -> ResponseEntity.notFound().build();
-			case NOT_YOURS -> ResponseEntity.status(HttpStatus.FORBIDDEN).body(
-					Map.of("error", "Only the person who created this link, or an administrator, can revoke it"));
+			case NO_SUCH_LINK -> ErrorAnswer.of(HttpStatus.NOT_FOUND, "No share link " + linkId);
+			case NOT_YOURS -> ErrorAnswer.of(HttpStatus.FORBIDDEN,
+					"Only the person who created this link, or an administrator, can revoke it");
 		};
+	}
+
+	/**
+	 * A refusal this API's checks raise (a report the caller may not open, one that does not exist) in the embed
+	 * API's error shape, like its own answers.
+	 */
+	@ExceptionHandler(ResponseStatusException.class)
+	public ResponseEntity<Map<String, Object>> refused(ResponseStatusException refusal) {
+		String reason = refusal.getReason();
+		return ErrorAnswer.of(refusal.getStatusCode(), reason != null ? reason : String.valueOf(refusal.getStatusCode()));
+	}
+
+	/** A body with a value of the wrong type ({@code lockedParams} as text, say), in the same shape. */
+	@ExceptionHandler(HttpMessageNotReadableException.class)
+	public ResponseEntity<Map<String, Object>> unreadable(HttpMessageNotReadableException unreadable) {
+		return ErrorAnswer.of(HttpStatus.BAD_REQUEST, GlobalExceptionHandler.unreadable(unreadable));
 	}
 }

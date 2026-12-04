@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 /**
  * What a caller without a credential gets.
  *
- * <p>A person who opens a dashboard link ({@code /dashboard/{id}}) in a browser is a reader, not a
+ * <p>A person who opens a dashboard link ({@code /dashboard/{reportId}}) in a browser is a reader, not a
  * program: a bare 401 page is a dead end for them. They are sent to the sign-in screen instead, with
  * the dashboard's address in {@code returnUrl}, and land on the dashboard once signed in.
  *
@@ -62,7 +62,7 @@ public class SignInRedirectEntryPoint implements AuthenticationEntryPoint {
 		unauthorized.commence(request, response, authException);
 	}
 
-	/** A browser opening a dashboard page: GET /dashboard/{id}, nothing deeper. */
+	/** A browser opening a dashboard page: GET /dashboard/{reportId}, nothing deeper. */
 	static boolean isDashboardPage(HttpServletRequest request) {
 		if (!"GET".equalsIgnoreCase(request.getMethod()))
 			return false;

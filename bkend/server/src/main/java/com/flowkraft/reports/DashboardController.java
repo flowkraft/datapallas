@@ -31,7 +31,7 @@ import reactor.core.publisher.Mono;
  * <ul>
  *   <li><b>Signed in</b> — the page is same-origin with the API, so the session cookie carries
  *       through to the component's data fetch. Nothing extra is needed.</li>
- *   <li><b>A share link</b> — {@code /dashboard/{id}?token=…}. A browser typing a URL cannot set a
+ *   <li><b>A share link</b> — {@code /dashboard/{reportId}?token=…}. A browser typing a URL cannot set a
  *       header, which is why the durable credential has to live in the query string here rather than
  *       being an embed token like everywhere else.</li>
  *   <li><b>Try it on a desktop install</b> — the same URL, with a read-only embed token the desktop
@@ -95,8 +95,8 @@ public class DashboardController {
 	/** What a daisyUI theme name looks like, and the only thing allowed onto the page. */
 	private static final Pattern THEME_NAME = Pattern.compile("[a-z][a-z0-9-]{0,31}");
 
-	@GetMapping(value = "/dashboard/{reportCode}", produces = MediaType.TEXT_HTML_VALUE)
-	public Mono<ResponseEntity<String>> viewDashboard(@PathVariable String reportCode,
+	@GetMapping(value = "/dashboard/{reportId}", produces = MediaType.TEXT_HTML_VALUE)
+	public Mono<ResponseEntity<String>> viewDashboard(@PathVariable String reportId,
 			@RequestParam(required = false) String token, HttpServletRequest httpRequest) {
 
 		String embedToken = "";
@@ -105,14 +105,14 @@ public class DashboardController {
 		// The signed-in way in: a dashboard viewer opens what their groups grant them and nothing else.
 		// The share-link way in is checked below by the token itself, and the request the authorization
 		// manager already opened with a token is not checked here at all.
-		dashboardAccess.check(reportCode, httpRequest);
+		dashboardAccess.check(reportId, httpRequest);
 		// Layer 1 on the dashboard page itself; a dashboard granted to this caller's groups is the
 		// deliberate carve-out and is admitted inside ReportAccess.
-		reportAccess.assertReportReadable(reportCode, httpRequest);
+		reportAccess.assertReportReadable(reportId, httpRequest);
 
 		// A link to a dashboard that was never published, or has been deleted since, is a link that is
 		// no longer available - for the author and a share-link visitor alike - not an empty page.
-		if (!reportingService.reportExists(reportCode))
+		if (!reportingService.reportExists(reportId))
 			return Mono.just(ResponseEntity.status(HttpStatus.NOT_FOUND)
 					.header("Content-Type", "text/html")
 					.body(notFoundHtml()));
@@ -125,7 +125,7 @@ public class DashboardController {
 				// it was made for and the dashboards that report's page embedded then, and the one place
 				// that decides it is EmbedTokenAuthorizationManager.admits.
 				if (!EmbedTokenAuthorizationManager.admits(shared.get().reportId(),
-						shared.get().embeddedReports(), reportCode))
+						shared.get().embeddedReports(), reportId))
 					return Mono.just(ResponseEntity.status(HttpStatus.NOT_FOUND)
 							.header("Content-Type", "text/html")
 							.body(notFoundHtml()));
@@ -138,7 +138,7 @@ public class DashboardController {
 				// Minted from the list stored with the link, never from a fresh read of the template:
 				// the reload this page does before its token expires therefore keeps opening exactly
 				// what the link opened when it was created.
-				embedToken = embedTokenService.mint(reportCode, EmbedTokenService.DEFAULT_TTL_SECONDS,
+				embedToken = embedTokenService.mint(reportId, EmbedTokenService.DEFAULT_TTL_SECONDS,
 						shared.get().lockedParams(), shared.get().attributes(), null, null,
 						shared.get().embeddedReports());
 			} else {
@@ -149,13 +149,13 @@ public class DashboardController {
 				// available".
 				Optional<EmbedTokenService.Claims> linked = embedTokenService.verify(token)
 						.filter(claims -> EmbedTokenAuthorizationManager.admits(claims.reportId(),
-								claims.embeddedReports(), reportCode));
+								claims.embeddedReports(), reportId));
 				if (linked.isEmpty())
 					return Mono.just(ResponseEntity.status(HttpStatus.NOT_FOUND)
 							.header("Content-Type", "text/html")
 							.body(notFoundHtml()));
 
-				embedToken = embedTokenService.mint(reportCode, EmbedTokenService.DEFAULT_TTL_SECONDS,
+				embedToken = embedTokenService.mint(reportId, EmbedTokenService.DEFAULT_TTL_SECONDS,
 						linked.get().lockedParams(), linked.get().attributes(), linked.get().timezone(),
 						linked.get().locale(), linked.get().embeddedReports(), linked.get().expiresAt());
 				embedTokenSeconds = Math.min(EmbedTokenService.DEFAULT_TTL_SECONDS,
@@ -174,7 +174,7 @@ public class DashboardController {
 				+ "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n"
 				// Keep the share token out of anything the browser sends onward.
 				+ "  <meta name=\"referrer\" content=\"no-referrer\">\n"
-				+ "  <title>" + escapeHtml(reportCode) + "</title>\n"
+				+ "  <title>" + escapeHtml(reportId) + "</title>\n"
 				// The palettes the data-theme above names: daisyUI's own file, from the version the
 				// application compiles its themes with, shipped beside the bundle. A page that cannot
 				// fetch it falls back to the colours every stylesheet here carries next to its variables.
@@ -190,7 +190,7 @@ public class DashboardController {
 				+ "<body>\n"
 				+ "  <rb-dashboard\n"
 				+ "    id=\"publishedDashboard\"\n"
-				+ "    report-id=\"" + escapeHtml(reportCode) + "\"\n"
+				+ "    report-id=\"" + escapeHtml(reportId) + "\"\n"
 				+ (embedToken.isEmpty() ? "" : "    embed-token=\"" + escapeHtml(embedToken) + "\"\n")
 				+ (embedToken.isEmpty() ? ""
 						: "    data-embed-token-ttl=\"" + embedTokenSeconds + "\"\n")

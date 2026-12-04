@@ -93,7 +93,7 @@
     }
   ],
   "decided": {
-    "canvas or exploration": "canvas: the word people see in the UI, the Agora and the skill explore-data-canvases; /api/explorations is the one place that says exploration, and Phase 3 renames it (TODO 14, the simplest option)."
+    "canvas or exploration": "canvas: the word people see in the UI, the Agora and the skill explore-data-canvases; /api/explorations was the one place that said exploration; TODO 19 renamed it /api/canvases (TODO 14, the simplest option)."
   },
   "exceptions": {
     "webComponents": {

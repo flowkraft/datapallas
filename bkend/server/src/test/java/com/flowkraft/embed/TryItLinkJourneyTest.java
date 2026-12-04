@@ -182,7 +182,7 @@ class TryItLinkJourneyTest {
 				"the page's own token is the short one; the link's lasts the working day");
 
 		JsonNode config = json(anonymous(HttpMethod.GET, "/api/reports/" + DASHBOARD + "/config", null, pageToken));
-		assertEquals(DASHBOARD, config.path("reportCode").asText(), "the config is this dashboard's: " + config);
+		assertEquals(DASHBOARD, config.path("reportId").asText(), "the config is this dashboard's: " + config);
 
 		JsonNode data = json(anonymous(HttpMethod.GET, "/api/reports/" + DASHBOARD + "/data", null, pageToken));
 		assertTrue(data.path("data").path(0).path("ERROR_MESSAGE").isMissingNode(),

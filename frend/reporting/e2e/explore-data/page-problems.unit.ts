@@ -14,11 +14,11 @@ test('the same error again is counted, not repeated; a page without errors says 
   expect(log.lines('/explore-data/c1')).toEqual([]);
   log.add('/explore-data/c1', 'console error: TypeError: x is undefined');
   log.add('/explore-data/c1', 'console error:   TypeError: x\n is undefined'); // the same words
-  log.add('/explore-data/c1', 'request failed: GET /api/dp/explorations/c1 -> 500 Internal Server Error');
+  log.add('/explore-data/c1', 'request failed: GET /api/dp/canvases/c1 -> 500 Internal Server Error');
   expect(log.lines('/explore-data/c1')).toEqual([
     HEAD,
     '- console error: TypeError: x is undefined (x2)',
-    '- request failed: GET /api/dp/explorations/c1 -> 500 Internal Server Error',
+    '- request failed: GET /api/dp/canvases/c1 -> 500 Internal Server Error',
   ]);
 });
 

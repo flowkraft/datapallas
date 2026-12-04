@@ -94,7 +94,7 @@ export interface PivotTableProps extends PivotDataProps {
   onChange?: (state: PivotTableState) => void;
   // Server-side processing options
   engine?: PivotEngine;      // Optional - if omitted, auto-detected from connection type
-  connectionCode?: string;   // Required for server-side processing
+  connectionId?: string;     // Required for server-side processing
   tableName?: string;        // Required for server-side processing
 }
 

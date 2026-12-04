@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T01:46:49Z, tmux kraft-dp-api-contracts): RUNNING — TODO 18 ticked (jobs: tracking fixed, one way into the engine, typed bodies, 6 fast tests green); TODO 19 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T02:35:11Z, tmux kraft-dp-api-contracts): RUNNING — TODO 19 ticked (canvases, connection schema, embed typed bodies); committing, then TODO 20
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -844,8 +844,8 @@ CLI and REST:
 - burst, generate, merge, resume, license and run-seed go through the CLI from REST, so both sides behave the same
   (TODO 18: the starter packs and the feature request too).
   Connections and queries do not: REST calls engine classes directly (`ConnectionsService`, `ReportingService`,
-  `QueriesService`) and has drifted: `connection list` defaults to all types in the CLI and to email in REST
-  (`ConnectionsController:114`); run-sql is a raw statement in the CLI (`CliJob:774-818`) and read-only with row and
+  `QueriesService`) and has drifted: ~~`connection list` defaults to all types in the CLI and to email in REST
+  (`ConnectionsController:114`)~~ (fixed, TODO 19: both list all types); run-sql is a raw statement in the CLI (`CliJob:774-818`) and read-only with row and
   time caps in REST (`QueriesService:103-139`); the CLI's schema fetch writes the schema cache, REST's does not; the CLI
   can save an OAuth token, REST never does; inline test-email reuses the connection path segment as a report id
   (`ConnectionsService:149-161`); ~~a cancelled job is "failed" in REST and "cancelled" in the CLI~~ (fixed, TODO 18).
@@ -913,11 +913,12 @@ CLI and REST:
 
 REST naming and shapes:
 
-- One concept, many names: report = `reportId`, `{id}` (`ReportsController:321,978`), `{reportCode}`
-  (`DashboardController:98`), `configPath`; connection = `connectionId`, `connectionCode` (`PivotRequest:37`,
-  `ExploreRequest:19`, `ConnectionSeedController:53,79,94`); filter values = query string, `params`, `reportParams`
-  (`PivotRequest:31`), `filterValues` (run-script); `lockedParams` (embed API) vs `lockedParameters` (config DTO);
-  `attrs` (embed token) vs `attributes` (share link); rows = `data` vs `rows` (cube); `executionTimeMillis` vs
+- One concept, many names: report = `reportId`, ~~`{id}` (`ReportsController:321,978`), `{reportCode}`
+  (`DashboardController:98`), `configPath`~~ (fixed, TODO 19); connection = `connectionId`, ~~`connectionCode`
+  (`PivotRequest:37`, `ExploreRequest:19`, `ConnectionSeedController:53,79,94`)~~ (fixed, TODO 19; the connection
+  list's items keep `connectionCode`, a field of the engine's `ConnectionFileInfo`); filter values = query string,
+  `params`, `reportParams` (`PivotRequest:31`), `filterValues` (run-script); ~~`lockedParams` (embed API) vs
+  `lockedParameters` (config DTO); `attrs` (embed token) vs `attributes` (share link)~~ (fixed, TODO 19); rows = `data` vs `rows` (cube); `executionTimeMillis` vs
   `executionTimeMs`; cube SQL = `/sql` (viewer root) vs `/generate-sql` (author root).
 - `POST /api/analytics/pivot?reportId=` carries the report in the query string; everything else uses the path.
 - `GET /api/reports/{reportId}/data` mixes report parameters and control keys in one query namespace; `componentId`
@@ -929,7 +930,9 @@ REST naming and shapes:
   cube's `filter-options`; the cube's SQL is `/sql` on the viewer root and `/generate-sql` on the author root; the
   pivot table's server engine (`/api/analytics/pivot`) and its browser engine take different request shapes.
 - The areas outside the three paradigms (`/api/system` 47 endpoints, of which files `/api/system/fs` 17; users and
-  groups `/api/iam` 18; `/api/embed` 4) have not been read against the conventions yet.
+  groups `/api/iam` 18; ~~`/api/embed` 4~~) have not been read against the conventions yet. (TODO 19 read `/api/embed`:
+  typed bodies, `attributes`, `{linkId}` and the error shape `{error, message}`; a malformed `ttlSeconds` or
+  `expiresInDays` is now refused with 400 instead of read as the default.)
 - 38 of 68 request bodies and most answers are `Map<String,Object>`, so their keys are undocumented and unchecked.
 - `upload-and-burst`, `upload-and-burst-many`, `upload-and-qa` only upload (`UploadController:31-118`).
 
@@ -949,8 +952,10 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
 - Where today's split serves the use cases less well: `analytics` is named after its engine and mixes the viewer's
   pivot (`/analytics/pivot?reportId=`), a slicer's values (`explore`), querying files (`file-sample`, `file-schema`,
   `query-file`), the pivot's aggregator names, a cache and a health check; a connection's schema lives in two areas
-  (`/queries/schema/{connectionId}` and `/connections/{connectionId}/metadata/{type}`); a cube's DSL is parsed in two
-  (`/cubes/parse-dsl`, `/dsl/{type}/parse`); a seed run is a job tracked outside `/jobs` (`run-seed/{jobId}`;
+  ~~(`/queries/schema/{connectionId}` and `/connections/{connectionId}/metadata/{type}`)~~ (fixed, TODO 19:
+  `/connections/{connectionId}/schema`); a cube's DSL is parsed in two (`/cubes/parse-dsl`, `/dsl/{type}/parse`; kept,
+  TODO 19: the first answers the cube a file defines, picked by name, with its warnings, the second the DSL's own
+  keywords for the editors' round trip); a seed run is a job tracked outside `/jobs` (`run-seed/{jobId}`;
   `seed-status` is the state of the seed tables, not of a run, TODO 18); a merge takes two calls (`merge-prepare-list` writes the list file the CLI reads). Where it serves
   them well: `jobs` and `job`, `reports`, `cubes`, `connections`, `explorations`, `embed`, and the helpers.
 - The website's REST page (`advanced/api.mdx`, "API Domains") names paths the server does not have (`/api/jobs/burst`,
@@ -966,10 +971,11 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
     `/reports/{reportId}/config`, `data`, `parameter-options` and `cube/...` kept; the pivot
     (`/analytics/pivot?reportId=` -> `/reports/{reportId}/pivot`) and a slicer's values (`/analytics/explore`; TODO 21
     picks the one way) move here. One path with Reports, its own OpenAPI tag.
-  - Cubes (define, query, drill, SQL): `/cubes` kept; `/cubes/parse-dsl` goes (`/dsl/cube/parse` does the same).
+  - Cubes (define, query, drill, SQL): `/cubes` kept; `/cubes/parse-dsl` kept too (TODO 19 found it answers what
+    `/dsl/cube/parse` does not: the cube a file defines, picked by name, with its warnings).
   - DSL text (parse and serialize every DSL): `/dsl` kept.
   - Canvas (explore, save, demos, export to a dashboard): `/explorations` kept; its name, canvas or exploration, is
-    the glossary's (TODO 14).
+    the glossary's (TODO 14). (TODO 19: `/canvases`.)
   - Queries (ad-hoc SQL, a data script, querying a file): `/queries` kept; it gets `file-sample`, `file-schema` and
     `query-file` from `analytics`; its `schema` moves to the connection. The CLI keeps `connection run-sql` (for a CLI
     user, SQL runs on a connection); the CLI <-> REST mapping pairs it with `/queries/run-sql`.
@@ -1177,7 +1183,8 @@ question 10).
 | error | HTTP status + `{error, message}` | never HTTP 200 for a failure | exit code + `--json` `{status:"error", message}` | `fetchError {message}` | HTTP 200 `{error}`, `{status, details}` |
 
 Decided in the glossary (TODO 14, the simplest option): **canvas**, the word people see in the UI, the Agora and the
-skill `explore-data-canvases`; `/api/explorations` is the one place that says exploration, and Phase 3 renames it.
+skill `explore-data-canvases`; `/api/explorations` was the one place that said exploration, and TODO 19 renamed it
+`/api/canvases`.
 
 **Sign-in: three kinds of caller, one model on every surface.**
 
@@ -1212,9 +1219,9 @@ for the people who call it.
 | `jobs` | core | `/api/jobs`, `/api/jobs/**` | `job`, `job **` | burst, generate, merge, distribute, QA test runs, pause, resume, cancel, logs | kept: the website's CLI and REST pages and the e2e specs interface-client-cli and interface-client-rest walk exactly these, one for one, and REST and the CLI already say the same (`/jobs`, `job`) |
 | `reports` | core | `/api/reports`, `/api/reports/**` | - | configure a report: its settings, template, data source and scripts; list, create, duplicate, delete, restore defaults | kept: one report, one resource with its parts as sub-resources; the CLI configures a report through its settings file and needs no group |
 | `report-data` | core | `/api/reports/{reportId}/config`, `/api/reports/{reportId}/data`, `/api/reports/{reportId}/parameter-options`, `/api/reports/{reportId}/cube/**`, `/api/reports/{reportId}/pivot` | - | what dashboards, datatables with paging, pivot tables and cubes read, in DataPallas and in portals (the viewer's side) | kept under the report the viewer reads (one path with reports, its own OpenAPI tag); it gets the pivot and a slicer's values, which today sit in analytics apart from the report they read |
-| `cubes` | core | `/api/cubes`, `/api/cubes/**` | - | define a cube, query it, drill, see its SQL (the author's side) | kept: the semantic layer's own resource |
-| `dsl` | core | `/api/dsl/**` | - | parse and serialize the text of every DSL (the Agora's editors) | kept: one home for every DSL's text, the cube's included |
-| `canvases` | core | `/api/canvases`, `/api/canvases/**` | - | explore data on a canvas, save it, the demos, export it to a dashboard | the glossary's word (TODO 14): the UI, the Agora and the skill say canvas; today `/api/explorations` |
+| `cubes` | core | `/api/cubes`, `/api/cubes/**` | - | define a cube, query it, drill, see its SQL (the author's side) | kept: the semantic layer's own resource; `parse-dsl` answers the cube a file defines, picked by name, with its warnings, which `/dsl/cube/parse` (the DSL's own keywords, for the editors) does not |
+| `dsl` | core | `/api/dsl/**` | - | parse and serialize the text of every DSL (the Agora's editors) | kept: one home for every DSL's text and its keywords, the editors' round trip |
+| `canvases` | core | `/api/canvases`, `/api/canvases/**` | - | explore data on a canvas, save it, the demos, export it to a dashboard | the glossary's word (TODO 14): the UI, the Agora and the skill say canvas; `/api/explorations` until TODO 19 |
 | `queries` | core | `/api/queries/**` | - | run ad-hoc SQL or a data script, query a file (the author's side) | kept; it gets the file queries from analytics; the CLI runs SQL on a connection (`connection run-sql`), the word a CLI user looks for |
 | `connections` | core | `/api/connections`, `/api/connections/**` | `connection`, `connection **` | databases, mail and SMS servers: list, edit, test, schema, sample data, seed | kept; one home for a connection's schema, next to its saved metadata |
 | `embedding` | core | `/api/embed/**` | - | the embed tokens portals mint, share links | kept: a core public API, the one portals call |
@@ -1238,10 +1245,6 @@ holds both tables, `common/areas.test.ts` checks them against the endpoints and 
 | rest `/api/analytics/cache/**` | system | TODO 20 | an engine cache is a helper, not a use case |
 | rest `/api/analytics/cache` | system | TODO 20 | the same |
 | rest `/api/analytics/health` | system | TODO 20 | a health check is a helper, not a use case |
-| rest `/api/explorations/**` | canvases | TODO 19 | the glossary's word, the one people see in the UI and the Agora |
-| rest `/api/explorations` | canvases | TODO 19 | the same |
-| rest `/api/queries/schema/{connectionId}` | connections | TODO 19 | a connection's schema has one home, `/connections/{connectionId}/schema`, next to its saved metadata, instead of two areas |
-| rest `/api/cubes/parse-dsl` | gone | TODO 19 | `/dsl/cube/parse` does the same; the website's pages name it (TODO 40 updates them) |
 | cli `jasper` | jobs | TODO 24 | `job jasper` does the same; each operation lives once, in the group it belongs to |
 | cli `system test-sms` | connections | TODO 24 | `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested |
 
@@ -2070,13 +2073,21 @@ entries it fixes, and breaks nothing that works today (TESTS, "No regressions"))
   `StartProgress` the reason (nothing outside a start), so a starter pack's Start line keeps it. Lint: 10 NullAway
   warnings closed (`JobExecutionService`, `JobStore`, `JobsController`, `PollScheduler`, the nullable settings file
   of `ReportAccess`), `ProcessingComponent` implements `OnDestroy`. Findings struck; 137 departures left.
-- [ ] 19. Configuration resources and embedding. Path variables named per the glossary (`{reportId}` in
+- [x] 19. Configuration resources and embedding. Path variables named per the glossary (`{reportId}` in
   `ReportsController` and `DashboardController`; `connectionId` in `ConnectionSeedController` and the analytics DTOs,
   replacing `connectionCode`); `lockedParams` and `attributes` replacing `lockedParameters` and `attrs`; `connection
   list` defaults to all types, as the CLI does; typed DTOs for the `/api/dsl` and `/api/explorations` bodies.
   Embedding (`/api/embed`: the embed tokens portals mint, share links), a core public API (Conventions, "Areas"), gets
   the same: glossary names, the error shape, typed DTOs where a body is a `Map`. Done when: the contract files show
   the intended changes and the module's tests pass.
+Ticked 2026-12-04. Path variables per the glossary: /api/reports/{reportId}, /dashboard/{reportId}, /api/connections/{connectionId}/seed*, /api/embed/share-link/{linkId}; connectionId replaces connectionCode in the analytics, seed and DSL bodies; the report config answers reportId and lockedParams (no longer reportCode, lockedParameters); embed tokens answer attributes (no longer attrs).
+/api/explorations is /api/canvases (typed CanvasRequest); the schema moved to GET /api/connections/{connectionId}/schema; test-sms takes SmsTestRequest with reportId (default burst), resolved by the new ReportSettingsFiles, which replaces three copies of the same lookup.
+Typed DTOs: DslParseRequest, DslSerializeRequest, EmbedTokenRequest, ShareLinkRequest, SmsTestRequest, CanvasRequest. Embed answers errors as {error, message} (ErrorAnswer); an unreadable JSON body is 400 everywhere (was 500).
+Decided: connection list with no type = email then database (database filtered by limits), an unknown type = 400. Canvas PUT: absent fields stay unchanged; exportedReportCode is set by the server only. A malformed ttlSeconds or expiresInDays is 400 (was a silent default). /api/cubes/parse-dsl stays: it answers a cube's CubeOptions, /api/dsl/cube/parse the raw DSL; move line and departure removed, README corrected.
+Left: the connection list item's connectionCode (ConnectionFileInfo, a file name); RbParameters' lockedParameters prop (TODO 26); the AI Hub's own /api/explorations Next route.
+Tests: build, ConnectionLimitsEnforcement, EmbedControllerRevoke, EmbeddedReportsAccess, ShareLinkJourney, AttributeBagJourney, TryItLinkJourney, FullChainAuthorJourney, UnlimitedCallersJourney, OperatorAndViewerJourney, JobTracking, DashboardDemosStories green; specs (ServerArguments, Endpoints, Roles, CallerUrls, GlossaryNames, Answers) green; areas/glossary/report TS tests green; ng tsc and eslint green; e2e tsc only the known AI Hub chatSessions.ts error; wc tsc 7 errors, all in untouched tour/demo-ready files.
+NullAway closed: GlobalExceptionHandler originalFailure, OAuthEvent fields, EmbedController mint/share/refusal, ExploreDataController state, DslController connectionId (13 warnings).
+UI specs touched (by reading), each would have failed without the update: canvas-mechanics, canvas-dashboard.screens, explore-data-use-cases, explore-data-visualizations, interface-client-rest and their helpers (/api/explorations 404), cube-modes-parity and chat2db.screens (old schema path 404), auth-authorization-server (lockedParameters, connectionCode bodies, schema path), auth-embed-share (connectionId body, .message), page-problems.unit.ts (path list). Robot DataPallas-Server-Auth.robot: no change needed.
 - [ ] 20. The helper areas, a light touch (catch-all on purpose: Conventions, "Areas"). Files (`/api/system/fs`),
   users and groups (`/api/iam`), licence, services, info, gallery, preferences, AI prompts, `/api/user-variables`,
   `/api/me`: glossary names, the error shape, typed DTOs where a body is a `Map` and it is cheap. Only clear faults;

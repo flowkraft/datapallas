@@ -507,7 +507,7 @@ async function dListedTableIds(page: Page): Promise<string[]> {
 
 /** The sample connection's schema, as the server answers it (what the schema browser is drawn from). */
 async function dSchemaOf(connectionCode: string): Promise<{ tables: Array<{ tableName: string; schemaName?: string; columns: Array<{ columnName: string; typeName: string }> }> }> {
-  const response = await fetch(`${SERVER_URL}/api/queries/schema/${encodeURIComponent(connectionCode)}`, {
+  const response = await fetch(`${SERVER_URL}/api/connections/${encodeURIComponent(connectionCode)}/schema`, {
     headers: Helpers.apiKeyHeader(),
   });
   expect(response.status, 'the schema of the sample connection can be read').toBe(200);
@@ -826,9 +826,9 @@ function g3FakeCanvas(): Record<string, unknown> {
   return { id: 'e2e-mech-m45-fake', name: 'E2E mech M45 fake', state: '{"widgets":[]}', updatedAt: new Date().toISOString() };
 }
 
-/** Answer the canvas list (GET /explorations) with `rows`; every other call (create, delete) goes through. */
+/** Answer the canvas list (GET /canvases) with `rows`; every other call (create, delete) goes through. */
 async function g3AnswerCanvasList(page: Page, rows: unknown[]): Promise<void> {
-  await page.route(/\/explorations$/, async (route) => {
+  await page.route(/\/canvases$/, async (route) => {
     if (route.request().method() !== 'GET') return route.continue();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
   });
@@ -1327,7 +1327,7 @@ test.describe('Canvas mechanics', () => {
           if (route.request().method() !== 'PUT') return route.continue();
           return handler(route);
         });
-      const PUT_URL = '**/api/dp/explorations/*';
+      const PUT_URL = '**/api/dp/canvases/*';
       const textBox = page.locator('#txtWidgetTextContent');
 
       await addUIElement(page, 'text', { textContent: 'first' });
@@ -1355,7 +1355,7 @@ test.describe('Canvas mechanics', () => {
         await aSelectWidget(page, textId);
         await textBox.fill('Autosave two');
         await Promise.all([
-          page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/explorations/'), { timeout: 900 }),
+          page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes('/canvases/'), { timeout: 900 }),
           page.keyboard.press('Control+s'),
         ]);
         await expect(page.locator('#saveStatus')).toContainText('Saved', { timeout: 20_000 });
@@ -1720,7 +1720,7 @@ test.describe('Canvas mechanics', () => {
       await openDelete();
       await page.locator('#btnConfirmDeleteCanvas').click();
       await expect(card).toHaveCount(0, { timeout: 15_000 });
-      expect(await bStatusOf(page, `/api/explorations/${canvasId}`), 'the canvas is gone').toBe(404);
+      expect(await bStatusOf(page, `/api/canvases/${canvasId}`), 'the canvas is gone').toBe(404);
       expect(await bStatusOf(page, `/dashboard/${reportId}`), 'its published dashboard is gone').toBe(404);
     } finally {
       await bDeleteCanvasIfPresent(page, canvasId);
@@ -3623,7 +3623,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await page.goto(CANVAS_LIST_URL);
       await expect(page.locator('#canvasCard-e2e-mech-m45-fake')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByText('No canvases yet')).toHaveCount(0);
-      await page.unroute(/\/explorations$/);
+      await page.unroute(/\/canvases$/);
 
       // + With nothing on the list (answered on purpose) the empty state says so, with no second New Canvas button: the one
       //   New Canvas at the top creates a canvas and opens it.
@@ -3636,7 +3636,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       createdId = canvasIdOf(page);
       await expect(page.locator('#btnCanvasName')).toHaveText('Untitled Canvas', { timeout: 30_000 });
     } finally {
-      await page.unroute(/\/explorations$/);
+      await page.unroute(/\/canvases$/);
       if (createdId) await deleteCanvasViaUI(page, createdId);
     }
   });
@@ -6136,7 +6136,7 @@ test('(canvas mechanics) M82 Dashboard settings: refresh every N minutes; a page
       await page.locator('#btnCloseDashboardSettings').click();
       await expect(page.locator('#dashboardSettings')).toHaveCount(0);
       await expect.poll(async () => {
-        const response = await page.request.get(`http://localhost:9090/api/explorations/${canvasId}`);
+        const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
         const state = JSON.parse(((await response.json()) as { state: string }).state);
         return state.dashboardSettings?.autoRefreshMinutes;
       }, { message: 'the canvas keeps the setting', timeout: 30_000, intervals: [1_000] }).toBe(1);
@@ -6284,7 +6284,7 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
         return (ids.number ?? []).length === 1 && (ids.chart ?? []).length === 1;
       }, { message: 'the saved canvas names the KPI and the chart', timeout: 30_000, intervals: [1_000] }).toBe(true);
       await expect.poll(async () => {
-        const response = await page.request.get(`http://localhost:9090/api/explorations/${canvasId}`);
+        const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
         const state = JSON.parse(((await response.json()) as { state: string }).state);
         return (state.widgets as { type: string; displayConfig?: { widgetSubtitle?: string } }[])
           .find((w) => w.type === 'chart')?.displayConfig?.widgetSubtitle;
@@ -6343,7 +6343,7 @@ test('(canvas mechanics) M85 Data labels on the bars, in the Canvas and publishe
       await expect.poll(async () => (charts = (await getCanvasComponentIds(page, canvasId)).chart ?? []).length,
         { message: 'the saved canvas names the chart', timeout: 30_000, intervals: [1_000] }).toBe(1);
       await expect.poll(async () => {
-        const response = await page.request.get(`http://localhost:9090/api/explorations/${canvasId}`);
+        const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
         return ((await response.json()) as { state: string }).state.includes('rbValueLabels');
       }, { message: 'the canvas keeps the setting', timeout: 30_000, intervals: [1_000] }).toBe(true);
       const published = await publishDashboard(page);
@@ -6732,7 +6732,7 @@ test('(canvas mechanics) M91 One colour set for every chart of a dashboard, in t
       { message: 'the plain chart turns warm, the other keeps pastel', timeout: 20_000, intervals: [500] })
       .toEqual([warm, pastel]);
     await expect.poll(async () => {
-      const response = await page.request.get(`http://localhost:9090/api/explorations/${canvasId}`);
+      const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
       const state = JSON.parse(((await response.json()) as { state: string }).state);
       return state.dashboardSettings?.palette;
     }, { message: 'the canvas keeps the setting', timeout: 30_000, intervals: [1_000] }).toBe('warm');
@@ -6912,7 +6912,7 @@ test('(canvas mechanics) M94 More filter operators: does not contain, today, yes
 
 test('(canvas mechanics) M95 Duplicate a widget; duplicate, rename and search canvases; a new canvas from a demo', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-  const api = 'http://localhost:9090/api/explorations';
+  const api = 'http://localhost:9090/api/canvases';
   const name = `E2E mech M95 Authoring ${Date.now()}`;
   const made: string[] = [];
   type Saved = { id: string; name: string; state: string; connectionId: string | null; exportedReportCode: string | null };

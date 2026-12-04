@@ -170,7 +170,7 @@ final class DashboardDemosExporter {
 		String canvasId = Objects.toString(created.get("id"), "");
 
 		// The canvas state as the store holds it - one JSON string, which is what
-		// GET /api/explorations/{id} hands the Canvas and what the exporter reads back.
+		// GET /api/canvases/{canvasId} hands the Canvas and what the exporter reads back.
 		Map<String, Object> state = new LinkedHashMap<>();
 		if (canvas.get("state") instanceof Map<?, ?> given)
 			for (Map.Entry<?, ?> one : given.entrySet())

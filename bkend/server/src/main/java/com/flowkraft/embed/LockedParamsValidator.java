@@ -12,6 +12,7 @@ import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import com.flowkraft.reporting.services.ReportingService;
@@ -47,7 +48,7 @@ public class LockedParamsValidator {
 	 *                                  pass the report's own validation. The callers turn this into a
 	 *                                  400, and nothing is created.
 	 */
-	public Map<String, Object> validate(String reportId, Object raw) {
+	public Map<String, Object> validate(String reportId, @Nullable Object raw) {
 
 		if (raw == null)
 			return Map.of();

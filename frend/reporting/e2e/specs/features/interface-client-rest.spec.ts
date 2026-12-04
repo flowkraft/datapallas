@@ -624,8 +624,8 @@ test.describe('REST — Queries', () => {
     expect(indicatesError).toBeTruthy();
   });
 
-  test('GET /api/queries/schema/{missing} returns error (4xx or 5xx)', async () => {
-    const response = await fetchWithApiKey(`${BASE_URL}/api/queries/schema/db-does-not-exist-zzz`, {
+  test('GET /api/connections/{missing}/schema returns error (4xx or 5xx)', async () => {
+    const response = await fetchWithApiKey(`${BASE_URL}/api/connections/db-does-not-exist-zzz/schema`, {
       headers: { Accept: 'application/json' },
     });
     expect(response.ok).toBeFalsy();
