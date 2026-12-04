@@ -121,16 +121,29 @@ export async function configureAiProvider(
   }
 
   if (!model) throw new Error('[cfg] E2E_AI_MODEL is not set: name one of the account\'s models (Settings > AI Providers lists them).');
+  // Connected already (the Agora's volumes keep its accounts from one start to the next): its key form opens with Change key,
+  // the address in it as saved. Its "connected" mark is there before Save too, so Save took when the form closes.
+  const changing = (await page.locator(`#ai-account-status-${accountId}[data-connected="true"]`).count()) > 0;
+  if (changing) {
+    await page.locator(`#ai-account-change-key-${accountId}`).click({ timeout: 6000 });
+    await page.locator(`#ai-account-change-form-${accountId}`).waitFor({ state: 'visible', timeout: 6000 });
+  }
   if (baseUrl) await page.locator(`#ai-account-base-url-${accountId}`).fill(baseUrl);
   const keyInput = page.locator(`#ai-account-key-${accountId}`);
   await keyInput.fill(key);
   if (!(await keyInput.inputValue())) throw new Error('[cfg] API key field did not populate');
   await page.locator(`#ai-account-save-${accountId}`).click({ timeout: 6000 });
+  if (changing) {
+    await page
+      .locator(`#ai-account-change-form-${accountId}`)
+      .waitFor({ state: 'detached', timeout: 20_000 })
+      .catch(() => { throw new Error(`[cfg] the ${accountId} account's new key was not saved (its Change key form stayed open).`); });
+  }
   await page
     .locator(`#ai-account-status-${accountId}[data-connected="true"]`)
     .waitFor({ state: 'visible', timeout: 20_000 })
     .catch(() => { throw new Error(`[cfg] the ${accountId} account did not show "connected" after Save.`); });
-  mark('key saved (kept by the key-proxy)');
+  mark(changing ? 'key saved again on the connected account (kept by the key-proxy)' : 'key saved (kept by the key-proxy)');
 
   // Change opens the models window: the model searched, then Use and Yes make it the default at once (the window closes)
   await page.locator('#ai-main-model-change').click({ timeout: 6000 });
