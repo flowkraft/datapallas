@@ -243,6 +243,7 @@
     "rimraf": "3.0.2",
     "sharp": "0.34.5",
     "shx": "0.3.4",
+    "slash": "3.0.0",
     "storybook": "10.4.0",
     "sync-request": "6.1.0",
     "tailwindcss": "4.3.0",
