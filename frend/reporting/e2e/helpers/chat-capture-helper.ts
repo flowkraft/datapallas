@@ -59,8 +59,25 @@ export type Settle = 'text' | 'diagram' | 'chart' | 'table';
 // Provision button), and a provider key is saved in AI Providers (the navbar gear, Team & AI Settings), where the Agora's key-proxy
 // keeps it (no `.env`, never shown again).
 
-/** Open Team & AI Settings (AI Providers) from the navbar gear and report whether it opened. MUST be on /agents. */
+/**
+ * Open Team & AI Settings (AI Providers) from the navbar gear and report whether it opened. MUST be on /agents.
+ *
+ * The gear is in the server's HTML, and its click does something only once React has hydrated it: a click before that
+ * is lost and the menu never opens. `next dev` (the e2e loop) sends a page's code after its HTML: the Agora's e2e start
+ * clicked 0.8 s after domcontentloaded and the menu never came (2026-12-04). React marks each element it hydrates
+ * with its props (`__reactProps$<id>`), so the click waits for that mark on the gear.
+ */
 export async function openSettingsDialog(page: Page): Promise<boolean> {
+  const gearWorks = await page
+    .waitForFunction(() => {
+      const gear = document.querySelector('#navbar-settings-button');
+      return !!gear && Object.keys(gear).some((k) => k.startsWith('__reactProps$'));
+    }, null, { timeout: 10_000 })
+    .then(() => true, () => false);
+  if (!gearWorks) {
+    console.warn('[cfg] Settings did not open: no navbar gear React had hydrated within 10 s (is the page on /agents?)');
+    return false;
+  }
   await page.locator('#navbar-settings-button').click({ timeout: 10_000 }).catch(() => {});
   await page.locator('#settings-team-ai-button').click({ timeout: 10_000 }).catch(() => {});
   return page
