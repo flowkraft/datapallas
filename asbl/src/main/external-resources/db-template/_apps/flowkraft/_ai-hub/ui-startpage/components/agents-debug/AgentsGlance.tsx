@@ -120,10 +120,10 @@ export function ClearStuckRun({ agent }: { agent: string }) {
     <div className="mt-1 text-xs flex flex-wrap items-center gap-2" data-testid="clear-stuck">
       {step === "idle" && <button type="button" className="btn btn-xs btn-error btn-outline" data-testid="clear-stuck-run" onClick={() => setStep("sure")}>Clear stuck run</button>}
       {step === "sure" && <Sure testId="clear-stuck-sure" onYes={run} onNo={() => setStep("idle")} />}
-      {step === "working" && <span className="inline-flex items-center gap-1"><span className="loading loading-spinner loading-xs" />Clearing …</span>}
+      {step === "working" && <span className="inline-flex items-center gap-1" data-testid="clear-stuck-working"><span className="loading loading-spinner loading-xs" />Clearing …</span>}
       {step === "freed" && <span className="text-success" data-testid="clear-stuck-freed">The run is cleared.</span>}
       {step === "still" && <span className="text-error" data-testid="clear-stuck-still">Still stuck{still?.why ? ` (${still.why})` : ""}. Restart Letta Code: <RestartLettaCode busyNames={still?.working.length ? still.working : undefined} /></span>}
-      {err && <span className="text-error">{err}</span>}
+      {err && <span className="text-error" data-testid="clear-stuck-error">{err}</span>}
     </div>
   );
 }
@@ -143,8 +143,8 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
   const count = (s: Live["state"]) => (live ? [...live.rows.values()].filter((l) => l.state === s).length : 0);
   return (
     <div data-testid="glance" className="mb-4">
-      {error && <div className="alert alert-error text-sm">{error}</div>}
-      {!rows && !error && <div className="text-base-content/60 text-sm">Loading …</div>}
+      {error && <div className="alert alert-error text-sm" data-testid="glance-error">{error}</div>}
+      {!rows && !error && <div className="text-base-content/60 text-sm" data-testid="glance-loading">Loading …</div>}
       {rows && live && (
         <div className="flex flex-wrap gap-2 mb-3 items-center" data-testid="glance-summary">
           {(["working", "waiting", "stuck", "idle"] as const).filter((s) => count(s) > 0 || s === "working" || s === "idle").map((s) => <span key={s} className={`badge ${CHIP[s].cls}`}>{count(s)} {CHIP[s].text.toLowerCase()}</span>)}
@@ -187,7 +187,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
                       <div className="text-xs" data-testid="glance-compactions">Compactions: {r.compactions}{r.lastCompaction ? <span className="text-base-content/60"> · last {ago(r.lastCompaction)}</span> : null}</div>
                     </td>
                     <td className="text-xs whitespace-nowrap align-top" title={r.lastToolCall ? `last: ${when(r.lastToolCall)}` : ""} data-testid="glance-tools">{r.toolCalls}{r.failed ? <span className="badge badge-sm badge-error ml-2">{r.failed} failed</span> : null}</td>
-                    <td className="text-xs whitespace-nowrap align-top" title={when(r.lastRun)}>{ago(r.lastRun)}</td>
+                    <td className="text-xs whitespace-nowrap align-top" data-testid="glance-last-run" title={when(r.lastRun)}>{ago(r.lastRun)}</td>
                   </tr>
                 );
               })}

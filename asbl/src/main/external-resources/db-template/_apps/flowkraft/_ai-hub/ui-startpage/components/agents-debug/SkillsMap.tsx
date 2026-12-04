@@ -101,11 +101,11 @@ export default function SkillsMap({ onClose }: { onClose: () => void }) {
 
   const footer = (
     <div className="flex items-center justify-between gap-2 w-full">
-      <span className="text-xs text-base-content/60" data-testid="skills-pending">{phase === "map" && (changes.length ? <><b>{changes.length}</b> change(s) waiting: {count("add")} to give, {count("remove")} to take away, {count("sync")} to refresh <button type="button" className="link" onClick={() => setPending({})}>clear</button></> : "Click a circle to wish a change.")}</span>
+      <span className="text-xs text-base-content/60" data-testid="skills-pending">{phase === "map" && (changes.length ? <><b>{changes.length}</b> change(s) waiting: {count("add")} to give, {count("remove")} to take away, {count("sync")} to refresh <button type="button" className="link" data-testid="skills-clear" onClick={() => setPending({})}>clear</button></> : "Click a circle to wish a change.")}</span>
       <span className="flex gap-2">
         {phase === "map" && <button type="button" className="btn btn-sm btn-primary" disabled={!changes.length} data-testid="skills-review-button" onClick={() => setPhase("review")}>Review {changes.length || ""} change(s)</button>}
-        {phase === "review" && <><button type="button" className="btn btn-sm btn-primary" disabled={busy.length > 0} data-testid="skills-apply" onClick={apply}>Apply</button><button type="button" className="btn btn-sm btn-ghost" onClick={() => setPhase("map")}>Back</button></>}
-        {phase === "done" && <button type="button" className="btn btn-sm btn-outline" onClick={again}>Back to the map</button>}
+        {phase === "review" && <><button type="button" className="btn btn-sm btn-primary" disabled={busy.length > 0} data-testid="skills-apply" onClick={apply}>Apply</button><button type="button" className="btn btn-sm btn-ghost" data-testid="skills-back" onClick={() => setPhase("map")}>Back</button></>}
+        {phase === "done" && <button type="button" className="btn btn-sm btn-outline" data-testid="skills-back-to-map" onClick={again}>Back to the map</button>}
         <button type="button" className="btn btn-sm btn-ghost" disabled={phase === "run"} data-testid="skills-close" onClick={onClose}>Close</button>
       </span>
     </div>
@@ -113,9 +113,9 @@ export default function SkillsMap({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal testId="skills-modal" wide busy={phase === "run"} onClose={onClose} footer={footer}
-      title={<><span>Manage Skills</span>{phase === "map" && <button type="button" className="btn btn-xs btn-outline ml-3" onClick={load} disabled={scanning}>{scanning ? "Rescanning…" : "Rescan"}</button>}</>}>
+      title={<><span>Manage Skills</span>{phase === "map" && <button type="button" className="btn btn-xs btn-outline ml-3" data-testid="skills-rescan" onClick={load} disabled={scanning}>{scanning ? "Rescanning…" : "Rescan"}</button>}</>}>
       {error && <div className="alert alert-error text-xs mb-2" data-testid="skills-error">{error}</div>}
-      {!data && !error && <div className="text-base-content/60"><span className="loading loading-spinner loading-xs mr-2" />Reading the agents and the hub&apos;s skills…</div>}
+      {!data && !error && <div className="text-base-content/60" data-testid="skills-loading"><span className="loading loading-spinner loading-xs mr-2" />Reading the agents and the hub&apos;s skills…</div>}
       {data && phase === "map" && (
         <>
           <p className="text-xs text-base-content/60 mb-2">Which agent has which skill. Click a circle to change it, then review and apply: a skill given is written into the agent&apos;s memory, one taken away is deleted from it, a refresh brings the hub&apos;s current text. The choices stay across a sync or a memory reset.</p>
@@ -131,7 +131,7 @@ export default function SkillsMap({ onClose }: { onClose: () => void }) {
                   {agents.map((a) => (
                     <th key={a.key} className="text-center" title={a.error ?? ""} data-testid={`skills-col-${a.key}`}>
                       <div className="flex flex-col items-center gap-1"><AgentFace agent={a.key} size={30} withName={false} /><span className="text-xs">{nameOf(a.key)}</span>
-                        {working[a.key] ? <span className="badge badge-xs badge-warning">working</span> : a.error ? <span className="badge badge-xs badge-error">unreachable</span> : null}</div>
+                        {working[a.key] ? <span className="badge badge-xs badge-warning" data-testid="skills-col-working">working</span> : a.error ? <span className="badge badge-xs badge-error" data-testid="skills-col-unreachable">unreachable</span> : null}</div>
                     </th>
                   ))}
                 </tr>
@@ -151,7 +151,7 @@ export default function SkillsMap({ onClose }: { onClose: () => void }) {
       {phase === "review" && (
         <div data-testid="skills-review">
           <div className="mb-2"><b>{changes.length}</b> change(s) for {involved.length} agent(s):</div>
-          <ul className="list-disc ml-5 mb-2">{involved.map((k) => <li key={k}><b>{nameOf(k)}</b>{working[k] && <span className="badge badge-sm badge-warning ml-2">working now</span>}: {changes.filter((c) => c.agent === k).map(opText).join(", ")}</li>)}</ul>
+          <ul className="list-disc ml-5 mb-2">{involved.map((k) => <li key={k} data-testid="skills-review-agent" data-agent={k}><b>{nameOf(k)}</b>{working[k] && <span className="badge badge-sm badge-warning ml-2">working now</span>}: {changes.filter((c) => c.agent === k).map(opText).join(", ")}</li>)}</ul>
           <div className="text-xs text-base-content/60">The agent sees the change from its next turn. Nothing else in its memory is touched.</div>
           {busy.length > 0 && <div className="text-error font-semibold text-xs mt-2" data-testid="skills-busy">{busy.map(nameOf).join(", ")} {busy.length === 1 ? "is" : "are"} working right now. Wait until idle: this window checks every 5 seconds.</div>}
         </div>
@@ -160,7 +160,7 @@ export default function SkillsMap({ onClose }: { onClose: () => void }) {
         <div data-testid="skills-progress">
           {phase === "run" && <div className="font-semibold mb-2">Applying the changes, one agent after the other. Please keep this window open.</div>}
           <ul>{involved.map((k) => { const o = outcome[k] ?? { state: "wait" as const }; return (
-            <li key={k} className="mb-1">{o.state === "done" ? "✓ " : o.state === "error" ? "✗ " : o.state === "now" ? <span className="loading loading-spinner loading-xs mr-1" /> : "· "}<b>{nameOf(k)}</b>: {o.state === "wait" ? "waiting" : o.state === "now" ? "working…" : o.error ? <span className="text-error">{o.error}</span> : null}
+            <li key={k} className="mb-1" data-testid="skills-progress-agent" data-agent={k} data-state={o.state}>{o.state === "done" ? "✓ " : o.state === "error" ? "✗ " : o.state === "now" ? <span className="loading loading-spinner loading-xs mr-1" /> : "· "}<b>{nameOf(k)}</b>: {o.state === "wait" ? "waiting" : o.state === "now" ? "working…" : o.error ? <span className="text-error">{o.error}</span> : null}
               {o.results && <ul className="text-xs ml-5">{o.results.map((r) => <li key={r.skill}>{opText(r)}: {r.error ? <span className="text-error">{r.error}</span> : r.op === "remove" ? `${r.removed} file(s) deleted` : r.written ? `${r.written} file(s) written` : "already up to date"}</li>)}</ul>}
             </li>); })}</ul>
           {phase === "done" && <div className="mt-3 font-semibold" data-testid="skills-done">{involved.some((k) => outcome[k]?.state === "error") ? "Finished, but not everything worked (red lines). The rest is done." : `Done for ${involved.length} agent(s).`}</div>}

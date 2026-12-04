@@ -87,9 +87,9 @@ export default function EventsTable({ mode, agent, active = true, testId }: { mo
   return (
     <div data-testid={testId} className="mb-4">
       {mode !== "compactions" && <input type="search" className="input input-bordered input-sm w-full mb-3" placeholder="Search (% matches anything): Bash, a file name, a word …" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid={`${testId}-search`} />}
-      {error && <div className="alert alert-error text-sm">{error}</div>}
-      {!items && !error && <div className="text-base-content/60 text-sm">Loading …</div>}
-      {items && items.length === 0 && <div className="text-base-content/60 text-sm">{q ? "Nothing matches." : mode === "compactions" ? "No compactions yet." : mode === "tools" ? "No tool calls yet." : "No other events yet."}</div>}
+      {error && <div className="alert alert-error text-sm" data-testid={`${testId}-error`}>{error}</div>}
+      {!items && !error && <div className="text-base-content/60 text-sm" data-testid={`${testId}-loading`}>Loading …</div>}
+      {items && items.length === 0 && <div className="text-base-content/60 text-sm" data-testid={`${testId}-none`}>{q ? "Nothing matches." : mode === "compactions" ? "No compactions yet." : mode === "tools" ? "No tool calls yet." : "No other events yet."}</div>}
       {items && items.length > 0 && (
         <div className="overflow-x-auto">
           <table className="table table-sm">
