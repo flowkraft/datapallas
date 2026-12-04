@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T16:29:21Z, tmux kraft-dp-api-contracts): RUNNING — TODO 40 checks green (site build, vitest, the three checks); ticking and committing
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T16:29:52Z, tmux kraft-dp-api-contracts): RUNNING — TODO 40 ticked (the website f9e35588, product 597c4eab); TODO 41 next (hand-over)
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -867,8 +867,8 @@ CLI and REST:
   check` in the CLI and `GET /api/system/license/status` in REST (paired in `common/areas.txt`, TODO 24).
 - ~~Dead code: `JobsService.doResume` and `doBurst` (no callers); `oauth/EmailOAuthController.java` (no
   `@RestController`).~~ (removed, TODO 18)
-- Seen by TODOs 4 and 5 (2026-12-03): `jasper` is registered twice, at the root and as `job jasper`
-  (`cli/commands.txt`); the license endpoints are registered as `/api/system/license/`, with the trailing slash
+- Seen by TODOs 4 and 5 (2026-12-03): ~~`jasper` is registered twice, at the root and as `job jasper`
+  (`cli/commands.txt`)~~ (fixed, TODO 24: only `job jasper`); the license endpoints are registered as `/api/system/license/`, with the trailing slash
   Angular calls (`rest/endpoints.txt`).
 - Seen by TODO 6 (2026-12-03): ~~`config/_defaults/reporting.xml` has `<showadditionaltransformations>` (the class
   reads `showadditionaltransformation`) and `<transformationoptions>`, which no code reads (in
@@ -897,7 +897,8 @@ CLI and REST:
   `fetchError` and `renderError` and has `reload(params)`) `rb-parameters`, `rb-report` and `rb-slicer` send
   `Content-Type: application/json` on GET. `rb-map` takes its shapes from `/geojson/` on the page's own origin.
 - Seen by TODO 12 (2026-12-04): Chat2DB's `POST /api/sql` is the one route that reads no `X-Chat2DB-Key` (connect
-  and ask do); its caller is the db-query skill (`db_query.py`), which sends none. The started installation
+  and ask do); its caller is the db-query skill (`db_query.py`), which sends none. (Still so after TODO 39; its SQL
+  now runs through DataPallas run-sql with Chat2DB's token, on a database the user connected only.) The started installation
   lists no connections and no cubes while Show Samples is off, even though the sample connection answers its schema
   and SQL.
 - Seen by TODO 13 (2026-12-04): ~~the desktop app's main process handles 13 channels no renderer sends to (the
@@ -905,7 +906,8 @@ CLI and REST:
   `open-html-in-browser`, the eight `jetpack.*` the renderer does itself) and sends 4 no renderer listens to
   (`backend-ready`, `splash-progress`, `renderer.init.retry`, `open-html-in-browser-error`); all in
   `known-departures.json`.~~ (fixed, TODO 27: main handles and sends only what the renderer uses) The WebSocket endpoint and topics match on both sides.
-- Seen by TODO 14 (2026-12-04): the rules find 82 departures (`known-departures.json`): web components 35 (six types
+- Seen by TODO 14 (2026-12-04): ~~the rules find 82 departures (`known-departures.json`)~~ (fixed, TODOs 19-34: none
+  left but CallerUrlsSpec's `/api/system/license/{action}`, two registered paths by design): web components 35 (six types
   given their own way, e.g. `data` typed `any` in rb-chart; 27 base attributes, events or `reload(params)` lacking on
   the data widgets, rb-report and rb-parameters most; `rows` in rb-drill-rows, `lockedParameters` in rb-parameters),
   Java 38 (bare `{id}` in five controllers, `connectionCode` 9 times, `rowCount` 4 times, `reportData`,
@@ -913,8 +915,9 @@ CLI and REST:
   cube DSL 9 (`sql_table`, `sql_alias`, `access_filter`, `drill_members`, `title` for `label`, and four trailing
   underscores: `extends_`, `public_`, `case_`, `else_`)~~ (fixed, TODO 32: `table`, `alias`, `accessFilter`,
   `drillDown`, `label`, `basedOn`, `visible`, `cases`, `otherwise`). The other DSLs' keywords are camelCase already.
-- Seen by TODO 15 (2026-12-04): `system test-sms` and `connection test-sms` both test SMS through Twilio, from the
-  settings file and from a connection (or `-c`); the e2e spec interface-client-cli calls `system test-sms`.
+- Seen by TODO 15 (2026-12-04): ~~`system test-sms` and `connection test-sms` both test SMS through Twilio, from the
+  settings file and from a connection (or `-c`); the e2e spec interface-client-cli calls `system test-sms`.~~ (fixed,
+  TODO 24: `connection test-sms` only)
   `/api/analytics/aggregators` and its display names have no caller in the web components or the Agora (only the e2e
   spec interface-client-rest); they move with the pivot (TODO 22), which may also find them unneeded. (TODO 22: moved
   to `/api/queries/pivot/aggregators`, the author's side, kept; the web components' unused client for them removed.)
@@ -946,11 +949,13 @@ REST naming and shapes:
   slicers off their own narrowed value query as a published slicer does; the author's cube SQL is `/cubes/{cubeId}/sql`;
   the server pivot takes the browser engine's `valueFilter`, which also fixes the server keeping only the values the
   reader had unticked.)
-- The areas outside the three paradigms (`/api/system` 47 endpoints, of which files `/api/system/fs` 17; users and
-  groups `/api/iam` 18; ~~`/api/embed` 4~~) have not been read against the conventions yet. (TODO 19 read `/api/embed`:
+- ~~The areas outside the three paradigms (`/api/system` 47 endpoints, of which files `/api/system/fs` 17; users and
+  groups `/api/iam` 18; `/api/embed` 4) have not been read against the conventions yet.~~ (fixed, TODO 20 read
+  `/api/system` and `/api/iam`, a light touch: typed bodies, the error shape) (TODO 19 read `/api/embed`:
   typed bodies, `attributes`, `{linkId}` and the error shape `{error, message}`; a malformed `ttlSeconds` or
   `expiresInDays` is now refused with 400 instead of read as the default.)
 - 38 of 68 request bodies and most answers are `Map<String,Object>`, so their keys are undocumented and unchecked.
+  (2026-12-04, after TODO 40: 28 of 66 bodies, `rest/endpoints.txt`.)
 - ~~`upload-and-burst`, `upload-and-burst-many`, `upload-and-qa` only upload (`UploadController:31-118`).~~ (Fixed, TODO 23: one `POST /api/jobs/input-files`, one or more `files` parts, answers the stored files' paths.)
 
 Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs and the e2e specs; TODO 15 re-checks):
@@ -977,8 +982,9 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
   keywords for the editors' round trip); a seed run is a job tracked outside `/jobs` (`run-seed/{jobId}`;
   `seed-status` is the state of the seed tables, not of a run, TODO 18); a merge takes two calls (`merge-prepare-list` writes the list file the CLI reads). Where it serves
   them well: `jobs` and `job`, `reports`, `cubes`, `connections`, `explorations`, `embed`, and the helpers.
-- The website's REST page (`advanced/api.mdx`, "API Domains") names paths the server does not have (`/api/jobs/burst`,
-  `/generate`, `/merge`, `/api/starter-packs`, `/api/license`).
+- ~~The website's REST page (`advanced/api.mdx`, "API Domains") names paths the server does not have (`/api/jobs/burst`,
+  `/generate`, `/merge`, `/api/starter-packs`, `/api/license`).~~ (fixed, TODO 40: "API Areas", every path in
+  `rest/endpoints.txt`)
 - Claude's proposal, the starting point for TODO 15 (re-check it; the owner reviews it at the end). Today's
   split stays where it serves its use case; it changes only where one use case is spread over several areas or one
   area mixes several:
@@ -1060,17 +1066,19 @@ Chat2DB:
 
 Sign-in:
 
-- Every machine caller holds the same installation key, and with it every role: the Agora, Chat2DB, the agents, the
+- ~~Every machine caller holds the same installation key, and with it every role: the Agora, Chat2DB, the agents, the
   portal samples (they mount `config/_internal` read-only to read it: `grails-playground/docker-compose.yml:28`,
   `next-playground/docker-compose.yml:21`) and the desktop shell. A portal that only mints embed tokens holds admin
-  rights, and no single caller can be revoked.
+  rights, and no single caller can be revoked.~~ (fixed, TODOs 36-37: each machine caller its own token and role,
+  `security/callers.txt`; the desktop shell keeps the installation key)
 - Each surface checks sign-in its own way (Spring Security, `AGORA/middleware.ts`, `chat2db-access.ts`); only the last
   one asks DataPallas instead of deciding itself.
 
 The smaller APIs:
 
-- None of them is written down or tested as a contract: the WebSocket topics and messages, the desktop shell's IPC
-  channels, Chat2DB's routes, the portal samples' calls.
+- ~~None of them is written down or tested as a contract: the WebSocket topics and messages, the desktop shell's IPC
+  channels, Chat2DB's routes, the portal samples' calls.~~ (fixed, TODOs 12-13: `websocket/`, `desktop-ipc/`,
+  `chat2db/`, `security/callers.txt`)
 
 Groovy DSLs and data scripts (re-check each; counts from the shipped files):
 
@@ -1106,7 +1114,8 @@ Groovy DSLs and data scripts (re-check each; counts from the shipped files):
   datasets; `labelField`, `seriesField`; ~~pivot's `vals`~~), the name a person sees (`label` in chart datasets, slicers
   and parameters; ~~`title` in tabulator columns~~). (TODO 29: pivot's `values`, a tabulator column's `label`; the
   cube's `label`, TODO 32.)
-- The data scripts carry Java ceremony and copied protocol (53 shipped `*-script.groovy`): 41 begin with imports; 41
+- ~~The data scripts carry Java ceremony and copied protocol (53 shipped `*-script.groovy`):~~ (fixed, TODO 33:
+  `params`, `component('id') { }`, `query(sql)`, the common imports implicit; the generator writes the same) Was: 41 begin with imports; 41
   read the parameters through `ctx.variables.getUserVariables(ctx.token ?: '')` and convert them themselves
   (`LocalDate.parse` with a `DateTimeFormatter`, `ParameterTypes.typed` inside a copied closure, comma lists split by
   hand); 43 repeat `if (!componentId || componentId == '<id>')` before each block, after `def componentId =
@@ -1122,6 +1131,19 @@ Groovy DSLs and data scripts (re-check each; counts from the shipped files):
   and its format carries the decimals)
   `dsl/jsononly/README.md` requires each DTO to match its web component's `options`.
 - No `slicer` DSL file is shipped; the Agora's DSL mappers (`dsl-sync/*.ts`) have no unit tests (re-check).
+
+- Seen by TODOs 39-40 (2026-12-04), left for the owner:
+  - `rb-cube-renderer` sends `selectionChanged` with the selection twice, `selectedDimensions`/`selectedMeasures`/... and
+    `dimensions`/`measures`/`segments`/`filters` (`RbCubeRenderer.wc.svelte:997`, added so no host had to change):
+    two names for one thing; one goes with its hosts (the Agora, the Angular app, the e2e specs).
+  - The Agora's `DslExampleDialog.tsx:19` still titles the value widget "Number (rb-value)" (TODO 34: `value`).
+  - The website's dashboard-demo `steps.json` files (25, `public/images/docs/dashboard-demos/*/`) and the screenshots
+    of `dashboards.mdx`, the algo-trading post and the parameters page show the old DSL and the "Number" name; the
+    product's e2e build-shots write them, which this run may not run.
+  - The contract server's container reads one sample script as non-UTF-8 ("Mre Paillarde" in
+    `topCustomersByRevenue`): the JVM's default charset there.
+  - The website's build needs `prisma generate` after a schema change (the shared `node_modules` held an older client,
+    so the payments admin page failed its type check until then).
 
 Linters, the baseline (TODO 3, measured 2026-12-03 in `datapallas-ci` on a scratch copy; a measure, not a target, the
 hand-over counts again with the same commands). Commands, from the repo root unless said: the Java compile `mvn -pl
@@ -2727,7 +2749,7 @@ The website describes the API as it is now (2026-12-04; three parts done in para
 - Decided: a mock data answer keeps the site's readable `reportName`; `headerFilterParams([values: [...]])` (the old block form was a Groovy subscript the parser read as nothing); favicon.ico and themes.css staged with the bundle, as the npm script stages them; jr.sh/jr.bat/JasperLegacyRunner take `--param` like `job jasper`.
 - Left for the owner (not this TODO's to change): 25 `public/images/docs/dashboard-demos/*/steps.json` and the screenshots of dashboards.mdx, the algo-trading post and the parameters page show the old DSL and the "Number" name; they come from the product's e2e build-shots, which this run may not run. Findings for TODO 41: rb-cube-renderer's `selectionChanged` carries the selection under two names (`selected*` and `dimensions`/`measures`/...); the Agora's DslExampleDialog still says "Number (rb-value)"; the contract server's container reads a sample script as non-UTF-8 ("Mre Paillarde").
 - UI specs touched: none (the website has no Playwright or Robot specs in this plan; the product's e2e specs do not read the site).
-- [ ] 41. Hand-over. Regenerate the report; count the warnings per component and the lint findings per linter against
+- [x] 41. Hand-over. Regenerate the report; count the warnings per component and the lint findings per linter against
   TODO 3's baseline (measures, not targets); check that every area change in `common/areas.txt` is done (the areas
   rule test has no departure left), or name the ones left, and why, in the RUN SUMMARY; update "Findings" (strike what
   was fixed) and "Conventions"; write the RUN SUMMARY with the run's commits, what the Windows build machine still
@@ -2735,6 +2757,14 @@ The website describes the API as it is now (2026-12-04; three parts done in para
   whether it would have failed without the update, and per Phase 3 TODO "kept for compatibility: nothing" (or the
   protected-area change and its migration rule). Done when: the RUN SUMMARY is written and every TODO is ticked or has
   a note saying why not.
+Hand-over written (RUN SUMMARY, 2026-12-04).
+- The report regenerated (`mvn package` in the module: 19 warnings, 49 tests with results); it now lists `security/` ("Sign-in and machine callers", TODO 35's folder was missing from the menu: report.test failed) and the Agora's, the agents' and Chat2DB's sign-in lines say their own tokens.
+- Linters counted again with TODO 3's commands (table in the RUN SUMMARY): Java compile 774 -> 686, SpotBugs server 728 -> 685, PMD server 350 -> 327, Agora ESLint 167 -> 142, svelte-check 28 -> 25, ruff 163 -> 98; `bkend/common` rose (SpotBugs +6, PMD +15) where the report settings lookup moved in (TODO 24).
+- Areas: every change of `common/areas.txt` done; `areas.test.ts` has no departure; the one departure left anywhere is CallerUrlsSpec's license `{action}` path.
+- Findings: 10 struck or brought up to date (jasper twice, test-sms twice, the 82 departures, the helper areas read, Map bodies 28 of 66, the website's REST page, one key for every machine caller, the smaller APIs' contracts, the data scripts' ceremony; Chat2DB's `/api/sql` key still open, noted); the run's open items added. Conventions already say what TODOs 35-40 settled; unchanged.
+- The module's whole run found a server fault: two creates of one username at once answered 500 (the check and the insert are two steps); `IamService.createUser` now answers the same duplicate (409) when its insert meets the name; `IamServiceTest` new test failed on the old service (41 run, 1 failure) and passes (41/41). Then the module's whole run: 6558 tests, 0 failures; the module's lint clean.
+- Kept for compatibility: nothing, for every Phase 3 TODO (in the RUN SUMMARY).
+- UI specs touched: none.
 
 ## When to stop
 
@@ -2751,4 +2781,70 @@ The website describes the API as it is now (2026-12-04; three parts done in para
 
 ## RUN SUMMARY
 
-(empty: no run yet)
+Run of 2026-12-03 20:52 UTC to 2026-12-04 (tmux `kraft-dp-api-contracts`, unattended, no stop for review: the owner,
+20:41). Every TODO, 1 to 41, is ticked; each decision is noted under its TODO for the owner to correct.
+
+**Commits** (one per TODO, `products/reportburster` main): 1 `7d98cd98`, 2 `ec92da7d`, 3 `21eb8442`, 4 `1189fd6f`,
+5 `3bf97909`, 6 `cbcfaaf3`, 7 `f5a15a4a`, 8 `a2775bc5`, 9 `e068ab90`, 10 `73706204`, 11 `31398f33`, 12 `03752ff9`,
+13 `87af7038`, 14 `8ecf782b`, 15 `3f358b60`, 16 `938a5c57`, 17 `3bf35d95`, 18 `a2c909f1`, 19 `f08c3105`,
+20 `4c7fca2a`, 21 `b99fad6f`, 22 `e7dc857e`, 23 `ab3e9c70`, 24 `a002b01b`, 25 `aa77972b`, 26 `d7809c8f`,
+27 `e1d6b63f`, 28 `602efffc`, 29 `ec18bdf3`, 30 `5ae90d5f`, 31 `ed265784`, 32 `d8e7ab02`, 33 `fbf61898`,
+34 `0e00da79`, 35 `24368b24`, 36 `4043c761`, 37 `72f484db`, 38 `8cab1c06`, 39 `c98e190e`, 40 `597c4eab`, 41 (this
+hand-over). The website (`company-biz`): `f9e35588` (TODO 40, its pages only). Pushed once, at the end (open question
+1; no release waited between sign-off and upload). The site goes live only when the owner says so, with the DataPallas
+version that carries these changes.
+
+**The Windows build machine** (TODO 2): it has what the module needs (JDK 17, Maven, Node 20, Python 3.13 with venv
+and ensurepip); its first pack downloads the npm and pip packages. For the owner: whether pip finds Python 3.13 wheels
+for every pin of Chat2DB's `requirements.txt` shows in the next Windows pack (fewer pins since TODO 39: no JDBC
+bridge, no Java in its image).
+
+**Kept for compatibility: nothing**, for every Phase 3 TODO (18 to 40): no old name, alias or second path was kept.
+No protected area changed: the bursting scripts' `ctx` names and the settings files are as they were, so no updater
+migration rule was needed (the data scripts' `componentId` variable and the REST `parameter-options` answer's
+`options` key stay because they are not renamed, TODO 22 and TODO 30 notes).
+
+**The areas**: every area change of `common/areas.txt` is done (no `move` line is left, `areas.test.ts` has no
+departure; every CLI command is paired with its REST counterpart or none and why). The one departure left in
+`known-departures.json` is CallerUrlsSpec's `POST /api/system/license/{action}` (two registered paths, by design).
+
+**Tests.** Existing tests updated, each in the TODO that changed what it reads (the notes name them): the server's
+JUnit classes (run one class at a time, TESTS), the module's specs and lanes, the web components' units, the Agora's
+node tests, the updater's rules (no change needed), the Python tests. Run: every one named in a note, at its TODO;
+the module's whole run once at the end (`module-test.sh`, every lane: Spock, TypeScript, Python): 6558 tests, 0 failures, after two fixes it found: two test files creating one person at once got a 500 from the server (a create that loses the race to its own name's insert now answers 409, as the controller promises; `IamServiceTest` has a test that failed before), and the report's menu lacked `security/` (TODO 35's folder; now "Sign-in and machine callers", and the Agora's, the agents' and Chat2DB's sign-in lines say their own tokens). The report is regenerated (`mvn package`: 19 warnings, 49 tests with results). Playwright and Robot Framework tests were updated by reading only and
+never run (TESTS); each note says, per file, whether it would have failed without the update. In short:
+- Would have failed without the update: TODO 18 (interface-client-rest merge, auth-authorization-server resume),
+  19 (canvas specs, cube-modes-parity, chat2db.screens, auth-authorization-server, auth-embed-share), 21
+  (interface-client-rest cube SQL, auth-authorization-server, auth-embed-share), 22 (auth-authorization-server,
+  auth-embed-share, auth-authorization-desktop, interface-client-rest, cube-stories, dashboard-demos, explore-data),
+  24 (interface-client-cli), 26 (DataPallas-Server-Auth.robot:171, auth specs, canvas-mechanics, dashboard-demos,
+  the screens specs), 29, 30 and 34 (the dashboard-demos recipes and runner, canvas-mechanics, explore-data specs,
+  reporting specs), 32 (cubes-definitions, cubes.screens, interface-client-rest), 33 (auth-authorization-desktop,
+  recipe 23), 38 (two explore-data unit files that load the moved client module).
+- Would not have failed (comments, or a check that accepted any answer): cube-modes-parity's delay (21), the
+  run-sql error in interface-client-rest (22), the top-level `jasper` test that went (24), comment-only edits in 26,
+  31 and 32, canvas-parity in 30 (it compared nothing).
+- No spec touched: TODOs 20, 23, 25, 27, 28, 35, 36, 37 (the clean-state helper keeps `tokens/`), 39, 40.
+
+**Linters at the hand-over** (TODO 3's commands, on a synced scratch copy; a measure, not a target), baseline then now:
+| Linter | Baseline (TODO 3) | Hand-over |
+|---|---|---|
+| Java compile of `bkend/server` (Error Prone, NullAway) | 774 | 686 |
+| SpotBugs `bkend/common` / `reporting` / `server` / `update` | 302 / 148 / 728 / 9 | 308 / 151 / 685 / 9 |
+| PMD `bkend/common` / `reporting` / `server` / `update` | 135 / 98 / 350 / 1 | 150 / 99 / 327 / 1 |
+| Angular ESLint, projects app / e2e | 62 / 23 | 61 / 23 |
+| Agora ESLint | 167 | 142 |
+| `svelte-check` of the web components (per file) | 28 | 25 |
+| ruff over Chat2DB and the skills' scripts | 163 | 98 |
+| The module's own `npm run lint` and Groovy compile | 0 | 0 |
+
+The rises are where code moved in or was added (`bkend/common`: the report settings lookup, `ReportSettingsFiles`,
+moved there in TODO 24; PMD +15 complexity, SpotBugs +6 `PATH_TRAVERSAL_IN` and `EI_EXPOSE_REP`; `bkend/reporting`
++3 `PATH_TRAVERSAL_IN`); the raw reports
+are in the run's scratch folder (`lint41/`), the per-rule counts by `lint-count.py`.
+
+**For the owner**: the open questions took their defaults (2: `api-key` removed; 3: CLI run-sql unrestricted; 4: no
+`test:units`; 6: tokens by REST and the CLI, a screen later). Findings left open are listed in "Findings" (those this
+run fixed are struck); the newest, seen by TODOs 39-40: two names in `selectionChanged`, the "Number" title in the
+Agora's DSL example dialog, the website's demo screenshots and `steps.json` (written by the e2e build-shots), the
+contract server's charset, `prisma generate` before a website build.

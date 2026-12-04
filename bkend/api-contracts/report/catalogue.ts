@@ -163,7 +163,7 @@ export const APIS: Api[] = [
     purpose: "The AI Hub's own HTTP routes (Next.js) and its client of the DataPallas API.",
     callers: "The Agora's pages in the browser.",
     area: 'Its own routes; its calls to DataPallas use the REST areas.',
-    signIn: "The Agora's session; its calls to DataPallas carry the installation's API key.",
+    signIn: "The Agora's session; its calls to DataPallas forward the signed-in person's session and XSRF token.",
     folders: ['agora'],
     view: 'swagger-agora',
     contracts: [
@@ -179,7 +179,7 @@ export const APIS: Api[] = [
     purpose: "The agents' routes in the Agora, the skills' scripts and the key-proxy's doors.",
     callers: 'The agents (Letta), Kilo Code, the voice pages.',
     area: 'Its own routes; the skills call the REST areas.',
-    signIn: "The Agora's session; the skills carry the installation's API key.",
+    signIn: "The Agora's session; the skills carry their own machine token (agent-skills), Kilo Code its own (kilo-code).",
     folders: ['agents'],
     view: 'swagger-agents',
     contracts: [
@@ -194,8 +194,8 @@ export const APIS: Api[] = [
     isPublic: false,
     purpose: 'Questions in plain words answered with SQL and rows, streamed (FastAPI).',
     callers: 'The Agora (its Chat2DB routes) and the skill db_query.py.',
-    area: 'Its own; it asks DataPallas for connections.',
-    signIn: '`X-Chat2DB-Key`, and the signed-in user\'s name from the Agora.',
+    area: 'Its own; it asks DataPallas for connections, their schemas and their rows (run-sql).',
+    signIn: '`X-Chat2DB-Key`, and the signed-in user\'s name from the Agora; to DataPallas, its own machine token (chat2db).',
     folders: ['chat2db'],
     contracts: [
       { what: 'chat2db/routes.txt', test: 'chat2db/test_routes.py', level: 'metadata' },
@@ -227,6 +227,23 @@ export const APIS: Api[] = [
     signIn: 'None: both sides run in one process tree.',
     folders: ['desktop-ipc'],
     contracts: [{ what: 'desktop-ipc/channels.txt', test: 'desktop-ipc/channels.test.ts', level: 'text' }],
+    examples: [],
+  },
+  {
+    id: 'security',
+    title: 'Sign-in and machine callers',
+    isPublic: false,
+    purpose: 'How each kind of caller proves who it is on each surface, what is open without a credential, and every machine caller with its own token and the roles it needs.',
+    callers: 'Every caller: people in a browser, the desktop shell, the portals, the AI Hub (the Agora, Chat2DB, the agents, Kilo Code), scripts.',
+    area: 'Sign-in (`/api/auth`, `/api/me`); machine tokens are issued under users and groups (`/api/iam/tokens`, `system token`).',
+    signIn: 'A person: a session with its XSRF token; a machine: its own named token as `X-API-Key`; a visitor of an embedded page: an embed token.',
+    folders: ['security'],
+    contracts: [
+      { what: 'security/sign-in.txt, the server', test: 'security/SignInSpec', level: 'started-server' },
+      { what: 'security/sign-in.txt, the Agora and the web components', test: 'security/sign-in.test.ts', level: 'started-server' },
+      { what: 'security/sign-in.txt, Chat2DB', test: 'chat2db/test_sign_in.py', level: 'executed' },
+      { what: 'security/callers.txt', test: 'security/callers.test.ts', level: 'text' },
+    ],
     examples: [],
   },
   {

@@ -407,6 +407,36 @@ class IamServiceTest {
 				() -> iamService.createUser("dave", null, "Another123!", Role.REPORT_AUTHOR, Tenant.DEFAULT_CODE));
 	}
 
+	/**
+	 * Two creates of one name at the same moment: the second one checks before the first one's insert
+	 * lands, so its own insert meets the UNIQUE constraint. That is the same duplicate, with the same
+	 * distinct failure (409), not an error of the store (500).
+	 */
+	@Test
+	void aDuplicateUsernameCreatedAtTheSameMomentIsRejectedDistinctly() {
+
+		// Given "frank" exists, and a store whose first look for him still misses him
+		iamService.bootstrap();
+		iamService.createUser("frank", null, "FrankPassword123!", Role.JOB_OPERATOR, Tenant.DEFAULT_CODE);
+		IamRepository lateToSee = new IamRepository(database) {
+			private boolean looked;
+
+			@Override
+			public Optional<AppUser> findUserByUsername(String username) {
+				if (!looked) {
+					looked = true;
+					return Optional.empty();
+				}
+				return super.findUserByUsername(username);
+			}
+		};
+		IamService racing = new IamService(lateToSee, new BCryptPasswordEncoder(), fakeLicenseService());
+
+		// When it creates "frank" too, then the insert's UNIQUE violation is the recognisable duplicate
+		assertThrows(IamService.UsernameTakenException.class,
+				() -> racing.createUser("frank", null, "Another123!", Role.REPORT_AUTHOR, Tenant.DEFAULT_CODE));
+	}
+
 	/** Usernames are case-insensitive, so "Alice" cannot shadow "alice". */
 	@Test
 	void usernamesAreCaseInsensitive() {

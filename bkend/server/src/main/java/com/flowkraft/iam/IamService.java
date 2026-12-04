@@ -255,7 +255,15 @@ public class IamService {
 		Tenant tenant = repository.findTenantByCode(tenantCode)
 				.orElseThrow(() -> new IllegalArgumentException("No such tenant: " + tenantCode));
 
-		AppUser created = repository.insertUser(cleanUsername, email, passwordEncoder.encode(password), false);
+		AppUser created;
+		try {
+			created = repository.insertUser(cleanUsername, email, passwordEncoder.encode(password), false);
+		} catch (IllegalStateException e) {
+			// Another create of the same name landed between the check above and this insert: the same duplicate.
+			if (repository.findUserByUsername(cleanUsername).isPresent())
+				throw new UsernameTakenException(cleanUsername);
+			throw e;
+		}
 		repository.upsertMembership(created.id(), tenant.id(), role);
 
 		log.info("Created user '{}' with role {} in tenant '{}'", cleanUsername, role, tenantCode);
