@@ -20,7 +20,7 @@ You MUST use the named (multi-component) form for ALL configurations:
   chart('componentId') { ... }       NOT   chart { ... }
   pivotTable('componentId') { ... }  NOT   pivotTable { ... }
 The componentId must match across three places:
-  1. ctx.reportData('componentId', data) in the Groovy data script
+  1. component('componentId') { ... } in the Groovy data script (in it, ctx.reportData = rows)
   2. component-id="componentId" attribute on the HTML web component
   3. The named DSL block: tabulator('componentId') { ... }
 

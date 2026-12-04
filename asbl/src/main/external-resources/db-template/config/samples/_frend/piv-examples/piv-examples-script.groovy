@@ -16,8 +16,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // One component('id') { } block per visualization. Inside a dashboard each
 // component asks for its own data (?componentId=<id>), and only its block runs;
-// asked for none, every block runs. The rows a block ends with are that
-// component's data.
+// asked for none, every block runs. In a block, ctx.reportData = rows stores
+// that component's data.
 // ─────────────────────────────────────────────────────────────────────────────
 
 log.info("Starting piv-examples data generation...")
@@ -36,7 +36,7 @@ component('salesByRegionSum') {
         [region: 'Latin America', revenue: 134000],
         [region: 'Middle East',   revenue: 87000]
     ].collect { new LinkedHashMap(it) }
-    salesByRegionData
+    ctx.reportData = salesByRegionData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ component('orderCountByProductQuarter') {
         [product: 'Gadget X', quarter: 'Q3'],
         [product: 'Gadget X', quarter: 'Q4']
     ].collect { new LinkedHashMap(it) }
-    orderCountData
+    ctx.reportData = orderCountData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -81,7 +81,7 @@ component('revenueMultiDimension') {
         [region: 'Asia Pacific',  country: 'Japan',   productLine: 'Software',  revenue: 112000],
         [region: 'Asia Pacific',  country: 'Japan',   productLine: 'Services',  revenue: 45000]
     ].collect { new LinkedHashMap(it) }
-    multiDimData
+    ctx.reportData = multiDimData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -102,7 +102,7 @@ component('avgOrderValueByChannel') {
         [salesChannel: 'Enterprise',  orderValue: 3500],
         [salesChannel: 'Enterprise',  orderValue: 4200]
     ].collect { new LinkedHashMap(it) }
-    avgOrderData
+    ctx.reportData = avgOrderData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -119,7 +119,7 @@ component('filteredByStatus') {
         [category: 'Furniture',   revenue: 76000,  status: 'Active'],
         [category: 'Furniture',   revenue: 3500,   status: 'Pending']
     ].collect { new LinkedHashMap(it) }
-    filteredData
+    ctx.reportData = filteredData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -137,7 +137,7 @@ component('sortedRevenue') {
         [region: 'East',    year: '2024', revenue: 345000],
         [region: 'East',    year: '2025', revenue: 398000]
     ].collect { new LinkedHashMap(it) }
-    sortedRevenueData
+    ctx.reportData = sortedRevenueData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -154,7 +154,7 @@ component('customSorters') {
         [region: 'West',          revenue: 198000],
         [region: 'International', revenue: 67000]
     ].collect { new LinkedHashMap(it) }
-    sortersData
+    ctx.reportData = sortersData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -180,7 +180,7 @@ component('pipelineHeatmap') {
         [dealStage: 'Closed Won',    salesRep: 'Marco', dealValue: 190000],
         [dealStage: 'Closed Won',    salesRep: 'Priya', dealValue: 130000]
     ].collect { new LinkedHashMap(it) }
-    heatmapData
+    ctx.reportData = heatmapData
 }
 
 // Grouped bar — larger individual values so side-by-side bars are clearly visible
@@ -202,7 +202,7 @@ component('pipelineGroupedBar') {
         [dealStage: 'Closed Won',    salesRep: 'Marco', dealValue: 255000],
         [dealStage: 'Closed Won',    salesRep: 'Priya', dealValue: 175000]
     ].collect { new LinkedHashMap(it) }
-    groupedBarData
+    ctx.reportData = groupedBarData
 }
 
 // Line chart — values rise through pipeline stages then drop at close
@@ -224,7 +224,7 @@ component('pipelineLineChart') {
         [dealStage: 'Closed Won',    salesRep: 'Marco', dealValue: 200000],
         [dealStage: 'Closed Won',    salesRep: 'Priya', dealValue: 135000]
     ].collect { new LinkedHashMap(it) }
-    lineChartData
+    ctx.reportData = lineChartData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -242,7 +242,7 @@ component('revenuePerUnit') {
         [product: 'Gadget X', quarter: 'Q2', revenue: 38000, quantity: 245],
         [product: 'Gadget X', quarter: 'Q3', revenue: 41000, quantity: 268]
     ].collect { new LinkedHashMap(it) }
-    multiValueData
+    ctx.reportData = multiValueData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -259,7 +259,7 @@ component('fractionOfTotal') {
         [region: 'Latin America', productLine: 'Software',  revenue: 78000],
         [region: 'Latin America', productLine: 'Services',  revenue: 56000]
     ].collect { new LinkedHashMap(it) }
-    fractionData
+    ctx.reportData = fractionData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -285,7 +285,7 @@ component('countUniqueValues') {
         [region: 'Asia Pacific',  quarter: 'Q2', product: 'Gadget X'],
         [region: 'Asia Pacific',  quarter: 'Q2', product: 'Widget B']
     ].collect { new LinkedHashMap(it) }
-    countUniqueData
+    ctx.reportData = countUniqueData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -303,7 +303,7 @@ component('derivedAttributes') {
         [region: 'East',    revenue: 89000, orderDate: '2024-05-18'],
         [region: 'East',    revenue: 95000, orderDate: '2024-12-01']
     ].collect { new LinkedHashMap(it) }
-    derivedData
+    ctx.reportData = derivedData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -321,7 +321,7 @@ component('fieldVisibility') {
         [employee_id: 1007, manager_id: 500, department: 'Engineering', employeeName: 'Suki Hayashi',  salary: 110000, notes: 'Architect',    created_at: '2018-04-30'],
         [employee_id: 1008, manager_id: 503, department: 'Finance',     employeeName: 'Amara Osei',    salary: 92000,  notes: '',             created_at: '2020-08-12']
     ].collect { new LinkedHashMap(it) }
-    fieldVisibilityData
+    ctx.reportData = fieldVisibilityData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -352,7 +352,7 @@ component('salesOverview') {
             }
         }
     }
-    salesOverviewData
+    ctx.reportData = salesOverviewData
 }
 
 log.info("Finished piv-examples data generation.")

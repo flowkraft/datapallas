@@ -7,7 +7,7 @@
 
 // ─── Widget: chart_dd05-chart-rating-vs-units (type=chart, dataSource=sql) ───
 component('chart_dd05-chart-rating-vs-units') {
-    query('''
+    ctx.reportData = query('''
 SELECT p.rating AS rating,
        sum(l.qty) AS units,
        p.name AS product
@@ -23,7 +23,7 @@ ORDER BY rating
 
 // ─── Widget: chart_dd05-chart-discount-vs-return-rate (type=chart, dataSource=sql) ───
 component('chart_dd05-chart-discount-vs-return-rate') {
-    query('''
+    ctx.reportData = query('''
 SELECT p.name AS product,
        round(avg(l.discount_pct), 2) AS discount_pct,
        round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)
@@ -42,7 +42,7 @@ ORDER BY return_rate_pct DESC
 
 // ─── Widget: chart_dd05-chart-top-n-by-margin (type=chart, dataSource=sql) ───
 component('chart_dd05-chart-top-n-by-margin') {
-    query('''
+    ctx.reportData = query('''
 SELECT p.name AS product,
        round(sum(l.line_amount - l.line_cost), 2) AS gross_margin
 FROM dash_demo.order_lines l
@@ -58,7 +58,7 @@ LIMIT :topN
 
 // ─── Widget: chart_dd05-chart-bottom-n-by-margin (type=chart, dataSource=sql) ───
 component('chart_dd05-chart-bottom-n-by-margin') {
-    query('''
+    ctx.reportData = query('''
 SELECT p.name AS product,
        round(sum(l.line_amount - l.line_cost), 2) AS gross_margin
 FROM dash_demo.order_lines l
@@ -74,7 +74,7 @@ LIMIT :topN
 
 // ─── Widget: tabulator_products_products (type=tabulator, dataSource=visual) ───
 component('tabulator_products_products') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."products"
 WHERE "category" = :category

@@ -80,7 +80,7 @@ Write the complete Groovy script that fetches data for each dashboard component:
 ```groovy
 // atomicValues — single query returning all KPI values as columns
 component('atomicValues') {
-    query('''
+    ctx.reportData = query('''
 SELECT COUNT(*) AS totalOrders, SUM(amount) AS revenue, ...
 FROM ...
 WHERE order_date >= :startDate
@@ -90,7 +90,7 @@ WHERE order_date >= :startDate
 
 // salesGrid (Tabulator)
 component('salesGrid') {
-    query('''
+    ctx.reportData = query('''
 SELECT ...
 FROM ...
 WHERE order_date >= :startDate
@@ -99,17 +99,17 @@ WHERE order_date >= :startDate
 
 // revenueChart (Chart)
 component('revenueChart') {
-    query('SELECT ... FROM ...')
+    ctx.reportData = query('SELECT ... FROM ...')
 }
 
 // orderExplorer (Pivot Table)
 component('orderExplorer') {
-    query('SELECT ... FROM ...')
+    ctx.reportData = query('SELECT ... FROM ...')
 }
 ```
 
 **Key rules:**
-- A `component('id') { ... }` block runs when that component is asked for (a single component refresh), or when none is (the full dashboard load); the rows the block ends with are that component's data
+- A `component('id') { ... }` block runs when that component is asked for (a single component refresh), or when none is (the full dashboard load); in it, `ctx.reportData = rows` stores that component's data
 - `query(sql)` asks the report's connection (`ctx.dbSql`); write `:name` where a report parameter's value goes (`WHERE region = :region`, a list as `IN (:regions)`). Values are always bound, never pasted into the SQL — never build SQL with `"...${value}..."`
 - Put each filter condition on a line of its own (`  AND region = :region`): when the parameter has no value, query() switches that line off and the query answers as if the filter were not there
 - `params.<name>` holds a parameter's value typed as declared (a date is a `LocalDate`, a multi-select a list, no value `null`), for logic beyond the SQL

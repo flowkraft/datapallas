@@ -7,7 +7,7 @@
 
 // ─── Widget: chart_dd04-chart-revenue-mix-by-channel (type=chart, dataSource=sql) ───
 component('chart_dd04-chart-revenue-mix-by-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.channel AS channel,
        round(sum(o.total_amount), 2) AS revenue,
        round(100.0 * sum(o.total_amount) / sum(sum(o.total_amount)) OVER (), 2) AS share_pct
@@ -21,7 +21,7 @@ ORDER BY revenue DESC
 
 // ─── Widget: chart_dd04-chart-average-order-value-per-channel (type=chart, dataSource=sql) ───
 component('chart_dd04-chart-average-order-value-per-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.channel AS channel,
        round(avg(o.total_amount), 2) AS avg_order_value,
        count(*) AS orders
@@ -35,7 +35,7 @@ ORDER BY avg_order_value DESC
 
 // ─── Widget: chart_dd04-chart-channel-share-per-month (type=chart, dataSource=sql) ───
 component('chart_dd04-chart-channel-share-per-month') {
-    query('''
+    ctx.reportData = query('''
 SELECT date_trunc('month', o.order_ts) AS month,
        o.channel AS channel,
        round(100.0 * count(*)
@@ -50,7 +50,7 @@ ORDER BY 1, 2
 
 // ─── Widget: sankey_channel_category (type=sankey, dataSource=sql) ───
 component('sankey_channel_category') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.channel AS channel,
        p.category AS category,
        round(sum(l.line_amount), 2) AS revenue

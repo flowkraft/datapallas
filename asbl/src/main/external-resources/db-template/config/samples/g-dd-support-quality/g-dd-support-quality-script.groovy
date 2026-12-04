@@ -7,7 +7,7 @@
 
 // ─── Widget: trend_month_csat (type=trend, dataSource=sql) ───
 component('trend_month_csat') {
-    query('''
+    ctx.reportData = query('''
 SELECT date_trunc('month', t.opened_ts)::DATE AS month,
        round(avg(t.csat_score), 2) AS avg_csat
 FROM dash_demo.support_tickets t
@@ -22,7 +22,7 @@ ORDER BY month
 
 // ─── Widget: progress_dd22-progress-team-sla (type=progress, dataSource=sql) ───
 component('progress_dd22-progress-team-sla') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE
              * 100.0 / (SELECT k.target FROM dash_demo.kpi_targets k WHERE k.area = 'Support' AND k.kpi = 'sla_met'), 4) AS pct_of_target
 FROM dash_demo.support_tickets t
@@ -35,7 +35,7 @@ WHERE true
 
 // ─── Widget: value_reopened_rate_reopened (type=value, dataSource=sql) ───
 component('value_reopened_rate_reopened') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(count(CASE WHEN t.reopened THEN 1 END) / count(*)::DOUBLE, 4) AS reopened_rate
 FROM dash_demo.support_tickets t
 WHERE true
@@ -47,7 +47,7 @@ WHERE true
 
 // ─── Widget: chart_dd22-chart-boxplot-resolution-hours-by-channel (type=chart, dataSource=sql) ───
 component('chart_dd22-chart-boxplot-resolution-hours-by-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT t.channel AS channel,
        round(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0, 2) AS resolution_hours
 FROM dash_demo.support_tickets t
@@ -62,7 +62,7 @@ ORDER BY t.channel, resolution_hours
 
 // ─── Widget: chart_dd22-chart-csat-by-channel (type=chart, dataSource=visual) ───
 component('chart_dd22-chart-csat-by-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   dash_demo.support_tickets.channel AS "Channel",
   CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "AvgCsat"
@@ -80,7 +80,7 @@ ORDER BY
 
 // ─── Widget: tabulator_dd22-table-agent-leaderboard (type=tabulator, dataSource=sql) ───
 component('tabulator_dd22-table-agent-leaderboard') {
-    query('''
+    ctx.reportData = query('''
 SELECT sa.name AS agent,
        sa.team AS team,
        count(*) AS tickets,

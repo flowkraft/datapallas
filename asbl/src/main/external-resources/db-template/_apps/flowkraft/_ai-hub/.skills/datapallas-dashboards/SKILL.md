@@ -84,8 +84,8 @@ I tell which case the user is in, and what I tell them before they press Publish
 
 What Publish writes, and what a dashboard written by hand has too:
 - **A data script** (Groovy) with one `component('<id>') { … }` block per widget: when one widget refreshes, only its
-  block runs; with none asked for (the first load) every block runs. The rows a block ends with are that widget's
-  data, usually `query('''…''')`: the widget's SQL with `:name` where a filter's value goes.
+  block runs; with none asked for (the first load) every block runs. In the block, `ctx.reportData = rows` stores that
+  widget's data, usually `ctx.reportData = query('''…''')`: the widget's SQL with `:name` where a filter's value goes.
 - **One id in three places**: `component('<id>')` in the script, `component-id="<id>"` on the tag in the HTML
   template, and the name in that widget's config (`tabulator('<id>')`, `chart('<id>')`, `pivotTable('<id>')`). A
   mismatch is an empty widget.

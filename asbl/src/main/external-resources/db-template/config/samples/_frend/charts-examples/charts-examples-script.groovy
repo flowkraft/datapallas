@@ -16,8 +16,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // One component('id') { } block per visualization. Inside a dashboard each
 // component asks for its own data (?componentId=<id>), and only its block runs;
-// asked for none, every block runs. The rows a block ends with are that
-// component's data.
+// asked for none, every block runs. In a block, ctx.reportData = rows stores
+// that component's data.
 // ─────────────────────────────────────────────────────────────────────────────
 
 log.info("Starting charts-examples data generation...")
@@ -42,7 +42,7 @@ component('monthlySalesTrend') {
         [Month: 'Nov', Revenue: 78500],   // holiday spike
         [Month: 'Dec', Revenue: 84200]    // peak
     ].collect { new LinkedHashMap(it) }
-    monthlySalesData
+    ctx.reportData = monthlySalesData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ component('salesByRegion') {
         [Region: 'Middle East',   Sales: 87000],
         [Region: 'Africa',        Sales: 52000]
     ].collect { new LinkedHashMap(it) }
-    salesByRegionData
+    ctx.reportData = salesByRegionData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -75,7 +75,7 @@ component('revenueVsExpenses') {
         [Quarter: 'Q3 2025', Revenue: 238000, Expenses: 175000],  // expenses spike
         [Quarter: 'Q4 2025', Revenue: 295000, Expenses: 158000]   // normalizes
     ].collect { new LinkedHashMap(it) }
-    revenueExpenseData
+    ctx.reportData = revenueExpenseData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -91,7 +91,7 @@ component('expenseBreakdown') {
         [Category: 'Infrastructure', Amount: 67000],
         [Category: 'Operations',     Amount: 54000]
     ].collect { new LinkedHashMap(it) }
-    expenseData
+    ctx.reportData = expenseData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -109,7 +109,7 @@ component('revenueAndProfitMargin') {
         [Quarter: 'Q1 2025', Revenue: 198000, ProfitMargin: 34],
         [Quarter: 'Q2 2025', Revenue: 241000, ProfitMargin: 37]    // recovery
     ].collect { new LinkedHashMap(it) }
-    dualAxisData
+    ctx.reportData = dualAxisData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -125,7 +125,7 @@ component('quarterlyRevenueByProduct') {
         [Quarter: 'Q3 2025', Software: 108000, Services: 42000, Support: 27000],
         [Quarter: 'Q4 2025', Software: 125000, Services: 51000, Support: 30000]
     ].collect { new LinkedHashMap(it) }
-    productQuarterData
+    ctx.reportData = productQuarterData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -142,7 +142,7 @@ component('portfolioAllocation') {
         [AssetClass: 'Real Estate',    Allocation: 12],
         [AssetClass: 'Alternatives',   Allocation: 8]
     ].collect { new LinkedHashMap(it) }
-    portfolioData
+    ctx.reportData = portfolioData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -162,7 +162,7 @@ component('budgetVsActual') {
         [Month: 'Jul', Budget: 64000, Actual: 62100],   // under
         [Month: 'Aug', Budget: 66000, Actual: 64500]    // under
     ].collect { new LinkedHashMap(it) }
-    budgetData
+    ctx.reportData = budgetData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ component('topCustomersByRevenue') {
         [Customer: 'Blondel pre et fils',  Revenue: 38900],
         [Customer: 'Lehmanns Marktstand',   Revenue: 35200]
     ].collect { new LinkedHashMap(it) }
-    customerRevenueData
+    ctx.reportData = customerRevenueData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -202,7 +202,7 @@ component('employeePerformance') {
         [Skill: 'Time Management',  EmployeeScore: 4, TeamAverage: 6],   // weakness
         [Skill: 'Creativity',       EmployeeScore: 8, TeamAverage: 5]    // strength
     ].collect { new LinkedHashMap(it) }
-    performanceData
+    ctx.reportData = performanceData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -219,7 +219,7 @@ component('customerSatisfaction') {
         [Channel: 'In-Person',    SatisfactionScore: 85],
         [Channel: 'Social Media', SatisfactionScore: 58]    // lowest
     ].collect { new LinkedHashMap(it) }
-    satisfactionData
+    ctx.reportData = satisfactionData
 }
 
 log.info("Finished charts-examples data generation.")

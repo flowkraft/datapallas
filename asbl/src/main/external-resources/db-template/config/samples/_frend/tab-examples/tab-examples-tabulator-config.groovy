@@ -23,7 +23,7 @@
  *     }
  *   }
  *
- * And in the data script: ctx.reportData(rows)  ← no name argument
+ * And in the data script: ctx.reportData = rows  ← no component block
  *
  * Use named blocks (tabulator('myId') { ... }) ONLY when a single report
  * needs multiple tabulators, charts, or pivot tables together — the

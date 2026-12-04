@@ -7,7 +7,7 @@
 
 // ─── Widget: detail_dd11-detail-customer-profile (type=detail, dataSource=sql) ───
 component('detail_dd11-detail-customer-profile') {
-    query('''
+    ctx.reportData = query('''
 SELECT c.name AS customer,
        c.company_name AS company,
        c.customer_type AS type,
@@ -29,7 +29,7 @@ WHERE c.customer_id = :customerId
 
 // ─── Widget: value_lifetime_revenue_revenue (type=value, dataSource=sql) ───
 component('value_lifetime_revenue_revenue') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(o.total_amount), 2) AS lifetime_revenue
 FROM dash_demo.orders o
 WHERE o.status <> 'cancelled'
@@ -39,7 +39,7 @@ WHERE o.status <> 'cancelled'
 
 // ─── Widget: value_open_invoices_invoices (type=value, dataSource=sql) ───
 component('value_open_invoices_invoices') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS open_invoices
 FROM dash_demo.invoices
 WHERE status IN ('open', 'overdue', 'partially_paid')
@@ -49,7 +49,7 @@ WHERE status IN ('open', 'overdue', 'partially_paid')
 
 // ─── Widget: value_tickets_not_closed_closed (type=value, dataSource=sql) ───
 component('value_tickets_not_closed_closed') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS tickets_not_closed
 FROM dash_demo.support_tickets
 WHERE status <> 'closed'
@@ -59,7 +59,7 @@ WHERE status <> 'closed'
 
 // ─── Widget: value_care_plan_mrr_mrr (type=value, dataSource=sql) ───
 component('value_care_plan_mrr_mrr') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr
 FROM dash_demo.subscriptions
 WHERE cancel_date IS NULL
@@ -69,7 +69,7 @@ WHERE cancel_date IS NULL
 
 // ─── Widget: chart_dd11-chart-orders-per-month (type=chart, dataSource=sql) ───
 component('chart_dd11-chart-orders-per-month') {
-    query('''
+    ctx.reportData = query('''
 SELECT date_trunc('month', o.order_ts) AS month,
        count(*) AS orders,
        round(sum(o.total_amount), 2) AS revenue
@@ -83,7 +83,7 @@ ORDER BY 1
 
 // ─── Widget: chart_dd11-chart-spend-by-category (type=chart, dataSource=sql) ───
 component('chart_dd11-chart-spend-by-category') {
-    query('''
+    ctx.reportData = query('''
 SELECT p.category AS category,
        round(sum(l.line_amount), 2) AS spend
 FROM dash_demo.order_lines l
@@ -98,7 +98,7 @@ ORDER BY spend DESC
 
 // ─── Widget: tabulator_dd11-table-last-20-orders (type=tabulator, dataSource=sql) ───
 component('tabulator_dd11-table-last-20-orders') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.order_id AS order_id,
        CAST(o.order_ts AS DATE) AS ordered,
        o.channel AS channel,
@@ -116,7 +116,7 @@ LIMIT 20
 
 // ─── Widget: tabulator_dd11-table-tickets (type=tabulator, dataSource=sql) ───
 component('tabulator_dd11-table-tickets') {
-    query('''
+    ctx.reportData = query('''
 SELECT t.ticket_id AS ticket_id,
        CAST(t.opened_ts AS DATE) AS opened,
        t.category AS category,

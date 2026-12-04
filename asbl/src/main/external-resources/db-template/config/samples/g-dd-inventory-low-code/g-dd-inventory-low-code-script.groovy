@@ -7,7 +7,7 @@
 
 // ─── Widget: value_stockvalue_value (type=value, dataSource=visual) ───
 component('value_stockvalue_value') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   CAST(SUM(stock.qty_on_hand * stock.unit_cost) AS DECIMAL(31,4)) AS "StockValue"
 FROM (SELECT l.*, p.unit_cost
@@ -22,7 +22,7 @@ WHERE dash_demo.warehouses.name = :warehouse
 
 // ─── Widget: value_belowreorder_reorder (type=value, dataSource=visual) ───
 component('value_belowreorder_reorder') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   COUNT(CASE WHEN (stock.qty_on_hand < stock.reorder_level) THEN 1 END) AS "BelowReorder"
 FROM (SELECT l.*, p.unit_cost
@@ -37,7 +37,7 @@ WHERE dash_demo.warehouses.name = :warehouse
 
 // ─── Widget: value_slow_mover_value_value (type=value, dataSource=sql) ───
 component('value_slow_mover_value_value') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value
 FROM dash_demo.stock_levels sl
 JOIN dash_demo.products pr ON pr.product_id = sl.product_id
@@ -51,7 +51,7 @@ WHERE true
 
 // ─── Widget: chart_dd19-chart-space-used-by-warehouse (type=chart, dataSource=sql) ───
 component('chart_dd19-chart-space-used-by-warehouse') {
-    query('''
+    ctx.reportData = query('''
 SELECT w.name AS warehouse,
        round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct
 FROM dash_demo.stock_levels sl
@@ -65,7 +65,7 @@ ORDER BY capacity_pct DESC
 
 // ─── Widget: chart_dd19-chart-slow-movers-by-value (type=chart, dataSource=sql) ───
 component('chart_dd19-chart-slow-movers-by-value') {
-    query('''
+    ctx.reportData = query('''
 SELECT pr.sku || ' ' || pr.name AS product,
        round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stuck_value
 FROM dash_demo.stock_levels sl
@@ -83,7 +83,7 @@ LIMIT 10
 
 // ─── Widget: tabulator_stock_levels_sku (type=tabulator, dataSource=sql) ───
 component('tabulator_stock_levels_sku') {
-    query('''
+    ctx.reportData = query('''
 SELECT pr.sku AS sku,
        pr.name AS product,
        pr.category AS category,

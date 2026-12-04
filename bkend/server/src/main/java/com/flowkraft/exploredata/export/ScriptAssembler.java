@@ -23,7 +23,8 @@ import java.util.stream.Collectors;
  *   <li>Same input → same output bytes (canonical widget ordering, TreeSet
  *       import dedup, parameters in definition order).</li>
  *   <li>Readable by a person, as if written by hand: one {@code component('id') { }}
- *       block per widget, and in it the widget's SQL as the author wrote it, with
+ *       block per widget, and in it {@code ctx.reportData = query(...)} with the
+ *       widget's SQL as the author wrote it, with
  *       {@code :name} where a value goes. What a filter with no value does is
  *       {@code query()}'s ({@code DataScript}): the rule the canvas asks the database
  *       with, so the dashboard and the canvas it came from ask the same question.</li>
@@ -341,7 +342,7 @@ public class ScriptAssembler {
                       .append(" (type=").append(wtype)
                       .append(", dataSource=").append(mode).append(") ───\n");
                     sb.append("component('").append(compId).append("') {\n");
-                    sb.append("    query('''\n");
+                    sb.append("    ctx.reportData = query('''\n");
                     sb.append(escapeForTripleQuoted(named(sqlOf.stripTrailing(), tokens))).append("\n");
                     sb.append("''')\n");
                     sb.append("}\n");

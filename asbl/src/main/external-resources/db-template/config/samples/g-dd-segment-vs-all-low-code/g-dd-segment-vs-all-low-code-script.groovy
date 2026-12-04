@@ -7,7 +7,7 @@
 
 // ─── Widget: value_aov_here_here (type=value, dataSource=sql) ───
 component('value_aov_here_here') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(avg(o.total_amount), 2) AS aov_here
 FROM dash_demo.orders o
 JOIN dash_demo.geo_cities g ON g.city_id = o.city_id
@@ -18,7 +18,7 @@ WHERE o.status <> 'cancelled'
 
 // ─── Widget: value_total_amount_avg_everywhere (type=value, dataSource=visual) ───
 component('value_total_amount_avg_everywhere') {
-    query('''
+    ctx.reportData = query('''
 SELECT CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -28,7 +28,7 @@ LIMIT 500
 
 // ─── Widget: value_returnratepct_here (type=value, dataSource=visual) ───
 component('value_returnratepct_here') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS "ReturnRatePct"
 FROM dash_demo.orders
@@ -39,7 +39,7 @@ WHERE dash_demo.geo_cities.country = :country
 
 // ─── Widget: value_returnratepct_everywhere (type=value, dataSource=visual) ───
 component('value_returnratepct_everywhere') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS "ReturnRatePct"
 FROM dash_demo.orders
@@ -48,7 +48,7 @@ FROM dash_demo.orders
 
 // ─── Widget: chart_dd25-chart-category-share-here-vs-everyone (type=chart, dataSource=sql) ───
 component('chart_dd25-chart-category-share-here-vs-everyone') {
-    query('''
+    ctx.reportData = query('''
 WITH per_category AS (
   SELECT pr.category AS category,
          sum(CASE WHEN g.country = :country THEN l.line_amount ELSE 0 END) AS here,
@@ -70,7 +70,7 @@ ORDER BY share_here_pct DESC
 
 // ─── Widget: chart_dd25-chart-quarterly-index (type=chart, dataSource=sql) ───
 component('chart_dd25-chart-quarterly-index') {
-    query('''
+    ctx.reportData = query('''
 WITH per_quarter AS (
   SELECT date_trunc('quarter', o.order_ts)::DATE AS quarter,
          sum(CASE WHEN g.country = :country THEN o.total_amount ELSE 0 END) AS here,
@@ -90,7 +90,7 @@ ORDER BY q.quarter
 
 // ─── Widget: chart_dd25-chart-channel-mix-here (type=chart, dataSource=sql) ───
 component('chart_dd25-chart-channel-mix-here') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.channel AS channel,
        round(100.0 * count(*) / sum(count(*)) OVER (), 2) AS share_pct
 FROM dash_demo.orders o

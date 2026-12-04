@@ -7,7 +7,7 @@
 
 // ─── Widget: value_netsales_net (type=value, dataSource=visual) ───
 component('value_netsales_net') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   CAST(SUM(CASE WHEN (cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')) THEN cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price * (100 - cube_demo.shop_order_lines.discount_pct) * 0.01 END) AS DECIMAL(31,4)) AS "NetSales"
 FROM cube_demo.shop_orders
@@ -21,7 +21,7 @@ LIMIT 500
 
 // ─── Widget: value_units_units (type=value, dataSource=visual) ───
 component('value_units_units') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   CAST(SUM(cube_demo.shop_order_lines.qty) AS DECIMAL(31,4)) AS "Units"
 FROM cube_demo.shop_orders
@@ -35,7 +35,7 @@ LIMIT 500
 
 // ─── Widget: chart_channel_channel (type=chart, dataSource=visual) ───
 component('chart_channel_channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   cube_demo.shop_orders.channel AS "Channel",
   COUNT(*) AS "Orders"
@@ -53,7 +53,7 @@ LIMIT 500
 
 // ─── Widget: tabulator_net-category (type=tabulator, dataSource=visual) ───
 component('tabulator_net-category') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   cube_demo.shop_products.category AS "Category",
   CAST(SUM(CASE WHEN (cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')) THEN cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price * (100 - cube_demo.shop_order_lines.discount_pct) * 0.01 END) AS DECIMAL(31,4)) AS "NetSales"

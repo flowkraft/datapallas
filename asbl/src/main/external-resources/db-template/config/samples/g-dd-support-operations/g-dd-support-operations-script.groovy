@@ -7,7 +7,7 @@
 
 // ─── Widget: value_opentickets_tickets (type=value, dataSource=visual) ───
 component('value_opentickets_tickets') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   COUNT(CASE WHEN (dash_demo.support_tickets.status IN ('open', 'pending')) THEN 1 END) AS "OpenTickets"
 FROM dash_demo.support_tickets
@@ -19,7 +19,7 @@ WHERE dash_demo.support_tickets.priority IN (:priority)
 
 // ─── Widget: value_opened_last_7_days_days (type=value, dataSource=sql) ───
 component('value_opened_last_7_days_days') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS opened_last_7_days
 FROM dash_demo.support_tickets t
 WHERE true
@@ -32,7 +32,7 @@ WHERE true
 
 // ─── Widget: value_avgfirstresponseminutes_response (type=value, dataSource=visual) ───
 component('value_avgfirstresponseminutes_response') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   CAST(AVG(CAST(date_diff('minute', dash_demo.support_tickets.opened_ts, dash_demo.support_tickets.first_response_ts) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "AvgFirstResponseMinutes"
 FROM dash_demo.support_tickets
@@ -44,7 +44,7 @@ WHERE dash_demo.support_tickets.priority IN (:priority)
 
 // ─── Widget: gauge_sla_met_rate_met (type=gauge, dataSource=sql) ───
 component('gauge_sla_met_rate_met') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*)::DOUBLE, 4) AS sla_met_rate
 FROM dash_demo.support_tickets t
 WHERE true
@@ -55,7 +55,7 @@ WHERE true
 
 // ─── Widget: pivot_dd21-pivot-tickets-weekday-hour (type=pivot, dataSource=sql) ───
 component('pivot_dd21-pivot-tickets-weekday-hour') {
-    query('''
+    ctx.reportData = query('''
 SELECT CAST(isodow(t.opened_ts) AS VARCHAR) || ' ' || strftime(t.opened_ts, '%a') AS weekday,
        lpad(CAST(hour(t.opened_ts) AS VARCHAR), 2, '0') AS hour_of_day,
        count(*) AS tickets
@@ -70,7 +70,7 @@ ORDER BY 1, 2
 
 // ─── Widget: chart_dd21-chart-created-vs-resolved-per-week (type=chart, dataSource=sql) ───
 component('chart_dd21-chart-created-vs-resolved-per-week') {
-    query('''
+    ctx.reportData = query('''
 SELECT week,
        sum(created) AS created,
        sum(resolved) AS resolved
@@ -99,7 +99,7 @@ ORDER BY week
 
 // ─── Widget: chart_dd21-chart-open-backlog-by-priority (type=chart, dataSource=sql) ───
 component('chart_dd21-chart-open-backlog-by-priority') {
-    query('''
+    ctx.reportData = query('''
 SELECT CASE WHEN date_diff('day', t.opened_ts, (SELECT a.as_of FROM dash_demo.as_of a)) <= 2 THEN '1 up to 2 days'
             WHEN date_diff('day', t.opened_ts, (SELECT a.as_of FROM dash_demo.as_of a)) <= 7 THEN '2 3 to 7 days'
             WHEN date_diff('day', t.opened_ts, (SELECT a.as_of FROM dash_demo.as_of a)) <= 30 THEN '3 8 to 30 days'
@@ -118,7 +118,7 @@ ORDER BY 1, 2
 
 // ─── Widget: tabulator_dd21-table-open-urgent-and-high (type=tabulator, dataSource=sql) ───
 component('tabulator_dd21-table-open-urgent-and-high') {
-    query('''
+    ctx.reportData = query('''
 SELECT t.ticket_id AS ticket_id,
        t.priority AS priority,
        t.status AS status,

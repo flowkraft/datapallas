@@ -7,7 +7,7 @@
 
 // ─── Widget: gauge_ontimepct_delivery (type=gauge, dataSource=visual) ───
 component('gauge_ontimepct_delivery') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS "OnTimePct"
 FROM dash_demo.orders
@@ -19,7 +19,7 @@ WHERE dash_demo.orders.delivered_ts < :dateTo__next_day
 
 // ─── Widget: value_average_days_to_deliver_deliver (type=value, dataSource=sql) ───
 component('value_average_days_to_deliver_deliver') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(avg(date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE)), 2) AS average_days_to_deliver
 FROM dash_demo.orders o
 WHERE o.delivered_ts IS NOT NULL
@@ -31,7 +31,7 @@ WHERE o.delivered_ts IS NOT NULL
 
 // ─── Widget: value_late_orders (type=value, dataSource=visual) ───
 component('value_late_orders') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS "Late"
 FROM dash_demo.orders
@@ -43,7 +43,7 @@ WHERE dash_demo.orders.delivered_ts < :dateTo__next_day
 
 // ─── Widget: trend_deliveredat_week (type=trend, dataSource=visual) ───
 component('trend_deliveredat_week') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   CAST(DATE_TRUNC('week', dash_demo.orders.delivered_ts) AS DATE) AS "DeliveredAt",
   1.0 * ((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)) - (COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END))) / NULLIF((COUNT(CASE WHEN (dash_demo.orders.delivered_ts IS NOT NULL) THEN 1 END)), 0) AS "OnTimePct"
@@ -60,7 +60,7 @@ ORDER BY
 
 // ─── Widget: chart_dd20-chart-late-by-carrier (type=chart, dataSource=sql) ───
 component('chart_dd20-chart-late-by-carrier') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.carrier AS carrier,
        round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct
 FROM dash_demo.orders o
@@ -75,7 +75,7 @@ ORDER BY late_pct DESC
 
 // ─── Widget: chart_dd20-chart-boxplot-delivery-days-by-carrier (type=chart, dataSource=sql) ───
 component('chart_dd20-chart-boxplot-delivery-days-by-carrier') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.carrier AS carrier,
        date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE) AS delivery_days
 FROM dash_demo.orders o
@@ -89,7 +89,7 @@ ORDER BY o.carrier, delivery_days
 
 // ─── Widget: map_dd20-map-late-by-country (type=map, dataSource=sql) ───
 component('map_dd20-map-late-by-country') {
-    query('''
+    ctx.reportData = query('''
 SELECT g.country AS country,
        CASE WHEN count(*) >= 60
             THEN round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2)
@@ -107,7 +107,7 @@ ORDER BY g.country
 
 // ─── Widget: tabulator_orders_orders (type=tabulator, dataSource=sql) ───
 component('tabulator_orders_orders') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.order_id AS order_id,
        o.carrier AS carrier,
        g.country AS country,

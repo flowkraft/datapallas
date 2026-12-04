@@ -16,8 +16,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // One component('id') { } block per visualization. Inside a dashboard each
 // component asks for its own data (?componentId=<id>), and only its block runs;
-// asked for none, every block runs. The rows a block ends with are that
-// component's data.
+// asked for none, every block runs. In a block, ctx.reportData = rows stores
+// that component's data.
 // ─────────────────────────────────────────────────────────────────────────────
 
 log.info("Starting tab-examples data generation...")
@@ -91,7 +91,7 @@ component('virtualDomVertical') {
             dob: "${1960 + (i % 50)}-${String.format('%02d', 1 + (i % 12))}-${String.format('%02d', 1 + (i % 28))}"
         ])
     }
-    virtualDomVerticalData
+    ctx.reportData = virtualDomVerticalData
 }
 
 // #2 Virtual DOM — Horizontal — 10 rows × 100 columns
@@ -103,42 +103,42 @@ component('virtualDomHorizontal') {
         }
         row
     }
-    virtualDomHorizontalData
+    ctx.reportData = virtualDomHorizontalData
 }
 
 // #3 Fit to Data
 component('fitToData') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #4 Fit to Data and Fill
 component('fitToDataAndFill') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #5 Fit to Data and Stretch Last Column
 component('fitToDataAndStretchLastColumn') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #6 Fit Table and Columns to Data
 component('fitTableAndColumnsToData') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #7 Fit to Width
 component('fitToWidth') {
-    fitToWidthData
+    ctx.reportData = fitToWidthData
 }
 
 // #8 Responsive Layout
 component('responsiveLayout') {
-    fitToWidthData
+    ctx.reportData = fitToWidthData
 }
 
 // #9 Responsive Layout — Collapsed List
 component('responsiveLayoutCollapsedList') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #10 Automatic Column Generation — autoColumns true (NO car field)
@@ -150,17 +150,17 @@ component('automaticColumnGeneration') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue', dob: '1978-09-17'],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22']
     ].collect { new LinkedHashMap(it) }
-    autoColumnsData
+    ctx.reportData = autoColumnsData
 }
 
 // #11 Resizable Columns
 component('resizableColumns') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #12 Resize Guides
 component('resizeGuides') {
-    resizeGuidesData
+    ctx.reportData = resizeGuidesData
 }
 
 // #13 Column Groups
@@ -172,22 +172,22 @@ component('columnGroups') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue', dob: '1978-09-17', car: false],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22', car: true]
     ].collect { new LinkedHashMap(it) }
-    columnGroupsData
+    ctx.reportData = columnGroupsData
 }
 
 // #14 Vertical Column Headers
 component('verticalColumnHeaders') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #15 Row Header
 component('rowHeader') {
-    resizeGuidesData
+    ctx.reportData = resizeGuidesData
 }
 
 // #16 Pinned Columns
 component('frozenColumns') {
-    fitToWidthData
+    ctx.reportData = fitToWidthData
 }
 
 // #17 Frozen Rows — 13 rows: 1 frozen totals row + 12 data rows
@@ -207,7 +207,7 @@ component('frozenRows') {
         [name: 'Tomás Reyes', progress: 72, gender: 'male', rating: 2, dob: '1970-05-30', car: true],
         [name: 'Nina Petrova', progress: 95, gender: 'female', rating: 4, dob: '1980-12-01', car: false]
     ].collect { new LinkedHashMap(it) }
-    frozenRowsData
+    ctx.reportData = frozenRowsData
 }
 
 // #18 Tree View — hierarchical data with _children
@@ -227,7 +227,7 @@ component('nestedDataTrees') {
         ]]),
         new LinkedHashMap([name: 'Isla Fernandez', location: 'Argentina', gender: 'female', col: 'yellow', dob: '2006-10-12'])
     ]
-    treeData
+    ctx.reportData = treeData
 }
 
 // #19 Formatters — 7 rows with English business sentences
@@ -241,12 +241,12 @@ component('formatters') {
         [name: 'Dmitri Novak', progress: 52, rating: 4, car: true, col: 'purple', lorem: 'Interactive filters let users drill into the data they need.'],
         [name: 'Suki Hayashi', progress: 76, rating: 3, car: false, col: 'cyan', lorem: 'Export options cover PDF, Excel, CSV, and HTML formats.']
     ].collect { new LinkedHashMap(it) }
-    formattersData
+    ctx.reportData = formattersData
 }
 
 // #20 Saved Layout
 component('persistentConfiguration') {
-    resizeGuidesData
+    ctx.reportData = resizeGuidesData
 }
 
 // #21 Column Calculations
@@ -258,12 +258,12 @@ component('columnCalculations') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue', dob: '1978-09-17', car: false],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22', car: true]
     ].collect { new LinkedHashMap(it) }
-    columnCalcData
+    ctx.reportData = columnCalcData
 }
 
 // #22 No Column Headers
 component('noColumnHeaders') {
-    resizeGuidesData
+    ctx.reportData = resizeGuidesData
 }
 
 // #23 RTL Text Direction — Arabic names
@@ -275,7 +275,7 @@ component('rtlTextDirection') {
         [name: 'نور خليل', progress: 14, gender: 'female', rating: 4, dob: '2007-03-15', car: false],
         [name: 'سامي رشيد', progress: 70, gender: 'male', rating: 1, dob: '1966-12-07', car: true]
     ].collect { new LinkedHashMap(it) }
-    rtlData
+    ctx.reportData = rtlData
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -292,7 +292,7 @@ component('editableData') {
         [name: 'Leo Tanaka', location: 'Japan', progress: 89, gender: 'male', rating: 2, dob: '1978-09-17', car: false],
         [name: 'Clara Jensen', location: 'Denmark', progress: 31, gender: 'female', rating: 5, dob: '2003-04-22', car: true]
     ].collect { new LinkedHashMap(it) }
-    editableData
+    ctx.reportData = editableData
 }
 
 // #27 Validate User Input — 5 rows, no dob/car
@@ -304,7 +304,7 @@ component('validateUserInput') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue'],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red']
     ].collect { new LinkedHashMap(it) }
-    validateData
+    ctx.reportData = validateData
 }
 
 // #28 Filter Data in Header — 10 rows
@@ -321,7 +321,7 @@ component('filterDataInHeader') {
         [name: 'Rhys Keller', progress: 29, gender: 'male', rating: 1, col: 'brown', dob: '1993-03-06', car: true],
         [name: 'Isla Fernandez', progress: 61, gender: 'female', rating: 3, col: 'yellow', dob: '2006-10-12', car: false]
     ].collect { new LinkedHashMap(it) }
-    filterData
+    ctx.reportData = filterData
 }
 
 // #29 Sorters — 8 rows, deliberately unordered to showcase sorting
@@ -336,7 +336,7 @@ component('sorters') {
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22', car: true],
         [name: 'Dmitri Novak', progress: 52, gender: 'male', rating: 4, col: 'purple', dob: '1988-07-09', car: true]
     ].collect { new LinkedHashMap(it) }
-    sortersData
+    ctx.reportData = sortersData
 }
 
 // #30 Grouping Data — 10 rows
@@ -353,7 +353,7 @@ component('groupingData') {
         [name: 'Rhys Keller', progress: 29, gender: 'male', rating: 1, col: 'brown', dob: '1993-03-06', car: true],
         [name: 'Isla Fernandez', progress: 61, gender: 'female', rating: 3, col: 'yellow', dob: '2006-10-12', car: false]
     ].collect { new LinkedHashMap(it) }
-    groupingData
+    ctx.reportData = groupingData
 }
 
 // #31 Pagination — 50 rows, deterministic
@@ -378,7 +378,7 @@ component('pagination') {
             car: i % 3 != 0
         ])
     }
-    paginationData
+    ctx.reportData = paginationData
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -387,32 +387,32 @@ component('pagination') {
 
 // #32 Selectable Rows
 component('selectableRows') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #33 Selectable Rows With Tickbox
 component('selectableRowsWithTickbox') {
-    smallTableData
+    ctx.reportData = smallTableData
 }
 
 // #34 Selectable Cell Range
 component('selectableCellRange') {
-    fillData
+    ctx.reportData = fillData
 }
 
 // #35 Selectable Cell Range with Clipboard
 component('selectableCellRangeWithClipboard') {
-    smallTableData
+    ctx.reportData = smallTableData
 }
 
 // #39 Movable Rows
 component('movableRows') {
-    resizeGuidesData
+    ctx.reportData = resizeGuidesData
 }
 
 // #40 Movable Rows With Groups
 component('movableRowsWithGroups') {
-    resizeGuidesData
+    ctx.reportData = resizeGuidesData
 }
 
 log.info("Finished tab-examples data generation.")

@@ -7,7 +7,7 @@
 
 // ─── Widget: value_overdue_90_plus_plus (type=value, dataSource=sql) ───
 component('value_overdue_90_plus_plus') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus
 FROM dash_demo.invoices i
 JOIN dash_demo.customers c ON c.customer_id = i.customer_id
@@ -20,7 +20,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
 
 // ─── Widget: gauge_current_not_overdue_overdue (type=gauge, dataSource=sql) ───
 component('gauge_current_not_overdue_overdue') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a)
                       THEN i.amount + i.tax_amount ELSE 0 END)
              / sum(i.amount + i.tax_amount), 4) AS current_not_overdue
@@ -34,7 +34,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
 
 // ─── Widget: trend_month_dso (type=trend, dataSource=sql) ───
 component('trend_month_dso') {
-    query('''
+    ctx.reportData = query('''
 WITH months AS (
   SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))
               - to_months(CAST(s.i AS INTEGER)) AS DATE) AS month
@@ -61,7 +61,7 @@ ORDER BY m.month
 
 // ─── Widget: value_customers_overdue_overdue (type=value, dataSource=sql) ───
 component('value_customers_overdue_overdue') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(DISTINCT i.customer_id) AS customers_overdue
 FROM dash_demo.invoices i
 JOIN dash_demo.customers c ON c.customer_id = i.customer_id
@@ -74,7 +74,7 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
 
 // ─── Widget: chart_dd14-chart-aging-buckets (type=chart, dataSource=sql) ───
 component('chart_dd14-chart-aging-buckets') {
-    query('''
+    ctx.reportData = query('''
 WITH aged AS (
   SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0
               WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1
@@ -101,7 +101,7 @@ ORDER BY ord
 
 // ─── Widget: chart_dd14-chart-aging-by-segment (type=chart, dataSource=sql) ───
 component('chart_dd14-chart-aging-by-segment') {
-    query('''
+    ctx.reportData = query('''
 WITH aged AS (
   SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0
               WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1
@@ -128,7 +128,7 @@ ORDER BY ord, segment
 
 // ─── Widget: chart_dd14-chart-top-10-overdue-customers (type=chart, dataSource=sql) ───
 component('chart_dd14-chart-top-10-overdue-customers') {
-    query('''
+    ctx.reportData = query('''
 SELECT c.name AS customer,
        round(sum(i.amount + i.tax_amount), 2) AS owed
 FROM dash_demo.invoices i
@@ -145,7 +145,7 @@ LIMIT 10
 
 // ─── Widget: tabulator_dd14-table-overdue-invoices (type=tabulator, dataSource=sql) ───
 component('tabulator_dd14-table-overdue-invoices') {
-    query('''
+    ctx.reportData = query('''
 SELECT i.invoice_no AS invoice_no,
        c.name AS customer,
        i.issue_date AS issued,

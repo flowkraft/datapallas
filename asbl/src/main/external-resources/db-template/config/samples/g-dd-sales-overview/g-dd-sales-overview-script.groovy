@@ -7,7 +7,7 @@
 
 // ─── Widget: value_total_amount_sum_revenue (type=value, dataSource=visual) ───
 component('value_total_amount_sum_revenue') {
-    query('''
+    ctx.reportData = query('''
 SELECT CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -20,7 +20,7 @@ LIMIT 1
 
 // ─── Widget: value_order_id_count_orders (type=value, dataSource=visual) ───
 component('value_order_id_count_orders') {
-    query('''
+    ctx.reportData = query('''
 SELECT COUNT("order_id") AS "order_id_count"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -33,7 +33,7 @@ LIMIT 1
 
 // ─── Widget: value_total_amount_avg_value (type=value, dataSource=visual) ───
 component('value_total_amount_avg_value') {
-    query('''
+    ctx.reportData = query('''
 SELECT CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -46,7 +46,7 @@ LIMIT 1
 
 // ─── Widget: value_customer_id_count_distinct_ordered (type=value, dataSource=visual) ───
 component('value_customer_id_count_distinct_ordered') {
-    query('''
+    ctx.reportData = query('''
 SELECT COUNT(DISTINCT "customer_id") AS "customer_id_count distinct"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -59,7 +59,7 @@ LIMIT 1
 
 // ─── Widget: chart_dd02-chart-revenue-per-month (type=chart, dataSource=visual) ───
 component('chart_dd02-chart-revenue-per-month') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM (
   SELECT strftime("order_ts", '%Y-%m') AS "order_ts", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
@@ -77,7 +77,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd02-chart-revenue-by-category (type=chart, dataSource=sql) ───
 component('chart_dd02-chart-revenue-by-category') {
-    query('''
+    ctx.reportData = query('''
 SELECT p.category AS category,
        ROUND(SUM(l.line_amount), 2) AS revenue
 FROM dash_demo.order_lines l
@@ -95,7 +95,7 @@ ORDER BY revenue DESC
 
 // ─── Widget: chart_dd02-chart-revenue-by-channel (type=chart, dataSource=visual) ───
 component('chart_dd02-chart-revenue-by-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT "channel", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -110,7 +110,7 @@ LIMIT 50
 
 // ─── Widget: map_dd02-map-revenue-by-country (type=map, dataSource=visual) ───
 component('map_dd02-map-revenue-by-country') {
-    query('''
+    ctx.reportData = query('''
 SELECT "country_code", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -125,7 +125,7 @@ LIMIT 500
 
 // ─── Widget: tabulator_dd02-table-top-products (type=tabulator, dataSource=sql) ───
 component('tabulator_dd02-table-top-products') {
-    query('''
+    ctx.reportData = query('''
 SELECT p.name AS product,
        p.category AS category,
        SUM(l.qty) AS quantity,

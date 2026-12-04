@@ -7,7 +7,7 @@
 
 // ─── Widget: trend_month_mrr (type=trend, dataSource=sql) ───
 component('trend_month_mrr') {
-    query('''
+    ctx.reportData = query('''
 WITH months AS (
   SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month
   FROM generate_series(0, 11) AS g(i)
@@ -32,7 +32,7 @@ ORDER BY m.month
 
 // ─── Widget: value_active_subscribers_subscribers (type=value, dataSource=sql) ───
 component('value_active_subscribers_subscribers') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS active_subscribers
 FROM dash_demo.subscriptions s
 WHERE true
@@ -43,7 +43,7 @@ WHERE true
 
 // ─── Widget: gauge_churn_last_month_month (type=gauge, dataSource=sql) ───
 component('gauge_churn_last_month_month') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(count(*) FILTER (WHERE date_trunc('month', s.cancel_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)))
              / count(*)::DOUBLE, 4) AS churn_last_month
 FROM dash_demo.subscriptions s
@@ -56,7 +56,7 @@ WHERE true
 
 // ─── Widget: chart_dd15-chart-waterfall-mrr-movement (type=chart, dataSource=sql) ───
 component('chart_dd15-chart-waterfall-mrr-movement') {
-    query('''
+    ctx.reportData = query('''
 SELECT CASE ch.change_type
          WHEN 'new' THEN 'New'
          WHEN 'expansion' THEN 'Expansion'
@@ -80,7 +80,7 @@ ORDER BY CASE movement
 
 // ─── Widget: chart_dd15-chart-churn-reasons (type=chart, dataSource=visual) ───
 component('chart_dd15-chart-churn-reasons') {
-    query('''
+    ctx.reportData = query('''
 SELECT "cancel_reason", COUNT("subscription_id") AS "subscription_id_count"
 FROM "dash_demo"."subscriptions"
 WHERE "status" = 'cancelled'
@@ -93,7 +93,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd15-chart-mrr-by-plan (type=chart, dataSource=sql) ───
 component('chart_dd15-chart-mrr-by-plan') {
-    query('''
+    ctx.reportData = query('''
 WITH months AS (
   SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month
   FROM generate_series(0, 11) AS g(i)
@@ -119,7 +119,7 @@ ORDER BY m.month, s.plan
 
 // ─── Widget: pivot_dd15-pivot-subscriber-cohorts (type=pivot, dataSource=sql) ───
 component('pivot_dd15-pivot-subscriber-cohorts') {
-    query('''
+    ctx.reportData = query('''
 WITH months AS (
   SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month
   FROM generate_series(0, 11) AS g(i)

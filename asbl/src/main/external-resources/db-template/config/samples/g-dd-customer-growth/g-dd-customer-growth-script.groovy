@@ -7,7 +7,7 @@
 
 // ─── Widget: value_customer_id_count_customers (type=value, dataSource=visual) ───
 component('value_customer_id_count_customers') {
-    query('''
+    ctx.reportData = query('''
 SELECT COUNT("customer_id") AS "customer_id_count"
 FROM "dash_demo"."customers"
 WHERE "segment" = :segment
@@ -18,7 +18,7 @@ LIMIT 500
 
 // ─── Widget: value_new_customers_days (type=value, dataSource=sql) ───
 component('value_new_customers_days') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS new_customers
 FROM dash_demo.customers c
 WHERE true
@@ -31,7 +31,7 @@ WHERE true
 
 // ─── Widget: trend_signup_date_month (type=trend, dataSource=visual) ───
 component('trend_signup_date_month') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM (
   SELECT strftime("signup_date", '%Y-%m') AS "signup_date", COUNT("customer_id") AS "customer_id_count"
@@ -47,7 +47,7 @@ LIMIT 500
 
 // ─── Widget: value_repeat_buyer_pct_buyers (type=value, dataSource=sql) ───
 component('value_repeat_buyer_pct_buyers') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct
 FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
               WHERE o.customer_id = c.customer_id
@@ -62,7 +62,7 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
 
 // ─── Widget: chart_dd09-chart-new-customers-per-month-by-channel (type=chart, dataSource=sql) ───
 component('chart_dd09-chart-new-customers-per-month-by-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT strftime(date_trunc('month', c.signup_date), '%Y-%m') AS month,
        CASE WHEN c.acquisition_channel IN ('partner', 'email') THEN 'Other'
             ELSE c.acquisition_channel END AS channel,
@@ -79,7 +79,7 @@ ORDER BY 1, 2
 
 // ─── Widget: chart_dd09-chart-segment-mix (type=chart, dataSource=visual) ───
 component('chart_dd09-chart-segment-mix') {
-    query('''
+    ctx.reportData = query('''
 SELECT "segment", COUNT("customer_id") AS "customer_id_count"
 FROM "dash_demo"."customers"
 WHERE "segment" = :segment
@@ -92,7 +92,7 @@ LIMIT 500
 
 // ─── Widget: map_dd09-map-customers-by-country (type=map, dataSource=visual) ───
 component('map_dd09-map-customers-by-country') {
-    query('''
+    ctx.reportData = query('''
 SELECT "country_code", COUNT("customer_id") AS "customer_id_count"
 FROM "dash_demo"."customers"
 WHERE "segment" = :segment
@@ -105,7 +105,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd09-chart-customers-by-lifetime-orders (type=chart, dataSource=sql) ───
 component('chart_dd09-chart-customers-by-lifetime-orders') {
-    query('''
+    ctx.reportData = query('''
 SELECT b.bucket AS lifetime_orders,
        count(*) AS customers
 FROM (SELECT CASE WHEN n.orders = 0 THEN 'none'
@@ -136,7 +136,7 @@ ORDER BY b.sort_key
 
 // ─── Widget: tabulator_dd09-table-newest-customers (type=tabulator, dataSource=sql) ───
 component('tabulator_dd09-table-newest-customers') {
-    query('''
+    ctx.reportData = query('''
 SELECT c.name AS customer,
        c.segment AS segment,
        c.acquisition_channel AS acquisition_channel,

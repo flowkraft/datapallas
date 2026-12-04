@@ -35,7 +35,7 @@ class ScriptAssemblerTest {
         String s = assemble("SELECT *\nFROM t\nWHERE x = ${a}", "a");
         assertTrue(s.contains(
               "component('tabulator_a') {\n"
-            + "    query('''\n"
+            + "    ctx.reportData = query('''\n"
             + "SELECT *\n"
             + "FROM t\n"
             + "WHERE x = :a\n"

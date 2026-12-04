@@ -21,6 +21,7 @@ import com.flowkraft.queries.WidgetLimits;
 import com.flowkraft.queries.services.QueriesService;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
+import com.sourcekraft.documentburster.context.DataScriptRows;
 import com.sourcekraft.documentburster.scripting.DataScript;
 import com.sourcekraft.documentburster.scripting.Scripting;
 
@@ -32,10 +33,11 @@ import groovy.lang.GroovyShell;
  * {@code component('id') { }} block in the data script the dashboard is published with, so it runs
  * with what that script has: {@code ctx.dbSql} (here wired to the connection), {@code params} (the
  * filter values typed as declared), {@code query(sql)} and the common imports
- * ({@link Scripting#dataScriptConfiguration()}). It ends with the rows, a List of Maps.
+ * ({@link Scripting#dataScriptConfiguration()}). It stores its rows, {@code ctx.reportData = rows}, or
+ * (the shorter form) ends with them: a List of Maps ({@link DataScriptRows}).
  *
  * Example script:
- *   query('SELECT ShipCountry, SUM(Freight) AS total FROM Orders WHERE ShipCountry = :country GROUP BY ShipCountry')
+ *   ctx.reportData = query('SELECT ShipCountry, SUM(Freight) AS total FROM Orders WHERE ShipCountry = :country GROUP BY ShipCountry')
  */
 @Service
 public class ScriptsService {
@@ -64,7 +66,8 @@ public class ScriptsService {
         DbSqlProxy dbSqlProxy = new DbSqlProxy(connectionId, queriesService);
 
         Binding binding = new Binding();
-        binding.setVariable("ctx", new ScriptContext(dbSqlProxy));
+        ScriptContext ctx = new ScriptContext(dbSqlProxy);
+        binding.setVariable("ctx", ctx);
         binding.setVariable("log", LoggerFactory.getLogger("ScriptExecution"));
         // A date filter the canvas holds at its written default ({dataToday:...}) is the day it names
         // before a script reads it, as it is before a query binds it. Then each value is typed as
@@ -82,8 +85,10 @@ public class ScriptsService {
 
         Object result = evaluateWithTimeout(shell, script);
 
-        if (result instanceof List) {
-            return widgetLimits.held((List<Map<String, Object>>) result);
+        // The rows it stored win; a script that stored none hands over the rows it ends with
+        Object rows = ctx.reportData != null ? ctx.reportData : result;
+        if (DataScriptRows.areRows(rows)) {
+            return widgetLimits.held((List<Map<String, Object>>) rows);
         }
 
         log.debug("Script returned non-List result ({}); returning empty", result == null ? "null" : result.getClass().getName());

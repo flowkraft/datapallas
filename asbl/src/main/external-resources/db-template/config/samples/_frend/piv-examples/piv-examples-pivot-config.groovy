@@ -14,7 +14,7 @@
  *     type 'table'
  *   }
  *
- * And in the data script: ctx.reportData(rows)  <- no name argument
+ * And in the data script: ctx.reportData = rows  <- no component block
  *
  * Use named blocks ONLY when a single report needs multiple components together.
  * See: https://datapallas.com/docs/bi-analytics/dashboards#multi-component-reports

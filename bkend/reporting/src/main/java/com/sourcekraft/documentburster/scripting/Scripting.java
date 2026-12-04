@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 //import org.perf4j.aop.Profiled;
 
 import com.sourcekraft.documentburster.context.BurstingContext;
+import com.sourcekraft.documentburster.context.DataScriptRows;
 import com.sourcekraft.documentburster.sender.model.AbstractMessage;
 import com.sourcekraft.documentburster.utils.Utils;
 
@@ -89,11 +90,16 @@ public class Scripting {
 		Binding binding = new Binding();
 		binding.setVariable("ctx", context);
 		binding.setVariable(DataScript.PARAMS, Collections.unmodifiableMap(params));
-		executeScript(scriptFileName, binding, dataScriptConfiguration());
+		List<?> stored = context.reportData;
+		Object last = executeScript(scriptFileName, binding, dataScriptConfiguration());
+
+		// The shorter form: a script that stored no rows and ends with rows hands those over (DataScriptRows)
+		if (context.reportData == stored && (stored == null || stored.isEmpty()) && DataScriptRows.areRows(last))
+			context.setReportData((List<?>) last);
 
 	}
 
-	private void executeScript(String scriptFileName, Binding binding, CompilerConfiguration config) throws Exception {
+	private Object executeScript(String scriptFileName, Binding binding, CompilerConfiguration config) throws Exception {
 
 		String scriptFilePath = engineRoots[0] + "/" + scriptFileName;
 		boolean scriptFound = false;
@@ -114,9 +120,11 @@ public class Scripting {
 
 			binding.setVariable("log", log);
 
-			gse.run(scriptFileName, binding);
+			return gse.run(scriptFileName, binding);
 
 		}
+
+		return null;
 
 	}
 

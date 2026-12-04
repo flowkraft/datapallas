@@ -7,7 +7,7 @@
 
 // ─── Widget: value_marginpct_margin (type=value, dataSource=visual) ───
 component('value_marginpct_margin') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS "MarginPct"
 FROM dash_demo.order_lines
@@ -21,7 +21,7 @@ WHERE dash_demo.orders.order_ts < :dateTo__next_day
 
 // ─── Widget: value_grossprofit_profit (type=value, dataSource=visual) ───
 component('value_grossprofit_profit') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4))) AS "GrossProfit"
 FROM dash_demo.order_lines
@@ -35,7 +35,7 @@ WHERE dash_demo.orders.order_ts < :dateTo__next_day
 
 // ─── Widget: value_discounts_given_given (type=value, dataSource=sql) ───
 component('value_discounts_given_given') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given
 FROM dash_demo.order_lines l
 JOIN dash_demo.orders o ON o.order_id = l.order_id
@@ -49,7 +49,7 @@ WHERE o.status <> 'cancelled'
 
 // ─── Widget: chart_dd16-chart-revenue-and-margin-per-month (type=chart, dataSource=sql) ───
 component('chart_dd16-chart-revenue-and-margin-per-month') {
-    query('''
+    ctx.reportData = query('''
 SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,
        round(sum(l.line_amount), 2) AS revenue,
        round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2) AS margin_pct
@@ -67,7 +67,7 @@ ORDER BY month
 
 // ─── Widget: chart_dd16-chart-waterfall-list-price-to-gross-profit (type=chart, dataSource=sql) ───
 component('chart_dd16-chart-waterfall-list-price-to-gross-profit') {
-    query('''
+    ctx.reportData = query('''
 WITH scope AS (
   SELECT l.qty * l.unit_price AS list_amount,
          l.qty * l.unit_price * l.discount_pct / 100.0 AS discount_amount,
@@ -90,7 +90,7 @@ ORDER BY ord
 
 // ─── Widget: pivot_dd16-pivot-margin-by-category-quarter (type=pivot, dataSource=visual) ───
 component('pivot_dd16-pivot-margin-by-category-quarter') {
-    query('''
+    ctx.reportData = query('''
 SELECT
   dash_demo.products.category AS "Category",
   CAST(DATE_TRUNC('quarter', dash_demo.orders.order_ts) AS DATE) AS "OrderedAt",

@@ -11,13 +11,13 @@ component('value_row_count_rows') {
     // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
     // anywhere near a query, because it lands in FROM where no bind can carry it.
     if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
-    ctx.dbSql.rows("""SELECT count(*) AS row_count
+    ctx.reportData = ctx.dbSql.rows("""SELECT count(*) AS row_count
     FROM dash_demo.${params.tableName}""", [])
 }
 
 // ─── Widget: value_column_count_columns (type=value, dataSource=sql) ───
 component('value_column_count_columns') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS column_count
 FROM information_schema.columns
 WHERE table_schema = 'dash_demo'
@@ -35,7 +35,7 @@ component('value_rows_added_days') {
     // none of them has no freshness to show, and the tile stays empty.
     def created = ctx.dbSql.firstRow("SELECT column_name FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND data_type IN ('DATE', 'TIMESTAMP') AND (column_name LIKE '%created%' OR column_name LIKE '%opened%' OR column_name LIKE '%signup%' OR column_name LIKE '%issue%' OR column_name LIKE '%order_ts%' OR column_name LIKE '%hire%' OR column_name LIKE '%period%' OR column_name LIKE '%started%') ORDER BY ordinal_position LIMIT 1", [params.tableName])?.column_name
     if (created == null) return []
-    ctx.dbSql.rows("""SELECT count(*) AS rows_added
+    ctx.reportData = ctx.dbSql.rows("""SELECT count(*) AS rows_added
     FROM dash_demo.${params.tableName}
     WHERE ${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
       AND ${created} <= (SELECT a.as_of FROM dash_demo.as_of a)""", [])
@@ -47,7 +47,7 @@ component('value_columns_with_nulls_nulls') {
     // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
     // anywhere near a query, because it lands in FROM where no bind can carry it.
     if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
-    ctx.dbSql.rows("""SELECT count(*) AS columns_with_nulls
+    ctx.reportData = ctx.dbSql.rows("""SELECT count(*) AS columns_with_nulls
     FROM (SUMMARIZE dash_demo.${params.tableName})
     WHERE null_percentage > 0""", [])
 }
@@ -58,7 +58,7 @@ component('tabulator_dd23-table-column-profile') {
     // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
     // anywhere near a query, because it lands in FROM where no bind can carry it.
     if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
-    ctx.dbSql.rows("""SELECT s.column_name AS column_name,
+    ctx.reportData = ctx.dbSql.rows("""SELECT s.column_name AS column_name,
            s.column_type AS column_type,
            CASE WHEN right(s.column_name, 3) = '_id' THEN 'key'
                 WHEN s.column_type IN ('DATE', 'TIMESTAMP') THEN 'when'
@@ -87,7 +87,7 @@ component('chart_dd23-chart-distribution') {
     // anywhere near a query, because it lands in FROM where no bind can carry it.
     if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
     if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND column_name = ?", [params.tableName, params.columnName])) return []
-    ctx.dbSql.rows("""WITH v AS (
+    ctx.reportData = ctx.dbSql.rows("""WITH v AS (
       SELECT CAST(${params.columnName} AS VARCHAR) AS txt,
              TRY_CAST(CAST(${params.columnName} AS VARCHAR) AS DOUBLE) AS num
       FROM dash_demo.${params.tableName}

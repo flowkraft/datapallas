@@ -7,7 +7,7 @@
 
 // ─── Widget: trend_month_month (type=trend, dataSource=sql) ───
 component('trend_month_month') {
-    query('''
+    ctx.reportData = query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
   FROM dash_demo.order_lines l
@@ -60,7 +60,7 @@ ORDER BY month
 
 // ─── Widget: value_metric_ytd_ytd (type=value, dataSource=sql) ───
 component('value_metric_ytd_ytd') {
-    query('''
+    ctx.reportData = query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
   FROM dash_demo.order_lines l
@@ -112,7 +112,7 @@ WHERE f.metric = :metric
 
 // ─── Widget: value_vs_last_year_year (type=value, dataSource=sql) ───
 component('value_vs_last_year_year') {
-    query('''
+    ctx.reportData = query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
   FROM dash_demo.order_lines l
@@ -170,7 +170,7 @@ WHERE f.metric = :metric
 
 // ─── Widget: chart_dd24-chart-metric-over-time (type=chart, dataSource=sql) ───
 component('chart_dd24-chart-metric-over-time') {
-    query('''
+    ctx.reportData = query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
   FROM dash_demo.order_lines l
@@ -223,7 +223,7 @@ ORDER BY month
 
 // ─── Widget: chart_dd24-chart-what-it-is-made-of (type=chart, dataSource=sql) ───
 component('chart_dd24-chart-what-it-is-made-of') {
-    query('''
+    ctx.reportData = query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
   FROM dash_demo.order_lines l
@@ -278,7 +278,7 @@ ORDER BY value DESC
 
 // ─── Widget: chart_dd24-chart-by-month-of-year (type=chart, dataSource=sql) ───
 component('chart_dd24-chart-by-month-of-year') {
-    query('''
+    ctx.reportData = query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
   FROM dash_demo.order_lines l
@@ -331,7 +331,7 @@ ORDER BY month_of_year
 
 // ─── Widget: chart_dd24-chart-by-country-top-10 (type=chart, dataSource=sql) ───
 component('chart_dd24-chart-by-country-top-10') {
-    query('''
+    ctx.reportData = query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
   FROM dash_demo.order_lines l

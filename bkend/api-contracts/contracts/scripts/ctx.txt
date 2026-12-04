@@ -46,6 +46,7 @@ reportData | field | List<LinkedHashMap<String, Object>>
 reportData(String, List<?>) | method | void
 scripts | field | Scripts
 setLastException(Exception) | method | void
+setReportData(List<?>) | method | void
 settings | field | Settings
 skipCurrentFileDistribution | field | boolean
 sql | field | SqlExecutor

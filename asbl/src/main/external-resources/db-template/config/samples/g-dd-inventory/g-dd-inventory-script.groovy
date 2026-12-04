@@ -7,7 +7,7 @@
 
 // ─── Widget: value_stock_value_value (type=value, dataSource=sql) ───
 component('value_stock_value_value') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value
 FROM dash_demo.stock_levels sl
 JOIN dash_demo.products pr ON pr.product_id = sl.product_id
@@ -20,7 +20,7 @@ WHERE true
 
 // ─── Widget: value_skus_below_reorder_reorder (type=value, dataSource=sql) ───
 component('value_skus_below_reorder_reorder') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS skus_below_reorder
 FROM dash_demo.stock_levels sl
 JOIN dash_demo.products pr ON pr.product_id = sl.product_id
@@ -34,7 +34,7 @@ WHERE true
 
 // ─── Widget: value_slow_mover_value_value (type=value, dataSource=sql) ───
 component('value_slow_mover_value_value') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value
 FROM dash_demo.stock_levels sl
 JOIN dash_demo.products pr ON pr.product_id = sl.product_id
@@ -48,7 +48,7 @@ WHERE true
 
 // ─── Widget: chart_dd19-chart-space-used-by-warehouse (type=chart, dataSource=sql) ───
 component('chart_dd19-chart-space-used-by-warehouse') {
-    query('''
+    ctx.reportData = query('''
 SELECT w.name AS warehouse,
        round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct
 FROM dash_demo.stock_levels sl
@@ -62,7 +62,7 @@ ORDER BY capacity_pct DESC
 
 // ─── Widget: chart_dd19-chart-slow-movers-by-value (type=chart, dataSource=sql) ───
 component('chart_dd19-chart-slow-movers-by-value') {
-    query('''
+    ctx.reportData = query('''
 SELECT pr.sku || ' ' || pr.name AS product,
        round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stuck_value
 FROM dash_demo.stock_levels sl
@@ -80,7 +80,7 @@ LIMIT 10
 
 // ─── Widget: tabulator_dd19-table-stock-by-sku (type=tabulator, dataSource=sql) ───
 component('tabulator_dd19-table-stock-by-sku') {
-    query('''
+    ctx.reportData = query('''
 SELECT pr.sku AS sku,
        pr.name AS product,
        pr.category AS category,

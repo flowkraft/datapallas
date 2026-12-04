@@ -7,7 +7,7 @@
 
 // ─── Widget: value_headcount_headcount (type=value, dataSource=sql) ───
 component('value_headcount_headcount') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS headcount
 FROM dash_demo.employees e
 JOIN dash_demo.departments d ON d.department_id = e.department_id
@@ -22,7 +22,7 @@ WHERE true
 
 // ─── Widget: value_hires_ytd_ytd (type=value, dataSource=sql) ───
 component('value_hires_ytd_ytd') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS hires_ytd
 FROM dash_demo.employees e
 JOIN dash_demo.departments d ON d.department_id = e.department_id
@@ -37,7 +37,7 @@ WHERE true
 
 // ─── Widget: value_leavers_ytd_ytd (type=value, dataSource=sql) ───
 component('value_leavers_ytd_ytd') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS leavers_ytd
 FROM dash_demo.employees e
 JOIN dash_demo.departments d ON d.department_id = e.department_id
@@ -52,7 +52,7 @@ WHERE true
 
 // ─── Widget: chart_dd18-chart-headcount-over-time (type=chart, dataSource=sql) ───
 component('chart_dd18-chart-headcount-over-time') {
-    query('''
+    ctx.reportData = query('''
 WITH months AS (
   SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(x.i AS INTEGER)) AS DATE) AS month
   FROM generate_series(0, 32) AS x(i)
@@ -75,7 +75,7 @@ ORDER BY m.month
 
 // ─── Widget: chart_dd18-chart-attrition-by-department (type=chart, dataSource=sql) ───
 component('chart_dd18-chart-attrition-by-department') {
-    query('''
+    ctx.reportData = query('''
 WITH scope AS (
   SELECT e.department_id AS department_id,
          d.name AS department,
@@ -129,7 +129,7 @@ ORDER BY attrition_pct DESC
 
 // ─── Widget: chart_dd18-chart-boxplot-salary-by-level (type=chart, dataSource=sql) ───
 component('chart_dd18-chart-boxplot-salary-by-level') {
-    query('''
+    ctx.reportData = query('''
 SELECT e.level || ' - ' || CASE WHEN d.name = 'Customer Support'
                                 THEN 'Customer Support' ELSE 'Everyone else' END AS level_and_side,
        e.base_salary_annual AS base_salary_annual
@@ -147,7 +147,7 @@ ORDER BY level_and_side, base_salary_annual
 
 // ─── Widget: chart_dd18-chart-tenure-bins (type=chart, dataSource=sql) ───
 component('chart_dd18-chart-tenure-bins') {
-    query('''
+    ctx.reportData = query('''
 SELECT CASE WHEN (SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date < 365 THEN '0-1 years'
             WHEN (SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date < 730 THEN '1-2 years'
             WHEN (SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date < 1095 THEN '2-3 years'

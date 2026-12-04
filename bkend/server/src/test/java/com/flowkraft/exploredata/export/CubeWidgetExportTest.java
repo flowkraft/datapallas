@@ -166,7 +166,7 @@ class CubeWidgetExportTest {
 		assertTrue(script.contains("Widget: "), script);
 		assertTrue(script.contains("dataSource=visual"), script);
 		// The frozen SQL is published as it was frozen, in the widget's own query block.
-		assertTrue(script.contains("component('tabulator_frozen') {\n    query('''\n"), script);
+		assertTrue(script.contains("component('tabulator_frozen') {\n    ctx.reportData = query('''\n"), script);
 		for (String line : frozenSql.split("\n")) {
 			if (line.isBlank() || line.contains("\\")) continue;
 			assertTrue(script.contains("\n" + line + "\n"),

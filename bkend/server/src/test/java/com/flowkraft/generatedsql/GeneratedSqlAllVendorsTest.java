@@ -1610,12 +1610,12 @@ class GeneratedSqlAllVendorsTest {
 
 	/**
 	 * The SQL the published data script asks for the widget, read back out of its
-	 * {@code component('<type>_<widget id>') { query('''…''') }} block - so what Mode 1 runs is what the
+	 * {@code component('<type>_<widget id>') { ctx.reportData = query('''…''') }} block - so what Mode 1 runs is what the
 	 * dashboard runs, and not the string the test handed the exporter. Empty when the script has no
 	 * such block.
 	 */
 	private static String frozenSqlOf(String script, String widgetId) {
-		String opens = "_" + widgetId + "') {\n    query('''\n";
+		String opens = "_" + widgetId + "') {\n    ctx.reportData = query('''\n";
 		int from = script.indexOf(opens);
 		if (from < 0) return "";
 		from += opens.length();

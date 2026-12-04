@@ -7,7 +7,7 @@
 
 // ─── Widget: value_payroll_cost_cost (type=value, dataSource=sql) ───
 component('value_payroll_cost_cost') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS payroll_cost
 FROM dash_demo.payroll_lines pl
 JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
@@ -20,7 +20,7 @@ WHERE true
 
 // ─── Widget: value_average_gross_pay_pay (type=value, dataSource=sql) ───
 component('value_average_gross_pay_pay') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(avg(pl.gross_pay), 2) AS average_gross_pay
 FROM dash_demo.payroll_lines pl
 JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
@@ -33,7 +33,7 @@ WHERE true
 
 // ─── Widget: value_overtime_hours_hours (type=value, dataSource=sql) ───
 component('value_overtime_hours_hours') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(pl.overtime_hours), 2) AS overtime_hours
 FROM dash_demo.payroll_lines pl
 JOIN dash_demo.employees e ON e.employee_id = pl.employee_id
@@ -46,7 +46,7 @@ WHERE true
 
 // ─── Widget: chart_dd17-chart-cost-per-month-by-department (type=chart, dataSource=sql) ───
 component('chart_dd17-chart-cost-per-month-by-department') {
-    query('''
+    ctx.reportData = query('''
 SELECT strftime(pl.period_month, '%Y-%m') AS month,
        d.name AS department,
        round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS total_cost
@@ -62,7 +62,7 @@ ORDER BY month, department
 
 // ─── Widget: chart_dd17-chart-cost-components (type=chart, dataSource=sql) ───
 component('chart_dd17-chart-cost-components') {
-    query('''
+    ctx.reportData = query('''
 WITH scope AS (
   SELECT pl.base_pay AS base_pay,
          pl.bonus AS bonus,
@@ -96,7 +96,7 @@ ORDER BY ord
 
 // ─── Widget: chart_dd17-chart-warehouse-overtime-hours (type=chart, dataSource=sql) ───
 component('chart_dd17-chart-warehouse-overtime-hours') {
-    query('''
+    ctx.reportData = query('''
 SELECT strftime(pl.period_month, '%Y-%m') AS month,
        round(sum(pl.overtime_hours), 1) AS overtime_hours
 FROM dash_demo.payroll_lines pl
@@ -110,7 +110,7 @@ ORDER BY month
 
 // ─── Widget: tabulator_dd17-table-cost-change-by-department (type=tabulator, dataSource=sql) ───
 component('tabulator_dd17-table-cost-change-by-department') {
-    query('''
+    ctx.reportData = query('''
 WITH lines AS (
   SELECT d.name AS department,
          date_trunc('month', pl.period_month) AS month,

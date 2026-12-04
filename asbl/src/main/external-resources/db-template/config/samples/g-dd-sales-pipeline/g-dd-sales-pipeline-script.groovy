@@ -7,7 +7,7 @@
 
 // ─── Widget: value_open_pipeline_pipeline (type=value, dataSource=sql) ───
 component('value_open_pipeline_pipeline') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(c.amount), 2) AS open_pipeline
 FROM dash_demo.crm_opportunities c
 WHERE c.stage NOT IN ('won', 'lost')
@@ -19,7 +19,7 @@ WHERE c.stage NOT IN ('won', 'lost')
 
 // ─── Widget: value_weighted_pipeline_pipeline (type=value, dataSource=sql) ───
 component('value_weighted_pipeline_pipeline') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(c.amount * c.probability_pct / 100.0), 2) AS weighted_pipeline
 FROM dash_demo.crm_opportunities c
 WHERE c.stage NOT IN ('won', 'lost')
@@ -31,7 +31,7 @@ WHERE c.stage NOT IN ('won', 'lost')
 
 // ─── Widget: gauge_quota_attainment_attainment (type=gauge, dataSource=sql) ───
 component('gauge_quota_attainment_attainment') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(
          (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c
           WHERE c.stage = 'won'
@@ -48,7 +48,7 @@ SELECT round(
 
 // ─── Widget: value_next_quarter_cover_cover (type=value, dataSource=sql) ───
 component('value_next_quarter_cover_cover') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(
          (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c
           WHERE c.stage NOT IN ('won', 'lost')
@@ -65,7 +65,7 @@ SELECT round(
 
 // ─── Widget: chart_dd07-chart-deals-by-stage (type=chart, dataSource=sql) ───
 component('chart_dd07-chart-deals-by-stage') {
-    query('''
+    ctx.reportData = query('''
 SELECT c.stage AS stage,
        count(*) AS deals,
        round(sum(c.amount), 2) AS pipeline
@@ -79,7 +79,7 @@ ORDER BY deals DESC
 
 // ─── Widget: chart_dd07-chart-win-rate-by-lead-source (type=chart, dataSource=sql) ───
 component('chart_dd07-chart-win-rate-by-lead-source') {
-    query('''
+    ctx.reportData = query('''
 SELECT c.lead_source AS lead_source,
        round(100.0 * count(CASE WHEN c.stage = 'won' THEN 1 END) / count(*), 2) AS win_rate_pct,
        count(*) AS closed_deals
@@ -93,7 +93,7 @@ ORDER BY win_rate_pct DESC
 
 // ─── Widget: tabulator_crm_opportunities_deals (type=tabulator, dataSource=visual) ───
 component('tabulator_crm_opportunities_deals') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."crm_opportunities"
 WHERE "stage" NOT IN ('won', 'lost')

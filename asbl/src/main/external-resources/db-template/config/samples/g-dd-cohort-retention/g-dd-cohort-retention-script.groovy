@@ -7,7 +7,7 @@
 
 // ─── Widget: pivot_dd10-pivot-cohorts (type=pivot, dataSource=sql) ───
 component('pivot_dd10-pivot-cohorts') {
-    query('''
+    ctx.reportData = query('''
 WITH base AS (
   SELECT c.customer_id AS customer_id,
          c.signup_date AS signup_date,
@@ -38,7 +38,7 @@ ORDER BY 1, 2
 
 // ─── Widget: chart_dd10-chart-retention-curve (type=chart, dataSource=sql) ───
 component('chart_dd10-chart-retention-curve') {
-    query('''
+    ctx.reportData = query('''
 WITH base AS (
   SELECT c.customer_id AS customer_id,
          c.signup_date AS signup_date,
@@ -69,7 +69,7 @@ ORDER BY 1, 2
 
 // ─── Widget: value_retention_pct_retention (type=value, dataSource=sql) ───
 component('value_retention_pct_retention') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(1.0 * count(CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o
                                            WHERE o.customer_id = c.customer_id
                                              AND o.status <> 'cancelled'

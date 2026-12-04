@@ -54,6 +54,28 @@ class ScriptsServiceDbSqlTest {
 	}
 
 	@Test
+	void rowsStoredInCtxReportDataAreTheWidgetsRows() throws Exception {
+		List<Map<String, Object>> rows = service.executeScript("c1",
+				"ctx.reportData = ctx.dbSql.rows('SELECT 1')\nlog.info('rows ready')", null, null);
+		assertEquals(2, rows.size());
+		assertEquals("Sales", rows.get(0).get("area"));
+	}
+
+	@Test
+	void rowsStoredWithTheBlocksIdAreTheWidgetsRows() throws Exception {
+		List<Map<String, Object>> rows = service.executeScript("c1",
+				"ctx.reportData('salesGrid', [[area: 'North']])\nlog.info('rows ready')", null, null);
+		assertEquals("North", rows.get(0).get("area"));
+	}
+
+	@Test
+	void rowsStoredWinOverTheRowsTheScriptEndsWith() throws Exception {
+		List<Map<String, Object>> rows = service.executeScript("c1",
+				"ctx.reportData = [[area: 'North']]\n[[area: 'South']]", null, null);
+		assertEquals("North", rows.get(0).get("area"));
+	}
+
+	@Test
 	void firstRowTakesPositionalParameters() throws Exception {
 		List<Map<String, Object>> rows = service.executeScript("c1",
 				"def r = ctx.dbSql.firstRow('SELECT area FROM t WHERE x = ?', [1]); [[area: r.area]]", null, null);

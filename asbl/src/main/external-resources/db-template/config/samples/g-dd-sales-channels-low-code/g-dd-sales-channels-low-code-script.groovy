@@ -7,7 +7,7 @@
 
 // ─── Widget: chart_dd04-chart-revenue-mix-by-channel (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-revenue-mix-by-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT "channel", CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum", (100.0 * CAST(CAST(SUM("total_amount") AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM("total_amount") AS DECIMAL(31,4))) OVER (), 0)) AS "total_amount_sum_pct"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -20,7 +20,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd04-chart-revenue-mix-by-channel__rows (type=chart, dataSource=sql) ───
 component('chart_dd04-chart-revenue-mix-by-channel__rows') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -32,7 +32,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd04-chart-average-order-value-per-channel (type=chart, dataSource=visual) ───
 component('chart_dd04-chart-average-order-value-per-channel') {
-    query('''
+    ctx.reportData = query('''
 SELECT "channel", CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg", COUNT("order_id") AS "order_id_count"
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -45,7 +45,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd04-chart-average-order-value-per-channel__rows (type=chart, dataSource=sql) ───
 component('chart_dd04-chart-average-order-value-per-channel__rows') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM "dash_demo"."orders"
 WHERE "status" <> 'cancelled'
@@ -57,7 +57,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd04-chart-channel-share-per-month (type=chart, dataSource=sql) ───
 component('chart_dd04-chart-channel-share-per-month') {
-    query('''
+    ctx.reportData = query('''
 SELECT date_trunc('month', o.order_ts) AS month,
        o.channel AS channel,
        round(100.0 * count(*)
@@ -72,7 +72,7 @@ ORDER BY 1, 2
 
 // ─── Widget: sankey_channel_category (type=sankey, dataSource=sql) ───
 component('sankey_channel_category') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.channel AS channel,
        p.category AS category,
        round(sum(l.line_amount), 2) AS revenue

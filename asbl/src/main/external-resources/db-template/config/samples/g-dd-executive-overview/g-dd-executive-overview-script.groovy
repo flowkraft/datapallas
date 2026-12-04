@@ -7,7 +7,7 @@
 
 // ─── Widget: trend_year_start_revenue (type=trend, dataSource=sql) ───
 component('trend_year_start_revenue') {
-    query('''
+    ctx.reportData = query('''
 SELECT date_trunc('year', o.order_ts) AS year_start,
        round(sum(o.total_amount), 2) AS revenue
 FROM dash_demo.orders o
@@ -21,7 +21,7 @@ ORDER BY 1
 
 // ─── Widget: progress_dd01-kpi-revenue-vs-target (type=progress, dataSource=sql) ───
 component('progress_dd01-kpi-revenue-vs-target') {
-    query('''
+    ctx.reportData = query('''
 SELECT round((SELECT sum(o.total_amount) FROM dash_demo.orders o
                 WHERE o.status <> 'cancelled'
                   AND year(o.order_ts) = year(CAST(:year AS DATE)))
@@ -32,7 +32,7 @@ SELECT round((SELECT sum(o.total_amount) FROM dash_demo.orders o
 
 // ─── Widget: value_mrr_mrr (type=value, dataSource=sql) ───
 component('value_mrr_mrr') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(s.mrr), 2) AS mrr
 FROM dash_demo.subscriptions s
 WHERE s.start_date <= least(make_date(year(CAST(:year AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))
@@ -42,7 +42,7 @@ WHERE s.start_date <= least(make_date(year(CAST(:year AS DATE)), 12, 31), (SELEC
 
 // ─── Widget: value_dso_days_dso (type=value, dataSource=sql) ───
 component('value_dso_days_dso') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(365.0
        * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i
           WHERE i.issue_date <= least(make_date(year(CAST(:year AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))
@@ -55,7 +55,7 @@ SELECT round(365.0
 
 // ─── Widget: gauge_on_time_pct_time (type=gauge, dataSource=sql) ───
 component('gauge_on_time_pct_time') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(1.0 * count(CASE WHEN CAST(o.delivered_ts AS DATE) <= o.promised_date THEN 1 END) / count(*), 4) AS on_time_pct
 FROM dash_demo.orders o
 WHERE o.delivered_ts IS NOT NULL
@@ -65,7 +65,7 @@ WHERE o.delivered_ts IS NOT NULL
 
 // ─── Widget: value_headcount_headcount (type=value, dataSource=sql) ───
 component('value_headcount_headcount') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) AS headcount
 FROM dash_demo.employees e
 WHERE e.hire_date <= least(make_date(year(CAST(:year AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))
@@ -75,7 +75,7 @@ WHERE e.hire_date <= least(make_date(year(CAST(:year AS DATE)), 12, 31), (SELECT
 
 // ─── Widget: value_gross_margin_pct_margin (type=value, dataSource=sql) ───
 component('value_gross_margin_pct_margin') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(l.line_amount - l.line_cost) / sum(l.line_amount), 4) AS gross_margin_pct
 FROM dash_demo.order_lines l
 JOIN dash_demo.orders o USING (order_id)
@@ -86,7 +86,7 @@ WHERE o.status <> 'cancelled'
 
 // ─── Widget: gauge_sla_met_pct_met (type=gauge, dataSource=sql) ───
 component('gauge_sla_met_pct_met') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(1.0 * count(CASE WHEN NOT t.sla_breached THEN 1 END) / count(*), 4) AS sla_met_pct
 FROM dash_demo.support_tickets t
 WHERE year(t.opened_ts) = year(CAST(:year AS DATE))
@@ -95,7 +95,7 @@ WHERE year(t.opened_ts) = year(CAST(:year AS DATE))
 
 // ─── Widget: chart_dd01-chart-revenue-vs-target (type=chart, dataSource=sql) ───
 component('chart_dd01-chart-revenue-vs-target') {
-    query('''
+    ctx.reportData = query('''
 SELECT strftime(a.month, '%Y-%m') AS month,
        round(a.revenue, 2) AS revenue,
        round(t.revenue_target, 2) AS revenue_target
@@ -114,7 +114,7 @@ ORDER BY a.month
 
 // ─── Widget: tabulator_dd01-table-off-target (type=tabulator, dataSource=sql) ───
 component('tabulator_dd01-table-off-target') {
-    query('''
+    ctx.reportData = query('''
 WITH picked AS (
   SELECT CASE WHEN count(*) = 1 THEN min(r.y)
               ELSE (SELECT year(a.as_of) FROM dash_demo.as_of a) END AS y

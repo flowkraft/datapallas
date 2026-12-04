@@ -58,7 +58,7 @@ Two rules I hold to:
   the column that gives the labels) and `field` (inside each `dataset { }`, the column that gives the values).
   Everything else (`label`, `backgroundColor`, `options { }`…) is Chart.js vocabulary, so the Chart.js docs apply.
 - **One component per report: the unnamed block** (`chart { }`, `tabulator { }`, `pivotTable { }`) with
-  `ctx.reportData(rows)`. **Several in one report: named blocks** (`chart('revenueTrend') { }`) with
+  `ctx.reportData = rows`. **Several in one report: named blocks** (`chart('revenueTrend') { }`) with
   `component('revenueTrend') { … }` in the data script; the docs' *Multi-Component Reports* section:
   https://datapallas.com/docs/bi-analytics/dashboards.
 

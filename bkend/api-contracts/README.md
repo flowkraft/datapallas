@@ -1425,7 +1425,10 @@ The conventions, few on purpose:
    multi-value parameter a list, an empty value `null`); `component('id') { ... }`, a block that answers one
    component, run when that component is asked for or when none is; `query(sql)`, the rows of an SQL text whose
    `:name` placeholders take `params` (a list becomes one `?` per item) and whose line naming an empty parameter (no
-   value, or `*`) is left out; the common imports implicit. `ctx` keeps its names (the protected area).
+   value, or `*`) is left out; the common imports implicit. `ctx` keeps its names (the protected area). The rows
+   are handed over explicitly, `ctx.reportData = rows` (in a block: that component's rows; `ctx.reportData('id',
+   rows)` works too, with the block's own id), in every sample, doc and generated script; a script or a block that
+   simply ends with its rows is the shorter Groovy form, supported and documented once (owner, 2026-12-04).
 7. **Generated code follows the same rules**: the canvas writes the DSL files, the JSON options and most data
    scripts, and what it writes reads like a person wrote it (the owner, 14:41).
 

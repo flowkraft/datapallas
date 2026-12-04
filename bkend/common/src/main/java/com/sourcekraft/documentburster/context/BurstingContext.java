@@ -15,6 +15,7 @@
 package com.sourcekraft.documentburster.context;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -122,6 +123,9 @@ public class BurstingContext extends DumpToString {
 
 	// How long one statement of a script may run, in seconds, on dbSql and on every getConnection(); 0 lets it run
 	public transient int statementTimeoutSeconds;
+
+	// The id of the component('id') { } block of a data script running now, null outside one (DataScriptRows)
+	transient String componentInRun;
 
 	/*
 	 * public List<String> getBurstTokens() { return burstTokens; }
@@ -253,20 +257,57 @@ public class BurstingContext extends DumpToString {
 	}
 
 	/**
+	 * The rows a script hands over: {@code ctx.reportData = rows}. Rows as {@code query()} or
+	 * {@code sql.rows()} give them are taken as they are (each row becomes a {@code LinkedHashMap},
+	 * its values untouched). Inside a data script's {@code component('id') { }} block they are that
+	 * component's rows, as {@code ctx.reportData('id', rows)}.
+	 */
+	@SuppressWarnings("unchecked")
+	public void setReportData(List<?> rows) {
+		if (componentInRun != null) {
+			reportData(componentInRun, rows);
+			return;
+		}
+		if (rows == null) {
+			this.reportData = null;
+			return;
+		}
+		List<LinkedHashMap<String, Object>> taken = new ArrayList<>(rows.size());
+		for (Object row : rows) {
+			if (row instanceof LinkedHashMap)
+				taken.add((LinkedHashMap<String, Object>) row);
+			else if (row instanceof Map)
+				taken.add(new LinkedHashMap<>((Map<String, Object>) row));
+			else
+				throw new IllegalArgumentException("ctx.reportData takes rows, a list of column name -> value maps"
+						+ " (as query() gives them); one row here is "
+						+ (row == null ? "null" : "a " + row.getClass().getSimpleName()) + ".");
+		}
+		this.reportData = taken;
+	}
+
+	/**
 	 * Stores a dataset for visualization reports (charts, tabulators, pivot tables).
-	 * Called from Groovy scripts as: ctx.reportData('salesGrid', sql.rows("..."))
+	 * Called from Groovy scripts as: ctx.reportData('salesGrid', rows)
 	 *
 	 * By convention, componentId is set via ctx.variables from request params.
 	 * When set, only the dataset matching the requested component is stored.
+	 * Inside a {@code component('id') { }} block the id must be the block's own.
 	 */
 	@SuppressWarnings("unchecked")
 	public void reportData(String id, List<?> rows) {
-		String requestedId = (variables != null) ? (String) variables.get("componentId") : null;
+		if (componentInRun != null && !componentInRun.equals(id))
+			throw new IllegalArgumentException("ctx.reportData('" + id + "', rows) is inside component('"
+					+ componentInRun + "') { }: the ids differ. Write ctx.reportData = rows there, or use the id '"
+					+ componentInRun + "'.");
+
+		Object asked = (variables != null) ? variables.get("componentId") : null;
+		String requestedId = asked == null || asked.toString().isEmpty() ? null : asked.toString();
 		if (requestedId != null && !id.equals(requestedId))
 			return;
 
 		List<LinkedHashMap<String, Object>> converted = new ArrayList<>();
-		for (Object row : rows) {
+		for (Object row : rows == null ? Collections.emptyList() : rows) {
 			LinkedHashMap<String, Object> map;
 			if (row instanceof LinkedHashMap) {
 				map = (LinkedHashMap<String, Object>) row;

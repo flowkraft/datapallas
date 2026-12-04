@@ -7,7 +7,7 @@
 
 // ─── Widget: value_estimated_sessions_sessions (type=value, dataSource=sql) ───
 component('value_estimated_sessions_sessions') {
-    query('''
+    ctx.reportData = query('''
 SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions
 FROM dash_demo.web_sessions s
 WHERE true
@@ -19,7 +19,7 @@ WHERE true
 
 // ─── Widget: gauge_conversion_avg_rate (type=gauge, dataSource=visual) ───
 component('gauge_conversion_avg_rate') {
-    query('''
+    ctx.reportData = query('''
 SELECT CAST(AVG(CAST((CASE WHEN ("purchased" = TRUE) THEN 1 ELSE 0 END) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "conversion_avg"
 FROM "dash_demo"."web_sessions"
 WHERE "started_ts" >= :dateFrom AND "started_ts" < :dateTo__next_day
@@ -30,7 +30,7 @@ LIMIT 500
 
 // ─── Widget: trend_started_ts_week (type=trend, dataSource=visual) ───
 component('trend_started_ts_week') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM (
   SELECT strftime("started_ts", '%G-W%V') AS "started_ts", COUNT("session_id") AS "session_id_count"
@@ -46,7 +46,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd12-chart-funnel (type=chart, dataSource=sql) ───
 component('chart_dd12-chart-funnel') {
-    query('''
+    ctx.reportData = query('''
 WITH scope AS (
   SELECT s.reached_product AS reached_product,
          s.reached_cart AS reached_cart,
@@ -75,7 +75,7 @@ ORDER BY ord
 
 // ─── Widget: chart_dd12-chart-sessions-per-week-by-device (type=chart, dataSource=visual) ───
 component('chart_dd12-chart-sessions-per-week-by-device') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM (
   SELECT strftime("started_ts", '%G-W%V') AS "started_ts", "device", COUNT("session_id") AS "session_id_count"
@@ -91,7 +91,7 @@ LIMIT 500
 
 // ─── Widget: chart_dd12-chart-mobile-checkout-per-month (type=chart, dataSource=sql) ───
 component('chart_dd12-chart-mobile-checkout-per-month') {
-    query('''
+    ctx.reportData = query('''
 SELECT strftime(date_trunc('month', s.started_ts), '%Y-%m') AS month,
        round(100.0 * count(CASE WHEN s.purchased THEN 1 END)
              / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) AS checkout_to_purchase_pct,
@@ -108,7 +108,7 @@ ORDER BY 1
 
 // ─── Widget: pivot_dd12-pivot-sessions-weekday-hour (type=pivot, dataSource=sql) ───
 component('pivot_dd12-pivot-sessions-weekday-hour') {
-    query('''
+    ctx.reportData = query('''
 SELECT CAST(isodow(s.started_ts) AS VARCHAR) || ' ' || strftime(s.started_ts, '%a') AS weekday,
        lpad(CAST(hour(s.started_ts) AS VARCHAR), 2, '0') AS hour_of_day,
        count(*) AS sessions
@@ -124,7 +124,7 @@ ORDER BY 1, 2
 
 // ─── Widget: chart_dd12-chart-conversion-by-traffic-source (type=chart, dataSource=sql) ───
 component('chart_dd12-chart-conversion-by-traffic-source') {
-    query('''
+    ctx.reportData = query('''
 SELECT s.traffic_source AS traffic_source,
        round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / count(*), 2) AS conversion_pct,
        count(CASE WHEN s.purchased THEN 1 END) AS purchasing_sessions

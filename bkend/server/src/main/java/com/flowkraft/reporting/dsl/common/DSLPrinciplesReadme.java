@@ -56,7 +56,7 @@ package com.flowkraft.reporting.dsl.common;
  *       names; a Tabulator column's own settings stay in the column, as Tabulator names them.</li>
  *   <li><b>A data script gets what it needs ready</b>: {@code params} (the report's parameters, typed),
  *       {@code component('id') { ... }} (answers one component, run when that component is asked for or when none
- *       is), {@code query(sql)} (the rows of an SQL text whose {@code :name} placeholders take {@code params}, a
+ *       is; {@code ctx.reportData = rows} hands over the rows, in a block that component's), {@code query(sql)} (the rows of an SQL text whose {@code :name} placeholders take {@code params}, a
  *       list as one {@code ?} per item, and whose line naming an empty parameter is left out); the common imports
  *       implicit. {@code ctx} keeps its names.</li>
  *   <li><b>Generated code follows the same rules</b>: the canvas writes the DSL files, the JSON options and most
@@ -247,7 +247,7 @@ package com.flowkraft.reporting.dsl.common;
  * <pre>
  * ✅ GOOD — the parameters ready, one block per component, one SQL helper:
  *     component('salesByCountry') {
- *       query('''
+ *       ctx.reportData = query('''
  *         SELECT country, SUM(amount) AS revenue FROM orders
  *         WHERE order_date &gt;= :startDate
  *           AND country IN (:countries)
@@ -352,8 +352,9 @@ public final class DSLPrinciplesReadme {
         //    in the column.
         //
         // 6. A DATA SCRIPT GETS WHAT IT NEEDS READY: params (typed),
-        //    component('id') { ... }, query(sql) with :name placeholders; the
-        //    common imports implicit; ctx keeps its names.
+        //    component('id') { ... }, query(sql) with :name placeholders,
+        //    ctx.reportData = rows; the common imports implicit; ctx keeps its
+        //    names.
         //
         // 7. GENERATED CODE FOLLOWS THE SAME RULES.
         //

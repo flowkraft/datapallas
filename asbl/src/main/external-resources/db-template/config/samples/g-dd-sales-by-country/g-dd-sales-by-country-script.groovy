@@ -7,7 +7,7 @@
 
 // ─── Widget: map_dd03-map-revenue-by-country (type=map, dataSource=sql) ───
 component('map_dd03-map-revenue-by-country') {
-    query('''
+    ctx.reportData = query('''
 SELECT g.country AS country,
        round(sum(o.total_amount), 2) AS revenue
 FROM dash_demo.orders o
@@ -22,7 +22,7 @@ ORDER BY revenue DESC
 
 // ─── Widget: chart_dd03-chart-average-order-value-by-country (type=chart, dataSource=sql) ───
 component('chart_dd03-chart-average-order-value-by-country') {
-    query('''
+    ctx.reportData = query('''
 SELECT g.country AS country,
        round(avg(o.total_amount), 2) AS average_order_value
 FROM dash_demo.orders o
@@ -38,7 +38,7 @@ LIMIT 10
 
 // ─── Widget: map_dd03-map-orders-by-city (type=map, dataSource=sql) ───
 component('map_dd03-map-orders-by-city') {
-    query('''
+    ctx.reportData = query('''
 SELECT g.city AS city,
        g.country AS country,
        g.latitude AS latitude,
@@ -56,7 +56,7 @@ ORDER BY orders DESC
 
 // ─── Widget: tabulator_dd03-table-country-growth (type=tabulator, dataSource=sql) ───
 component('tabulator_dd03-table-country-growth') {
-    query('''
+    ctx.reportData = query('''
 SELECT bucket AS country,
        round(revenue_this_year, 2) AS revenue_this_year,
        round(revenue_same_period_last_year, 2) AS revenue_same_period_last_year,

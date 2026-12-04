@@ -10,6 +10,7 @@ import com.sourcekraft.documentburster.common.reportparameters.BuiltinVariables;
 import com.sourcekraft.documentburster.common.reportparameters.DateParameters;
 import com.sourcekraft.documentburster.common.reportparameters.NamedParameterSql;
 import com.sourcekraft.documentburster.context.BurstingContext;
+import com.sourcekraft.documentburster.context.DataScriptRows;
 
 import org.codehaus.groovy.runtime.InvokerHelper;
 
@@ -25,8 +26,8 @@ import groovy.lang.Script;
  * <li>{@code params}: the report's parameters, typed as declared - a {@code date} a
  * {@code LocalDate}, a multiselect a list, no value {@code null};</li>
  * <li>{@code component('id') { ... }}: a block that answers one component. It runs when that
- * component is asked for, or when none is, and the rows it ends with are that component's
- * data;</li>
+ * component is asked for, or when none is; {@code ctx.reportData = rows} in it stores that
+ * component's rows (or, shorter, the block ends with them: {@link DataScriptRows});</li>
  * <li>{@code query(sql)}: the rows of an SQL text whose {@code :name}s take the parameters' values,
  * as {@link NamedParameterSql} binds them; {@code query(sql, [name: value])} gives some of them
  * itself.</li>
@@ -44,19 +45,28 @@ public abstract class DataScript extends Script {
 	private static final String CANVAS_VALUE = "__";
 
 	/**
-	 * Runs the block when this component is asked for, or when none is. Rows it ends with become
-	 * the component's data ({@code ctx.reportData(id, rows)}); a block that stores its own data, or
-	 * none, ends with anything else.
+	 * Runs the block when this component is asked for, or when none is. In it,
+	 * {@code ctx.reportData = rows} stores the component's rows ({@code ctx.reportData(id, rows)}). A
+	 * block that stores none and ends with rows hands those over ({@link DataScriptRows}).
 	 */
 	public Object component(String id, Closure<?> block) {
 		BurstingContext report = report();
 		Object asked = report == null || report.variables == null ? null : report.variables.get("componentId");
 		if (asked != null && !asked.toString().isEmpty() && !asked.toString().equals(id))
 			return null;
-		Object rows = block.call();
-		if (report != null && rows instanceof List)
-			report.reportData(id, (List<?>) rows);
-		return rows;
+		if (report == null)
+			return block.call();
+		List<?> stored = report.reportData;
+		String outer = DataScriptRows.enterComponent(report, id);
+		Object last;
+		try {
+			last = block.call();
+		} finally {
+			DataScriptRows.leaveComponent(report, outer);
+		}
+		if (report.reportData == stored && DataScriptRows.areRows(last))
+			report.reportData(id, (List<?>) last);
+		return last;
 	}
 
 	/** The rows of this SQL, on the report's connection ({@code ctx.dbSql}). */

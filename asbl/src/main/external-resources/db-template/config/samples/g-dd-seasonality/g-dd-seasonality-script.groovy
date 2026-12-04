@@ -7,7 +7,7 @@
 
 // ─── Widget: pivot_dd06-pivot-weekday-hour (type=pivot, dataSource=sql) ───
 component('pivot_dd06-pivot-weekday-hour') {
-    query('''
+    ctx.reportData = query('''
 SELECT dayname(o.order_ts) AS weekday,
        lpad(hour(o.order_ts)::VARCHAR, 2, '0') AS hour_of_day,
        count(*) AS orders
@@ -19,7 +19,7 @@ GROUP BY 1, 2
 
 // ─── Widget: chart_dd06-chart-orders-by-month-of-year (type=chart, dataSource=visual) ───
 component('chart_dd06-chart-orders-by-month-of-year') {
-    query('''
+    ctx.reportData = query('''
 SELECT *
 FROM (
   SELECT CAST(month("order_ts") AS INTEGER) AS "order_ts", COUNT("order_id") AS "order_id_count"
@@ -34,7 +34,7 @@ LIMIT 12
 
 // ─── Widget: chart_dd06-chart-average-by-day-of-month (type=chart, dataSource=sql) ───
 component('chart_dd06-chart-average-by-day-of-month') {
-    query('''
+    ctx.reportData = query('''
 WITH per_day AS (
   SELECT date_trunc('month', o.order_ts) AS month,
          day(o.order_ts) AS day_of_month,
@@ -57,7 +57,7 @@ ORDER BY 1
 
 // ─── Widget: chart_dd06-chart-daily-orders-black-friday (type=chart, dataSource=sql) ───
 component('chart_dd06-chart-daily-orders-black-friday') {
-    query('''
+    ctx.reportData = query('''
 SELECT o.order_ts::DATE AS day,
        count(*) AS orders
 FROM dash_demo.orders o

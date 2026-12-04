@@ -13,8 +13,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // One component('id') { } block per visualization. Inside a dashboard each
 // component asks for its own data (?componentId=<id>), and only its block runs;
-// asked for none, every block runs. The rows a block ends with are that
-// component's data.
+// asked for none, every block runs. In a block, ctx.reportData = rows stores
+// that component's data.
 // ─────────────────────────────────────────────────────────────────────────────
 
 log.info("Starting dashboard-cfo data generation...")
@@ -34,7 +34,7 @@ component('revenueTrend') {
     def revenueTrendData = (0..<trendMonths.size()).collect { i ->
         new LinkedHashMap([Month: trendMonths[i], Revenue: revenues[i], Target: targets[i]])
     }
-    revenueTrendData
+    ctx.reportData = revenueTrendData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -52,7 +52,7 @@ component('revenueByCategory') {
         [Category: 'Grains',      Revenue: 98760],   // 13%
         [Category: 'Seafood',     Revenue: 87480]    // 11% — smallest but not trivial
     ].collect { new LinkedHashMap(it) }
-    categoryData
+    ctx.reportData = categoryData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -73,7 +73,7 @@ component('topCustomers') {
         def pct = String.format('%.1f%%', (it.revenue / totalRevenue) * 100)
         new LinkedHashMap([name: it.name, revenue: it.revenue, percentage: pct])
     }
-    topCustomersData
+    ctx.reportData = topCustomersData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -90,7 +90,7 @@ component('arAging') {
         [Bucket: '61-90 days', Amount: 24800],   // 19% — concern
         [Bucket: '90+ days',   Amount: 17500]    // 14% — needs action
     ].collect { new LinkedHashMap(it) }
-    arAgingData
+    ctx.reportData = arAgingData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -107,7 +107,7 @@ component('revenueByCountry') {
         [Country: 'UK',      Revenue: 98760],    // emerging
         [Country: 'Brazil',  Revenue: 87340]     // growth market
     ].collect { new LinkedHashMap(it) }
-    countryData
+    ctx.reportData = countryData
 }
 
 log.info("Finished dashboard-cfo data generation.")

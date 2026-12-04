@@ -10,7 +10,7 @@ log.info("Dashboard params - country: {}", byCountry.country)
 
 // atomicValues — single query returning all 4 KPI values as columns
 component('atomicValues') {
-    query('''
+    ctx.reportData = query('''
 SELECT
     ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue,
     COUNT(DISTINCT o.OrderID) AS orders,
@@ -24,7 +24,7 @@ WHERE o.ShipCountry = :country
 
 // revenueTrend (Chart — monthly revenue)
 component('revenueTrend') {
-    query('''
+    ctx.reportData = query('''
 SELECT
     STRFTIME('%Y-%m', o.OrderDate / 1000, 'unixepoch') AS month,
     ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
@@ -39,7 +39,7 @@ ORDER BY month
 
 // revenueByCategory (Chart — revenue per product category)
 component('revenueByCategory') {
-    query('''
+    ctx.reportData = query('''
 SELECT
     c.CategoryName AS category,
     ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0) AS revenue
@@ -55,7 +55,7 @@ ORDER BY revenue DESC
 
 // topCustomers (Tabulator — top 10 by revenue)
 component('topCustomers') {
-    query('''
+    ctx.reportData = query('''
 SELECT
     cu.CompanyName AS company,
     cu.Country AS country,
@@ -74,7 +74,7 @@ LIMIT 10
 
 // orderExplorer (Pivot Table — orders by country, category, year)
 component('orderExplorer') {
-    query('''
+    ctx.reportData = query('''
 SELECT
     o.ShipCountry AS country,
     c.CategoryName AS category,

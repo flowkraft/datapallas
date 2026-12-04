@@ -7,7 +7,7 @@
 
 // ─── Widget: progress_dd08-progress-emea (type=progress, dataSource=sql) ───
 component('progress_dd08-progress-emea') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
 FROM dash_demo.sales_targets t
 LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
@@ -25,7 +25,7 @@ WHERE year(t.month) = year(CAST(:year AS DATE))
 
 // ─── Widget: progress_dd08-progress-na (type=progress, dataSource=sql) ───
 component('progress_dd08-progress-na') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
 FROM dash_demo.sales_targets t
 LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
@@ -43,7 +43,7 @@ WHERE year(t.month) = year(CAST(:year AS DATE))
 
 // ─── Widget: progress_dd08-progress-apac (type=progress, dataSource=sql) ───
 component('progress_dd08-progress-apac') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
 FROM dash_demo.sales_targets t
 LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
@@ -61,7 +61,7 @@ WHERE year(t.month) = year(CAST(:year AS DATE))
 
 // ─── Widget: progress_dd08-progress-latam (type=progress, dataSource=sql) ───
 component('progress_dd08-progress-latam') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
 FROM dash_demo.sales_targets t
 LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
@@ -79,7 +79,7 @@ WHERE year(t.month) = year(CAST(:year AS DATE))
 
 // ─── Widget: chart_dd08-chart-monthly-revenue-vs-target (type=chart, dataSource=sql) ───
 component('chart_dd08-chart-monthly-revenue-vs-target') {
-    query('''
+    ctx.reportData = query('''
 SELECT strftime(t.month, '%Y-%m') AS month,
        round(sum(a.actual), 2) AS actual,
        round(sum(t.revenue_target), 2) AS revenue_target
@@ -101,7 +101,7 @@ ORDER BY 1
 
 // ─── Widget: gauge_pct_of_target_attainment (type=gauge, dataSource=sql) ───
 component('gauge_pct_of_target_attainment') {
-    query('''
+    ctx.reportData = query('''
 SELECT round(sum(a.actual) / sum(t.revenue_target), 4) AS pct_of_target
 FROM dash_demo.sales_targets t
 LEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,
@@ -119,7 +119,7 @@ WHERE year(t.month) = year(CAST(:year AS DATE))
 
 // ─── Widget: pivot_dd08-pivot-variance-by-region-month (type=pivot, dataSource=sql) ───
 component('pivot_dd08-pivot-variance-by-region-month') {
-    query('''
+    ctx.reportData = query('''
 SELECT t.region AS region,
        strftime(t.month, '%Y-%m') AS month,
        round(100.0 * (coalesce(a.actual, 0) - t.revenue_target)
