@@ -1,0 +1,40 @@
+# The desktop app's IPC channels between Electron's main process (frend/reporting/app/main.ts) and the renderer
+# (frend/reporting/src): `to main <channel> | main <on, handle> | renderer <send, invoke>` and
+# `to renderer <channel> | main <send> | renderer <on, once>`, `-` for a side that does not use it.
+# desktop-ipc/channels.test.ts reads them from the sources and compares, both ways. A channel one side lacks is listed
+# in common/known-departures.json. A changed channel: change both sides and this file in the same commit.
+to main app.relaunch | main handle | renderer -
+to main app.shutserver | main handle | renderer -
+to main backend.start | main handle | renderer invoke
+to main child_process.exec | main handle | renderer invoke
+to main child_process.spawn | main handle | renderer invoke
+to main choco.version | main handle | renderer invoke
+to main dialog.show-open | main handle | renderer invoke
+to main dialog.show-save | main handle | renderer invoke
+to main getApiKey | main handle | renderer invoke
+to main getBackendUrl | main handle | renderer invoke
+to main getSystemInfo | main handle | renderer invoke
+to main jetpack.copyAsync | main handle | renderer -
+to main jetpack.dirAsync | main handle | renderer -
+to main jetpack.existsAsync | main handle | renderer -
+to main jetpack.findAsync | main handle | renderer -
+to main jetpack.moveAsync | main handle | renderer -
+to main jetpack.readAsync | main handle | renderer -
+to main jetpack.removeAsync | main handle | renderer -
+to main jetpack.writeAsync | main handle | renderer -
+to main log | main handle | renderer invoke
+to main open-html-in-browser | main on | renderer -
+to main process.env | main handle | renderer invoke
+to main refreshEnv | main handle | renderer invoke
+to main renderer.init.complete | main on | renderer -
+to main renderer.init.failed | main on | renderer -
+to main restart_app | main on | renderer -
+to main window-close | main on | renderer send
+to main window-minimize | main on | renderer send
+to main window-toggle-maximize | main on | renderer send
+to renderer backend-ready | main send | renderer -
+to renderer open-html-in-browser-error | main send | renderer -
+to renderer renderer.init.retry | main send | renderer -
+to renderer splash-progress | main send | renderer -
+to renderer window-maximized | main send | renderer on
+to renderer window-unmaximized | main send | renderer on

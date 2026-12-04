@@ -27,5 +27,25 @@
   },
   "web-components/rb-value.test.ts": {
     "rb-value fails: no event says the server refused": "it shows -- with the error as its title and sends no event; the other data widgets send fetchError (Findings, TODO 26)"
+  },
+  "desktop-ipc/channels.test.ts": {
+    "app.relaunch: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
+    "app.shutserver: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
+    "backend-ready: main sends, no renderer listens": "main tells the windows the backend is up; no renderer listens (Findings, TODO 13)",
+    "jetpack.copyAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "jetpack.dirAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "jetpack.existsAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "jetpack.findAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "jetpack.moveAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "jetpack.readAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "jetpack.removeAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "jetpack.writeAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
+    "open-html-in-browser-error: main sends, no renderer listens": "the answer to open-html-in-browser, which nobody sends (Findings, TODO 13)",
+    "open-html-in-browser: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
+    "renderer.init.complete: main listens, the renderer never sends to it": "the renderer handshake: main waits for it, the Angular app never sends it, main goes on by its timers (Findings, TODO 13)",
+    "renderer.init.failed: main listens, the renderer never sends to it": "the renderer handshake: main waits for it, the Angular app never sends it, main goes on by its timers (Findings, TODO 13)",
+    "renderer.init.retry: main sends, no renderer listens": "the renderer handshake: main waits for it, the Angular app never sends it, main goes on by its timers (Findings, TODO 13)",
+    "restart_app: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
+    "splash-progress: main sends, no renderer listens": "splash.html animates its own bar and listens to nothing (Findings, TODO 13)"
   }
 }

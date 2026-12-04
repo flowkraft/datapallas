@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:18:53Z, tmux kraft-dp-api-contracts): RUNNING — TODO 12 ticked (Agora, agents and Chat2DB contracts green), committing; TODO 13 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:30:50Z, tmux kraft-dp-api-contracts): RUNNING — TODO 13 ticked (WebSocket, IPC and skills contracts green), committing; TODO 14 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -888,8 +888,14 @@ CLI and REST:
   `fetchConfig()` or `reloadNow()` (parameters). `rb-parameters`, `rb-report` and `rb-slicer` send
   `Content-Type: application/json` on GET. `rb-map` takes its shapes from `/geojson/` on the page's own origin.
 - Seen by TODO 12 (2026-12-04): Chat2DB's `POST /api/sql` is the one route that reads no `X-Chat2DB-Key` (connect
-  and ask do); no Agora route calls it. The started installation lists no connections and no cubes while Show
-  Samples is off, even though the sample connection answers its schema and SQL.
+  and ask do); its caller is the db-query skill (`db_query.py`), which sends none. The started installation
+  lists no connections and no cubes while Show Samples is off, even though the sample connection answers its schema
+  and SQL.
+- Seen by TODO 13 (2026-12-04): the desktop app's main process handles 13 channels no renderer sends to (the
+  `renderer.init.*` handshake it waits for, `app.relaunch`, `app.shutserver`, `restart_app`,
+  `open-html-in-browser`, the eight `jetpack.*` the renderer does itself) and sends 4 no renderer listens to
+  (`backend-ready`, `splash-progress`, `renderer.init.retry`, `open-html-in-browser-error`); all in
+  `known-departures.json`. The WebSocket endpoint and topics match on both sides.
 
 REST naming and shapes:
 
@@ -1843,7 +1849,7 @@ Phase 1, the safety net:
     test client's worker threads stay attached to it, and destroying it waited for them for ever.
   - Choice: `next/server` is mapped to the Agora's own node_modules in `tsconfig.json`, so its routes and the tests
     use one Next.
-- [ ] 13. The smaller APIs and the skills' calls. Reading the files as text: `websocket/topics.test.ts` writes
+- [x] 13. The smaller APIs and the skills' calls. Reading the files as text: `websocket/topics.test.ts` writes
   `websocket/topics.txt` from the topics the server sends to (`Constants.java`, `WebSocketConfiguration.java`, every
   `convertAndSend`) and the subscriptions in `websocket.service.ts`; `desktop-ipc/channels.test.ts` writes
   `desktop-ipc/channels.txt` from every `ipcMain.on` and `ipcMain.handle` channel in `frend/reporting/app/main.ts` and
@@ -1853,6 +1859,18 @@ Phase 1, the safety net:
   and checks every URL it calls against `rest/endpoints.txt` or `agents/routes.txt`. A small API found on the way that
   fits no folder gets its file in `other/`. Done when: the files pass in seconds and a renamed channel, topic or route
   in a scratch copy fails.
+  - Ticked 2026-12-04: `websocket/topics.test.ts` and `desktop-ipc/channels.test.ts` pass in about 6 s (reading the
+    sources as text and with the TypeScript compiler), `agents/test_skills.py` in about 2 s against the started
+    server. The WebSocket sides match; the desktop IPC has 18 channels one side lacks, listed in
+    `known-departures.json`. In a scratch copy, `WS_TOPIC_TAILER` renamed in `Constants.java`, the channel
+    `getApiKey` renamed in `main.ts`, and the op `status` renamed in the Agora's `/api/a2a-agent` each failed.
+  - Choice: the skills' other APIs are stubbed and their calls checked against their own contracts: db_query.py
+    calls Chat2DB (`chat2db/routes.txt`, its request fields too) and the key-proxy's `/_private-query`; a2a.py calls
+    the key-proxy's `/_a2a/<op>`. The key-proxy's doors fit no folder: `other/key-proxy.txt`, written from
+    `server.js` and the ops of the Agora's `/api/a2a-agent`, checked in `agents/test_skills.py`.
+  - Choice: canvases.py runs create, list, get, update and cube-sql against the started server; cube-sql asks a cube
+    that does not exist (the installation lists none), which still checks its URL. The canvas made is deleted.
+  - Choice: the renderer's side is every `ipcRenderer` call in `frend/reporting/src`; `splash.html` has none.
 - [ ] 14. The glossary and the coherence rules. Turn "Conventions" into `common/glossary.json` (concept, name per
   layer, today's other names to replace) and decide the open glossary points with the simplest option. Add the rules
   as tests, each in its API's folder and the cross-API ones in `common/`: web components (same name, same type

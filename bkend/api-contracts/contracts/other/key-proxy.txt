@@ -1,0 +1,12 @@
+# The key-proxy's own doors (_ai-hub/helpers/key-proxy/server.js), besides the services it passes calls on to:
+# `METHODS /path`, the methods its check allows (ANY: it checks none), and for /_a2a/<op> the ops the Agora's
+# POST /api/a2a-agent takes. The agents' skills call /_a2a/<op> and /_private-query (agents/test_skills.py checks
+# their calls against this file); the hub calls the others. agents/test_skills.py reads these lines from the sources
+# and compares, both ways. A changed door: update the skills and this file in the same commit.
+ANY /-/health
+GET /-/ca.pem
+GET /_debug/requests
+GET /_usage
+GET|PUT /_route
+POST /_a2a/<op> | ops: send, status (the Agora's POST /api/a2a-agent)
+POST /_private-query

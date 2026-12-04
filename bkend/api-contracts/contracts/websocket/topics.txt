@@ -1,0 +1,8 @@
+# The server's WebSocket (STOMP) endpoint and topics, and the frend's use of them: `endpoint <path> | <sides>` and
+# `topic <destination> | server sends, broker, frend subscribes` (the sides that have it).
+# websocket/topics.test.ts reads them from the sources (WebSocketConfiguration.java, every convertAndSend through
+# Constants.java; websocket.service.ts through constants.ts) and compares, both ways. A topic one side lacks is listed
+# in common/known-departures.json. A changed endpoint or topic: change both sides and this file in the same commit.
+endpoint /api/ws | server, frend
+topic /topic/execution-stats | server sends, broker, frend subscribes
+topic /topic/tailer | server sends, broker, frend subscribes
