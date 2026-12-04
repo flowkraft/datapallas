@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T09:26:26Z, tmux kraft-dp-api-contracts): RUNNING — TODO 32 in progress: cube DSL in the new words across parser, generator, samples, prompts and UI; tests running
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T10:05:12Z, tmux kraft-dp-api-contracts): RUNNING — TODO 32 ticked (cube DSL in its own words, d8e7ab02); TODO 33 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -2528,7 +2528,7 @@ Decided: the member map keeps `name` as its id key. `/meta` says `hasChoices` (t
 Checks: bkend/server builds with its tests compiled. These classes passed, run one at a time: CubeOptionsParserTest, CubeSqlGeneratorTest (its three `filters([[sql: ...]])` leftovers became `where`), CubeConditionTest, AccessFilterGeneratorTest, CubeFilesTest, CubeSampleDesignTest, DashboardsDemoCubeMeasuresTest, CubeRuntimeServiceTest, CubeWidgetExportTest, CubeCountrySalesDashboardTest, DslFullRoundTripTest, AccessFilterFrozenChainTest, CubeRuntimeCsrfJourneyTest, TryItLinkJourneyTest, UnlimitedCallersJourneyTest, UserSettingsRepositoryTest, GeneratedSqlAllVendorsTest and CubeSampleSqlExecutesTest. Specs: KeywordsSpec 212, KeywordRulesSpec 2, ShippedDslFilesSpec 149, GlossaryNamesSpec 2, CubeSqlSpec 894 (cube-sql.txt unchanged). No recorded answer in rest/answers is a cube's, so AnswersSpec and EndpointsSpec are untouched. Front end: wc units 370/370; svelte-check 9 (the baseline); the Agora and Angular tsc clean; e2e tsc 1 (the baseline, chatSessions.ts). A git grep for the old keywords over code, cube files, prompts and specs is clean.
 Lint closed: the `any` in rb-cube-renderer's `pairs()` (removed) and two `(member: any)` in its `drillDownOf`, the generator's needless `@SuppressWarnings`, and two helpers that did each other's work (`containsIgnoreCase`, `CubeAnalysis.text`, both replaced by `CubeRules.texts`).
 UI specs touched (read only, not run), and whether each would have failed without the update: cubes-definitions.spec.ts yes; cubes.screens.ts yes; interface-client-rest.spec.ts yes; explore-data-use-cases.spec.ts no (comment); auth-authorization-server.spec.ts no (comment); cube-stories.spec.ts no (comment); cube-stories-test-helper.ts no (comment).
-- [ ] 33. The data scripts without ceremony. Most are generated (`ScriptAssembler.java`), and generated code must read
+- [x] 33. The data scripts without ceremony. Most are generated (`ScriptAssembler.java`), and generated code must read
   well too (the owner, 14:41). What every script copies today, DataPallas gives ready (names are hints; TODO 28
   settles them): the report parameters typed, in one binding (`params.startDate` a `LocalDate`, a multi-value
   parameter a list, an empty value `null`); a block that feeds one component written once (e.g.
@@ -2541,6 +2541,12 @@ UI specs touched (read only, not run), and whether each would have failed withou
   data script imports a common type, calls `getUserVariables`, parses a parameter by hand or repeats the `componentId`
   guard (git grep); `dsl/keywords.txt` lists the bindings; fast tests prove the typed `params`, the component block
   and the SQL helper's placeholders (`ScriptAssemblerTest` extended; a new test only where none fits; TESTS).
+Ticked 2026-12-04. A data script now runs on `DataScript` (bkend/reporting, compiled by `Scripting.dataScriptConfiguration()`). It gets `params`, the request's values typed as the report's parameters spec declares them (a date is a LocalDate, a multiselect a List). It also gets `component('id') { }`, which runs its block only when the request asks for that component or for all of them, and `query(sql)` / `query(sql, values)` / `query(connection, sql[, values])`. These take `:name` placeholders: a filter with no value turns its line off, every value is bound as a `?`, and a GString is refused. `ctx` and `log` keep every name. The common imports are implicit: groovy.sql.Sql, RoundingMode, DateParameters, ParameterTypes, java.time.*, java.time.format.*. The binding parser moved to bkend/common (`SqlParameterLines`, `NamedParameterSql`, `ReportParametersHelper.typedValues`).
+Moved with it: ScriptAssembler writes `component('id') { query('''...''') }` with `:name`. ScriptedReporter runs the data script with typed `params` (spec cached per file), and the canvas Script mode (ScriptsService) shares DataScript, so a widget's script is the body of its component block. The 54 shipped data scripts use the new form: 37 g-dd scripts and g-cube-country-sales regenerated; the _frend examples, g-dashboard, g-scr2pdf-adhoc, par-employee-hire-dates and rep-employee-payslip by hand; the g-dd-table-profile canvas likewise. The prompts use it (DashboardBuildStepByStep, DashboardFromCubeDsl, DashboardBuildLayout, GroovyScriptFromCubeDsl, GroovyScriptInputSource, AiPromptConstants, DSLPrinciplesReadme), as do the datapallas-dashboards and olap skills. `contracts/dsl/keywords.txt` lists the bindings, the DataScript methods and the implicit imports (`DataScriptBindings`).
+Decided: `:name` over `${name}`, so a value can never be pasted into SQL. `query(sql, values)` exists so a script can give its own values; g-dashboard needs it because `-- All --` means no filter. When the spec does not declare `entityCode`, `params` still carries the request's value. The canvas preview shares DataScript, and the Agora sends the declared parameters to run-script so its `params` are typed alike. The Script mode keeps `ctx.dbSql` only, with no bare `dbSql`. `query()` trims its SQL. The `LocalDate.parse` hits in par-employee-hire-dates and invoice-report-script parse data, not parameters. The e2e fixture scripts (reporting-dashboards.spec.ts, reporting.spec.ts, reporting.screens.ts) define their own `dbSql = ctx.dbSql` and still run, so they were left unchanged. The seed scripts are another runner and were also left as they are.
+Checks: the build is green. These classes passed, run one at a time: NamedParameterSqlTest (new), ReportParametersTypedValuesTest (new), SqlParameterLinesOffFormTest, ParameterTypesTest, ReportParametersListDefaultTest, ScriptedReporterTest, ScriptAssemblerTest (extended: typed params, the component block, the SQL helper's placeholders), EmptyParameterMeansNoFilterTest, ScriptsServiceDbSqlTest, PublishedScriptParameterTypesTest, CubeCountrySalesDashboardTest, CubeWidgetExportTest, the DashboardDemos classes and GeneratedSqlAllVendorsTest (its two-mode check now reads the widget's query block). Specs: KeywordsSpec, KeywordRulesSpec, ShippedDslFilesSpec, ShippedScriptsSpec (a data script compiles as the server compiles it), GlossaryNamesSpec, AnswersSpec, EndpointsSpec. Front end: svelte-check 9 (the baseline); the Agora and Angular tsc clean; e2e tsc 1 (the baseline). Done-when git grep over the shipped data scripts: no common import, no getUserVariables, no hand-parsed parameter, no componentId guard.
+Lint closed: the `paramTypes` that executeScript no longer needs, the unused regex imports in GeneratedSqlAllVendorsTest, the unused notClosing helpers in four tests, and the stale comments in ScriptAssembler, CubeOptionsScript and CubeParamBindings.
+UI specs touched (read only, not run), and whether each would have failed without the update: auth-authorization-desktop.spec.ts yes; dashboard-demos/recipes/23-dd-table-profile.recipe.ts yes.
 - [ ] 34. The JSON-only widgets' options, a light touch (less important than the DSLs, the owner, 14:41). They stay
   JSON, written by the canvas config panels. Shared concepts use the keyword table's names (`field`, `label`,
   `format`; Findings lists the departures: `map`, `valueField`, `decimals`), and each widget has one name (value or
@@ -2590,19 +2596,52 @@ UI specs touched (read only, not run), and whether each would have failed withou
   (the areas, TODO 15), the rows from `run-sql`, with its own token from TODO 37; where that costs more than it gives
   (a database only Chat2DB can open), the note says why and that part stays. Done when: `chat2db/routes.txt` and
   `chat2db/samples/` show the intended changes and the `chat2db/` tests pass on both sides (Python and TypeScript).
-- [ ] 40. The website's CLI and REST pages, up to date with the new API (the owner, 15:19). In the website repo
-  (Context): rewrite `advanced/cli.mdx`, `advanced/api.mdx` (its "API Domains" table becomes the areas) and
-  `advanced/curl.mdx` against the code as it is after this run, from the contract files (`cli/commands.txt`,
-  `rest/endpoints.txt`) and the report: every command, option, endpoint, parameter and example as it is now, and the
-  CLI page's rough edges removed where this plan fixed them. Then every other page that shows a name this plan changed
-  gets the new one; find them with `grep` over `content/docs` for the replaced names (likely the DSL reference and
-  cube examples in `semantic-layer/`, `advanced/scripting.mdx`, `variables.mdx`, the embedding pages), and the install
-  pages (`server/self-host.mdx`, `server/installation.mdx`) where `other/install.txt` changed. The pages describe the
-  API as it is, nothing more: no "previously", "renamed from", "deprecated" or upgrade notes (the section "NO BACKWARD
-  COMPATIBILITY"). Checked by reading and, where it runs here, the site's own build (TESTS). Done when: a `grep` over
-  `content/docs` finds none of the replaced names, every command, endpoint and option on the three pages is in the
-  contract files, `variables.mdx` lists exactly the names in `variables/names.txt`, the install pages match
-  `other/install.txt`, and the website commit is made (Rules, Commits).
+- [ ] 40. The website, up to date with the new API: the CLI and REST pages, and every page with a DSL example (the
+  owner, 15:19; extended on 2026-12-04 at 11:01 UTC: "yes add all of this to TODO 40"). In the website repo (Context).
+  - The CLI and REST pages: rewrite `advanced/cli.mdx`, `advanced/api.mdx` (its "API Domains" table becomes the areas)
+    and `advanced/curl.mdx` against the code as it is after this run, from the contract files (`cli/commands.txt`,
+    `rest/endpoints.txt`) and the report: every command, option, endpoint, parameter and example as it is now, and the
+    CLI page's rough edges removed where this plan fixed them. The install pages (`server/self-host.mdx`,
+    `server/installation.mdx`) where `other/install.txt` changed; `variables.mdx` per `variables/names.txt`.
+  - The top-level `jasper` went (TODO 24; only `job jasper` stays): `datapallas.bat jasper` and `datapallas.sh jasper`
+    become `job jasper` outside `content/docs` too, in the product's `tools/jasper-legacy/` (`README.md`, `jr.sh`,
+    `jr.bat`) and the website's `content/modernize-bi/jasperreports-alternative.mdx`.
+  - The pages with DSL examples (a planner's grep on 2026-12-04; find more the same way, and read each block, since
+    words like `title`, `options` or `shown` cannot be found by grep alone). TODOs 29-34's words everywhere:
+    - `docs/bi-analytics/web-components/datatables.mdx`, `charts.mdx` and `pivottables.mdx` (its own text names the old
+      pivot words too). Their demos live in `lib/mock-reporting/{tab,charts,piv}-examples.ts`: the DSL shown and the
+      mock `/config` JSON the web components read. The DSL comes from the product's
+      `config/samples/_frend/{tab,charts,piv}-examples/`, per component id; the mock JSON from the real server's
+      `/config` answer for those reports; and the new web components bundle goes into `public/rb-webcomponents/` in
+      the same commit (today's copy, from July, reads only the old shape).
+    - `web-components/parameters.mdx`, `bi-analytics/dashboards.mdx`, `bi-analytics/performance-real-time.mdx`,
+      `bi-analytics/index.mdx`; `semantic-layer/dsl-reference.mdx`, `quickstart.mdx`, `ai.mdx`, `embedding.mdx`;
+      `advanced/scripting.mdx` (TODO 33's bindings).
+    - Outside `content/docs`, the how-to blog posts: `blog/algo-trading-data-model.mdx`,
+      `blog/ibm-db2-business-intelligence-dashboard.mdx`, `blog/mysql-large-scale-report-generation.mdx`. The release
+      post `blog/introducing-datapallas-v14.mdx` stays as it was written.
+  - The pages describe the API as it is, nothing more: no "previously", "renamed from", "deprecated" or upgrade notes
+    (the section "NO BACKWARD COMPATIBILITY").
+  - Nothing changed for the reader (the owner, 2026-12-04: "compare with the same which is not deployed on
+    datapallas.com and make nothing changed (we refactored without introducing regressions)"). Three checks; they are
+    throwaway checks of the website's pages in scratch, not committed, and not the UI tests the rules forbid:
+    1. Every Groovy example on these pages and every `*_EXAMPLES_DSL` string parses with the product's own `*Script`
+       classes, the way `ShippedDslFilesSpec` parses the shipped files.
+    2. The demos, before and after. "Before" is a local build of the website at its commit before this TODO (one look
+       that it shows what datapallas.com shows); "after" is the changed site; both served on 127.0.0.1, in the same
+       headless browser. Each demo is compared on its own, after its demo-ready event (`components/demo-frame.tsx`),
+       animations off: its data as text (table cells, a pivot's rows, columns and totals, a chart's labels and values)
+       and its picture. Every difference is named in the note: intended (the web components' commit since July that
+       made it) or a regression, fixed. None is left unexplained.
+    3. The examples with no demo (cube, parameters, data scripts): the old example through the old engine (the last
+       released package) gives the same result as the new example through the new engine: a cube the same SQL,
+       parameters the same parameter list, a widget the same `/config` JSON, mapped by the known renames.
+  - Also the site's own build and its `vitest` where they run here (TESTS).
+  - Done when: a `grep` over `content`, `lib/mock-reporting` and the product's `tools/jasper-legacy/` finds none of the
+    replaced names (the release post aside); every command, endpoint and option on the three pages is in the contract
+    files; `variables.mdx` lists exactly the names in `variables/names.txt`; the install pages match
+    `other/install.txt`; the three checks pass, each difference explained in the note; and the website commit is made
+    (Rules, Commits).
 - [ ] 41. Hand-over. Regenerate the report; count the warnings per component and the lint findings per linter against
   TODO 3's baseline (measures, not targets); check that every area change in `common/areas.txt` is done (the areas
   rule test has no departure left), or name the ones left, and why, in the RUN SUMMARY; update "Findings" (strike what

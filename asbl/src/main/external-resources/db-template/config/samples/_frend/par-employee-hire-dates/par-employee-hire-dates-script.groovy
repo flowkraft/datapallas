@@ -1,10 +1,8 @@
 /*
  * Employee Hire Dates - Scripted Datasource
- * Demonstrates date range filtering with report parameters
+ * Demonstrates date range filtering with report parameters: params.startDate and
+ * params.endDate are LocalDates (the parameters are declared as dates), null when left empty.
  */
-
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 log.info("Starting employee-hire-dates-script.groovy...")
 
@@ -24,39 +22,18 @@ def employees = [
     [EmployeeID: 'EMP012', FirstName: 'Leo',     LastName: 'Jackson',  Department: 'Finance',     HireDate: '2025-01-10']
 ]
 
-// Parse date format
-def dateFormatter = DateTimeFormatter.ofPattern('yyyy-MM-dd')
+LocalDate startDate = params.startDate
+LocalDate endDate = params.endDate
 
-// Get filter parameters from ctx.variables (the correct API for accessing report parameters)
-// Note: ctx.token may be null during data fetch, so use empty string as fallback
-def userVars = ctx.variables.getUserVariables(ctx.token ?: '')
-def startDateStr = userVars?.get('startDate')?.toString()
-def endDateStr = userVars?.get('endDate')?.toString()
+log.info("Filter parameters - startDate: {}, endDate: {}", startDate, endDate)
 
-log.info("Filter parameters - startDate: {}, endDate: {}", startDateStr, endDateStr)
-
-// Parse filter dates
-LocalDate startDate = null
-LocalDate endDate = null
-
-try {
-    if (startDateStr) {
-        startDate = LocalDate.parse(startDateStr, dateFormatter)
-    }
-    if (endDateStr) {
-        endDate = LocalDate.parse(endDateStr, dateFormatter)
-    }
-} catch (Exception e) {
-    log.warn("Could not parse date parameters: {}", e.message)
-}
-
-// Filter employees by hire date range
+// Filter employees by hire date range (the sample's hire dates are written as text)
 def filteredEmployees = employees.findAll { emp ->
-    def hireDate = LocalDate.parse(emp.HireDate, dateFormatter)
-    
+    def hireDate = LocalDate.parse(emp.HireDate)
+
     boolean afterStart = (startDate == null) || !hireDate.isBefore(startDate)
     boolean beforeEnd = (endDate == null) || !hireDate.isAfter(endDate)
-    
+
     return afterStart && beforeEnd
 }
 

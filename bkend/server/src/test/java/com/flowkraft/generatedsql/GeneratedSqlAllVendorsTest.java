@@ -22,8 +22,6 @@ import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.jdbi.v3.core.Jdbi;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -45,6 +43,7 @@ import com.flowkraft.reporting.dsl.cube.CubeRules;
 import com.flowkraft.cubes.CubeRuntimeService;
 import com.flowkraft.cubes.CubeSqlGenerator;
 import com.flowkraft.cubes.CubeVariableBinding;
+import com.flowkraft.exploredata.export.PublishedDataScript;
 import com.flowkraft.cubes.CubeWidgets;
 import com.flowkraft.cubes.CubesService;
 import com.flowkraft.exploredata.export.DashboardFileGenerator;
@@ -53,6 +52,7 @@ import com.flowkraft.iam.limits.LimitsSandbox;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.reporting.dsl.cube.CubeOptions;
 import com.flowkraft.reporting.dsl.cube.CubeOptionsParser;
+import com.sourcekraft.documentburster.common.reportparameters.NamedParameterSql;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
 import com.sourcekraft.documentburster.common.db.northwind.NorthwindManager.DatabaseVendor;
@@ -1409,18 +1409,19 @@ class GeneratedSqlAllVendorsTest {
 			return new Both(problems, List.of());
 		}
 
-		String published = frozenSqlOf(script);
+		String published = frozenSqlOf(script, "frozen");
+		List<String> standing = NamedParameterSql.names(published);
 		if (published.isBlank()) {
 			problems.add(reportParity(vendor, ask, what, script,
 					"the published data script holds no SQL for the unchecked widget"));
 			return new Both(problems, List.of());
 		}
-		if (published.contains("${dp_")) {
+		if (standing.stream().anyMatch(name -> name.startsWith("dp_"))) {
 			problems.add(reportParity(vendor, ask, what, published,
 					"the frozen SQL still carries a builtin variable, which only a request can bind"));
 			return new Both(problems, List.of());
 		}
-		if (published.contains("${")) {
+		if (!standing.isEmpty()) {
 			problems.add(reportParity(vendor, ask, what, published,
 					"the frozen SQL still carries a standing parameter; a canvas freezes a widget's "
 							+ "parameters as the values it was exported with"));
@@ -1607,32 +1608,21 @@ class GeneratedSqlAllVendorsTest {
 		return widget;
 	}
 
-	/** A line of SQL as the published script appends it: {@code sql << '…\n'}. */
-	private static final Pattern PUBLISHED_SQL_LINE = Pattern.compile("^\\s*(\\w+) << '(.*)\\\\n'$");
-
 	/**
-	 * The SQL the published data script builds, read back out of it line by line - so what Mode 1
-	 * runs is what the dashboard runs, and not the string the test handed the exporter.
+	 * The SQL the published data script asks for the widget, read back out of its
+	 * {@code component('<type>_<widget id>') { query('''…''') }} block - so what Mode 1 runs is what the
+	 * dashboard runs, and not the string the test handed the exporter. Empty when the script has no
+	 * such block.
 	 */
-	private static String frozenSqlOf(String script) {
-		StringBuilder sql = new StringBuilder();
-		for (String line : script.split("\n", -1)) {
-			Matcher appended = PUBLISHED_SQL_LINE.matcher(line);
-			if (!appended.matches() || !appended.group(1).endsWith("sql")) continue;
-			sql.append(unescaped(appended.group(2))).append('\n');
-		}
-		return sql.toString();
-	}
-
-	/** Groovy's single-quoted escaping, undone. */
-	private static String unescaped(String text) {
-		StringBuilder plain = new StringBuilder();
-		for (int at = 0; at < text.length(); at++) {
-			char letter = text.charAt(at);
-			if (letter == '\\' && at + 1 < text.length()) letter = text.charAt(++at);
-			plain.append(letter);
-		}
-		return plain.toString();
+	private static String frozenSqlOf(String script, String widgetId) {
+		String opens = "_" + widgetId + "') {\n    query('''\n";
+		int from = script.indexOf(opens);
+		if (from < 0) return "";
+		from += opens.length();
+		int to = script.indexOf("\n''')", from);
+		if (to < 0) return "";
+		// Groovy's triple-quoted escaping, undone: a doubled backslash, and three quotes kept apart.
+		return script.substring(from, to).replace("''\\'", "'''").replace("\\\\", "\\");
 	}
 
 	private String reportParity(String vendor, Ask ask, String what, String sql, String problem) {
@@ -1731,7 +1721,7 @@ class GeneratedSqlAllVendorsTest {
 
 		double frozenTotal;
 		try {
-			frozenTotal = frozenTotal(connection, script, Map.of("country", picked.country()));
+			frozenTotal = frozenTotal(connection, script, Map.of("country", picked.country()), DASHBOARD_PARAMETERS);
 		} catch (Exception broken) {
 			return reportDashboard(vendor, what, "the frozen tile refused it: " + broken);
 		}
@@ -1832,30 +1822,16 @@ class GeneratedSqlAllVendorsTest {
 	}
 
 	/**
-	 * The frozen tile's number: the published script run the way {@code /data} runs it, with the
-	 * viewer's answer in the user variables - so the wildcard is dropped by the script's own
-	 * {@code hasCountry} guard rather than by anything this test does.
+	 * The frozen tile's number: the published script run the way {@code /data} runs it
+	 * ({@link PublishedDataScript}), with the viewer's answer in the user variables - so the
+	 * wildcard is dropped by the script's own {@code query()} rather than by anything this test
+	 * does.
 	 */
 	private static double frozenTotal(Connection connection, String script,
-			Map<String, Object> userVars) {
+			Map<String, ?> userVars, List<Map<String, Object>> declared) {
 
-		groovy.lang.Binding binding = new groovy.lang.Binding();
-		Map<String, List<Map<String, Object>>> reported = new LinkedHashMap<>();
-		Map<String, Object> values = new LinkedHashMap<>(userVars);
-		binding.setVariable("reported", reported);
-		binding.setVariable("userVarsIn", values);
-		binding.setVariable("connectionIn", notClosing(connection));
-		groovy.lang.GroovyShell shell = new groovy.lang.GroovyShell(binding);
-		binding.setVariable("ctx", shell.evaluate("""
-				def dbSql = new groovy.sql.Sql(connectionIn)
-				def vars = new Expando()
-				vars.get = { k -> null }
-				vars.getUserVariables = { t -> userVarsIn }
-				def ctx = new Expando(dbSql: dbSql, variables: vars, token: '')
-				ctx.reportData = { id, rows -> reported[id] = rows }
-				ctx
-				"""));
-		shell.evaluate(script);
+		Map<String, List<Map<String, Object>>> reported = PublishedDataScript.run(script, connection, userVars,
+				declared);
 		if (reported.size() != 1)
 			throw new IllegalStateException("one frozen tile reports one answer, and this reported "
 					+ reported.keySet());
@@ -2047,7 +2023,7 @@ class GeneratedSqlAllVendorsTest {
 
 		double frozenTiles;
 		try {
-			frozenTiles = frozenTotal(connection, script, asThem);
+			frozenTiles = frozenTotal(connection, script, asThem, List.of());
 		} catch (Exception broken) {
 			return reportOwnRows(vendor, what, "the frozen tile refused it: " + broken);
 		}
@@ -2214,20 +2190,6 @@ class GeneratedSqlAllVendorsTest {
 
 	private String reportOwnRows(String vendor, String what, String problem) {
 		return "\n=== " + vendor + " | own rows | " + DESK + " | " + what + " ===\n  " + problem;
-	}
-
-	/** The one connection of the throwaway database, handed over so a handle cannot close it. */
-	private static Connection notClosing(Connection connection) {
-		return (Connection) java.lang.reflect.Proxy.newProxyInstance(
-				GeneratedSqlAllVendorsTest.class.getClassLoader(), new Class<?>[] { Connection.class },
-				(proxy, method, arguments) -> {
-					if ("close".equals(method.getName())) return null;
-					try {
-						return method.invoke(connection, arguments);
-					} catch (java.lang.reflect.InvocationTargetException wrapped) {
-						throw wrapped.getCause();
-					}
-				});
 	}
 
 	private String reportDashboard(String vendor, String what, String problem) {

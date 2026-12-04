@@ -201,15 +201,21 @@ export async function executeQuery(
   return res.json();
 }
 
+/**
+ * Runs a Script-mode widget's Groovy: the body of its `component('id') { }` block in the data
+ * script the dashboard is published with. The declared parameters travel with the values, so the
+ * script's `params` are typed as the published script's are (a date a date, a multiselect a list).
+ */
 export async function executeScript(
   connectionId: string,
   script: string,
   params?: Record<string, string>,
-  paramTypes?: Record<string, string>,
+  parameters?: { id?: string; type?: string; control?: string }[] | null,
 ): Promise<QueryResult> {
   const body: Record<string, unknown> = { connectionId, script };
   if (params && Object.keys(params).length > 0) body.params = params;
-  if (paramTypes && Object.keys(paramTypes).length > 0) body.paramTypes = paramTypes;
+  const declared = (parameters ?? []).map(({ id, type, control }) => ({ id, type, control }));
+  if (declared.length > 0) body.parameters = declared;
   const res = await fetch(`${RB_BASE}/queries/run-script`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

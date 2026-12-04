@@ -14,17 +14,13 @@
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Performance: componentId guardrail
-//
-// When served inside a dashboard, each visualization component triggers a
-// separate HTTP request with ?componentId=<id>.  Without the guard below,
-// every request would execute ALL data-fetching blocks — producing N × M
-// database calls (N components × M queries).  The guard ensures only the
-// block matching the requested componentId runs.
+// One component('id') { } block per visualization. Inside a dashboard each
+// component asks for its own data (?componentId=<id>), and only its block runs;
+// asked for none, every block runs. The rows a block ends with are that
+// component's data.
 // ─────────────────────────────────────────────────────────────────────────────
-def componentId = ctx.variables?.get('componentId')
 
-log.info("Starting tab-examples data generation... componentId=${componentId ?: '(all)'}")
+log.info("Starting tab-examples data generation...")
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // SHARED BASE DATASETS
@@ -75,7 +71,7 @@ def smallTableData = [
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // #1 Virtual DOM — Vertical — 200 rows, deterministic
-if (!componentId || componentId == 'virtualDomVertical') {
+component('virtualDomVertical') {
     def virtualDomNames = [
         'Nora Keane', 'Marco Vidal', 'Priya Sharma', 'Leo Tanaka', 'Clara Jensen',
         'Dmitri Novak', 'Suki Hayashi', 'Amara Osei', 'Rhys Keller', 'Isla Fernandez',
@@ -95,11 +91,11 @@ if (!componentId || componentId == 'virtualDomVertical') {
             dob: "${1960 + (i % 50)}-${String.format('%02d', 1 + (i % 12))}-${String.format('%02d', 1 + (i % 28))}"
         ])
     }
-    ctx.reportData('virtualDomVertical', virtualDomVerticalData)
+    virtualDomVerticalData
 }
 
 // #2 Virtual DOM — Horizontal — 10 rows × 100 columns
-if (!componentId || componentId == 'virtualDomHorizontal') {
+component('virtualDomHorizontal') {
     def virtualDomHorizontalData = (1..10).collect {
         def row = new LinkedHashMap()
         for (int c = 1; c <= 100; c++) {
@@ -107,46 +103,46 @@ if (!componentId || componentId == 'virtualDomHorizontal') {
         }
         row
     }
-    ctx.reportData('virtualDomHorizontal', virtualDomHorizontalData)
+    virtualDomHorizontalData
 }
 
 // #3 Fit to Data
-if (!componentId || componentId == 'fitToData') {
-    ctx.reportData('fitToData', fillData)
+component('fitToData') {
+    fillData
 }
 
 // #4 Fit to Data and Fill
-if (!componentId || componentId == 'fitToDataAndFill') {
-    ctx.reportData('fitToDataAndFill', fillData)
+component('fitToDataAndFill') {
+    fillData
 }
 
 // #5 Fit to Data and Stretch Last Column
-if (!componentId || componentId == 'fitToDataAndStretchLastColumn') {
-    ctx.reportData('fitToDataAndStretchLastColumn', fillData)
+component('fitToDataAndStretchLastColumn') {
+    fillData
 }
 
 // #6 Fit Table and Columns to Data
-if (!componentId || componentId == 'fitTableAndColumnsToData') {
-    ctx.reportData('fitTableAndColumnsToData', fillData)
+component('fitTableAndColumnsToData') {
+    fillData
 }
 
 // #7 Fit to Width
-if (!componentId || componentId == 'fitToWidth') {
-    ctx.reportData('fitToWidth', fitToWidthData)
+component('fitToWidth') {
+    fitToWidthData
 }
 
 // #8 Responsive Layout
-if (!componentId || componentId == 'responsiveLayout') {
-    ctx.reportData('responsiveLayout', fitToWidthData)
+component('responsiveLayout') {
+    fitToWidthData
 }
 
 // #9 Responsive Layout — Collapsed List
-if (!componentId || componentId == 'responsiveLayoutCollapsedList') {
-    ctx.reportData('responsiveLayoutCollapsedList', fillData)
+component('responsiveLayoutCollapsedList') {
+    fillData
 }
 
 // #10 Automatic Column Generation — autoColumns true (NO car field)
-if (!componentId || componentId == 'automaticColumnGeneration') {
+component('automaticColumnGeneration') {
     def autoColumnsData = [
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, col: 'teal', dob: '1991-06-14'],
         [name: 'Marco Vidal', progress: 67, gender: 'male', rating: 1, col: 'orange', dob: '1984-02-28'],
@@ -154,21 +150,21 @@ if (!componentId || componentId == 'automaticColumnGeneration') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue', dob: '1978-09-17'],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('automaticColumnGeneration', autoColumnsData)
+    autoColumnsData
 }
 
 // #11 Resizable Columns
-if (!componentId || componentId == 'resizableColumns') {
-    ctx.reportData('resizableColumns', fillData)
+component('resizableColumns') {
+    fillData
 }
 
 // #12 Resize Guides
-if (!componentId || componentId == 'resizeGuides') {
-    ctx.reportData('resizeGuides', resizeGuidesData)
+component('resizeGuides') {
+    resizeGuidesData
 }
 
 // #13 Column Groups
-if (!componentId || componentId == 'columnGroups') {
+component('columnGroups') {
     def columnGroupsData = [
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, col: 'teal', dob: '1991-06-14', car: true],
         [name: 'Marco Vidal', progress: 67, gender: 'male', rating: 1, col: 'orange', dob: '1984-02-28', car: false],
@@ -176,26 +172,26 @@ if (!componentId || componentId == 'columnGroups') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue', dob: '1978-09-17', car: false],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22', car: true]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('columnGroups', columnGroupsData)
+    columnGroupsData
 }
 
 // #14 Vertical Column Headers
-if (!componentId || componentId == 'verticalColumnHeaders') {
-    ctx.reportData('verticalColumnHeaders', fillData)
+component('verticalColumnHeaders') {
+    fillData
 }
 
 // #15 Row Header
-if (!componentId || componentId == 'rowHeader') {
-    ctx.reportData('rowHeader', resizeGuidesData)
+component('rowHeader') {
+    resizeGuidesData
 }
 
 // #16 Pinned Columns
-if (!componentId || componentId == 'frozenColumns') {
-    ctx.reportData('frozenColumns', fitToWidthData)
+component('frozenColumns') {
+    fitToWidthData
 }
 
 // #17 Frozen Rows — 13 rows: 1 frozen totals row + 12 data rows
-if (!componentId || componentId == 'frozenRows') {
+component('frozenRows') {
     def frozenRowsData = [
         [name: '*** TOTALS ***', progress: 50, gender: '', rating: 3, dob: '', car: false],
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, dob: '1991-06-14', car: true],
@@ -211,11 +207,11 @@ if (!componentId || componentId == 'frozenRows') {
         [name: 'Tomás Reyes', progress: 72, gender: 'male', rating: 2, dob: '1970-05-30', car: true],
         [name: 'Nina Petrova', progress: 95, gender: 'female', rating: 4, dob: '1980-12-01', car: false]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('frozenRows', frozenRowsData)
+    frozenRowsData
 }
 
 // #18 Tree View — hierarchical data with _children
-if (!componentId || componentId == 'nestedDataTrees') {
+component('nestedDataTrees') {
     def treeData = [
         new LinkedHashMap([name: 'Nora Keane', location: 'Ireland', gender: 'female', col: 'teal', dob: '1991-06-14', _children: [
             new LinkedHashMap([name: 'Marco Vidal', location: 'Spain', gender: 'male', col: 'orange', dob: '1984-02-28']),
@@ -231,11 +227,11 @@ if (!componentId || componentId == 'nestedDataTrees') {
         ]]),
         new LinkedHashMap([name: 'Isla Fernandez', location: 'Argentina', gender: 'female', col: 'yellow', dob: '2006-10-12'])
     ]
-    ctx.reportData('nestedDataTrees', treeData)
+    treeData
 }
 
 // #19 Formatters — 7 rows with English business sentences
-if (!componentId || componentId == 'formatters') {
+component('formatters') {
     def formattersData = [
         [name: 'Nora Keane', progress: 18, rating: 3, car: true, col: 'teal', lorem: 'Data tables power modern business intelligence dashboards.'],
         [name: 'Marco Vidal', progress: 67, rating: 1, car: false, col: 'orange', lorem: 'Real-time updates keep stakeholders aligned on key metrics.'],
@@ -245,16 +241,16 @@ if (!componentId || componentId == 'formatters') {
         [name: 'Dmitri Novak', progress: 52, rating: 4, car: true, col: 'purple', lorem: 'Interactive filters let users drill into the data they need.'],
         [name: 'Suki Hayashi', progress: 76, rating: 3, car: false, col: 'cyan', lorem: 'Export options cover PDF, Excel, CSV, and HTML formats.']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('formatters', formattersData)
+    formattersData
 }
 
 // #20 Saved Layout
-if (!componentId || componentId == 'persistentConfiguration') {
-    ctx.reportData('persistentConfiguration', resizeGuidesData)
+component('persistentConfiguration') {
+    resizeGuidesData
 }
 
 // #21 Column Calculations
-if (!componentId || componentId == 'columnCalculations') {
+component('columnCalculations') {
     def columnCalcData = [
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, col: 'teal', dob: '1991-06-14', car: true],
         [name: 'Marco Vidal', progress: 67, gender: 'male', rating: 1, col: 'orange', dob: '1984-02-28', car: false],
@@ -262,16 +258,16 @@ if (!componentId || componentId == 'columnCalculations') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue', dob: '1978-09-17', car: false],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22', car: true]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('columnCalculations', columnCalcData)
+    columnCalcData
 }
 
 // #22 No Column Headers
-if (!componentId || componentId == 'noColumnHeaders') {
-    ctx.reportData('noColumnHeaders', resizeGuidesData)
+component('noColumnHeaders') {
+    resizeGuidesData
 }
 
 // #23 RTL Text Direction — Arabic names
-if (!componentId || componentId == 'rtlTextDirection') {
+component('rtlTextDirection') {
     def rtlData = [
         [name: 'طارق نصر', progress: 41, gender: 'male', rating: 3, dob: '1987-05-18', car: true],
         [name: 'ليلى حمدان', progress: 23, gender: 'female', rating: 5, dob: '1999-10-02', car: false],
@@ -279,7 +275,7 @@ if (!componentId || componentId == 'rtlTextDirection') {
         [name: 'نور خليل', progress: 14, gender: 'female', rating: 4, dob: '2007-03-15', car: false],
         [name: 'سامي رشيد', progress: 70, gender: 'male', rating: 1, dob: '1966-12-07', car: true]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('rtlTextDirection', rtlData)
+    rtlData
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -288,7 +284,7 @@ if (!componentId || componentId == 'rtlTextDirection') {
 
 
 // #26 Inline Editing — 5 rows with location field
-if (!componentId || componentId == 'editableData') {
+component('editableData') {
     def editableData = [
         [name: 'Nora Keane', location: 'Ireland', progress: 18, gender: 'female', rating: 3, dob: '1991-06-14', car: true],
         [name: 'Marco Vidal', location: 'Spain', progress: 67, gender: 'male', rating: 1, dob: '1984-02-28', car: false],
@@ -296,11 +292,11 @@ if (!componentId || componentId == 'editableData') {
         [name: 'Leo Tanaka', location: 'Japan', progress: 89, gender: 'male', rating: 2, dob: '1978-09-17', car: false],
         [name: 'Clara Jensen', location: 'Denmark', progress: 31, gender: 'female', rating: 5, dob: '2003-04-22', car: true]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('editableData', editableData)
+    editableData
 }
 
 // #27 Validate User Input — 5 rows, no dob/car
-if (!componentId || componentId == 'validateUserInput') {
+component('validateUserInput') {
     def validateData = [
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, col: 'teal'],
         [name: 'Marco Vidal', progress: 67, gender: 'male', rating: 1, col: 'orange'],
@@ -308,11 +304,11 @@ if (!componentId || componentId == 'validateUserInput') {
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue'],
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('validateUserInput', validateData)
+    validateData
 }
 
 // #28 Filter Data in Header — 10 rows
-if (!componentId || componentId == 'filterDataInHeader') {
+component('filterDataInHeader') {
     def filterData = [
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, col: 'teal', dob: '1991-06-14', car: true],
         [name: 'Marco Vidal', progress: 67, gender: 'male', rating: 1, col: 'orange', dob: '1984-02-28', car: false],
@@ -325,11 +321,11 @@ if (!componentId || componentId == 'filterDataInHeader') {
         [name: 'Rhys Keller', progress: 29, gender: 'male', rating: 1, col: 'brown', dob: '1993-03-06', car: true],
         [name: 'Isla Fernandez', progress: 61, gender: 'female', rating: 3, col: 'yellow', dob: '2006-10-12', car: false]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('filterDataInHeader', filterData)
+    filterData
 }
 
 // #29 Sorters — 8 rows, deliberately unordered to showcase sorting
-if (!componentId || componentId == 'sorters') {
+component('sorters') {
     def sortersData = [
         [name: 'Leo Tanaka', progress: 89, gender: 'male', rating: 2, col: 'blue', dob: '1978-09-17', car: false],
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, col: 'teal', dob: '1991-06-14', car: true],
@@ -340,11 +336,11 @@ if (!componentId || componentId == 'sorters') {
         [name: 'Clara Jensen', progress: 31, gender: 'female', rating: 5, col: 'red', dob: '2003-04-22', car: true],
         [name: 'Dmitri Novak', progress: 52, gender: 'male', rating: 4, col: 'purple', dob: '1988-07-09', car: true]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('sorters', sortersData)
+    sortersData
 }
 
 // #30 Grouping Data — 10 rows
-if (!componentId || componentId == 'groupingData') {
+component('groupingData') {
     def groupingData = [
         [name: 'Nora Keane', progress: 18, gender: 'female', rating: 3, col: 'teal', dob: '1991-06-14', car: true],
         [name: 'Marco Vidal', progress: 67, gender: 'male', rating: 1, col: 'orange', dob: '1984-02-28', car: false],
@@ -357,11 +353,11 @@ if (!componentId || componentId == 'groupingData') {
         [name: 'Rhys Keller', progress: 29, gender: 'male', rating: 1, col: 'brown', dob: '1993-03-06', car: true],
         [name: 'Isla Fernandez', progress: 61, gender: 'female', rating: 3, col: 'yellow', dob: '2006-10-12', car: false]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('groupingData', groupingData)
+    groupingData
 }
 
 // #31 Pagination — 50 rows, deterministic
-if (!componentId || componentId == 'pagination') {
+component('pagination') {
     def paginationNames = [
         'Nora Keane', 'Marco Vidal', 'Priya Sharma', 'Leo Tanaka', 'Clara Jensen',
         'Dmitri Novak', 'Suki Hayashi', 'Amara Osei', 'Rhys Keller', 'Isla Fernandez',
@@ -382,7 +378,7 @@ if (!componentId || componentId == 'pagination') {
             car: i % 3 != 0
         ])
     }
-    ctx.reportData('pagination', paginationData)
+    paginationData
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -390,33 +386,33 @@ if (!componentId || componentId == 'pagination') {
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // #32 Selectable Rows
-if (!componentId || componentId == 'selectableRows') {
-    ctx.reportData('selectableRows', fillData)
+component('selectableRows') {
+    fillData
 }
 
 // #33 Selectable Rows With Tickbox
-if (!componentId || componentId == 'selectableRowsWithTickbox') {
-    ctx.reportData('selectableRowsWithTickbox', smallTableData)
+component('selectableRowsWithTickbox') {
+    smallTableData
 }
 
 // #34 Selectable Cell Range
-if (!componentId || componentId == 'selectableCellRange') {
-    ctx.reportData('selectableCellRange', fillData)
+component('selectableCellRange') {
+    fillData
 }
 
 // #35 Selectable Cell Range with Clipboard
-if (!componentId || componentId == 'selectableCellRangeWithClipboard') {
-    ctx.reportData('selectableCellRangeWithClipboard', smallTableData)
+component('selectableCellRangeWithClipboard') {
+    smallTableData
 }
 
 // #39 Movable Rows
-if (!componentId || componentId == 'movableRows') {
-    ctx.reportData('movableRows', resizeGuidesData)
+component('movableRows') {
+    resizeGuidesData
 }
 
 // #40 Movable Rows With Groups
-if (!componentId || componentId == 'movableRowsWithGroups') {
-    ctx.reportData('movableRowsWithGroups', resizeGuidesData)
+component('movableRowsWithGroups') {
+    resizeGuidesData
 }
 
-log.info("Finished tab-examples data generation — componentId=${componentId ?: '(all)'}.")
+log.info("Finished tab-examples data generation.")

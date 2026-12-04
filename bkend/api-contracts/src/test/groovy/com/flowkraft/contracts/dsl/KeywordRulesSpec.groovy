@@ -55,10 +55,13 @@ Listed, no longer found (remove the entry): ${(listed - departing).collect { "\n
 		!(keyword ==~ /[a-z][a-zA-Z0-9]*/) || otherKeywords.containsKey(keyword)
 	}
 
-	/** Each keyword of dsl/keywords.txt: its DSL, its block and its name (a data script's bindings and "any other name" left out). */
+	/**
+	 * Each keyword of dsl/keywords.txt: its DSL, its block and its name (a data script's bindings and imports, and
+	 * "any other name", left out).
+	 */
 	static List<Map> keywords() {
 		ContractFile.of('dsl/keywords.txt').lines().collect { String line -> line.split(' \\| ') }
-				.findAll { String[] parts -> parts.length == 3 && !parts[2].startsWith('*') }
+				.findAll { String[] parts -> parts.length == 3 && parts[1] != 'import' && !parts[2].startsWith('*') }
 				.collect { String[] parts -> [dsl: parts[0], block: parts[1], keyword: parts[2].takeWhile { it != '(' }] }
 	}
 

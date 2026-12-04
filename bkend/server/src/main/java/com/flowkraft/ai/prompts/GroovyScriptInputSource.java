@@ -47,6 +47,13 @@ default database connection (configured via the report's `conncode` setting; may
 if no default was configured — guard with `if (ctx.dbSql) { ... }` when the report does
 not pin a default connection).
 
+The report's parameters are ready in `params`, typed as declared: `params.startDate` is a
+`LocalDate`, a multi-select is a list, a parameter with no value is `null`. `query(sql)` asks the
+report's connection with `:name` where a parameter's value goes (`WHERE ShipCountry = :country`, a
+list as `IN (:regions)`); the value is bound, never pasted into the SQL, and a condition line whose
+parameter has no value is switched off. Common types (`LocalDate`, `DateTimeFormatter`,
+`RoundingMode`, `Sql`) need no import.
+
 **For dashboards or reports that need to merge data from MULTIPLE databases,** additional
 connections can be opened on demand by code:
 
@@ -103,8 +110,6 @@ Here are examples of scripts that correctly follow these rules for different rep
 ```groovy
 // Filename: scriptedReport_invoice.groovy
 // ... imports ...
-import java.math.BigDecimal
-import java.math.RoundingMode
 
 def dbSql = ctx.dbSql
 
@@ -198,9 +203,6 @@ log.info("Finished scriptedReport_invoice.groovy. Prepared data for {} invoices.
 
 ```groovy
 // Filename: scriptedReport_categoryRegionCrosstabReport.groovy
-import groovy.sql.Sql
-import java.math.BigDecimal
-import java.math.RoundingMode
 import java.util.LinkedHashMap
 import java.util.HashSet
 import java.util.TreeSet
@@ -267,9 +269,6 @@ log.info("Finished scriptedReport_categoryRegionCrosstabReport.groovy. Prepared 
 
 ```groovy
 // Filename: scriptedReport_monthlySalesTrendReport.groovy
-import groovy.sql.Sql
-import java.math.BigDecimal
-import java.time.format.DateTimeFormatter
 
 def dbSql = ctx.dbSql
 log.info("Starting scriptedReport_monthlySalesTrendReport.groovy...")
@@ -297,7 +296,6 @@ log.info("Finished scriptedReport_monthlySalesTrendReport.groovy successfully.")
 
 ```groovy
 // Filename: scriptedReport_supplierScorecardReport.groovy
-import groovy.sql.Sql
 import java.time.temporal.ChronoUnit
 
 log.info("Starting scriptedReport_supplierScorecardReport.groovy...")
@@ -375,7 +373,6 @@ Demonstrates `ctx.getConnection(code)` for the secondary connection.*
 
 ```groovy
 // Filename: scriptedReport_crossDbCustomerScorecard.groovy
-import java.math.BigDecimal
 
 def dbSql  = ctx.dbSql                                 // primary — orders/revenue
 def metaDb = ctx.getConnection('customer-meta-sqlite')     // secondary — segmentation

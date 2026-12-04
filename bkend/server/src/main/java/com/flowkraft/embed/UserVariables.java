@@ -73,8 +73,8 @@ public class UserVariables {
 	public static final String TENANT_ID = PREFIX + "tenant_id";
 	public static final String USER_TIMEZONE = PREFIX + "user_timezone";
 	public static final String USER_LOCALE = PREFIX + "user_locale";
-	public static final String TODAY = PREFIX + "today";
-	public static final String NOW = PREFIX + "now";
+	public static final String TODAY = BuiltinVariables.TODAY;
+	public static final String NOW = BuiltinVariables.NOW;
 
 	/** The two that are not text: a widget compares them with a date and a timestamp column. */
 	public static final Set<String> DATE_NAMES = Set.of(TODAY);

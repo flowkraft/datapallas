@@ -4,6 +4,8 @@ import com.flowkraft.contracts.common.ContractFile
 import com.flowkraft.contracts.common.KnownDepartures
 import com.flowkraft.contracts.common.SourceText
 
+import com.sourcekraft.documentburster.scripting.Scripting
+
 import spock.lang.Shared
 import spock.lang.Specification
 
@@ -40,8 +42,8 @@ class ShippedScriptsSpec extends Specification {
 		given: "the script as shipped"
 		String code = ShippedScripts.textOf(file)
 
-		when: "Groovy compiles it (nothing runs)"
-		String error = compileErrorOf(code)
+		when: "Groovy compiles it as the server does (nothing runs)"
+		String error = compileErrorOf(file, code)
 		String departure = KnownDepartures.reasonFor(TEST, file)
 
 		then: "it compiles, or departs as common/known-departures.json says"
@@ -139,9 +141,13 @@ class ShippedScriptsSpec extends Specification {
 		rule << ['migrateScriptFile', 'migrateSettingsFile']
 	}
 
-	private static String compileErrorOf(String code) {
+	/** A data script is compiled on DataScript with the common imports, as the server runs it; any other as written. */
+	private static String compileErrorOf(String file, String code) {
 		try {
-			new GroovyShell(ShippedScriptsSpec.classLoader).parse(code, 'ShippedScript')
+			GroovyShell shell = ShippedScripts.isDataScript(file)
+					? new GroovyShell(Scripting.classLoader, Scripting.dataScriptConfiguration())
+					: new GroovyShell(ShippedScriptsSpec.classLoader)
+			shell.parse(code, 'ShippedScript')
 			null
 		} catch (Exception e) {
 			e.message

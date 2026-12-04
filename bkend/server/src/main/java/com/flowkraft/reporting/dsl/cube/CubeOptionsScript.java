@@ -142,7 +142,7 @@ public abstract class CubeOptionsScript extends Script {
          * <p><b>Raw:</b> {@code condition '${table}.order_date >= ${fromDate}'} — any SQL a WHERE
          * allows. It may be written over several lines, and is read into one, because a parameter
          * with no value drops its own line out of the WHERE and leaves the rest of the question
-         * standing ({@code SqlParameterLines}, and the published script's {@code has<P>} guard).
+         * standing ({@code SqlParameterLines}, and the published script's {@code query()}).
          *
          * <p><b>Native:</b> {@code condition 'OrderDate', 'between', fromDate, toDate} — a member
          * of this cube, one of the structured query's own operator names, and its values. A bare

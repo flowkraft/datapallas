@@ -27,8 +27,8 @@
  *
  * The selected values travel as that parameter's value, comma separated. An empty value means the
  * line is not applied, and the server writes `AND 1=1` in its place
- * (`SqlParameterLines.linesThatApply`, the same rule the published dashboard's script applies with
- * its `has<P> && listHasValues` guard). So one SQL text answers both "nothing selected" and "these
+ * (`SqlParameterLines.linesThatApply`, the same rule the published dashboard's script applies through
+ * its `query()`). So one SQL text answers both "nothing selected" and "these
  * three countries", in the canvas and on the published dashboard alike.
  *
  * A value holding a comma cannot be told from two values: the list is split on commas where it is

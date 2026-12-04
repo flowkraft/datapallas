@@ -2,10 +2,12 @@ package com.flowkraft.exploredata.export;
 
 import com.flowkraft.embed.UserVariables;
 import com.sourcekraft.documentburster.common.reportparameters.DateParameters;
+import com.sourcekraft.documentburster.common.reportparameters.SqlParameterLines;
+
+import com.sourcekraft.documentburster.scripting.Scripting;
 
 import groovy.lang.GroovyShell;
 import org.codehaus.groovy.control.CompilationFailedException;
-import org.codehaus.groovy.control.CompilerConfiguration;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -13,21 +15,20 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Assembles the {@code {reportCode}-script.groovy} dispatcher from a list of
+ * Assembles the {@code {reportCode}-script.groovy} data script from a list of
  * canvas widgets and the filter-bar DSL.
  *
- * <p>Design goals (from the Phase-6 plan):
+ * <p>Design goals:
  * <ul>
  *   <li>Same input → same output bytes (canonical widget ordering, TreeSet
  *       import dedup, parameters in definition order).</li>
- *   <li>Readable by a person — one statement per line, the SQL line by line, a short
- *       comment wherever a rule is not plain from the code, and helpers only when used.</li>
- *   <li>No variable collisions — each widget's {@code sql}, {@code params} and
- *       {@code data} live in its own {@code if} block (prefixed with the widget's
- *       component-ID only when a parameter already has one of those names).</li>
- *   <li>Full scope isolation for user Groovy — each script-mode widget is
- *       wrapped in a closure-IIFE {@code { -> ... }()} so every {@code def}
- *       inside is block-local.</li>
+ *   <li>Readable by a person, as if written by hand: one {@code component('id') { }}
+ *       block per widget, and in it the widget's SQL as the author wrote it, with
+ *       {@code :name} where a value goes. What a filter with no value does is
+ *       {@code query()}'s ({@code DataScript}): the rule the canvas asks the database
+ *       with, so the dashboard and the canvas it came from ask the same question.</li>
+ *   <li>Scope isolation for user Groovy — each script-mode widget's body is the
+ *       closure of its component block, so every {@code def} inside is block-local.</li>
  *   <li>Import hoisting — {@code import} lines are regex-extracted from user
  *       Groovy bodies, deduplicated via {@link TreeSet}, and emitted at the
  *       top of the compilation unit (the only valid location for imports in
@@ -98,14 +99,6 @@ public class ScriptAssembler {
             Pattern.MULTILINE
     );
 
-    /**
-     * The names the published script gives its own helpers. A dashboard parameter becomes a script
-     * variable of its own name, so it cannot take one of these.
-     */
-    private static final Set<String> HELPER_NAMES = Set.of(
-            "asDeclaredType", "dayAfter", "listHasValues", "numberOrText", "addInList"
-    );
-
     /** Matches "@ line N" in Groovy compilation error messages. */
     private static final Pattern ERROR_LINE_PATTERN = Pattern.compile("@ line (\\d+)");
 
@@ -119,27 +112,6 @@ public class ScriptAssembler {
      *                       (used to blame-map compiler errors back to widgets)
      */
     public record AssembledScript(String text, Map<Integer, String> lineToWidgetId) {}
-
-    /** One line of user SQL, with {@code ${param}} tokens replaced by JDBC {@code ?}.
-     *  When {@code inListParam} is non-null, the line was originally
-     *  {@code ... IN (${param})} and {@code text} carries an SQL prefix (everything
-     *  before the IN clause) to be passed to the runtime {@code addInList} helper.
-     *  {@code written} is the line as the author wrote it: what its "off" version is read from, as
-     *  the canvas reads it, and what a refusal quotes. */
-    private record SqlLine(String text, List<String> params, String inListParam, String written) {
-        SqlLine(String text, List<String> params) { this(text, params, null, text); }
-    }
-
-    /**
-     * What the script binds for one parameter: the value itself when the dashboard declared no type
-     * for it — which is every parameter of every dashboard published before types were bound, so
-     * their scripts are written exactly as they were — and the value through {@code asDeclaredType}
-     * otherwise.
-     */
-    private static String bindExpression(String paramName, Map<String, String> paramTypes) {
-        String type = paramTypes.get(paramName);
-        return type == null ? paramName : "asDeclaredType('" + paramName + "', '" + type + "', " + paramName + ")";
-    }
 
     // ── Public entry point ────────────────────────────────────────────────────
 
@@ -191,14 +163,14 @@ public class ScriptAssembler {
                 .filter(s -> s != null && !s.isBlank())
                 // A dp_ name is the server's, never a dashboard's. It is refused when the parameters
                 // spec is saved, so one can only reach here in a hand-edited file; dropping it keeps
-                // the script from declaring the same name twice, and the server's value still wins
-                // because the block below declares it from userVars anyway.
+                // the name once in the list, and the server's value still wins: query() reads a dp_
+                // name from the viewer's variables, never from params.
                 .filter(name -> !UserVariables.isBuiltinName(name))
                 .toList();
 
-        // The type each parameter was declared with on the canvas ("date", "integer", …). Every
-        // value reaches the script as text, so this is what a bind has to go through to become the
-        // type the database expects — the same conversion the canvas path binds with.
+        // The type each parameter was declared with on the canvas ("date", "integer", …): a Date
+        // parameter's day after (below) is read from it. The values themselves reach the script
+        // typed (`params`, from the parameters spec the same export writes).
         Map<String, String> paramTypes = new LinkedHashMap<>();
         for (Map<String, Object> declared : declaredParams) {
             Object id = declared.get("id");
@@ -222,8 +194,8 @@ public class ScriptAssembler {
         // A date range of whole days ends at midnight after the last day, and the SQL the canvas
         // generated names that day as a parameter of its own (`${to__next_day}`). It is declared
         // beside the parameter it derives from, with the same declared type, and from there on it is
-        // a parameter like any other: the line guard, the bind and the "no value, no filter" rule all
-        // read it as one. The value itself comes from DateParameters - the conversion the canvas path
+        // a parameter like any other: the bind and the "no value, no filter" rule both read it as
+        // one. The value itself comes from DateParameters - the conversion the canvas path
         // derives it with too, so a published dashboard and the canvas it came from ask the same
         // question.
         // Every query this dashboard runs, whichever way the author wrote it: a widget built on the
@@ -255,8 +227,8 @@ public class ScriptAssembler {
 
         // ── The builtin variables ─────────────────────────────────────────────
         // ${dp_…} needs no declaration: whatever a widget's SQL names, the server sets on every
-        // request (UserVariables), so the script declares each one it finds and binds it like any
-        // other value. Sorted, so the same widgets always assemble to the same bytes.
+        // request (UserVariables), and query() binds it like any other value. Sorted, so the same
+        // widgets always assemble to the same bytes.
         Set<String> builtinsUsed = new TreeSet<>();
         for (Map<String, Object> w : widgets) {
             String sqlOf = resolveSql(w);
@@ -268,12 +240,6 @@ public class ScriptAssembler {
             for (String builtin : builtinsUsed) {
                 if (!withBuiltins.contains(builtin))
                     withBuiltins.add(builtin);
-                // Today is a date and now is a timestamp, so they are compared with a date and a
-                // timestamp column rather than with their own text. Everything else is text.
-                if (UserVariables.DATE_NAMES.contains(builtin))
-                    paramTypes.put(builtin, "date");
-                else if (UserVariables.TIMESTAMP_NAMES.contains(builtin))
-                    paramTypes.put(builtin, "datetime");
             }
             paramNames = withBuiltins;
         }
@@ -281,9 +247,9 @@ public class ScriptAssembler {
         // ── The slicers' parameters ─────────────────────────────────────────────
         // A slicer's values ride in a parameter of the slicer's own (`__slicer_<field>`), which no one
         // declared on the parameters tab: the canvas wrote it into the widget's SQL and the page
-        // sends its value with the request. Each one found is declared like any other filter value,
-        // so the line it sits on gets the same "no value, no filter" guard - which is what makes a
-        // slicer with nothing picked mean every row. Sorted, so the same canvas assembles to the same
+        // sends its value with the request. Each one found is a name of the query like any other
+        // filter value, so the line it sits on follows the same "no value, no filter" rule - which is
+        // what makes a slicer with nothing picked mean every row. Sorted, so the same canvas assembles to the same
         // bytes.
         Set<String> slicerParamsUsed = new TreeSet<>();
         Matcher slicerToken = SLICER_TOKEN.matcher(everyQuery.toString());
@@ -316,175 +282,30 @@ public class ScriptAssembler {
 
         // 4. Build script text + line-to-widget blame map
         //
-        // The script is written for a person to read, as if by hand: one statement per line, the
-        // SQL line by line, and a short comment wherever a rule is not plain from the code itself.
-        // Each helper is written above the widgets with a comment saying what it does, and only
-        // when some widget calls it.
+        // The script is written for a person to read, as if by hand: one component block per
+        // widget, and in it the widget's SQL as the author wrote it, with `:name` where a value
+        // goes. A filter with no value turns its line off at run time (query(), by the rule the
+        // canvas asks the database with); a line that cannot be switched off is refused here, so a
+        // dashboard whose query would break when a filter is left empty is never saved.
         StringBuilder sb          = new StringBuilder();
         Map<Integer, String> blame = new LinkedHashMap<>();
 
-        // What the widgets' SQL needs, known before anything is written.
-        Map<Map<String, Object>, List<SqlLine>> linesOf = new IdentityHashMap<>();
-        boolean anyList = false;
-        boolean anyFilterList = false;
-        for (Map<String, Object> w : widgets) {
-            if ("script".equals(dsField(w, "mode"))) continue;
-            String sqlOf = resolveSql(w);
-            if (sqlOf == null || sqlOf.isBlank()) continue;
-            List<SqlLine> lines = analyzeSqlLines(sqlOf, paramNames);
-            linesOf.put(w, lines);
-            for (SqlLine l : lines) {
-                if (l.inListParam() == null) continue;
-                anyList = true;
-                if (!SqlParameterLines.usesBuiltin(used(l)) && !required(requiredParams, l.inListParam()))
-                    anyFilterList = true;
-            }
-        }
-        boolean anyTyped  = paramNames.stream().anyMatch(paramTypes::containsKey);
-        boolean anyDayAfter = paramNames.stream().anyMatch(DateParameters::isNextDayName);
-
-        // A parameter becomes a script variable of the same name, so one named like a helper would
-        // be declared twice. Refused here, in words, rather than by the Groovy compiler.
-        for (String name : paramNames) {
-            if (HELPER_NAMES.contains(name))
-                throw new CanvasExportException("The parameter '" + name + "' has the name of a helper"
-                        + " the published script defines; please give the parameter another name.", null);
-        }
-
-        // Each SQL widget's block keeps its own `sql`, `params` and `data`. Only when a dashboard
-        // parameter already has one of those names do they carry the widget's name as well.
-        boolean plainLocals = Collections.disjoint(paramNames, List.of("sql", "params", "data"));
-
-        if (anyTyped) hoistedImports.add("import com.sourcekraft.documentburster.common.reportparameters.ParameterTypes");
-        if (anyDayAfter) hoistedImports.add("import com.sourcekraft.documentburster.common.reportparameters.DateParameters");
+        // A user's import of what every data script has already is left out.
+        hoistedImports.removeIf(ScriptAssembler::implicit);
 
         // ── Header ────────────────────────────────────────────────────────────
         sb.append("// AUTO-GENERATED by CanvasExportService. DO NOT EDIT MANUALLY.\n");
         sb.append("// Regenerated on every Save-to-DataPallas.\n");
         sb.append("//\n");
-        sb.append("// Fetches the data of the dashboard's widgets, one block per widget. An SQL widget builds its\n");
-        sb.append("// query line by line, and every value reaches the database as a ? parameter, never pasted\n");
-        sb.append("// into the SQL text.\n\n");
-
-        sb.append("import groovy.sql.Sql\n");
-        for (String imp : hoistedImports) sb.append(imp.trim()).append("\n");
-        sb.append("\n");
-
-        sb.append("// componentId names the one widget asking for its data (none: every widget).\n");
-        sb.append("// userVars holds the filter values, and the values the server sets for the viewer.\n");
-        sb.append("def dbSql       = ctx.dbSql\n");
-        sb.append("def componentId = ctx.variables?.get('componentId')\n");
-        sb.append("def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')\n");
-        sb.append("\n");
-
-        // ── Declared-type conversion ──────────────────────────────────────────
-        // The same ParameterTypes the canvas path binds through, so a published dashboard and the
-        // canvas it was published from ask the database the same question. A parameter with no
-        // declared type is never handed to it: the generator writes the bare value.
-        if (anyTyped) {
-            sb.append("// Converts a filter value from text to the type the dashboard declared for it (date,\n");
-            sb.append("// integer, ...), so the database compares a date with a date and a number with a number.\n");
-            sb.append("// An empty value stays empty.\n");
-            sb.append("def asDeclaredType = { String name, String type, value ->\n");
-            sb.append("    if (value == null || value.toString().isEmpty()) {\n");
-            sb.append("        return value\n");
-            sb.append("    }\n");
-            sb.append("    return ParameterTypes.typed(name, type, value.toString())\n");
-            sb.append("}\n\n");
-        }
-
-        // ── The day after a Date parameter ────────────────────────────────────
-        // The upper bound of a range of whole days, derived from the parameter it follows and never
-        // written in SQL (nine vendors, nine texts for "+ 1 day").
-        if (anyDayAfter) {
-            sb.append("// The day after a date: where a range of whole days ends, so that its last day counts\n");
-            sb.append("// in full. An empty value stays empty.\n");
-            sb.append("def dayAfter = { String name, String type, value ->\n");
-            sb.append("    if (value == null || value.toString().isEmpty()) {\n");
-            sb.append("        return value\n");
-            sb.append("    }\n");
-            sb.append("    return DateParameters.nextDay(name, type, value.toString())\n");
-            sb.append("}\n\n");
-        }
-
-        // ── IN lists ──────────────────────────────────────────────────────────
-        // `IN (${p})` cannot bind a comma-separated value as one ? (PostgreSQL refuses integer =
-        // varchar), so the list is spread into one ? per item at run time. Long → Double → String
-        // mirrors QueriesService, so numeric columns get number binds.
-        if (anyFilterList) {
-            sb.append("// A list filter is off when it has no values, or when it is '*' (all values).\n");
-            sb.append("def listHasValues = { listValue ->\n");
-            sb.append("    def text = listValue.toString().trim()\n");
-            sb.append("    if (text == '*') {\n");
-            sb.append("        return false\n");
-            sb.append("    }\n");
-            sb.append("    return text.split(',').any { it.trim() }\n");
-            sb.append("}\n\n");
-        }
-        if (anyList) {
-            sb.append("// A list item with no declared type is sent as a whole number, a decimal or text,\n");
-            sb.append("// whichever it reads as.\n");
-            sb.append("def numberOrText = { String item ->\n");
-            sb.append("    try {\n");
-            sb.append("        return Long.parseLong(item)\n");
-            sb.append("    } catch (NumberFormatException notWhole) {\n");
-            sb.append("        try {\n");
-            sb.append("            return Double.parseDouble(item)\n");
-            sb.append("        } catch (NumberFormatException notANumber) {\n");
-            sb.append("            return item\n");
-            sb.append("        }\n");
-            sb.append("    }\n");
-            sb.append("}\n\n");
-            sb.append("// Adds the line with its list, `... IN (?, ?, ?)`, one ? per comma-separated item, and\n");
-            sb.append("// sends the items as the values of those ?s: each through `convert` when one is given.\n");
-            sb.append("// A list with no items still gets one, an empty one, which matches no row: that only\n");
-            sb.append("// happens for a list the server sets for the viewer, such as their groups.\n");
-            sb.append("def addInList = { sql, params, listValue, lineBeforeList, convert = null ->\n");
-            sb.append("    def items = (listValue ?: '').toString().split(',').collect { it.trim() }.findAll { it }\n");
-            sb.append("    if (items.isEmpty()) {\n");
-            sb.append("        items = ['']\n");
-            sb.append("    }\n");
-            sb.append("    sql << lineBeforeList + ' (' + items.collect { '?' }.join(', ') + ')\\n'\n");
-            sb.append("    items.each { item ->\n");
-            sb.append("        params << (convert ? convert(item) : numberOrText(item))\n");
-            sb.append("    }\n");
-            sb.append("}\n\n");
-        }
-
-        // ── Canvas parameters ─────────────────────────────────────────────────
-        List<String> filterParams = paramNames.stream().filter(p -> !UserVariables.isBuiltinName(p)).toList();
-        List<String> serverParams = paramNames.stream().filter(UserVariables::isBuiltinName).toList();
-        if (!filterParams.isEmpty()) {
-            sb.append("// ─── Filter values: an empty one turns its filter off ───\n");
-            for (String paramName : filterParams) {
-                if (DateParameters.isNextDayName(paramName)) {
-                    // Derived, not read from the filter bar: the day after the one it follows.
-                    String base = DateParameters.baseName(paramName);
-                    sb.append("def ").append(paramName)
-                      .append(" = dayAfter('").append(base).append("', '")
-                      .append(paramTypes.get(paramName)).append("', ").append(base).append(")\n");
-                } else {
-                    if (required(requiredParams, paramName))
-                        sb.append("// ").append(paramName).append(" is required: it always has a value, its default when the request has none\n");
-                    sb.append("def ").append(paramName)
-                      .append(" = userVars?.get('").append(paramName).append("')?.toString()\n");
-                }
-                sb.append("def has").append(capitalize(paramName))
-                  .append(" = (").append(paramName)
-                  .append(" != null && !").append(paramName).append(".isEmpty())\n");
-            }
+        sb.append("// Fetches the data of the dashboard's widgets, one component block per widget. A filter\n");
+        sb.append("// with no value turns its line off, and every value reaches the database as a ? parameter,\n");
+        sb.append("// never pasted into the SQL text.\n\n");
+        if (!hoistedImports.isEmpty()) {
+            for (String imp : hoistedImports) sb.append(imp.trim()).append("\n");
             sb.append("\n");
         }
-        // A builtin gets no has<P> at all: see the emission of its lines below.
-        if (!serverParams.isEmpty()) {
-            sb.append("// ─── Set by the server for the viewer, never by the request ───\n");
-            sb.append("// An empty one still filters: it matches no row.\n");
-            for (String paramName : serverParams) {
-                sb.append("def ").append(paramName)
-                  .append(" = userVars?.get('").append(paramName).append("')?.toString()\n");
-            }
-            sb.append("\n");
-        }
+
+        Pattern tokens = SqlParameterLines.scalarTokenPattern(paramNames);
 
         // ── Per-widget blocks ─────────────────────────────────────────────────
         for (Map<String, Object> w : widgets) {
@@ -495,120 +316,34 @@ public class ScriptAssembler {
             String wtype     = str(w, "type");
 
             if ("script".equals(mode)) {
-                String rawBody = dsField(w, "script");
                 // Strip import lines that were hoisted to the top
-                String body = IMPORT_PATTERN.matcher(rawBody).replaceAll("").trim();
+                String body = IMPORT_PATTERN.matcher(dsField(w, "script")).replaceAll("").trim();
 
                 sb.append("// ─── Widget: ").append(compId)
                   .append(" (type=").append(wtype).append(", dataSource=script) ───\n");
-                sb.append("if (!componentId || componentId == '").append(compId).append("') {\n");
-                sb.append("    def ").append(varPrefix(compId)).append("_data = { ->\n");
+                sb.append("component('").append(compId).append("') {\n");
                 for (String line : body.split("\n", -1)) {
-                    sb.append("        ").append(line).append("\n");
+                    sb.append(line.isBlank() ? "" : "    " + line).append("\n");
                 }
-                sb.append("    }()\n");
-                sb.append("    ctx.reportData('").append(compId).append("', ")
-                  .append(varPrefix(compId)).append("_data)\n");
                 sb.append("}\n");
 
             } else {
                 // SQL mode: visual → generatedSql; ai-sql / sql → sql field
-                List<SqlLine> sqlLines = linesOf.get(w);
+                String sqlOf = resolveSql(w);
 
-                if (sqlLines == null) {
+                if (sqlOf == null || sqlOf.isBlank()) {
                     sb.append("// ─── Widget: ").append(compId)
                       .append(" (type=").append(wtype).append(") — no data source configured ───\n");
                 } else {
-                    String vp   = varPrefix(compId);
-                    String sql  = plainLocals ? "sql"    : vp + "_sql";
-                    String prms = plainLocals ? "params" : vp + "_params";
-                    String data = plainLocals ? "data"   : vp + "_data";
-                    boolean hasCond = sqlLines.stream().anyMatch(l -> !used(l).isEmpty());
-                    // True while no line is sure to be written: only then can the query end up empty.
-                    boolean canBeEmpty = true;
-
+                    refuseLinesThatCannotBeSwitchedOff(compId, origId.isBlank() ? compId : origId, sqlOf,
+                            paramNames, requiredParams);
                     sb.append("// ─── Widget: ").append(compId)
                       .append(" (type=").append(wtype)
                       .append(", dataSource=").append(mode).append(") ───\n");
-                    sb.append("if (!componentId || componentId == '").append(compId).append("') {\n");
-                    sb.append("    def ").append(sql).append(" = new StringBuilder()\n");
-                    if (hasCond) {
-                        sb.append("    def ").append(prms).append(" = []\n");
-                    }
-                    for (SqlLine sl : sqlLines) {
-                        List<String> used = used(sl);
-                        if (used.isEmpty()) {
-                            sb.append("    ").append(sql).append(" << '")
-                              .append(escapeForGroovySingleQuoted(sl.text())).append("\\n'\n");
-                            canBeEmpty = false;
-                        } else if (SqlParameterLines.usesBuiltin(used)) {
-                            // A line that uses a builtin is never behind a has<P> guard (a security
-                            // rule): the guard means "no value, no filter", and for
-                            // `WHERE email = ${dp_user_email}` asked by a person with no email that
-                            // would drop the WHERE and show every row. Written unconditionally, the
-                            // empty value binds as empty and matches nothing. A dashboard parameter
-                            // sharing the line loses its guard with it - the line is one condition,
-                            // and half a condition is not a safe thing to write. Likewise an empty
-                            // ${dp_user_groups} list binds one empty item instead of dropping the
-                            // clause, and a '*' in it is a group named '*', not "all".
-                            List<String> builtins = used.stream().filter(UserVariables::isBuiltinName).toList();
-                            sb.append("    // Always applied: ").append(String.join(" and ", builtins))
-                              .append(builtins.size() == 1 ? " is" : " are").append(" set by the server, and an empty ")
-                              .append(sl.inListParam() != null ? "list" : "value").append(" matches no row\n");
-                            appendLineWithValues(sb, "    ", sql, prms, sl, paramTypes);
-                            canBeEmpty = false;
-                        } else if (used.stream().allMatch(name -> required(requiredParams, name))) {
-                            // Every filter on the line is required, so it always has a value and the
-                            // line is always part of the query: no guard and no "off" version.
-                            List<String> names = used.stream().distinct()
-                                    .map(name -> DateParameters.isNextDayName(name) ? DateParameters.baseName(name) : name)
-                                    .distinct().toList();
-                            sb.append("    // Always applied: ").append(String.join(" and ", names))
-                              .append(names.size() == 1 ? " is" : " are").append(" required\n");
-                            appendLineWithValues(sb, "    ", sql, prms, sl, paramTypes);
-                            canBeEmpty = false;
-                        } else {
-                            // No value, no filter - and the line keeps the query whole by asking
-                            // something always true (`WHERE 1=1`) instead of vanishing and leaving the
-                            // next line opening with AND. SqlParameterLines.offForm is that rule, the
-                            // one the canvas applies to the same SQL. A line it cannot switch off is
-                            // refused here, so a dashboard whose query would break when a filter is
-                            // left empty is never saved.
-                            List<String> optional = used.stream().distinct()
-                                    .filter(name -> !required(requiredParams, name)).toList();
-                            SqlParameterLines.Off off = SqlParameterLines.offForm(sl.written());
-                            if (off == null)
-                                throw new CanvasExportException(cannotSwitchOff(compId, optional, sl.written()),
-                                        origId.isBlank() ? compId : origId);
-                            String condition = guard(paramNames, optional);
-                            if (sl.inListParam() != null && optional.contains(sl.inListParam()))
-                                condition += " && listHasValues(" + sl.inListParam() + ")";
-                            sb.append("    if (").append(condition).append(") {\n");
-                            appendLineWithValues(sb, "        ", sql, prms, sl, paramTypes);
-                            if (off.text() != null) {
-                                sb.append("    } else {\n");
-                                sb.append("        ").append(sql).append(" << '")
-                                  .append(escapeForGroovySingleQuoted(off.text())).append("\\n'   // ")
-                                  .append(sl.inListParam() != null ? "no values, or '*' (all)" : "no value")
-                                  .append(": this filter is off\n");
-                                canBeEmpty = false;
-                            }
-                            sb.append("    }\n");
-                        }
-                    }
-                    String run = prms + ".isEmpty() ? dbSql.rows(" + sql + ".toString()) : dbSql.rows("
-                            + sql + ".toString(), " + prms + ")";
-                    if (!hasCond) {
-                        sb.append("    def ").append(data).append(" = dbSql.rows(").append(sql).append(".toString())\n");
-                    } else if (canBeEmpty) {
-                        sb.append("    def ").append(data).append(" = []   // no rows when every line of the query is a filter that is off\n");
-                        sb.append("    if (").append(sql).append(".length() > 0) {\n");
-                        sb.append("        ").append(data).append(" = ").append(run).append("\n");
-                        sb.append("    }\n");
-                    } else {
-                        sb.append("    def ").append(data).append(" = ").append(run).append("\n");
-                    }
-                    sb.append("    ctx.reportData('").append(compId).append("', ").append(data).append(")\n");
+                    sb.append("component('").append(compId).append("') {\n");
+                    sb.append("    query('''\n");
+                    sb.append(escapeForTripleQuoted(named(sqlOf.stripTrailing(), tokens))).append("\n");
+                    sb.append("''')\n");
                     sb.append("}\n");
                 }
             }
@@ -843,20 +578,6 @@ public class ScriptAssembler {
         return gen.isBlank() ? null : gen;
     }
 
-    /**
-     * Splits user SQL into per-line records, through {@link SqlParameterLines} - the one parser
-     * the canvas reads the same SQL with, so what a line uses, and therefore when it applies, is
-     * decided once for the dashboard and for the canvas it was published from.
-     */
-    private static List<SqlLine> analyzeSqlLines(String sql, List<String> paramNames) {
-        List<SqlLine> result = new ArrayList<>();
-        for (SqlParameterLines.Line line : SqlParameterLines.split(sql, paramNames)) {
-            result.add(new SqlLine(line.jdbcText(), line.params(), line.inListParam(), line.text()));
-        }
-        return result;
-    }
-
-
     /** Matches one {@code ${dp_…}} token — the reserved namespace, whatever the name after it. */
     private static final Pattern BUILTIN_TOKEN = Pattern.compile("\\$\\{(" + UserVariables.PREFIX + "[a-z0-9_]+)\\}");
 
@@ -867,36 +588,42 @@ public class ScriptAssembler {
         while (m.find()) into.add(m.group(1));
     }
 
-    /** Every parameter a line uses: its scalars, and the one spread into its IN list. */
-    private static List<String> used(SqlLine line) {
-        if (line.inListParam() == null) return line.params();
-        List<String> all = new ArrayList<>(line.params());
-        all.add(line.inListParam());
-        return all;
+    /**
+     * Refuses a line whose filter may be empty but which cannot be switched off (see
+     * {@link SqlParameterLines#offForm}): a line that uses a builtin is always applied, and so is
+     * one whose filters are all required.
+     */
+    private static void refuseLinesThatCannotBeSwitchedOff(String compId, String widgetId, String sql,
+            List<String> paramNames, Set<String> requiredParams) throws CanvasExportException {
+        for (SqlParameterLines.Line line : SqlParameterLines.split(sql, paramNames)) {
+            List<String> used = line.used();
+            if (used.isEmpty() || SqlParameterLines.usesBuiltin(used)) continue;
+            List<String> optional = used.stream().distinct()
+                    .filter(name -> !required(requiredParams, name)).toList();
+            if (!optional.isEmpty() && SqlParameterLines.offForm(line.text()) == null)
+                throw new CanvasExportException(cannotSwitchOff(compId, optional, line.text()), widgetId);
+        }
     }
 
-    /**
-     * One SQL line and the values of its {@code ?}s, one statement per line: the line, then one
-     * {@code params << value} per placeholder in the order they appear. A line with an IN list
-     * sends the values written before the list first, then {@code addInList} writes the line with
-     * its list and sends one value per item, each through the declared type when there is one.
-     */
-    private static void appendLineWithValues(StringBuilder sb, String indent, String sql, String params,
-                                             SqlLine line, Map<String, String> paramTypes) {
-        String text = escapeForGroovySingleQuoted(line.text());
-        if (line.inListParam() == null)
-            sb.append(indent).append(sql).append(" << '").append(text).append("\\n'\n");
-        for (String p : line.params())
-            sb.append(indent).append(params).append(" << ").append(bindExpression(p, paramTypes)).append("\n");
-        if (line.inListParam() == null)
-            return;
-        String list = line.inListParam();
-        sb.append(indent).append("addInList(").append(sql).append(", ").append(params).append(", ")
-          .append(list).append(", '").append(text).append("')");
-        String type = paramTypes.get(list);
-        if (type != null)
-            sb.append(" { asDeclaredType('").append(list).append("', '").append(type).append("', it) }");
-        sb.append("\n");
+    /** The SQL with each parameter as {@code :name}, the form {@code query()} reads. */
+    private static String named(String sql, Pattern tokens) {
+        if (tokens == null) return sql;
+        Matcher m = tokens.matcher(sql);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) {
+            String name = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+            m.appendReplacement(out, Matcher.quoteReplacement(":" + name));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** An import every data script has without writing it ({@link Scripting#dataScriptConfiguration()}). */
+    private static boolean implicit(String importLine) {
+        String name = importLine.trim().replaceFirst("^import\\s+", "").replaceFirst("\\s*;\\s*$", "");
+        if (Scripting.DATA_SCRIPT_IMPORTS.contains(name)) return true;
+        int dot = name.lastIndexOf('.');
+        return dot > 0 && Scripting.DATA_SCRIPT_STAR_IMPORTS.contains(name.substring(0, dot));
     }
 
     /** True when the filter is declared required on the canvas ({@code required}). */
@@ -922,16 +649,12 @@ public class ScriptAssembler {
                 + " or make the filter required.";
     }
 
-    /** {@code hasA && hasB} — each param the line uses, once, in definition order. */
-    private static String guard(List<String> paramNames, Collection<String> used) {
-        return paramNames.stream().filter(used::contains)
-                .map(p -> "has" + capitalize(p)).collect(Collectors.joining(" && "));
-    }
-
-
-    /** Escapes a string for safe embedding inside a Groovy single-quoted string literal. */
-    private static String escapeForGroovySingleQuoted(String s) {
-        return s.replace("\\", "\\\\").replace("'", "\\'");
+    /**
+     * Escapes SQL for a Groovy {@code '''...'''} string: a backslash is written twice, and three
+     * quotes in a row (never in SQL, but possible) are kept from ending the string.
+     */
+    private static String escapeForTripleQuoted(String s) {
+        return s.replace("\\", "\\\\").replace("'''", "''\\'");
     }
 
     private static List<String> extractImports(String groovyBody) {
@@ -953,13 +676,9 @@ public class ScriptAssembler {
         return count;
     }
 
-    private static String capitalize(String s) {
-        if (s == null || s.isEmpty()) return s;
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
-
     /**
-     * Parses (but does not execute) the assembled script with {@link GroovyShell}.
+     * Parses (but does not execute) the assembled script with {@link GroovyShell}, compiled
+     * the way a data script runs.
      * On failure, looks up the error line in the blame map and throws
      * {@link CanvasExportException} naming the responsible widget.
      * Nothing has been written to disk at this point, so the previous export
@@ -969,7 +688,7 @@ public class ScriptAssembler {
             throws CanvasExportException {
         try {
             ClassLoader cl = ScriptAssembler.class.getClassLoader();
-            new GroovyShell(cl, new CompilerConfiguration()).parse(scriptText);
+            new GroovyShell(cl, Scripting.dataScriptConfiguration()).parse(scriptText);
         } catch (CompilationFailedException e) {
             String errMsg   = e.getMessage();
             int    errLine  = extractErrorLine(errMsg);

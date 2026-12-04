@@ -3,14 +3,10 @@
  * Returns payslip data for a specific employee based on entityCode
  */
 
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
 log.info("Starting employee-payslip-script.groovy...")
 
-// Get the entityCode parameter (employee ID) from ctx.variables
-def userVars = ctx.variables.getUserVariables(ctx.token ?: '')
-def entityCode = userVars?.get('entityCode')?.toString()
+// The employee asked for (params.entityCode), or null to list them all
+def entityCode = params.entityCode
 
 log.info("entityCode parameter: {}", entityCode)
 

@@ -214,8 +214,6 @@ cube {
 
 ```groovy
 // Filename: scriptedReport_revenuePerCustomerLast30Days.groovy
-import java.math.BigDecimal
-import java.math.RoundingMode
 
 def dbSql = ctx.dbSql
 

@@ -29,7 +29,7 @@ the user needs are in:
 
 Each report component takes **`report-id`** (the report's folder name) and **`api-base-url`** (the DataPallas API). When a
 report has several components of one kind, **`component-id`** picks which one, and it is the same id as
-`ctx.reportData('<id>', …)` in the data script and the named block in the config. The page loads the components once
+`component('<id>') { … }` in the data script and the named block in the config. The page loads the components once
 with `<script src="…/rb-webcomponents.umd.js">`; the Usage tab gives the exact address.
 
 ### Embed tokens: the API key never reaches the browser
@@ -59,7 +59,7 @@ Two rules I hold to:
   Everything else (`label`, `backgroundColor`, `options { }`…) is Chart.js vocabulary, so the Chart.js docs apply.
 - **One component per report: the unnamed block** (`chart { }`, `tabulator { }`, `pivotTable { }`) with
   `ctx.reportData(rows)`. **Several in one report: named blocks** (`chart('revenueTrend') { }`) with
-  `ctx.reportData('revenueTrend', rows)`; the docs' *Multi-Component Reports* section:
+  `component('revenueTrend') { … }` in the data script; the docs' *Multi-Component Reports* section:
   https://datapallas.com/docs/bi-analytics/dashboards.
 
 For a pivot's aggregators and renderers, or a chart type, I read the catalogue and the docs page of that component;

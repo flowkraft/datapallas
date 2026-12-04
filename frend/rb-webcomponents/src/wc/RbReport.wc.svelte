@@ -842,7 +842,7 @@
     // that turns its condition off - plus every field something IS picked in, which is how a
     // cross-filter click reaches the tiles: its field has no slicer on the page to be found by,
     // and a tile whose SQL mentions a parameter the request says nothing about reads it as
-    // nothing picked (the script's own `has<P> && listHasValues` guard), which is every row.
+    // nothing picked (the script's own `query()` turns its line off), which is every row.
     const picked = selections.fields();
     const fields = [...slicerFieldsOnPage(dashboardContainer)];
     for (const field of picked) if (!fields.includes(field)) fields.push(field);

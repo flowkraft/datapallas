@@ -247,12 +247,12 @@ package com.flowkraft.reporting.dsl.common;
  * <pre>
  * ✅ GOOD — the parameters ready, one block per component, one SQL helper:
  *     component('salesByCountry') {
- *       ctx.reportData('salesByCountry', query('''
+ *       query('''
  *         SELECT country, SUM(amount) AS revenue FROM orders
  *         WHERE order_date &gt;= :startDate
  *           AND country IN (:countries)
  *         GROUP BY country
- *       '''))
+ *       ''')
  *     }
  *
  * ❌ BAD — imports, the parameters read and parsed by hand, the component guard, a StringBuilder:

@@ -21,7 +21,7 @@ import com.sourcekraft.documentburster.common.db.DatabaseHelper;
 import com.sourcekraft.documentburster.common.db.DatabaseSchemaFetcher;
 import com.sourcekraft.documentburster.common.db.SqlExecutor;
 import com.sourcekraft.documentburster.common.db.schema.SchemaInfo;
-import com.flowkraft.exploredata.export.SqlParameterLines;
+import com.sourcekraft.documentburster.common.reportparameters.SqlParameterLines;
 import com.sourcekraft.documentburster.common.reportparameters.BuiltinVariables;
 import com.sourcekraft.documentburster.common.reportparameters.DateParameters;
 import com.sourcekraft.documentburster.common.reportparameters.ParameterTypes;

@@ -1,4 +1,4 @@
-package com.flowkraft.exploredata.export;
+package com.sourcekraft.documentburster.common.reportparameters;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;

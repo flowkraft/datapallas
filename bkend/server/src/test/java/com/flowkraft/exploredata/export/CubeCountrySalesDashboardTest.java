@@ -28,9 +28,6 @@ import com.flowkraft.reporting.dsl.cube.CubeOptions;
 import com.flowkraft.reporting.dsl.cube.CubeOptionsParser;
 import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
 
-import groovy.lang.Binding;
-import groovy.lang.GroovyShell;
-
 /**
  * Story 24, the Country Sales Dashboard: a country manager picks their country at the top of a
  * published dashboard and every tile follows.
@@ -38,8 +35,9 @@ import groovy.lang.GroovyShell;
  * <p>The author built the tiles from the Shop cube on the canvas and bound the dashboard's one
  * {@code country} parameter to the cube's {@code Country} dimension. That binding is a cube filter
  * whose value is the parameter's name, so the SQL the canvas freezes carries {@code ${country}} -
- * and from there it is an ordinary published dashboard: {@link ScriptAssembler} writes the guard
- * that leaves the line out when nothing is picked, and the bind rewrites {@code *} to {@code 1=1}.
+ * and from there it is an ordinary published dashboard: {@link ScriptAssembler} writes it as
+ * {@code :country}, and the data script's {@code query()} turns its line into {@code 1=1} when
+ * nothing is picked or {@code *} is.
  *
  * <p>Everything here is the real path: the real generator writes the SQL, the real exporter writes
  * the files, the files it writes are the ones the sample ships, and the script it writes is run on
@@ -382,9 +380,9 @@ class CubeCountrySalesDashboardTest {
 		String script = ScriptAssembler.assemble(canvas(true), parameters()).text();
 
 		// The value is bound, never written into the SQL text: a dashboard that pasted it in would
-		// be one quote away from being a different question.
-		assertTrue(script.contains("def country = userVars?.get('country')?.toString()"), script);
-		assertTrue(script.contains("hasCountry"), script);
+		// be one quote away from being a different question. query() turns the line off when
+		// nothing is picked.
+		assertTrue(script.contains("cube_demo.shop_customers.country IN (:country)"), script);
 		assertFalse(script.contains("'Germany'"), script);
 		assertFalse(script.contains("${country}"), script);
 	}
@@ -539,26 +537,9 @@ class CubeCountrySalesDashboardTest {
 			String country, Connection connection) throws Exception {
 
 		String script = ScriptAssembler.assemble(widgets, parameters()).text();
-
-		Binding binding = new Binding();
-		Map<String, List<Map<String, Object>>> reported = new LinkedHashMap<>();
 		Map<String, Object> values = new LinkedHashMap<>();
 		values.put("country", country);
-		binding.setVariable("reported", reported);
-		binding.setVariable("userVarsIn", values);
-		binding.setVariable("connectionIn", notClosing(connection));
-		GroovyShell shell = new GroovyShell(binding);
-		binding.setVariable("ctx", shell.evaluate("""
-				def dbSql = new groovy.sql.Sql(connectionIn)
-				def vars = new Expando()
-				vars.get = { k -> null }
-				vars.getUserVariables = { t -> userVarsIn }
-				def ctx = new Expando(dbSql: dbSql, variables: vars, token: '')
-				ctx.reportData = { id, rows -> reported[id] = rows }
-				ctx
-				"""));
-		shell.evaluate(script);
-		return reported;
+		return PublishedDataScript.run(script, connection, values, parameters());
 	}
 
 	/** The one number a KPI tile reported. */
@@ -605,17 +586,4 @@ class CubeCountrySalesDashboardTest {
 				+ NorthwindFixture.writableCopy(tempDir.resolve("northwind.duckdb")).toAbsolutePath());
 	}
 
-	/** The one connection of the throwaway database, handed over so a handle cannot close it. */
-	private static Connection notClosing(Connection connection) {
-		return (Connection) java.lang.reflect.Proxy.newProxyInstance(
-				CubeCountrySalesDashboardTest.class.getClassLoader(), new Class<?>[] { Connection.class },
-				(proxy, method, arguments) -> {
-					if ("close".equals(method.getName())) return null;
-					try {
-						return method.invoke(connection, arguments);
-					} catch (java.lang.reflect.InvocationTargetException wrapped) {
-						throw wrapped.getCause();
-					}
-				});
-	}
 }

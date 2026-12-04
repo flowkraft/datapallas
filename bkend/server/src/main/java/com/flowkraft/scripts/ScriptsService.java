@@ -1,9 +1,9 @@
 package com.flowkraft.scripts;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -19,18 +19,23 @@ import org.springframework.stereotype.Service;
 
 import com.flowkraft.queries.WidgetLimits;
 import com.flowkraft.queries.services.QueriesService;
+import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
+import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
+import com.sourcekraft.documentburster.scripting.DataScript;
+import com.sourcekraft.documentburster.scripting.Scripting;
 
 import groovy.lang.Binding;
 import groovy.lang.GroovyShell;
 
 /**
- * Executes inline Groovy scripts for the data canvas Script mode.
- * Scripts receive a minimal ctx with ctx.dbSql wired to the connection,
- * and should return List<Map> (or assign it to a variable and use return).
+ * Executes inline Groovy scripts for the data canvas Script mode: the body of a widget's
+ * {@code component('id') { }} block in the data script the dashboard is published with, so it runs
+ * with what that script has: {@code ctx.dbSql} (here wired to the connection), {@code params} (the
+ * filter values typed as declared), {@code query(sql)} and the common imports
+ * ({@link Scripting#dataScriptConfiguration()}). It ends with the rows, a List of Maps.
  *
  * Example script:
- *   def data = ctx.dbSql.rows('SELECT ShipCountry, SUM(Freight) AS total FROM Orders GROUP BY ShipCountry')
- *   return data
+ *   query('SELECT ShipCountry, SUM(Freight) AS total FROM Orders WHERE ShipCountry = :country GROUP BY ShipCountry')
  */
 @Service
 public class ScriptsService {
@@ -39,9 +44,6 @@ public class ScriptsService {
 
     @Autowired
     private QueriesService queriesService;
-
-    /** Binding names the script itself relies on — a filter value may not take them over. */
-    private static final Set<String> RESERVED_BINDING_NAMES = Set.of("ctx", "log", "dbSql");
 
     /** A script is a widget too: it gets the widgets' timeout unless this older key says otherwise. */
     @Value("${DataPallas.scripts.timeout-seconds:${DataPallas.widgets.timeout-seconds}}")
@@ -57,31 +59,22 @@ public class ScriptsService {
     });
 
     @SuppressWarnings("unchecked")
-    public List<Map<String, Object>> executeScript(
-            String connectionId, String script, Map<String, Object> filterValues) throws Exception {
+    public List<Map<String, Object>> executeScript(String connectionId, String script,
+            Map<String, Object> filterValues, List<ReportParameter> declared) throws Exception {
         DbSqlProxy dbSqlProxy = new DbSqlProxy(connectionId, queriesService);
-        ScriptContext ctx = new ScriptContext(dbSqlProxy);
 
         Binding binding = new Binding();
-        binding.setVariable("ctx", ctx);
-        // The shipped dashboards' scripts call `dbSql` directly, as a published report's script does.
-        binding.setVariable("dbSql", dbSqlProxy);
+        binding.setVariable("ctx", new ScriptContext(dbSqlProxy));
         binding.setVariable("log", LoggerFactory.getLogger("ScriptExecution"));
-        // Bind each filter value as a named Groovy variable so ${paramName} resolves
-        // naturally in Groovy GStrings (e.g. "WHERE col = ${shipper}").
         // A date filter the canvas holds at its written default ({dataToday:...}) is the day it names
-        // before a script reads it, as it is before a query binds it.
+        // before a script reads it, as it is before a query binds it. Then each value is typed as
+        // its parameter is declared, as a published data script's params are.
         filterValues = queriesService.withRelativeDays(connectionId, filterValues);
-        if (filterValues != null) {
-            for (Map.Entry<String, Object> entry : filterValues.entrySet()) {
-                if (RESERVED_BINDING_NAMES.contains(entry.getKey()))
-                    throw new IllegalArgumentException(
-                            "Filter name '" + entry.getKey() + "' is reserved and cannot be used");
-                binding.setVariable(entry.getKey(), entry.getValue());
-            }
-        }
+        binding.setVariable(DataScript.PARAMS, Collections.unmodifiableMap(ReportParametersHelper
+                .typedValues(declared == null ? new ArrayList<>() : declared, filterValues)));
 
-        GroovyShell shell = new GroovyShell(binding);
+        GroovyShell shell = new GroovyShell(ScriptsService.class.getClassLoader(), binding,
+                Scripting.dataScriptConfiguration());
 
         log.debug("Executing inline script on connection '{}': {}",
                 connectionId,

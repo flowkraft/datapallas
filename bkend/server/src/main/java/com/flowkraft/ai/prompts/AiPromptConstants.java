@@ -24,7 +24,7 @@ The componentId must match across three places:
   2. component-id="componentId" attribute on the HTML web component
   3. The named DSL block: tabulator('componentId') { ... }
 
-The Groovy data script below also reflects this multi-component pattern — each componentId has its own guarded data block.
+The Groovy data script below also reflects this multi-component pattern — each componentId has its own `component('componentId') { ... }` block.
 
 For more details and examples read: https://datapallas.com/docs/bi-analytics/performance-real-time#multi-component-reports""";
 

@@ -14,22 +14,18 @@
  */
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Performance: componentId guardrail
-//
-// When served inside a dashboard, each visualization component triggers a
-// separate HTTP request with ?componentId=<id>.  Without the guard below,
-// every request would execute ALL data-fetching blocks — producing N × M
-// database calls (N components × M queries).  The guard ensures only the
-// block matching the requested componentId runs.
+// One component('id') { } block per visualization. Inside a dashboard each
+// component asks for its own data (?componentId=<id>), and only its block runs;
+// asked for none, every block runs. The rows a block ends with are that
+// component's data.
 // ─────────────────────────────────────────────────────────────────────────────
-def componentId = ctx.variables?.get('componentId')
 
-log.info("Starting piv-examples data generation... componentId=${componentId ?: '(all)'}")
+log.info("Starting piv-examples data generation...")
 
 // ─────────────────────────────────────────────────────────────────────────────
 // salesByRegionSum — Revenue by Region (Sum)
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'salesByRegionSum') {
+component('salesByRegionSum') {
     def salesByRegionData = [
         [region: 'North America', revenue: 342000],
         [region: 'North America', revenue: 285000],
@@ -40,13 +36,13 @@ if (!componentId || componentId == 'salesByRegionSum') {
         [region: 'Latin America', revenue: 134000],
         [region: 'Middle East',   revenue: 87000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('salesByRegionSum', salesByRegionData)
+    salesByRegionData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // orderCountByProductQuarter — Order Count Cross-Tab
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'orderCountByProductQuarter') {
+component('orderCountByProductQuarter') {
     def orderCountData = [
         [product: 'Widget A', quarter: 'Q1'],
         [product: 'Widget A', quarter: 'Q1'],
@@ -66,13 +62,13 @@ if (!componentId || componentId == 'orderCountByProductQuarter') {
         [product: 'Gadget X', quarter: 'Q3'],
         [product: 'Gadget X', quarter: 'Q4']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('orderCountByProductQuarter', orderCountData)
+    orderCountData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // revenueMultiDimension — Multi-Dimension Pivot
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'revenueMultiDimension') {
+component('revenueMultiDimension') {
     def multiDimData = [
         [region: 'North America', country: 'USA',     productLine: 'Software',  revenue: 245000],
         [region: 'North America', country: 'USA',     productLine: 'Services',  revenue: 98000],
@@ -85,13 +81,13 @@ if (!componentId || componentId == 'revenueMultiDimension') {
         [region: 'Asia Pacific',  country: 'Japan',   productLine: 'Software',  revenue: 112000],
         [region: 'Asia Pacific',  country: 'Japan',   productLine: 'Services',  revenue: 45000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('revenueMultiDimension', multiDimData)
+    multiDimData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // avgOrderValueByChannel — Average Aggregator
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'avgOrderValueByChannel') {
+component('avgOrderValueByChannel') {
     def avgOrderData = [
         [salesChannel: 'Direct',      orderValue: 450],
         [salesChannel: 'Direct',      orderValue: 520],
@@ -106,13 +102,13 @@ if (!componentId || componentId == 'avgOrderValueByChannel') {
         [salesChannel: 'Enterprise',  orderValue: 3500],
         [salesChannel: 'Enterprise',  orderValue: 4200]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('avgOrderValueByChannel', avgOrderData)
+    avgOrderData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // filteredByStatus — Value Filter
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'filteredByStatus') {
+component('filteredByStatus') {
     def filteredData = [
         [category: 'Electronics', revenue: 185000, status: 'Active'],
         [category: 'Electronics', revenue: 12000,  status: 'Inactive'],
@@ -123,13 +119,13 @@ if (!componentId || componentId == 'filteredByStatus') {
         [category: 'Furniture',   revenue: 76000,  status: 'Active'],
         [category: 'Furniture',   revenue: 3500,   status: 'Pending']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('filteredByStatus', filteredData)
+    filteredData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // sortedRevenue — Sorted by Value Descending
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'sortedRevenue') {
+component('sortedRevenue') {
     def sortedRevenueData = [
         [region: 'West',    year: '2023', revenue: 198000],
         [region: 'West',    year: '2024', revenue: 245000],
@@ -141,13 +137,13 @@ if (!componentId || componentId == 'sortedRevenue') {
         [region: 'East',    year: '2024', revenue: 345000],
         [region: 'East',    year: '2025', revenue: 398000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('sortedRevenue', sortedRevenueData)
+    sortedRevenueData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // customSorters — Custom Sort Order
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'customSorters') {
+component('customSorters') {
     def sortersData = [
         [region: 'East',          revenue: 312000],
         [region: 'Central',       revenue: 178000],
@@ -158,7 +154,7 @@ if (!componentId || componentId == 'customSorters') {
         [region: 'West',          revenue: 198000],
         [region: 'International', revenue: 67000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('customSorters', sortersData)
+    sortersData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -166,7 +162,7 @@ if (!componentId || componentId == 'customSorters') {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Heatmap — wide value range for dramatic color gradient
-if (!componentId || componentId == 'pipelineHeatmap') {
+component('pipelineHeatmap') {
     def heatmapData = [
         [dealStage: 'Prospecting',   salesRep: 'Nora',  dealValue: 85000],
         [dealStage: 'Prospecting',   salesRep: 'Marco', dealValue: 65000],
@@ -184,11 +180,11 @@ if (!componentId || componentId == 'pipelineHeatmap') {
         [dealStage: 'Closed Won',    salesRep: 'Marco', dealValue: 190000],
         [dealStage: 'Closed Won',    salesRep: 'Priya', dealValue: 130000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('pipelineHeatmap', heatmapData)
+    heatmapData
 }
 
 // Grouped bar — larger individual values so side-by-side bars are clearly visible
-if (!componentId || componentId == 'pipelineGroupedBar') {
+component('pipelineGroupedBar') {
     def groupedBarData = [
         [dealStage: 'Prospecting',   salesRep: 'Nora',  dealValue: 120000],
         [dealStage: 'Prospecting',   salesRep: 'Marco', dealValue: 85000],
@@ -206,11 +202,11 @@ if (!componentId || componentId == 'pipelineGroupedBar') {
         [dealStage: 'Closed Won',    salesRep: 'Marco', dealValue: 255000],
         [dealStage: 'Closed Won',    salesRep: 'Priya', dealValue: 175000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('pipelineGroupedBar', groupedBarData)
+    groupedBarData
 }
 
 // Line chart — values rise through pipeline stages then drop at close
-if (!componentId || componentId == 'pipelineLineChart') {
+component('pipelineLineChart') {
     def lineChartData = [
         [dealStage: 'Prospecting',   salesRep: 'Nora',  dealValue: 75000],
         [dealStage: 'Prospecting',   salesRep: 'Marco', dealValue: 55000],
@@ -228,13 +224,13 @@ if (!componentId || componentId == 'pipelineLineChart') {
         [dealStage: 'Closed Won',    salesRep: 'Marco', dealValue: 200000],
         [dealStage: 'Closed Won',    salesRep: 'Priya', dealValue: 135000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('pipelineLineChart', lineChartData)
+    lineChartData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // revenuePerUnit — Revenue per Unit (Sum over Sum Ratio)
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'revenuePerUnit') {
+component('revenuePerUnit') {
     def multiValueData = [
         [product: 'Widget A', quarter: 'Q1', revenue: 45000, quantity: 150],
         [product: 'Widget A', quarter: 'Q2', revenue: 52000, quantity: 173],
@@ -246,13 +242,13 @@ if (!componentId || componentId == 'revenuePerUnit') {
         [product: 'Gadget X', quarter: 'Q2', revenue: 38000, quantity: 245],
         [product: 'Gadget X', quarter: 'Q3', revenue: 41000, quantity: 268]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('revenuePerUnit', multiValueData)
+    multiValueData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // fractionOfTotal — Revenue as Percentage of Grand Total
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'fractionOfTotal') {
+component('fractionOfTotal') {
     def fractionData = [
         [region: 'North America', productLine: 'Software',  revenue: 332000],
         [region: 'North America', productLine: 'Services',  revenue: 140000],
@@ -263,13 +259,13 @@ if (!componentId || componentId == 'fractionOfTotal') {
         [region: 'Latin America', productLine: 'Software',  revenue: 78000],
         [region: 'Latin America', productLine: 'Services',  revenue: 56000]
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('fractionOfTotal', fractionData)
+    fractionData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // countUniqueValues — Unique Product Count per Region/Quarter
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'countUniqueValues') {
+component('countUniqueValues') {
     def countUniqueData = [
         [region: 'North America', quarter: 'Q1', product: 'Widget A'],
         [region: 'North America', quarter: 'Q1', product: 'Widget B'],
@@ -289,13 +285,13 @@ if (!componentId || componentId == 'countUniqueValues') {
         [region: 'Asia Pacific',  quarter: 'Q2', product: 'Gadget X'],
         [region: 'Asia Pacific',  quarter: 'Q2', product: 'Widget B']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('countUniqueValues', countUniqueData)
+    countUniqueData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // derivedAttributes — Derived Year from Date
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'derivedAttributes') {
+component('derivedAttributes') {
     def derivedData = [
         [region: 'West',    revenue: 45000, orderDate: '2023-01-15'],
         [region: 'West',    revenue: 52000, orderDate: '2023-06-20'],
@@ -307,14 +303,14 @@ if (!componentId || componentId == 'derivedAttributes') {
         [region: 'East',    revenue: 89000, orderDate: '2024-05-18'],
         [region: 'East',    revenue: 95000, orderDate: '2024-12-01']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('derivedAttributes', derivedData)
+    derivedData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // fieldVisibility — All three restriction levels
 // Merged from old hiddenAttributes + hiddenFromControls examples
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'fieldVisibility') {
+component('fieldVisibility') {
     def fieldVisibilityData = [
         [employee_id: 1001, manager_id: 500, department: 'Engineering', employeeName: 'Nora Keane',    salary: 95000,  notes: 'Team lead',    created_at: '2020-03-15'],
         [employee_id: 1002, manager_id: 500, department: 'Engineering', employeeName: 'Marco Vidal',   salary: 102000, notes: 'Senior dev',   created_at: '2019-07-22'],
@@ -325,14 +321,14 @@ if (!componentId || componentId == 'fieldVisibility') {
         [employee_id: 1007, manager_id: 500, department: 'Engineering', employeeName: 'Suki Hayashi',  salary: 110000, notes: 'Architect',    created_at: '2018-04-30'],
         [employee_id: 1008, manager_id: 503, department: 'Finance',     employeeName: 'Amara Osei',    salary: 92000,  notes: '',             created_at: '2020-08-12']
     ].collect { new LinkedHashMap(it) }
-    ctx.reportData('fieldVisibility', fieldVisibilityData)
+    fieldVisibilityData
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // salesOverview — 64 rows (4 regions × 4 products × 4 quarters)
 // Same data structure as the standalone piv-sales-region-prod-qtr report
 // ─────────────────────────────────────────────────────────────────────────────
-if (!componentId || componentId == 'salesOverview') {
+component('salesOverview') {
     def salesOverviewData = []
     def soRegions = ['North', 'South', 'East', 'West']
     def soProducts = ['Laptop', 'Phone', 'Tablet', 'Monitor']
@@ -356,7 +352,7 @@ if (!componentId || componentId == 'salesOverview') {
             }
         }
     }
-    ctx.reportData('salesOverview', salesOverviewData)
+    salesOverviewData
 }
 
-log.info("Finished piv-examples data generation — componentId=${componentId ?: '(all)'}.")
+log.info("Finished piv-examples data generation.")

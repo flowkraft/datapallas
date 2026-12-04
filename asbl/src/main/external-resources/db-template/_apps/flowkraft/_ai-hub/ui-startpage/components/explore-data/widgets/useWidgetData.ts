@@ -195,7 +195,7 @@ export function useWidgetData(widgetId: string) {
       let cancelled = false;
       let settled = false;
       setWidgetQueryLoading(widgetId);
-      executeScript(connectionId, script, filterValues ?? {}, extractParamTypes(parametersConfig?.parameters))
+      executeScript(connectionId, script, filterValues ?? {}, parametersConfig?.parameters)
         .then((res) => { settled = true; if (!cancelled) setWidgetQueryResult(widgetId, res); })
         .catch((e) => { settled = true; if (!cancelled) setWidgetQueryError(widgetId, e instanceof Error ? e.message : "Script failed"); });
 

@@ -62,9 +62,9 @@ Size, freshness and gaps first, then what every column holds, then the one colum
       script: `// Groovy, not SQL: the table comes from a filter, and a table name cannot be a SQL parameter.
 // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
 // anywhere near a query, because it lands in FROM where no bind can carry it.
-if (!dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [tableName])) return []
-dbSql.rows("""SELECT count(*) AS row_count
-FROM dash_demo.\${tableName}""", [])`,
+if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
+ctx.dbSql.rows("""SELECT count(*) AS row_count
+FROM dash_demo.\${params.tableName}""", [])`,
       shot: {
         title: 'The script for rows',
         caption: 'Open Finetune → Script and paste the script. It needs more than the Visual tab offers, so this one is a script: copy it.',
@@ -136,13 +136,13 @@ WHERE table_schema = 'dash_demo'
       script: `// Groovy, not SQL: the table comes from a filter and its date column is found at runtime; neither name can be a SQL parameter.
 // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
 // anywhere near a query, because it lands in FROM where no bind can carry it.
-if (!dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [tableName])) return []
+if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
 // The first date or timestamp column whose name speaks of a beginning. A table with
 // none of them has no freshness to show, and the tile stays empty.
-def created = dbSql.firstRow("SELECT column_name FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND data_type IN ('DATE', 'TIMESTAMP') AND (column_name LIKE '%created%' OR column_name LIKE '%opened%' OR column_name LIKE '%signup%' OR column_name LIKE '%issue%' OR column_name LIKE '%order_ts%' OR column_name LIKE '%hire%' OR column_name LIKE '%period%' OR column_name LIKE '%started%') ORDER BY ordinal_position LIMIT 1", [tableName])?.column_name
+def created = ctx.dbSql.firstRow("SELECT column_name FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND data_type IN ('DATE', 'TIMESTAMP') AND (column_name LIKE '%created%' OR column_name LIKE '%opened%' OR column_name LIKE '%signup%' OR column_name LIKE '%issue%' OR column_name LIKE '%order_ts%' OR column_name LIKE '%hire%' OR column_name LIKE '%period%' OR column_name LIKE '%started%') ORDER BY ordinal_position LIMIT 1", [params.tableName])?.column_name
 if (created == null) return []
-dbSql.rows("""SELECT count(*) AS rows_added
-FROM dash_demo.\${tableName}
+ctx.dbSql.rows("""SELECT count(*) AS rows_added
+FROM dash_demo.\${params.tableName}
 WHERE \${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
   AND \${created} <= (SELECT a.as_of FROM dash_demo.as_of a)""", [])`,
       shot: {
@@ -186,9 +186,9 @@ WHERE \${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
       script: `// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
 // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
 // anywhere near a query, because it lands in FROM where no bind can carry it.
-if (!dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [tableName])) return []
-dbSql.rows("""SELECT count(*) AS columns_with_nulls
-FROM (SUMMARIZE dash_demo.\${tableName})
+if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
+ctx.dbSql.rows("""SELECT count(*) AS columns_with_nulls
+FROM (SUMMARIZE dash_demo.\${params.tableName})
 WHERE null_percentage > 0""", [])`,
       shot: {
         title: 'The script for columns with nulls',
@@ -231,8 +231,8 @@ WHERE null_percentage > 0""", [])`,
       script: `// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
 // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
 // anywhere near a query, because it lands in FROM where no bind can carry it.
-if (!dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [tableName])) return []
-dbSql.rows("""SELECT s.column_name AS column_name,
+if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
+ctx.dbSql.rows("""SELECT s.column_name AS column_name,
        s.column_type AS column_type,
        CASE WHEN right(s.column_name, 3) = '_id' THEN 'key'
             WHEN s.column_type IN ('DATE', 'TIMESTAMP') THEN 'when'
@@ -248,10 +248,10 @@ dbSql.rows("""SELECT s.column_name AS column_name,
        s.min AS smallest,
        coalesce(CAST(round(TRY_CAST(s.avg AS DOUBLE), 2) AS VARCHAR), s.avg) AS average,
        s.max AS largest
-FROM (SUMMARIZE dash_demo.\${tableName}) s
+FROM (SUMMARIZE dash_demo.\${params.tableName}) s
 JOIN information_schema.columns c
   ON c.table_schema = 'dash_demo' AND c.table_name = ? AND c.column_name = s.column_name
-ORDER BY c.ordinal_position""", [tableName])`,
+ORDER BY c.ordinal_position""", [params.tableName])`,
       shot: {
         title: 'The script for column profile',
         caption: 'Open Finetune → Script and paste the script. It needs more than the Visual tab offers, so this one is a script: copy it.',
@@ -310,12 +310,12 @@ ORDER BY c.ordinal_position""", [tableName])`,
       script: `// Groovy, not SQL: the table and the column both come from filters, and neither name can be a SQL parameter.
 // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
 // anywhere near a query, because it lands in FROM where no bind can carry it.
-if (!dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [tableName])) return []
-if (!dbSql.firstRow("SELECT 1 FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND column_name = ?", [tableName, columnName])) return []
-dbSql.rows("""WITH v AS (
-  SELECT CAST(\${columnName} AS VARCHAR) AS txt,
-         TRY_CAST(CAST(\${columnName} AS VARCHAR) AS DOUBLE) AS num
-  FROM dash_demo.\${tableName}
+if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?", [params.tableName])) return []
+if (!ctx.dbSql.firstRow("SELECT 1 FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND column_name = ?", [params.tableName, params.columnName])) return []
+ctx.dbSql.rows("""WITH v AS (
+  SELECT CAST(\${params.columnName} AS VARCHAR) AS txt,
+         TRY_CAST(CAST(\${params.columnName} AS VARCHAR) AS DOUBLE) AS num
+  FROM dash_demo.\${params.tableName}
 ),
 shape AS (
   SELECT count(txt) AS filled, count(num) AS numeric_rows,

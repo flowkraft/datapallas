@@ -21,6 +21,24 @@ public final class BuiltinVariables {
 	/** Reserved for the server. No dashboard parameter, cube parameter or lock may start with it. */
 	public static final String PREFIX = "dp_";
 
+	/** Today, bound as a date. */
+	public static final String TODAY = PREFIX + "today";
+
+	/** Now, bound as a date and time. */
+	public static final String NOW = PREFIX + "now";
+
+	/**
+	 * The type a built-in is bound as, in the parameters DSL's words: {@code date} for today,
+	 * {@code datetime} for now, null (its text) for every other one.
+	 */
+	public static String typeOf(String name) {
+		if (TODAY.equals(name))
+			return "date";
+		if (NOW.equals(name))
+			return "datetime";
+		return null;
+	}
+
 	/** True when this parameter name is the server's to fill, whatever value the request carries. */
 	public static boolean isBuiltinName(String name) {
 		return name != null && name.trim().toLowerCase(java.util.Locale.ROOT).startsWith(PREFIX);

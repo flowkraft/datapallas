@@ -3,7 +3,10 @@ package com.sourcekraft.documentburster.common.reportparameters;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -180,6 +183,50 @@ public class ReportParametersHelper {
 		rp.choices = paramMap.get("choices");
 		rp.searchable = (Boolean) paramMap.get("searchable");
 		return rp;
+	}
+
+	/**
+	 * The values a data script's {@code params} holds: each declared parameter's, typed as declared
+	 * (a {@code date} a {@code LocalDate}, an {@code integer} a {@code Long}, ...), a multiselect's a
+	 * list. No value is null: a parameter the request left out or empty, and a multiselect with no
+	 * item or {@code *} (every value).
+	 *
+	 * @param declared the parameters the report declares
+	 * @param sent     the request's values, as text (a list or a comma-separated text for a multiselect)
+	 * @throws IllegalArgumentException when a value does not read as its declared type
+	 */
+	public static Map<String, Object> typedValues(List<ReportParameter> declared, Map<String, ?> sent) {
+		Map<String, Object> typed = new LinkedHashMap<>();
+		for (ReportParameter parameter : declared) {
+			if (parameter.id == null || parameter.id.isBlank())
+				continue;
+			Object value = sent == null ? null : sent.get(parameter.id);
+			typed.put(parameter.id, "multiselect".equals(parameter.control) ? typedItems(parameter, value)
+					: typedValue(parameter, value));
+		}
+		return typed;
+	}
+
+	private static Object typedValue(ReportParameter parameter, Object value) {
+		String text = value instanceof Collection<?> ? textOf(value) : value == null ? null : String.valueOf(value);
+		return text == null || text.isEmpty() ? null : ParameterTypes.typed(parameter.id, parameter.type, text);
+	}
+
+	private static List<Object> typedItems(ReportParameter parameter, Object value) {
+		Collection<?> written = value instanceof Collection<?> ? (Collection<?>) value
+				: value == null ? Collections.emptyList() : Arrays.asList(String.valueOf(value).split(","));
+		List<String> texts = new ArrayList<>();
+		for (Object item : written) {
+			String text = item == null ? "" : String.valueOf(item).trim();
+			if (!text.isEmpty())
+				texts.add(text);
+		}
+		if (texts.isEmpty() || texts.equals(List.of("*")))
+			return null;
+		List<Object> items = new ArrayList<>();
+		for (String text : texts)
+			items.add(ParameterTypes.typed(parameter.id, parameter.type, text));
+		return items;
 	}
 
 	/** A default as text: a multi-select's is comma-separated, and [] is no value, not the text "[]". */

@@ -44,6 +44,15 @@ final class ShippedScripts {
 		ShippedFiles.endingWith('.groovy').findAll { String file -> !Dsls.values().any { Dsls dsl -> file.endsWith(dsl.suffix) } }
 	}
 
+	/**
+	 * A report's data script: {@code <report>-script.groovy} in the report's own folder under config. The server
+	 * runs it on {@code DataScript}, with the common imports ({@code Scripting.dataScriptConfiguration()}).
+	 */
+	static boolean isDataScript(String file) {
+		List<String> parts = file.split('/') as List<String>
+		file.contains('/db-template/config/') && parts.size() > 1 && parts[-1] == parts[-2] + '-script.groovy'
+	}
+
 	/** The prompt texts that name a {@code ctx} member. */
 	static List<String> prompts() {
 		List<String> inFolders = PROMPT_FOLDERS.collectMany { String folder ->

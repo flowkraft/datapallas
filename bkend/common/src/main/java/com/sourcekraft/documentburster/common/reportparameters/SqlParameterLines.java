@@ -1,4 +1,4 @@
-package com.flowkraft.exploredata.export;
+package com.sourcekraft.documentburster.common.reportparameters;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -9,18 +9,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import com.sourcekraft.documentburster.common.reportparameters.BuiltinVariables;
-
 /**
  * What a line of dashboard SQL uses, and whether that line applies.
  *
  * <p>A dashboard filter is written one condition per line, and a filter with no value is not a
  * filter: the line that uses it is left out and the query answers as if the filter were not there.
- * The published script has always done exactly that - {@code if (hasTo) { … }} around each line,
- * and {@code listHasValues} answering false for an empty list - and the canvas now asks the
- * database the same question through {@link #linesThatApply}. A required filter always has a
- * value, so the script writes its lines as they are; only a filter that may be empty needs a line
- * that can be switched off ({@link #offForm}). Both read the SQL with the parser
+ * The canvas asks the database through {@link #linesThatApply}, and a published data
+ * script's {@code query()} through {@link NamedParameterSql}, which reads its lines here too. A
+ * required filter always has a value, so its lines are asked as they are; only a filter that may be
+ * empty needs a line that can be switched off ({@link #offForm}). Both read the SQL with the parser
  * below, so there is one rule, in one place: change it here and the canvas and the dashboard it
  * was published as change together.
  *
@@ -42,7 +39,35 @@ public final class SqlParameterLines {
      *                    placeholder - a parameter used twice is bound twice
      * @param inListParam the parameter this line spreads into an {@code IN (…)} list, or null
      */
-    public record Line(String text, String jdbcText, List<String> params, String inListParam) {
+    public static final class Line {
+
+        private final String text;
+        private final String jdbcText;
+        private final List<String> params;
+        private final String inListParam;
+
+        public Line(String text, String jdbcText, List<String> params, String inListParam) {
+            this.text = text;
+            this.jdbcText = jdbcText;
+            this.params = params;
+            this.inListParam = inListParam;
+        }
+
+        public String text() {
+            return text;
+        }
+
+        public String jdbcText() {
+            return jdbcText;
+        }
+
+        public List<String> params() {
+            return params;
+        }
+
+        public String inListParam() {
+            return inListParam;
+        }
 
         /** Every parameter the line needs a value for. */
         public List<String> used() {
@@ -53,7 +78,7 @@ public final class SqlParameterLines {
     }
 
     /**
-     * Splits SQL into per-line records. Any {@code ${paramName}} token - including surrounding
+     * Splits SQL into its lines. Any {@code ${paramName}} token - including surrounding
      * single or double quotes, e.g. {@code '${p}'} - is a bind; a line ending in
      * {@code IN (${p})} or {@code NOT IN (${p})} is an IN-list line, whose text stops before the
      * brackets because the list's length is only known once the value is in. Lines with no
@@ -65,7 +90,7 @@ public final class SqlParameterLines {
         Pattern scalarP = scalarTokenPattern(names);
         for (String rawLine : sql.stripTrailing().split("\n", -1)) {
             // The IN-list shape first: the prefix (operator + column, e.g. `WHERE "id"`) is what
-            // the line contributes, and the runtime helper appends ` (?, ?, …)` to it.
+            // the line contributes, and ` (?, ?, …)` is appended to it once the list's length is known.
             String inListParam = null;
             String processed = rawLine;
             for (String p : names) {
@@ -99,7 +124,18 @@ public final class SqlParameterLines {
      * A filter line as it reads when its filter is off: {@code text}, or nothing at all - the line
      * left out - when {@code text} is null.
      */
-    public record Off(String text) {}
+    public static final class Off {
+
+        private final String text;
+
+        public Off(String text) {
+            this.text = text;
+        }
+
+        public String text() {
+            return text;
+        }
+    }
 
     /**
      * How a line reads when the filter on it is off. There is one rule, in one place: the canvas
@@ -191,7 +227,8 @@ public final class SqlParameterLines {
             return "The filter " + names + (filters.size() == 1 ? " has" : " have") + " no value, and the line "
                     + (filters.size() == 1 ? "it is" : "they are") + " on cannot be left without one: `"
                     + line.strip() + "`. Give " + (filters.size() == 1 ? "it" : "them") + " a value, or write a"
-                    + " filter that may be empty as one whole condition on a line of its own, such as `AND country = ${country}`.";
+                    + " filter that may be empty as one whole condition on a line of its own, such as `AND country = "
+                    + (line.contains("${") ? "${country}" : ":country") + "`.";
         }
     }
 
@@ -213,7 +250,7 @@ public final class SqlParameterLines {
         for (Line line : lines) {
             // A line that uses a built-in is never left out, whatever its value is. An empty
             // ${dp_user_email} has to match no row; turning its line into `WHERE 1=1` would show
-            // the viewer every row instead - the same leak the script's has<P> guard would be.
+            // the viewer every row instead.
             // A dashboard parameter sharing the line loses the courtesy with it: the line is one
             // condition, and half a condition is not a safe thing to write.
             if (usesBuiltin(line.used())) {
@@ -245,8 +282,7 @@ public final class SqlParameterLines {
     }
 
     /**
-     * No value, so the filter is not applied. The script's {@code hasX} guard, in Java:
-     * a parameter is either something or nothing, and whitespace is something (a filter on a
+     * No value, so the filter is not applied: a parameter is either something or nothing, and whitespace is something (a filter on a
      * column whose value really is a space must stay possible).
      */
     public static boolean notApplied(Object value) {
@@ -254,8 +290,8 @@ public final class SqlParameterLines {
     }
 
     /**
-     * The same for a parameter spread into an {@code IN (…)} list, as {@code listHasValues} sees it:
-     * nothing, or nothing but separators. The "all" wildcard {@code *} is not handled here - it is
+     * The same for a parameter spread into an {@code IN (…)} list: nothing, or nothing but
+     * separators. The "all" wildcard {@code *} is not handled here - it is
      * a value that means every row, and {@code DatabaseHelper.convertToJdbiParameters} already
      * turns its clause into {@code 1=1}.
      */

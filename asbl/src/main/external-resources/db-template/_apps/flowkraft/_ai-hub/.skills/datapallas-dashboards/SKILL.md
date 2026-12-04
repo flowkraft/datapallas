@@ -3,7 +3,7 @@ name: datapallas-dashboards
 description: >-
   Build BI dashboards with the user: on the Data Canvas first (Explore Data in the Agora: a connection, a cube or a
   table, the fields, a widget, arrange, Publish Dashboard), and only when the canvas can't do something, tune the code
-  Publish wrote (a data script with componentId guards, an HTML template of rb-* tags, a config per widget). Where I
+  Publish wrote (a data script with one component block per widget, an HTML template of rb-* tags, a config per widget). Where I
   learn that code (the g-dashboard sample, the g-dd-* demos) and the canvas's options (its config panels). Key docs:
   https://datapallas.com/docs/bi-analytics/dashboards
 ---
@@ -83,15 +83,16 @@ I tell which case the user is in, and what I tell them before they press Publish
 ## The code a dashboard is made of
 
 What Publish writes, and what a dashboard written by hand has too:
-- **A data script** (Groovy) with one block per widget, each inside `if (!componentId || componentId == '<id>') { … }`:
-  when one widget refreshes, only its query runs; with no componentId (the first load) every block runs. Each block
-  ends with `ctx.reportData('<id>', rows)`.
-- **One id in three places**: `ctx.reportData('<id>', …)` in the script, `component-id="<id>"` on the tag in the HTML
+- **A data script** (Groovy) with one `component('<id>') { … }` block per widget: when one widget refreshes, only its
+  block runs; with none asked for (the first load) every block runs. The rows a block ends with are that widget's
+  data, usually `query('''…''')`: the widget's SQL with `:name` where a filter's value goes.
+- **One id in three places**: `component('<id>')` in the script, `component-id="<id>"` on the tag in the HTML
   template, and the name in that widget's config (`tabulator('<id>')`, `chart('<id>')`, `pivotTable('<id>')`). A
   mismatch is an empty widget.
-- **The filters' values** come from `ctx.variables.getUserVariables(ctx.token ?: '')`. `ctx.token` is null while the
-  data is fetched, so without `?: ''` the script fails. A filter left at its "all" value adds no condition. The
-  filters themselves are defined in `<report>-report-parameters-spec.groovy`.
+- **The filters' values** are ready in `params`, typed as declared (`params.startDate` a `LocalDate`, a multi-select
+  a list, no value `null`). In the SQL a value is `:name`, bound by `query()`, never pasted in; a condition line
+  whose filter has no value (or a multi-select's `*`, "all") is switched off, so it adds no condition. The filters
+  themselves are defined in `<report>-report-parameters-spec.groovy`.
 - **Dates in SQL follow the connection's dialect**: my `sql-queries-plain-english-queries-expert` skill.
 - **KPI cards sharing one query**: several `<rb-value>` tags with the same `component-id`, each with its own `field`,
   make one request; the block returns one row with one column per card.

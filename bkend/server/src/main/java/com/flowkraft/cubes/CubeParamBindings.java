@@ -274,7 +274,7 @@ public final class CubeParamBindings {
 
 		if ("in".equals(binding.operator()) || "notIn".equals(binding.operator())) {
 			// A multi-select travels as one text, the items separated by commas - the same shape
-			// `addInList` splits in a published script, so the frozen tile and the live cube read
+			// `query()` splits in a published script, so the frozen tile and the live cube read
 			// the viewer's answer the same way.
 			List<Object> items = new ArrayList<>();
 			if (value instanceof List) {

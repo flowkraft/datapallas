@@ -166,40 +166,37 @@ Return the following numbered steps. Each step must include **complete, ready-to
 
 ## Step 1: Groovy Data Source Script
 
-Write the complete Groovy script that fetches data for each dashboard component. **Use the componentId guard pattern** so each component only triggers its own query. **Translate cube dimensions/measures/joins/segments into raw SQL** — never embed cube DSL syntax in the output.
+Write the complete Groovy script that fetches data for each dashboard component: one `component('componentId') { ... }` block per component, so a component that refreshes on its own runs only its own query. **Translate cube dimensions/measures/joins/segments into raw SQL** — never embed cube DSL syntax in the output.
 
 ```groovy
-import groovy.sql.Sql
-
-def dbSql = ctx.dbSql
-
-def componentId = ctx.variables?.get('componentId')
-
-// Component: atomicValues — KPI metrics derived from cube measures
-if (!componentId || componentId == 'atomicValues') {
+// atomicValues — KPI metrics derived from cube measures
+component('atomicValues') {
     // Translate cube measures into SQL aggregations, resolve ${table} to table alias
-    def data = dbSql.rows("SELECT ... FROM ...")
-    ctx.reportData('atomicValues', data)
+    query('''
+SELECT ...
+FROM ...
+WHERE created_at >= :startDate
+''')
 }
 
-// Component: salesGrid (Tabulator)
-if (!componentId || componentId == 'salesGrid') {
-    def data = dbSql.rows("SELECT ... FROM ...")
-    ctx.reportData('salesGrid', data)
+// salesGrid (Tabulator)
+component('salesGrid') {
+    query('SELECT ... FROM ...')
 }
 
-// Component: revenueChart (Chart)
-if (!componentId || componentId == 'revenueChart') {
-    def data = dbSql.rows("SELECT ... FROM ...")
-    ctx.reportData('revenueChart', data)
+// revenueChart (Chart)
+component('revenueChart') {
+    query('SELECT ... FROM ...')
 }
 ```
 
 **Key rules:**
-- When `componentId` is null (full dashboard load), ALL blocks execute
-- When a specific `componentId` is passed (single component refresh), only that block runs
-- Use `ctx.dbSql` for database access (connection is pre-configured)
-- Use `ctx.reportData('componentName', data)` to route data to each component
+- A `component('id') { ... }` block runs when that component is asked for (a single component refresh), or when none is (the full dashboard load); the rows the block ends with are that component's data
+- `query(sql)` asks the report's connection (`ctx.dbSql`); write `:name` where a report parameter's value goes (`WHERE region = :region`, a list as `IN (:regions)`). Values are always bound, never pasted into the SQL — never build SQL with `"...${value}..."`
+- Put each filter condition on a line of its own (`  AND region = :region`): when the parameter has no value, query() switches that line off and the query answers as if the filter were not there
+- `params.<name>` holds a parameter's value typed as declared (a date is a `LocalDate`, a multi-select a list, no value `null`), for logic beyond the SQL
+- Common types (`LocalDate`, `DateTimeFormatter`, `RoundingMode`, `Sql`) need no import
+- Each component id must match the `component-id` attribute in the HTML template
 - **Atomic values:** Use a single `atomicValues` component returning all KPI metrics as columns in one row
 - **Resolve every `${table}`** to the underlying table alias in SQL strings
 - **Wrap every measure** with the SQL aggregation matching its `type` field
@@ -223,7 +220,7 @@ reportParameters {
 }
 ```
 
-The SQL queries in Step 1 must use these parameters via `ctx.variables` to filter the data.
+The SQL queries in Step 1 must use these parameters as `:name` to filter the data.
 
 ---
 
@@ -238,7 +235,7 @@ Write the complete HTML template using the web components your design requires.
 Each web component needs these attributes:
 - `report-id="[REPORT_CODE]"` — the report identifier
 - `api-base-url="[API_BASE_URL]"` — the API endpoint
-- `component-id="uniqueName"` — must match the name used in `ctx.reportData()`
+- `component-id="uniqueName"` — must match the name used in `component('uniqueName')`
 
 Example: `<rb-tabulator report-id="[REPORT_CODE]" api-base-url="[API_BASE_URL]" component-id="salesGrid"></rb-tabulator>`
 Example: `<rb-value report-id="[REPORT_CODE]" api-base-url="[API_BASE_URL]" component-id="atomicValues" field="revenue" format="currency"></rb-value>`

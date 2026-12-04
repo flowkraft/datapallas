@@ -2,7 +2,12 @@ package com.sourcekraft.documentburster.scripting;
 
 import java.io.File;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
+import org.codehaus.groovy.control.CompilerConfiguration;
+import org.codehaus.groovy.control.customizers.ImportCustomizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 //import org.perf4j.aop.Profiled;
@@ -18,6 +23,16 @@ public class Scripting {
 
 	private static Logger log = LoggerFactory.getLogger(Scripting.class);
 
+	/** The classes every data script has without an import line. */
+	public static final List<String> DATA_SCRIPT_IMPORTS = Collections.unmodifiableList(Arrays.asList(
+			"groovy.sql.Sql", "java.math.RoundingMode",
+			"com.sourcekraft.documentburster.common.reportparameters.DateParameters",
+			"com.sourcekraft.documentburster.common.reportparameters.ParameterTypes"));
+
+	/** The packages every data script has without an import line. */
+	public static final List<String> DATA_SCRIPT_STAR_IMPORTS = Collections
+			.unmodifiableList(Arrays.asList("java.time", "java.time.format"));
+
 	private String[] engineRoots = resolveDefaultRoots();
 
 	private static String[] resolveDefaultRoots() {
@@ -31,23 +46,54 @@ public class Scripting {
 		return new String[] { baseDir + "scripts/burst", baseDir + "scripts/burst/internal" };
 	}
 
+	/**
+	 * How a data script is compiled: on {@link DataScript} ({@code params}, {@code component},
+	 * {@code query}), with the common imports. Whatever checks a data script before it is saved
+	 * compiles it the same way.
+	 */
+	public static CompilerConfiguration dataScriptConfiguration() {
+		CompilerConfiguration config = new CompilerConfiguration();
+		config.setScriptBaseClass(DataScript.class.getName());
+		ImportCustomizer imports = new ImportCustomizer();
+		imports.addImports(DATA_SCRIPT_IMPORTS.toArray(new String[0]));
+		imports.addStarImports(DATA_SCRIPT_STAR_IMPORTS.toArray(new String[0]));
+		config.addCompilationCustomizers(imports);
+		return config;
+	}
+
 	// @Profiled(tag = "executeBurstingLifeCycleScript_{$0}")
 	public void executeBurstingLifeCycleScript(String scriptFileName, BurstingContext context) throws Exception {
 
-		executeScript(scriptFileName, context, "ctx");
+		Binding binding = new Binding();
+		binding.setVariable("ctx", context);
+		executeScript(scriptFileName, binding, null);
 
 	}
 
 	// @Profiled(tag = "executeSenderScript_{$0}")
 	public void executeSenderScript(String scriptFileName, AbstractMessage message) throws Exception {
 
-		executeScript(scriptFileName, message, "message");
+		Binding binding = new Binding();
+		binding.setVariable("message", message);
+		executeScript(scriptFileName, binding, null);
 
 	}
 
-	private void executeScript(String scriptFileName, Object context, String contextObjectName) throws Exception {
+	/**
+	 * Runs a report's data script with {@code ctx}, {@code log} and {@code params}, the report's
+	 * parameters typed ({@link DataScript}).
+	 */
+	public void executeDataScript(String scriptFileName, BurstingContext context, Map<String, Object> params)
+			throws Exception {
 
-		//log.debug("scriptFile=" + scriptFileName + ", context=" + context);
+		Binding binding = new Binding();
+		binding.setVariable("ctx", context);
+		binding.setVariable(DataScript.PARAMS, Collections.unmodifiableMap(params));
+		executeScript(scriptFileName, binding, dataScriptConfiguration());
+
+	}
+
+	private void executeScript(String scriptFileName, Binding binding, CompilerConfiguration config) throws Exception {
 
 		String scriptFilePath = engineRoots[0] + "/" + scriptFileName;
 		boolean scriptFound = false;
@@ -60,10 +106,12 @@ public class Scripting {
 
 		if (!Utils.isEmptyFile(scriptFilePath)) {
 
-			GroovyScriptEngine gse = new GroovyScriptEngine(engineRoots);
+			// A data script extends DataScript, so it is compiled where that class is loaded.
+			GroovyScriptEngine gse = config == null ? new GroovyScriptEngine(engineRoots)
+					: new GroovyScriptEngine(engineRoots, Scripting.class.getClassLoader());
+			if (config != null)
+				gse.setConfig(config);
 
-			Binding binding = new Binding();
-			binding.setVariable(contextObjectName, context);
 			binding.setVariable("log", log);
 
 			gse.run(scriptFileName, binding);

@@ -6,6 +6,7 @@ import com.flowkraft.iam.limits.ConnectionNotAllowedException;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.queries.services.QueriesService;
 import com.flowkraft.scripts.ScriptsService;
+import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,6 +17,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -112,6 +114,7 @@ public class QueriesController {
 
         @SuppressWarnings("unchecked")
         Map<String, Object> params = (Map<String, Object>) request.get("params");
+        List<ReportParameter> declared = declaredParameters(request.get("parameters"));
 
         log.info("Executing inline script on connection '{}'", connectionId);
 
@@ -121,12 +124,32 @@ public class QueriesController {
 
         long started = System.currentTimeMillis();
         try {
-            List<Map<String, Object>> rows = scriptsService.executeScript(connectionId, script, params);
+            List<Map<String, Object>> rows = scriptsService.executeScript(connectionId, script, params, declared);
             return Mono.just(ResponseEntity.ok(rowsOf(rows, started)));
         } catch (Exception e) {
             log.debug("Inline script failed on '{}': {}", connectionId, e.getMessage());
             return Mono.just(failed(e));
         }
+    }
+
+    /**
+     * The parameters a script's values are typed by: each one's {@code id}, {@code type} and
+     * {@code control}, as the canvas declares them. None when the request sends none.
+     */
+    private static List<ReportParameter> declaredParameters(Object sent) {
+        List<ReportParameter> declared = new ArrayList<>();
+        if (!(sent instanceof List<?> list))
+            return declared;
+        for (Object one : list) {
+            if (!(one instanceof Map<?, ?> map) || !(map.get("id") instanceof String id) || id.isBlank())
+                continue;
+            ReportParameter parameter = new ReportParameter();
+            parameter.id = id;
+            parameter.type = map.get("type") instanceof String type ? type : null;
+            parameter.control = map.get("control") instanceof String control ? control : null;
+            declared.add(parameter);
+        }
+        return declared;
     }
 
     /**

@@ -42,7 +42,7 @@ The following web components are **self-initializing** — they automatically fe
 
 **Place components exactly as shown** — use the exact tag names and attributes from the "Available Web Components" section above. Do not modify attribute names or invent new ones.
 
-**Atomic Values:** If the data fetching script contains `if (!componentId || componentId == 'atomicValues')`, use `<rb-value>` elements with `component-id="atomicValues"` to display those values. Each `<rb-value>` picks one column via `field`. Multiple elements with the same componentId share one cached fetch. Supported `format`: `currency`, `number`, `percent`, `date`.
+**Atomic Values:** If the data fetching script contains `component('atomicValues')`, use `<rb-value>` elements with `component-id="atomicValues"` to display those values. Each `<rb-value>` picks one column via `field`. Multiple elements with the same componentId share one cached fetch. Supported `format`: `currency`, `number`, `percent`, `date`.
 
 Example — 4 KPI cards, 1 shared fetch:
 ```html

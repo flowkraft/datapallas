@@ -1,9 +1,14 @@
 package com.sourcekraft.documentburster.engine.reporting;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -11,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.sourcekraft.documentburster.common.db.SqlExecutor;
+import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
+import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
 import com.sourcekraft.documentburster.common.security.SecretsCipher;
 import com.sourcekraft.documentburster.common.settings.Settings;
 import com.sourcekraft.documentburster.common.settings.model.ReportSettings.DataSource.ScriptOptions; // Adjust import if needed
@@ -116,8 +123,7 @@ public class ScriptedReporter extends AbstractReporter {
 
 			log.info("Executing Groovy script '{}' using Scripting engine...", scriptName);
 
-			// *** Use the existing scripting mechanism ***
-			scripting.executeBurstingLifeCycleScript(scriptName, ctx);
+			scripting.executeDataScript(scriptName, ctx, dataScriptParams());
 
 			log.info("Groovy script execution finished.");
 
@@ -252,6 +258,55 @@ public class ScriptedReporter extends AbstractReporter {
 		log.info("Generated {} tokens from script data.", ctx.burstTokens.size());
 		log.debug("Final tokens list: {}", ctx.burstTokens);
 		log.debug("Exiting parseBurstingMetaData.");
+	}
+
+	/** A parsed parameters spec, kept while the file is the same. */
+	private static final class ParsedSpec {
+
+		final long modified;
+		final long size;
+		final List<ReportParameter> parameters;
+
+		ParsedSpec(long modified, long size, List<ReportParameter> parameters) {
+			this.modified = modified;
+			this.size = size;
+			this.parameters = parameters;
+		}
+	}
+
+	/** By path; read only, so one parse serves every request until the file changes. */
+	private static final Map<String, ParsedSpec> SPECS = new ConcurrentHashMap<>();
+
+	/** The request's one entity (a single payslip, a single invoice), when it names one. */
+	private static final String ENTITY_CODE = "entityCode";
+
+	/**
+	 * The data script's {@code params}: the request's values typed as the report's parameters spec
+	 * ({@code <report>-report-parameters-spec.groovy}, beside its settings) declares them, and the
+	 * {@code entityCode} the request names, as text; none when the report has no spec.
+	 */
+	private Map<String, Object> dataScriptParams() throws Exception {
+		File spec = new File(new File(configurationFilePath).getParentFile(),
+				getReportFolderName() + "-report-parameters-spec.groovy");
+		Map<String, Object> sent = ctx.variables.getUserVariables(ctx.token == null ? "" : ctx.token);
+		Map<String, Object> params = ReportParametersHelper.typedValues(declaredParameters(spec), sent);
+		Object entityCode = sent.get(ENTITY_CODE);
+		if (!params.containsKey(ENTITY_CODE) && entityCode != null && !entityCode.toString().isEmpty())
+			params.put(ENTITY_CODE, entityCode.toString());
+		return params;
+	}
+
+	private static List<ReportParameter> declaredParameters(File spec) throws Exception {
+		if (!spec.isFile())
+			return Collections.emptyList();
+		String key = spec.getAbsolutePath();
+		ParsedSpec known = SPECS.get(key);
+		if (known != null && known.modified == spec.lastModified() && known.size == spec.length())
+			return known.parameters;
+		List<ReportParameter> parameters = ReportParametersHelper
+				.parseGroovyParametersDslCode(new String(Files.readAllBytes(spec.toPath()), StandardCharsets.UTF_8));
+		SPECS.put(key, new ParsedSpec(spec.lastModified(), spec.length(), parameters));
+		return parameters;
 	}
 
 	protected ServerDatabaseSettings getServerDatabaseSettings(String connectionCode) throws Exception {

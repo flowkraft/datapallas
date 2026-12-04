@@ -5,7 +5,9 @@
 #   chart | NamedChartDelegate | type(String)
 # "* (any other name)" is a block that takes any name it does not declare (its methodMissing or propertyMissing) and
 # passes it on to the widget or the map it builds.
-# The bindings of a data script, one line each: data script | binding | name | type
+# What a data script has ready: its bindings (data script | binding | name | type), the methods of the class it is
+# compiled on (data script | top level | method(Types)) and the imports it has without writing them
+# (data script | import | name).
 #
 # KeywordsSpec writes the same lines from the *Script classes (reflection) and checks both ways; ShippedDslFilesSpec
 # checks that every shipped DSL file uses only these. If it fails and the change was meant, update this file in the
@@ -116,3 +118,15 @@ reportParameters | ParameterDelegate | searchable(boolean)
 reportParameters | ParameterDelegate | type(String)
 data script | binding | ctx | com.sourcekraft.documentburster.context.BurstingContext
 data script | binding | log | org.slf4j.Logger
+data script | binding | params | java.util.Map
+data script | top level | component(String, Closure)
+data script | top level | query(Object, String)
+data script | top level | query(Object, String, Map)
+data script | top level | query(String)
+data script | top level | query(String, Map)
+data script | import | com.sourcekraft.documentburster.common.reportparameters.DateParameters
+data script | import | com.sourcekraft.documentburster.common.reportparameters.ParameterTypes
+data script | import | groovy.sql.Sql
+data script | import | java.math.RoundingMode
+data script | import | java.time.*
+data script | import | java.time.format.*

@@ -19,9 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.flowkraft.queries.services.QueriesService;
 import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
-
-import groovy.lang.Binding;
-import groovy.lang.GroovyShell;
+import com.sourcekraft.documentburster.common.reportparameters.SqlParameterLines;
 
 /**
  * A dashboard filter with nothing in it is not a filter: the rows come back as if it were not
@@ -29,8 +27,8 @@ import groovy.lang.GroovyShell;
  *
  * <p>Both paths are run here against the frozen {@code cube_demo} rows on the two legs that need no
  * container. The canvas path is {@code QueriesService.prepare} followed by JDBI, the production
- * path; the published path is the script {@link ScriptAssembler} writes, run through a GroovyShell
- * on the same connection. The three answers - 1,200 with nothing filled in, 394 and 425 with one
+ * path; the published path is the script {@link ScriptAssembler} writes, run as the server runs a
+ * data script ({@link PublishedDataScript}) on the same connection. The three answers - 1,200 with nothing filled in, 394 and 425 with one
  * filter filled in - are the frozen data's own (the Agora cases p1d and p1a of
  * {@code truths-ai-hub.out}, and the 1,200 rows of {@code crm_deals.psv}), and both paths are held
  * to all three.
@@ -228,16 +226,17 @@ class EmptyParameterMeansNoFilterTest {
 		}
 	}
 
-	/** The assembled script declares the slicer's parameter and guards the line it sits on. */
+	/**
+	 * The assembled script names the slicer's parameter in its query, nobody having declared it: the
+	 * query takes it from the request, and switches its line off while nothing is picked.
+	 */
 	@Test
-	void the_assembled_script_declares_the_pane_parameter_nobody_declared() throws Exception {
+	void the_assembled_script_names_the_pane_parameter_nobody_declared() throws Exception {
 		String script = ScriptAssembler.assemble(slicerCanvas(), List.of()).text();
-		assertTrue(script.contains("def __slicer_stage = userVars?.get('__slicer_stage')?.toString()"),
-				"the slicer's parameter is read from the request like any other filter value:\n" + script);
-		assertTrue(script.contains("if (has__slicer_stage && listHasValues(__slicer_stage))"),
-				"and the line it sits on is only written when something is picked:\n" + script);
-		assertTrue(script.contains("WHERE 1=1"),
-				"with nothing picked the query keeps asking a whole question:\n" + script);
+		assertTrue(script.contains("component('number_a') {"), "the KPI answers its own component:\n" + script);
+		assertTrue(script.contains("WHERE stage IN (:__slicer_stage)"),
+				"the slicer's pick is a value of the query, never text in it:\n" + script);
+		assertFalse(script.contains("${"), "no value is pasted into the SQL:\n" + script);
 	}
 
 	/**
@@ -250,12 +249,13 @@ class EmptyParameterMeansNoFilterTest {
 	void ansi_a_required_filter_inside_a_column_is_always_applied() throws Exception {
 		List<Map<String, Object>> required = List.of(Map.of("id", "stage", "required", true));
 		String script = ScriptAssembler.assemble(List.of(widget(COLUMN_SQL)), required).text();
-		assertFalse(script.contains("if (hasStage)"), "a required filter's line has no guard:\n" + script);
-		assertTrue(script.contains("// Always applied: stage is required"), script);
+		assertTrue(script.contains("sum(CASE WHEN stage = :stage THEN 1 ELSE 0 END) AS here,"),
+				"a required filter's line is written as it is:\n" + script);
 
 		for (String vendor : List.of("duckdb", "sqlite")) {
 			try (Connection connection = open(vendor)) {
-				Map<String, Object> row = run(connection, script, Map.of("stage", "Closed Won")).get("tabulator_a").get(0);
+				Map<String, Object> row = run(connection, script, Map.of("stage", "Closed Won"), required)
+						.get("tabulator_a").get(0);
 				List<Object> counts = new ArrayList<>(row.values());
 				assertEquals(DEALS_CLOSED_WON, ((Number) counts.get(0)).longValue(), vendor + ": the deals at the stage");
 				assertEquals(ALL_DEALS, ((Number) counts.get(1)).longValue(), vendor + ": and every deal");
@@ -338,7 +338,7 @@ class EmptyParameterMeansNoFilterTest {
 		parameters.add(Map.of("id", "stages"));
 		String script = ScriptAssembler.assemble(List.of(widget), parameters).text();
 
-		Map<String, List<Map<String, Object>>> reported = run(connection, script, values);
+		Map<String, List<Map<String, Object>>> reported = run(connection, script, values, parameters);
 
 		List<Map<String, Object>> rows = reported.get("tabulator_a");
 		if (rows == null || rows.isEmpty()) {
@@ -431,7 +431,7 @@ class EmptyParameterMeansNoFilterTest {
 		values.put("__slicer_stage", stagePicked);
 		values.put("__slicer_probability_pct", probabilityPicked);
 		String script = ScriptAssembler.assemble(twoSlicerCanvas(), List.of()).text();
-		Map<String, List<Map<String, Object>>> reported = run(connection, script, values);
+		Map<String, List<Map<String, Object>>> reported = run(connection, script, values, List.of());
 		List<Map<String, Object>> rows = reported.get(componentId);
 		if (rows == null)
 			throw new IllegalStateException(componentId + " reported nothing: " + reported);
@@ -445,34 +445,13 @@ class EmptyParameterMeansNoFilterTest {
 	private static Map<String, List<Map<String, Object>>> runPublished(Connection connection,
 			Map<String, Object> values) throws Exception {
 		String script = ScriptAssembler.assemble(slicerCanvas(), List.of()).text();
-		return run(connection, script, values);
+		return run(connection, script, values, List.of());
 	}
 
-	/**
-	 * One published script, run the way the server runs it: {@code ctx.dbSql} on this connection,
-	 * the request's values as the viewer's variables, and {@code ctx.reportData} collecting what
-	 * each widget reported.
-	 */
+	/** One published script, run the way the server runs it ({@link PublishedDataScript}). */
 	private static Map<String, List<Map<String, Object>>> run(Connection connection, String script,
-			Map<String, Object> values) {
-
-		Binding binding = new Binding();
-		Map<String, List<Map<String, Object>>> reported = new LinkedHashMap<>();
-		binding.setVariable("reported", reported);
-		binding.setVariable("userVarsIn", new LinkedHashMap<>(values));
-		binding.setVariable("connectionIn", notClosing(connection));
-		GroovyShell shell = new GroovyShell(binding);
-		binding.setVariable("ctx", shell.evaluate("""
-				def dbSql = new groovy.sql.Sql(connectionIn)
-				def vars = new Expando()
-				vars.get = { k -> null }
-				vars.getUserVariables = { t -> userVarsIn }
-				def ctx = new Expando(dbSql: dbSql, variables: vars, token: '')
-				ctx.reportData = { id, rows -> reported[id] = rows }
-				ctx
-				"""));
-		shell.evaluate(script);
-		return reported;
+			Map<String, Object> values, List<Map<String, Object>> parameters) {
+		return PublishedDataScript.run(script, connection, values, parameters);
 	}
 
 	// ── Helpers ──────────────────────────────────────────────────────────────────

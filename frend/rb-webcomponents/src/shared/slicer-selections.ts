@@ -11,9 +11,9 @@
 //   - a field with nothing picked is no condition at all: every row.
 //
 // How a value reaches the database: never in the SQL text. Each slicer field owns one parameter,
-// `__slicer_<field>`, which the canvas wrote into the widget's SQL and the published script declares
+// `__slicer_<field>`, which the canvas wrote into the widget's SQL and the published script reads
 // like any other filter value - so an empty one turns its line off (`SqlParameterLines`, and the
-// script's own `has<P> && listHasValues` guard).
+// script's own `query()`).
 //
 // A slicer selection only ever NARROWS: a slicer parameter is the slicer's own name, never a parameter
 // the author declared, so it cannot overwrite a filter-bar value, a value locked by a share link,

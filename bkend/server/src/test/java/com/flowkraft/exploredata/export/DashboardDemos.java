@@ -18,9 +18,6 @@ import java.util.stream.Stream;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sourcekraft.documentburster.common.db.SeedScriptRunner;
 
-import groovy.lang.Binding;
-import groovy.lang.GroovyShell;
-
 /**
  * The 25 Dashboard Demos, as the tests of this package read them.
  *
@@ -302,39 +299,22 @@ final class DashboardDemos {
 	 * The rows every tile of this demo was handed, for one set of reader's answers.
 	 *
 	 * <p>The script is the one {@link ScriptAssembler} writes for this canvas - the very script the
-	 * shipped folder holds - and the ctx it is given is the one a published dashboard's runtime
-	 * hands it. So the empty-value rule, the {@code __next_day} a date range needs and the typed
+	 * shipped folder holds - run as a published dashboard's runtime runs it
+	 * ({@link PublishedDataScript}). So the empty-value rule, the {@code __next_day} a date range needs and the typed
 	 * binds are applied by the product, not by this test.
 	 */
 	static Map<String, List<Map<String, Object>>> answers(Demo demo, Map<String, Object> params,
 			Connection connection) throws Exception {
 
 		String script = ScriptAssembler.assemble(demo.widgets(), demo.parameters()).text();
-
-		Binding binding = new Binding();
-		Map<String, List<Map<String, Object>>> reported = new LinkedHashMap<>();
-		binding.setVariable("reported", reported);
-		binding.setVariable("userVarsIn", new LinkedHashMap<>(userVariables(params)));
-		binding.setVariable("connectionIn", notClosing(connection));
-		GroovyShell shell = new GroovyShell(binding);
-		binding.setVariable("ctx", shell.evaluate("""
-				def dbSql = new groovy.sql.Sql(connectionIn)
-				def vars = new Expando()
-				vars.get = { k -> null }
-				vars.getUserVariables = { t -> userVarsIn }
-				def ctx = new Expando(dbSql: dbSql, variables: vars, token: '')
-				ctx.reportData = { id, rows -> reported[id] = rows }
-				ctx
-				"""));
-		shell.evaluate(script);
-		return reported;
+		return PublishedDataScript.run(script, connection, userVariables(params), demo.parameters());
 	}
 
 	/**
 	 * The reader's answers as the request carries them: text, every one of them.
 	 *
-	 * <p>A multiselect arrives comma-separated, which is what the assembler's list binder splits on
-	 * ({@code ... IN (?, ?, ?)}), and a checkbox arrives as {@code true}/{@code false}, which is
+	 * <p>A multiselect arrives comma-separated, which is what {@code params} and {@code query()}
+	 * split on ({@code ... IN (?, ?, ?)}), and a checkbox arrives as {@code true}/{@code false}, which is
 	 * what {@code ParameterTypes.typed} turns back into a Boolean. Nothing picked is the empty
 	 * string, and an empty value takes its own condition line out of the query.
 	 */
@@ -602,21 +582,6 @@ final class DashboardDemos {
 				Files.copy(file, rows.resolve(file.getFileName()), StandardCopyOption.REPLACE_EXISTING);
 		}
 		return script;
-	}
-
-	/** The one connection of the seeded database, handed over so a handle cannot close it. */
-	static Connection notClosing(Connection connection) {
-		return (Connection) java.lang.reflect.Proxy.newProxyInstance(
-				DashboardDemos.class.getClassLoader(), new Class<?>[] { Connection.class },
-				(proxy, method, arguments) -> {
-					if ("close".equals(method.getName()))
-						return null;
-					try {
-						return method.invoke(connection, arguments);
-					} catch (java.lang.reflect.InvocationTargetException wrapped) {
-						throw wrapped.getCause();
-					}
-				});
 	}
 
 	/** One number, asked of the frozen rows. */

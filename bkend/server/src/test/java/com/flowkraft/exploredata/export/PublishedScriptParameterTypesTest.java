@@ -16,8 +16,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
 
-import groovy.lang.Binding;
-import groovy.lang.GroovyShell;
 
 /**
  * The script a published dashboard runs binds its parameters as their declared type — asked of a
@@ -57,7 +55,7 @@ class PublishedScriptParameterTypesTest {
 						"SELECT COUNT(*) AS big_deal_count\nFROM cube_demo.crm_deals\nWHERE amount > ${min}");
 
 				Map<String, List<Map<String, Object>>> answers = run(connection, script,
-						Map.of("to", "2026-01-31", "min", "31999.99"));
+						Map.of("to", "2026-01-31", "min", "31999.99"), Map.of("to", "date", "min", "decimal"));
 
 				assertEquals(DEALS_BY_DATE, number(answers, "tabulator_a", "deal_count"),
 						vendor + ": the deals closing on or before 2026-01-31, the date bound as a date");
@@ -86,7 +84,7 @@ class PublishedScriptParameterTypesTest {
 								+ "WHERE issue_date >= ${from} AND issue_date < ${to__next_day}");
 
 				Map<String, List<Map<String, Object>>> answers = run(connection, script,
-						Map.of("from", "2025-01-01", "to", "2025-01-08"));
+						Map.of("from", "2025-01-01", "to", "2025-01-08"), Map.of("from", "date", "to", "date"));
 
 				assertEquals(INVOICES_FIRST_WEEK, number(answers, "tabulator_a", "invoice_count"),
 						vendor + ": the whole week, the day it ends at included");
@@ -121,7 +119,7 @@ class PublishedScriptParameterTypesTest {
 				String own = ScriptAssembler.componentId(widget);
 				String rows = own + ScriptAssembler.ROWS_COMPONENT_SUFFIX;
 
-				Map<String, List<Map<String, Object>>> answers = run(connection, script, Map.of("__drill_stage", "Proposal"));
+				Map<String, List<Map<String, Object>>> answers = run(connection, script, Map.of("__drill_stage", "Proposal"), Map.of());
 
 				assertEquals(6, answers.get(own).size(), vendor + ": the chart still answers its six stages");
 				assertEquals(DEALS_AT_PROPOSAL, answers.get(rows).size(), vendor + ": the rows of the stage clicked");
@@ -156,31 +154,16 @@ class PublishedScriptParameterTypesTest {
 	}
 
 	/**
-	 * Runs the assembled script against a ctx whose {@code dbSql} is a real {@code groovy.sql.Sql}
-	 * on this connection — the object the published dashboard's runtime hands the script — and
-	 * returns what each widget reported.
+	 * Runs the assembled script as the server runs it ({@link PublishedDataScript}), its
+	 * {@code ctx.dbSql} a real {@code groovy.sql.Sql} on this connection, and returns what each
+	 * widget reported.
 	 */
-	@SuppressWarnings("unchecked")
 	private static Map<String, List<Map<String, Object>>> run(Connection connection, String script,
-			Map<String, String> userVars) {
-
-		Binding binding = new Binding();
-		Map<String, List<Map<String, Object>>> reported = new LinkedHashMap<>();
-		binding.setVariable("reported", reported);
-		binding.setVariable("userVarsIn", new LinkedHashMap<>(userVars));
-		binding.setVariable("connectionIn", connection);
-		GroovyShell shell = new GroovyShell(binding);
-		binding.setVariable("ctx", shell.evaluate("""
-				def dbSql = new groovy.sql.Sql(connectionIn)
-				def vars = new Expando()
-				vars.get = { k -> null }
-				vars.getUserVariables = { t -> userVarsIn }
-				def ctx = new Expando(dbSql: dbSql, variables: vars, token: '')
-				ctx.reportData = { id, rows -> reported[id] = rows }
-				ctx
-				"""));
-		shell.evaluate(script);
-		return reported;
+			Map<String, String> userVars, Map<String, String> types) {
+		List<Map<String, Object>> declared = new ArrayList<>();
+		for (Map.Entry<String, String> one : types.entrySet())
+			declared.add(Map.of("id", one.getKey(), "type", one.getValue()));
+		return PublishedDataScript.run(script, connection, userVars, declared);
 	}
 
 	private static int number(Map<String, List<Map<String, Object>>> answers, String widgetId, String column) {
