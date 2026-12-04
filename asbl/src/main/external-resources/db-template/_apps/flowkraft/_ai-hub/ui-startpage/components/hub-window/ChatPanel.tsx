@@ -87,7 +87,7 @@ function Line({ l, agent, name, Avatar, last }: { l: WindowLine; agent: string; 
         <div className={`chat-bubble chat-bubble-primary whitespace-pre-wrap break-words text-sm ${look.junk ? "opacity-55 line-through" : ""}`}>
           {l.call === "spoken" && <span aria-label="said" title="Said in the call" className="mr-1">🎙</span>}
           {look.shown}
-          {!!l.pictures?.length && <div className="flex gap-1 mt-1 flex-wrap">{l.pictures.map((u, i) => (
+          {!!l.pictures?.length && <div className="flex gap-1 mt-1 flex-wrap" data-testid="hub-chat-line-pictures">{l.pictures.map((u, i) => (
             // eslint-disable-next-line @next/next/no-img-element -- a data: URL in the browser, nothing to optimize
             <img key={i} src={u} alt="sent" className="h-14 rounded border border-base-300" />
           ))}</div>}
@@ -101,13 +101,13 @@ function Line({ l, agent, name, Avatar, last }: { l: WindowLine; agent: string; 
     <div className="chat chat-start" data-testid="hub-chat-line" data-role="assistant" data-status={l.status} {...lastMark}>
       <div className="chat-header text-xs flex items-center gap-1.5" data-testid="hub-chat-line-who">{Avatar && <Avatar size={20} />}<span className="opacity-60">{name}</span></div>
       <div className="chat-bubble bg-base-200 text-base-content max-w-full">
-        {waiting && <span className="text-xs opacity-70">{l.status === "queued" ? "waits for its turn…" : "thinking…"} <span className="loading loading-dots loading-xs" /></span>}
-        {!!l.text && <div className="prose prose-sm max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{l.text}</ReactMarkdown></div>}
-        {l.status === "stopped" && <div className="text-xs opacity-60 mt-1">Stopped.</div>}
+        {waiting && <span className="text-xs opacity-70" data-testid="hub-chat-line-waiting">{l.status === "queued" ? "waits for its turn…" : "thinking…"} <span className="loading loading-dots loading-xs" /></span>}
+        {!!l.text && <div className="prose prose-sm max-w-none" data-testid="hub-chat-line-text"><ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{l.text}</ReactMarkdown></div>}
+        {l.status === "stopped" && <div className="text-xs opacity-60 mt-1" data-testid="hub-chat-line-stopped">Stopped.</div>}
         {l.status === "error" && (
           isNoAgentsError(l.error)
-            ? <div className="text-sm text-warning" data-testid="hub-chat-error">{name} is not set up yet: the <Link href="/agents" className="link">Agents page</Link> shows the setup.</div>
-            : <div className="text-sm text-error" data-testid="hub-chat-error" title={l.error}>{friendlyError(l.error ?? "")}<details className="text-xs opacity-70"><summary>technical details</summary>{l.error}</details></div>
+            ? <div className="text-sm text-warning" data-testid="hub-chat-error" data-kind="not-set-up">{name} is not set up yet: the <Link href="/agents" className="link" data-testid="hub-chat-error-agents-link">Agents page</Link> shows the setup.</div>
+            : <div className="text-sm text-error" data-testid="hub-chat-error" data-kind="error" title={l.error}>{friendlyError(l.error ?? "")}<details className="text-xs opacity-70" data-testid="hub-chat-error-details"><summary data-testid="hub-chat-error-details-toggle">technical details</summary>{l.error}</details></div>
         )}
       </div>
       {l.status === "done" && !!l.text.trim() && <div className="chat-footer"><FeedbackBar scope={scope} members={[agent]} nameOf={fbName} text={l.text} who={agent} testId="hub-chat-feedback" /></div>}
@@ -177,14 +177,14 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
       onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
       <div className="flex items-center gap-2 px-3 py-2 border-b border-base-300">
         {Avatar && <Avatar size={28} />}
-        <div className="flex-1 min-w-0 text-sm font-semibold truncate">{name}{busy && <span className="loading loading-dots loading-xs ml-2 align-middle" />}</div>
+        <div className="flex-1 min-w-0 text-sm font-semibold truncate" data-testid="hub-chat-name">{name}{busy && <span className="loading loading-dots loading-xs ml-2 align-middle" data-testid="hub-chat-busy" />}</div>
         <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-prompts" title={`${name}'s prompts: Insert puts one in this box (Alt+P)`} onClick={() => openPrompts(agent)}>Prompts</button>
         {!inCall && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-call" title={`Start a call with ${name}: talk, or type, on the same conversation`} onClick={() => void startCall(agent, block())}>📞 Call</button>}
         {onHide && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-hide" title="Minimize the chat box (Alt+2; in a call, A on the agent's tab too)" aria-label="Minimize the chat box" onClick={onHide}>▁<Key k="Alt+2" /></button>}
         {onClose && <button type="button" className="btn btn-ghost btn-xs" data-testid="hub-chat-close" title="Close the chat box (the conversation stays: Alt+2 opens it again)" aria-label="Close the chat box" onClick={onClose}>✕</button>}
       </div>
       {ours && <CallBar call={ours} name={name} />}
-      {inMeeting && <div className="px-3 py-1 text-xs bg-info/10 border-b border-base-300" data-testid="hub-chat-in-meeting">{name} is in a meeting now: <Link className="link" href="/agents?meeting=on">the Meetings tab of Agents</Link>.</div>}
+      {inMeeting && <div className="px-3 py-1 text-xs bg-info/10 border-b border-base-300" data-testid="hub-chat-in-meeting">{name} is in a meeting now: <Link className="link" href="/agents?meeting=on" data-testid="hub-chat-in-meeting-link">the Meetings tab of Agents</Link>.</div>}
       <div className="flex-1 min-h-0 overflow-auto px-3 py-2" data-testid="hub-chat-lines">
         {lines.map((l, i) => <Line key={l.id} l={l} agent={agent} name={name} Avatar={Avatar} last={!lines.slice(i + 1).some((x) => x.role === l.role)} />)}
         <div ref={end} />
@@ -195,7 +195,7 @@ export function ChatPanel({ agent, block, inline = false, onHide, onClose }: { a
             <div key={i} className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL in the browser, nothing to optimize */}
               <img src={u} alt="to send" className="h-14 rounded border border-base-300 block" />
-              <button type="button" className="btn btn-circle btn-xs absolute -top-2 -right-2" aria-label="Remove the picture" onClick={() => setPictures((p) => p.filter((_, j) => j !== i))}>✕</button>
+              <button type="button" className="btn btn-circle btn-xs absolute -top-2 -right-2" aria-label="Remove the picture" data-testid="hub-chat-picture-remove" data-index={i} onClick={() => setPictures((p) => p.filter((_, j) => j !== i))}>✕</button>
             </div>
           ))}
         </div>

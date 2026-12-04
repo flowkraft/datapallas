@@ -31,7 +31,7 @@ function inline(text: string): ReactNode[] {
     if (/^`[^`]+`$/.test(t)) return <code key={i} className="px-1 rounded bg-base-200 text-[0.9em]">{t.slice(1, -1)}</code>;
     if (/^(\*\*|__).+\1$/.test(t)) return <strong key={i}>{t.slice(2, -2)}</strong>;
     const a = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(t);
-    if (a) return /^https?:\/\//.test(a[2]) ? <a key={i} href={a[2]} target="_blank" rel="noopener noreferrer" className="link">{a[1]}</a> : <span key={i} title={a[2]} className="underline decoration-dotted">{a[1]}</span>;
+    if (a) return /^https?:\/\//.test(a[2]) ? <a key={i} href={a[2]} target="_blank" rel="noopener noreferrer" className="link" data-testid="plan-md-link">{a[1]}</a> : <span key={i} title={a[2]} className="underline decoration-dotted" data-testid="plan-md-ref">{a[1]}</span>;
     return <Fragment key={i}>{t.split("\n").map((x, j) => (j ? [<br key={`b${j}`} />, x] : x))}</Fragment>;
   });
 }
