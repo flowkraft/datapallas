@@ -16,16 +16,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "clicks-filter",
@@ -136,14 +128,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -414,16 +398,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "component-id",
@@ -538,14 +514,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -822,16 +790,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "component-id",
@@ -894,14 +854,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -1177,16 +1129,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "component-id",
@@ -1249,14 +1193,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -1402,16 +1338,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "clicks-filter",
@@ -1486,14 +1414,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -1678,16 +1598,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "configdsl",
@@ -1734,14 +1646,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -2017,16 +1921,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "colorder",
@@ -2169,14 +2065,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -2589,16 +2477,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "component-id",
@@ -2661,14 +2541,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -2814,16 +2686,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "embed-token",
@@ -2882,14 +2746,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -2981,16 +2837,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "component-id",
@@ -3053,14 +2901,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -3222,10 +3062,6 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "apikey",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "associatedvalues",
               "fieldName": "associatedValues"
             },
@@ -3354,14 +3190,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -3641,16 +3469,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "clicks-filter",
@@ -3728,14 +3548,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -4050,16 +3862,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "component-id",
@@ -4122,14 +3926,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "\"\""
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },
@@ -4275,16 +4071,8 @@
               "fieldName": "apiBaseUrl"
             },
             {
-              "name": "api-key",
-              "fieldName": "apiKey"
-            },
-            {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "apikey",
-              "fieldName": "apiKey"
             },
             {
               "name": "component-id",
@@ -4347,14 +4135,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "apiKey",
               "type": {
                 "text": "string"
               },

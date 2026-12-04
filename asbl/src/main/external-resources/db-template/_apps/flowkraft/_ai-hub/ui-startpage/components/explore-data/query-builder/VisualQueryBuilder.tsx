@@ -164,18 +164,17 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
   useEffect(() => {
     if (!cubeReady || !cubeRef.current || !cubeConfig) return;
     const el = cubeRef.current as HTMLElement & {
-      cubeConfig?: unknown; connectionId?: string; apiBaseUrl?: string; apiKey?: string;
+      cubeConfig?: unknown; connectionId?: string; apiBaseUrl?: string;
       cubeName?: string;
       fetchFilterOptions?: (dimension: string, search: string) => Promise<unknown>;
     };
     const rbConfig = (typeof window !== "undefined"
-      ? (window as unknown as { rbConfig?: { apiBaseUrl: string; apiKey: string } }).rbConfig
+      ? (window as unknown as { rbConfig?: { apiBaseUrl: string } }).rbConfig
       : undefined);
     el.cubeConfig = cubeConfig;
     el.cubeName = query.cubeName || cubeFileName.current || "";
     el.connectionId = connectionId || "";
     el.apiBaseUrl = rbConfig?.apiBaseUrl || "";
-    el.apiKey = rbConfig?.apiKey || "";
     // The one call the tree may make: without it a dimension has no filter icon at all, so the
     // author could not filter on the canvas. The cube id and the connection are this panel's, not
     // the component's — the same rule the published dashboard's runtime twin follows.

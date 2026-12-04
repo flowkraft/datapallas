@@ -51,7 +51,8 @@ export class WidgetPage {
   readonly events: SentEvent[] = [];
   private readonly window: Window;
   private inFlight = 0;
-  private lastSent = Date.now();
+  /** When a request was last sent or answered: an answer is what starts a widget's next request. */
+  private lastActive = Date.now();
 
   constructor() {
     // The bundle is this repo's own code, so evaluating it in the page is what a browser does with it.
@@ -68,9 +69,10 @@ export class WidgetPage {
     const sent: Window['fetch'] = this.window.fetch.bind(this.window);
     const noted: Window['fetch'] = async (input, init) => {
       this.inFlight += 1;
-      this.lastSent = Date.now();
+      this.lastActive = Date.now();
       const answer = await sent(input, init).finally(() => {
         this.inFlight -= 1;
+        this.lastActive = Date.now();
       });
       this.requests.push({
         method: init?.method ?? 'GET',
@@ -117,9 +119,9 @@ export class WidgetPage {
     return found;
   }
 
-  /** Waits until no request is on its way and none was sent for a while: the widget has asked all it asks. */
+  /** Waits until no request is on its way and none was sent or answered for a while: the widget has asked all it asks. */
   async settled(quiet = 750): Promise<void> {
-    await this.until('the requests to end', () => this.inFlight === 0 && Date.now() - this.lastSent > quiet);
+    await this.until('the requests to end', () => this.inFlight === 0 && Date.now() - this.lastActive > quiet);
   }
 
   /** Waits until something is so, or fails naming it. */

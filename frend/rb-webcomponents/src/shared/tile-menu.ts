@@ -12,6 +12,7 @@
 //
 // `rowsToCsv` is a plain function so `npm test` can ask it directly; the rest needs a browser.
 
+import { rbClient, rowsOf } from './rb-client.ts';
 import { reportQuery } from './report-query.ts';
 import { DATA_WIDGET_TAGS, freshCopy } from './slicer-selections.ts';
 
@@ -101,13 +102,8 @@ export async function tileRows(
   }
   const query = reportQuery({ ...params, ...(ask.values ?? {}) });
   if (componentId) query.set('componentId', componentId);
-  const headers: Record<string, string> = {};
-  const token = widget.getAttribute('embed-token');
-  if (token) headers['X-Embed-Token'] = token;
-  const response = await fetch(`${apiBaseUrl}/reports/${encodeURIComponent(reportId)}/data?${query}`, { headers });
-  if (!response.ok) throw new Error(`the rows could not be read (${response.status})`);
-  const answer = await response.json();
-  return Array.isArray(answer) ? answer : (answer?.data || []);
+  const answer = await rbClient(apiBaseUrl, widget.getAttribute('embed-token') || '').data(reportId, query);
+  return rowsOf(answer);
 }
 
 function setMaximised(doc: Document, tile: HTMLElement, button: HTMLButtonElement, on: boolean): void {

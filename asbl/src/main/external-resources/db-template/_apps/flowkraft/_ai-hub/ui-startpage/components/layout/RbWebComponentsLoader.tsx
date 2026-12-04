@@ -32,12 +32,11 @@ export function RbWebComponentsLoader() {
     // so the base has to include the `/api` segment. The previous value was
     // "http://localhost:9090" without it, which produced /cubes/... and a 404.
     //
-    // No apiKey: the browser has no business holding one. The proxy attaches the real credential
-    // server-side, where a page script cannot read it.
+    // No credential: the browser has no business holding one. The proxy attaches the real
+    // credential server-side, where a page script cannot read it.
     // @ts-expect-error - Global window extension
     window.rbConfig = {
       apiBaseUrl: "/api/dp",
-      apiKey: "",
     }
     setSrc(appUrl(RB_WEBCOMPONENTS_URL))
   }, [])

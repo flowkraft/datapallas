@@ -48,16 +48,14 @@ export function CubeRendererWidget({ widgetId }: CubeRendererWidgetProps) {
       cubeName?: string;
       connectionId?: string;
       apiBaseUrl?: string;
-      apiKey?: string;
       display?: string;
     };
     const rbConfig = (typeof window !== "undefined"
-      ? (window as unknown as { rbConfig?: { apiBaseUrl: string; apiKey: string } }).rbConfig
+      ? (window as unknown as { rbConfig?: { apiBaseUrl: string } }).rbConfig
       : undefined);
     el.cubeName = savedCubeName;
     el.connectionId = connectionId || "";
     el.apiBaseUrl = rbConfig?.apiBaseUrl || "";
-    el.apiKey = rbConfig?.apiKey || "";
     el.display = display;
     // Last: author mode starts as soon as it has a cube id, and it starts with the rest set.
     el.cubeId = cubeId;

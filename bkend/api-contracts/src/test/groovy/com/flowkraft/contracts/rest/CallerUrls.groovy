@@ -47,8 +47,12 @@ final class CallerUrls {
 	/** The Angular app: every service and component. */
 	static final String ANGULAR = 'frend/reporting/src/app'
 
+	/** The web components' one client: every request a widget sends is named there. */
+	static final String WEB_COMPONENTS_CLIENT = 'frend/rb-webcomponents/src/shared/rb-client.ts'
+
 	/** The other callers: files, and folders read whole. */
 	static final List<String> OTHER_CALLERS = [
+		WEB_COMPONENTS_CLIENT,
 		"$AGORA/lib/explore-data/rb-api.ts",
 		"$AGORA/lib/explore-data/share-api.ts",
 		"$AGORA/lib/chat2db-access.ts",

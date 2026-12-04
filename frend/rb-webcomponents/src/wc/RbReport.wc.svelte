@@ -17,6 +17,7 @@
   import { fieldOf, SLICER_TAG, slicerFieldsOnPage, slicerSelectionsFor, refreshDataWidgets,
            CROSS_FILTER_EVENT, DATA_WIDGET_TAGS,
            type SlicerSelection } from '../shared/slicer-selections';
+  import { rbClient } from '../shared/rb-client';
 
   // ============================================================================
   // Minimal Interface - Only 3 required props!
@@ -28,10 +29,11 @@
   /** Base URL for API calls (e.g., "http://localhost:9090/api") */
   export let apiBaseUrl: string = '';
   
-  /** API key for authentication (passed from host app) */
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
   
   /** Optional: Entity code for single-entity HTML document rendering */
   export let entityCode: string = '';
@@ -136,7 +138,6 @@
     if (hostElement) {
       if (!reportId) reportId = hostElement.getAttribute('report-id') || '';
       if (!apiBaseUrl) apiBaseUrl = hostElement.getAttribute('api-base-url') || '';
-      if (!apiKey) apiKey = hostElement.getAttribute('api-key') || '';
       if (!embedToken) embedToken = hostElement.getAttribute('embed-token') || '';
       if (!entityCode) entityCode = hostElement.getAttribute('entity-code') || '';
       // A boolean attribute: `lazy` and `lazy="true"` both mean yes, as `show-print-button` does.
@@ -228,29 +229,18 @@
   // API Calls
   // ============================================================================
   
+  // The config is asked once: the watcher above fires again while onMount's request is still out.
+  let configRequested = false;
+
   async function loadConfig() {
-    if (!reportId || !apiBaseUrl) return;
-    
+    if (!reportId || !apiBaseUrl || configRequested) return;
+    configRequested = true;
+
     loading = true;
     error = null;
-    
+
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      // TEMP: API key disabled for rollback
-      // if (apiKey) {
-      //   headers['X-API-Key'] = apiKey;
-      // }
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-      
-      const response = await fetch(`${apiBaseUrl}/reports/${reportId}/config`, { headers });
-      
-      if (!response.ok) {
-        throw new Error(`Failed to load config: ${response.status}`);
-      }
-      
-      config = await response.json();
+      config = await client().config(reportId);
       configLoaded = true;
 
       // The questions this dashboard was written to answer, if its folder ships them. A dashboard
@@ -305,15 +295,6 @@
     error = null;
     
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-      };
-      // TEMP: API key disabled for rollback
-      // if (apiKey) {
-      //   headers['X-API-Key'] = apiKey;
-      // }
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-      
       // Build query string from parameters
       const params = new URLSearchParams();
       
@@ -329,17 +310,7 @@
         }
       });
       
-      const url = `${apiBaseUrl}/reports/${reportId}/data?${params.toString()}`;
-      // console.log('[RbReport] fetchData - fetching from URL:', url);
-      
-      const response = await fetch(url, { headers });
-      // console.log('[RbReport] fetchData - response status:', response.status);
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch data: ${response.status}`);
-      }
-      
-      const result = await response.json();
+      const result: any = await client().data(reportId, params);
       // console.log('[RbReport] fetchData - result:', result);
       // console.log('[RbReport] fetchData - data length:', result.data?.length);
       // console.log('[RbReport] fetchData - renderedHtml length:', result.renderedHtml?.length);
@@ -1139,7 +1110,7 @@
                 report-id={reportId}
                 component-id={cid}
                 api-base-url={apiBaseUrl}
-                api-key={apiKey}
+                embed-token={embedToken}
                 report-params={JSON.stringify(parameterValues)}
                 preview-limit="0"
               ></rb-tabulator>
@@ -1152,7 +1123,7 @@
                 report-id={reportId}
                 component-id={cid}
                 api-base-url={apiBaseUrl}
-                api-key={apiKey}
+                embed-token={embedToken}
                 report-params={JSON.stringify(parameterValues)}
                 preview-limit="0"
               ></rb-chart>
@@ -1165,7 +1136,7 @@
                 report-id={reportId}
                 component-id={cid}
                 api-base-url={apiBaseUrl}
-                api-key={apiKey}
+                embed-token={embedToken}
                 report-params={JSON.stringify(parameterValues)}
                 preview-limit="0"
               ></rb-pivot-table>

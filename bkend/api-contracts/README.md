@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T04:58:35Z, tmux kraft-dp-api-contracts): RUNNING — TODO 24 ticked (CLI glossary names, server address, --json to stdout, service grammar, CLI-REST pairs); committing, then TODO 25
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T05:34:26Z, tmux kraft-dp-api-contracts): RUNNING — TODO 25 ticked (web components shared client, embed token everywhere, api-key gone); committing, then TODO 26
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -881,12 +881,13 @@ CLI and REST:
 - Seen by TODO 9 (2026-12-03): 32 shipped `*-value-config.json` files have `label`, which neither `ValueOptions` nor
   `rb-value` has, and `g-dd-sales-overview-value-config.json` has `decimals`; the Agora map config panel writes
   `clicksFilter`, which `rb-map` reads and `MapOptions` has not (all in `known-departures.json`). The server reads
-  the JSON sidecars as plain maps, so none of these fails a load today. `rb-value` takes `apiKey` and never sends it;
+  the JSON sidecars as plain maps, so none of these fails a load today. ~~`rb-value` takes `apiKey` and never sends it;
   the X-API-Key line is commented out in rb-chart, rb-parameters, rb-pivot-table and rb-report too (only
-  rb-cube-renderer sends it).
-- Seen by TODO 10 (2026-12-03): `rb-report` hands its named tables and charts `report-id`, `api-base-url` and
+  rb-cube-renderer sends it).~~ (fixed, TODO 25: no component takes an API key)
+- Seen by TODO 10 (2026-12-03): ~~`rb-report` hands its named tables and charts `report-id`, `api-base-url` and
   `api-key` but never its `embed-token`, so on an embedded page they are refused (401) and never ask for their data;
-  it asks for its own config and data twice; it sends no event and has no public method. `rb-value` sends no event
+  it asks for its own config and data twice~~ (fixed, TODO 25: they get its embed token; one config and one data
+  request); it sends no event and has no public method. `rb-value` sends no event
   when a request fails, and its reload is a document-wide `rb-value-reload` event. The same jobs have different
   names: the failure event is `fetchError`, but `error` in `rb-pivot-table`; reloading is `reload()` (JSON-only
   widgets, which then send no `dataFetched`), `fetchData()` (chart, tabulator, pivot table), `refresh()` (slicer),
@@ -1009,17 +1010,19 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
 
 Web components:
 
-- No shared client: 11 components carry their own fetch and cache code; header building is done three ways.
-- The embed token is not sent by Tabulator's remote paging (`RbTabulator:686-695`) nor given to RbReport's named
+- ~~No shared client: 11 components carry their own fetch and cache code; header building is done three ways.~~
+  (fixed, TODO 25: `src/shared/rb-client.ts`, one address, one set of headers, one config cache per page)
+- ~~The embed token is not sent by Tabulator's remote paging (`RbTabulator:686-695`) nor given to RbReport's named
   children (`RbReport:1139-1172`); the pivot's server engine ignores the path of `api-base-url` (`RbPivotTable:291-295`);
-  the slicer ignores run-sql's HTTP 200 `{error}` (`RbSlicer:298-302`).
-- The `api-key` attribute is declared on 13 components and sent by one (`RbCubeRenderer:1231`); elsewhere the line is
-  commented "TEMP: API key disabled for rollback".
+  the slicer ignores run-sql's HTTP 200 `{error}` (`RbSlicer:298-302`).~~ (fixed, TODO 25, through the client)
+- ~~The `api-key` attribute is declared on 13 components and sent by one (`RbCubeRenderer:1231`); elsewhere the line is
+  commented "TEMP: API key disabled for rollback".~~ (fixed, TODO 25: removed, open question 2)
 - Events: six error-event names (fetchError, renderError, initError, chartError, tableError, error); `dataFetched` with
   four detail shapes; four ways to fetch again (`fetchData`, `reload`, `refresh`, the document event `rb-value-reload`);
   `rows` means field names in rb-pivot-table and records in rb-drill-rows; `height` is a size on 7 widgets and a list
   height on rb-slicer; `configDsl` exists on 5 components; rb-value never reads `/config`.
-- Dead: `src/wc-register.ts` (imports a missing file), `src/wc/services/mockApiService.ts` (unused).
+- ~~Dead: `src/wc-register.ts` (imports a missing file), `src/wc/services/mockApiService.ts` (unused).~~ (removed,
+  TODO 25)
 
 DataPallas Agora:
 
@@ -2218,13 +2221,14 @@ UI specs touched: none (no spec or Robot test calls the upload endpoints; the bu
   NullAway (5 closed): `JobStore.create`/`JobRecord` take a nullable signal name, `completedAt` is
   nullable until the job ends, `readAppJsonName` is nullable; `JobTrackingTest` green after.
   Findings struck.
-- [ ] 25. The web components' shared client. `frend/rb-webcomponents/src/shared/rb-client.ts`: the URL from
+- [x] 25. The web components' shared client. `frend/rb-webcomponents/src/shared/rb-client.ts`: the URL from
   `api-base-url`, the embed token and CSRF headers, the cache; every component uses it, which also fixes the missing
   embed token (Tabulator paging, RbReport's named children), the pivot's base URL and the slicer's ignored error.
   Remove `src/wc-register.ts` and `src/wc/services/mockApiService.ts`, and the `api-key` attribute with its
   commented-out header code from every component (open question 2). `CallerUrlsSpec` (TODO 8) also reads
   `rb-client.ts`, so the client's URLs are checked against `rest/endpoints.txt`. Done when: the behaviour tests pass
   with the fixed gaps removed from `known-departures.json`.
+Ticked 2026-12-04: `frend/rb-webcomponents/src/shared/rb-client.ts`, the one client of every component. It sends to the address `api-base-url` names, carries the embed token (or the CSRF token on a session write), caches one config per page and throws one refusal error (message with its status, `code`). Every component uses it: Tabulator's remote paging sends the token; RbReport gives its named children `embed-token` and asks once for config and once for data; the pivot's server engine uses the path of `api-base-url` (one request at a time per table, not per report across the page); the slicer fails on run-sql's HTTP 200 `{error}`; the cube renderer asks through `reportCube`/`authorCube`. `wc-register.ts`, `mockApiService.ts` and the `api-key` attribute are removed (open question 2, default), and so is every host that set it (Agora, cms-webportal blade). `CallerUrlsSpec` reads rb-client.ts. The 9 TODO 25 gaps are gone from `known-departures.json`; custom-elements.json drops apiKey; the conventions keys follow their moved lines. rb-report.test.ts expects one config and `/data`. WidgetPage counts the quiet time from the last request sent or answered, because a child asks once its parent's answer is in. Verified: rb-webcomponents units 360/360 (node 22, incl. the new rb-client.test.ts); TS lane 87/87; CallerUrlsSpec and EndpointsSpec pass; Agora tsc shows 0 errors; svelte-check 10 (11 before: RbParameters' exported interface closed). Decisions: RbPivotTable's 60 s fetch timeout went with its fetch helper; `x-api-key` stays in session-request's own-credential list (the server still exempts it). Seen: RbPivotTable calls `tableClickCallback` with 2 arguments where its type declares 4 (public API, left for TODO 26). UI specs: none touched, and none reads the changed requests or the api-key attribute.
 - [ ] 26. The web components' purpose and coherence. First each component's purpose in one line (the description in
   `web-components/custom-elements.json`), then for each attribute, event and mode: does the component need it for what
   it does? What it does not need goes or merges (rb-cube-renderer's three modes, rb-slicer's direct-SQL mode,

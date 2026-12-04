@@ -10,16 +10,6 @@
 -->
 
 <script context="module" lang="ts">
-  const _cfgCache = new Map<string, Promise<any>>();
-  function fetchConfigCached(url: string, headers: Record<string, string>): Promise<any> {
-    let p = _cfgCache.get(url);
-    if (p) return p;
-    p = fetch(url, { headers })
-      .then(r => { if (!r.ok) throw new Error(`Config fetch failed: ${r.status}`); return r.json(); })
-      .catch(e => { _cfgCache.delete(url); throw e; });
-    _cfgCache.set(url, p);
-    return p;
-  }
 
   // Default 3-band traffic-light scale.
   const DEFAULT_BANDS = [
@@ -33,12 +23,14 @@
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
   import { redrawOnResize } from '../shared/redraw-on-resize';
+  import { rbClient } from '../shared/rb-client';
 
   export let reportId: string = "";
   export let apiBaseUrl: string = "";
-  export let apiKey: string = "";
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = "";
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
@@ -221,7 +213,6 @@
     if (hostEl) {
       if (!reportId) reportId = hostEl.getAttribute("report-id") || "";
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute("api-base-url") || "";
-      if (!apiKey) apiKey = hostEl.getAttribute("api-key") || "";
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!componentId) componentId = hostEl.getAttribute("component-id") || "";
       // The filter bar hands a widget its values by putting a fresh element in its place with a
@@ -241,7 +232,7 @@
     if (reportId && apiBaseUrl) {
       selfFetchLoading = true;
       try {
-        const config = await fetchConfigCached(`${apiBaseUrl}/reports/${reportId}/config`, embedToken ? { 'X-Embed-Token': embedToken } : {});
+        const config = await client().config(reportId);
         if (componentId && config.namedGaugeOptions?.[componentId]) {
           options = { ...config.namedGaugeOptions[componentId], ...options };
         } else if (config.gaugeOptions) {
@@ -250,12 +241,7 @@
         const qs = reportQuery(reportParams);
         if (testMode) qs.set("testMode", "true");
         if (componentId) qs.set("componentId", componentId);
-        const dataUrl = qs.toString()
-          ? `${apiBaseUrl}/reports/${reportId}/data?${qs.toString()}`
-          : `${apiBaseUrl}/reports/${reportId}/data`;
-        const res = await fetch(dataUrl, { headers: embedToken ? { 'X-Embed-Token': embedToken } : {} });
-        if (!res.ok) throw new Error(`Data fetch failed: ${res.status}`);
-        const result = await res.json();
+        const result: any = await client().data(reportId, qs);
         data = Array.isArray(result) ? result : (result?.data ?? []);
         dispatch("dataFetched", { data });
       } catch (err: any) {
@@ -283,9 +269,7 @@
       const qs = reportQuery({ ...reportParams, ...params });
       if (testMode) qs.set("testMode", "true");
       if (componentId) qs.set("componentId", componentId);
-      const res = await fetch(`${apiBaseUrl}/reports/${reportId}/data?${qs.toString()}`, { headers: embedToken ? { 'X-Embed-Token': embedToken } : {} });
-      if (!res.ok) throw new Error(`Data fetch failed: ${res.status}`);
-      const result = await res.json();
+      const result: any = await client().data(reportId, qs);
       data = Array.isArray(result) ? result : (result?.data ?? []);
     }
     render();

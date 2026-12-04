@@ -3,6 +3,7 @@
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
+  import { rbClient } from '../shared/rb-client';
   import { PivotData, aggregators as defaultAggregators, getSort, sortAs, naturalSort } from './services/pivot-data';
   import { 
     renderPivotTableHTML, 
@@ -23,7 +24,7 @@
     TableClickCallback,
     PivotEngine
   } from './services/pivot-types';
-  import { pivotApi, buildServerPivotRequest } from './services/pivot-api';
+  import { buildServerPivotRequest } from './services/pivot-api';
   import type { ServerPivotResponse } from './services/pivot-api';
 
   // ============================================================================
@@ -86,9 +87,10 @@
   // ============================================================================
   export let reportId: string = '';
   export let apiBaseUrl: string = '';
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = '';
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
@@ -130,7 +132,6 @@
   // "Server-side processing" line is for the pages that explain the engines (the docs' warehouse
   // page), and on a demo it read as debugging output.
   let onPublishedDashboard = false;
-
 
   // ============================================================================
   // Internal state for self-fetch mode
@@ -264,7 +265,11 @@
     _serverPivotTimer = setTimeout(() => executePivotOnServer(), 150);
   }
 
+  // The server pivot this table is waiting for, if any.
+  let pivotAsked: AbortController | null = null;
+
   async function executePivotOnServer() {
+    let asked: AbortController | null = null;
     if (!reportId) {
       error = 'reportId is required for server-side processing';
       return;
@@ -288,18 +293,11 @@
         colOrder,
       }, engineToUse, componentId || undefined, Object.fromEntries(reportQuery(reportParams)));
 
-      // Derive the API root from apiBaseUrl; use origin so we don't depend on its exact path.
-      if (apiBaseUrl) {
-        try {
-          const origin = new URL(apiBaseUrl, window.location.href).origin;
-          pivotApi.baseUrl = `${origin}/api`;
-        } catch (e) {
-          console.warn('[rb-pivot-table] Could not derive the API root from apiBaseUrl:', apiBaseUrl, e);
-        }
-      }
-
-      // console.log('[rb-pivot-table] Executing server-side pivot:', request);
-      const response = await pivotApi.executePivot(reportId, request, `pivot-${reportId}`, embedToken);
+      // A newer pivot replaces the one still asked: only the last layout is shown.
+      pivotAsked?.abort();
+      asked = new AbortController();
+      pivotAsked = asked;
+      const response = await client().pivot<ServerPivotResponse>(reportId, request, asked.signal);
 
       // Check if backend returned 'browser' engine (non-OLAP connection)
       if ((response as any).engine === 'browser') {
@@ -339,38 +337,15 @@
       dispatch('pivotExecuted', { metadata: serverMetadata });
 
     } catch (err: any) {
+      if (asked?.signal.aborted) return;
       error = err.message || 'Failed to execute server-side pivot';
       console.error('[rb-pivot-table] Server-side pivot error:', err);
       dispatch('error', { message: error });
     } finally {
-      loading = false;
-    }
-  }
-
-  // ============================================================================
-  // Helpers
-  // ============================================================================
-
-  /**
-   * Fetch with timeout to prevent hanging on slow/unreachable backends
-   */
-  async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs: number = 30000) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-    try {
-      const response = await fetch(url, {
-        ...options,
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
-      return response;
-    } catch (error: any) {
-      clearTimeout(timeoutId);
-      if (error.name === 'AbortError') {
-        throw new Error(`Request timeout after ${timeoutMs}ms: ${url}`);
+      if (pivotAsked === asked) {
+        pivotAsked = null;
+        loading = false;
       }
-      throw error;
     }
   }
 
@@ -390,7 +365,6 @@
     if (hostEl) {
       if (!reportId) reportId = hostEl.getAttribute('report-id') || '';
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute('api-base-url') || '';
-      if (!apiKey) apiKey = hostEl.getAttribute('api-key') || '';
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!Object.keys(reportParams).length) {
         const rp = hostEl.getAttribute('report-params');
@@ -410,15 +384,10 @@
       loading = true;
       error = null;
 
-      const headers: Record<string, string> = {};
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-      // TEMP: API key disabled for rollback
-      // if (apiKey) headers['X-API-Key'] = apiKey;
-
       try {
         // Fetch config (deduplicated across all rb-pivot-table instances with same report-id)
         // console.log('[rb-pivot-table] Fetching config from:', `${apiBaseUrl}/reports/${reportId}/config`);
-        const config = await fetchConfigCached(`${apiBaseUrl}/reports/${reportId}/config`, headers);
+        const config = await client().config(reportId);
         // console.log('[rb-pivot-table] Config received:', {
         //   hasPivotTable: config.hasPivotTable,
         //   pivotTableDsl: config.pivotTableDsl ? `${config.pivotTableDsl.length} chars` : 'MISSING',
@@ -474,14 +443,7 @@
           const dataQueryParams = reportQuery(reportParams);
           if (testMode) dataQueryParams.set('testMode', 'true');
           if (componentId) dataQueryParams.set('componentId', componentId);
-          const dataQs = dataQueryParams.toString();
-          const dataFetchUrl = dataQs
-              ? `${apiBaseUrl}/reports/${reportId}/data?${dataQs}`
-              : `${apiBaseUrl}/reports/${reportId}/data`;
-          // Longer timeout (60s) because backend may process multiple requests sequentially
-          const dataRes = await fetchWithTimeout(dataFetchUrl, { headers }, 60000);
-          if (!dataRes.ok) throw new Error(`Data fetch failed: ${dataRes.status}`);
-          const dataResult = await dataRes.json();
+          const dataResult: any = await client().data(reportId, dataQueryParams);
           // Backend returns { data: [...] }, extract the array
           data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
 
@@ -971,15 +933,10 @@
     }
     
     loading = true;
-    const headers: Record<string, string> = {};
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-    // TEMP: API key disabled for rollback
-    // if (apiKey) headers['X-API-Key'] = apiKey;
     
     try {
       // Re-fetch config (uses module-level dedup cache)
-      const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
-      const config = await fetchConfigCached(configUrl, headers);
+      const config: any = await client().config(reportId);
 
       // Update pivot table options from fresh config (named or default)
       const pivotOpts = (componentId && config.namedPivotTableOptions?.[componentId])
@@ -1015,15 +972,7 @@
       const mergedParams = reportQuery({ ...reportParams, ...params });
       if (testMode) mergedParams.set('testMode', 'true');
       if (componentId) mergedParams.set('componentId', componentId);
-      const queryString = mergedParams.toString();
-      const url = queryString
-        ? `${apiBaseUrl}/reports/${reportId}/data?${queryString}`
-        : `${apiBaseUrl}/reports/${reportId}/data`;
-
-      // Longer timeout (60s) because backend may process multiple requests sequentially
-      const res = await fetchWithTimeout(url, { headers }, 60000);
-      if (!res.ok) throw new Error(`Data fetch failed: ${res.status}`);
-      const dataResult = await res.json();
+      const dataResult: any = await client().data(reportId, mergedParams);
       // Backend returns { data: [...] }, extract the array
       data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
 
@@ -1534,19 +1483,6 @@
 </div>
 
 <script context="module" lang="ts">
-  // Module-level: shared across all <rb-pivot-table> instances on the page.
-  // Deduplicates config requests when N components share the same report-id.
-  const _cfgCache = new Map<string, Promise<any>>();
-
-  function fetchConfigCached(url: string, headers: Record<string, string>): Promise<any> {
-    let p = _cfgCache.get(url);
-    if (p) return p;
-    p = fetch(url, { headers })
-      .then(r => { if (!r.ok) throw new Error(`Config fetch failed: ${r.status}`); return r.json(); })
-      .catch(e => { _cfgCache.delete(url); throw e; });
-    _cfgCache.set(url, p);
-    return p;
-  }
 
   // CSS embedded for shadow DOM.
   // Theme-inheriting & framework-agnostic: backgrounds inherit the page (transparent),

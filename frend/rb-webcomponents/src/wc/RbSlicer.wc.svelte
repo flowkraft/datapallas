@@ -1,25 +1,10 @@
 <svelte:options customElement="rb-slicer" accessors={true} />
 
-<script context="module" lang="ts">
-  // Module-level: shared across all <rb-slicer> instances on the page.
-  // Deduplicates config requests when N components share the same report-id.
-  const _cfgCache = new Map<string, Promise<any>>();
-
-  function fetchConfigCached(url: string, headers: Record<string, string>): Promise<any> {
-    let p = _cfgCache.get(url);
-    if (p) return p;
-    p = fetch(url, { headers })
-      .then(r => { if (!r.ok) throw new Error(`Config fetch failed: ${r.status}`); return r.json(); })
-      .catch(e => { _cfgCache.delete(url); throw e; });
-    _cfgCache.set(url, p);
-    return p;
-  }
-</script>
-
 <script lang="ts">
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
-  import { withCsrfHeader } from '../shared/session-request';
   import { isSlicerParamName } from '../shared/slicer-selections';
+  import { rbClient } from '../shared/rb-client';
+  import { reportQuery } from '../shared/report-query';
 
   // ============================================================================
   // Two usage modes:
@@ -46,9 +31,10 @@
   // ============================================================================
   export let reportId: string = '';
   export let apiBaseUrl: string = '';
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = '';
   export let connectionId: string = '';
   export let tableName: string = '';
@@ -127,18 +113,6 @@
   // Computed: effective height style
   $: heightStyle = height === 'auto' ? 'max-height: 300px' : `height: ${height}`;
 
-  // Build headers for API requests
-  function buildHeaders(): Record<string, string> {
-    const h: Record<string, string> = { 'Content-Type': 'application/json' };
-    // The embed token is the only credential an embedded page can safely carry: it is short-lived
-    // and unlocks one report. It works for report mode only — direct mode (connection-id +
-    // table-name) goes through run-sql, which stays an authoring capability.
-    if (embedToken) h['X-Embed-Token'] = embedToken;
-    // Otherwise this is the browser's own session asking, and run-sql is a write: it carries the
-    // CSRF token the server issued, through the one helper every component writes through (D4).
-    return withCsrfHeader(h);
-  }
-
   // Read attributes from host element (web component mode)
   onMount(async () => {
     const hostEl = findHostElement();
@@ -191,9 +165,7 @@
     // ====================================================================
     if (reportId && apiBaseUrl) {
       try {
-        const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
-        const headers = buildHeaders();
-        const config = await fetchConfigCached(configUrl, headers);
+        const config = await client().config(reportId);
 
         // Extract named config for this componentId, or fall back to unnamed
         let slicerConfig: any = null;
@@ -279,7 +251,6 @@
     error = null;
 
     try {
-      const headers = buildHeaders();
 
       if (connectionId && tableName) {
         // Direct mode: query distinct values via connection.
@@ -294,29 +265,19 @@
         const orderClause = sort === 'none' ? '' : ` ORDER BY "${field}" ${sort === 'desc' ? 'DESC' : 'ASC'}`;
         const sql = `SELECT DISTINCT "${field}" FROM "${tableName}" WHERE "${field}" IS NOT NULL${orderClause}`;
 
-        const res = await fetch(`${apiBaseUrl}/queries/run-sql`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ connectionId: connectionId, sql }),
-        });
-        if (!res.ok) throw new Error(`Failed to load values: ${res.status}`);
-        const result = await res.json();
+        // The embed token unlocks one report, so direct mode is an author's page: run-sql is an
+        // authoring capability, asked on the browser's own session with its CSRF token. A query
+        // the database refused answers HTTP 200 with `{ error }`, which the client throws too.
+        const result: any = await client().runSql({ connectionId: connectionId, sql });
         allValues = (result.data || []).map((row: any) => ({ value: String(row[field] ?? '') }));
         applySortAndLimit();
 
       } else if (reportId && apiBaseUrl) {
         // Report mode: fetch data and extract distinct values
-        let dataUrl = `${apiBaseUrl}/reports/${reportId}/data?componentId=${componentId}`;
-        if (testMode) dataUrl += '&testMode=true';
-
-        // Append report params
-        for (const [key, val] of Object.entries(reportParams || {})) {
-          dataUrl += `&${encodeURIComponent(key)}=${encodeURIComponent(val)}`;
-        }
-
-        const res = await fetch(dataUrl, { headers });
-        if (!res.ok) throw new Error(`Failed to load data: ${res.status}`);
-        const dataResult = await res.json();
+        const dataQueryParams = reportQuery(reportParams);
+        if (componentId) dataQueryParams.set('componentId', componentId);
+        if (testMode) dataQueryParams.set('testMode', 'true');
+        const dataResult: any = await client().data(reportId, dataQueryParams);
         const rows = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
 
         extractDistinctValuesFromData(rows);

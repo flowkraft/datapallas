@@ -1,17 +1,18 @@
 <svelte:options customElement={{ tag: "rb-value", shadow: "none" }} />
 
 <script context="module" lang="ts">
+  import type { RbClient } from '../shared/rb-client';
+
   // Module-level: shared across ALL <rb-value> instances on the page.
   // Deduplicates data requests when N components share the same reportId + componentId + params.
   const _dataCache = new Map<string, Promise<any>>();
 
-  function fetchDataCached(url: string, headers: Record<string, string>): Promise<any> {
-    let p = _dataCache.get(url);
+  function fetchDataCached(client: RbClient, reportId: string, query: URLSearchParams): Promise<any> {
+    const key = `${client.dataUrl(reportId, query)} ${client.embedToken}`;
+    let p = _dataCache.get(key);
     if (p) return p;
-    p = fetch(url, { headers })
-      .then(r => { if (!r.ok) throw new Error(`Data fetch failed: ${r.status}`); return r.json(); })
-      .catch(e => { _dataCache.delete(url); throw e; });
-    _dataCache.set(url, p);
+    p = client.data(reportId, query).catch((e: unknown) => { _dataCache.delete(key); throw e; });
+    _dataCache.set(key, p);
     return p;
   }
 
@@ -26,6 +27,7 @@
   import { reportQuery } from '../shared/report-query';
   import { formatMeasure } from '../shared/cube-format';
   import { kpiNumber, NO_VALUE } from '../shared/kpi-format';
+  import { rbClient } from '../shared/rb-client';
 
   const dispatch = createEventDispatcher();
 
@@ -40,7 +42,7 @@
   //   value cards backed by a Data Canvas widget) and there is no reportId yet.
   //
   // MODE 2 — "Self-Fetch" (component fetches its own data)
-  //   Props: [reportId], [apiBaseUrl], [apiKey], [componentId], [field], [format], [reportParams]
+  //   Props: [reportId], [apiBaseUrl], [embedToken], [componentId], [field], [format], [reportParams]
   //   Component calls GET /reports/{code}/data and reads rows[0][field].
   //   Used in: dashboards / saved report viewers where the value is bound to a
   //   stored report id.
@@ -53,9 +55,10 @@
   // ============================================================================
   export let reportId: string = '';
   export let apiBaseUrl: string = '';
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = '';
   export let field: string = '';
   export let format: string = '';         // 'currency', 'number', 'percent', 'date', or ''
@@ -137,17 +140,9 @@
     error = null;
 
     try {
-      const headers: Record<string, string> = {};
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-
       const dataQueryParams = reportQuery(reportParams);
       if (componentId) dataQueryParams.set('componentId', componentId);
-      const qs = dataQueryParams.toString();
-      const dataUrl = qs
-        ? `${apiBaseUrl}/reports/${reportId}/data?${qs}`
-        : `${apiBaseUrl}/reports/${reportId}/data`;
-
-      const dataResult = await fetchDataCached(dataUrl, headers);
+      const dataResult = await fetchDataCached(client(), reportId, dataQueryParams);
       const rows = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
       // Said the way every other data widget says it: a dashboard shows its words for no rows (#30).
       dispatch('dataFetched', { data: rows });
@@ -185,7 +180,6 @@
     if (hostEl) {
       if (!reportId) reportId = hostEl.getAttribute('report-id') || '';
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute('api-base-url') || '';
-      if (!apiKey) apiKey = hostEl.getAttribute('api-key') || '';
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!componentId) componentId = hostEl.getAttribute('component-id') || '';
       if (!field) field = hostEl.getAttribute('field') || '';

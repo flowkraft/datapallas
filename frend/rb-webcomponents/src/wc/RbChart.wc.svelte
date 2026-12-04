@@ -1,21 +1,5 @@
 <svelte:options customElement="rb-chart" accessors={true} />
 
-<script context="module" lang="ts">
-  // Module-level: shared across all <rb-chart> instances on the page.
-  // Deduplicates config requests when N components share the same report-id.
-  const _cfgCache = new Map<string, Promise<any>>();
-
-  function fetchConfigCached(url: string, headers: Record<string, string>): Promise<any> {
-    let p = _cfgCache.get(url);
-    if (p) return p;
-    p = fetch(url, { headers })
-      .then(r => { if (!r.ok) throw new Error(`Config fetch failed: ${r.status}`); return r.json(); })
-      .catch(e => { _cfgCache.delete(url); throw e; });
-    _cfgCache.set(url, p);
-    return p;
-  }
-</script>
-
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
@@ -29,6 +13,7 @@
   import { readableLegend, splitSeriesName, withLegendRule } from '../shared/chart-legend';
   import { applyBubbleRoom, applyDateLabels, applyShareStackMax } from '../shared/chart-axes';
   import { applyNamedFormat } from '../shared/chart-name-format';
+  import { rbClient } from '../shared/rb-client';
 
   // DEBUG: counters for lifecycle events
   let _afterUpdateCount = 0;
@@ -39,9 +24,10 @@
   // ============================================================================
   export let reportId: string = '';
   export let apiBaseUrl: string = '';
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = '';
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
@@ -816,7 +802,6 @@
     if (hostEl) {
       if (!reportId) reportId = hostEl.getAttribute('report-id') || '';
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute('api-base-url') || '';
-      if (!apiKey) apiKey = hostEl.getAttribute('api-key') || '';
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!componentId) componentId = hostEl.getAttribute('component-id') || '';
       if (hostEl.getAttribute('clicks-filter') === 'true') clicksFilter = true;
@@ -844,15 +829,10 @@
     if (reportId && apiBaseUrl) {
       selfFetchLoading = true;
       error = null;
-      
-      const headers: Record<string, string> = {};
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-      // TEMP: API key disabled for rollback
-      // if (apiKey) headers['X-API-Key'] = apiKey;
-      
+
       try {
         // Fetch config (deduplicated across all rb-chart instances with same report-id)
-        const config = await fetchConfigCached(`${apiBaseUrl}/reports/${reportId}/config`, headers);
+        const config = await client().config(reportId);
         
         // Store full chart configuration from DSL (named or default)
         if (componentId && config.namedChartOptions?.[componentId]) {
@@ -871,13 +851,7 @@
         const dataQueryParams = reportQuery(reportParams);
         if (testMode) dataQueryParams.set('testMode', 'true');
         if (componentId) dataQueryParams.set('componentId', componentId);
-        const dataQs = dataQueryParams.toString();
-        const dataUrl = dataQs
-            ? `${apiBaseUrl}/reports/${reportId}/data?${dataQs}`
-            : `${apiBaseUrl}/reports/${reportId}/data`;
-        const dataRes = await fetch(dataUrl, { headers });
-        if (!dataRes.ok) throw new Error(`Data fetch failed: ${dataRes.status}`);
-        const dataResult = await dataRes.json();
+        const dataResult: any = await client().data(reportId, dataQueryParams);
         // Backend returns { data: [...] }, extract the array
         const reportData = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
 
@@ -986,15 +960,11 @@
     }
     
     selfFetchLoading = true;
-    const headers: Record<string, string> = {};
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-    // TEMP: API key disabled for rollback
-    // if (apiKey) headers['X-API-Key'] = apiKey;
     
     try {
       // Re-fetch config (uses module-level dedup cache)
       const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
-      const config = await fetchConfigCached(configUrl, headers);
+      const config = await client().config(reportId);
       
       // Update chartConfig from fresh config (named or default)
       if (componentId && config.namedChartOptions?.[componentId]) {
@@ -1013,14 +983,7 @@
       const mergedParams = reportQuery({ ...reportParams, ...params });
       if (testMode) mergedParams.set('testMode', 'true');
       if (componentId) mergedParams.set('componentId', componentId);
-      const queryString = mergedParams.toString();
-      const url = queryString
-        ? `${apiBaseUrl}/reports/${reportId}/data?${queryString}`
-        : `${apiBaseUrl}/reports/${reportId}/data`;
-      
-      const res = await fetch(url, { headers });
-      if (!res.ok) throw new Error(`Data fetch failed: ${res.status}`);
-      const dataResult = await res.json();
+      const dataResult: any = await client().data(reportId, mergedParams);
       // Backend returns { data: [...] }, extract the array
       const reportData = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
       

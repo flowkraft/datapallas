@@ -8,7 +8,7 @@
   // can ask it directly - see src/shared/parameter-controls.test.ts.
   import { controlTypeOf, isTicked, selectValueOf } from '../shared/parameter-controls';
   import { slicerFieldsOnPage, slicerSelectionsFor, refreshDataWidgets } from '../shared/slicer-selections';
-  import { withCsrfHeader } from '../shared/session-request';
+  import { forgetConfigs, rbClient } from '../shared/rb-client';
   import { changedFilterIds, cleanOptionLabel } from '../shared/story-summary';
   // A `date-range` control draws `<id>From` and `<id>To` as one range with presets - see
   // src/shared/date-range.ts.
@@ -30,7 +30,7 @@
   type MaybeRef<T> = T | ParamRef;
 
   // Parameter metadata interface
-  export interface ParamMeta {
+  interface ParamMeta {
     id: string;
     type: string;
     defaultValue?: any;
@@ -46,9 +46,11 @@
   export let reportId: string = '';
   let formId = 'formReportParameters';
   export let apiBaseUrl: string = '';
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
 
   /**
    * Parameters the share link or embed token fixes: { name: value | [values] }.
@@ -143,7 +145,6 @@
       if (hostElement.id) formId = `${hostElement.id}_formReportParameters`;
       if (!reportId) reportId = hostElement.getAttribute('report-id') || '';
       if (!apiBaseUrl) apiBaseUrl = hostElement.getAttribute('api-base-url') || '';
-      if (!apiKey) apiKey = hostElement.getAttribute('api-key') || '';
       if (!embedToken) embedToken = hostElement.getAttribute('embed-token') || '';
       if (hostElement.hasAttribute('show-reload')) {
         const reloadAttr = hostElement.getAttribute('show-reload');
@@ -174,20 +175,8 @@
       loading = true;
       error = null;
       
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      // TEMP: API key disabled for rollback
-      // if (apiKey) headers['X-API-Key'] = apiKey;
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-      
-      const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
-      //console.log('[rb-parameters] Fetching config from:', configUrl);
-      
       try {
-        // Fetch config
-        const configRes = await fetch(configUrl, { headers });
-        //console.log('[rb-parameters] Config response status:', configRes.status);
-        if (!configRes.ok) throw new Error(`Config fetch failed: ${configRes.status}`);
-        const config = await configRes.json();
+        const config: any = await client().config(reportId);
         
         //console.log('[rb-parameters] Config received:', {
         //  hasParameters: config.hasParameters,
@@ -777,15 +766,7 @@
       return;
     }
     try {
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-      const response = await fetch(`${apiBaseUrl}/reports/${encodeURIComponent(reportId)}/parameter-options`, {
-        method: 'POST',
-        headers: withCsrfHeader(headers),
-        body: JSON.stringify({ param: p.id, params: values }),
-      });
-      if (!response.ok) throw new Error(`parameter-options answered ${response.status}`);
-      const answer = await response.json();
+      const answer: any = await client().parameterOptions(reportId, { param: p.id, params: values });
       // Asked again meanwhile: only the newest answer is shown.
       if (optionsAskedFor[p.id] !== key) return;
       setDependentOptions(p.id, Array.isArray(answer?.options) ? answer.options : []);
@@ -1039,16 +1020,10 @@
     loading = true;
     error = null;
     
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    // TEMP: API key disabled for rollback
-    // if (apiKey) headers['X-API-Key'] = apiKey;
-    if (embedToken) headers['X-Embed-Token'] = embedToken;
-    
     try {
-      // Fetch config
-      const configRes = await fetch(`${apiBaseUrl}/reports/${reportId}/config`, { headers });
-      if (!configRes.ok) throw new Error(`Config fetch failed: ${configRes.status}`);
-      const config = await configRes.json();
+      // A refresh reads the report's config anew, not the copy the page keeps.
+      forgetConfigs();
+      const config: any = await client().config(reportId);
       
       if (typeof config.dataToday === 'string') dataToday = config.dataToday;
 

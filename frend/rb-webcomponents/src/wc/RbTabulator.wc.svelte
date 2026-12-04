@@ -19,19 +19,6 @@
     percent: (cell: { getValue: () => unknown }) => formatMeasure(cell.getValue(), 'percent'),
   });
 
-  // Module-level: shared across all <rb-tabulator> instances on the page.
-  // Deduplicates config requests when N components share the same report-id.
-  const _cfgCache = new Map<string, Promise<any>>();
-
-  function fetchConfigCached(url: string, headers: Record<string, string>): Promise<any> {
-    let p = _cfgCache.get(url);
-    if (p) return p;
-    p = fetch(url, { headers })
-      .then(r => { if (!r.ok) throw new Error(`Config fetch failed: ${r.status}`); return r.json(); })
-      .catch(e => { _cfgCache.delete(url); throw e; });
-    _cfgCache.set(url, p);
-    return p;
-  }
 </script>
 
 <script lang="ts">
@@ -39,6 +26,7 @@
   import { fitColumnsToContent } from '../shared/column-widths';
   import { withColumnNumberFormats } from '../shared/column-format';
   import { withReaderTitles } from '../shared/column-titles';
+  import { rbClient } from '../shared/rb-client';
   import {
     onMount,
     afterUpdate,
@@ -110,9 +98,10 @@
   // ============================================================================
   export let reportId: string = '';
   export let apiBaseUrl: string = '';
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = '';
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
@@ -510,7 +499,6 @@
     if (hostEl) {
       if (!reportId) reportId = hostEl.getAttribute('report-id') || '';
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute('api-base-url') || '';
-      if (!apiKey) apiKey = hostEl.getAttribute('api-key') || '';
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!componentId) componentId = hostEl.getAttribute('component-id') || '';
       if (!Object.keys(reportParams).length) {
@@ -537,12 +525,9 @@
       loading = true;
       error = null;
 
-      const headers: Record<string, string> = {};
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
-
       try {
         const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
-        const config = await fetchConfigCached(configUrl, headers);
+        const config = await client().config(reportId);
         if (componentId && config.namedTabulatorOptions?.[componentId]) {
           options = config.namedTabulatorOptions[componentId];
         } else if (config.tabulatorOptions) {
@@ -561,13 +546,7 @@
           const dataQueryParams = reportQuery(reportParams);
           if (testMode) dataQueryParams.set('testMode', 'true');
           if (componentId) dataQueryParams.set('componentId', componentId);
-          const dataQs = dataQueryParams.toString();
-          const dataUrl = dataQs
-              ? `${apiBaseUrl}/reports/${reportId}/data?${dataQs}`
-              : `${apiBaseUrl}/reports/${reportId}/data`;
-          const dataRes = await fetch(dataUrl, { headers });
-          if (!dataRes.ok) throw new Error(`Data fetch failed: ${dataRes.status}`);
-          const dataResult = await dataRes.json();
+          const dataResult: any = await client().data(reportId, dataQueryParams);
           data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
           dispatch('dataFetched', {
             data,
@@ -684,7 +663,9 @@
     }
 
     if (isRemotePagination || isProgressiveLoad || isRemoteFilter || isRemoteSort) {
-      opts.ajaxURL = `${apiBaseUrl}/reports/${reportId}/data`;
+      opts.ajaxURL = client().dataUrl(reportId);
+      // Every page Tabulator asks for carries the page's credential, as the widget's own requests do.
+      opts.ajaxConfig = { method: 'GET', headers: client().headers() };
 
       // Static params Tabulator includes in every request
       const extraParams: Record<string, string> = {};
@@ -822,12 +803,10 @@
     }
 
     loading = true;
-    const headers: Record<string, string> = {};
-      if (embedToken) headers['X-Embed-Token'] = embedToken;
 
     try {
       const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
-      const config = await fetchConfigCached(configUrl, headers);
+      const config = await client().config(reportId);
 
       if (componentId && config.namedTabulatorOptions?.[componentId]) {
         options = config.namedTabulatorOptions[componentId];
@@ -843,14 +822,7 @@
 
       const dataParams = reportQuery(params);
       if (componentId) dataParams.set('componentId', componentId);
-      const queryString = dataParams.toString();
-      const url = queryString
-        ? `${apiBaseUrl}/reports/${reportId}/data?${queryString}`
-        : `${apiBaseUrl}/reports/${reportId}/data`;
-
-      const res = await fetch(url, { headers });
-      if (!res.ok) throw new Error(`Data fetch failed: ${res.status}`);
-      const dataResult = await res.json();
+      const dataResult: any = await client().data(reportId, dataParams);
       data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
 
       if (isReady && table) {

@@ -7,13 +7,12 @@ describeDataWidget({
   tag: 'rb-report',
   reportId: 'dashboard-cfo',
   requests: [
+    // one config for the page: its table and charts read the same one (frend/rb-webcomponents/src/shared/rb-client.ts)
     'GET /api/reports/dashboard-cfo/config',
-    'GET /api/reports/dashboard-cfo/data?',
+    'GET /api/reports/dashboard-cfo/data',
     // its table
-    'GET /api/reports/dashboard-cfo/config',
     'GET /api/reports/dashboard-cfo/data?componentId=topCustomers',
-    // its charts, which share one config request
-    'GET /api/reports/dashboard-cfo/config',
+    // its charts
     'GET /api/reports/dashboard-cfo/data?componentId=revenueTrend',
     'GET /api/reports/dashboard-cfo/data?componentId=revenueByCategory',
     'GET /api/reports/dashboard-cfo/data?componentId=arAging',

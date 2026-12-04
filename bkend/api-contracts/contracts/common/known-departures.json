@@ -12,15 +12,6 @@
     "rb-map reads clicksFilter, which MapOptions has not": "the Agora map config panel writes clicksFilter and rb-map reads it, but MapOptions has no such field, so a map config that turns it on loads with an unknown key (Findings, TODO 34)"
   },
   "web-components/rb-report.test.ts": {
-    "rb-report asks: GET /api/reports/dashboard-cfo/config without the embed token": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
-    "rb-report asks: GET /api/reports/dashboard-cfo/config answered 401": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
-    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=topCustomers": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
-    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=revenueTrend": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
-    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=revenueByCategory": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
-    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=arAging": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
-    "rb-report asks: no GET /api/reports/dashboard-cfo/data?componentId=revenueByCountry": "its named tables and charts get report-id, api-base-url and api-key from it but never its embed-token, so on an embedded page they ask without it, are refused and never ask for their data (Findings, TODO 25)",
-    "rb-report asks: GET /api/reports/dashboard-cfo/config once more": "it asks for its own config twice (Findings, TODO 25)",
-    "rb-report asks: GET /api/reports/dashboard-cfo/data? once more": "it asks for its own data twice, each time running every block of the script (Findings, TODO 25)",
     "rb-report tells: no event says what it got": "it sends no event at all, so a host page cannot tell when the dashboard has its data (Findings, TODO 26)",
     "rb-report reloads: no way to reload it": "it has no public method; only its own parameters form makes it ask again (Findings, TODO 26)",
     "rb-report fails: no event says the server refused": "it shows the error and sends no event (Findings, TODO 26)"
@@ -49,12 +40,12 @@
     "splash-progress: main sends, no renderer listens": "splash.html animates its own bar and listens to nothing (Findings, TODO 13)"
   },
   "web-components/conventions.test.ts": {
-    "frend/rb-webcomponents/src/wc/RbChart.wc.svelte:52 rb-chart data: any, elsewhere Record<string, any>[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
-    "frend/rb-webcomponents/src/wc/RbTabulator.wc.svelte:137 rb-tabulator data: any[], elsewhere Record<string, any>[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
-    "frend/rb-webcomponents/src/wc/RbSlicer.wc.svelte:91 rb-slicer height: string, elsewhere string | number | undefined": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
-    "frend/rb-webcomponents/src/wc/RbCubeRenderer.wc.svelte:106 rb-cube-renderer reportParams: any, elsewhere Record<string, string>": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
-    "frend/rb-webcomponents/src/wc/RbTabulator.wc.svelte:138 rb-tabulator columns: ColumnDefinition[], elsewhere any[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
-    "frend/rb-webcomponents/src/wc/RbPivotTable.wc.svelte:101 rb-pivot-table rows: string[], elsewhere any[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
+    "frend/rb-webcomponents/src/wc/RbChart.wc.svelte:38 rb-chart data: any, elsewhere Record<string, any>[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
+    "frend/rb-webcomponents/src/wc/RbTabulator.wc.svelte:126 rb-tabulator data: any[], elsewhere Record<string, any>[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
+    "frend/rb-webcomponents/src/wc/RbSlicer.wc.svelte:77 rb-slicer height: string, elsewhere string | number | undefined": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
+    "frend/rb-webcomponents/src/wc/RbCubeRenderer.wc.svelte:105 rb-cube-renderer reportParams: any, elsewhere Record<string, string>": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
+    "frend/rb-webcomponents/src/wc/RbTabulator.wc.svelte:127 rb-tabulator columns: ColumnDefinition[], elsewhere any[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
+    "frend/rb-webcomponents/src/wc/RbPivotTable.wc.svelte:103 rb-pivot-table rows: string[], elsewhere any[]": "glossary: the same name has the same type in every widget; this one types it its own way today. TODO 26 gives the name one type (the rows shape for data)",
     "frend/rb-webcomponents/src/wc/RbChart.wc.svelte rb-chart: no renderError": "glossary: every data widget has the base attributes, dataFetched, fetchError, renderError and reload(params); this one lacks renderError today. TODO 26 adds it or decides the widget is no data widget",
     "frend/rb-webcomponents/src/wc/RbChart.wc.svelte rb-chart: no reload(params)": "glossary: every data widget has the base attributes, dataFetched, fetchError, renderError and reload(params); this one lacks reload(params) today. TODO 26 adds it or decides the widget is no data widget",
     "frend/rb-webcomponents/src/wc/RbParameters.wc.svelte rb-parameters: no component-id": "glossary: every data widget has the base attributes, dataFetched, fetchError, renderError and reload(params); this one lacks component-id today. TODO 26 adds it or decides the widget is no data widget",
@@ -83,7 +74,7 @@
     "frend/rb-webcomponents/src/wc/RbValue.wc.svelte rb-value: no renderError": "glossary: every data widget has the base attributes, dataFetched, fetchError, renderError and reload(params); this one lacks renderError today. TODO 26 adds it or decides the widget is no data widget",
     "frend/rb-webcomponents/src/wc/RbValue.wc.svelte rb-value: no reload(params)": "glossary: every data widget has the base attributes, dataFetched, fetchError, renderError and reload(params); this one lacks reload(params) today. TODO 26 adds it or decides the widget is no data widget",
     "frend/rb-webcomponents/src/wc/RbDrillRows.wc.svelte:19 rb-drill-rows rows": "glossary: data (rows in an answer); rows is its old name. TODO 26 renames it",
-    "frend/rb-webcomponents/src/wc/RbParameters.wc.svelte:61 rb-parameters lockedParameters": "glossary: lockedParams (locked values); lockedParameters is its old name. TODO 26 renames it"
+    "frend/rb-webcomponents/src/wc/RbParameters.wc.svelte:63 rb-parameters lockedParameters": "glossary: lockedParams (locked values); lockedParameters is its old name. TODO 26 renames it"
   },
   "rest/GlossaryNamesSpec": {},
   "dsl/KeywordRulesSpec": {

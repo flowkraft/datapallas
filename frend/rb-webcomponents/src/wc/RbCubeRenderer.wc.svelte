@@ -28,13 +28,12 @@
   import { announceDemoEvent, announceTourView, getVisibleWindow } from '../shared/demo-ready';
   import { folderTip } from '../shared/folder-tips';
   import type { TourStep } from '../shared/tour';
-  import { refusalMessage, withCsrfHeader } from '../shared/session-request';
+  import { type CubeQuestions, RbRequestError, rbClient } from '../shared/rb-client';
 
   // Props
   export let cubeConfig: any = null;
   export let connectionId: string = '';
   export let apiBaseUrl: string = '';
-  export let apiKey: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
   export let embedToken: string = '';
   /** The cube editor sets it: a `public false` cube is listed, tagged "hidden", instead of left out. */
@@ -1209,48 +1208,18 @@
 
   $: nothingTicked = selectedMeasures.size === 0 && selectedDimensions.size === 0;
 
-  /** The one credential an embedded page can carry, the same one every other rb-* component sends. */
-  function runtimeHeaders(): Record<string, string> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (embedToken) headers['X-Embed-Token'] = embedToken;
-    // Without a token of its own this is the browser's own session asking, and a session write
-    // carries the CSRF token the server issued or the server turns it away (D4).
-    return withCsrfHeader(headers);
-  }
+  /** This widget's client: the address and embed token as they are when it asks. */
+  const client = () => rbClient(apiBaseUrl, embedToken);
 
-  /** `…/reports/{reportId}/cube/{componentId}/{what}`: the three runtime endpoints, and no other. */
-  function runtimeUrl(what: string): string {
-    return apiBaseUrl + '/reports/' + encodeURIComponent(reportId) + '/cube/'
-      + encodeURIComponent(componentId) + '/' + what;
-  }
+  /** The dashboard's live cube (W2): `…/reports/{reportId}/cube/{componentId}/…`. */
+  const liveCube = () => client().reportCube(reportId, componentId);
 
-  /** The credential of whoever is asking: a viewer's embed token, or an author's API key. */
-  function askHeaders(): Record<string, string> {
-    if (runtime) return runtimeHeaders();
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (apiKey) headers['X-API-Key'] = apiKey;
-    return withCsrfHeader(headers);
-  }
-
-  /** The same three questions, asked of the dashboard's cube (W2) or of the author's own (W4.8). */
-  function askUrl(what: string): string {
-    return runtime
-      ? runtimeUrl(what)
-      : apiBaseUrl + '/cubes/' + encodeURIComponent(cubeId) + '/' + what;
-  }
-
-  /** A refused answer carries `{ error }`; anything else says what it was by its status. */
-  async function runtimeAnswer(response: Response, what: string): Promise<any> {
-    const answer = await response.json().catch(() => null);
-    if (!response.ok) {
-      // The status travels with the message: the `error` event says `code` (W4.8), and a host that
-      // tells a refusal from a failure apart can only do so if it is told which this was.
-      const refused: any = new Error(refusalMessage(answer, response.status, what));
-      refused.code = response.status;
-      throw refused;
-    }
-    return answer;
-  }
+  /**
+   * The cube the questions are asked of: the dashboard's (W2), or the author's own (W4.8). A refusal
+   * throws an `RbRequestError`, whose `code` the `error` event says: a host that tells a refusal from
+   * a failure apart can only do so if it is told which this was.
+   */
+  const askedCube = (): CubeQuestions => (runtime ? liveCube() : client().authorCube(cubeId));
 
   /**
    * Everything the result area shows as a failure is also an `error` event (W4.8): a host that
@@ -1281,19 +1250,13 @@
   async function loadAuthorCube() {
     runtimeError = '';
     try {
-      const loaded = await runtimeAnswer(
-        await fetch(apiBaseUrl + '/cubes/' + encodeURIComponent(cubeId), { headers: askHeaders() }),
-        'This cube could not be read');
+      const loaded: any = await client().authorCube(cubeId).load('This cube could not be read');
       // The cube the file keeps this id under, and the connection it was saved with: the host may
       // name both itself, and where it does not, the saved cube's own answer is the one meant.
       if (!cubeName) cubeName = String(loaded?.cubeName ?? '');
       if (!connectionId) connectionId = String(loaded?.connectionId ?? '');
-      cubeConfig = await runtimeAnswer(
-        await fetch(apiBaseUrl + '/cubes/parse-dsl', {
-          method: 'POST',
-          headers: askHeaders(),
-          body: JSON.stringify({ dslCode: String(loaded?.dslCode ?? '') }),
-        }), 'This cube could not be read');
+      cubeConfig = await client().parseCubeDsl({ dslCode: String(loaded?.dslCode ?? '') },
+        'This cube could not be read');
       await tick();
       applyDefaultFields();
     } catch (e: any) {
@@ -1306,14 +1269,9 @@
     const body: any = { dimension, search };
     if (author && currentCubeName()) body.cubeName = currentCubeName();
     if (author && connectionId) body.connectionId = connectionId;
-    const response = await fetch(askUrl('filter-options'), {
-      method: 'POST',
-      headers: askHeaders(),
-      // The values offered are the values of the dashboard as it stands: with Germany picked, the
-      // categories Germany bought (R8).
-      body: JSON.stringify(withDashboardParams(body)),
-    });
-    return await runtimeAnswer(response, 'The values of this field could not be read');
+    // The values offered are the values of the dashboard as it stands: with Germany picked, the
+    // categories Germany bought (R8).
+    return await askedCube().filterOptions(withDashboardParams(body), 'The values of this field could not be read');
   }
 
   /**
@@ -1324,8 +1282,7 @@
   async function loadRuntimeMeta() {
     runtimeError = '';
     try {
-      const response = await fetch(runtimeUrl('meta'), { headers: runtimeHeaders() });
-      const meta = await runtimeAnswer(response, 'This live cube could not be read');
+      const meta: any = await liveCube().meta('This live cube could not be read');
       displayShapes = shapesOf(meta?.display);
       chosenShape = displayShapes[0] ?? '';
       // The opt-ins: a key `/meta` did not send is an opt-in that is off, and its panel is then
@@ -1548,10 +1505,7 @@
       const request = withDashboardParams(runtimeRequest());
       const askedVendor = sqlVendor;
       if (askedVendor) request.dbVendor = askedVendor;
-      const response = await fetch(runtimeUrl('sql'), {
-        method: 'POST', headers: runtimeHeaders(), body: JSON.stringify(request),
-      });
-      const answer = await runtimeAnswer(response, 'The SQL of this question could not be written');
+      const answer: any = await liveCube().sql(request, 'The SQL of this question could not be written');
       sqlText = String(answer?.sql ?? '');
       sqlTextVendor = askedVendor;
       sqlError = '';
@@ -2218,16 +2172,7 @@
     if (viewStorage === 'browser') return writeBrowserView(view);
 
     try {
-      const response = await fetch(runtimeUrl('my-view'), {
-        method: 'PUT',
-        headers: runtimeHeaders(),
-        body: JSON.stringify({ selection: view.selection, collapsed: view.collapsed }),
-      });
-      if (!response.ok) {
-        const answer = await response.json().catch(() => null);
-        viewSaveReason = refusalMessage(answer, response.status, 'Your view was not saved');
-        return false;
-      }
+      await liveCube().saveMyView({ selection: view.selection, collapsed: view.collapsed }, 'Your view was not saved');
       return true;
     } catch (e: any) {
       viewSaveReason = String(e?.message || e || '');
@@ -2240,17 +2185,11 @@
     if (viewStorage === 'browser') return forgetBrowserView();
 
     try {
-      const response = await fetch(runtimeUrl('my-view'), {
-        method: 'DELETE',
-        headers: runtimeHeaders(),
-      });
-      if (!response.ok && response.status !== 404) {
-        viewSaveReason = refusalMessage(await response.json().catch(() => null), response.status,
-          'Your view was not reset');
-        return false;
-      }
+      await liveCube().forgetMyView('Your view was not reset');
       return true;
     } catch (e: any) {
+      // No view saved: there was nothing to forget.
+      if (e instanceof RbRequestError && e.code === 404) return true;
       viewSaveReason = String(e?.message || e || '');
       return false;
     }
@@ -2315,12 +2254,8 @@
     queryRunning = true;
     runtimeLoading = true;
     try {
-      const response = await fetch(askUrl('query'), {
-        method: 'POST',
-        headers: askHeaders(),
-        body: JSON.stringify(withDashboardParams(runtimeRequest())),
-      });
-      const answer = await runtimeAnswer(response, 'This question could not be answered');
+      const answer: any = await askedCube().query(withDashboardParams(runtimeRequest()),
+        'This question could not be answered');
       if (!queryQueued) {
         runtimeRows = Array.isArray(answer?.data) ? answer.data : [];
         runtimeTruncated = !!answer?.truncated;
@@ -2630,11 +2565,8 @@
     }
 
     try {
-      const answer = await runtimeAnswer(await fetch(askUrl('drill'), {
-        method: 'POST',
-        headers: askHeaders(),
-        body: JSON.stringify(withDashboardParams(body)),
-      }), 'The rows behind this number could not be read');
+      const answer: any = await askedCube().drill(withDashboardParams(body),
+        'The rows behind this number could not be read');
       drillRows = Array.isArray(answer?.data) ? answer.data : [];
       drillTruncated = !!answer?.truncated;
       const members = drillMembersOf(measure);
@@ -3100,7 +3032,6 @@
     if (hostEl) {
       if (!connectionId) connectionId = hostEl.getAttribute('connection-id') || '';
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute('api-base-url') || '';
-      if (!apiKey) apiKey = hostEl.getAttribute('api-key') || '';
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!cubeName) cubeName = hostEl.getAttribute('cube-name') || '';
       if (!reportId) reportId = hostEl.getAttribute('report-id') || '';

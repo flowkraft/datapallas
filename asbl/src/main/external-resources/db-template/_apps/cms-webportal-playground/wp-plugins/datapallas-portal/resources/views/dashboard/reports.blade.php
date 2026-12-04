@@ -9,7 +9,6 @@
 <?php 
 // Get configuration from WordPress options or environment
 $api_base_url = get_option('datapallas_api_url', 'http://localhost:9090/api/reporting');
-$api_key = get_option('datapallas_api_key', '');
 ?>
 
 <div class="datapallas-portal wrap">
@@ -30,10 +29,9 @@ $api_key = get_option('datapallas_api_key', '');
     <!-- Report Container -->
     <div id="report-container" style="display: none; margin: 20px 0;">
         <!-- 
-            The Magic: Just 3 attributes needed!
+            The Magic: Just 2 attributes needed!
             - report-code: Which report to load
             - api-base-url: Where the API is
-            - api-key: Authentication
         -->
         <rb-report id="rb-report"></rb-report>
     </div>
@@ -43,8 +41,7 @@ $api_key = get_option('datapallas_api_key', '');
         <h2><?php _e('Integration Code', 'datapallas-portal'); ?></h2>
         <pre style="background: #f5f5f5; padding: 15px; border-radius: 4px; overflow-x: auto;"><code>&lt;rb-report 
     report-code="sales-summary"
-    api-base-url="<?php echo esc_attr($api_base_url); ?>"
-    api-key="YOUR_API_KEY"&gt;
+    api-base-url="<?php echo esc_attr($api_base_url); ?>"&gt;
 &lt;/rb-report&gt;</code></pre>
         <p class="description">
             <?php _e('That\'s it! The component automatically:', 'datapallas-portal'); ?>
@@ -67,16 +64,14 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Configuration from WordPress
     const API_BASE_URL = '<?php echo esc_js($api_base_url); ?>';
-    const API_KEY = '<?php echo esc_js($api_key); ?>';
     
     reportSelect.addEventListener('change', function() {
         const reportCode = this.value;
         
         if (reportCode) {
-            // Set the 3 required attributes
+            // Set the 2 required attributes
             rbReport.setAttribute('report-code', reportCode);
             rbReport.setAttribute('api-base-url', API_BASE_URL);
-            rbReport.setAttribute('api-key', API_KEY);
             
             // Show the report
             reportContainer.style.display = 'block';
