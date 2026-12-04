@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Run a READ-ONLY SQL query through the Agora's Chat2DB engine (see ../SKILL.md). python3 standard library only."""
-import argparse, csv, io, json, os, re, sys, urllib.error, urllib.request
+import argparse
+import csv
+import io
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
 
 # Today's read-only check, unchanged from the old db_query tool.
 DANGEROUS = [r"\bDELETE\b", r"\bDROP\b", r"\bTRUNCATE\b", r"\bUPDATE\b", r"\bALTER\b", r"\bINSERT\b",
@@ -24,7 +32,7 @@ def private_url():
 
 def private_query(code, sql, title, keep):
     """--private: the key-proxy runs it and sends the rows to the user's sensitive-data pad; back come the row count and the columns."""
-    body = {"title": title, "connection_code": code, "query": sql}
+    body = {"title": title, "connectionId": code, "sql": sql}
     if keep:
         body["keep"] = keep
     req = urllib.request.Request(private_url(), data=json.dumps(body).encode("utf-8"),
@@ -35,7 +43,7 @@ def private_query(code, sql, title, keep):
     except urllib.error.HTTPError as e:
         try:
             msg = (json.loads(e.read().decode("utf-8")).get("error") or {}).get("message")
-        except Exception:
+        except (ValueError, AttributeError):
             msg = None
         print(f"Private query refused (HTTP {e.code}): {msg or e.reason}", file=sys.stderr)
         return 1
@@ -97,7 +105,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.list:
-            codes = call("/api/health", timeout=15).get("connections") or []
+            codes = call("/api/health", timeout=15).get("connectionIds") or []
             print("\n".join(codes) if codes else "No database is connected in Chat2DB (the user connects one on /chat2db).")
             return 0
         if a.connection_code is None or a.sql is None:
@@ -116,14 +124,14 @@ def main(argv=None):
                     ap.error(f"--keep {k}: NAME=column, NAME in upper case letters, digits and _")
                 keep[name] = col
             return private_query(a.connection_code, a.sql, a.private, keep)
-        payload = call("/api/sql", {"query": a.sql, "connection_code": a.connection_code})
+        payload = call("/api/sql", {"sql": a.sql, "connectionId": a.connection_code})
     except urllib.error.HTTPError as e:
         try:
-            detail = json.loads(e.read().decode("utf-8")).get("detail")
-        except Exception:
+            detail = json.loads(e.read().decode("utf-8")).get("message")
+        except (ValueError, AttributeError):
             detail = str(e)
         if e.code == 400:
-            print(f"Chat2DB cannot run it on '{a.connection_code}': {detail} (connect the database on /chat2db first)", file=sys.stderr)
+            print(f"Chat2DB cannot run it on '{a.connection_code}': {detail}", file=sys.stderr)
         else:
             print(f"Query failed (HTTP {e.code}): {detail}", file=sys.stderr)
         return 1

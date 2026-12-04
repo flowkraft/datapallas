@@ -519,7 +519,7 @@ function dropStaleThinking(headers, j) {
 
 // ---------------------------------------------------------------- the private query (the sensitive-data pad)
 //
-// POST /_private-query { title, connection_code, query, keep? } -> { ok, rows, columns }: the db-query skill's --private. An agent's query
+// POST /_private-query { title, connectionId, sql, keep? } -> { ok, rows, columns }: the db-query skill's --private. An agent's query
 // whose rows the user sees and the agent (and so the AI vendor behind it) does not: the rows go to the sensitive-data pad of the call or
 // meeting the agent is in (the hub's /api/sensitive/tools, ui-startpage/src/services/sensitive/pad.ts); the agent gets back how many rows
 // there are and their columns. Only an agent's own Linux user may ask (the kernel names the uid of the connection; agent-users.conf says
@@ -590,10 +590,10 @@ function privateQuery(state, req, res, info, done) {
     let x;
     try { x = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { refuse(res, 400, 'not JSON'); return done(400, { agent }); }
     const title = typeof x?.title === 'string' ? x.title.trim() : '';
-    if (size > PQ_BODY_MAX || !title || title.length > 200 || typeof x.query !== 'string' || !x.query.trim() || typeof x.connection_code !== 'string') {
-      refuse(res, 400, 'a private query is { title (1 to 200 characters), connection_code, query }'); return done(400, { agent });
+    if (size > PQ_BODY_MAX || !title || title.length > 200 || typeof x.sql !== 'string' || !x.sql.trim() || typeof x.connectionId !== 'string') {
+      refuse(res, 400, 'a private query is { title (1 to 200 characters), connectionId, sql }'); return done(400, { agent });
     }
-    const word = notReadOnly(x.query);
+    const word = notReadOnly(x.sql);
     if (word) { refuse(res, 400, `BLOCKED: destructive SQL detected (${word}); a private query is read-only`); return done(400, { agent, blocked: word }); }
     const hub = (body) => postJson(pq.hub, { agent, ...body }, { 'x-sensitive-key': pq.key });
     const room = await hub({ op: 'room' });
@@ -604,7 +604,7 @@ function privateQuery(state, req, res, info, done) {
     if (keepAsked && (typeof x.keep !== 'object' || Array.isArray(x.keep) || !Object.entries(x.keep).every(([n, c]) => /^[A-Z][A-Z0-9_]{0,39}$/.test(n) && typeof c === 'string'))) {
       refuse(res, 400, 'keep is { NAME: "column" }: names of upper case letters, digits and _'); return done(400, { agent });
     }
-    let sql = x.query;
+    let sql = x.sql;
     const names = valuesIn(sql);
     if (names.length) {
       const v = await hub({ op: 'values', get: names });
@@ -617,10 +617,10 @@ function privateQuery(state, req, res, info, done) {
       }
       sql = fillValues(sql, have);
     }
-    const out = await postJson(new URL('/api/sql', pq.chat2db), { query: sql, connection_code: x.connection_code });
+    const out = await postJson(new URL('/api/sql', pq.chat2db), { sql, connectionId: x.connectionId });
     const pad = { title, source: 'db-query', sql };
     if (out.status !== 200 || !out.json) {
-      const detail = out.json && (out.json.detail || out.json.error) ? String(out.json.detail || out.json.error) : `Chat2DB answered ${out.status || 'nothing'}`;
+      const detail = out.json && out.json.message ? String(out.json.message) : `Chat2DB answered ${out.status || 'nothing'}`;
       await hub({ op: 'write', pad: { ...pad, title: `${title} (failed)`, kind: 'text', text: detail.slice(0, 100000) } });
       refuse(res, 502, 'the query failed: its error is on the user\'s pad (it may quote data), ask the user what it says if you need to');
       return done(502, { agent, chat2db: out.status });
@@ -640,7 +640,7 @@ function privateQuery(state, req, res, info, done) {
     const wrote = await hub({ op: 'write', pad: { ...pad, kind: 'table', columns, rows, ...(keep ? { keep } : {}) } });
     if (wrote.status === 409) { refuse(res, 409, 'no call: the call or meeting ended before the rows came; nothing is kept'); return done(409, { agent }); }
     if (wrote.status !== 200) { refuse(res, 502, `the Agora did not keep the rows${wrote.json && wrote.json.error ? `: ${String(wrote.json.error).slice(0, 200)}` : ''}`); return done(502, { agent, hub: wrote.status }); }
-    answer(200, { ok: true, rows: typeof out.json.row_count === 'number' ? out.json.row_count : rows.length, columns, pad: 'written: the user sees the rows on the sensitive-data pad; you do not' });
+    answer(200, { ok: true, rows: typeof out.json.totalRows === 'number' ? out.json.totalRows : rows.length, columns, pad: 'written: the user sees the rows on the sensitive-data pad; you do not' });
     done(200, { agent, rows: rows.length });
   });
 }

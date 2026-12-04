@@ -10,9 +10,9 @@ compatibility: python3; the Chat2DB service of the Agora running.
 # Query a database (db-query)
 
 I never open a database myself: my container has no database drivers. The script sends the SQL to the Chat2DB
-engine (the Agora's `chat2db` service), which holds the JDBC drivers and one live connection per DataPallas
-connection code, runs the query and returns the rows. A database can be queried only after it was connected in
-Chat2DB (the user does it on the `/chat2db` page).
+engine (the Agora's `chat2db` service), which has DataPallas run it on the databases connected in Chat2DB (DataPallas
+refuses anything but one read-only query) and returns the rows. A database can be queried only after it was connected
+in Chat2DB (the user does it on the `/chat2db` page).
 
 ```bash
 python3 <skill directory>/scripts/db_query.py --list                                     # the connection codes Chat2DB has connected

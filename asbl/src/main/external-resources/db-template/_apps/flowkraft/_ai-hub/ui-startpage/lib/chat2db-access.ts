@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
+import { errorAnswer, messageOf } from '@/lib/error-answer';
 
 /**
  * What the Chat2DB routes ask DataPallas before they forward anything to the Chat2DB sidecar:
@@ -41,44 +42,32 @@ const DP_TARGET = process.env.DP_API_URL || 'http://localhost:9090/api';
  * database, and it does not know who is asking — so it is not itself a boundary. A question naming a
  * code somebody else connected must be refused here exactly as the connect would have been.
  */
-export async function refuseUnlessAllowed(request: NextRequest, connectionCode: string): Promise<Response | null> {
-  const verdict = await askDataPallas(request, connectionCode);
+export async function refuseUnlessAllowed(request: NextRequest, connectionId: string): Promise<Response | null> {
+  const verdict = await askDataPallas(request, connectionId);
   return 'refusal' in verdict ? verdict.refusal : null;
 }
 
-/** A connection's details as DataPallas holds them: its name and its `dbserver` block (secrets masked, as in every REST answer). */
-export type AllowedConnection = { name: string; dbserver: Record<string, unknown> };
-
 /**
- * The same check as {@link refuseUnlessAllowed}, keeping DataPallas's answer: the details Chat2DB connects with are the
- * ones DataPallas returned for this caller, never the ones a request brings. A yes without a `databaseserver` block is
- * refused like any other answer that is not a yes.
+ * The same check as {@link refuseUnlessAllowed}, for a connect: DataPallas's yes must also describe a database (a
+ * `databaseserver` block), or there is nothing for Chat2DB to ask about. Chat2DB is then sent only the id: what the
+ * connection is, it asks DataPallas itself.
  */
-export async function allowedConnection(
-  request: NextRequest,
-  connectionCode: string,
-): Promise<{ refusal: Response } | { connection: AllowedConnection }> {
-  const verdict = await askDataPallas(request, connectionCode);
-  if ('refusal' in verdict) return verdict;
-  const body = (await verdict.answer.json().catch(() => null)) as
-    | { connection?: { name?: unknown; databaseserver?: unknown } | null }
-    | null;
-  const dbserver = body?.connection?.databaseserver;
-  if (!dbserver || typeof dbserver !== 'object' || Array.isArray(dbserver)) {
-    return {
-      refusal: NextResponse.json(
-        { detail: `'${connectionCode}' is not a database connection DataPallas could describe.` },
-        { status: 403 },
-      ),
-    };
-  }
-  const name = typeof body?.connection?.name === 'string' && body.connection.name ? body.connection.name : connectionCode;
-  return { connection: { name, dbserver: dbserver as Record<string, unknown> } };
+export async function refuseUnlessDatabase(request: NextRequest, connectionId: string): Promise<Response | null> {
+  const verdict = await askDataPallas(request, connectionId);
+  if ('refusal' in verdict) return verdict.refusal;
+  const body: unknown = await verdict.answer.json().catch(() => null);
+  const connection = isRecord(body) && isRecord(body.connection) ? body.connection : null;
+  return connection && isRecord(connection.databaseserver)
+    ? null
+    : errorAnswer(403, `'${connectionId}' is not a database connection DataPallas could describe.`);
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 async function askDataPallas(
   request: NextRequest,
-  connectionCode: string,
+  connectionId: string,
 ): Promise<{ refusal: Response } | { answer: Response }> {
   const headers = new Headers();
   const cookie = request.headers.get('cookie');
@@ -86,21 +75,14 @@ async function askDataPallas(
 
   let verdict: Response;
   try {
-    verdict = await fetch(`${DP_TARGET}/connections/${encodeURIComponent(connectionCode)}`, {
+    verdict = await fetch(`${DP_TARGET}/connections/${encodeURIComponent(connectionId)}`, {
       method: 'GET',
       headers,
       redirect: 'manual',
     });
-  } catch (e: any) {
+  } catch (e) {
     return {
-      refusal: NextResponse.json(
-        {
-          detail: 'DataPallas is not reachable, so this connection could not be checked.',
-          target: DP_TARGET,
-          error: String(e?.message || e),
-        },
-        { status: 502 },
-      ),
+      refusal: errorAnswer(502, `DataPallas is not reachable at ${DP_TARGET}, so this connection could not be checked: ${messageOf(e)}`),
     };
   }
 
@@ -112,14 +94,11 @@ async function askDataPallas(
   const status = verdict.status === 401 || verdict.status === 403 ? verdict.status : 403;
 
   return {
-    refusal: NextResponse.json(
-      {
-        detail:
-          status === 401
-            ? 'Sign in to DataPallas before connecting a database here.'
-            : `You are not allowed to use the connection '${connectionCode}'.`,
-      },
-      { status },
+    refusal: errorAnswer(
+      status,
+      status === 401
+        ? 'Sign in to DataPallas before connecting a database here.'
+        : `You are not allowed to use the connection '${connectionId}'.`,
     ),
   };
 }

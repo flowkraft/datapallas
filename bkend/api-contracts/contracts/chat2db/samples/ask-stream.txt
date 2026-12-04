@@ -1,13 +1,13 @@
 # What Chat2DB streams for a question (POST /api/ask/stream), its model answering with model-stream.txt and its
 # database the started server's sample Northwind connection: delta frames as Athena types, one done frame with the
-# SQL and its rows, then [DONE]. chat2db/test_stream.py checks Chat2DB streams these frames (execution_time_ms left
+# SQL and its rows, then [DONE]. chat2db/test_stream.py checks Chat2DB streams these frames (executionTimeMs left
 # out); chat2db/agora-side.test.ts checks the Agora's route passes them on and its browser transport reads them.
 # Lines starting with # are left out.
 data: {"type": "delta", "text": "Here are the first three customers.\n\n"}
 
 data: {"type": "delta", "text": "```sql\nSELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3\n```"}
 
-data: {"type": "done", "question": "Which are the first three customers?", "sql": "SELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3", "data": [{"CustomerID": "ALFKI", "CompanyName": "Alfreds Futterkiste"}, {"CustomerID": "ANATR", "CompanyName": "Ana Trujillo Emparedados y helados"}, {"CustomerID": "ANTON", "CompanyName": "Antonio Moreno Taquer\u00eda"}], "row_count": 3, "execution_time_ms": 5.241, "explanation": "Here are the first three customers.", "viz_image": null, "text_response": null, "plantuml_code": null, "html_content": null, "content_segments": [{"type": "narrative", "content": "Here are the first three customers."}, {"type": "sql_results", "content": "SELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3"}], "error": null, "raw_content": "Here are the first three customers.\n\n```sql\nSELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3\n```"}
+data: {"type": "done", "question": "Which are the first three customers?", "sql": "SELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3", "data": [{"CustomerID": "ALFKI", "CompanyName": "Alfreds Futterkiste"}, {"CustomerID": "ANATR", "CompanyName": "Ana Trujillo Emparedados y helados"}, {"CustomerID": "ANTON", "CompanyName": "Antonio Moreno Taquería"}], "totalRows": 3, "executionTimeMs": 5.241, "truncated": false, "explanation": "Here are the first three customers.", "vizImage": null, "textResponse": null, "plantumlCode": null, "htmlContent": null, "contentSegments": [{"type": "narrative", "content": "Here are the first three customers."}, {"type": "sql_results", "content": "SELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3"}], "rawContent": "Here are the first three customers.\n\n```sql\nSELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3\n```"}
 
 data: [DONE]
 

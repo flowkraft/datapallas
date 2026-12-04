@@ -2,18 +2,18 @@
 # `METHOD /path | body Model | headers a, b`, then `Model.field | type, required|default x`.
 # chat2db/test_routes.py writes these lines from app.openapi() and compares, both ways. The Agora's Chat2DB routes
 # (app/api/chat2db) send these requests: chat2db/agora-side.test.ts checks theirs against this file.
+# On the wire it uses DataPallas's names (common/glossary.json): camelCase, connectionId, the rows as {data, totalRows,
+# executionTimeMs, truncated}, failures as {error, message}; the stream's error frame is {type: "error", message}.
 # A changed route or field: update this file, Chat2DB and the Agora in the same commit.
-AskRequest.connection_code | string or null, default None
+AskRequest.connectionId | string or null, default None
 AskRequest.images | array of string, default []
 AskRequest.question | string, required
-AskRequest.send_schema | boolean, default True
-ConnectRequest.connection_code | string, required
-ConnectRequest.connection_name | string or null, default None
-ConnectRequest.dbserver | object or null, default None
+AskRequest.sendSchema | boolean, default True
+ConnectRequest.connectionId | string, required
 GET /api/health
 POST /api/ask | body AskRequest | headers x-chat2db-key, x-datapallas-user
 POST /api/ask/stream | body AskRequest | headers x-chat2db-key, x-datapallas-user
 POST /api/connect | body ConnectRequest | headers x-chat2db-key
 POST /api/sql | body SqlRequest
-SqlRequest.connection_code | string or null, default None
-SqlRequest.query | string, required
+SqlRequest.connectionId | string or null, default None
+SqlRequest.sql | string, required

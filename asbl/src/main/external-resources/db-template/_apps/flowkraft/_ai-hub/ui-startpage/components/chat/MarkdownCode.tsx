@@ -57,7 +57,7 @@ function CodeBlock({ code, highlightedHtml, lang = "" }: { code: string; highlig
  *   - any other fenced block → plain dark code block
  *   - inline code → styled inline
  *
- * chat2db/Athena's SQL and Python charts arrive as structured content_segments instead
+ * chat2db/Athena's SQL and Python charts arrive as structured contentSegments instead
  * (executed server-side), so they never reach here — but her narrative CAN carry a ```svg,
  * and now renders it, for free.
  */

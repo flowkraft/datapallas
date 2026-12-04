@@ -45,10 +45,10 @@ test("no pictures: the message is the text, as before", async () => {
 });
 
 test("Athena's turn: Chat2DB gets the pictures as `images`, none as an empty list", async () => {
-  const sent = capture('data: {"type":"done","text_response":"ok"}\n\n');
+  const sent = capture('data: {"type":"done","textResponse":"ok"}\n\n');
   await chat2dbStreamOne(messages().set, "a", "chart this", new AbortController().signal, true, "db-northwind", [PIC]);
   await chat2dbStreamOne(messages().set, "a", "hi", new AbortController().signal, false, "");
   assert.equal(sent[0].url, "/api/chat2db");
-  assert.deepEqual(sent[0].body, { question: "chart this", send_schema: true, connection_code: "db-northwind", images: [PIC] });
+  assert.deepEqual(sent[0].body, { question: "chart this", sendSchema: true, connectionId: "db-northwind", images: [PIC] });
   assert.deepEqual(sent[1].body.images, []);
 });

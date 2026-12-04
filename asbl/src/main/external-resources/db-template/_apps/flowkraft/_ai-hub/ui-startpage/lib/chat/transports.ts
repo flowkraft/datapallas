@@ -1,8 +1,18 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { ChatMessage } from "./types";
+import type { Chat2DBResponse, ChatMessage } from "./types";
 import { userContent } from "../hub-window/pictures";
 
 type SetMessages = Dispatch<SetStateAction<ChatMessage[]>>;
+
+/** One frame of Chat2DB's stream (contracts/chat2db/samples/ask-stream.txt). */
+type Chat2DBFrame =
+  | { type: "delta"; text?: string }
+  | ({ type: "done" } & Chat2DBResponse)
+  | { type: "error"; message?: string };
+
+/** What a thrown value says. */
+const messageOf = (thrown: unknown) => (thrown instanceof Error ? thrown.message : String(thrown));
+const isAbort = (thrown: unknown) => thrown instanceof Error && thrown.name === "AbortError";
 
 /** A transport streams one assistant turn: it drives the message identified by
  *  `assistantId` from "streaming" to its terminal state (done | stopped | error).
@@ -21,7 +31,7 @@ export type StreamOne = (
  *
  *  Athena's narrative arrives as {type:"delta"} frames as she types, then one
  *  {type:"done", ...full structured result...} (executed SQL / table / chart) or
- *  {type:"error"}. Abort (Stop) keeps whatever streamed and tags the turn "stopped". */
+ *  {type:"error", message}. Abort (Stop) keeps whatever streamed and tags the turn "stopped". */
 export async function chat2dbStreamOne(
   setMessages: SetMessages,
   assistantId: string,
@@ -29,7 +39,7 @@ export async function chat2dbStreamOne(
   signal: AbortSignal,
   sendSchema: boolean,
   /** The connected database the question is about; "" asks a product question. */
-  connectionCode: string,
+  connectionId: string,
   /** Pictures with the question: Chat2DB sends them to Athena after its prompt (letta_chat2db.py user_content). */
   pictures: string[] = [],
 ): Promise<void> {
@@ -38,16 +48,16 @@ export async function chat2dbStreamOne(
     const res = await fetch("/api/chat2db", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question, send_schema: sendSchema, connection_code: connectionCode, images: pictures }),
+      body: JSON.stringify({ question, sendSchema, connectionId, images: pictures }),
       signal,
     });
 
     if (!res.ok || !res.body) {
-      const err = await res.json().catch(() => ({ detail: res.statusText }));
+      const err = await res.json().catch(() => ({ message: res.statusText }));
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
-            ? { ...m, status: "error", response: { error: err.detail || err.error || "Request failed" } }
+            ? { ...m, status: "error", response: { error: err.message || err.error || "Request failed" } }
             : m,
         ),
       );
@@ -69,7 +79,7 @@ export async function chat2dbStreamOne(
         if (!dataLine) continue;
         const payload = dataLine.slice(5).trim();
         if (payload === "[DONE]") continue;
-        let ev: any;
+        let ev: Chat2DBFrame;
         try {
           ev = JSON.parse(payload);
         } catch {
@@ -79,23 +89,23 @@ export async function chat2dbStreamOne(
           acc += ev.text || "";
           setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, content: acc } : m)));
         } else if (ev.type === "done") {
-          const { type: _t, ...result } = ev;
+          const result: Chat2DBResponse = Object.fromEntries(Object.entries(ev).filter(([key]) => key !== "type"));
           setMessages((prev) =>
             prev.map((m) => (m.id === assistantId ? { ...m, status: "done", response: result } : m)),
           );
         } else if (ev.type === "error") {
           setMessages((prev) =>
-            prev.map((m) => (m.id === assistantId ? { ...m, status: "error", response: { error: ev.detail || "error" } } : m)),
+            prev.map((m) => (m.id === assistantId ? { ...m, status: "error", response: { error: ev.message || "error" } } : m)),
           );
         }
       }
     }
-  } catch (e: any) {
-    if (signal.aborted || e?.name === "AbortError") {
+  } catch (e) {
+    if (signal.aborted || isAbort(e)) {
       setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, status: "stopped" } : m)));
     } else {
       setMessages((prev) =>
-        prev.map((m) => (m.id === assistantId ? { ...m, status: "error", response: { error: String(e?.message || e) } } : m)),
+        prev.map((m) => (m.id === assistantId ? { ...m, status: "error", response: { error: messageOf(e) } } : m)),
       );
     }
   }
@@ -174,12 +184,12 @@ export async function openaiStreamOne(
       status: acc.trim() ? "done" : "error",
       response: acc.trim() ? undefined : { error: "The agent returned an empty reply." },
     });
-  } catch (e: any) {
+  } catch (e) {
     // Abort (Cancel) → keep whatever streamed so far and tag the turn "stopped".
-    if (signal.aborted || e?.name === "AbortError") {
+    if (signal.aborted || isAbort(e)) {
       patch({ status: "stopped", content: acc });
     } else {
-      patch({ status: "error", response: { error: e?.message || "Connection error" }, content: acc });
+      patch({ status: "error", response: { error: messageOf(e) || "Connection error" }, content: acc });
     }
   }
 }

@@ -222,8 +222,9 @@ class TestTheCanvasesSkillAgainstTheStartedServer:
 class TestTheDbQuerySkillAgainstChat2DB:
     def test_it_lists_runs_sql_and_runs_a_private_query_through_routes_chat2db_and_the_key_proxy_have(self, sent, stub, monkeypatch):
         # given
-        chat2db = stub({"GET /api/health": (200, {"status": "ok", "connections": ["northwind"]}),
-                        "POST /api/sql": (200, {"data": [{"answer": 1}], "row_count": 1})})
+        chat2db = stub({"GET /api/health": (200, {"status": "ok", "connected": True, "connectionIds": ["northwind"]}),
+                        "POST /api/sql": (200, {"data": [{"answer": 1}], "totalRows": 1, "executionTimeMs": 3,
+                                                "truncated": False})})
         key_proxy = stub({"POST /_private-query": (200, {"ok": True, "rows": 1, "columns": ["answer"]})})
         monkeypatch.setenv("CHAT2DB_URL", chat2db.base_url)
         monkeypatch.setenv("PRIVATE_QUERY_URL", f"{key_proxy.base_url}/_private-query")

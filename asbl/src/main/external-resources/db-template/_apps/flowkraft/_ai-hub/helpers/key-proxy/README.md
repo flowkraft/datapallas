@@ -126,7 +126,7 @@ in `keys.json`), never to a caller inside the namespace (Letta Code or an agent)
 ## The private query: `/_private-query`
 
 The sensitive-data pad of calls and meetings (`AGENTS_SENSITIVE_PAD=on`; the hub's `src/services/sensitive/pad.ts`). The db-query
-skill's `--private "<title>"` sends `POST /_private-query` with `{ title, connection_code, query, keep? }`; the proxy runs the query on
+skill's `--private "<title>"` sends `POST /_private-query` with `{ title, connectionId, sql, keep? }`; the proxy runs the query on
 Chat2DB and hands the rows to the hub, for the pad of the call or meeting that agent is in, and answers the agent only
 `{ ok, rows, columns }`: the row count and the column names, never a value.
 

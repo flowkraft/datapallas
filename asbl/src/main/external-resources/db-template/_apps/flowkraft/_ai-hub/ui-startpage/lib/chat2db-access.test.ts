@@ -1,5 +1,6 @@
-// What the Agora's Chat2DB routes forward (app/api/chat2db/connect/route.ts, app/api/chat2db/route.ts): the connection details
-// come from DataPallas's answer for the caller, never from the request, and every call carries this install's Chat2DB key.
+// What the Agora's Chat2DB routes forward (app/api/chat2db/connect/route.ts, app/api/chat2db/route.ts): only the connection's
+// id, once DataPallas let the caller use it (Chat2DB asks DataPallas the rest itself), never details from the request, and
+// every call carries this install's Chat2DB key. Refusals answer DataPallas's error shape {error, message}.
 // fetch is stubbed (DataPallas and Chat2DB both): nothing is started. Run with
 // `npx --yes tsx@4.21.0 --test lib/chat2db-access.test.ts`.
 import { after, test } from "node:test";
@@ -49,11 +50,11 @@ function post(path: string, body: unknown) {
 const connect = async (req: NextRequest) => (await import("../app/api/chat2db/connect/route")).POST(req);
 const ask = async (req: NextRequest) => (await import("../app/api/chat2db/route")).POST(req);
 
-test("connect forwards DataPallas's details for the code; the browser's dbserver and name are ignored", async () => {
+test("connect forwards only the id DataPallas let the caller use; the browser's details and name are ignored", async () => {
   const sent = stub(() => Response.json({ connection: { code: "db-sales", name: "Sales", databaseserver: DP_DBSERVER } }));
   const res = await connect(post("/api/chat2db/connect", {
-    connection_code: "db-sales",
-    connection_name: "mine",
+    connectionId: "db-sales",
+    connectionName: "mine",
     dbserver: { type: "sqlite", database: "/etc/passwd", host: "elsewhere.example" },
   }));
   assert.equal(res.status, 200);
@@ -61,28 +62,29 @@ test("connect forwards DataPallas's details for the code; the browser's dbserver
   assert.equal(sent[0].headers.get("cookie"), "JSESSIONID=abc");
   const toChat2db = sent.find((s) => s.url === "http://chat2db.test/api/connect");
   assert.ok(toChat2db, "Chat2DB was called");
-  assert.deepEqual(JSON.parse(toChat2db.body), { connection_code: "db-sales", connection_name: "Sales", dbserver: DP_DBSERVER });
+  assert.deepEqual(JSON.parse(toChat2db.body), { connectionId: "db-sales" });
   assert.ok(!toChat2db.body.includes("elsewhere.example") && !toChat2db.body.includes("/etc/passwd"));
   assert.equal(toChat2db.headers.get("x-chat2db-key"), KEY);
 });
 
 test("connect is refused, and Chat2DB not called, when DataPallas refuses the code", async () => {
   const sent = stub(() => new Response(null, { status: 403 }));
-  const res = await connect(post("/api/chat2db/connect", { connection_code: "db-other", dbserver: { host: "x" } }));
+  const res = await connect(post("/api/chat2db/connect", { connectionId: "db-other", dbserver: { host: "x" } }));
   assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: "Forbidden", message: "You are not allowed to use the connection 'db-other'." });
   assert.equal(sent.filter((s) => s.url.startsWith("http://chat2db.test")).length, 0);
 });
 
 test("connect is refused when DataPallas's yes holds no database server", async () => {
   const sent = stub(() => Response.json({ connection: { code: "eml", emailserver: { host: "smtp" } } }));
-  const res = await connect(post("/api/chat2db/connect", { connection_code: "eml", dbserver: { type: "sqlite", database: "/x" } }));
+  const res = await connect(post("/api/chat2db/connect", { connectionId: "eml", dbserver: { type: "sqlite", database: "/x" } }));
   assert.equal(res.status, 403);
   assert.equal(sent.filter((s) => s.url.startsWith("http://chat2db.test")).length, 0);
 });
 
 test("a question carries the key and the caller's name", async () => {
   const sent = stub(() => Response.json({ connection: { databaseserver: DP_DBSERVER } }));
-  const res = await ask(post("/api/chat2db", { question: "how many?", connection_code: "db-sales" }));
+  const res = await ask(post("/api/chat2db", { question: "how many?", connectionId: "db-sales" }));
   assert.equal(res.status, 200);
   const toChat2db = sent.find((s) => s.url === "http://chat2db.test/api/ask/stream");
   assert.ok(toChat2db);

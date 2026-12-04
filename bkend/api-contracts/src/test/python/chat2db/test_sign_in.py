@@ -62,8 +62,11 @@ class TestChat2DBsDoorsAgainstSignIn:
         with TestClient(api.app) as client:
             # when
             health = client.get("/api/health")
-            sql = client.post("/api/sql", json={"query": "select 1"})
+            sql = client.post("/api/sql", json={"sql": "select 1"})
 
-        # then: health answers; the SQL door gets past the door to its own question (no connection is open)
+        # then: health answers; the SQL door gets past the door to its own question (no database is connected),
+        # answered in the error shape
         assert health.status_code == 200
         assert sql.status_code == 400
+        assert sql.json() == {"error": "Bad Request",
+                              "message": "Not connected to a database. Call /api/connect first."}

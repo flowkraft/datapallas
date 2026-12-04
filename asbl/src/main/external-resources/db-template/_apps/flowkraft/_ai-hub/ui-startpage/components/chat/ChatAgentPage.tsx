@@ -199,13 +199,13 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            connection_code: selectedCode,
+            connectionId: selectedCode,
           }),
         });
         const data = await res.json();
         if (!res.ok) {
           setConnStatus("error");
-          setConnError(data.detail || "Connection failed");
+          setConnError(data.message || "Connection failed");
           return;
         }
       } else {
@@ -502,7 +502,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                   const r = msg.response;
                   const isLastAssistant = messages[messages.length - 1]?.id === msg.id;
                   // Copy the raw markdown once the turn completed — or was stopped with partial content.
-                  const copyText = r?.raw_content ?? (msg.status === "done" || msg.status === "stopped" ? msg.content : "");
+                  const copyText = r?.rawContent ?? (msg.status === "done" || msg.status === "stopped" ? msg.content : "");
                   return (
                     <Message key={msg.id} from="assistant" id={isLastAssistant ? "chat-assistant-last" : undefined} data-testid="chat-message" data-status={msg.status}>
                       <MessageAvatar className="h-9 w-9"><Avatar size={36} /></MessageAvatar>
@@ -596,9 +596,9 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                             </div>
                           ))}
 
-                        {/* Answer body — Athena's ordered content_segments, or a plain-markdown reply */}
-                        {!r?.error && r?.content_segments ? (
-                          r.content_segments.map((seg: { type: string; content: string }, segIdx: number) => (
+                        {/* Answer body — Athena's ordered contentSegments, or a plain-markdown reply */}
+                        {!r?.error && r?.contentSegments ? (
+                          r.contentSegments.map((seg: { type: string; content: string }, segIdx: number) => (
                             <React.Fragment key={segIdx}>
                               {seg.type === "narrative" && (
                                 <MessageResponse data-testid="chat-message-text" className="bg-chat-assistant-bg text-chat-assistant-fg">
@@ -620,9 +620,9 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                                   )}
                                   {r.data && r.data.length > 0 && (
                                     <div id={isLastAssistant ? "chat-last-table" : undefined} data-testid="chat-table" className="overflow-x-auto rounded-xl border text-sm">
-                                      <div id={isLastAssistant ? "chat-last-table-count" : undefined} data-testid="chat-table-count" data-rows={r.row_count} className="px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
-                                        {r.row_count} row{r.row_count !== 1 ? "s" : ""}
-                                        {r.execution_time_ms ? ` · ${r.execution_time_ms.toFixed(0)} ms` : ""}
+                                      <div id={isLastAssistant ? "chat-last-table-count" : undefined} data-testid="chat-table-count" data-rows={r.totalRows} className="px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
+                                        {r.totalRows} row{r.totalRows !== 1 ? "s" : ""}
+                                        {r.executionTimeMs ? ` · ${r.executionTimeMs.toFixed(0)} ms` : ""}
                                       </div>
                                       <table className="w-full text-left text-xs">
                                         <thead>
@@ -646,28 +646,28 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                                       </table>
                                       {r.data.length > 20 && (
                                         <div data-testid="chat-table-more" className="px-3 py-1.5 text-xs text-base-content/60 border-t bg-base-200/50">
-                                          Showing 20 of {r.row_count} rows
+                                          Showing 20 of {r.totalRows} rows
                                         </div>
                                       )}
                                     </div>
                                   )}
                                 </>
                               )}
-                              {seg.type === "viz" && r.viz_image && (
+                              {seg.type === "viz" && r.vizImage && (
                                 <div id={isLastAssistant ? "chat-last-viz" : undefined} data-testid="chat-viz" className="overflow-hidden rounded-xl border">
                                   <div className="flex justify-between items-center px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
                                     <span>Visualization</span>
                                     <button
                                       id={isLastAssistant ? "btn-chat-viz-fullscreen" : undefined}
                                       data-testid="chat-viz-fullscreen"
-                                      onClick={() => openImageInBrowser(r.viz_image!)}
+                                      onClick={() => openImageInBrowser(r.vizImage!)}
                                       className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs transition-colors hover:bg-base-200"
                                     >
                                       <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-3 w-3"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" /></svg> View Full Screen
                                     </button>
                                   </div>
                                   <div className="p-4 bg-base-100 flex justify-center">
-                                    <img src={`data:image/png;base64,${r.viz_image}`} alt="Visualization" className="max-w-full" />
+                                    <img src={`data:image/png;base64,${r.vizImage}`} alt="Visualization" className="max-w-full" />
                                   </div>
                                 </div>
                               )}
@@ -701,14 +701,14 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                               )}
                             </React.Fragment>
                           ))
-                        ) : !r?.error && (r?.text_response || r?.explanation) ? (
+                        ) : !r?.error && (r?.textResponse || r?.explanation) ? (
                           <>
-                            {r?.text_response && (
+                            {r?.textResponse && (
                               <MessageResponse data-testid="chat-message-text" className="bg-chat-assistant-bg text-chat-assistant-fg">
-                                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{r.text_response}</ReactMarkdown>
+                                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{r.textResponse}</ReactMarkdown>
                               </MessageResponse>
                             )}
-                            {r?.explanation && !r?.text_response && (
+                            {r?.explanation && !r?.textResponse && (
                               <div data-testid="chat-message-text" className="prose prose-sm max-w-none rounded-2xl px-4 py-3 bg-chat-assistant-bg text-chat-assistant-fg">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{r.explanation}</ReactMarkdown>
                               </div>

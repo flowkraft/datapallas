@@ -1,11 +1,12 @@
 """A question streamed through Chat2DB (`POST /api/ask/stream`): its real app, its model stubbed by a local
 OpenAI-compatible server writing contracts/chat2db/samples/model-stream.txt (the chunks the Agora's handler writes),
-and its database the started server's sample Northwind connection, opened by Chat2DB's own JDBC driver on the
-server's copy of the file. Its events are checked against contracts/chat2db/samples/ask-stream.txt, which the Agora's
-side reads too (chat2db/agora-side.test.ts)."""
+and its database the started server's sample Northwind connection, which Chat2DB has the started server describe and
+run its SQL on (datapallas.py), with a machine token of its own role. Its events are checked against
+contracts/chat2db/samples/ask-stream.txt, which the Agora's side reads too (chat2db/agora-side.test.ts)."""
 
 import json
 import threading
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -33,8 +34,8 @@ def frames(text: str) -> list:
 
 def normalised(frame):
     """A frame without what changes from run to run: the time the query took."""
-    if isinstance(frame, dict) and "execution_time_ms" in frame:
-        return {**frame, "execution_time_ms": "<ms>"}
+    if isinstance(frame, dict) and "executionTimeMs" in frame:
+        return {**frame, "executionTimeMs": "<ms>"}
     return frame
 
 
@@ -68,45 +69,49 @@ class ModelStub:
         self.server.shutdown()
 
 
-def sample_connection() -> dict:
-    """The sample Northwind connection as the started server describes it to the Agora (its `databaseserver`)."""
+def installation_call(method: str, path: str, body=None) -> dict:
+    """A call to the started server with its installation key, as an administrator issues and revokes tokens."""
     server = started_server()
-    request = Request(f"{server['baseUrl']}/api/connections/{SAMPLE_CONNECTION}", headers={"X-API-Key": server["apiKey"]})
+    request = Request(f"{server['baseUrl']}{path}", method=method, data=None if body is None else json.dumps(body).encode(),
+                      headers={"X-API-Key": server["apiKey"], "Content-Type": "application/json"})
     with urlopen(request) as answer:
-        return json.loads(answer.read())["connection"]
+        text = answer.read()
+        return json.loads(text) if text.strip() else {}
 
 
-def asked_stream(monkeypatch) -> tuple:
-    """The SSE text Chat2DB streams for the question about the sample connection, and what its model was asked."""
+def asked_stream(monkeypatch, tmp_path) -> tuple:
+    """The SSE text Chat2DB streams for the question about the sample connection, and what its model was asked.
+    Chat2DB holds a machine token with the role it has in an installation (chat2db: ADMIN), revoked at the end."""
     model = ModelStub()
+    name = f"chat2db-contracts-{uuid.uuid4().hex[:8]}"
+    issued = installation_call("POST", "/api/iam/tokens", {"name": name, "role": "ADMIN"})
+    (tmp_path / "chat2db.txt").write_text(issued["token"], encoding="utf-8")
+    monkeypatch.setenv("DATAPALLAS_TOKEN_FILE", str(tmp_path / "chat2db.txt"))
+    monkeypatch.setenv("DP_API_URL", f"{started_server()['baseUrl']}/api")
     monkeypatch.setenv("OPENAI_API_BASE", model.base_url)
     try:
         with TestClient(api.app) as client:
             key = {"X-Chat2DB-Key": Path(api.KEY_FILE).read_text(encoding="utf-8").strip()}
-            connection = sample_connection()
-            connected = client.post("/api/connect", headers=key, json={
-                "connection_code": SAMPLE_CONNECTION,
-                "connection_name": connection.get("name"),
-                "dbserver": connection["databaseserver"],
-            })
+            connected = client.post("/api/connect", headers=key, json={"connectionId": SAMPLE_CONNECTION})
             assert connected.status_code == 200, connected.text
             streamed = client.post("/api/ask/stream", headers={**key, "X-DataPallas-User": "contracts"}, json={
                 "question": QUESTION,
-                "connection_code": SAMPLE_CONNECTION,
+                "connectionId": SAMPLE_CONNECTION,
             })
             assert streamed.status_code == 200, streamed.text
             return streamed.text, model.requests
     finally:
         model.close()
+        installation_call("DELETE", f"/api/iam/tokens/{name}")
 
 
 class TestAQuestionStreamedThroughChat2DB:
-    def test_it_streams_the_agreed_events_with_the_rows_of_the_sql_its_model_wrote(self, monkeypatch):
+    def test_it_streams_the_agreed_events_with_the_rows_of_the_sql_its_model_wrote(self, monkeypatch, tmp_path):
         # given
         agreed = [normalised(frame) for frame in frames(sse_text("ask-stream.txt"))]
 
         # when
-        streamed, _ = asked_stream(monkeypatch)
+        streamed, _ = asked_stream(monkeypatch, tmp_path)
 
         # then
         assert [normalised(frame) for frame in frames(streamed)] == agreed, (
@@ -115,12 +120,12 @@ class TestAQuestionStreamedThroughChat2DB:
             "side (chat2db/agora-side.test.ts) in the same commit."
         )
 
-    def test_it_asks_its_model_for_a_streamed_chat_completion(self, monkeypatch):
+    def test_it_asks_its_model_for_a_streamed_chat_completion(self, monkeypatch, tmp_path):
         # given
         model_name = "letta:athena"
 
         # when
-        _, asked = asked_stream(monkeypatch)
+        _, asked = asked_stream(monkeypatch, tmp_path)
 
         # then
         assert [request["path"] for request in asked] == ["/v1/chat/completions"]

@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T14:19:26Z, tmux kraft-dp-api-contracts): RUNNING — TODO 37 ticked (each machine caller its own token, 72f484db); TODO 38 next (the Agora calls, the agents routes)
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T14:38:48Z, tmux kraft-dp-api-contracts): RUNNING — TODO 38 ticked (the Agora's one DataPallas client, 8cab1c06); TODO 39 next (Chat2DB's API, its SQL through DataPallas)
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -706,12 +706,12 @@ The components and their APIs:
   the proxy `AGORA/app/api/dp/[...path]/route.ts`, access rules in `AGORA/middleware.ts` (`AI_ROUTES`).
   Tests: node:test files run with `npx --yes tsx@4.21.0 --test <file>`.
 - **Agents**: their routes in the Agora, `AGORA/app/api/` `agents-lc`, `a2a`, `a2a-agent`, `openai`, `voice`,
-  `voice-lc`, `workspace`, `agent-boards`, `agent-plans`, `agent-actions`. Their skills:
-  `asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/.skills/*/scripts/*.py`; only
-  `explore-data-canvases/scripts/canvases.py` calls DataPallas.
+  `voice-lc`, `workspaces`, `agent-boards`, `agent-plans`, `agent-actions`. Their skills:
+  `asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/.skills/*/scripts/*.py`; they call DataPallas
+  through `.skills/_shared/datapallas_api.py` (`explore-data-canvases/scripts/canvases.py`).
 - **Chat2DB**: FastAPI service in `asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/helpers/chat2db/py`
-  (`api.py`: `/api/health`, `/api/connect`, `/api/ask`, `/api/ask/stream`, `/api/sql`; `chat2db.py`, `rb_connections.py`,
-  `letta_chat2db.py`). No port of its own: the Agora reaches it through `AGORA/app/api/chat2db/route.ts` and
+  (`api.py`: `/api/health`, `/api/connect`, `/api/ask`, `/api/ask/stream`, `/api/sql`; `chat2db.py`, `datapallas.py`
+  (its calls to DataPallas), `letta_chat2db.py`). No port of its own: the Agora reaches it through `AGORA/app/api/chat2db/route.ts` and
   `AGORA/app/api/chat2db/connect/route.ts`, after asking DataPallas (`AGORA/lib/chat2db-access.ts`).
 - **The smaller APIs**: the WebSocket (STOMP over SockJS at `/api/ws`, topics in `bkend/server/.../common/Constants.java`
   and `websocket/WebSocketConfiguration.java`; the Angular side `frend/reporting/src/app/providers/websocket.service.ts`);
@@ -1050,9 +1050,13 @@ DataPallas Agora:
 
 Chat2DB:
 
-- It runs SQL through its own path, with its own rules, not through DataPallas run-sql.
-- Its JSON is snake_case (`connection_code`, `row_count`, `execution_time_ms`); rows come as `data` with `row_count`;
-  failures as `{detail}` (FastAPI's default) or as an `error` key in a 200 answer (`api.py`, `_result_to_dict`).
+- ~~It runs SQL through its own path, with its own rules, not through DataPallas run-sql.~~ (fixed, TODO 39: DataPallas
+  describes the connection, lists its tables and runs its SQL through run-sql, with Chat2DB's own token
+  (`datapallas.py`); Chat2DB opens no database, and its JDBC module, its SQL check and Java left its image)
+- ~~Its JSON is snake_case (`connection_code`, `row_count`, `execution_time_ms`); rows come as `data` with `row_count`;
+  failures as `{detail}` (FastAPI's default) or as an `error` key in a 200 answer (`api.py`, `_result_to_dict`).~~
+  (fixed, TODO 39: camelCase, `connectionId`, the rows as `{data, totalRows, executionTimeMs, truncated}`, failures as
+  `{error, message}` and the stream's `{type: "error", message}`; a failed question is an error, never in an answer)
 
 Sign-in:
 
@@ -2639,11 +2643,21 @@ Decided: the cube widget keeps /cubes/{id}/sql: the component's /query answer is
 Checks: CallerUrlsSpec 154 and EndpointsSpec 374 pass (the Agora's calls read from lib/rb-api.ts and chat2db-access.ts only); agora/client.test.ts 7 against the started server through the Agora's /api/dp proxy (its import moved to @/lib/rb-api), agora/routes.test.ts 2, agents/routes.test.ts 2, chat2db/agora-side.test.ts 5, sign-in.test.ts 5, callers.test.ts 17 (the canvases skill's token now read by .skills/_shared/datapallas_api.py), copied-constants 1, install 1, areas 5; test_skills.py 4 (canvases through the shared helper with its own token); the Agora's tsc --noEmit clean; RB_BASE is defined once (grep).
 Lint closed (9, eslint over the 47 touched Agora files, 62 -> 53): probes.ts prefer-const; unused isLoaded state (RbWebComponentsLoader), VisualQuery import (QueryBuilder), useRef import (ChartWidget), saveStatus/saving (CanvasToolbar); four throwaway destructured names in SummarizeStep, now a small without(map, col). Left: the react-hooks setState-in-effect findings (behaviour of components no fast check covers), CanvasToolbar's unused onSave prop (its page's save handler), ruff TRY004 x2 in canvases.py (a bad file is a ValueError, which main answers with exit 2).
 UI specs touched: frend/reporting/e2e/explore-data/builtins-in-the-preview.tests.ts and builtins-in-the-bind-chip.tests.ts require @/lib/rb-api (updated by reading; both would have failed to load the moved module).
-- [ ] 39. Chat2DB's API. The glossary on the wire (`connectionId`, the rows shape, the error shape), with the Agora
+- [x] 39. Chat2DB's API. The glossary on the wire (`connectionId`, the rows shape, the error shape), with the Agora
   and Athena's SQL tool moved to it. Its SQL runs through DataPallas: the schema from the connection's schema endpoint
   (the areas, TODO 15), the rows from `run-sql`, with its own token from TODO 37; where that costs more than it gives
   (a database only Chat2DB can open), the note says why and that part stays. Done when: `chat2db/routes.txt` and
   `chat2db/samples/` show the intended changes and the `chat2db/` tests pass on both sides (Python and TypeScript).
+Chat2DB speaks the glossary, and its SQL runs through DataPallas (2026-12-04).
+- Wire: connectionId; rows {data, totalRows, executionTimeMs, truncated}; errors {error, message} (handlers for HTTPException and 422); stream error frame {type:"error", message}; a failed question is a 400 or an error frame, never an error key in an answer. routes.txt regenerated, samples/ask-stream.txt camelCase.
+- New helpers/chat2db/py/datapallas.py: connection, schema (areas, TODO 15) and run-sql with the chat2db token (TODO 37). JDBC module rb_connections.py removed; jaydebeapi, JPype1, sqlparse and Java left the image.
+- Decided: no database "only Chat2DB can open" (every connection comes from DataPallas), so nothing stays on its own path. The widget row cap now refuses over-cap answers; Chat2DB still cuts to MAX_RESULT_ROWS with truncated. Its local SQL check went (DataPallas decides); db_query's word list and the key-proxy's notReadOnly stay.
+- Decided: connect sends only the id; the Agora still refuses a non-database connection (refuseUnlessDatabase) and Chat2DB checks again. Prose "connection code" in Athena's prompt and the skills kept; the wire says connectionId. Key-proxy /_private-query body renamed too (no compatibility).
+- Agora and Athena moved: chat2db routes, chat2db-access, chat transports/types, ChatAgentPage; db-query skill, key-proxy server.js; compose gives chat2db DP_API_URL and host.docker.internal.
+- Checks: chat2db pytest 6 (Python side, token issued and revoked), agora-side 5, callers 18, sign-in 5, skills 4; Agora tsc 0, chat2db-access.test 5, transports.test 3; key-proxy parses.
+- Lint closed: ruff I001 x3 (api.py, chat2db.py, db_query.py), BLE001 x2 (db_query.py), UP006/UP045 in datapallas.py; eslint no-explicit-any x2 and an unused name in transports.ts, the untyped stream frame now a Chat2DBFrame union.
+- UI specs touched: none; the Chat2DB e2e specs drive the page and never name the wire fields, so none would have failed. frend unchanged.
+- Plan: the two Chat2DB findings struck; Context line names datapallas.py.
 - [ ] 40. The website, up to date with the new API: the CLI and REST pages, and every page with a DSL example (the
   owner, 15:19; extended on 2026-12-04 at 11:01 UTC: "yes add all of this to TODO 40"). In the website repo (Context).
   - The CLI and REST pages: rewrite `advanced/cli.mdx` and `advanced/api.mdx` (its "API Domains" table becomes the

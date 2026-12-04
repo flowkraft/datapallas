@@ -169,12 +169,12 @@ describe("The Agora's Chat2DB routes, against Chat2DB's routes and the started s
     rmSync(keyDir, { recursive: true, force: true });
   });
 
-  it('connects with the request /api/connect takes, the details DataPallas gave the caller', async () => {
+  it('connects with the request /api/connect takes: only the id, once DataPallas let the caller use it', async () => {
     // given
     chat2db.received.length = 0;
 
     // when
-    const answer = await connect(posted('/api/chat2db/connect', { connection_code: SAMPLE_CONNECTION }));
+    const answer = await connect(posted('/api/chat2db/connect', { connectionId: SAMPLE_CONNECTION }));
 
     // then
     assert.equal(answer.status, 200, await answer.clone().text());
@@ -182,7 +182,7 @@ describe("The Agora's Chat2DB routes, against Chat2DB's routes and the started s
     const [sent] = chat2db.received;
     assert.deepEqual(requestGaps(sent, agreedRoute('POST /api/connect')), [], CHANGED);
     assert.equal(sent.headers['x-chat2db-key'], DUMMY_KEY);
-    assert.equal(typeof sent.body.dbserver, 'object');
+    assert.deepEqual(sent.body, { connectionId: SAMPLE_CONNECTION });
   });
 
   it('asks with the request /api/ask/stream takes and passes its stream on as it is', async () => {
@@ -191,7 +191,7 @@ describe("The Agora's Chat2DB routes, against Chat2DB's routes and the started s
 
     // when
     const answer = await ask(posted('/api/chat2db', {
-      question: QUESTION, send_schema: true, connection_code: SAMPLE_CONNECTION, images: [],
+      question: QUESTION, sendSchema: true, connectionId: SAMPLE_CONNECTION, images: [],
     }));
     const streamed = await answer.text();
 
@@ -211,11 +211,12 @@ describe("The Agora's Chat2DB routes, against Chat2DB's routes and the started s
     relay.signedIn = false;
 
     // when
-    const answer = await ask(posted('/api/chat2db', { question: QUESTION, connection_code: SAMPLE_CONNECTION }));
+    const answer = await ask(posted('/api/chat2db', { question: QUESTION, connectionId: SAMPLE_CONNECTION }));
     relay.signedIn = true;
 
     // then
     assert.equal(answer.status, 401);
+    assert.equal((await answer.json()).error, 'Unauthorized');
     assert.deepEqual(chat2db.received, []);
   });
 

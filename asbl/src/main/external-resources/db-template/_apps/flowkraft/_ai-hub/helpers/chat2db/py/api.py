@@ -1,9 +1,11 @@
 """
 Chat2DB FastAPI Backend
 
-Wraps the Chat2DB engine in a lightweight HTTP API.
-All SQL execution and visualization rendering happens here (Python + JDBC).
-The Next.js frontend calls these endpoints and renders results natively.
+Wraps the Chat2DB engine in a lightweight HTTP API. The SQL runs through DataPallas (datapallas.py); the chart is
+drawn here. The Next.js frontend calls these endpoints and renders results natively.
+
+On the wire it uses DataPallas's names: camelCase fields, `connectionId`, the rows as {data, totalRows,
+executionTimeMs, truncated}, and every failure as {error, message} (error: the status's name).
 """
 
 import hmac
@@ -12,14 +14,16 @@ import math
 import os
 import secrets
 from contextlib import asynccontextmanager
+from http import HTTPStatus
 from typing import List, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
-
+import datapallas
 from chat2db import Chat2DB
-
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
 
 # ---------------------------------------------------------------------------
 # Lifespan: init / cleanup
@@ -78,33 +82,51 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Chat2DB Fast", lifespan=lifespan)
 
 
+def error_answer(status: int, message: str) -> JSONResponse:
+    """A failure in DataPallas's error shape: {error: the status's name, message}."""
+    return JSONResponse(status_code=status, content={"error": HTTPStatus(status).phrase, "message": message})
+
+
+@app.exception_handler(HTTPException)
+async def refused(_: Request, e: HTTPException) -> JSONResponse:
+    return error_answer(e.status_code, str(e.detail))
+
+
+@app.exception_handler(RequestValidationError)
+async def malformed(_: Request, e: RequestValidationError) -> JSONResponse:
+    where = "; ".join(f"{'.'.join(str(part) for part in one['loc'][1:])}: {one['msg']}" for one in e.errors())
+    return error_answer(422, f"The request is not what this route takes ({where}).")
+
+
 # ---------------------------------------------------------------------------
 # Request / Response models
 # ---------------------------------------------------------------------------
 
-class ConnectRequest(BaseModel):
-    connection_code: str
-    connection_name: Optional[str] = None
-    # Full `dbserver` block DataPallas returned to the Agora for this code and caller
-    # (type, database, host, port, userid, userpassword, url, driver, ...).
-    dbserver: Optional[dict] = None
+class Wire(BaseModel):
+    """camelCase on the wire (only), snake_case in Python."""
+    model_config = ConfigDict(alias_generator=to_camel)
 
 
-class AskRequest(BaseModel):
+class ConnectRequest(Wire):
+    # The connection the Agora let the caller use (it asked DataPallas first). Chat2DB asks DataPallas, with its own
+    # token, what it is and which tables it has.
+    connection_id: str
+
+
+class AskRequest(Wire):
     question: str
     send_schema: bool = True
     # The database the question is about, connected earlier through /api/connect.
     # Empty: a DataPallas product question, answered without a database.
-    connection_code: Optional[str] = None
+    connection_id: Optional[str] = None
     # Pictures sent with the question (data: URLs), passed to Athena after the prompt.
     images: List[str] = []
 
 
-class SqlRequest(BaseModel):
-    query: str
-    # The database to run the query on. Optional only for older callers: they are served
-    # while exactly one database is connected, since the answer is then unambiguous.
-    connection_code: Optional[str] = None
+class SqlRequest(Wire):
+    sql: str
+    # The database to run the query on. Empty: the one connected, while exactly one is.
+    connection_id: Optional[str] = None
 
 
 # Who is asking, as the Agora names them (it asks DataPallas). It only keeps one person's
@@ -159,53 +181,54 @@ def _df_to_records(df):
 
 @app.get("/api/health")
 def health():
-    connections = chat.connected_codes() if chat is not None else []
+    connected = chat.connected_ids() if chat is not None else []
     return {
         "status": "ok",
-        "connected": bool(connections),
-        "connections": connections,
+        "connected": bool(connected),
+        "connectionIds": connected,
     }
 
 
 @app.post("/api/connect", dependencies=[Depends(require_key)])
 def connect(req: ConnectRequest):
-    """Open a JDBC connection using the details the Agora read from the DataPallas
-    REST API for this caller (the same source /explore-data lists from). Connection
-    listing lives in the Java backend now — there is no /api/connections here on purpose.
+    """Connect a database the Agora let its caller use: Chat2DB asks DataPallas what it is and which tables it has.
+    No connection is opened here (DataPallas runs the queries), and there is no /api/connections here on purpose:
+    the Java backend lists them.
 
-    One connection per connection code, shared by everybody asking about that database:
-    connecting a code that is already open reuses it."""
-    if not req.dbserver:
-        raise HTTPException(status_code=400, detail="Missing connection details (dbserver).")
+    One per connection id, shared by everybody asking about that database: connecting it again asks again."""
     try:
-        database = chat.connect_details(req.connection_code, req.connection_name, req.dbserver)
-        return {
-            "connected": True,
-            "connection_code": req.connection_code,
-            "schema": database.schema or "Schema not available",
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        database = chat.connect(req.connection_id)
+    except datapallas.Refused as e:
+        raise passed_on(e) from e
+    return {
+        "connected": True,
+        "connectionId": database.connection_id,
+        "schema": database.schema,
+    }
+
+
+def passed_on(e: datapallas.Refused) -> HTTPException:
+    """DataPallas's answer to Chat2DB, for the Agora: a refused query or an unknown connection as they are (400, 404),
+    anything else (Chat2DB's own token refused, DataPallas down) as the 502 it is for the caller."""
+    return HTTPException(status_code=e.status if e.status in (400, 404) else 502, detail=str(e))
 
 
 def _result_to_dict(result):
-    """Map a QueryResult to the JSON shape the frontend expects."""
+    """A QueryResult as the frontend reads it (a failed one is sent as an error, never in an answer)."""
     return {
         "question": result.question,
         "sql": result.sql or None,
         "data": _df_to_records(result.df) if len(result.df) > 0 else [],
-        "row_count": result.row_count,
-        "execution_time_ms": result.execution_time_ms,
+        "totalRows": result.total_rows,
+        "executionTimeMs": result.execution_time_ms,
+        "truncated": result.truncated,
         "explanation": result.explanation,
-        "viz_image": result.viz_image,
-        "text_response": result.text_response,
-        "plantuml_code": result.plantuml_code,
-        "html_content": result.html_content,
-        "content_segments": result.content_segments,
-        "error": result.error,
-        "raw_content": result.raw_content,
+        "vizImage": result.viz_image,
+        "textResponse": result.text_response,
+        "plantumlCode": result.plantuml_code,
+        "htmlContent": result.html_content,
+        "contentSegments": result.content_segments,
+        "rawContent": result.raw_content,
     }
 
 
@@ -219,7 +242,10 @@ def ask(req: AskRequest, x_datapallas_user: str = Header(default="")):
     # No connection guard on purpose: with no DB connected the question is a pure
     # DataPallas product question, which the engine routes to Athena accordingly.
     result = chat.ask(req.question, send_schema=req.send_schema,
-                      connection_code=req.connection_code, user=x_datapallas_user, images=req.images)
+                      connection_id=req.connection_id, user=x_datapallas_user, images=req.images)
+    if result.error:
+        # The question named a database that is not connected here, or DataPallas refused or failed its SQL.
+        raise HTTPException(status_code=400, detail=result.error)
     return _result_to_dict(result)
 
 
@@ -228,7 +254,7 @@ def ask_stream(req: AskRequest, x_datapallas_user: str = Header(default="")):
     """Streaming version of /api/ask (Server-Sent Events).
 
     Emits {type:"delta",text} tokens as Athena types, then one
-    {type:"done", ...full result...}, or {type:"error",detail}. Athena's narrative
+    {type:"done", ...full result...}, or {type:"error",message}. Athena's narrative
     streams live; the table + chart are Python post-steps sent in the "done" frame.
     """
     # No connection guard on purpose: with no DB connected the question is a pure
@@ -236,17 +262,19 @@ def ask_stream(req: AskRequest, x_datapallas_user: str = Header(default="")):
     def event_stream():
         try:
             for ev in chat.ask_stream(req.question, send_schema=req.send_schema,
-                                      connection_code=req.connection_code, user=x_datapallas_user,
+                                      connection_id=req.connection_id, user=x_datapallas_user,
                                       images=req.images):
                 kind = ev.get("type")
                 if kind == "delta":
                     yield _sse({"type": "delta", "text": ev.get("text", "")})
+                elif kind == "result" and ev["result"].error:
+                    yield _sse({"type": "error", "message": ev["result"].error})
                 elif kind == "result":
                     yield _sse({"type": "done", **_result_to_dict(ev["result"])})
                 elif kind == "error":
-                    yield _sse({"type": "error", "detail": ev.get("detail", "error")})
+                    yield _sse({"type": "error", "message": ev.get("message", "error")})
         except Exception as e:  # pragma: no cover - defensive
-            yield _sse({"type": "error", "detail": str(e)})
+            yield _sse({"type": "error", "message": str(e)})
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(
@@ -258,21 +286,26 @@ def ask_stream(req: AskRequest, x_datapallas_user: str = Header(default="")):
 
 @app.post("/api/sql")
 def raw_sql(req: SqlRequest):
-    code = (req.connection_code or "").strip()
-    if not code:
-        connected = chat.connected_codes()
+    connection_id = (req.connection_id or "").strip()
+    if not connection_id:
+        connected = chat.connected_ids()
         if len(connected) != 1:
             raise HTTPException(status_code=400, detail=(
-                "Name the database: connection_code is required while "
+                "Name the database: connectionId is required while "
                 f"{len(connected)} databases are connected." if connected
                 else "Not connected to a database. Call /api/connect first."))
-        code = connected[0]
+        connection_id = connected[0]
 
     try:
-        df = chat.sql(req.query, code)
-    except (LookupError, ValueError) as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        df, truncated, took = chat.sql(req.sql, connection_id)
+    except LookupError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    except datapallas.Refused as e:
+        # DataPallas's refusal (not read-only, over its row cap) or failure, with its own words
+        raise passed_on(e) from e
     return {
         "data": _df_to_records(df),
-        "row_count": len(df),
+        "totalRows": len(df),
+        "executionTimeMs": took,
+        "truncated": truncated,
     }

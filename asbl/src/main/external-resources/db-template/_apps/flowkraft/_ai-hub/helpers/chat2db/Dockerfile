@@ -1,17 +1,11 @@
 FROM python:3.11-slim
 
-# Install system dependencies for JDBC (Java) and database connectivity
+# No database driver here: DataPallas opens the databases and runs the SQL (py/datapallas.py).
+# curl: the compose healthcheck.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    openjdk-21-jre-headless \
     build-essential \
-    libpq-dev \
-    unixodbc-dev \
     curl \
     && rm -rf /var/lib/apt/lists/*
-
-# Set JAVA_HOME for JayDeBeApi/JPype
-ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
 # Create non-root user
 # /chat2db-key: the chat2db-key volume takes this folder's owner at its first mount, so appuser can make the key there.

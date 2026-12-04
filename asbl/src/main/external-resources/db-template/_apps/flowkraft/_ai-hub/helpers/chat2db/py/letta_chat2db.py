@@ -130,7 +130,7 @@ class LettaChat2DB:
         # Use a generous timeout - 10 minutes
         self._client = httpx.Client(timeout=600.0)
         self._schema_context: Optional[str] = None
-        self._connection_code: Optional[str] = None
+        self._connection_id: Optional[str] = None
         self._db_type: Optional[str] = None
 
     def set_schema_context(self, schema: str):
@@ -192,9 +192,9 @@ class LettaChat2DB:
 
         # Connection code — always present when connected (independent of Send Tables).
         # She may need it to locate the connection's on-disk config/schema files.
-        if self._connection_code:
+        if self._connection_id:
             parts.append("")
-            parts.append(f"CONNECTION CODE: {self._connection_code}")
+            parts.append(f"CONNECTION CODE: {self._connection_id}")
             parts.append(
                 "(lowercase DataPallas connection code for the connected database. For a "
                 "real DB-server connection its config/schema files live on disk under "
@@ -248,7 +248,7 @@ class LettaChat2DB:
             print(prompt)
             print("=" * 60 + "\n")
 
-    def generate_sql(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_code: Optional[str] = None, db_type: Optional[str] = None, images: Optional[List[str]] = None) -> LettaResponse:
+    def generate_sql(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_id: Optional[str] = None, db_type: Optional[str] = None, images: Optional[List[str]] = None) -> LettaResponse:
         """
         Ask Athena a question, optionally with table index context.
 
@@ -268,7 +268,7 @@ class LettaChat2DB:
         """
         # Update schema context
         self._schema_context = schema
-        self._connection_code = connection_code
+        self._connection_id = connection_id
         self._db_type = db_type
 
         prompt = self._build_user_prompt(question, db_connected=db_connected)
@@ -299,13 +299,13 @@ class LettaChat2DB:
         response.content_segments = self._extract_content_segments(content)
         return response
 
-    def stream_generate(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_code: Optional[str] = None, db_type: Optional[str] = None, images: Optional[List[str]] = None):
+    def stream_generate(self, question: str, schema: Optional[str] = None, db_connected: bool = True, connection_id: Optional[str] = None, db_type: Optional[str] = None, images: Optional[List[str]] = None):
         """Streaming counterpart of generate_sql — yields Athena's reply as text
         deltas (str) as they arrive. The caller accumulates the full text and then
         calls enrich_response() on it to extract SQL / viz / segments.
         """
         self._schema_context = schema
-        self._connection_code = connection_code
+        self._connection_id = connection_id
         self._db_type = db_type
         prompt = self._build_user_prompt(question, db_connected=db_connected)
         self._debug_prompt(prompt)

@@ -11,22 +11,24 @@ export interface DbConnection {
 }
 
 /** Structured result the chat2db (Athena) engine returns in its final `done` frame:
- *  executed SQL, real result rows, a rendered chart, and ordered content segments.
- *  Agents on the plain OpenAI adapter never populate this — their answer is `content`. */
+ *  executed SQL, real result rows (the rows shape: data, totalRows, executionTimeMs, truncated), a rendered chart,
+ *  and ordered content segments. Agents on the plain OpenAI adapter never populate this — their answer is `content`.
+ *  `error` is this page's own: the message of an error frame or of a refused request, for every transport. */
 export interface Chat2DBResponse {
   question?: string;
   sql?: string | null;
   data?: Record<string, any>[];
-  row_count?: number;
-  execution_time_ms?: number;
+  totalRows?: number;
+  executionTimeMs?: number;
+  truncated?: boolean;
   explanation?: string | null;
-  viz_image?: string | null;
-  text_response?: string | null;
-  plantuml_code?: string | null;
-  html_content?: string | null;
-  content_segments?: { type: string; content: string }[];
+  vizImage?: string | null;
+  textResponse?: string | null;
+  plantumlCode?: string | null;
+  htmlContent?: string | null;
+  contentSegments?: { type: string; content: string }[];
   error?: string | null;
-  raw_content?: string | null;
+  rawContent?: string | null;
 }
 
 export interface ChatMessage {

@@ -328,13 +328,19 @@ services:
       context: ./helpers/chat2db
       dockerfile: Dockerfile
     container_name: flowkraft-ai-hub-chat2db
+    # DataPallas runs Chat2DB's SQL (py/datapallas.py); plain Linux Docker needs this name for the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
       # Athena through the hub's OpenAI-compatible endpoint (ai-hub-frend, the agents on Letta Code)
       - OPENAI_API_BASE=http://flowkraft-ai-hub-frend:3000/api/openai/athena/v1
       - OPENAI_MODEL=letta:athena
+      # Where the DataPallas backend is, as seen from this container: Chat2DB asks it what a connection is, which
+      # tables it has, and runs its SQL there (POST /api/queries/run-sql), with its own machine token (chat2db)
+      - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
     volumes:
-      # DataPallas root — Python code derives all paths from /datapallas
-      # (config/connections, lib, db) via hardcoded defaults in rb_connections.py
+      # The DataPallas installation, read-only: Chat2DB's machine token (config/_internal/tokens/chat2db.txt, which
+      # DataPallas writes at each start) and the connections' schema files Athena reads
       - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas:ro
       # The key connect and questions ask for (made here at the first start; the Agora reads it)
       - chat2db-key:/chat2db-key
@@ -344,7 +350,7 @@ services:
       - ai-hub-network
       - default
     # FastAPI on 8888. /api/health is a real route (helpers/chat2db/py/api.py) that answers without
-    # a JDBC connection having been opened first, so it reports "uvicorn is serving" rather than "a
+    # a database having been connected first, so it reports "uvicorn is serving" rather than "a
     # database happens to be attached" - the right question here, since ai-hub-frend proxies its
     # Athena calls through this service. curl is installed by the image.
     healthcheck:
