@@ -227,7 +227,7 @@ function log(fields) {
 // A model call is a POST to .../chat/completions (OpenAI-style), .../responses (OpenAI's Responses), .../messages (Anthropic-style)
 // or .../models/<model>:generateContent and :streamGenerateContent (Gemini). For each one the proxy
 // keeps, in memory only, what the answer's own usage says (prompt tokens with the cache, answer tokens, cache reads and writes), the
-// model, the agent (the Letta Code agent id the request's system prompt names) and the request's shape: how many characters the
+// model, the agent (the Letta Code agent id the request names, AGENT_INFO) and the request's shape: how many characters the
 // system prompt, each role's messages and the tool definitions take, the tools' names and descriptions, the skills listed. Never the
 // text of a message, a key or a token. A restart starts the log again.
 
@@ -236,6 +236,11 @@ const textOf = (c) => typeof c === 'string' ? c : Array.isArray(c)
   ? c.map((p) => (typeof p === 'string' ? p : p && typeof p.text === 'string' ? p.text : p && p.type && !/image/.test(p.type) ? JSON.stringify(p) : '')).join('')
   : c == null ? '' : JSON.stringify(c);
 const AGENT_ID = /agent-local-[A-Za-z0-9-]+/;
+// Which agent a request is for: Letta Code names it in the system prompt of a memfs-v1 agent (<memory_metadata>, "- AGENT_ID: ...").
+// A memfs-v2 agent's prompt (a root MEMORY.md, every agent Letta Code 0.34 makes) leaves that block out: there the id is only in
+// Letta Code's own reminder in the user's turn (buildAgentInfo). Only that line is read from the user's messages, so an id that a
+// user or a colleague writes names no agent.
+const AGENT_INFO = /<system-reminder>\s*This is an automated message providing information about you\.\s*\n- \*\*Agent ID \(also stored in `AGENT_ID` env var\)\*\*: (agent-local-[A-Za-z0-9-]+)/;
 
 // The shape of a request body (null when it is not JSON).
 function shapeOf(raw) {
@@ -243,6 +248,8 @@ function shapeOf(raw) {
   try { j = JSON.parse(raw); } catch { return null; }
   if (!j || typeof j !== 'object') return null;
   const chars = { system: 0, user: 0, assistant: 0, toolResults: 0, tools: 0 };
+  let reminded = null;  // the agent Letta Code's reminder names, the newest one
+  const remindedIn = (t) => { const r = AGENT_INFO.exec(t); if (r) reminded = r[1]; };
   let system = j.system === undefined ? '' : textOf(j.system);
   if (typeof j.instructions === 'string') system += j.instructions;  // Responses
   if (j.systemInstruction) system += textOf(j.systemInstruction.parts || j.systemInstruction);  // Gemini
@@ -255,12 +262,13 @@ function shapeOf(raw) {
       for (const p of m.parts) {
         if (p && p.functionResponse) chars.toolResults += JSON.stringify(p.functionResponse).length;
         else if (p && p.functionCall) chars.assistant += JSON.stringify(p.functionCall).length;
-        else if (p && typeof p.text === 'string') chars[m.role === 'model' ? 'assistant' : 'user'] += p.text.length;
+        else if (p && typeof p.text === 'string') { chars[m.role === 'model' ? 'assistant' : 'user'] += p.text.length; if (m.role !== 'model') remindedIn(p.text); }
       }
       continue;
     }
     const role = m && m.role;
     const t = textOf(m && m.content) + (m && m.tool_calls ? JSON.stringify(m.tool_calls) : '');
+    if (role === 'user') remindedIn(t);
     if (role === 'system' || role === 'developer') system += t;
     else if (role === 'assistant') chars.assistant += t.length;
     else if (role === 'tool') chars.toolResults += t.length;
@@ -285,7 +293,7 @@ function shapeOf(raw) {
   const thinking = j.generationConfig && j.generationConfig.thinkingConfig;
   const effort = str(j.reasoning_effort) ?? str(j.reasoning && j.reasoning.effort) ?? str(j.output_config && j.output_config.effort) ?? str(thinking && thinking.thinkingLevel);
   return {
-    model: typeof j.model === 'string' ? j.model : null, agent: (AGENT_ID.exec(system) || [])[0] || null, effort,
+    model: typeof j.model === 'string' ? j.model : null, agent: (AGENT_ID.exec(system) || [])[0] || reminded, effort,
     messages: messages.length, chars, tools, skills,
   };
 }

@@ -238,6 +238,21 @@ test('shapeOf: a body that is not JSON has no shape; a request without a system 
   assert.deepStrictEqual([s.agent, s.chars.user, s.tools.length, s.skills.length], [null, 'agent-local-1'.length, 0, 0]);
 });
 
+test('shapeOf: a memfs-v2 agent (no id in its system prompt) is named by Letta Code\'s own reminder in the user\'s turn, the newest one', () => {
+  const info = (id) => `<system-reminder> This is an automated message providing information about you.\n- **Agent ID (also stored in \`AGENT_ID\` env var)**: ${id}\n- **Agent name**: hermes\n</system-reminder>`;
+  const system = 'You are a Letta Code agent.\n# Memory\n- [persona](persona.md): who I am';
+  const chat = shapeOf(JSON.stringify({ model: 'm', messages: [{ role: 'system', content: system },
+    { role: 'user', content: `${info('agent-local-old-1')}hello` }, { role: 'assistant', content: 'hi' },
+    { role: 'user', content: [{ type: 'text', text: info('agent-local-81a7-6e8f') }, { type: 'text', text: 'Hermes, which model?' }] }] }));
+  assert.strictEqual(chat.agent, 'agent-local-81a7-6e8f');
+  // Responses and Gemini carry the same turn in their own shapes
+  assert.strictEqual(shapeOf(JSON.stringify({ model: 'm', instructions: system, input: [{ role: 'user', content: [{ type: 'input_text', text: info('agent-local-r1') }] }] })).agent, 'agent-local-r1');
+  assert.strictEqual(shapeOf(JSON.stringify({ contents: [{ role: 'user', parts: [{ text: info('agent-local-g1') }] }] })).agent, 'agent-local-g1');
+  // the system prompt's id (memfs-v1) comes first; the reminder in an answer, or an id the user writes, names no agent
+  assert.strictEqual(shapeOf(JSON.stringify({ model: 'm', messages: [{ role: 'system', content: '- AGENT_ID: agent-local-v1' }, { role: 'user', content: info('agent-local-x') }] })).agent, 'agent-local-v1');
+  assert.strictEqual(shapeOf(JSON.stringify({ model: 'm', messages: [{ role: 'assistant', content: info('agent-local-a') }, { role: 'user', content: 'I am agent-local-u, really' }] })).agent, null);
+});
+
 test('peerUid: the kernel names the uid of the client\'s end of a real connection', async () => {
   const srv = net.createServer();
   await listen(srv);

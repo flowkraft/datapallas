@@ -110,7 +110,8 @@ to the callers of `usage.callers` only, like the usage log. A `PUT` is logged on
 
 For the hub's Agents Events & Debug page, the proxy notes every model call (a `POST` to a service's `.../chat/completions` or
 `.../messages`; on 443 also `.../responses` and Gemini's `...:generateContent` and `...:streamGenerateContent`) in memory: when, the
-service, the model, the agent (the Letta Code agent id its system prompt names), the answer's
+service, the model, the agent (the Letta Code agent id its system prompt names, or for a memfs-v2 agent Letta Code's own "Agent
+ID" reminder in the user's turn; never an id a user writes), the answer's
 status and its own usage (prompt tokens with the cache, answer tokens, cache reads and writes; OpenAI-style, Responses, Anthropic-style
 or Gemini,
 streamed or not; a compressed answer is passed on and left uncounted), and the request's shape: how many characters the system
