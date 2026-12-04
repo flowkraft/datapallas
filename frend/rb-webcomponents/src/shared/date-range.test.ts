@@ -10,12 +10,12 @@ import {
 import { controlTypeOf } from './parameter-controls.ts';
 
 const range = (fromId: string, toId: string) => [
-  { id: fromId, type: 'Date', uiHints: { control: 'date-range' } },
-  { id: toId, type: 'Date', uiHints: {} },
+  { id: fromId, type: 'date', control: 'dateRange' },
+  { id: toId, type: 'date' },
 ];
 
-describe('a date range pairs two declared Date parameters', () => {
-  test('the first day is <id>From, its partner <id>To', () => {
+describe('given two declared date parameters drawn as one range', () => {
+  test('when the first day is <id>From, then its partner is <id>To', () => {
     assert.equal(rangeToIdOf('dateFrom'), 'dateTo');
     assert.equal(rangeToIdOf('issuedFrom'), 'issuedTo');
     assert.equal(rangeToIdOf('order_date_from'), 'order_date_to');
@@ -23,23 +23,22 @@ describe('a date range pairs two declared Date parameters', () => {
     assert.equal(rangeToIdOf('period'), null);
   });
 
-  test('the range control draws the partner inside it; the partner is not drawn twice', () => {
+  test('when the first asks for dateRange, then the range draws the partner inside it, and the partner is not drawn twice', () => {
     const params = range('closeFrom', 'closeTo');
     assert.equal(rangePartnerOf(params[0], params)?.id, 'closeTo');
     assert.equal(rangePartnerOf(params[1], params), null);
     assert.deepEqual([...rangePartnerIds(params)], ['closeTo']);
   });
 
-  test('the dialog\'s word and the DSL\'s word are one control', () => {
-    assert.equal(controlTypeOf({ id: 'dateFrom', uiHints: { control: 'date-range' } }), 'date-range');
-    assert.equal(controlTypeOf({ id: 'dateFrom', uiHints: { widget: 'daterange' } }), 'date-range');
+  test('when the first names the control dateRange, then the control is dateRange', () => {
+    assert.equal(controlTypeOf({ id: 'dateFrom', type: 'date', control: 'dateRange' }), 'dateRange');
   });
 
-  test('no partner, a plain date: nothing is paired and nothing hidden', () => {
-    const lonely = [{ id: 'dateFrom', type: 'Date', uiHints: { control: 'date-range' } }];
+  test('when there is no partner, or no dateRange, then nothing is paired and nothing hidden', () => {
+    const lonely = [{ id: 'dateFrom', type: 'date', control: 'dateRange' }];
     assert.equal(rangePartnerOf(lonely[0], lonely), null);
     assert.equal(rangePartnerIds(lonely).size, 0);
-    const plain = [{ id: 'dateFrom', type: 'Date', uiHints: {} }, { id: 'dateTo', type: 'Date', uiHints: {} }];
+    const plain = [{ id: 'dateFrom', type: 'date' }, { id: 'dateTo', type: 'date' }];
     assert.equal(rangePartnerIds(plain).size, 0);
   });
 });

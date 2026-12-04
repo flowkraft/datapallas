@@ -13,9 +13,19 @@ export const recipe: Recipe = {
       via: 'dsl',
       params: [],
       dsl: `reportParameters {
-  parameter(id: 'metric', type: 'String', label: 'Metric', defaultValue: 'Revenue') {
-    constraints(required: true, allowedValues: ['Revenue', 'Orders', 'New customers', 'Tickets', 'Payroll cost'])
-    ui(control: 'radio')
+  parameter('metric') {
+    type 'string'
+    label 'Metric'
+    defaultValue 'Revenue'
+    required true
+    control 'radio'
+    choices {
+      choice 'Revenue'
+      choice 'Orders'
+      choice 'New customers'
+      choice 'Tickets'
+      choice 'Payroll cost'
+    }
   }
 }
 `,

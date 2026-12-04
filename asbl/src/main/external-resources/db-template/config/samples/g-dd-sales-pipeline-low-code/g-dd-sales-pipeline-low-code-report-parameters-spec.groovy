@@ -1,11 +1,20 @@
 reportParameters {
-  parameter(id: 'repEmployeeId', type: 'String', label: 'Rep') {
-    ui(control: 'select', options: 'SELECT \'\' AS value, \'-- All reps --\' AS label UNION ALL SELECT DISTINCT e.employee_id::VARCHAR AS value, e.name AS label FROM dash_demo.rep_quotas q JOIN dash_demo.employees e ON e.employee_id = q.employee_id ORDER BY label')
+  parameter('repEmployeeId') {
+    type 'string'
+    label 'Rep'
+    control 'select'
+    choices 'SELECT \'\' AS value, \'-- All reps --\' AS label UNION ALL SELECT DISTINCT e.employee_id::VARCHAR AS value, e.name AS label FROM dash_demo.rep_quotas q JOIN dash_demo.employees e ON e.employee_id = q.employee_id ORDER BY label'
   }
-  parameter(id: 'closeFrom', type: 'Date', label: 'Closing from', defaultValue: '{dataToday:startOf quarter}') {
-    ui(control: 'datepicker')
+  parameter('closeFrom') {
+    type 'date'
+    label 'Closing from'
+    defaultValue '{dataToday:startOf quarter}'
+    control 'date'
   }
-  parameter(id: 'closeTo', type: 'Date', label: 'Closing to', defaultValue: '{dataToday:endOf quarter}') {
-    ui(control: 'datepicker')
+  parameter('closeTo') {
+    type 'date'
+    label 'Closing to'
+    defaultValue '{dataToday:endOf quarter}'
+    control 'date'
   }
 }

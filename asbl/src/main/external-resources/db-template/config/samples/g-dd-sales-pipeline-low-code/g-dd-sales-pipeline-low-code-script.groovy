@@ -15,8 +15,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -41,7 +41,7 @@ def closeFrom = userVars?.get('closeFrom')?.toString()
 def hasCloseFrom = (closeFrom != null && !closeFrom.isEmpty())
 def closeTo = userVars?.get('closeTo')?.toString()
 def hasCloseTo = (closeTo != null && !closeTo.isEmpty())
-def closeTo__next_day = dayAfter('closeTo', 'Date', closeTo)
+def closeTo__next_day = dayAfter('closeTo', 'date', closeTo)
 def hasCloseTo__next_day = (closeTo__next_day != null && !closeTo__next_day.isEmpty())
 
 // ─── Widget: number_amount_sum_pipeline (type=number, dataSource=visual) ───
@@ -53,19 +53,19 @@ if (!componentId || componentId == 'number_amount_sum_pipeline') {
     sql << 'WHERE "stage" NOT IN (\'won\', \'lost\')\n'
     if (hasCloseFrom) {
         sql << '  AND "expected_close_date" >= ?\n'
-        params << asDeclaredType('closeFrom', 'Date', closeFrom)
+        params << asDeclaredType('closeFrom', 'date', closeFrom)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCloseTo__next_day) {
         sql << '  AND "expected_close_date" < ?\n'
-        params << asDeclaredType('closeTo__next_day', 'Date', closeTo__next_day)
+        params << asDeclaredType('closeTo__next_day', 'date', closeTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasRepEmployeeId) {
         sql << '  AND "owner_employee_id" = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -83,19 +83,19 @@ if (!componentId || componentId == 'number_weighted_sum_pipeline') {
     sql << 'WHERE "stage" NOT IN (\'won\', \'lost\')\n'
     if (hasCloseFrom) {
         sql << '  AND "expected_close_date" >= ?\n'
-        params << asDeclaredType('closeFrom', 'Date', closeFrom)
+        params << asDeclaredType('closeFrom', 'date', closeFrom)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCloseTo__next_day) {
         sql << '  AND "expected_close_date" < ?\n'
-        params << asDeclaredType('closeTo__next_day', 'Date', closeTo__next_day)
+        params << asDeclaredType('closeTo__next_day', 'date', closeTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasRepEmployeeId) {
         sql << '  AND "owner_employee_id" = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -115,7 +115,7 @@ if (!componentId || componentId == 'gauge_quota_attainment_attainment') {
     sql << '            AND c.closed_date <= (SELECT a.as_of FROM dash_demo.as_of a)\n'
     if (hasRepEmployeeId) {
         sql << '            AND c.owner_employee_id = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '            AND 1=1\n'   // no value: this filter is off
     }
@@ -124,7 +124,7 @@ if (!componentId || componentId == 'gauge_quota_attainment_attainment') {
     sql << '          WHERE q.quarter_start = date_trunc(\'quarter\', (SELECT a.as_of FROM dash_demo.as_of a))\n'
     if (hasRepEmployeeId) {
         sql << '            AND q.employee_id = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '            AND 1=1\n'   // no value: this filter is off
     }
@@ -144,7 +144,7 @@ if (!componentId || componentId == 'number_next_quarter_cover_cover') {
     sql << '            AND c.expected_close_date < date_trunc(\'quarter\', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 6 MONTH\n'
     if (hasRepEmployeeId) {
         sql << '            AND c.owner_employee_id = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '            AND 1=1\n'   // no value: this filter is off
     }
@@ -153,7 +153,7 @@ if (!componentId || componentId == 'number_next_quarter_cover_cover') {
     sql << '          WHERE q.quarter_start = date_trunc(\'quarter\', (SELECT a.as_of FROM dash_demo.as_of a)) + INTERVAL 3 MONTH\n'
     if (hasRepEmployeeId) {
         sql << '            AND q.employee_id = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '            AND 1=1\n'   // no value: this filter is off
     }
@@ -173,7 +173,7 @@ if (!componentId || componentId == 'chart_dd07-chart-deals-by-stage') {
     sql << 'WHERE c.stage NOT IN (\'won\', \'lost\')\n'
     if (hasRepEmployeeId) {
         sql << '  AND c.owner_employee_id = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -194,7 +194,7 @@ if (!componentId || componentId == 'chart_dd07-chart-win-rate-by-lead-source') {
     sql << 'WHERE c.stage IN (\'won\', \'lost\')\n'
     if (hasRepEmployeeId) {
         sql << '  AND c.owner_employee_id = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -213,14 +213,14 @@ if (!componentId || componentId == 'tabulator_crm_opportunities_deals') {
     sql << 'WHERE "stage" NOT IN (\'won\', \'lost\')\n'
     if (hasCloseFrom && hasCloseTo__next_day) {
         sql << '  AND "expected_close_date" >= ? AND "expected_close_date" < ?\n'
-        params << asDeclaredType('closeFrom', 'Date', closeFrom)
-        params << asDeclaredType('closeTo__next_day', 'Date', closeTo__next_day)
+        params << asDeclaredType('closeFrom', 'date', closeFrom)
+        params << asDeclaredType('closeTo__next_day', 'date', closeTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasRepEmployeeId) {
         sql << '  AND "owner_employee_id" = ?\n'
-        params << asDeclaredType('repEmployeeId', 'String', repEmployeeId)
+        params << asDeclaredType('repEmployeeId', 'string', repEmployeeId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

@@ -45,13 +45,16 @@ config namedValueOptions | null
 config outputType | string
 config parameters | array
 config parametersDsl | string
-config parameters[].constraints | object
+config parameters[].control | string
 config parameters[].defaultValue | string
 config parameters[].description | string
+config parameters[].format | string
 config parameters[].id | string
 config parameters[].label | string
+config parameters[].max | object or string
+config parameters[].min | object or string
+config parameters[].required | boolean
 config parameters[].type | string
-config parameters[].uiHints | object
 config pivotEngineMode | string
 config pivotTableDsl | null
 config pivotTableOptions | null

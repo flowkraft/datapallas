@@ -118,9 +118,9 @@ public final class CubeVariableBinding {
 			// timestamp column rather than with their own text. Everything else is text - the same
 			// two exceptions ScriptAssembler writes into a published script.
 			if (UserVariables.DATE_NAMES.contains(name))
-				types.put(name, "Date");
+				types.put(name, "date");
 			else if (UserVariables.TIMESTAMP_NAMES.contains(name))
-				types.put(name, "Timestamp");
+				types.put(name, "datetime");
 		}
 
 		QueriesService.PreparedSql prepared = QueriesService.prepare(query.getSql(), values, types);

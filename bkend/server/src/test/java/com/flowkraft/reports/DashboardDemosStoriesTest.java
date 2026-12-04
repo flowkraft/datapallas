@@ -216,7 +216,7 @@ class DashboardDemosStoriesTest {
 		// A demo's filters are what a story sets, so the one this test's stories name is declared.
 		Files.writeString(reportDir.resolve(reportId + "-report-parameters-spec.groovy"), String.join("\n",
 				"reportParameters {",
-				"    parameter(id: 'year', type: 'String', label: 'Year') { }",
+				"    parameter('year') { type 'string'; label 'Year' }",
 				"}",
 				""));
 	}

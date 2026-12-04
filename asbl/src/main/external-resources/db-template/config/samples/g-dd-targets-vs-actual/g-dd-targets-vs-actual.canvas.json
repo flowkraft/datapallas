@@ -231,29 +231,21 @@
       "parameters": [
         {
           "id": "year",
-          "type": "Date",
+          "type": "date",
           "label": "Year",
           "defaultValue": "{dataToday:startOf year}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "select",
-            "options": "SELECT DISTINCT CAST(date_trunc('year', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label FROM dash_demo.sales_targets ORDER BY value DESC"
-          }
+          "required": true,
+          "control": "select",
+          "choices": "SELECT DISTINCT CAST(date_trunc('year', month) AS VARCHAR) AS value, CAST(year(month) AS VARCHAR) AS label FROM dash_demo.sales_targets ORDER BY value DESC"
         },
         {
           "id": "region",
-          "type": "String",
+          "type": "string",
           "label": "Region",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "radio",
-            "options": "SELECT '' AS value, '-- All regions --' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.sales_targets ORDER BY label"
-          }
+          "required": false,
+          "control": "radio",
+          "choices": "SELECT '' AS value, '-- All regions --' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.sales_targets ORDER BY label"
         }
       ]
     },

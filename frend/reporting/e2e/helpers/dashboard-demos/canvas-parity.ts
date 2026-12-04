@@ -91,11 +91,6 @@ export function stateOf(canvas: Json): Json {
 const collapse = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : s);
 
 function normalizeParam(p: Json): Json {
-  const hints: Json = { ...(p.uiHints ?? {}) };
-  if (hints.control === undefined && hints.widget !== undefined) hints.control = hints.widget;
-  delete hints.widget;
-  const constraints: Json = { ...(p.constraints ?? {}) };
-  if (constraints.required === false) delete constraints.required;
   let def = p.defaultValue;
   if (Array.isArray(def) && def.length === 0) def = undefined;
   if (def === '' || def === null) def = undefined;
@@ -104,8 +99,15 @@ function normalizeParam(p: Json): Json {
     type: p.type,
     label: p.label,
     defaultValue: def === undefined ? undefined : Array.isArray(def) ? def.map(String) : String(def),
-    constraints,
-    uiHints: hints,
+    required: p.required === false ? undefined : p.required,
+    min: p.min,
+    max: p.max,
+    maxLength: p.maxLength,
+    pattern: p.pattern,
+    control: p.control,
+    format: p.format,
+    choices: p.choices,
+    searchable: p.searchable,
   };
   return stripUndefined(out);
 }

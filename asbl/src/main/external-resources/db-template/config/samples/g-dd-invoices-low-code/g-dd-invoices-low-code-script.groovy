@@ -15,8 +15,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -83,7 +83,7 @@ def hasIssuedFrom = (issuedFrom != null && !issuedFrom.isEmpty())
 // issuedTo is required: it always has a value, its default when the request has none
 def issuedTo = userVars?.get('issuedTo')?.toString()
 def hasIssuedTo = (issuedTo != null && !issuedTo.isEmpty())
-def issuedTo__next_day = dayAfter('issuedTo', 'Date', issuedTo)
+def issuedTo__next_day = dayAfter('issuedTo', 'date', issuedTo)
 def hasIssuedTo__next_day = (issuedTo__next_day != null && !issuedTo__next_day.isEmpty())
 def __drill_source = userVars?.get('__drill_source')?.toString()
 def has__drill_source = (__drill_source != null && !__drill_source.isEmpty())
@@ -139,10 +139,10 @@ if (!componentId || componentId == 'chart_dd13-chart-billed-per-month-by-status'
     sql << 'FROM dash_demo.invoices\n'
     // Always applied: issuedFrom and issuedTo are required
     sql << 'WHERE (dash_demo.invoices.issue_date >= ? AND dash_demo.invoices.issue_date <= ?)\n'
-    params << asDeclaredType('issuedFrom', 'Date', issuedFrom)
-    params << asDeclaredType('issuedTo', 'Date', issuedTo)
+    params << asDeclaredType('issuedFrom', 'date', issuedFrom)
+    params << asDeclaredType('issuedTo', 'date', issuedTo)
     if (hasStatus && listHasValues(status)) {
-        addInList(sql, params, status, 'AND dash_demo.invoices.status IN') { asDeclaredType('status', 'String', it) }
+        addInList(sql, params, status, 'AND dash_demo.invoices.status IN') { asDeclaredType('status', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -165,16 +165,16 @@ if (!componentId || componentId == 'chart_dd13-chart-billed-by-source') {
     sql << 'FROM "dash_demo"."invoices"\n'
     // Always applied: issuedFrom and issuedTo are required
     sql << 'WHERE "issue_date" >= ? AND "issue_date" < ?\n'
-    params << asDeclaredType('issuedFrom', 'Date', issuedFrom)
-    params << asDeclaredType('issuedTo__next_day', 'Date', issuedTo__next_day)
+    params << asDeclaredType('issuedFrom', 'date', issuedFrom)
+    params << asDeclaredType('issuedTo__next_day', 'date', issuedTo__next_day)
     if (hasStatus && listHasValues(status)) {
-        addInList(sql, params, status, 'AND "status" IN') { asDeclaredType('status', 'String', it) }
+        addInList(sql, params, status, 'AND "status" IN') { asDeclaredType('status', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasCustomerId) {
         sql << '  AND "customer_id" = ?\n'
-        params << asDeclaredType('customerId', 'Integer', customerId)
+        params << asDeclaredType('customerId', 'integer', customerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -193,16 +193,16 @@ if (!componentId || componentId == 'chart_dd13-chart-billed-by-source__rows') {
     sql << 'FROM "dash_demo"."invoices"\n'
     // Always applied: issuedFrom and issuedTo are required
     sql << 'WHERE "issue_date" >= ? AND "issue_date" < ?\n'
-    params << asDeclaredType('issuedFrom', 'Date', issuedFrom)
-    params << asDeclaredType('issuedTo__next_day', 'Date', issuedTo__next_day)
+    params << asDeclaredType('issuedFrom', 'date', issuedFrom)
+    params << asDeclaredType('issuedTo__next_day', 'date', issuedTo__next_day)
     if (hasStatus && listHasValues(status)) {
-        addInList(sql, params, status, 'AND "status" IN') { asDeclaredType('status', 'String', it) }
+        addInList(sql, params, status, 'AND "status" IN') { asDeclaredType('status', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasCustomerId) {
         sql << '  AND "customer_id" = ?\n'
-        params << asDeclaredType('customerId', 'Integer', customerId)
+        params << asDeclaredType('customerId', 'integer', customerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -228,10 +228,10 @@ if (!componentId || componentId == 'chart_dd13-chart-top-10-customers-by-billed'
     sql << 'LEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id\n'
     // Always applied: issuedFrom and issuedTo are required
     sql << 'WHERE (dash_demo.invoices.issue_date >= ? AND dash_demo.invoices.issue_date <= ?)\n'
-    params << asDeclaredType('issuedFrom', 'Date', issuedFrom)
-    params << asDeclaredType('issuedTo', 'Date', issuedTo)
+    params << asDeclaredType('issuedFrom', 'date', issuedFrom)
+    params << asDeclaredType('issuedTo', 'date', issuedTo)
     if (hasStatus && listHasValues(status)) {
-        addInList(sql, params, status, 'AND dash_demo.invoices.status IN') { asDeclaredType('status', 'String', it) }
+        addInList(sql, params, status, 'AND dash_demo.invoices.status IN') { asDeclaredType('status', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -252,16 +252,16 @@ if (!componentId || componentId == 'tabulator_invoices_invoices') {
     sql << 'FROM "dash_demo"."invoices"\n'
     // Always applied: issuedFrom and issuedTo are required
     sql << 'WHERE "issue_date" >= ? AND "issue_date" < ?\n'
-    params << asDeclaredType('issuedFrom', 'Date', issuedFrom)
-    params << asDeclaredType('issuedTo__next_day', 'Date', issuedTo__next_day)
+    params << asDeclaredType('issuedFrom', 'date', issuedFrom)
+    params << asDeclaredType('issuedTo__next_day', 'date', issuedTo__next_day)
     if (hasStatus && listHasValues(status)) {
-        addInList(sql, params, status, 'AND "status" IN') { asDeclaredType('status', 'String', it) }
+        addInList(sql, params, status, 'AND "status" IN') { asDeclaredType('status', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasCustomerId) {
         sql << '  AND "customer_id" = ?\n'
-        params << asDeclaredType('customerId', 'Integer', customerId)
+        params << asDeclaredType('customerId', 'integer', customerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

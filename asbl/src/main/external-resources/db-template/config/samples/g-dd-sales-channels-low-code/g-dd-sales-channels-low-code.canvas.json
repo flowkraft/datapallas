@@ -443,14 +443,11 @@
       "parameters": [
         {
           "id": "includeReturns",
-          "type": "Boolean",
+          "type": "boolean",
           "label": "Include returns",
           "description": "",
           "defaultValue": false,
-          "constraints": {},
-          "uiHints": {
-            "control": "checkbox"
-          }
+          "control": "checkbox"
         }
       ]
     }

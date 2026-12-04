@@ -261,38 +261,29 @@ class CubeRuntimeServiceTest {
 		// a floor for the money - and All travels as the wildcard.
 		write("config/reports/sales-board/sales-board-report-parameters-spec.groovy", """
 				reportParameters {
-				    parameter(
-				        id:           'country',
-				        type:         'String',
-				        label:        'Country',
-				        defaultValue: '*'
-				    ) {
-				        ui(control: 'select')
+				    parameter('country') {
+				        type 'string'
+				        label 'Country'
+				        defaultValue '*'
+				        control 'select'
 				    }
-				    parameter(
-				        id:           'region',
-				        type:         'String',
-				        label:        'Region',
-				        defaultValue: '*'
-				    ) {
-				        ui(control: 'select')
+				    parameter('region') {
+				        type 'string'
+				        label 'Region'
+				        defaultValue '*'
+				        control 'select'
 				    }
-				    parameter(
-				        id:           'customerId',
-				        type:         'Integer',
-				        label:        'Customer',
-				        defaultValue: ''
-				    ) {
-				        constraints(required: false)
-				        ui(control: 'select')
+				    parameter('customerId') {
+				        type 'integer'
+				        label 'Customer'
+				        defaultValue ''
+				        required false
+				        control 'select'
 				    }
-				    parameter(
-				        id:           'minSales',
-				        type:         'Double',
-				        label:        'At least',
-				        defaultValue: ''
-				    ) {
-				        ui(control: 'number')
+				    parameter('minSales') {
+				        type 'decimal'
+				        label 'At least'
+				        defaultValue ''
 				    }
 				}
 				""");

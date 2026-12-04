@@ -87,7 +87,7 @@ Two more rules about grain:
 
 - **Order: time first,** then the dimensions the reader decides by, **the most used first**. A page has at most 4.
 - **Every filter has a meaningful default**: the view the person opens the page for (this year, the last 12 months, "all"), not an empty box. The default of a date filter is relative to the data's own "today", not a typed date, so the page does not go stale.
-- **The control follows the choice:** a radio for up to about 5 exclusive values, a select for one of many, a multiselect with search for several, a datepicker for a range, a checkbox for a yes/no, a text box for a number. Options come from the data (a SQL list), except a short fixed list.
+- **The control follows the choice:** a radio for up to about 5 exclusive values, a select for one of many, a multiselect with search for several, a date control for a range, a checkbox for a yes/no, a text box for a number. Options come from the data (a SQL list), except a short fixed list.
 - **A filter is bound to the widgets it should narrow.** Some widgets are deliberately **not** narrowed (four regions side by side while one is chosen); I say so on the page.
 - **A filter on another table's column** (a country on a page of orders, where the country is on the customer) makes the widget a joined query: it needs SQL or a cube rather than the one-table visual builder. I say that when I plan it.
 

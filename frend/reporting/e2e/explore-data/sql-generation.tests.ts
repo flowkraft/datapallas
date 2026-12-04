@@ -1357,22 +1357,22 @@ describe("ANSI \u2014 a dashboard parameter travels with its declared type", () 
 
   const CONFIG = {
     parameters: [
-      { id: "to", type: "Date" },
-      { id: "ts", type: "DateTime" },
-      { id: "min", type: "Integer" },
-      { id: "note", type: "String" },
+      { id: "to", type: "date" },
+      { id: "ts", type: "datetime" },
+      { id: "min", type: "integer" },
+      { id: "note", type: "string" },
     ],
   };
 
   it("reads the declared type of every parameter, from the same Map the ids come from", () => {
     expect(extractParamTypes(CONFIG.parameters))
-      .toEqual({ to: "Date", ts: "DateTime", min: "Integer", note: "String" });
+      .toEqual({ to: "date", ts: "datetime", min: "integer", note: "string" });
     // The two read one Map, so a parameter can never have an id here and a type nowhere.
     expect(Object.keys(extractParamTypes(CONFIG.parameters))).toEqual(extractParamIds(CONFIG.parameters));
   });
 
   it("leaves out what it has no type for, and answers an empty map for no parameters", () => {
-    expect(extractParamTypes([{ id: "to" }, { id: "", type: "Date" }, { type: "Date" }])).toEqual({});
+    expect(extractParamTypes([{ id: "to" }, { id: "", type: "date" }, { type: "date" }])).toEqual({});
     expect(extractParamTypes([])).toEqual({});
     expect(extractParamTypes(null)).toEqual({});
     expect(extractParamTypes(undefined)).toEqual({});
@@ -2256,7 +2256,7 @@ describe("ANSI — a dashboard date range of whole days", () => {
   // What the dashboard declared. `from` and `to` are the filter bar's date
   // range, `when` an instant, `n` a number, and `undeclared` a parameter of a
   // dashboard published before types were declared at all.
-  const TYPES: Record<string, string> = { from: "Date", to: "Date", when: "DateTime", n: "Integer" };
+  const TYPES: Record<string, string> = { from: "date", to: "date", when: "datetime", n: "integer" };
 
   function whereWith(
     filters: Record<string, string>[],
@@ -2336,7 +2336,7 @@ describe("ANSI — a dashboard date range of whole days", () => {
   it("leaves a parameter with no declared type exactly as it was", () => {
     // Every dashboard published before types were declared: its SQL must not
     // change under it.
-    for (const types of [{}, { to: "" }, { to: "String" }]) {
+    for (const types of [{}, { to: "" }, { to: "string" }]) {
       const written = oneAnsiWhere({ column: "created_at", operator: "less_or_equal", value: "${to}" }, types);
       expect(written).withContext(JSON.stringify(types)).toBe("created_at <= ${to}");
     }

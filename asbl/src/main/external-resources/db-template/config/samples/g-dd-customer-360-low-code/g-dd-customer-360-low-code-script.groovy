@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -50,7 +50,7 @@ if (!componentId || componentId == 'detail_dd11-detail-customer-profile') {
     sql << 'LEFT JOIN dash_demo.employees e ON e.employee_id = c.account_manager_id\n'
     // Always applied: customerId is required
     sql << 'WHERE c.customer_id = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('detail_dd11-detail-customer-profile', data)
 }
@@ -64,7 +64,7 @@ if (!componentId || componentId == 'number_total_amount_sum_revenue') {
     sql << 'WHERE "status" <> \'cancelled\'\n'
     // Always applied: customerId is required
     sql << '  AND "customer_id" = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     sql << 'LIMIT 500\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_total_amount_sum_revenue', data)
@@ -79,7 +79,7 @@ if (!componentId || componentId == 'number_count_invoices') {
     sql << 'WHERE "status" IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: customerId is required
     sql << '  AND "customer_id" = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     sql << 'LIMIT 500\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_count_invoices', data)
@@ -94,7 +94,7 @@ if (!componentId || componentId == 'number_count_closed') {
     sql << 'WHERE "status" <> \'closed\'\n'
     // Always applied: customerId is required
     sql << '  AND "customer_id" = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     sql << 'LIMIT 500\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_count_closed', data)
@@ -109,7 +109,7 @@ if (!componentId || componentId == 'number_care_plan_mrr_mrr') {
     sql << 'WHERE cancel_date IS NULL\n'
     // Always applied: customerId is required
     sql << '  AND customer_id = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_care_plan_mrr_mrr', data)
 }
@@ -125,7 +125,7 @@ if (!componentId || componentId == 'chart_dd11-chart-orders-per-month') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     // Always applied: customerId is required
     sql << '  AND o.customer_id = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     sql << 'GROUP BY 1\n'
     sql << 'ORDER BY 1\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -144,7 +144,7 @@ if (!componentId || componentId == 'chart_dd11-chart-spend-by-category') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     // Always applied: customerId is required
     sql << '  AND o.customer_id = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     sql << 'GROUP BY 1\n'
     sql << 'ORDER BY spend DESC\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -166,7 +166,7 @@ if (!componentId || componentId == 'tabulator_orders_orders') {
     sql << 'FROM dash_demo.orders o\n'
     // Always applied: customerId is required
     sql << 'WHERE o.customer_id = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     sql << 'ORDER BY o.order_ts DESC\n'
     sql << 'LIMIT 20\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -188,7 +188,7 @@ if (!componentId || componentId == 'tabulator_support_tickets_tickets') {
     sql << 'FROM dash_demo.support_tickets t\n'
     // Always applied: customerId is required
     sql << 'WHERE t.customer_id = ?\n'
-    params << asDeclaredType('customerId', 'Integer', customerId)
+    params << asDeclaredType('customerId', 'integer', customerId)
     sql << 'ORDER BY t.opened_ts DESC\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('tabulator_support_tickets_tickets', data)

@@ -15,28 +15,24 @@ export const recipe: Recipe = {
       params: [
         {
           id: 'department',
-          type: 'String',
+          type: 'string',
           label: 'Department',
-          constraints: { required: false },
-          uiHints: {
-            control: 'select',
-            options: 'SELECT \'\' AS value, \'-- All departments --\' AS label UNION ALL SELECT d.name AS value, d.name AS label FROM dash_demo.departments d ORDER BY label',
-          },
+          required: false,
+          control: 'select',
+          choices: 'SELECT \'\' AS value, \'-- All departments --\' AS label UNION ALL SELECT d.name AS value, d.name AS label FROM dash_demo.departments d ORDER BY label',
         },
         {
           id: 'country',
-          type: 'String',
+          type: 'string',
           label: 'Country',
-          constraints: { required: false },
-          uiHints: {
-            control: 'select',
-            options: 'SELECT \'\' AS value, \'-- All countries --\' AS label UNION ALL SELECT DISTINCT g.country AS value, g.country AS label FROM dash_demo.employees e JOIN dash_demo.geo_cities g ON g.city_id = e.city_id ORDER BY label',
-          },
+          required: false,
+          control: 'select',
+          choices: 'SELECT \'\' AS value, \'-- All countries --\' AS label UNION ALL SELECT DISTINCT g.country AS value, g.country AS label FROM dash_demo.employees e JOIN dash_demo.geo_cities g ON g.city_id = e.city_id ORDER BY label',
         },
       ],
       shot: {
         title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (Department, Country): its label, id, type, control, default and options.',
+        caption: 'Open **Filters** and add each filter in the form (Department, Country): its label, id, type, control, default and choices.',
       },
     },
     {

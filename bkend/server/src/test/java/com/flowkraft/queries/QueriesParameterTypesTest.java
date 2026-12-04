@@ -105,7 +105,7 @@ class QueriesParameterTypesTest {
 	void ansi_prepare_binds_a_date_parameter_as_a_date() {
 		QueriesService.PreparedSql prepared = QueriesService.prepare(
 				"SELECT COUNT(*) FROM deals WHERE close_date <= ${to}", params("to", "2026-01-31"),
-				types("to", "Date"));
+				types("to", "date"));
 
 		assertEquals("SELECT COUNT(*) FROM deals WHERE close_date <= :to", prepared.sql(),
 				"the generator's ${to} becomes the named bind JDBI reads");
@@ -119,7 +119,7 @@ class QueriesParameterTypesTest {
 		// datetime-local writes 2026-01-31T14:05 - no seconds - and that is what arrives.
 		QueriesService.PreparedSql prepared = QueriesService.prepare(
 				"SELECT COUNT(*) FROM deals WHERE close_date <= ${ts}", params("ts", "2026-01-31T14:05"),
-				types("ts", "DateTime"));
+				types("ts", "datetime"));
 
 		assertInstanceOf(java.time.LocalDateTime.class, prepared.params().get("ts"));
 		assertEquals("2026-01-31T14:05", prepared.params().get("ts").toString());
@@ -129,11 +129,11 @@ class QueriesParameterTypesTest {
 	void ansi_prepare_binds_numbers_by_their_declared_type() {
 		assertInstanceOf(Long.class,
 				QueriesService.prepare("SELECT COUNT(*) FROM deals WHERE amount > ${min}", params("min", "32000"),
-						types("min", "Integer")).params().get("min"));
+						types("min", "integer")).params().get("min"));
 
 		Object decimal = QueriesService
 				.prepare("SELECT COUNT(*) FROM deals WHERE amount > ${min}", params("min", "31999.99"),
-						types("min", "Double"))
+						types("min", "decimal"))
 				.params().get("min");
 		assertInstanceOf(java.math.BigDecimal.class, decimal, "a Double keeps its fraction, exactly");
 		assertEquals("31999.99", decimal.toString());
@@ -160,7 +160,7 @@ class QueriesParameterTypesTest {
 				String sql = "SELECT COUNT(*) FROM deals WHERE close_date <= ${to}";
 
 				long typed = count(connection,
-						QueriesService.prepare(sql, params("to", "2026-01-31"), types("to", "Date")));
+						QueriesService.prepare(sql, params("to", "2026-01-31"), types("to", "date")));
 				assertEquals(3, typed, vendor + ": three deals close on or before the 31st of January");
 
 				long asText = count(connection, QueriesService.prepare(sql, params("to", "2026-01-31"), Map.of()));
@@ -181,10 +181,10 @@ class QueriesParameterTypesTest {
 				String sql = "SELECT COUNT(*) FROM deals WHERE amount > ${min}";
 
 				assertEquals(2, count(connection,
-						QueriesService.prepare(sql, params("min", "32000"), types("min", "Integer"))),
+						QueriesService.prepare(sql, params("min", "32000"), types("min", "integer"))),
 						vendor + ": 32000.50 and 99000.00 are over 32000");
 				assertEquals(3, count(connection,
-						QueriesService.prepare(sql, params("min", "31999.99"), types("min", "Double"))),
+						QueriesService.prepare(sql, params("min", "31999.99"), types("min", "decimal"))),
 						vendor + ": the fraction keeps the deal of exactly 32000.00");
 
 				assertEquals(2, count(connection, QueriesService.prepare(sql, params("min", "32000"), Map.of())),

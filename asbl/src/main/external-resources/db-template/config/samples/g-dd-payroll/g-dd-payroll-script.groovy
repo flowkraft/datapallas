@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -80,9 +80,9 @@ if (!componentId || componentId == 'number_payroll_cost_cost') {
     sql << 'WHERE true\n'
     // Always applied: period is required
     sql << '  AND strftime(pl.period_month, \'%Y-%m\') = ?\n'
-    params << asDeclaredType('period', 'String', period)
+    params << asDeclaredType('period', 'string', period)
     if (hasDepartment && listHasValues(department)) {
-        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'String', it) }
+        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -101,9 +101,9 @@ if (!componentId || componentId == 'number_average_gross_pay_pay') {
     sql << 'WHERE true\n'
     // Always applied: period is required
     sql << '  AND strftime(pl.period_month, \'%Y-%m\') = ?\n'
-    params << asDeclaredType('period', 'String', period)
+    params << asDeclaredType('period', 'string', period)
     if (hasDepartment && listHasValues(department)) {
-        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'String', it) }
+        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -122,9 +122,9 @@ if (!componentId || componentId == 'number_overtime_hours_hours') {
     sql << 'WHERE true\n'
     // Always applied: period is required
     sql << '  AND strftime(pl.period_month, \'%Y-%m\') = ?\n'
-    params << asDeclaredType('period', 'String', period)
+    params << asDeclaredType('period', 'string', period)
     if (hasDepartment && listHasValues(department)) {
-        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'String', it) }
+        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -144,7 +144,7 @@ if (!componentId || componentId == 'chart_dd17-chart-cost-per-month-by-departmen
     sql << 'JOIN dash_demo.departments d ON d.department_id = e.department_id\n'
     sql << 'WHERE true\n'
     if (hasDepartment && listHasValues(department)) {
-        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'String', it) }
+        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -170,9 +170,9 @@ if (!componentId || componentId == 'chart_dd17-chart-cost-components') {
     sql << '  WHERE true\n'
     // Always applied: period is required
     sql << '    AND strftime(pl.period_month, \'%Y-%m\') = ?\n'
-    params << asDeclaredType('period', 'String', period)
+    params << asDeclaredType('period', 'string', period)
     if (hasDepartment && listHasValues(department)) {
-        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'String', it) }
+        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'string', it) }
     } else {
         sql << '    AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -225,10 +225,10 @@ if (!componentId || componentId == 'tabulator_dd17-table-cost-change-by-departme
     sql << '  WHERE true\n'
     // Always applied: period is required
     sql << '    AND date_trunc(\'month\', pl.period_month) IN (CAST(? || \'-01\' AS DATE), CAST(? || \'-01\' AS DATE) - INTERVAL 12 MONTH)\n'
-    params << asDeclaredType('period', 'String', period)
-    params << asDeclaredType('period', 'String', period)
+    params << asDeclaredType('period', 'string', period)
+    params << asDeclaredType('period', 'string', period)
     if (hasDepartment && listHasValues(department)) {
-        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'String', it) }
+        addInList(sql, params, department, 'AND d.name IN') { asDeclaredType('department', 'string', it) }
     } else {
         sql << '    AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

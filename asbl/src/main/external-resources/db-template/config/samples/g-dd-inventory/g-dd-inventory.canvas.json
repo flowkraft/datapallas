@@ -227,41 +227,29 @@
       "parameters": [
         {
           "id": "warehouse",
-          "type": "String",
+          "type": "string",
           "label": "Warehouse",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "select",
-            "options": "SELECT '' AS value, '-- All warehouses --' AS label UNION ALL SELECT w.name AS value, w.name AS label FROM dash_demo.warehouses w ORDER BY label"
-          }
+          "required": false,
+          "control": "select",
+          "choices": "SELECT '' AS value, '-- All warehouses --' AS label UNION ALL SELECT w.name AS value, w.name AS label FROM dash_demo.warehouses w ORDER BY label"
         },
         {
           "id": "belowReorderOnly",
-          "type": "Boolean",
+          "type": "boolean",
           "label": "Below reorder level only",
           "defaultValue": true,
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "checkbox"
-          }
+          "required": false,
+          "control": "checkbox"
         },
         {
           "id": "category",
-          "type": "String",
+          "type": "string",
           "label": "Category",
           "defaultValue": [],
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "multiselect",
-            "options": "SELECT DISTINCT pr.category AS value, pr.category AS label FROM dash_demo.products pr ORDER BY label"
-          }
+          "required": false,
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT pr.category AS value, pr.category AS label FROM dash_demo.products pr ORDER BY label"
         }
       ]
     },

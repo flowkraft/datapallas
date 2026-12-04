@@ -821,26 +821,20 @@
       "parameters": [
         {
           "id": "segment",
-          "type": "String",
+          "type": "string",
           "label": "Segment",
           "description": "",
-          "constraints": {},
-          "uiHints": {
-            "control": "radio",
-            "options": "SELECT '' AS value, '-- All segments --' AS label UNION ALL SELECT DISTINCT segment AS value, segment AS label FROM dash_demo.customers ORDER BY label"
-          }
+          "control": "radio",
+          "choices": "SELECT '' AS value, '-- All segments --' AS label UNION ALL SELECT DISTINCT segment AS value, segment AS label FROM dash_demo.customers ORDER BY label"
         },
         {
           "id": "acquisitionChannel",
-          "type": "String",
+          "type": "string",
           "label": "Acquisition channel",
           "description": "",
           "defaultValue": [],
-          "constraints": {},
-          "uiHints": {
-            "control": "multiselect",
-            "options": "SELECT DISTINCT acquisition_channel AS value, acquisition_channel AS label FROM dash_demo.customers ORDER BY label"
-          }
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT acquisition_channel AS value, acquisition_channel AS label FROM dash_demo.customers ORDER BY label"
         }
       ]
     }

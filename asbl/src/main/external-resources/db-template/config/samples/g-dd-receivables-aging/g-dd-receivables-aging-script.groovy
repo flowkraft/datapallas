@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -41,10 +41,10 @@ if (!componentId || componentId == 'number_overdue_90_plus_plus') {
     sql << 'WHERE i.status IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: minAmount is required
     sql << '  AND i.amount + i.tax_amount >= ?\n'
-    params << asDeclaredType('minAmount', 'Double', minAmount)
+    params << asDeclaredType('minAmount', 'decimal', minAmount)
     if (hasAccountManagerId) {
         sql << '  AND c.account_manager_id = ?\n'
-        params << asDeclaredType('accountManagerId', 'Integer', accountManagerId)
+        params << asDeclaredType('accountManagerId', 'integer', accountManagerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -65,10 +65,10 @@ if (!componentId || componentId == 'gauge_current_not_overdue_overdue') {
     sql << 'WHERE i.status IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: minAmount is required
     sql << '  AND i.amount + i.tax_amount >= ?\n'
-    params << asDeclaredType('minAmount', 'Double', minAmount)
+    params << asDeclaredType('minAmount', 'decimal', minAmount)
     if (hasAccountManagerId) {
         sql << '  AND c.account_manager_id = ?\n'
-        params << asDeclaredType('accountManagerId', 'Integer', accountManagerId)
+        params << asDeclaredType('accountManagerId', 'integer', accountManagerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -114,10 +114,10 @@ if (!componentId || componentId == 'number_customers_overdue_overdue') {
     sql << 'WHERE i.status IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: minAmount is required
     sql << '  AND i.amount + i.tax_amount >= ?\n'
-    params << asDeclaredType('minAmount', 'Double', minAmount)
+    params << asDeclaredType('minAmount', 'decimal', minAmount)
     if (hasAccountManagerId) {
         sql << '  AND c.account_manager_id = ?\n'
-        params << asDeclaredType('accountManagerId', 'Integer', accountManagerId)
+        params << asDeclaredType('accountManagerId', 'integer', accountManagerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -143,10 +143,10 @@ if (!componentId || componentId == 'chart_dd14-chart-aging-buckets') {
     sql << '  WHERE i.status IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: minAmount is required
     sql << '    AND i.amount + i.tax_amount >= ?\n'
-    params << asDeclaredType('minAmount', 'Double', minAmount)
+    params << asDeclaredType('minAmount', 'decimal', minAmount)
     if (hasAccountManagerId) {
         sql << '    AND c.account_manager_id = ?\n'
-        params << asDeclaredType('accountManagerId', 'Integer', accountManagerId)
+        params << asDeclaredType('accountManagerId', 'integer', accountManagerId)
     } else {
         sql << '    AND 1=1\n'   // no value: this filter is off
     }
@@ -179,10 +179,10 @@ if (!componentId || componentId == 'chart_dd14-chart-aging-by-segment') {
     sql << '  WHERE i.status IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: minAmount is required
     sql << '    AND i.amount + i.tax_amount >= ?\n'
-    params << asDeclaredType('minAmount', 'Double', minAmount)
+    params << asDeclaredType('minAmount', 'decimal', minAmount)
     if (hasAccountManagerId) {
         sql << '    AND c.account_manager_id = ?\n'
-        params << asDeclaredType('accountManagerId', 'Integer', accountManagerId)
+        params << asDeclaredType('accountManagerId', 'integer', accountManagerId)
     } else {
         sql << '    AND 1=1\n'   // no value: this filter is off
     }
@@ -209,10 +209,10 @@ if (!componentId || componentId == 'chart_dd14-chart-top-10-overdue-customers') 
     sql << 'WHERE i.status IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: minAmount is required
     sql << '  AND i.amount + i.tax_amount >= ?\n'
-    params << asDeclaredType('minAmount', 'Double', minAmount)
+    params << asDeclaredType('minAmount', 'decimal', minAmount)
     if (hasAccountManagerId) {
         sql << '  AND c.account_manager_id = ?\n'
-        params << asDeclaredType('accountManagerId', 'Integer', accountManagerId)
+        params << asDeclaredType('accountManagerId', 'integer', accountManagerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -240,10 +240,10 @@ if (!componentId || componentId == 'tabulator_dd14-table-overdue-invoices') {
     sql << 'WHERE i.status IN (\'open\', \'overdue\', \'partially_paid\')\n'
     // Always applied: minAmount is required
     sql << '  AND i.amount + i.tax_amount >= ?\n'
-    params << asDeclaredType('minAmount', 'Double', minAmount)
+    params << asDeclaredType('minAmount', 'decimal', minAmount)
     if (hasAccountManagerId) {
         sql << '  AND c.account_manager_id = ?\n'
-        params << asDeclaredType('accountManagerId', 'Integer', accountManagerId)
+        params << asDeclaredType('accountManagerId', 'integer', accountManagerId)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

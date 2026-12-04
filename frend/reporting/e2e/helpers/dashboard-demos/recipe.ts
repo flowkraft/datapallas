@@ -103,8 +103,11 @@ export interface FilterParam {
   type?: string;
   label?: string;
   defaultValue?: unknown;
-  constraints?: Record<string, unknown>;
-  uiHints?: Record<string, unknown>;
+  required?: boolean;
+  control?: string;
+  /** One SQL text, or the fixed choices as `{value, label}`. */
+  choices?: string | Array<{ value: unknown; label: string }>;
+  searchable?: boolean;
 }
 
 /** The display settings a widget type has, written as the widget stores them. */

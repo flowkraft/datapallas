@@ -953,9 +953,13 @@ electronBeforeAfterAllTest(
       console.log('[D1 step 2] Adding Strategy Runs multi-select parameter');
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'strategy_runs', type: String, label: 'Strategy Runs', defaultValue: '*') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'multiselect', options: \"SELECT sr.id, s.name || ' #' || sr.id || ' (' || sr.mode || ')' AS label FROM strategy_run sr JOIN strategy s ON s.id = sr.strategy_id ORDER BY sr.id\", pageSize: 5)\n" +
+        "  parameter('strategy_runs') {\n" +
+        "    type 'string'\n" +
+        "    label 'Strategy Runs'\n" +
+        "    defaultValue '*'\n" +
+        "    required false\n" +
+        "    control 'multiselect'\n" +
+        "    choices \"SELECT sr.id, s.name || ' #' || sr.id || ' (' || sr.mode || ')' AS label FROM strategy_run sr JOIN strategy s ON s.id = sr.strategy_id ORDER BY sr.id\"\n" +
         "  }\n" +
         "}",
         // Capture the Dashboard Filters DSL dialog with the parameter DSL

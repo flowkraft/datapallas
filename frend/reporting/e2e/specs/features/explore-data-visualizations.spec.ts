@@ -1218,8 +1218,8 @@ test.describe('Data Canvas Visualizations', () => {
     await configBtn.click();
     await page.waitForTimeout(300);
 
-    // Add one parameter — emptyParam() seeds id='param1', label='Param1', type='String'.
-    // This triggers serialize → populates filterDsl with a `parameter(id: 'param1', label: 'Param1', …)` entry.
+    // Add one parameter — emptyParam() seeds id='param1', label='Param1', type='string'.
+    // This triggers serialize → populates filterDsl with a `parameter('param1') { … label 'Param1' … }` entry.
     await page.locator('#btnAddParameter').waitFor({ state: 'visible', timeout: 3_000 });
     await page.locator('#btnAddParameter').click();
     await page.waitForTimeout(800); // serialize debounce (500ms) + margin
@@ -1232,15 +1232,15 @@ test.describe('Data Canvas Visualizations', () => {
     const dslBeforeLines = await editorLines(page, 'filterDslEditorInput');
     const dslBefore = dslBeforeLines.join('\n');
     expect(dslBefore).toMatch(/parameters|reportparameters/i);
-    expect(dslBefore).toMatch(/label:\s*'Param1'/);
+    expect(dslBefore).toMatch(/label\s+'Param1'/);
 
     // AI help button for filter-bar DSL
     await expect(page.locator('#btnAiHelpFilters')).toBeVisible({ timeout: 3_000 });
 
-    // Flip the first parameter's label Param1 → E2E_LABEL. `label` is a canonical
-    // Map field, round-trips cleanly through the parser. See E-1 for the clipboard
+    // Flip the first parameter's label Param1 → E2E_LABEL. `label` is a parameter
+    // keyword, round-trips cleanly through the parser. See E-1 for the clipboard
     // + Ctrl+V rationale.
-    const newDsl = dslBefore.replace(/label:\s*'Param1'/, "label: 'E2E_LABEL'");
+    const newDsl = dslBefore.replace(/label\s+'Param1'/, "label 'E2E_LABEL'");
     await page.evaluate(async (text) => { await navigator.clipboard.writeText(text); }, newDsl);
     await page.locator('#filterDslEditorInput').click();
     await page.keyboard.press('Control+A');
@@ -1266,8 +1266,8 @@ test.describe('Data Canvas Visualizations', () => {
     await openDslEditor(page, '#filterDslEditorContainer', '#btnFilterDslToggle');
 
     const dslAfter = await page.locator('#filterDslEditorInput').textContent() ?? '';
-    expect(dslAfter).toMatch(/label:\s*'E2E_LABEL'/);
-    expect(dslAfter).not.toMatch(/label:\s*'Param1'/);
+    expect(dslAfter).toMatch(/label\s+'E2E_LABEL'/);
+    expect(dslAfter).not.toMatch(/label\s+'Param1'/);
 
     // Close modal cleanly
     await page.locator('#btnDoneFilters').click();

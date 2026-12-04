@@ -128,16 +128,12 @@
       "parameters": [
         {
           "id": "customerType",
-          "type": "String",
+          "type": "string",
           "label": "Customer type",
           "defaultValue": "all",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "radio",
-            "options": "SELECT 'all' AS value, 'All' AS label UNION ALL SELECT DISTINCT customer_type AS value, customer_type AS label FROM dash_demo.customers ORDER BY label"
-          }
+          "required": true,
+          "control": "radio",
+          "choices": "SELECT 'all' AS value, 'All' AS label UNION ALL SELECT DISTINCT customer_type AS value, customer_type AS label FROM dash_demo.customers ORDER BY label"
         }
       ]
     },

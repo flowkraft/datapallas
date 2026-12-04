@@ -211,17 +211,14 @@ if (!componentId || componentId == 'revenueChart') {
 ## Step 2: Report Parameters Configuration
 
 ```groovy
-import java.time.LocalDate
-
 reportParameters {
-    parameter(
-        id: 'startDate',
-        type: LocalDate,
-        label: 'Start Date',
-        defaultValue: LocalDate.now().minusDays(30)
-    ) {
-        constraints(required: true)
-        ui(control: 'date', format: 'yyyy-MM-dd')
+    parameter('startDate') {
+        type 'date'
+        label 'Start Date'
+        defaultValue LocalDate.now().minusDays(30)
+        required true
+        control 'date'
+        format 'yyyy-MM-dd'
     }
 }
 ```

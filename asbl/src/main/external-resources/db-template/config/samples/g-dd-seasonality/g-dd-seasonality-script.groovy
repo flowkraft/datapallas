@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -38,7 +38,7 @@ if (!componentId || componentId == 'pivot_dd06-pivot-weekday-hour') {
     sql << 'FROM dash_demo.orders o\n'
     if (hasChannel) {
         sql << 'WHERE o.channel = ?\n'
-        params << asDeclaredType('channel', 'String', channel)
+        params << asDeclaredType('channel', 'string', channel)
     } else {
         sql << 'WHERE 1=1\n'   // no value: this filter is off
     }
@@ -57,7 +57,7 @@ if (!componentId || componentId == 'chart_dd06-chart-orders-by-month-of-year') {
     sql << '  FROM "dash_demo"."orders"\n'
     if (hasChannel) {
         sql << '  WHERE "channel" = ?\n'
-        params << asDeclaredType('channel', 'String', channel)
+        params << asDeclaredType('channel', 'string', channel)
     } else {
         sql << '  WHERE 1=1\n'   // no value: this filter is off
     }
@@ -80,7 +80,7 @@ if (!componentId || componentId == 'chart_dd06-chart-average-by-day-of-month') {
     sql << '  FROM dash_demo.orders o\n'
     if (hasChannel) {
         sql << '  WHERE o.channel = ?\n'
-        params << asDeclaredType('channel', 'String', channel)
+        params << asDeclaredType('channel', 'string', channel)
     } else {
         sql << '  WHERE 1=1\n'   // no value: this filter is off
     }
@@ -110,7 +110,7 @@ if (!componentId || componentId == 'chart_dd06-chart-daily-orders-black-friday')
     sql << '  AND o.order_ts < date_trunc(\'year\', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 16 DAY\n'
     if (hasChannel) {
         sql << '  AND o.channel = ?\n'
-        params << asDeclaredType('channel', 'String', channel)
+        params << asDeclaredType('channel', 'string', channel)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

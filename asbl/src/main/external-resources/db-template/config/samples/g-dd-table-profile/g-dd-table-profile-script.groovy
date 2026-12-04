@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -54,7 +54,7 @@ if (!componentId || componentId == 'number_column_count_columns') {
     sql << 'WHERE table_schema = \'dash_demo\'\n'
     // Always applied: tableName is required
     sql << '  AND table_name = ?\n'
-    params << asDeclaredType('tableName', 'String', tableName)
+    params << asDeclaredType('tableName', 'string', tableName)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_column_count_columns', data)
 }

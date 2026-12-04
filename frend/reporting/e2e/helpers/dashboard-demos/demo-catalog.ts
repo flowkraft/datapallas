@@ -150,8 +150,9 @@ export interface ParamMeta {
   type?: string;
   label?: string;
   defaultValue?: unknown;
-  constraints?: Record<string, unknown>;
-  uiHints?: { control?: string; widget?: string; options?: unknown };
+  required?: boolean;
+  control?: string;
+  choices?: unknown;
 }
 
 /** One widget of a canvas, with the name its published dashboard reports it under. */

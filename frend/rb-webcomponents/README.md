@@ -246,16 +246,24 @@ config/reports/sales-summary/
 ### Example: Parameters DSL
 
 ```groovy
-parameters {
-    parameter(id: 'startDate', type: 'date') {
+reportParameters {
+    parameter('startDate') {
+        type 'date'
         label 'Start Date'
         defaultValue '2025-01-01'
         required true
     }
-    parameter(id: 'endDate', type: 'date') {
+    parameter('endDate') {
+        type 'date'
         label 'End Date'
         required true
-        min { ref: 'startDate' }
+        min startDate
+    }
+    parameter('region') {
+        type 'string'
+        label 'Region'
+        control 'select'
+        choices 'SELECT DISTINCT region AS value, region AS label FROM sales ORDER BY 1'
     }
 }
 ```

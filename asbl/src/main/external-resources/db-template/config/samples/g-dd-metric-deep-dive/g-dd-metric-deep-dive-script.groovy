@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -79,7 +79,7 @@ if (!componentId || componentId == 'trend_month_month') {
     sql << 'FROM feed f\n'
     // Always applied: metric is required
     sql << 'WHERE f.metric = ?\n'
-    params << asDeclaredType('metric', 'String', metric)
+    params << asDeclaredType('metric', 'string', metric)
     sql << 'GROUP BY month\n'
     sql << 'ORDER BY month\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -135,7 +135,7 @@ if (!componentId || componentId == 'number_metric_ytd_ytd') {
     sql << 'FROM feed f\n'
     // Always applied: metric is required
     sql << 'WHERE f.metric = ?\n'
-    params << asDeclaredType('metric', 'String', metric)
+    params << asDeclaredType('metric', 'string', metric)
     sql << '  AND f.happened_at >= date_trunc(\'year\', (SELECT a.as_of FROM dash_demo.as_of a))\n'
     sql << '  AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a)\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -195,7 +195,7 @@ if (!componentId || componentId == 'number_vs_last_year_year') {
     sql << 'FROM feed f\n'
     // Always applied: metric is required
     sql << 'WHERE f.metric = ?\n'
-    params << asDeclaredType('metric', 'String', metric)
+    params << asDeclaredType('metric', 'string', metric)
     sql << '  AND ((f.happened_at >= date_trunc(\'year\', (SELECT a.as_of FROM dash_demo.as_of a))\n'
     sql << '  AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a))\n'
     sql << '    OR (f.happened_at >= date_trunc(\'year\', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR\n'
@@ -254,7 +254,7 @@ if (!componentId || componentId == 'chart_dd24-chart-metric-over-time') {
     sql << 'FROM feed f\n'
     // Always applied: metric is required
     sql << 'WHERE f.metric = ?\n'
-    params << asDeclaredType('metric', 'String', metric)
+    params << asDeclaredType('metric', 'string', metric)
     sql << 'GROUP BY month\n'
     sql << 'ORDER BY month\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -311,7 +311,7 @@ if (!componentId || componentId == 'chart_dd24-chart-what-it-is-made-of') {
     sql << 'FROM feed f\n'
     // Always applied: metric is required
     sql << 'WHERE f.metric = ?\n'
-    params << asDeclaredType('metric', 'String', metric)
+    params << asDeclaredType('metric', 'string', metric)
     sql << '  AND f.happened_at >= date_trunc(\'year\', (SELECT a.as_of FROM dash_demo.as_of a))\n'
     sql << '  AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a)\n'
     sql << 'GROUP BY f.made_of\n'
@@ -370,7 +370,7 @@ if (!componentId || componentId == 'chart_dd24-chart-by-month-of-year') {
     sql << 'FROM feed f\n'
     // Always applied: metric is required
     sql << 'WHERE f.metric = ?\n'
-    params << asDeclaredType('metric', 'String', metric)
+    params << asDeclaredType('metric', 'string', metric)
     sql << 'GROUP BY month_of_year\n'
     sql << 'ORDER BY month_of_year\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -427,7 +427,7 @@ if (!componentId || componentId == 'chart_dd24-chart-by-country-top-10') {
     sql << 'FROM feed f\n'
     // Always applied: metric is required
     sql << 'WHERE f.metric = ?\n'
-    params << asDeclaredType('metric', 'String', metric)
+    params << asDeclaredType('metric', 'string', metric)
     sql << '  AND f.happened_at >= date_trunc(\'year\', (SELECT a.as_of FROM dash_demo.as_of a))\n'
     sql << '  AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a)\n'
     sql << 'GROUP BY f.country\n'

@@ -33,8 +33,8 @@ public final class ParameterTypes {
 
 	/**
 	 * @param parameterId the parameter's id, used in the error message
-	 * @param type        the declared type: String, Integer, Double (or decimal), Boolean, Date or
-	 *                    DateTime; blank or unknown means the text is bound as it came
+	 * @param type        the declared type, a word: string, integer, decimal, boolean, date or
+	 *                    datetime; blank or any other text means the text is bound as it came
 	 * @param value       the value as text, as every path delivers it
 	 * @return the value as the declared Java type, or the text itself for String, an unknown type
 	 *         and an empty value (an empty value is "no value": what that means for the query is
@@ -51,21 +51,16 @@ public final class ParameterTypes {
 
 		String trimmed = value.trim();
 
-		switch (StringUtils.lowerCase(type.trim())) {
+		switch (type.trim()) {
 
 		case "integer":
-		case "int":
-		case "long":
 			try {
 				return Long.valueOf(trimmed);
 			} catch (NumberFormatException e) {
 				throw refuse(parameterId, "a whole number", value);
 			}
 
-		case "double":
 		case "decimal":
-		case "number":
-		case "float":
 			try {
 				return new BigDecimal(trimmed);
 			} catch (NumberFormatException e) {
@@ -73,7 +68,6 @@ public final class ParameterTypes {
 			}
 
 		case "boolean":
-		case "bool":
 			if ("true".equalsIgnoreCase(trimmed))
 				return Boolean.TRUE;
 			if ("false".equalsIgnoreCase(trimmed))
@@ -81,8 +75,6 @@ public final class ParameterTypes {
 			throw refuse(parameterId, "true or false", value);
 
 		case "date":
-		case "localdate":
-		case "datepicker":
 			try {
 				// java.time, not java.sql.Date: JDBC 4.2 drivers bind a LocalDate as the date it is,
 				// and SQLite - whose dates are the text 2026-01-31, not a number - keeps that text.
@@ -94,9 +86,6 @@ public final class ParameterTypes {
 			}
 
 		case "datetime":
-		case "date-time":
-		case "localdatetime":
-		case "timestamp":
 			// The datetime-local control writes `2026-01-31T14:05`, with the seconds left out when
 			// they are zero; LocalDateTime.parse reads that form and the one with seconds alike.
 			try {

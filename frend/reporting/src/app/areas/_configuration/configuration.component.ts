@@ -2803,96 +2803,80 @@ export class ConfigurationComponent implements OnInit {
   }
 
   exampleParamsSpecScript = `
-import java.time.LocalDate
-import java.time.LocalDateTime
-
 reportParameters {
-  // Core date range parameters with constraints
-  parameter(
-    id:           'startDate',
-    type:         LocalDate,
-    label:        'Start Date',
-    description:  'Report start date',
-    defaultValue: LocalDate.now().minusDays(30)
-  ) {
-    constraints(
-      required: true,
-      min:      LocalDate.now().minusDays(365),
-      max:      endDate
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  // A date range: each day's limit is the other day (\`max endDate\`, \`min startDate\`)
+  parameter('startDate') {
+    type 'date'
+    label 'Start Date'
+    description 'Report start date'
+    defaultValue LocalDate.now().minusDays(30)
+    required true
+    min LocalDate.now().minusDays(365)
+    max endDate
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 
-  parameter(
-    id:           'endDate',
-    type:         LocalDate,
-    label:        'End Date',
-    defaultValue: LocalDate.now()
-  ) {
-    constraints(
-      required: true,
-      min:      startDate,
-      max:      LocalDate.now()
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  parameter('endDate') {
+    type 'date'
+    label 'End Date'
+    defaultValue LocalDate.now()
+    required true
+    min startDate
+    max LocalDate.now()
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 
-  parameter(
-    id:    'customerId',
-    type:  String,
-    label: 'Customer ID'
-  ) {
-    constraints(
-      required:  true,
-      maxLength: 10,
-      pattern:   '[A-Z0-9]+'
-    )
+  parameter('customerId') {
+    type 'string'
+    label 'Customer ID'
+    required true
+    maxLength 10
+    pattern '[A-Z0-9]+'
   }
 
-  parameter(
-    id:    'customer',
-    type:  String,
-    label: 'Customer'
-  ) {
-    constraints(required: true)
-    ui(
-      control: 'select',
-      options: "SELECT id, name FROM customers WHERE status = 'active'"
-    )
+  // Choices from SQL: the first column is the value, the second the label
+  parameter('customer') {
+    type 'string'
+    label 'Customer'
+    required true
+    control 'select'
+    choices "SELECT id, name FROM customers WHERE status = 'active'"
   }
 
-  parameter(
-    id:           'maxRecords',
-    type:         Integer,
-    label:        'Max Records',
-    defaultValue: 100
-  ) {
-    constraints(min: 1, max: 1000)
+  parameter('maxRecords') {
+    type 'integer'
+    label 'Max Records'
+    defaultValue 100
+    min 1
+    max 1000
   }
 
-  parameter(
-    id:           'includeInactive',
-    type:         Boolean,
-    label:        'Include Inactive',
-    defaultValue: false
-  )
+  parameter('includeInactive') {
+    type 'boolean'
+    label 'Include Inactive'
+    defaultValue false
+  }
 
-  parameter(
-    id:           'processingTime',
-    type:         LocalDateTime,
-    label:        'Processing Time',
-    defaultValue: LocalDateTime.now()
-  ) {
-    ui(
-      control: 'datetime',
-      format:  "yyyy-MM-dd'T'HH:mm:ss"
-    )
+  // Fixed choices: one line each, the value then the label
+  parameter('priority') {
+    type 'string'
+    label 'Priority'
+    control 'multiselect'
+    choices {
+      choice 'urgent', 'Urgent'
+      choice 'high', 'High'
+      choice 'normal', 'Normal'
+    }
+  }
+
+  parameter('processingTime') {
+    type 'datetime'
+    label 'Processing Time'
+    defaultValue LocalDateTime.now()
+    control 'datetime'
+    format "yyyy-MM-dd'T'HH:mm:ss"
   }
 }
 
@@ -2903,6 +2887,7 @@ if (reportParametersProvided) {
   log.info("customer           : \${customer ?: 'NOT_SET'}")
   log.info("maxRecords         : \${maxRecords ?: 'NOT_SET'}")
   log.info("includeInactive    : \${includeInactive ?: 'false'}")
+  log.info("priority           : \${priority ?: 'NOT_SET'}")
   log.info("processingTime     : \${processingTime ?: 'NOT_SET'}")
 }
 `;
@@ -4034,12 +4019,12 @@ pivotTable {
 
   private convertParamValue(type: string, value: any): any {
     switch (type) {
-      case 'LocalDate':
-      case 'LocalDateTime':
+      case 'date':
+      case 'datetime':
         return value; // Return the raw ISO string
-      case 'Integer':
+      case 'integer':
         return parseInt(value, 10);
-      case 'Boolean':
+      case 'boolean':
         return Boolean(value);
       default:
         return value;

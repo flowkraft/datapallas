@@ -15,12 +15,11 @@ import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
  */
 class ReportingServiceOptionsUsesTest {
 
-	private static ReportParameter param(String id, Object options) {
+	private static ReportParameter param(String id, Object choices) {
 		ReportParameter p = new ReportParameter();
 		p.id = id;
-		p.type = "String";
-		if (options != null)
-			p.uiHints.put("options", options);
+		p.type = "string";
+		p.choices = choices;
 		return p;
 	}
 

@@ -46,18 +46,11 @@ function paramLabel(parameter: ReportParameter): string {
 }
 
 /**
- * The multi-select control sends its selection as a CSV string (or '*' for "All").
- *
- * LOGIC-MIRROR of the alias table in `frend/rb-webcomponents/src/shared/parameter-controls.ts`,
- * which is where the control names live: this app only ever loads the reader as a built UMD
- * bundle, so it cannot import that module. Only the multi-select matters here, so both of its
- * spellings are spelt out; a new alias for it goes in both places.
+ * The multiselect control sends its selection as a CSV string (or '*' for "All"). Only a parameter
+ * whose `control` is `multiselect` gets one: no type picks it.
  */
 function isMultiValue(parameter: ReportParameter): boolean {
-  const control = String(
-    parameter.uiHints?.control ?? parameter.uiHints?.widget ?? parameter.type ?? "",
-  ).toLowerCase();
-  return control === "multi-select" || control === "multiselect";
+  return parameter.control === "multiselect";
 }
 
 function lockValueOf(parameter: ReportParameter, raw: string): string | string[] {

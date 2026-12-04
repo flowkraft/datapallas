@@ -199,7 +199,7 @@ function safeId(value: unknown): string {
  * One filter, set the way the reader sets it: the control that is drawn is the control that is used.
  *
  * Which control a parameter is drawn as is the component's decision (`controlTypeOf`, its type and
- * its `uiHints`), so it is read off the page rather than worked out again here: a select is picked
+ * its `control`), so it is read off the page rather than worked out again here: a select is picked
  * from, a date is typed, a tick box is ticked, a radio is clicked, and a multiselect is opened,
  * ticked and confirmed. That way a parameter given another control later is still driven correctly.
  */
@@ -355,7 +355,7 @@ async function expectListOnTop(modal: Locator, id: string): Promise<void> {
  */
 export function asStanding(demo: Demo, name: string, value: unknown): string {
   const param = declaredParams(demo.id).find((p) => p.id === name);
-  const multi = /^multi-?select$/i.test(String(param?.uiHints?.control ?? ''));
+  const multi = param?.control === 'multiselect';
   if (!multi) return String(value ?? '');
   if (value === '*') return '*';
   return joinPicked(Array.isArray(value) ? value.map((one) => String(one)) : splitPicked(String(value ?? '')));

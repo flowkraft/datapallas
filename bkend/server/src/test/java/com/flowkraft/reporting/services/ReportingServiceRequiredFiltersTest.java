@@ -32,10 +32,16 @@ class ReportingServiceRequiredFiltersTest {
 
 	private static final String SPEC = """
 			reportParameters {
-			  parameter(id: 'year', type: 'Date', label: 'Year', defaultValue: '{dataToday:startOf year}') {
-			    constraints(required: true)
+			  parameter('year') {
+			    type 'date'
+			    label 'Year'
+			    defaultValue '{dataToday:startOf year}'
+			    required true
 			  }
-			  parameter(id: 'country', type: 'String', label: 'Country', defaultValue: 'France') {
+			  parameter('country') {
+			    type 'string'
+			    label 'Country'
+			    defaultValue 'France'
 			  }
 			}
 			""";
@@ -94,8 +100,10 @@ class ReportingServiceRequiredFiltersTest {
 	void aRequiredFilterWithNoDefaultAndNoValueIsRefusedByName() throws Exception {
 		Path spec = spec("""
 				reportParameters {
-				  parameter(id: 'region', type: 'String', label: 'Sales region') {
-				    constraints(required: true)
+				  parameter('region') {
+				    type 'string'
+				    label 'Sales region'
+				    required true
 				  }
 				}
 				""");
@@ -111,7 +119,9 @@ class ReportingServiceRequiredFiltersTest {
 		assertSame(values, new ReportingService().withRequiredValues(values, report.resolve("none-report-parameters-spec.groovy")));
 		assertSame(values, new ReportingService().withRequiredValues(values, spec("""
 				reportParameters {
-				  parameter(id: 'country', type: 'String', label: 'Country') {
+				  parameter('country') {
+				    type 'string'
+				    label 'Country'
 				  }
 				}
 				""")));

@@ -1,12 +1,9 @@
 package com.flowkraft.reporting.dsl.common;
 
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import com.flowkraft.reporting.dsl.common.BlockFormEmitter.BuilderBlock;
-import com.flowkraft.reporting.dsl.common.BlockFormEmitter.NamedArgsBlock;
+import com.flowkraft.reporting.dsl.common.BlockFormEmitter.NamedItemBlock;
 import com.flowkraft.reporting.dsl.common.BlockFormEmitter.PluralRule;
 
 /**
@@ -22,7 +19,7 @@ import com.flowkraft.reporting.dsl.common.BlockFormEmitter.PluralRule;
  * <ul>
  *   <li>{@link BuilderBlock} — {@code key { item { k 'v' } item { k 'v' } }}
  *       (chart's datasets, tabulator's columns)</li>
- *   <li>{@link NamedArgsBlock} — {@code key { item(named: args) { sub(...); sub(...) } ... }}
+ *   <li>{@link NamedItemBlock} — {@code item('id') { k 'v' ... }} per entry
  *       (reportparameters' parameter list)</li>
  * </ul>
  *
@@ -64,25 +61,12 @@ public final class BlockFormRules {
     public static final Map<String, PluralRule> CUBE = EMPTY;
 
     /**
-     * Report parameters: input shape is {@code { parameters: [...] }}. Each list
-     * entry becomes a {@code parameter(id: '...', type: '...') { constraints(...); ui(...) }}
-     * statement directly inside the {@code reportParameters { ... }} block — there's
-     * no {@code parameters { }} sub-block in the docs DSL. Hence {@code wrap=false}.
-     *
-     * <p>{@code subBlockKeys}: keys NOT in this set go inline as named-args; keys
-     * in this set become method-call statements inside the parameter's closure.
-     * <p>{@code keyAliases}: remaps the JSON key {@code uiHints} to the DSL keyword {@code ui}.
+     * Report parameters: input shape is {@code { parameters: [...] }}. Each list entry becomes a
+     * {@code parameter('id') { type 'date'; label 'From'; ... }} block directly inside
+     * {@code reportParameters { ... }}; fixed choices are written as {@code choices { choice 5, '5' }}.
      */
     public static final Map<String, PluralRule> REPORTPARAMETERS = Map.of(
-        "parameters", new NamedArgsBlock(
-            "parameter",
-            // Ordered: a sub-block set with no order is emitted in whatever order the JVM
-            // iterates it in, so the same dashboard exported twice wrote two different
-            // parameters specs (seen on story 24's sample, TODO 21).
-            new LinkedHashSet<>(List.of("constraints", "uiHints")),
-            Map.of("uiHints", "ui"),
-            false  // wrap=false — items are direct children of reportParameters block
-        )
+        "parameters", new NamedItemBlock("parameter", "id", "choice")
     );
 
     /** Resolve rules for a DSL type discriminator (matches {@code DslController}). */

@@ -4,7 +4,6 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -15,6 +14,7 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.codehaus.groovy.control.CompilerConfiguration;
+import org.codehaus.groovy.control.customizers.ImportCustomizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
@@ -108,27 +108,28 @@ public class ReportParametersHelper {
 		return params;
 	}
 
+	/** A JRXML parameter's Java class as the parameters DSL's type word. */
 	private static String mapJavaClassToParamType(String className) {
 		if (className == null)
-			return "String";
+			return "string";
 		switch (className) {
 			case "java.lang.Integer":
 			case "java.lang.Long":
 			case "java.lang.Short":
-				return "Integer";
+				return "integer";
 			case "java.lang.Double":
 			case "java.lang.Float":
 			case "java.math.BigDecimal":
-				return "Double";
+				return "decimal";
 			case "java.lang.Boolean":
-				return "Boolean";
+				return "boolean";
 			case "java.util.Date":
 			case "java.sql.Date":
-				return "Date";
+				return "date";
 			case "java.sql.Timestamp":
-				return "Timestamp";
+				return "datetime";
 			default:
-				return "String";
+				return "string";
 		}
 	}
 
@@ -139,9 +140,11 @@ public class ReportParametersHelper {
 		Binding binding = new Binding();
 		binding.setVariable("reportParametersProvided", false);
 
-		// 3) configure GroovyShell to use our ReportParametersScript as base class
+		// 3) configure GroovyShell to use our ReportParametersScript as base class; java.time
+		// (LocalDate.now(), ...) is there without an import line in the file
 		CompilerConfiguration config = new CompilerConfiguration();
 		config.setScriptBaseClass(ReportParametersScript.class.getName());
+		config.addCompilationCustomizers(new ImportCustomizer().addStarImports("java.time"));
 
 		// 4) parse + run
 		// Pass the script base class's classloader as parent. Without this, under Spring Boot
@@ -152,45 +155,38 @@ public class ReportParametersHelper {
 		script.setBinding(binding);
 		script.run();
 
-		List<Map<String, Object>> paramsMetadataList = script.getParamsMetadataList();
 		List<ReportParameter> reportParameters = new ArrayList<>();
-
-		//System.out.println("groovyParametersDslCode: " + groovyParametersDslCode.substring(0, 100));
-		//System.out.println("paramsMetadataList: " + paramsMetadataList.size());
-
-		if (paramsMetadataList != null) {
-			for (Map<String, Object> paramMap : paramsMetadataList) {
-				ReportParameter rp = new ReportParameter();
-
-				// top-level properties
-				rp.id = (String) paramMap.get("id");
-				rp.label = (String) paramMap.get("label");
-				Object t = paramMap.get("type");
-				rp.type = t instanceof Class ? ((Class<?>) t).getSimpleName() : String.valueOf(t);
-				rp.description = (String) paramMap.get("description");
-				Object defVal = paramMap.get("defaultValue");
-				if (defVal instanceof Collection) {
-					// a multi-select's value is a comma-separated string; [] is no value, not the text "[]"
-					rp.defaultValue = ((Collection<?>) defVal).stream().map(String::valueOf)
-							.collect(Collectors.joining(","));
-				} else {
-					rp.defaultValue = defVal != null ? String.valueOf(defVal) : null;
-				}
-
-				Map<String, Object> constraints = (Map<String, Object>) paramMap.getOrDefault("constraints",
-						Collections.emptyMap());
-				Map<String, Object> uiHints = (Map<String, Object>) paramMap.getOrDefault("ui", Collections.emptyMap());
-
-				// shove the maps straight onto the model
-				rp.constraints.putAll(constraints);
-				rp.uiHints.putAll(uiHints);
-
-				// finally add to your config
-				reportParameters.add(rp);
-			}
+		for (Map<String, Object> paramMap : script.getParamsMetadataList()) {
+			reportParameters.add(toReportParameter(paramMap));
 		}
-
 		return reportParameters;
+	}
 
+	/** One parsed {@code parameter('id') { ... }} block as a ReportParameter. */
+	private static ReportParameter toReportParameter(Map<String, Object> paramMap) {
+		ReportParameter rp = new ReportParameter();
+		rp.id = (String) paramMap.get("id");
+		rp.type = (String) paramMap.get("type");
+		rp.label = (String) paramMap.get("label");
+		rp.description = (String) paramMap.get("description");
+		rp.defaultValue = textOf(paramMap.get("defaultValue"));
+		rp.required = (Boolean) paramMap.get("required");
+		rp.min = paramMap.get("min");
+		rp.max = paramMap.get("max");
+		rp.maxLength = (Integer) paramMap.get("maxLength");
+		rp.pattern = (String) paramMap.get("pattern");
+		rp.control = (String) paramMap.get("control");
+		rp.format = (String) paramMap.get("format");
+		rp.choices = paramMap.get("choices");
+		rp.searchable = (Boolean) paramMap.get("searchable");
+		return rp;
+	}
+
+	/** A default as text: a multi-select's is comma-separated, and [] is no value, not the text "[]". */
+	private static String textOf(Object value) {
+		if (value instanceof Collection) {
+			return ((Collection<?>) value).stream().map(String::valueOf).collect(Collectors.joining(","));
+		}
+		return value != null ? String.valueOf(value) : null;
 	}
 }

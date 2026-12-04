@@ -1,8 +1,8 @@
-// A date range in the filter bar: one control that fills two Date parameters.
+// A date range in the filter bar: one control that fills two date parameters.
 //
-// The dashboard declares the two days as it always has - `dateFrom` and `dateTo`, each a Date
-// parameter with its own default, constraints and `${}` in the SQL - and asks for them to be drawn
-// as one range by giving the first one `ui(control: 'date-range')`. Nothing new is declared and
+// The dashboard declares the two days as two parameters - `dateFrom` and `dateTo`, each of type
+// `date` with its own default, min/max and `${}` in the SQL - and asks for them to be drawn
+// as one range by giving the first one `control 'dateRange'`. Nothing new is declared and
 // nothing is renamed, so every query that says `${dateFrom}` and `${dateTo}` keeps working, and the
 // Report-Parameters DSL stays as it is. The range is a way of drawing two parameters, not a third one.
 //
@@ -40,11 +40,11 @@ export function rangeToIdOf(fromId: string): string | null {
 
 /**
  * The parameter that holds the last day of the range this one starts, or null when this one is not
- * the first day of a range: it does not ask for `date-range`, its id does not end in `From`, or the
+ * the first day of a range: it does not ask for `dateRange`, its id does not end in `From`, or the
  * dashboard declares no `<id>To` next to it. A range with no partner is drawn as the date it is.
  */
 export function rangePartnerOf<P extends RangeParamMeta>(p: P, parameters: readonly P[]): P | null {
-  if (controlTypeOf(p) !== 'date-range') return null;
+  if (controlTypeOf(p) !== 'dateRange') return null;
   const toId = rangeToIdOf(p.id);
   if (!toId) return null;
   return parameters.find((q) => q.id === toId) ?? null;

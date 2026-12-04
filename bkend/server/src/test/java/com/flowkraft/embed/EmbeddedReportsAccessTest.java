@@ -732,7 +732,7 @@ class EmbeddedReportsAccessTest {
 		reporting.report.template.documentpath = "templates/reports/" + reportId + "/" + reportId + "-template.html";
 
 		List<Map<String, Object>> parameters = declaresCountry
-				? List.of(Map.of("id", "country", "type", "String"))
+				? List.of(Map.of("id", "country", "type", "string"))
 				: List.of();
 
 		Files.writeString(reportDir.resolve(scriptName),
@@ -742,7 +742,7 @@ class EmbeddedReportsAccessTest {
 		if (declaresCountry)
 			Files.writeString(reportDir.resolve(reportId + "-report-parameters-spec.groovy"), String.join("\n",
 					"reportParameters {",
-					"    parameter(id: 'country', type: 'String', label: 'Country') { }",
+					"    parameter('country') { type 'string'; label 'Country' }",
 					"}",
 					""));
 

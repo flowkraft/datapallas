@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -39,7 +39,7 @@ if (!componentId || componentId == 'chart_dd04-chart-revenue-mix-by-channel') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasIncludeReturns) {
         sql << '  AND (o.status <> \'returned\' OR ?)\n'
-        params << asDeclaredType('includeReturns', 'Boolean', includeReturns)
+        params << asDeclaredType('includeReturns', 'boolean', includeReturns)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -60,7 +60,7 @@ if (!componentId || componentId == 'chart_dd04-chart-average-order-value-per-cha
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasIncludeReturns) {
         sql << '  AND (o.status <> \'returned\' OR ?)\n'
-        params << asDeclaredType('includeReturns', 'Boolean', includeReturns)
+        params << asDeclaredType('includeReturns', 'boolean', includeReturns)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -82,7 +82,7 @@ if (!componentId || componentId == 'chart_dd04-chart-channel-share-per-month') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasIncludeReturns) {
         sql << '  AND (o.status <> \'returned\' OR ?)\n'
-        params << asDeclaredType('includeReturns', 'Boolean', includeReturns)
+        params << asDeclaredType('includeReturns', 'boolean', includeReturns)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -105,7 +105,7 @@ if (!componentId || componentId == 'sankey_channel_category') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasIncludeReturns) {
         sql << '  AND (o.status <> \'returned\' OR ?)\n'
-        params << asDeclaredType('includeReturns', 'Boolean', includeReturns)
+        params << asDeclaredType('includeReturns', 'boolean', includeReturns)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

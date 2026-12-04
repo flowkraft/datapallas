@@ -558,53 +558,37 @@
       "parameters": [
         {
           "id": "dateFrom",
-          "type": "Date",
+          "type": "date",
           "label": "From",
           "defaultValue": "{dataToday:minus 1 year, startOf year}",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": false,
+          "control": "date"
         },
         {
           "id": "dateTo",
-          "type": "Date",
+          "type": "date",
           "label": "To",
           "defaultValue": "{dataToday}",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": false,
+          "control": "date"
         },
         {
           "id": "country",
-          "type": "String",
+          "type": "string",
           "label": "Country",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "select",
-            "options": "SELECT '' AS value, '-- All countries --' AS label UNION ALL SELECT DISTINCT country_code AS value, country AS label FROM dash_demo.geo_cities ORDER BY label"
-          }
+          "required": false,
+          "control": "select",
+          "choices": "SELECT '' AS value, '-- All countries --' AS label UNION ALL SELECT DISTINCT country_code AS value, country AS label FROM dash_demo.geo_cities ORDER BY label"
         },
         {
           "id": "channel",
-          "type": "String",
+          "type": "string",
           "label": "Channel",
           "defaultValue": [],
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "multiselect",
-            "options": "SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label"
-          }
+          "required": false,
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label"
         }
       ]
     },

@@ -6,6 +6,7 @@
   import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { prepareDashboardHtml, hasFilterBar } from '../shared/dashboard-injection';
   import { openingValues } from '../shared/url-start-values';
+  import { defaultForType } from '../shared/parameter-controls';
   // The "⋯" menu on each tile (#19): added here, where every published dashboard is put on the page.
   import { decorateTiles } from '../shared/tile-menu';
   import { closeOthersOfGroup } from '../shared/panel-group';
@@ -270,7 +271,7 @@
       // Initialize parameter values with defaults
       if (config.parameters) {
         config.parameters.forEach((p: any) => {
-          parameterValues[p.id] = p.defaultValue ?? getDefaultForType(p.type);
+          parameterValues[p.id] = p.defaultValue ?? defaultForType(p.type ?? '');
         });
       }
       
@@ -349,12 +350,6 @@
   // Helpers
   // ============================================================================
   
-  function getDefaultForType(type: string): any {
-    const t = (type || '').toLowerCase();
-    if (t === 'boolean') return false;
-    if (t === 'integer' || t === 'decimal') return null;
-    return '';
-  }
   
   /**
    * Print the rendered HTML report.

@@ -1,6 +1,11 @@
 reportParameters {
-  parameter(id: 'customerId', type: 'Integer', label: 'Customer', defaultValue: '1017') {
-    constraints(required: true)
-    ui(options: 'SELECT c.customer_id AS value, c.name AS label FROM dash_demo.customers c ORDER BY c.name, c.customer_id', control: 'select', searchable: true)
+  parameter('customerId') {
+    type 'integer'
+    label 'Customer'
+    defaultValue '1017'
+    required true
+    control 'select'
+    choices 'SELECT c.customer_id AS value, c.name AS label FROM dash_demo.customers c ORDER BY c.name, c.customer_id'
+    searchable true
   }
 }

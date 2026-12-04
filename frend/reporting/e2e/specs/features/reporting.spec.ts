@@ -284,43 +284,28 @@ test.describe('', async () => {
             dataSourceConfig: {
               sqlQuery: sqlQuery,
               reportParametersScript: `
-import java.time.LocalDate
-import java.time.LocalDateTime
-
 reportParameters {
-  parameter(
-    id:           'startDate',
-    type:         LocalDate,
-    label:        'Start Date',
-    description:  'Report start date',
-    defaultValue: LocalDate.now().minusDays(30)
-  ) {
-    constraints(
-      required: true,
-      min:      LocalDate.now().minusDays(36500),
-      max:      endDate
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  parameter('startDate') {
+    type 'date'
+    label 'Start Date'
+    description 'Report start date'
+    defaultValue LocalDate.now().minusDays(30)
+    required true
+    min LocalDate.now().minusDays(36500)
+    max endDate
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 
-  parameter(
-    id:           'endDate',
-    type:         LocalDate,
-    label:        'End Date',
-    defaultValue: LocalDate.now()
-  ) {
-    constraints(
-      required: true,
-      min:      startDate,
-      max:      LocalDate.now()
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  parameter('endDate') {
+    type 'date'
+    label 'End Date'
+    defaultValue LocalDate.now()
+    required true
+    min startDate
+    max LocalDate.now()
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 }
 if (reportParametersProvided) {
@@ -707,43 +692,28 @@ if (!result.isEmpty()) {
 log.info("Finished scriptedReport_employeesByHireDate.groovy. Rows: {}", ctx.reportData.size())
           `,
               reportParametersScript: `
-import java.time.LocalDate
-import java.time.LocalDateTime
-
 reportParameters {
-  parameter(
-    id:           'startDate',
-    type:         LocalDate,
-    label:        'Start Date',
-    description:  'Report start date',
-    defaultValue: LocalDate.now().minusDays(30)
-  ) {
-    constraints(
-      required: true,
-      min:      LocalDate.now().minusDays(36500),
-      max:      endDate
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  parameter('startDate') {
+    type 'date'
+    label 'Start Date'
+    description 'Report start date'
+    defaultValue LocalDate.now().minusDays(30)
+    required true
+    min LocalDate.now().minusDays(36500)
+    max endDate
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 
-  parameter(
-    id:           'endDate',
-    type:         LocalDate,
-    label:        'End Date',
-    defaultValue: LocalDate.now()
-  ) {
-    constraints(
-      required: true,
-      min:      startDate,
-      max:      LocalDate.now()
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  parameter('endDate') {
+    type 'date'
+    label 'End Date'
+    defaultValue LocalDate.now()
+    required true
+    min startDate
+    max LocalDate.now()
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 }
 if (reportParametersProvided) {

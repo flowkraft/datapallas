@@ -524,7 +524,7 @@ function main(): void {
     const appended = stripComments(fs.readFileSync(path.join(E2E, APPENDED_FROM[0]), 'utf8'));
     for (const sel of selectorsIn(appended.slice(appended.indexOf(APPENDED_FROM[1])))) idsAsked.set(`${sel.suffix ? '$' : ''}${sel.shape}`, APPENDED_FROM[0]);
   }
-  // a report parameter the test's own fixture declares (`parameter(id: 'pick', …)`): the page builds its id from the parameter
+  // a report parameter the test's own fixture declares (`parameter('pick') { … }`): the page builds its id from the parameter
   const fixtureIds = new Set<string>();
   for (const f of NEW_FILES) {
     const p = path.join(E2E, f);

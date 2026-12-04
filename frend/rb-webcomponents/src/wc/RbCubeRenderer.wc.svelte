@@ -657,7 +657,9 @@
       type: 'string',
       label: titleOf(dim.name),
       defaultValue: (state?.values || []).join(','),
-      uiHints: { control: 'multi-select', options: filterOptions, remoteSearch: filterTruncated },
+      control: 'multiselect',
+      choices: filterOptions,
+      remoteSearch: filterTruncated,
     }];
   }
 
@@ -665,17 +667,17 @@
    * The from-to pair, cross-referenced exactly as the `par-employee-hire-dates` sample writes it by
    * hand: each box's limit is the other box's value, so a range cannot be asked for backwards.
    *
-   * `decimal` is the control table's "number": it is the name `parameter-controls.ts` and the
-   * backend's own conversion know a number by, and the one that draws a number box.
+   * `decimal` is the type word for a number with a fraction: the one `parameter-controls.ts` draws a
+   * number box for, and the one the backend's own conversion knows.
    */
   function rangeParams(dim: any, state: FilterState | undefined, type: 'decimal' | 'date'): any[] {
     const from = dim.name + '__from';
     const to = dim.name + '__to';
     return [
       { id: from, type, label: titleOf(dim.name) + ' from', defaultValue: state?.from ?? '',
-        constraints: { max: { name: to } } },
+        max: { name: to } },
       { id: to, type, label: titleOf(dim.name) + ' to', defaultValue: state?.to ?? '',
-        constraints: { min: { name: from } } },
+        min: { name: from } },
     ];
   }
 
@@ -685,7 +687,8 @@
       type: 'string',
       label: titleOf(dim.name),
       defaultValue: state?.values?.[0] ?? '',
-      uiHints: { control: 'select', options: [['', 'Any'], ['true', 'Yes'], ['false', 'No']] },
+      control: 'select',
+      choices: [['', 'Any'], ['true', 'Yes'], ['false', 'No']],
     }];
   }
 

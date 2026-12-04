@@ -285,17 +285,13 @@ if (!componentId || componentId == 'orderExplorer') {
 
 /** Country dropdown filter — options populated live from the database. */
 const PARAMS_SPEC = `reportParameters {
-    parameter(
-        id: 'country',
-        type: String,
-        label: 'Country',
-        defaultValue: '-- All --'
-    ) {
-        constraints(required: false)
-        ui(
-            control: 'select',
-            options: "SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry"
-        )
+    parameter('country') {
+        type 'string'
+        label 'Country'
+        defaultValue '-- All --'
+        required false
+        control 'select'
+        choices "SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry"
     }
 }
 `;
@@ -1191,28 +1187,28 @@ ORDER BY "HireDate"
 `;
 
 // Report Parameters DSL — a start/end date pair (drives the runtime form shot).
-const RG_PARAMS_SPEC = `import java.time.LocalDate
-
-reportParameters {
-  parameter(
-    id:           'startDate',
-    type:         LocalDate,
-    label:        'Start Date',
-    description:  'Report start date',
-    defaultValue: LocalDate.now().minusDays(30)
-  ) {
-    constraints(required: true, min: LocalDate.now().minusDays(36500), max: endDate)
-    ui(control: 'date', format: 'yyyy-MM-dd')
+const RG_PARAMS_SPEC = `reportParameters {
+  parameter('startDate') {
+    type 'date'
+    label 'Start Date'
+    description 'Report start date'
+    defaultValue LocalDate.now().minusDays(30)
+    required true
+    min LocalDate.now().minusDays(36500)
+    max endDate
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 
-  parameter(
-    id:           'endDate',
-    type:         LocalDate,
-    label:        'End Date',
-    defaultValue: LocalDate.now()
-  ) {
-    constraints(required: true, min: startDate, max: LocalDate.now())
-    ui(control: 'date', format: 'yyyy-MM-dd')
+  parameter('endDate') {
+    type 'date'
+    label 'End Date'
+    defaultValue LocalDate.now()
+    required true
+    min startDate
+    max LocalDate.now()
+    control 'date'
+    format 'yyyy-MM-dd'
   }
 }
 `;

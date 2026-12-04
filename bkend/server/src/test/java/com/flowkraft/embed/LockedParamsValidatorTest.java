@@ -8,7 +8,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -41,10 +40,10 @@ class LockedParamsValidatorTest {
 
 		ReportFullConfigDto config = new ReportFullConfigDto();
 		config.parameters = List.of(
-				parameter("region", "String", Map.of("pattern", "[A-Z]{2}")),
-				parameter("country", "String", Map.of()),
-				parameter("year", "Integer", Map.of("min", 2000, "max", 2030)),
-				parameter("since", "Date", Map.of()));
+				parameter("region", "string", null, null, "[A-Z]{2}"),
+				parameter("country", "string", null, null, null),
+				parameter("year", "integer", 2000, 2030, null),
+				parameter("since", "date", null, null, null));
 
 		when(reportingService.loadReportConfig(REPORT)).thenReturn(config);
 
@@ -52,11 +51,13 @@ class LockedParamsValidatorTest {
 		ReflectionTestUtils.setField(validator, "reportingService", reportingService);
 	}
 
-	private static ReportParameter parameter(String id, String type, Map<String, Object> constraints) {
+	private static ReportParameter parameter(String id, String type, Object min, Object max, String pattern) {
 		ReportParameter parameter = new ReportParameter();
 		parameter.id = id;
 		parameter.type = type;
-		parameter.constraints = new LinkedHashMap<>(constraints);
+		parameter.min = min;
+		parameter.max = max;
+		parameter.pattern = pattern;
 		return parameter;
 	}
 
@@ -95,7 +96,7 @@ class LockedParamsValidatorTest {
 				() -> validator.validate(REPORT, Map.of("region", List.of("EU", "europe"))));
 	}
 
-	/** The report's own constraints apply: a locked value it would have rejected is a broken link. */
+	/** The report's own bounds apply: a locked value it would have rejected is a broken link. */
 	@Test
 	void aValueThatFailsTheReportsConstraintsIsRefused() {
 
@@ -128,9 +129,9 @@ class LockedParamsValidatorTest {
 		assertTrue(refused.getMessage().contains("yyyy-MM-dd"), refused.getMessage());
 	}
 
-	/** A parameter that declares no constraints takes whatever the author typed. */
+	/** A parameter that declares no bounds takes whatever the author typed. */
 	@Test
-	void aParameterWithoutConstraintsAcceptsAnyText() {
+	void aParameterWithoutBoundsAcceptsAnyText() {
 		assertEquals(Map.of("country", "Côte d'Ivoire"), validator.validate(REPORT, Map.of("country", "Côte d'Ivoire")));
 	}
 
@@ -169,7 +170,7 @@ class LockedParamsValidatorTest {
 	void story25AStatementLinkLocksTheCustomerItNamesAndNothingElse() throws Exception {
 
 		ReportFullConfigDto stories = new ReportFullConfigDto();
-		stories.parameters = List.of(parameter("customerId", "Integer", Map.of()));
+		stories.parameters = List.of(parameter("customerId", "integer", null, null, null));
 		when(reportingService.loadReportConfig("g-cube-stories")).thenReturn(stories);
 
 		// Southridge Video SpA, the customer story 25's link is locked to.

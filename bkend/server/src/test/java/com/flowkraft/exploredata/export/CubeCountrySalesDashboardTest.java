@@ -275,14 +275,15 @@ class CubeCountrySalesDashboardTest {
 	private static List<Map<String, Object>> parameters() {
 		Map<String, Object> country = new LinkedHashMap<>();
 		country.put("id", "country");
-		country.put("type", "String");
+		country.put("type", "string");
 		country.put("label", "Country");
 		country.put("defaultValue", ALL);
-		country.put("constraints", ordered("required", false));
-		country.put("uiHints", ordered("control", "select", "options",
+		country.put("required", false);
+		country.put("control", "select");
+		country.put("choices",
 				"SELECT '*' AS value, 'All countries' AS label"
 						+ " UNION ALL SELECT DISTINCT country AS value, country AS label"
-						+ " FROM cube_demo.shop_customers WHERE country IS NOT NULL ORDER BY 1"));
+						+ " FROM cube_demo.shop_customers WHERE country IS NOT NULL ORDER BY 1");
 		return List.of(country);
 	}
 
@@ -370,7 +371,7 @@ class CubeCountrySalesDashboardTest {
 		// one's.
 		assertFalse(files.cubeWidgetsJson().contains("${country}"), files.cubeWidgetsJson());
 		// And the parameter the tiles are bound to is the one the dashboard offers.
-		assertTrue(files.parametersSpecGroovy().contains("id: 'country'"), files.parametersSpecGroovy());
+		assertTrue(files.parametersSpecGroovy().contains("parameter('country')"), files.parametersSpecGroovy());
 		assertTrue(files.templateHtml().contains("<rb-parameters"), files.templateHtml());
 	}
 

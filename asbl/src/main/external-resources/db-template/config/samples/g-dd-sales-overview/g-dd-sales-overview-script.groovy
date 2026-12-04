@@ -15,8 +15,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -81,7 +81,7 @@ def country = userVars?.get('country')?.toString()
 def hasCountry = (country != null && !country.isEmpty())
 def channel = userVars?.get('channel')?.toString()
 def hasChannel = (channel != null && !channel.isEmpty())
-def dateTo__next_day = dayAfter('dateTo', 'Date', dateTo)
+def dateTo__next_day = dayAfter('dateTo', 'date', dateTo)
 def hasDateTo__next_day = (dateTo__next_day != null && !dateTo__next_day.isEmpty())
 
 // ─── Widget: number_total_amount_sum_revenue (type=number, dataSource=visual) ───
@@ -93,19 +93,19 @@ if (!componentId || componentId == 'number_total_amount_sum_revenue') {
     sql << 'WHERE "status" <> \'cancelled\'\n'
     if (hasDateFrom && hasDateTo__next_day) {
         sql << '  AND "order_ts" >= ? AND "order_ts" < ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND "country_code" = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -123,19 +123,19 @@ if (!componentId || componentId == 'number_order_id_count_orders') {
     sql << 'WHERE "status" <> \'cancelled\'\n'
     if (hasDateFrom && hasDateTo__next_day) {
         sql << '  AND "order_ts" >= ? AND "order_ts" < ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND "country_code" = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -153,19 +153,19 @@ if (!componentId || componentId == 'number_total_amount_avg_value') {
     sql << 'WHERE "status" <> \'cancelled\'\n'
     if (hasDateFrom && hasDateTo__next_day) {
         sql << '  AND "order_ts" >= ? AND "order_ts" < ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND "country_code" = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -183,19 +183,19 @@ if (!componentId || componentId == 'number_customer_id_count_distinct_ordered') 
     sql << 'WHERE "status" <> \'cancelled\'\n'
     if (hasDateFrom && hasDateTo__next_day) {
         sql << '  AND "order_ts" >= ? AND "order_ts" < ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND "country_code" = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -215,19 +215,19 @@ if (!componentId || componentId == 'chart_dd02-chart-revenue-per-month') {
     sql << '  WHERE "status" <> \'cancelled\'\n'
     if (hasDateFrom && hasDateTo__next_day) {
         sql << '    AND "order_ts" >= ? AND "order_ts" < ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '    AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '    AND "country_code" = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '    AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '    AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -251,24 +251,24 @@ if (!componentId || componentId == 'chart_dd02-chart-revenue-by-category') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasDateFrom) {
         sql << '  AND o.order_ts >= ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasDateTo__next_day) {
         sql << '  AND o.order_ts < ?\n'
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND o.country_code = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND o.channel IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND o.channel IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -287,19 +287,19 @@ if (!componentId || componentId == 'chart_dd02-chart-revenue-by-channel') {
     sql << 'WHERE "status" <> \'cancelled\'\n'
     if (hasDateFrom && hasDateTo__next_day) {
         sql << '  AND "order_ts" >= ? AND "order_ts" < ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND "country_code" = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -319,19 +319,19 @@ if (!componentId || componentId == 'map_dd02-map-revenue-by-country') {
     sql << 'WHERE "status" <> \'cancelled\'\n'
     if (hasDateFrom && hasDateTo__next_day) {
         sql << '  AND "order_ts" >= ? AND "order_ts" < ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND "country_code" = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND "channel" IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -356,24 +356,24 @@ if (!componentId || componentId == 'tabulator_dd02-table-top-products') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasDateFrom) {
         sql << '  AND o.order_ts >= ?\n'
-        params << asDeclaredType('dateFrom', 'Date', dateFrom)
+        params << asDeclaredType('dateFrom', 'date', dateFrom)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasDateTo__next_day) {
         sql << '  AND o.order_ts < ?\n'
-        params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+        params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND o.country_code = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasChannel && listHasValues(channel)) {
-        addInList(sql, params, channel, 'AND o.channel IN') { asDeclaredType('channel', 'String', it) }
+        addInList(sql, params, channel, 'AND o.channel IN') { asDeclaredType('channel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

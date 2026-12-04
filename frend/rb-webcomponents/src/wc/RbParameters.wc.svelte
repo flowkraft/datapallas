@@ -31,15 +31,27 @@
 
   type MaybeRef<T> = T | ParamRef;
 
-  // Parameter metadata interface
+  // One parameter, as the /config answer and the canvas carry it (the parameters DSL's keys, flat)
   interface ParamMeta {
     id: string;
     type: string;
-    defaultValue?: any;
-    constraints?: { [k: string]: MaybeRef<any> };
-    uiHints?: { [k: string]: any };
     label?: string;
     description?: string;
+    defaultValue?: any;
+    required?: boolean;
+    min?: MaybeRef<any>;
+    max?: MaybeRef<any>;
+    maxLength?: number;
+    pattern?: string;
+    control?: string;
+    format?: string;
+    /** SQL text (the server answers it before the page sees it), or the list of choices. */
+    choices?: string | any[];
+    searchable?: boolean;
+    /** The other parameters the choices' SQL names: written by the server. */
+    choicesDependOn?: string[];
+    /** The host answers this parameter's search box (`setOptions`), set by rb-cube-renderer. */
+    remoteSearch?: boolean;
   }
 
   // ============================================================================
@@ -105,7 +117,7 @@
   let selectSearch: { [id: string]: string } = {};
   let multiPage: { [id: string]: number } = {};
 
-  // A list too long to send whole is searched where it lives: `uiHints.remoteSearch` makes the
+  // A list too long to send whole is searched where it lives: `remoteSearch` makes the
   // search box ask whoever supplies the options (a `searchChange` host event, 300 ms after the
   // typing stops) instead of filtering the list it was given, and `setOptions` puts the answer in
   // place - so the modal stays open, with the typed text and the boxes ticked so far.
@@ -121,10 +133,10 @@
   let multiOpen: { [id: string]: boolean } = {};
   let multiDraft: { [id: string]: string } = {};
 
-  // Default page size for multi-select — overridable via p.uiHints.pageSize.
+  // Page size for multi-select.
   // 50 fits comfortably in a ~220px scrollable list and renders fast for the
   // realistic upper bound (~200 items). Larger lists need real pagination.
-  const DEFAULT_MULTI_PAGE_SIZE = 50;
+  const MULTI_PAGE_SIZE = 50;
 
   const dispatch = createEventDispatcher();
 
@@ -245,7 +257,7 @@
 
     // Defaults and locks first: the cascading filters below were answered for those. The values come
     // from `openingValues`, the one place `RbReport` reads them from too (shared/url-start-values.ts).
-    const defaults = openingValues(parameters as any, lockedParams, null, reportId);
+    const defaults = openingValues(parameters, lockedParams, null, reportId);
     parameters.forEach(p => {
       formValues[p.id] = defaults[p.id];
       touched[p.id] = false;
@@ -253,7 +265,7 @@
       // Seed transient multi-select state. Default-value seeding is automatic:
       // formValues already holds either '*' (→ "All" pre-checked) or a CSV
       // (→ matching boxes pre-checked) per the readback helpers.
-      if (getControlType(p) === 'multi-select') {
+      if (getControlType(p) === 'multiselect') {
         multiSearch[p.id] = '';
         multiPage[p.id] = 0;
       }
@@ -262,7 +274,7 @@
     // The options a filter's SELECT answered came with the parameters, asked for these defaults.
     optionsAskedFor = {};
     parameters.forEach(p => {
-      if (optionsDependOn(p).length > 0) optionsAskedFor[p.id] = dependencyKey(p, formValues);
+      if (choicesDependOn(p).length > 0) optionsAskedFor[p.id] = dependencyKey(p, formValues);
     });
 
     // Starting values the page URL carries: a link can hold a view. They are seeded HERE, before
@@ -270,7 +282,7 @@
     // once with the defaults and once again with the link's values. A locked parameter ignores
     // them: its value is the link's own, and the server enforces that whatever the browser sends.
     if (fromUrl && typeof window !== 'undefined' && window.location) {
-      formValues = openingValues(parameters as any, lockedParams, window.location, reportId);
+      formValues = openingValues(parameters, lockedParams, window.location, reportId);
     }
 
     validateAll(true); // Force emit on init
@@ -317,51 +329,46 @@
     return x && typeof x === 'object' && 'name' in x;
   }
 
-  // Get control type from parameter. The alias table lives in one place,
-  // `src/shared/parameter-controls.ts`, which reads either `uiHints.control`
-  // (DSL-author convention, kebab-case e.g. `multi-select`) OR `uiHints.widget`
-  // (the FilterBarConfigPanel dropdown convention, no hyphens e.g.
-  // `multiselect`, `datepicker`, `checkbox`), so both styles draw the same
-  // control and a control this file cannot draw says so in the console.
+  // The control a parameter is drawn with: its `control`, or the one its type picks
+  // (`src/shared/parameter-controls.ts`). A control this file cannot draw says so in the console.
   function getControlType(p: ParamMeta): string {
-    return controlTypeOf(p as any);
+    return controlTypeOf(p);
   }
 
-  // Resolve min constraint (non-ref only for HTML attributes)
+  // The parameter's min (non-ref only for HTML attributes)
   function resolveMin(p: ParamMeta): string | null {
-    const v = p.constraints?.min;
+    const v = p.min;
     if (!v || isRef(v)) return null;
     return String(v);
   }
 
-  // Resolve max constraint (non-ref only for HTML attributes)
+  // The parameter's max (non-ref only for HTML attributes)
   function resolveMax(p: ParamMeta): string | null {
-    const v = p.constraints?.max;
+    const v = p.max;
     if (!v || isRef(v)) return null;
     return String(v);
   }
 
-  // Get actual value of a constraint (resolving refs)
-  function getConstraintValue(p: ParamMeta, kind: 'min' | 'max'): any {
-    const v = p.constraints?.[kind];
+  // The parameter's min or max, a reference to another parameter read as that one's value
+  function boundValue(p: ParamMeta, kind: 'min' | 'max'): any {
+    const v = p[kind];
     if (isRef(v)) {
-      return formValues[(v as ParamRef).name];
+      return formValues[v.name];
     }
     return v;
   }
 
-  // Load select options. Three accepted shapes from p.uiHints?.options:
-  //   1. ['Active', 'Inactive']            — plain strings; label === value
-  //   2. [{label, value}, ...]             — explicit objects
+  // The options a select, radio group or multiselect offers: the parameter's `choices`. Three
+  // accepted list shapes:
+  //   1. ['Active', 'Inactive']            — plain values; label === value
+  //   2. [{value, label}, ...]             — what the DSL's choices block and the server write
   //   3. [['1','Run #1'], ['2','Run #2']]  — 2-element [value,label] tuples
-  // Shape 3 is what the SQL-options resolver emits when the SELECT returns 2+
-  // columns: backend ReportingService.resolveParameterSqlOptions (published
-  // mode) and FilterBar.tsx (canvas mode) both produce it. Lets the user show
-  // a friendly `name` while the IN-list bind receives the raw `id`.
+  // Shape 3 is what an SQL text's rows become when the SELECT returns 2+ columns: the server
+  // (published mode) and FilterBar.tsx (canvas mode) answer the SQL before this list is drawn. Lets
+  // the reader see a friendly `name` while the IN-list bind receives the raw `id`. Choices still
+  // given as SQL text (not answered yet) offer nothing.
   function loadOptions(p: ParamMeta): { label: string; value: any }[] {
-    // A parameter that names its values in constraints(allowedValues: [...]) and gives its control
-    // no options of its own is offered exactly those values: they are the only ones it accepts.
-    const opts = p.uiHints?.options ?? p.constraints?.allowedValues;
+    const opts = p.choices;
     if (!opts) return [];
     if (Array.isArray(opts)) {
       return opts.map(o => {
@@ -379,7 +386,7 @@
 
   /** Does this parameter's search box ask the host instead of filtering the list it was given? */
   function isRemoteSearch(p: ParamMeta): boolean {
-    return !!(p.uiHints as any)?.remoteSearch;
+    return !!p.remoteSearch;
   }
 
   /**
@@ -392,7 +399,7 @@
   export function setOptions(id: string, options: any[]) {
     const p = (parameters || []).find(x => x.id === id);
     if (!p) return;
-    p.uiHints = { ...(p.uiHints || {}), options };
+    p.choices = options;
     optionsVersion += 1;
   }
 
@@ -438,12 +445,6 @@
 
   const WILDCARD = '*';
 
-  function multiPageSize(p: ParamMeta): number {
-    const ps = (p.uiHints as any)?.pageSize;
-    const n = typeof ps === 'number' ? ps : parseInt(String(ps), 10);
-    return Number.isFinite(n) && n > 0 ? n : DEFAULT_MULTI_PAGE_SIZE;
-  }
-
   // A multi-select's value is its picked options joined by commas, a comma inside one option
   // written `\,` (`splitEscaped` / `joinEscaped`): an option holding a comma stays one option.
   function csvToSet(v: any): Set<string> {
@@ -481,7 +482,7 @@
     p: ParamMeta, _search?: string, _page?: number, _version?: number,
   ): { label: string; value: any }[] {
     const visible = visibleOptions(p);
-    const size = multiPageSize(p);
+    const size = MULTI_PAGE_SIZE;
     const page = multiPage[p.id] ?? 0;
     const start = page * size;
     return visible.slice(start, start + size);
@@ -489,7 +490,7 @@
 
   function pageCount(p: ParamMeta, _search?: string, _version?: number): number {
     const total = visibleOptions(p).length;
-    const size = multiPageSize(p);
+    const size = MULTI_PAGE_SIZE;
     return Math.max(1, Math.ceil(total / size));
   }
 
@@ -592,19 +593,18 @@
   function validateParam(p: ParamMeta): string[] {
     const errs: string[] = [];
     const value = formValues[p.id];
-    const cons = p.constraints || {};
+    const isDate = p.type === 'date' || p.type === 'datetime';
 
     // Required validation
-    if (cons.required && (value === null || value === undefined || value === '')) {
+    if (p.required && (value === null || value === undefined || value === '')) {
       errs.push(`${paramLabel(p)} is required.`);
     }
 
     // Min validation
-    if (cons.min != null) {
-      const minVal = getConstraintValue(p, 'min');
+    if (p.min != null) {
+      const minVal = boundValue(p, 'min');
       if (minVal != null && value != null && value !== '') {
-        const type = p.type.toLowerCase();
-        if (type.startsWith('localdate') || type === 'date' || type === 'datetime') {
+        if (isDate) {
           if (new Date(value) < new Date(minVal)) {
             errs.push(`Minimum: ${minVal}`);
           }
@@ -617,11 +617,10 @@
     }
 
     // Max validation
-    if (cons.max != null) {
-      const maxVal = getConstraintValue(p, 'max');
+    if (p.max != null) {
+      const maxVal = boundValue(p, 'max');
       if (maxVal != null && value != null && value !== '') {
-        const type = p.type.toLowerCase();
-        if (type.startsWith('localdate') || type === 'date' || type === 'datetime') {
+        if (isDate) {
           if (new Date(value) > new Date(maxVal)) {
             errs.push(`Maximum: ${maxVal}`);
           }
@@ -634,10 +633,10 @@
     }
 
     // Pattern validation
-    if (cons.pattern && value) {
-      const regex = new RegExp(cons.pattern);
+    if (p.pattern && value) {
+      const regex = new RegExp(p.pattern);
       if (!regex.test(String(value))) {
-        errs.push(`Pattern: ${cons.pattern}`);
+        errs.push(`Pattern: ${p.pattern}`);
       }
     }
 
@@ -671,7 +670,7 @@
     let value: any;
 
     const controlType = getControlType(p);
-    if (controlType === 'boolean') {
+    if (controlType === 'checkbox') {
       value = (target as HTMLInputElement).checked;
     } else if (controlType === 'integer') {
       value = target.value ? parseInt(target.value, 10) : null;
@@ -727,7 +726,7 @@
 
   // ── Cascading filters (#17) ───────────────────────────────────────────────
   // A filter whose options SELECT names other filters (`WHERE country = ${country}`) says which in
-  // `uiHints.optionsDependOn` (the server's config, or the Canvas, reads that off the SQL). When one
+  // `choicesDependOn` (the server's config, or the Canvas, reads that off the SQL). When one
   // of them changes, its options are asked again for the values the form holds: from the server on a
   // published dashboard, from the host otherwise - an `optionsChange` event the Canvas answers with
   // `setDependentOptions`.
@@ -735,25 +734,25 @@
   /** The values each dependent filter's options were last asked for: an unchanged one is not asked again. */
   let optionsAskedFor: { [id: string]: string } = {};
 
-  function optionsDependOn(p: ParamMeta): string[] {
-    const deps = (p.uiHints as any)?.optionsDependOn;
+  function choicesDependOn(p: ParamMeta): string[] {
+    const deps = p.choicesDependOn;
     return Array.isArray(deps) ? deps.map(String) : [];
   }
 
   function dependencyKey(p: ParamMeta, values: { [id: string]: any }): string {
-    return JSON.stringify(optionsDependOn(p).map(id => values[id] ?? ''));
+    return JSON.stringify(choicesDependOn(p).map(id => values[id] ?? ''));
   }
 
   /** The filters a dependent filter's options follow, by their labels, for the note under it. */
   function dependsOnLabels(p: ParamMeta): string {
-    return optionsDependOn(p)
+    return choicesDependOn(p)
       .map(id => { const q = (parameters || []).find(x => x.id === id); return q ? paramLabel(q) : id; })
       .join(', ');
   }
 
   function refreshDependentOptions() {
     for (const p of parameters || []) {
-      if (optionsDependOn(p).length === 0) continue;
+      if (choicesDependOn(p).length === 0) continue;
       const key = dependencyKey(p, formValues);
       if (optionsAskedFor[p.id] === key) continue;
       optionsAskedFor[p.id] = key;
@@ -792,7 +791,7 @@
     if ((control === 'select' || control === 'radio') && current != null && current !== ''
         && !offered.has(String(current))) {
       next = '';
-    } else if (control === 'multi-select' && typeof current === 'string' && current !== '' && current !== '*') {
+    } else if (control === 'multiselect' && typeof current === 'string' && current !== '' && current !== '*') {
       const picked = splitEscaped(current);
       const kept = picked.filter(v => offered.has(v));
       if (kept.length !== picked.length) next = joinEscaped(kept);
@@ -818,7 +817,7 @@
     if (typeof window.history?.replaceState !== 'function') return;
     if (!parameters || parameters.length === 0) return;
     const href = window.location.href;
-    const next = urlWithValues(href, reportId, parameters as any, formValues, lockedParams);
+    const next = urlWithValues(href, reportId, parameters, formValues, lockedParams);
     if (next && next !== href) window.history.replaceState(window.history.state, '', next);
   }
 
@@ -922,7 +921,7 @@
    * Nothing is reloaded here: the caller says when, with `reloadNow()`.
    */
   export function setValues(values: { [id: string]: any }) {
-    applyValues(acceptedValues(parameters as any, values || {}, lockedParams));
+    applyValues(acceptedValues(parameters, values || {}, lockedParams));
   }
 
   /**
@@ -931,7 +930,7 @@
    * with what the story before it left in the bar. Nothing is reloaded here either.
    */
   export function showStory(values: { [id: string]: any }) {
-    applyValues(storyValues(parameters as any, lockedParams, values));
+    applyValues(storyValues(parameters, lockedParams, values));
   }
 
   // ── What a story is about (Show Me on a dashboard) ────────────────────────
@@ -946,15 +945,15 @@
   function displayValue(p: ParamMeta, value: any, full = false): string {
     const text = value == null ? '' : String(value);
     const type = getControlType(p);
-    if (type === 'multi-select' && full) {
+    if (type === 'multiselect' && full) {
       // Every pick by name, for a place with room (the Yes / No), not the bar's "N selected".
       const picked = Array.from(csvToSet(text));
       if (text === WILDCARD || picked.length === 0) return 'All';
       const labelMap = new Map(loadOptions(p).map(o => [String(o.value), o.label]));
       return picked.map(k => labelMap.get(k) ?? k).join(', ');
     }
-    if (type === 'multi-select') return triggerLabelFor(p, text);
-    if (type === 'boolean') return text === 'true' ? 'Yes' : 'No';
+    if (type === 'multiselect') return triggerLabelFor(p, text);
+    if (type === 'checkbox') return text === 'true' ? 'Yes' : 'No';
     const found = loadOptions(p).find(o => String(o.value ?? '') === text);
     // A label such as "-- All regions --" is a menu entry, not a name: the dashes are dropped.
     if (found) return cleanOptionLabel(found.label);
@@ -966,8 +965,8 @@
    * that would change, what it shows now and what it would show. Nothing is set or reloaded.
    */
   export function describeStory(values: { [id: string]: any }) {
-    const asked = acceptedValues(parameters as any, values || {}, lockedParams);
-    const after = storyValues(parameters as any, lockedParams, values);
+    const asked = acceptedValues(parameters, values || {}, lockedParams);
+    const after = storyValues(parameters, lockedParams, values);
     const involved = new Set<string>(Object.keys(asked));
     const changes: { id: string; label: string; from: string; to: string; toFull: string }[] = [];
     const byId = new Map((parameters || []).map((p: ParamMeta) => [p.id, p] as const));
@@ -1071,7 +1070,7 @@
             <!-- Multi-select renders its own "Choose <label>" inside the trigger button,
                  so the form-group <label> above would be a redundant repetition. Hide it
                  for that control only. All other controls keep the standalone label. -->
-            {#if getControlType(p) !== 'multi-select'}
+            {#if getControlType(p) !== 'multiselect'}
               <label for={p.id}>{paramLabel(p)}</label>
             {/if}
 
@@ -1128,7 +1127,7 @@
                   {/each}
                 </div>
               {/if}
-            {:else if getControlType(p) === 'date' || getControlType(p) === 'date-range'}
+            {:else if getControlType(p) === 'date' || getControlType(p) === 'dateRange'}
               <input
                 type="date"
                 id={p.id}
@@ -1182,7 +1181,7 @@
               on:input={(e) => handleChange(p, e)}
               on:blur={() => handleBlur(p)}
             />
-          {:else if getControlType(p) === 'boolean'}
+          {:else if getControlType(p) === 'checkbox'}
             <input
               type="checkbox"
               id={p.id}
@@ -1214,7 +1213,7 @@
                 </label>
               {/each}
             </div>
-          {:else if getControlType(p) === 'multi-select'}
+          {:else if getControlType(p) === 'multiselect'}
             <!-- Playwright getById targets — every actionable element has a stable id:
                    <p.id>                  trigger button (also matches the form-group <label for>)
                    <p.id>_search           search input INSIDE the modal
@@ -1336,7 +1335,7 @@
             />
           {/if}
 
-          {#if optionsDependOn(p).length > 0}
+          {#if choicesDependOn(p).length > 0}
             <!-- Its options are asked again when these filters change (#17). -->
             <div class="rb-depends-note" id={p.id + '_dependsOn'} style="font-size:11px;opacity:0.7;">Follows {dependsOnLabels(p)}</div>
           {/if}

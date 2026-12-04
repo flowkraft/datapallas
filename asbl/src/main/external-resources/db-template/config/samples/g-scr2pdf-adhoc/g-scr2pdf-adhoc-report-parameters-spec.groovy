@@ -7,39 +7,27 @@
  */
 
 reportParameters {
-    parameter(
-        id:           'EmployeeID',
-        type:         String,
-        label:        'Employee ID',
-        description:  'Unique identifier for the employee',
-        defaultValue: 'E001'
-    ) {
-        constraints(
-            required: true
-        )
+    parameter('EmployeeID') {
+        type         'string'
+        label        'Employee ID'
+        description  'Unique identifier for the employee'
+        defaultValue 'E001'
+        required     true
     }
 
-    parameter(
-        id:           'FirstName',
-        type:         String,
-        label:        'First Name',
-        description:  'Employee first name',
-        defaultValue: 'John'
-    ) {
-        constraints(
-            required: true
-        )
+    parameter('FirstName') {
+        type         'string'
+        label        'First Name'
+        description  'Employee first name'
+        defaultValue 'John'
+        required     true
     }
 
-    parameter(
-        id:           'LastName',
-        type:         String,
-        label:        'Last Name',
-        description:  'Employee last name',
-        defaultValue: 'Doe'
-    ) {
-        constraints(
-            required: true
-        )
+    parameter('LastName') {
+        type         'string'
+        label        'Last Name'
+        description  'Employee last name'
+        defaultValue 'Doe'
+        required     true
     }
 }

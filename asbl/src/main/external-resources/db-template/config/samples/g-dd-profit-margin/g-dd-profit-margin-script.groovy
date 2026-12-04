@@ -15,8 +15,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -43,7 +43,7 @@ def dateTo = userVars?.get('dateTo')?.toString()
 def hasDateTo = (dateTo != null && !dateTo.isEmpty())
 def category = userVars?.get('category')?.toString()
 def hasCategory = (category != null && !category.isEmpty())
-def dateTo__next_day = dayAfter('dateTo', 'Date', dateTo)
+def dateTo__next_day = dayAfter('dateTo', 'date', dateTo)
 def hasDateTo__next_day = (dateTo__next_day != null && !dateTo__next_day.isEmpty())
 
 // ─── Widget: number_marginpct_margin (type=number, dataSource=visual) ───
@@ -57,13 +57,13 @@ if (!componentId || componentId == 'number_marginpct_margin') {
     sql << 'LEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\n'
     // Always applied: dateTo is required
     sql << 'WHERE dash_demo.orders.order_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     // Always applied: dateFrom is required
     sql << '  AND dash_demo.orders.order_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     if (hasCategory) {
         sql << '  AND dash_demo.products.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -82,13 +82,13 @@ if (!componentId || componentId == 'number_grossprofit_profit') {
     sql << 'LEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\n'
     // Always applied: dateTo is required
     sql << 'WHERE dash_demo.orders.order_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     // Always applied: dateFrom is required
     sql << '  AND dash_demo.orders.order_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     if (hasCategory) {
         sql << '  AND dash_demo.products.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -107,13 +107,13 @@ if (!componentId || componentId == 'number_discounts_given_given') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     // Always applied: dateFrom is required
     sql << '  AND o.order_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND o.order_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCategory) {
         sql << '  AND p.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -134,13 +134,13 @@ if (!componentId || componentId == 'chart_dd16-chart-revenue-and-margin-per-mont
     sql << 'WHERE o.status <> \'cancelled\'\n'
     // Always applied: dateFrom is required
     sql << '  AND o.order_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND o.order_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCategory) {
         sql << '  AND p.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -165,13 +165,13 @@ if (!componentId || componentId == 'chart_dd16-chart-waterfall-list-price-to-gro
     sql << '  WHERE o.status <> \'cancelled\'\n'
     // Always applied: dateFrom is required
     sql << '    AND o.order_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '    AND o.order_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCategory) {
         sql << '    AND p.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '    AND 1=1\n'   // no value: this filter is off
     }
@@ -197,13 +197,13 @@ if (!componentId || componentId == 'pivot_dd16-pivot-margin-by-category-quarter'
     sql << 'LEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\n'
     // Always applied: dateTo is required
     sql << 'WHERE dash_demo.orders.order_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     // Always applied: dateFrom is required
     sql << '  AND dash_demo.orders.order_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     if (hasCategory) {
         sql << '  AND dash_demo.products.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

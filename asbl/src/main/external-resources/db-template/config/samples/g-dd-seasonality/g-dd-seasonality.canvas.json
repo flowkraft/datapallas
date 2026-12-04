@@ -221,16 +221,12 @@
       "parameters": [
         {
           "id": "channel",
-          "type": "String",
+          "type": "string",
           "label": "Channel",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "select",
-            "options": "SELECT '' AS value, '-- All channels --' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label"
-          }
+          "required": false,
+          "control": "select",
+          "choices": "SELECT '' AS value, '-- All channels --' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label"
         }
       ]
     },

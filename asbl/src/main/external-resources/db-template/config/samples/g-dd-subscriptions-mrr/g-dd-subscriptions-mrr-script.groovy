@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -87,7 +87,7 @@ if (!componentId || componentId == 'trend_month_mrr') {
     sql << ' AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\n'
     sql << 'WHERE true\n'
     if (hasPlan && listHasValues(plan)) {
-        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'String', it) }
+        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -105,7 +105,7 @@ if (!componentId || componentId == 'number_active_subscribers_subscribers') {
     sql << 'FROM dash_demo.subscriptions s\n'
     sql << 'WHERE true\n'
     if (hasPlan && listHasValues(plan)) {
-        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'String', it) }
+        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -123,7 +123,7 @@ if (!componentId || componentId == 'gauge_churn_last_month_month') {
     sql << 'FROM dash_demo.subscriptions s\n'
     sql << 'WHERE true\n'
     if (hasPlan && listHasValues(plan)) {
-        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'String', it) }
+        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -148,7 +148,7 @@ if (!componentId || componentId == 'chart_dd15-chart-waterfall-mrr-movement') {
     sql << 'JOIN dash_demo.subscriptions s ON s.subscription_id = ch.subscription_id\n'
     sql << 'WHERE ch.change_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 12 MONTH\n'
     if (hasPlan && listHasValues(plan)) {
-        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'String', it) }
+        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -171,7 +171,7 @@ if (!componentId || componentId == 'chart_dd15-chart-churn-reasons') {
     sql << 'FROM "dash_demo"."subscriptions"\n'
     sql << 'WHERE "status" = \'cancelled\'\n'
     if (hasPlan && listHasValues(plan)) {
-        addInList(sql, params, plan, 'AND "plan" IN') { asDeclaredType('plan', 'String', it) }
+        addInList(sql, params, plan, 'AND "plan" IN') { asDeclaredType('plan', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -204,7 +204,7 @@ if (!componentId || componentId == 'chart_dd15-chart-mrr-by-plan') {
     sql << ' AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\n'
     sql << 'WHERE true\n'
     if (hasPlan && listHasValues(plan)) {
-        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'String', it) }
+        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -233,7 +233,7 @@ if (!componentId || componentId == 'pivot_dd15-pivot-subscriber-cohorts') {
     sql << ' AND (s.cancel_date IS NULL OR s.cancel_date >= m.month)\n'
     sql << 'WHERE true\n'
     if (hasPlan && listHasValues(plan)) {
-        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'String', it) }
+        addInList(sql, params, plan, 'AND s.plan IN') { asDeclaredType('plan', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

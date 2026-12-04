@@ -1,5 +1,8 @@
 reportParameters {
-  parameter(id: 'includeReturns', type: 'Boolean', label: 'Include returns', defaultValue: false) {
-    ui(control: 'checkbox')
+  parameter('includeReturns') {
+    type 'boolean'
+    label 'Include returns'
+    defaultValue false
+    control 'checkbox'
   }
 }

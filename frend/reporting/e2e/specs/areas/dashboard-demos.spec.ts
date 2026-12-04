@@ -821,7 +821,7 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
         // The other half of "ignored": a value the filter does not offer. The select's options are
         // the countries the data has, so a name that is not one of them is not accepted either.
         const select = declaredParams(DD02.id)
-          .find((p) => String(p.uiHints?.control ?? '') === 'select');
+          .find((p) => p.control === 'select');
         expect(select, `${DD02.id} has a select to offer a value it does not have`).toBeTruthy();
         const picky = (select as { id: string }).id;
         await reader.goto(
@@ -905,7 +905,7 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
       // it is removed in `finally`, whatever the test did.
       const source = demoOf('dd-sales-overview');
       const param = declaredParams(source.id)
-        .find((p) => String(p.uiHints?.control ?? '') === 'multiselect');
+        .find((p) => p.control === 'multiselect');
       expect(param, `${source.id} has a multiselect to make the case with`).toBeTruthy();
       const name = (param as { id: string }).id;
 
@@ -943,15 +943,15 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
         // of them holds a comma - the character a URL joins several picked values with.
         const spec = path.join(into, `${copyId}-report-parameters-spec.groovy`);
         const lines = fs.readFileSync(spec, 'utf8').split('\n');
-        const declared = lines.findIndex((line: string) => line.includes(`id: '${name}'`));
+        const declared = lines.findIndex((line: string) => line.includes(`parameter('${name}')`));
         expect(declared, `the copied spec declares ${name}`).toBeGreaterThanOrEqual(0);
         const offers = lines.findIndex((line: string, i: number) =>
-          i > declared && line.includes('options:'));
-        expect(offers, `${name} offers options to replace`).toBeGreaterThan(declared);
+          i > declared && line.trimStart().startsWith('choices '));
+        expect(offers, `${name} offers choices to replace`).toBeGreaterThan(declared);
         // A double-quoted Groovy string, so the SQL can hold the single quotes the values need.
-        lines[offers] = `    ui(control: 'multiselect', options: "SELECT '${withComma}' AS value,`
+        lines[offers] = `    choices "SELECT '${withComma}' AS value,`
           + ` '${withComma}' AS label UNION ALL SELECT '${plain}', '${plain}'`
-          + ` UNION ALL SELECT 'Displays', 'Displays'")`;
+          + ` UNION ALL SELECT 'Displays', 'Displays'"`;
         fs.writeFileSync(spec, lines.join('\n'));
 
         const reader = await browser.newPage();

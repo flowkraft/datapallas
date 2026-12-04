@@ -260,22 +260,33 @@
       "parameters": [
         {
           "id": "metric",
-          "type": "String",
+          "type": "string",
           "label": "Metric",
           "defaultValue": "Revenue",
-          "constraints": {
-            "required": true,
-            "allowedValues": [
-              "Revenue",
-              "Orders",
-              "New customers",
-              "Tickets",
-              "Payroll cost"
-            ]
-          },
-          "uiHints": {
-            "control": "radio"
-          }
+          "required": true,
+          "control": "radio",
+          "choices": [
+            {
+              "value": "Revenue",
+              "label": "Revenue"
+            },
+            {
+              "value": "Orders",
+              "label": "Orders"
+            },
+            {
+              "value": "New customers",
+              "label": "New customers"
+            },
+            {
+              "value": "Tickets",
+              "label": "Tickets"
+            },
+            {
+              "value": "Payroll cost",
+              "label": "Payroll cost"
+            }
+          ]
         }
       ]
     },

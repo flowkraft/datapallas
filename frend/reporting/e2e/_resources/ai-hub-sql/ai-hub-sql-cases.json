@@ -1199,7 +1199,7 @@
     {
       "id": "a49-a-row-switched-on-by-a-ticked-box",
       "group": "A",
-      "proves": "a filter row switched by a dashboard checkbox (#12), the box ticked: the row applies, 99 deals above 80000 - the Boolean parameter is bound as a boolean, through the product's own QueriesService.prepare",
+      "proves": "a filter row switched by a dashboard checkbox (#12), the box ticked: the row applies, 99 deals above 80000 - the boolean parameter is bound as a boolean, through the product's own QueriesService.prepare",
       "query": {
         "table": "crm_deals",
         "tableSchema": "cube_demo",
@@ -1211,7 +1211,7 @@
       },
       "columnKinds": { "amount": "number" },
       "params": { "bigOnly": "true" },
-      "paramTypes": { "bigOnly": "Boolean" },
+      "paramTypes": { "bigOnly": "boolean" },
       "rows": [[99]]
     },
     {
@@ -1229,13 +1229,13 @@
       },
       "columnKinds": { "amount": "number" },
       "params": { "bigOnly": "false" },
-      "paramTypes": { "bigOnly": "Boolean" },
+      "paramTypes": { "bigOnly": "boolean" },
       "rows": [[1200]]
     },
     {
       "id": "a50-a-limit-a-dashboard-filter-sets",
       "group": "A",
-      "proves": "a limit bound to a dashboard filter (#12): `${topN}` where the number goes - LIMIT, FETCH FIRST, or SQL Server's TOP in brackets - bound as an Integer, 2 stages",
+      "proves": "a limit bound to a dashboard filter (#12): `${topN}` where the number goes - LIMIT, FETCH FIRST, or SQL Server's TOP in brackets - bound as an integer, 2 stages",
       "query": {
         "table": "crm_deals",
         "tableSchema": "cube_demo",
@@ -1247,7 +1247,7 @@
         "summarize": [{ "aggregation": "COUNT", "field": "*" }]
       },
       "params": { "topN": "2" },
-      "paramTypes": { "topN": "Integer" },
+      "paramTypes": { "topN": "integer" },
       "ordered": true,
       "rows": [["Closed Won", 402], ["Closed Lost", 244]]
     },
@@ -1408,7 +1408,7 @@
         "to": "2026-01-31"
       },
       "paramTypes": {
-        "to": "Date"
+        "to": "date"
       },
       "rows": [
         [
@@ -1420,7 +1420,7 @@
       "id": "p1b-deals-closed-by-datetime",
       "group": "A",
       "excluded": { "clickhouse": "java.sql.SQLException: Code: 53. DB::Exception: Cannot convert string 2026-01-31 14:05:00 to type Date32. (TYPE_MISMATCH) (version 24.3.18.7 (official build))" },
-      "proves": "a DateTime parameter arrives in the datetime-local form, with the seconds left out, and is bound as a timestamp; a date column read at midnight answers p1a's count; ClickHouse is the one database that will not read a timestamp against a date column at all - its Date32 refuses the binding outright, and that refusal is recorded",
+      "proves": "a datetime parameter arrives in the datetime-local form, with the seconds left out, and is bound as a timestamp; a date column read at midnight answers p1a's count; ClickHouse is the one database that will not read a timestamp against a date column at all - its Date32 refuses the binding outright, and that refusal is recorded",
       "query": {
         "table": "crm_deals",
         "tableSchema": "cube_demo",
@@ -1452,7 +1452,7 @@
         "ts": "2026-01-31T14:05"
       },
       "paramTypes": {
-        "ts": "DateTime"
+        "ts": "datetime"
       },
       "rows": [
         [
@@ -1463,7 +1463,7 @@
     {
       "id": "p1c-deals-amount-over-integer",
       "group": "A",
-      "proves": "an Integer parameter is bound as a number, so a numeric column is not compared with a string",
+      "proves": "an integer parameter is bound as a number, so a numeric column is not compared with a string",
       "query": {
         "table": "crm_deals",
         "tableSchema": "cube_demo",
@@ -1495,7 +1495,7 @@
         "min": "32000"
       },
       "paramTypes": {
-        "min": "Integer"
+        "min": "integer"
       },
       "rows": [
         [
@@ -1506,7 +1506,7 @@
     {
       "id": "p1d-deals-amount-over-double",
       "group": "A",
-      "proves": "a Double parameter keeps its fraction: 31999.99 holds the nine deals of exactly 32000.00 that the Integer 32000 cuts",
+      "proves": "a decimal parameter keeps its fraction: 31999.99 holds the nine deals of exactly 32000.00 that the integer 32000 cuts",
       "query": {
         "table": "crm_deals",
         "tableSchema": "cube_demo",
@@ -1538,7 +1538,7 @@
         "min": "31999.99"
       },
       "paramTypes": {
-        "min": "Double"
+        "min": "decimal"
       },
       "rows": [
         [
@@ -1583,8 +1583,8 @@
         "to": "2025-01-08"
       },
       "paramTypes": {
-        "from": "Date",
-        "to": "Date"
+        "from": "date",
+        "to": "date"
       },
       "rows": [
         [
@@ -1627,7 +1627,7 @@
         "to": "2025-01-08"
       },
       "paramTypes": {
-        "to": "Date"
+        "to": "date"
       },
       "rows": [
         [

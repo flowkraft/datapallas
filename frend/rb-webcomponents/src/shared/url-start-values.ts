@@ -31,7 +31,9 @@ export interface StartValueParam {
   id: string;
   type?: string;
   defaultValue?: any;
-  uiHints?: { control?: string; widget?: string; options?: any } | null;
+  control?: string;
+  /** SQL text (answered by the server before the page sees it) or the list of choices. */
+  choices?: string | any[] | null;
 }
 
 /** The multi-select wildcard, as `RbParameters` writes it: "every option". */
@@ -121,15 +123,15 @@ function optionValues(p: StartValueParam): string[] | null {
 
 /**
  * The options' own values, as the control holds them (a number stays a number), from the same list
- * `loadOptions` draws: the control's options or, when it names none, the parameter's allowedValues.
+ * `loadOptions` draws: the parameter's choices.
  */
 function ownOptionValues(p: StartValueParam): any[] | null {
-  const opts = (p.uiHints as any)?.options ?? (p as any).constraints?.allowedValues;
+  const opts = p.choices;
   if (!Array.isArray(opts) || opts.length === 0) return null;
   // The three shapes `loadOptions` accepts: plain values, {label, value}, and [value, label].
   return opts.map(o => {
     if (Array.isArray(o) && o.length >= 2 && typeof o[0] !== 'object') return o[0];
-    if (typeof o === 'object' && o !== null && 'value' in o) return (o as any).value;
+    if (typeof o === 'object' && o !== null && 'value' in o) return o.value;
     return o;
   });
 }
@@ -148,14 +150,14 @@ export function defaultValueOf(p: StartValueParam): any {
 export function acceptValue(
   p: StartValueParam, raw: any, warnKey?: string,
 ): { ok: boolean; value?: any } {
-  const control = controlTypeOf(p as any);
+  const control = controlTypeOf(p);
   const text = raw == null ? '' : String(raw);
   const reject = (why: string) => {
     if (warnKey) warnOnce(warnKey, `"${warnKey}" is ignored - ${why}.`);
     return { ok: false };
   };
 
-  if (control === 'boolean') {
+  if (control === 'checkbox') {
     const t = text.trim().toLowerCase();
     if (['true', '1', 'yes', 'on'].includes(t)) return { ok: true, value: true };
     if (['false', '0', 'no', 'off'].includes(t)) return { ok: true, value: false };
@@ -173,7 +175,7 @@ export function acceptValue(
     return { ok: true, value: n };
   }
 
-  if (control === 'multi-select') {
+  if (control === 'multiselect') {
     if (text.trim() === WILDCARD) return { ok: true, value: WILDCARD };
     // A list (a story's values) is already one value per item; a text is the escaped form.
     const picked = Array.isArray(raw)
@@ -203,7 +205,7 @@ export function acceptValue(
   // A date carries what its picker can hold, or whatever a default of the same parameter would carry
   // (a `{dataToday:...}` token, as a story's values do) - nothing here expands a token, exactly as
   // nothing does for a default. Empty is a date nobody picked.
-  if (control === 'date' || control === 'date-range' || control === 'datetime') {
+  if (control === 'date' || control === 'dateRange' || control === 'datetime') {
     const t = text.trim();
     if (t !== '' && !DATE_VALUE.test(t) && !DATE_TOKEN.test(t)) return reject('it is not a date');
     return { ok: true, value: t };
@@ -353,7 +355,7 @@ export function storyValues(
 /** One value as the URL carries it. The empty string means "no key". */
 function serialise(p: StartValueParam, value: any): string {
   if (value == null) return '';
-  if (controlTypeOf(p as any) === 'multi-select') {
+  if (controlTypeOf(p) === 'multiselect') {
     const text = String(value);
     if (text.trim() === WILDCARD) return WILDCARD;
     // The component's own value is already the escaped form: read it as such, write it back.

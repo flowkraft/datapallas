@@ -594,15 +594,12 @@
       "parameters": [
         {
           "id": "plan",
-          "type": "String",
+          "type": "string",
           "label": "Plan",
           "description": "",
           "defaultValue": [],
-          "constraints": {},
-          "uiHints": {
-            "control": "multiselect",
-            "options": "SELECT DISTINCT s.plan AS value, s.plan AS label FROM dash_demo.subscriptions s ORDER BY label"
-          }
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT s.plan AS value, s.plan AS label FROM dash_demo.subscriptions s ORDER BY label"
         }
       ]
     }

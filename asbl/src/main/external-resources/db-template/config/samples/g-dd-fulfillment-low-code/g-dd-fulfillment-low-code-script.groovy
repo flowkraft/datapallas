@@ -15,8 +15,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -81,7 +81,7 @@ def dateTo = userVars?.get('dateTo')?.toString()
 def hasDateTo = (dateTo != null && !dateTo.isEmpty())
 def carrier = userVars?.get('carrier')?.toString()
 def hasCarrier = (carrier != null && !carrier.isEmpty())
-def dateTo__next_day = dayAfter('dateTo', 'Date', dateTo)
+def dateTo__next_day = dayAfter('dateTo', 'date', dateTo)
 def hasDateTo__next_day = (dateTo__next_day != null && !dateTo__next_day.isEmpty())
 
 // ─── Widget: gauge_ontimepct_delivery (type=gauge, dataSource=visual) ───
@@ -93,12 +93,12 @@ if (!componentId || componentId == 'gauge_ontimepct_delivery') {
     sql << 'FROM dash_demo.orders\n'
     // Always applied: dateTo is required
     sql << 'WHERE dash_demo.orders.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     // Always applied: dateFrom is required
     sql << '  AND dash_demo.orders.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND dash_demo.orders.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND dash_demo.orders.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -115,12 +115,12 @@ if (!componentId || componentId == 'number_average_days_to_deliver_deliver') {
     sql << 'WHERE o.delivered_ts IS NOT NULL\n'
     // Always applied: dateFrom is required
     sql << '  AND o.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND o.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -137,12 +137,12 @@ if (!componentId || componentId == 'number_late_orders') {
     sql << 'FROM dash_demo.orders\n'
     // Always applied: dateTo is required
     sql << 'WHERE dash_demo.orders.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     // Always applied: dateFrom is required
     sql << '  AND dash_demo.orders.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND dash_demo.orders.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND dash_demo.orders.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -160,12 +160,12 @@ if (!componentId || componentId == 'trend_deliveredat_week') {
     sql << 'FROM dash_demo.orders\n'
     // Always applied: dateTo is required
     sql << 'WHERE dash_demo.orders.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     // Always applied: dateFrom is required
     sql << '  AND dash_demo.orders.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND dash_demo.orders.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND dash_demo.orders.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -187,12 +187,12 @@ if (!componentId || componentId == 'chart_dd20-chart-late-by-carrier') {
     sql << 'WHERE o.delivered_ts IS NOT NULL\n'
     // Always applied: dateFrom is required
     sql << '  AND o.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND o.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -212,12 +212,12 @@ if (!componentId || componentId == 'chart_dd20-chart-boxplot-delivery-days-by-ca
     sql << 'WHERE o.delivered_ts IS NOT NULL\n'
     // Always applied: dateFrom is required
     sql << '  AND o.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND o.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -239,12 +239,12 @@ if (!componentId || componentId == 'map_dd20-map-late-by-country') {
     sql << 'WHERE o.delivered_ts IS NOT NULL\n'
     // Always applied: dateFrom is required
     sql << '  AND o.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND o.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -269,12 +269,12 @@ if (!componentId || componentId == 'tabulator_orders_orders') {
     sql << 'WHERE o.delivered_ts IS NOT NULL\n'
     // Always applied: dateFrom is required
     sql << '  AND o.delivered_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND o.delivered_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasCarrier && listHasValues(carrier)) {
-        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'String', it) }
+        addInList(sql, params, carrier, 'AND o.carrier IN') { asDeclaredType('carrier', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

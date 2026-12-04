@@ -18,10 +18,10 @@ import type { StartValueParam } from './url-start-values.ts';
 const REPORT = 'g-dd-executive-overview';
 
 const PARAMETERS: StartValueParam[] = [
-  { id: 'year', type: 'Date', defaultValue: '2026-01-01' },
-  { id: 'topN', type: 'Integer' },
-  { id: 'onlyOpen', type: 'Boolean' },
-  { id: 'country', type: 'String', defaultValue: 'Poland' },
+  { id: 'year', type: 'date', defaultValue: '2026-01-01' },
+  { id: 'topN', type: 'integer' },
+  { id: 'onlyOpen', type: 'boolean' },
+  { id: 'country', type: 'string', defaultValue: 'Poland' },
 ];
 
 /** A page, as far as `openingValues` reads one. */
@@ -97,5 +97,40 @@ describe('the values a story sets', () => {
   test('a name the dashboard does not declare is not set', () => {
     resetUrlWarnings();
     assert.ok(!('region' in storyValues(PARAMETERS, null, { region: 'APAC' })));
+  });
+});
+
+describe('given filters whose choices are a list', () => {
+  const CHOICES: StartValueParam[] = [
+    {
+      id: 'topN', type: 'integer', control: 'select',
+      choices: [{ value: 5, label: '5' }, { value: 10, label: '10' }],
+    },
+    {
+      id: 'priority', type: 'string', control: 'multiselect',
+      choices: [{ value: 'urgent', label: 'Urgent' }, { value: 'high', label: 'High' }],
+    },
+  ];
+
+  test('when a story picks a choice, then the select holds that choice\'s own value', () => {
+    resetUrlWarnings();
+    assert.equal(storyValues(CHOICES, null, { topN: '10' }).topN, 10);
+  });
+
+  test('when a story picks a value that is not a choice, then the filter keeps its opening value', () => {
+    resetUrlWarnings();
+    assert.equal(storyValues(CHOICES, null, { topN: '7' }).topN, null);
+  });
+
+  test('when a link picks some of a multiselect\'s choices, then the control holds them', () => {
+    resetUrlWarnings();
+    const values = openingValues(CHOICES, null, page('/dashboard/' + REPORT, '?priority=urgent,high'), REPORT);
+    assert.equal(values.priority, 'urgent,high');
+  });
+
+  test('when a link names a value outside a multiselect\'s choices, then the filter keeps its default', () => {
+    resetUrlWarnings();
+    const values = openingValues(CHOICES, null, page('/dashboard/' + REPORT, '?priority=urgent,low'), REPORT);
+    assert.equal(values.priority, '');
   });
 });

@@ -1,9 +1,7 @@
 package com.flowkraft.reporting.dsl.common;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * <h2>BlockFormEmitter — the single canonical DSL emitter.</h2>
@@ -46,7 +44,7 @@ public final class BlockFormEmitter {
     /** Sealed taxonomy of plural-key emission rules. Each variant tells the
      *  emitter how to render a list-of-maps under a given key. */
     public sealed interface PluralRule
-        permits BuilderBlock, NamedArgsBlock {}
+        permits BuilderBlock, NamedItemBlock {}
 
     /** List-of-maps → builder block. Emits as
      *  {@code key { item { k 'v' } item { k 'v' } }}. Use for chart's {@code datasets}
@@ -62,31 +60,13 @@ public final class BlockFormEmitter {
         public BuilderBlock(String singularName) { this(singularName, false); }
     }
 
-    /** List-of-maps → named-args block. Emits each list entry as
-     *  {@code item(headerK1: v1, headerK2: v2) { sub1(k: v); sub2(k: v) }}.
-     *  Use for the report-parameters pattern: keys NOT in {@code subBlockKeys} go inline
-     *  as named-arguments to the item method; keys in {@code subBlockKeys} produce
-     *  method-call statements inside the item's closure.
-     *  <p>{@code keyAliases}: optionally remaps a sub-block JSON key to a different DSL
-     *  keyword (e.g. {@code uiHints → ui}).
-     *  <p>{@code wrap}: when true, items are wrapped in {@code key { ... }};
-     *  when false, items are emitted as direct children of the parent block
-     *  (use for {@code reportParameters} where {@code parameter(...)} calls
-     *  are direct children — there's no {@code parameters { }} sub-block). */
-    public record NamedArgsBlock(
-        String singularName,
-        Set<String> subBlockKeys,
-        Map<String, String> keyAliases,
-        boolean wrap
-    ) implements PluralRule {
-        public NamedArgsBlock(String singularName, Set<String> subBlockKeys) {
-            this(singularName, subBlockKeys, Collections.emptyMap(), true);
-        }
-        public NamedArgsBlock(String singularName, Set<String> subBlockKeys,
-                              Map<String, String> keyAliases) {
-            this(singularName, subBlockKeys, keyAliases, true);
-        }
-    }
+    /** List-of-maps → one named block per item, written as direct children of the parent block:
+     *  {@code item('id') { k 'v'; k 'v' }}. Use for {@code reportParameters}' {@code parameter('id') { }}.
+     *  Inside an item: the {@code idKey} entry is the block's name, not a line; a {@code {name: x}} map
+     *  is a reference to another item, written as the bare {@code x}; a list of {@code {value, label}}
+     *  maps is written as {@code key { choiceName value, 'label' }} ({@code choiceName value} alone when
+     *  the label is the value's own text); null, blank and empty values are left out. */
+    public record NamedItemBlock(String singularName, String idKey, String choiceName) implements PluralRule {}
 
     /** Emit a top-level DSL block: {@code rootKeyword { ... }}. */
     public static String emit(String rootKeyword, Map<String, Object> options,
@@ -157,8 +137,8 @@ public final class BlockFormEmitter {
                     emitBuilderBlock(sb, key, list, indent, bb, rules);
                     return;
                 }
-                if (rule instanceof NamedArgsBlock nab) {
-                    emitNamedArgsBlock(sb, key, list, indent, nab);
+                if (rule instanceof NamedItemBlock nib) {
+                    emitNamedItemBlocks(sb, list, indent, nib);
                     return;
                 }
             }
@@ -216,69 +196,63 @@ public final class BlockFormEmitter {
         sb.append(pad).append("}\n");
     }
 
-    /** Emit a list-of-maps as {@code key { item(headerArgs) { subBlockCalls } ... }}
-     *  when {@code rule.wrap()} is true; or as items directly at the current indent
-     *  (no wrapping {@code key { }}) when {@code rule.wrap()} is false. */
-    @SuppressWarnings("unchecked")
-    private static void emitNamedArgsBlock(StringBuilder sb, String key, List<?> list, int indent,
-                                           NamedArgsBlock rule) {
-        // When wrap=false, items become direct children of the parent block —
-        // skip the wrapping `key {` and emit each item at the current indent.
-        int itemIndent = rule.wrap() ? indent + 1 : indent;
-        String itemPad = pad(itemIndent);
-        String bodyPad = pad(itemIndent + 1);
-        if (rule.wrap()) {
-            sb.append(pad(indent)).append(key).append(" {\n");
-        }
+    /** Emit each item of a list-of-maps as {@code item('id') { ... }} at the current indent. */
+    private static void emitNamedItemBlocks(StringBuilder sb, List<?> list, int indent, NamedItemBlock rule) {
+        String itemPad = pad(indent);
         for (Object item : list) {
-            Map<String, Object> entry = (Map<String, Object>) item;
-            // Split keys: header (inline named-args) vs sub-blocks (method calls in body).
-            StringBuilder headerArgs = new StringBuilder();
-            int headerCount = 0;
-            for (Map.Entry<String, Object> e : entry.entrySet()) {
-                if (rule.subBlockKeys().contains(e.getKey())) continue;
-                Object v = e.getValue();
-                if (v == null) continue;
-                if (v instanceof String s && s.isBlank()) continue;
-                if (headerCount++ > 0) headerArgs.append(", ");
-                headerArgs.append(e.getKey()).append(": ").append(emitNamedArgValue(v));
+            Map<?, ?> entry = (Map<?, ?>) item;
+            sb.append(itemPad).append(rule.singularName()).append("(")
+              .append(emitScalar(String.valueOf(entry.get(rule.idKey())))).append(") {\n");
+            for (Map.Entry<?, ?> e : entry.entrySet()) {
+                String key = String.valueOf(e.getKey());
+                if (!rule.idKey().equals(key)) {
+                    emitItemLine(sb, key, e.getValue(), indent + 1, rule);
+                }
             }
-            sb.append(itemPad).append(rule.singularName()).append("(").append(headerArgs).append(")");
-
-            // Sub-block body: emit each subBlockKey as a method call with named-args.
-            boolean hasBody = false;
-            StringBuilder body = new StringBuilder();
-            for (String subKey : rule.subBlockKeys()) {
-                Object subVal = entry.get(subKey);
-                if (!(subVal instanceof Map<?, ?> subMap) || ((Map<?, ?>) subMap).isEmpty()) continue;
-                String dslKeyword = rule.keyAliases().getOrDefault(subKey, subKey);
-                body.append(bodyPad).append(dslKeyword).append("(")
-                    .append(emitNamedArgsInline((Map<String, Object>) subMap))
-                    .append(")\n");
-                hasBody = true;
-            }
-            if (hasBody) {
-                sb.append(" {\n").append(body).append(itemPad).append("}\n");
-            } else {
-                sb.append("\n");
-            }
-        }
-        if (rule.wrap()) {
-            sb.append(pad(indent)).append("}\n");
+            sb.append(itemPad).append("}\n");
         }
     }
 
-    /** Emit a Map as inline named-args: {@code k1: v1, k2: v2}. */
-    private static String emitNamedArgsInline(Map<String, Object> map) {
-        StringBuilder sb = new StringBuilder();
-        int i = 0;
-        for (Map.Entry<String, Object> e : map.entrySet()) {
-            Object v = e.getValue();
-            if (v == null) continue;
-            if (i++ > 0) sb.append(", ");
-            sb.append(e.getKey()).append(": ").append(emitNamedArgValue(v));
+    /** One line of a named item: a reference, a choices block, a list literal or a scalar. */
+    private static void emitItemLine(StringBuilder sb, String key, Object value, int indent, NamedItemBlock rule) {
+        if (value == null || (value instanceof String s && s.isBlank())) return;
+        String pad = pad(indent);
+        String reference = referenceName(value);
+        if (reference != null) {
+            sb.append(pad).append(key).append(" ").append(reference).append("\n");
+            return;
         }
-        return sb.toString();
+        if (value instanceof List<?> list) {
+            if (list.isEmpty()) return;
+            if (list.stream().allMatch(it -> it instanceof Map<?, ?> m && m.containsKey("value"))) {
+                sb.append(pad).append(key).append(" {\n");
+                for (Object it : list) {
+                    Map<?, ?> choice = (Map<?, ?>) it;
+                    Object v = choice.get("value");
+                    Object label = choice.get("label");
+                    sb.append(pad(indent + 1)).append(rule.choiceName()).append(" ").append(emitScalar(v));
+                    if (label != null && !String.valueOf(label).equals(String.valueOf(v))) {
+                        sb.append(", ").append(emitScalar(label));
+                    }
+                    sb.append("\n");
+                }
+                sb.append(pad).append("}\n");
+                return;
+            }
+            // In command-chain form a list literal would read as an index, so it goes in parentheses.
+            sb.append(pad).append(key).append("(").append(emitNamedArgValue(list)).append(")\n");
+            return;
+        }
+        sb.append(pad).append(key).append(" ").append(emitScalar(value)).append("\n");
+    }
+
+    /** The {@code x} of a {@code {name: x}} map (a reference to another item), else null. */
+    private static String referenceName(Object value) {
+        if (value instanceof Map<?, ?> map && map.size() == 1
+                && map.get("name") instanceof String name && name.matches("[a-zA-Z_][a-zA-Z0-9_]*")) {
+            return name;
+        }
+        return null;
     }
 
     /** Emit a value in named-arg position: scalars quoted, lists as {@code [a, b]},

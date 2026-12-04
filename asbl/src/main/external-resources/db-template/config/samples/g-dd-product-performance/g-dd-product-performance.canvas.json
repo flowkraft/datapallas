@@ -243,42 +243,34 @@
       "parameters": [
         {
           "id": "category",
-          "type": "String",
+          "type": "string",
           "label": "Category",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "select",
-            "options": "SELECT '' AS value, '-- All categories --' AS label UNION ALL SELECT DISTINCT category AS value, category AS label FROM dash_demo.products ORDER BY label"
-          }
+          "required": false,
+          "control": "select",
+          "choices": "SELECT '' AS value, '-- All categories --' AS label UNION ALL SELECT DISTINCT category AS value, category AS label FROM dash_demo.products ORDER BY label"
         },
         {
           "id": "topN",
-          "type": "Integer",
+          "type": "integer",
           "label": "How many",
           "defaultValue": 10,
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "select",
-            "options": [
-              {
-                "value": 5,
-                "label": "5"
-              },
-              {
-                "value": 10,
-                "label": "10"
-              },
-              {
-                "value": 25,
-                "label": "25"
-              }
-            ]
-          }
+          "required": true,
+          "control": "select",
+          "choices": [
+            {
+              "value": 5,
+              "label": "5"
+            },
+            {
+              "value": 10,
+              "label": "10"
+            },
+            {
+              "value": 25,
+              "label": "25"
+            }
+          ]
         }
       ]
     },

@@ -104,7 +104,7 @@ class EmptyParameterMeansNoFilterTest {
 			+ "  AND amount > ${min}\n"
 			+ "  AND stage IN (${stages})";
 
-	private static final Map<String, String> TYPES = Map.of("to", "Date", "min", "Double");
+	private static final Map<String, String> TYPES = Map.of("to", "date", "min", "decimal");
 
 	/**
 	 * A filter inside a column rather than on a condition line of its own: the shape of DD25's "here
@@ -248,7 +248,7 @@ class EmptyParameterMeansNoFilterTest {
 	 */
 	@Test
 	void ansi_a_required_filter_inside_a_column_is_always_applied() throws Exception {
-		List<Map<String, Object>> required = List.of(Map.of("id", "stage", "constraints", Map.of("required", true)));
+		List<Map<String, Object>> required = List.of(Map.of("id", "stage", "required", true));
 		String script = ScriptAssembler.assemble(List.of(widget(COLUMN_SQL)), required).text();
 		assertFalse(script.contains("if (hasStage)"), "a required filter's line has no guard:\n" + script);
 		assertTrue(script.contains("// Always applied: stage is required"), script);
@@ -333,8 +333,8 @@ class EmptyParameterMeansNoFilterTest {
 		widget.put("dataSource", dataSource);
 
 		List<Map<String, Object>> parameters = new ArrayList<>();
-		parameters.add(Map.of("id", "to", "type", "Date"));
-		parameters.add(Map.of("id", "min", "type", "Double"));
+		parameters.add(Map.of("id", "to", "type", "date"));
+		parameters.add(Map.of("id", "min", "type", "decimal"));
 		parameters.add(Map.of("id", "stages"));
 		String script = ScriptAssembler.assemble(List.of(widget), parameters).text();
 

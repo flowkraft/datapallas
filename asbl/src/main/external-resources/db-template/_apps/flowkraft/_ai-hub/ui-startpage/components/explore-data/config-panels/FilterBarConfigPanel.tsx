@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // lucide-react removed
 import dynamic from "next/dynamic";
 import { EditorView } from "@codemirror/view";
-import { useCanvasStore, type ParamMeta } from "@/lib/stores/canvas-store";
+import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { optionsUses } from "@/lib/explore-data/filter-values";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
 import { DslHelpDialog } from "./DslHelpDialog";
@@ -35,12 +35,10 @@ const CodeMirror = dynamic(
 // Same-origin proxy — see app/api/dp/[...path]/route.ts.
 const RB_BASE = "/api/dp";
 
-const PARAM_TYPES = ["String", "Integer", "Double", "Boolean", "Date"];
-const UI_WIDGETS  = ["text", "select", "multiselect", "datepicker", "daterange", "checkbox", "radio"];
-/** The shipped files' names for the dropdown's controls (the filter bar draws both the same). */
-const SHIPPED_CONTROL_NAMES: Record<string, string> = {
-  "multi-select": "multiselect", date: "datepicker", "date-range": "daterange", boolean: "checkbox",
-};
+/** The parameters DSL's type words. */
+const PARAM_TYPES = ["string", "integer", "decimal", "boolean", "date", "datetime"];
+/** The parameters DSL's control words; "auto" (none) lets the type pick. */
+const CONTROLS    = ["text", "date", "datetime", "select", "multiselect", "radio", "checkbox", "dateRange"];
 
 /** The id a date range's last day has: `dateFrom` → `dateTo`, `order_date_from` → `order_date_to`.
  *  The same rule as `rangeToIdOf` in rb-webcomponents' `date-range.ts`, which draws the range. */
@@ -49,11 +47,9 @@ export function rangeToIdOf(fromId: string): string | null {
   return m ? m[1] + (m[2] === "From" ? "To" : "_to") : null;
 }
 
-/** Whether a filter asks to be drawn as a date range, in either word. */
+/** Whether a filter asks to be drawn as a date range. */
 function isDateRange(p: ParamMeta | undefined): boolean {
-  const hints = (p?.uiHints ?? {}) as Record<string, unknown>;
-  const written = (hints.control ?? hints.widget) as string | undefined;
-  return written === "daterange" || written === "date-range";
+  return p?.control === "dateRange";
 }
 
 /** Slugify a label into a valid parameter ID: "Start Date" → "start_date".
@@ -74,12 +70,9 @@ const emptyParam = (n: number): ParamMeta => {
   const label = `Param${n}`;
   return {
     id: slugifyId(label),
-    type: "String",
+    type: "string",
     label,
     description: "",
-    defaultValue: undefined,
-    constraints: {},
-    uiHints: {},
   };
 };
 
@@ -182,9 +175,9 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
           body: JSON.stringify({ dslCode: text }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json() as { parameters?: ParamMeta[]; options?: { parameters?: ParamMeta[] }; error?: string };
+        const data = await res.json() as { parameters?: ParamMeta[]; error?: string };
         if (data.error) throw new Error(data.error);
-        const parsed = data.parameters ?? data.options?.parameters ?? [];
+        const parsed = data.parameters ?? [];
         setParametersConfig({ parameters: parsed });
         setDslStatus("synced");
         setDslError(null);
@@ -202,8 +195,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
     const toId = isDateRange(updated) && !isDateRange(params[idx]) ? rangeToIdOf(updated.id) : null;
     if (toId && !next.some((p) => p.id === toId)) {
       const partner: ParamMeta = {
-        id: toId, type: updated.type || "Date", label: "To", description: "",
-        defaultValue: undefined, constraints: { required: false }, uiHints: {},
+        id: toId, type: updated.type || "date", label: "To", description: "", required: false,
       };
       next = [...next.slice(0, idx + 1), partner, ...next.slice(idx + 1)];
     }
@@ -381,30 +373,24 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
 
 interface ParameterRowProps {
   param: ParamMeta;
-  /** Every filter of the bar, to name the ones an options SELECT reads (#17). */
+  /** Every filter of the bar, to name the ones a choices SELECT reads (#17). */
   allParams: ParamMeta[];
   onChange: (updated: ParamMeta) => void;
   onRemove: () => void;
 }
 
 function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProps) {
-  const constraints = (param.constraints ?? {}) as Record<string, unknown>;
-  const uiHints     = (param.uiHints     ?? {}) as Record<string, unknown>;
-  const key         = param.id || param.label;
+  const key     = param.id || param.label;
+  const control = param.control;
+  const choices = param.choices;
 
-  const required = constraints.required as boolean | undefined;
-  // The shipped files say `control`; rows written before this dialog did too say `widget`. One setting.
-  const written  = (uiHints.control ?? uiHints.widget) as string | undefined;
-  const control  = written === undefined ? undefined : (SHIPPED_CONTROL_NAMES[written] ?? written);
-  const options  = uiHints.options;
-
-  const showOptions = control === "select" || control === "multiselect" || control === "radio";
+  const showChoices = control === "select" || control === "multiselect" || control === "radio";
   // A range is drawn from a filter whose id names its first day (`...From`); any other id is a plain date.
-  const rangeWithoutFrom = control === "daterange" && rangeToIdOf(param.id ?? "") === null;
+  const rangeWithoutFrom = control === "dateRange" && rangeToIdOf(param.id ?? "") === null;
   const isList      = control === "multiselect";
-  // The filters an options SELECT reads: the bar asks it again when one of them changes (#17).
-  const optionsReads = typeof options === "string" && options.trimStart().toUpperCase().startsWith("SELECT")
-    ? optionsUses(options, allParams, param.id)
+  // The filters a choices SELECT reads: the bar asks it again when one of them changes (#17).
+  const choicesReads = typeof choices === "string" && choices.trimStart().toUpperCase().startsWith("SELECT")
+    ? optionsUses(choices, allParams, param.id)
     : [];
 
   // What a list field shows while it is being typed: the stored value is parsed on every key, and
@@ -416,22 +402,6 @@ function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProp
 
   const update = (patch: Partial<ParamMeta>) => onChange({ ...param, ...patch });
 
-  const patchConstraint = (name: string, value: unknown) => {
-    const next = { ...(param.constraints ?? {}) } as Record<string, unknown>;
-    if (value === undefined) delete next[name];
-    else next[name] = value;
-    onChange({ ...param, constraints: next });
-  };
-
-  const patchUiHints = (patch: Record<string, unknown>) => {
-    const next = { ...(param.uiHints ?? {}) } as Record<string, unknown>;
-    for (const [name, value] of Object.entries(patch)) {
-      if (value === undefined || value === "") delete next[name];
-      else next[name] = value;
-    }
-    onChange({ ...param, uiHints: next });
-  };
-
   // The id follows the label while it is the label's slug; once it is typed in, it is the author's.
   const idIsAuto = param.id === slugifyId(param.label ?? "");
 
@@ -439,19 +409,16 @@ function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProp
     update(idIsAuto ? { label, id: slugifyId(label) } : { label });
   };
 
-  // A multi-select's default is a list (`[]` when nothing is picked), any other control's one value:
-  // a default kept across the change is said the way the new control holds it.
+  // "auto" names no control: the type picks it. A multiselect's default is a list (`[]` when nothing
+  // is picked), any other control's one value: a default kept across the change is said the way the
+  // new control holds it.
   const handleControlChange = (next: string) => {
-    const hints = { ...(param.uiHints ?? {}) } as Record<string, unknown>;
-    delete hints.widget;
-    if (next === "") delete hints.control;
-    else hints.control = next;
     const dv = param.defaultValue;
     const defaultValue = next === "multiselect"
       ? (Array.isArray(dv) ? dv : dv === undefined || dv === null || dv === "" ? [] : [dv])
       : (Array.isArray(dv) ? dv[0] : dv);
     typed("default");
-    onChange({ ...param, uiHints: hints, defaultValue });
+    update({ control: next === "" ? undefined : next, defaultValue });
   };
 
   const handleIdChange = (raw: string) => {
@@ -473,8 +440,12 @@ function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProp
         />
         <select
           id={`selectParamType-${key}`}
-          value={param.type ?? "String"}
-          onChange={(e) => update({ type: e.target.value, defaultValue: retyped(e.target.value, param.defaultValue) })}
+          value={param.type ?? "string"}
+          onChange={(e) => update({
+            type: e.target.value,
+            defaultValue: retypedDefault(e.target.value, param.defaultValue),
+            choices: retyped(e.target.value, param.choices),
+          })}
           className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content w-28 shrink-0"
         >
           {PARAM_TYPES.map((t) => <option key={t}>{t}</option>)}
@@ -504,8 +475,8 @@ function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProp
         </div>
         <div className="w-28 shrink-0">
           <label className="text-[10px] text-base-content/60 block mb-0.5">Default</label>
-          {param.type === "Boolean" ? (
-            // A Boolean's default is a choice, so `false` is one of them and not an empty box.
+          {param.type === "boolean" ? (
+            // A boolean's default is a choice, so `false` is one of them and not an empty box.
             <select
               id={`selectParamDefault-${key}`}
               value={param.defaultValue === true ? "true" : param.defaultValue === false ? "false" : ""}
@@ -523,7 +494,7 @@ function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProp
               value={draftOr("default", listText(param.defaultValue))}
               onChange={(e) => {
                 typing("default", e.target.value);
-                // A multi-select starts with a list, `[]` when nothing is picked; any other control a value.
+                // A multiselect starts with a list, `[]` when nothing is picked; any other control a value.
                 update({ defaultValue: isList
                   ? splitList(e.target.value).map((v) => typedValue(param.type, v))
                   : (e.target.value === "" ? undefined : typedValue(param.type, e.target.value)) });
@@ -544,17 +515,17 @@ function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProp
           className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content flex-1 min-w-0"
         >
           <option value="">control: auto</option>
-          {UI_WIDGETS.map((w) => <option key={w} value={w}>{w}</option>)}
-          {/* A control the dropdown has no word for (`integer`, `datetime`...) is shown as written. */}
-          {control && !UI_WIDGETS.includes(control) && <option value={control}>{control}</option>}
+          {CONTROLS.map((w) => <option key={w} value={w}>{w}</option>)}
+          {/* A control that is not one of the words (the filter bar draws it as a text box) is shown as written. */}
+          {control && !CONTROLS.includes(control) && <option value={control}>{control}</option>}
         </select>
         <label className="flex items-center gap-1.5 text-xs text-base-content cursor-pointer shrink-0">
           <input
             id={`inputParamRequired-${key}`}
             type="checkbox"
-            checked={required === true}
-            // Unticked is said, as the shipped files say it: `required: false`.
-            onChange={(e) => patchConstraint("required", e.target.checked)}
+            checked={param.required === true}
+            // Unticked is said, as the shipped files say it: `required false`.
+            onChange={(e) => update({ required: e.target.checked })}
             className="w-3.5 h-3.5"
           />
           Required
@@ -567,60 +538,40 @@ function ParameterRow({ param, allParams, onChange, onRemove }: ParameterRowProp
         </p>
       )}
 
-      {/* Row 4: options source — only for select-like controls */}
-      {showOptions && (
+      {/* Row 4: the choices — only for select-like controls */}
+      {showChoices && (
         <div>
           <label className="text-[10px] text-base-content/60 block mb-0.5">
-            Options
+            Choices
             <span className="font-normal ml-1">(comma-separated, value=Label to show a name, or a SELECT SQL query)</span>
           </label>
           <input
             id={`inputParamOptions-${key}`}
-            placeholder="A, B  —or—  a=Option A, b=Option B  —or—  SELECT value, label FROM lookup"
-            value={draftOr("options", optionsText(options))}
+            placeholder="A, B  —or—  a=Choice A, b=Choice B  —or—  SELECT value, label FROM lookup"
+            value={draftOr("choices", choicesText(choices))}
             onChange={(e) => {
-              typing("options", e.target.value);
+              typing("choices", e.target.value);
               const raw = e.target.value;
-              if (!raw.trim()) { patchUiHints({ options: undefined }); return; }
+              if (!raw.trim()) { update({ choices: undefined }); return; }
               const isSql = raw.trimStart().toUpperCase().startsWith("SELECT");
-              patchUiHints({ options: isSql ? raw : parseOptions(param.type, raw) });
+              update({ choices: isSql ? raw : parseChoices(param.type, raw) });
             }}
-            onBlur={() => typed("options")}
+            onBlur={() => typed("choices")}
             className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content w-full font-mono"
           />
-          {optionsReads.length > 0 && (
+          {choicesReads.length > 0 && (
             <p id={`paramOptionsUses-${key}`} className="mt-1 text-[10px] text-base-content/60">
-              Asked again when {optionsReads.join(", ")} changes. A line that names an empty filter is left
+              Asked again when {choicesReads.join(", ")} changes. A line that names an empty filter is left
               out, as in a widget's query: give each such condition a line of its own (in the DSL).
             </p>
           )}
         </div>
       )}
-
-      {/* Row 5: the only values the parameter accepts (also what a control with no options offers) */}
-      <div>
-        <label className="text-[10px] text-base-content/60 block mb-0.5">
-          Allowed values
-          <span className="font-normal ml-1">(comma-separated; empty = any value)</span>
-        </label>
-        <input
-          id={`inputParamAllowedValues-${key}`}
-          placeholder="any value"
-          value={draftOr("allowed", listText(constraints.allowedValues))}
-          onChange={(e) => {
-            typing("allowed", e.target.value);
-            const values = splitList(e.target.value).map((v) => typedValue(param.type, v));
-            patchConstraint("allowedValues", values.length > 0 ? values : undefined);
-          }}
-          onBlur={() => typed("allowed")}
-          className="text-xs bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content w-full"
-        />
-      </div>
     </div>
   );
 }
 
-// ── Values as the form types them and as the shipped files hold them ─────────
+// ── Defaults and choices as the form types them and as the shipped files hold them ──
 
 /** "a, b ,, c" → ["a", "b", "c"]. */
 function splitList(text: string): string[] {
@@ -634,30 +585,34 @@ function listText(value: unknown): string {
 }
 
 /**
- * A typed-in value as the parameter's type holds it: an Integer or a Double a number, a Boolean
- * true or false, anything else the text. Text that is not a number stays text (a `{dataToday}`
- * default, a half-typed "-"), so nothing typed is ever lost.
+ * A typed-in value as the parameter's type holds it: an integer or a decimal a number
+ * (`choice 5, '5'`), a boolean true or false, anything else the text. Text that is not a number
+ * stays text (a `{dataToday}` default, a half-typed "-"), so nothing typed is ever lost.
  */
-function typedValue(type: string | undefined, value: unknown): unknown {
-  if (typeof value !== "string") return value;
-  if ((type === "Integer" && /^-?\d+$/.test(value.trim())) || (type === "Double" && /^-?\d+(\.\d+)?$/.test(value.trim())))
-    return Number(value.trim());
-  if (type === "Boolean" && (value === "true" || value === "false")) return value === "true";
+function typedValue(type: string | undefined, value: string): string | number | boolean {
+  const t = value.trim();
+  if ((type === "integer" && /^-?\d+$/.test(t)) || (type === "decimal" && /^-?\d+(\.\d+)?$/.test(t)))
+    return Number(t);
+  if (type === "boolean" && (value === "true" || value === "false")) return value === "true";
   return value;
 }
 
-/** A default kept across a change of type, as the new type holds it ("10" becomes 10 for an Integer). */
-function retyped(type: string, value: unknown): unknown {
+/** A default kept across a change of type, as the new type holds it ("10" becomes 10 for an integer). */
+function retypedDefault(type: string, value: unknown): unknown {
   if (value === undefined || value === null) return value;
   if (Array.isArray(value)) return value.map((v) => typedValue(type, String(v)));
   return typedValue(type, String(value));
 }
 
-/** Options as typed: plain values, or `value=Label` pairs (then every option is a pair). */
-function parseOptions(type: string | undefined, raw: string): unknown[] {
-  const items = splitList(raw);
-  if (!items.some((item) => item.includes("="))) return items.map((item) => typedValue(type, item));
-  return items.map((item) => {
+/** Fixed choices kept across a change of type, their values as the new type holds them ("10" becomes 10 for an integer). */
+function retyped(type: string, choices: ParamMeta["choices"]): ParamMeta["choices"] {
+  if (!Array.isArray(choices)) return choices;
+  return choices.map((c) => ({ value: typedValue(type, String(c.value)), label: c.label }));
+}
+
+/** Choices as typed: `value=Label` pairs, or plain values (then the label is the value itself). */
+function parseChoices(type: string | undefined, raw: string): ParamChoice[] {
+  return splitList(raw).map((item) => {
     const at = item.indexOf("=");
     const value = at === -1 ? item : item.slice(0, at).trim();
     const label = at === -1 ? item : item.slice(at + 1).trim();
@@ -665,13 +620,12 @@ function parseOptions(type: string | undefined, raw: string): unknown[] {
   });
 }
 
-/** Options as the box shows them: a SELECT as written, pairs as `value=Label`, values as themselves. */
-function optionsText(options: unknown): string {
-  if (typeof options === "string") return options;
-  if (!Array.isArray(options)) return "";
-  return options.map((o) => {
-    if (o && typeof o === "object" && "value" in (o as Record<string, unknown>))
-      return `${String((o as Record<string, unknown>).value ?? "")}=${String((o as Record<string, unknown>).label ?? "")}`;
-    return String(o);
+/** Choices as the box shows them: a SELECT as written, a choice as `value=Label`, or as its value alone when the label is the same text. */
+function choicesText(choices: ParamMeta["choices"]): string {
+  if (typeof choices === "string") return choices;
+  if (!Array.isArray(choices)) return "";
+  return choices.map((c) => {
+    const value = String(c.value ?? "");
+    return c.label === value ? value : `${value}=${c.label}`;
   }).join(", ");
 }

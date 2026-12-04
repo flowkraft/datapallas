@@ -378,7 +378,7 @@ class GeneratedSqlAllVendorsTest {
 			+ " AND ${dp_tenant_id} = 'cube-demo'";
 
 	/** {@code dp_today} is a date, and a date bound as text is the wrong rows on SQLite and an error on Postgres. */
-	private static final Map<String, String> ACCESS_FILTER_TYPES = Map.of("dp_today", "Date");
+	private static final Map<String, String> ACCESS_FILTER_TYPES = Map.of("dp_today", "date");
 
 	private static final String SUPPORT_DESK = "customer-support/support-desk-cube-config.groovy";
 
@@ -633,7 +633,7 @@ class GeneratedSqlAllVendorsTest {
 	}
 
 	/** Two days, declared as days: bound as text, a date comparison answers the wrong rows. */
-	private static final Map<String, String> TWO_DAYS = Map.of("fromDate", "Date", "toDate", "Date");
+	private static final Map<String, String> TWO_DAYS = Map.of("fromDate", "date", "toDate", "date");
 
 	/** The same period, written raw over three lines - the other form of the same condition. */
 	private static final String RAW_PERIOD = "  condition '''\n"
@@ -683,13 +683,13 @@ class GeneratedSqlAllVendorsTest {
 					"  condition 'OrderDate', 'gt', dayBefore\n"
 							+ "  condition 'OrderDate', 'lt', dayAfter\n",
 					Map.of("dayBefore", "2026-06-30", "dayAfter", "2026-10-01"),
-					Map.of("dayBefore", "Date", "dayAfter", "Date"),
+					Map.of("dayBefore", "date", "dayAfter", "date"),
 					List.of(), List.of(List.of(586704.92))),
 			new Answered("a condition on a measure is a HAVING: the categories at or above it",
 					"  condition 'OrderDate', 'between', fromDate, toDate\n"
 							+ "  condition 'NetSales', 'gte', minSales\n",
 					Map.of("fromDate", Q3_FROM, "toDate", Q3_TO, "minSales", "60000"),
-					Map.of("fromDate", "Date", "toDate", "Date", "minSales", "Number"),
+					Map.of("fromDate", "date", "toDate", "date", "minSales", "decimal"),
 					List.of("Category"),
 					List.of(List.of("Audio", 63645.39), List.of("Displays", 187885.80),
 							List.of("Networking", 61490.09), List.of("Storage", 79346.68),
@@ -879,7 +879,7 @@ class GeneratedSqlAllVendorsTest {
 			+ " WHERE a.email = ${dp_user_email} AND t.opened_date <= ${dp_today}";
 
 	/** {@code dp_today} is the one the browser types, exactly as {@code DP_VARIABLE_TYPES} does. */
-	private static final Map<String, String> PREVIEW_TYPES = Map.of("dp_today", "Date");
+	private static final Map<String, String> PREVIEW_TYPES = Map.of("dp_today", "date");
 
 	/** What {@code executeQuery} puts in the request body: the server's own answer about the author. */
 	private static Map<String, Object> authoring(String email, String today) {
@@ -1542,7 +1542,7 @@ class GeneratedSqlAllVendorsTest {
 			return null;
 		}
 		List<List<Object>> rows = new ArrayList<>();
-		for (Object row : (List<?>) answer.get("rows")) {
+		for (Object row : (List<?>) answer.get("data")) {
 			rows.add(new ArrayList<>(((Map<?, ?>) row).values()));
 		}
 		return rows;
@@ -1782,8 +1782,8 @@ class GeneratedSqlAllVendorsTest {
 
 	/** The dashboard's one parameter, as the canvas declares it: a country, or the wildcard. */
 	private static final List<Map<String, Object>> DASHBOARD_PARAMETERS = List.of(new LinkedHashMap<>(
-			Map.of("id", "country", "type", "String", "label", "Country", "defaultValue", "*",
-					"constraints", Map.of("required", false), "uiHints", Map.of("control", "text"))));
+			Map.of("id", "country", "type", "string", "label", "Country", "defaultValue", "*",
+					"required", false, "control", "text")));
 
 	/**
 	 * One tile's question. The frozen one carries the parameter's name in a filter, because that
@@ -1907,7 +1907,7 @@ class GeneratedSqlAllVendorsTest {
 			throw new IllegalStateException("the live cube read its answer on '" + database.readOn
 					+ "', and the dashboard declares '" + PARITY_CONNECTION + "'");
 		double total = 0.0;
-		for (Object row : (List<?>) answer.get("rows")) {
+		for (Object row : (List<?>) answer.get("data")) {
 			for (Map.Entry<?, ?> cell : ((Map<?, ?>) row).entrySet()) {
 				if ("NetSales".equals(cell.getKey())) total += ((Number) cell.getValue()).doubleValue();
 			}
@@ -2211,7 +2211,7 @@ class GeneratedSqlAllVendorsTest {
 			throw new IllegalStateException("the name is written into the statement rather than bound: "
 					+ database.sql);
 		double total = 0.0;
-		for (Object row : (List<?>) answer.get("rows")) {
+		for (Object row : (List<?>) answer.get("data")) {
 			for (Map.Entry<?, ?> cell : ((Map<?, ?>) row).entrySet()) {
 				if ("Tickets".equals(cell.getKey())) total += ((Number) cell.getValue()).doubleValue();
 			}
@@ -2416,7 +2416,7 @@ class GeneratedSqlAllVendorsTest {
 		 * {@link #paramTypes} declares.
 		 */
 		private final Map<String, Object> params;
-		/** The type each parameter was declared with on the canvas: {@code {to: "Date"}}. */
+		/** The type each parameter was declared with on the canvas: {@code {to: "date"}}. */
 		private final Map<String, String> paramTypes;
 		/**
 		 * Group D only: the vendors that refuse this SQL, each with the database's own words. The

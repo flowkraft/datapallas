@@ -301,28 +301,20 @@
       "parameters": [
         {
           "id": "minAmount",
-          "type": "Double",
+          "type": "decimal",
           "label": "Minimum amount",
           "defaultValue": 0,
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "text"
-          }
+          "required": true,
+          "control": "text"
         },
         {
           "id": "accountManagerId",
-          "type": "Integer",
+          "type": "integer",
           "label": "Account manager",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "select",
-            "options": "SELECT '' AS value, '-- All managers --' AS label UNION ALL SELECT CAST(e.employee_id AS VARCHAR) AS value, e.name AS label FROM dash_demo.employees e WHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id) ORDER BY label"
-          }
+          "required": false,
+          "control": "select",
+          "choices": "SELECT '' AS value, '-- All managers --' AS label UNION ALL SELECT CAST(e.employee_id AS VARCHAR) AS value, e.name AS label FROM dash_demo.employees e WHERE EXISTS (SELECT 1 FROM dash_demo.customers c WHERE c.account_manager_id = e.employee_id) ORDER BY label"
         }
       ]
     },

@@ -65,7 +65,7 @@ public class QueriesService {
 
 	/**
 	 * The same, with the type each parameter was declared with on the dashboard
-	 * ({@code paramTypes}, e.g. {@code {to: "Date"}}). Every value arrives as text, so without the
+	 * ({@code paramTypes}, e.g. {@code {to: "date"}}). Every value arrives as text, so without the
 	 * types a date is bound as a string: an error on PostgreSQL, and silently the wrong rows on
 	 * SQLite. A caller that has no types (the Groovy {@code dbSql} proxy, a probe) passes null and
 	 * binds as before.

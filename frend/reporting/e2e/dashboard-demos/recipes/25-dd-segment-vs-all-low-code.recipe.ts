@@ -15,19 +15,17 @@ export const recipe: Recipe = {
       params: [
         {
           id: 'country',
-          type: 'String',
+          type: 'string',
           label: 'Country',
           defaultValue: 'Poland',
-          constraints: { required: true },
-          uiHints: {
-            control: 'select',
-            options: 'SELECT g.country AS value, g.country AS label FROM dash_demo.orders o JOIN dash_demo.geo_cities g ON g.city_id = o.city_id GROUP BY g.country HAVING count(*) >= 400 ORDER BY label',
-          },
+          required: true,
+          control: 'select',
+          choices: 'SELECT g.country AS value, g.country AS label FROM dash_demo.orders o JOIN dash_demo.geo_cities g ON g.city_id = o.city_id GROUP BY g.country HAVING count(*) >= 400 ORDER BY label',
         },
       ],
       shot: {
         title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (Country): its label, id, type, control, default and options.',
+        caption: 'Open **Filters** and add each filter in the form (Country): its label, id, type, control, default and choices.',
       },
     },
     {

@@ -55,20 +55,11 @@ public final class DateParameters {
 	}
 
 	/**
-	 * True when this declared type is a whole day — the three words
+	 * True when this declared type is a whole day: {@code date}, the word
 	 * {@link ParameterTypes#typed} reads as a {@code LocalDate}.
 	 */
 	public static boolean isDayType(String type) {
-		if (StringUtils.isBlank(type))
-			return false;
-		switch (StringUtils.lowerCase(type.trim())) {
-		case "date":
-		case "localdate":
-		case "datepicker":
-			return true;
-		default:
-			return false;
-		}
+		return type != null && "date".equals(type.trim());
 	}
 
 	/**
@@ -90,12 +81,12 @@ public final class DateParameters {
 
 		if (!isDayType(type) && !StringUtils.isBlank(type))
 			throw new IllegalArgumentException("Parameter '" + parameterId
-					+ "' has to be a Date to be read as a range of whole days, not '" + type + "'");
+					+ "' has to be a date to be read as a range of whole days, not '" + type + "'");
 
 		// ParameterTypes does the parsing and the refusing, so both paths refuse the same value with
 		// the same words; a blank type is read as a date here, which is what the value is.
 		// Written for this module's Java 8 source level: no pattern matching in instanceof.
-		Object day = ParameterTypes.typed(parameterId, "Date", value);
+		Object day = ParameterTypes.typed(parameterId, "date", value);
 		if (!(day instanceof LocalDate))
 			throw new IllegalArgumentException(
 					"Parameter '" + parameterId + "' expects a date as yyyy-MM-dd, not '" + value + "'");

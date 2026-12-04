@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -25,6 +26,7 @@ import com.flowkraft.reporting.dsl.slicer.SlicerOptionsScript;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsScript;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptions;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
+import com.sourcekraft.documentburster.common.reportparameters.ParamRef;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
 
@@ -528,44 +530,92 @@ public class DslFullRoundTripTest {
     // ═════════════════════════════════════════════════════════════════════════════
 
     /**
-     * Parameters round-trip — the g-dashboard country select parameter.
-     *
-     * <p>Exercises the {@link BlockFormRules#REPORTPARAMETERS} {@code NamedArgsBlock} rule:
-     * header named-args ({@code id}, {@code type}, {@code label}, {@code defaultValue}) are
-     * emitted inline; sub-blocks ({@code constraints}, {@code uiHints → ui}) are emitted as
-     * method calls inside the parameter's closure.
-     *
-     * <p>The round-trip validates that {@code BlockFormEmitter.emit} produces a Groovy
-     * {@code reportParameters { parameter(...) { ... } }} block that the parameters parser
-     * can re-parse into a {@code ReportParameter} with all key fields preserved.
-     * This is the D21 country-filter parameter — the same DSL that all 5 g-dashboard
-     * widgets use for country-based filtering.
+     * Parameters round-trip: the {@link BlockFormRules#REPORTPARAMETERS} rule writes one
+     * {@code parameter('id') { }} block per parameter, one keyword per line; a {@code {name: x}}
+     * bound as the bare {@code x}; fixed choices as a {@code choices { choice v, 'label' }} block.
+     * The parameters parser reads it back to the same values.
      */
     @Test
     public void roundTrip_gDashboardParameters() throws Exception {
-        // Input Map shape — same as what DslController.reportParameterToMap produces.
-        // The emitter's NamedArgsBlock rule maps uiHints → ui in the emitted DSL.
-        Map<String, Object> countryParam = Map.of(
-            "id", "country",
-            "type", "String",
-            "label", "Country",
-            "defaultValue", "-- All --",
-            "constraints", Map.of("required", false),
-            "uiHints", Map.of("control", "select",
-                "options", "SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry")
-        );
-        Map<String, Object> opts = Map.of("parameters", List.of(countryParam));
+        // given the canvas's parameters, flat, in the order the DSL writes them
+        Map<String, Object> from = new LinkedHashMap<>();
+        from.put("id", "dateFrom");
+        from.put("type", "date");
+        from.put("label", "From");
+        from.put("defaultValue", "{dataToday:minus 90 days}");
+        from.put("required", true);
+        from.put("max", Map.of("name", "dateTo"));
+        from.put("control", "date");
+        Map<String, Object> to = new LinkedHashMap<>();
+        to.put("id", "dateTo");
+        to.put("type", "date");
+        to.put("description", "");
+        to.put("min", Map.of("name", "dateFrom"));
+        Map<String, Object> topN = new LinkedHashMap<>();
+        topN.put("id", "topN");
+        topN.put("type", "integer");
+        topN.put("label", "Top N");
+        topN.put("defaultValue", "10");
+        topN.put("control", "select");
+        topN.put("choices", List.of(Map.of("value", 5, "label", "5"), Map.of("value", 10, "label", "Ten")));
+        Map<String, Object> country = new LinkedHashMap<>();
+        country.put("id", "country");
+        country.put("type", "string");
+        country.put("control", "select");
+        country.put("choices", "SELECT '-- All --' AS value UNION ALL SELECT DISTINCT ShipCountry FROM Orders");
+        country.put("searchable", true);
+        Map<String, Object> opts = Map.of("parameters", List.of(from, to, topN, country));
 
-        String emitted = BlockFormEmitter.emit("reportParameters", opts,
-                                               BlockFormRules.REPORTPARAMETERS);
+        // when it is written as DSL
+        String emitted = BlockFormEmitter.emit("reportParameters", opts, BlockFormRules.REPORTPARAMETERS);
 
-        // Re-parse and verify key fields survive.
+        // then it is the block form, empty values left out
+        assertEquals(String.join("\n",
+            "reportParameters {",
+            "  parameter('dateFrom') {",
+            "    type 'date'",
+            "    label 'From'",
+            "    defaultValue '{dataToday:minus 90 days}'",
+            "    required true",
+            "    max dateTo",
+            "    control 'date'",
+            "  }",
+            "  parameter('dateTo') {",
+            "    type 'date'",
+            "    min dateFrom",
+            "  }",
+            "  parameter('topN') {",
+            "    type 'integer'",
+            "    label 'Top N'",
+            "    defaultValue '10'",
+            "    control 'select'",
+            "    choices {",
+            "      choice 5",
+            "      choice 10, 'Ten'",
+            "    }",
+            "  }",
+            "  parameter('country') {",
+            "    type 'string'",
+            "    control 'select'",
+            "    choices 'SELECT \\'-- All --\\' AS value UNION ALL SELECT DISTINCT ShipCountry FROM Orders'",
+            "    searchable true",
+            "  }",
+            "}",
+            ""), emitted);
+
+        // and it parses back to the same values
         List<ReportParameter> params = ReportParametersHelper.parseGroovyParametersDslCode(emitted);
-        assertEquals(1, params.size(), "Emitted reportParameters block must produce exactly 1 parameter");
+        assertEquals(4, params.size());
         ReportParameter p = params.get(0);
-        assertEquals("country", p.id, "Parameter id must survive round-trip");
-        assertEquals("Country", p.label, "Parameter label must survive round-trip");
-        assertEquals("-- All --", p.defaultValue, "Parameter defaultValue must survive round-trip");
+        assertEquals("dateFrom", p.id);
+        assertEquals("date", p.type);
+        assertEquals("{dataToday:minus 90 days}", p.defaultValue);
+        assertEquals(Boolean.TRUE, p.required);
+        assertEquals("dateTo", ((ParamRef) p.max).name);
+        assertEquals("dateFrom", ((ParamRef) params.get(1).min).name);
+        assertEquals(List.of(Map.of("value", 5, "label", "5"), Map.of("value", 10, "label", "Ten")), params.get(2).choices);
+        assertEquals(country.get("choices"), params.get(3).choices);
+        assertEquals(Boolean.TRUE, params.get(3).searchable);
     }
 
     // ═════════════════════════════════════════════════════════════════════════════

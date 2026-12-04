@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -77,13 +77,13 @@ if (!componentId || componentId == 'number_opentickets_tickets') {
     sql << 'FROM dash_demo.support_tickets\n'
     sql << 'LEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'WHERE dash_demo.support_tickets.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'WHERE dash_demo.support_tickets.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << 'WHERE 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND dash_demo.support_agents.team = ?\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -99,13 +99,13 @@ if (!componentId || componentId == 'number_opened_last_7_days_days') {
     sql << 'FROM dash_demo.support_tickets t\n'
     sql << 'WHERE true\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -124,13 +124,13 @@ if (!componentId || componentId == 'number_avgfirstresponseminutes_response') {
     sql << 'FROM dash_demo.support_tickets\n'
     sql << 'LEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'WHERE dash_demo.support_tickets.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'WHERE dash_demo.support_tickets.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << 'WHERE 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND dash_demo.support_agents.team = ?\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -146,13 +146,13 @@ if (!componentId || componentId == 'gauge_sla_met_rate_met') {
     sql << 'FROM dash_demo.support_tickets t\n'
     sql << 'WHERE true\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -170,13 +170,13 @@ if (!componentId || componentId == 'pivot_dd21-pivot-tickets-weekday-hour') {
     sql << 'FROM dash_demo.support_tickets t\n'
     sql << 'WHERE true\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -198,13 +198,13 @@ if (!componentId || componentId == 'chart_dd21-chart-created-vs-resolved-per-wee
     sql << '  FROM dash_demo.support_tickets t\n'
     sql << 'WHERE true\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -215,13 +215,13 @@ if (!componentId || componentId == 'chart_dd21-chart-created-vs-resolved-per-wee
     sql << '  FROM dash_demo.support_tickets t\n'
     sql << 'WHERE true\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -248,13 +248,13 @@ if (!componentId || componentId == 'chart_dd21-chart-open-backlog-by-priority') 
     sql << 'FROM dash_demo.support_tickets t\n'
     sql << 'WHERE true\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -281,13 +281,13 @@ if (!componentId || componentId == 'tabulator_dd21-table-open-urgent-and-high') 
     sql << 'LEFT JOIN dash_demo.support_agents sa ON sa.agent_id = t.agent_id\n'
     sql << 'WHERE true\n'
     if (hasPriority && listHasValues(priority)) {
-        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'String', it) }
+        addInList(sql, params, priority, 'AND t.priority IN') { asDeclaredType('priority', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

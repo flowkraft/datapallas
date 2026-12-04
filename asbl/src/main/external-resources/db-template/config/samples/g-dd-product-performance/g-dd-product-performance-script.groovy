@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -44,7 +44,7 @@ if (!componentId || componentId == 'chart_dd05-chart-rating-vs-units') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasCategory) {
         sql << '  AND p.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -70,7 +70,7 @@ if (!componentId || componentId == 'chart_dd05-chart-discount-vs-return-rate') {
     sql << 'WHERE o.order_ts >= date_trunc(\'month\', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n'
     if (hasCategory) {
         sql << '  AND p.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -92,7 +92,7 @@ if (!componentId || componentId == 'chart_dd05-chart-top-n-by-margin') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasCategory) {
         sql << '  AND p.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -100,7 +100,7 @@ if (!componentId || componentId == 'chart_dd05-chart-top-n-by-margin') {
     sql << 'ORDER BY gross_margin DESC\n'
     // Always applied: topN is required
     sql << 'LIMIT ?\n'
-    params << asDeclaredType('topN', 'Integer', topN)
+    params << asDeclaredType('topN', 'integer', topN)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('chart_dd05-chart-top-n-by-margin', data)
 }
@@ -117,7 +117,7 @@ if (!componentId || componentId == 'chart_dd05-chart-bottom-n-by-margin') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasCategory) {
         sql << '  AND p.category = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -125,7 +125,7 @@ if (!componentId || componentId == 'chart_dd05-chart-bottom-n-by-margin') {
     sql << 'ORDER BY gross_margin ASC\n'
     // Always applied: topN is required
     sql << 'LIMIT ?\n'
-    params << asDeclaredType('topN', 'Integer', topN)
+    params << asDeclaredType('topN', 'integer', topN)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('chart_dd05-chart-bottom-n-by-margin', data)
 }
@@ -138,7 +138,7 @@ if (!componentId || componentId == 'tabulator_products_products') {
     sql << 'FROM "dash_demo"."products"\n'
     if (hasCategory) {
         sql << 'WHERE "category" = ?\n'
-        params << asDeclaredType('category', 'String', category)
+        params << asDeclaredType('category', 'string', category)
     } else {
         sql << 'WHERE 1=1\n'   // no value: this filter is off
     }

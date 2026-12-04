@@ -170,15 +170,11 @@
       "parameters": [
         {
           "id": "includeReturns",
-          "type": "Boolean",
+          "type": "boolean",
           "label": "Include returns",
           "defaultValue": false,
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "checkbox"
-          }
+          "required": false,
+          "control": "checkbox"
         }
       ]
     },

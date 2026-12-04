@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -47,7 +47,7 @@ if (!componentId || componentId == 'progress_dd08-progress-emea') {
     sql << '          ) a ON a.m = t.month AND a.region = t.region\n'
     // Always applied: year is required
     sql << 'WHERE year(t.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '  AND t.region = \'EMEA\'\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('progress_dd08-progress-emea', data)
@@ -69,7 +69,7 @@ if (!componentId || componentId == 'progress_dd08-progress-na') {
     sql << '          ) a ON a.m = t.month AND a.region = t.region\n'
     // Always applied: year is required
     sql << 'WHERE year(t.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '  AND t.region = \'NA\'\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('progress_dd08-progress-na', data)
@@ -91,7 +91,7 @@ if (!componentId || componentId == 'progress_dd08-progress-apac') {
     sql << '          ) a ON a.m = t.month AND a.region = t.region\n'
     // Always applied: year is required
     sql << 'WHERE year(t.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '  AND t.region = \'APAC\'\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('progress_dd08-progress-apac', data)
@@ -113,7 +113,7 @@ if (!componentId || componentId == 'progress_dd08-progress-latam') {
     sql << '          ) a ON a.m = t.month AND a.region = t.region\n'
     // Always applied: year is required
     sql << 'WHERE year(t.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '  AND t.region = \'LATAM\'\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('progress_dd08-progress-latam', data)
@@ -137,10 +137,10 @@ if (!componentId || componentId == 'chart_dd08-chart-monthly-revenue-vs-target')
     sql << '          ) a ON a.m = t.month AND a.region = t.region\n'
     // Always applied: year is required
     sql << 'WHERE year(t.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     if (hasRegion) {
         sql << '  AND t.region = ?\n'
-        params << asDeclaredType('region', 'String', region)
+        params << asDeclaredType('region', 'string', region)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -166,10 +166,10 @@ if (!componentId || componentId == 'gauge_pct_of_target_attainment') {
     sql << '          ) a ON a.m = t.month AND a.region = t.region\n'
     // Always applied: year is required
     sql << 'WHERE year(t.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     if (hasRegion) {
         sql << '  AND t.region = ?\n'
-        params << asDeclaredType('region', 'String', region)
+        params << asDeclaredType('region', 'string', region)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -196,7 +196,7 @@ if (!componentId || componentId == 'pivot_dd08-pivot-variance-by-region-month') 
     sql << '          ) a ON a.m = t.month AND a.region = t.region\n'
     // Always applied: year is required
     sql << 'WHERE year(t.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << 'ORDER BY 1, 2\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('pivot_dd08-pivot-variance-by-region-month', data)

@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -77,7 +77,7 @@ if (!componentId || componentId == 'number_netsales_net') {
     sql << 'LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id\n'
     sql << 'WHERE cube_demo.shop_orders.status NOT IN (\'Cancelled\', \'Returned\')\n'
     if (hasCountry && listHasValues(country)) {
-        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'String', it) }
+        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -97,7 +97,7 @@ if (!componentId || componentId == 'number_units_units') {
     sql << 'LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id\n'
     sql << 'WHERE cube_demo.shop_orders.status NOT IN (\'Cancelled\', \'Returned\')\n'
     if (hasCountry && listHasValues(country)) {
-        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'String', it) }
+        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -117,7 +117,7 @@ if (!componentId || componentId == 'chart_channel_channel') {
     sql << 'LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id\n'
     sql << 'WHERE cube_demo.shop_orders.status NOT IN (\'Cancelled\', \'Returned\')\n'
     if (hasCountry && listHasValues(country)) {
-        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'String', it) }
+        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -143,7 +143,7 @@ if (!componentId || componentId == 'tabulator_net-category') {
     sql << 'LEFT JOIN cube_demo.shop_customers ON cube_demo.shop_orders.customer_id = cube_demo.shop_customers.customer_id\n'
     sql << 'WHERE cube_demo.shop_orders.status NOT IN (\'Cancelled\', \'Returned\')\n'
     if (hasCountry && listHasValues(country)) {
-        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'String', it) }
+        addInList(sql, params, country, 'AND cube_demo.shop_customers.country IN') { asDeclaredType('country', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

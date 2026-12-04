@@ -205,8 +205,7 @@ public class ReportingService {
 
 			List<RequiredFilter> filters = new ArrayList<>();
 			for (ReportParameter parameter : ReportParametersHelper.parseGroovyParametersDslCode(Files.readString(spec))) {
-				Object required = parameter.constraints == null ? null : parameter.constraints.get("required");
-				if (parameter.id == null || !(Boolean.TRUE.equals(required) || "true".equalsIgnoreCase(String.valueOf(required))))
+				if (parameter.id == null || !Boolean.TRUE.equals(parameter.required))
 					continue;
 				String label = parameter.label != null && !parameter.label.isBlank() ? parameter.label : parameter.id;
 				filters.add(new RequiredFilter(parameter.id, label, parameter.defaultValue));
@@ -923,18 +922,15 @@ public class ReportingService {
 	/**
 	 * The day a date range's presets count from, for the filter bar to hold (#16): the data's today
 	 * on this connection, so "last 30 days" means the days a {@code {dataToday:minus 29 days}}
-	 * default means. Read only when a parameter asks for a {@code date-range} control (the DSL's
-	 * word) or a {@code daterange} one (the Canvas dialog's); null on a connection whose data has
+	 * default means. Read only when a parameter asks for a {@code dateRange} control; null on a
+	 * connection whose data has
 	 * no day of its own, where the browser's date stands, as it does for the Visual tab.
 	 */
 	String dataTodayForRanges(List<ReportParameter> parameters, String connectionCode) {
 
 		boolean anyRange = false;
 		for (ReportParameter param : parameters) {
-			Object control = param.uiHints == null ? null
-					: param.uiHints.getOrDefault("control", param.uiHints.get("widget"));
-			String name = control == null ? "" : control.toString().trim().toLowerCase();
-			anyRange = anyRange || name.equals("date-range") || name.equals("daterange");
+			anyRange = anyRange || "dateRange".equals(param.control);
 		}
 		if (!anyRange)
 			return null;
@@ -983,22 +979,21 @@ public class ReportingService {
 				continue;
 			// A SELECT that names other filters (`WHERE country = ${country}`) is answered for their
 			// defaults here, and again for the viewer's own values each time one of them changes:
-			// the filter bar learns which ones from `optionsDependOn` (#17).
+			// the filter bar learns which ones from `choicesDependOn` (#17).
 			List<String> uses = optionsUses(sql, parameters, param.id);
 			List<Object> resolved = optionsFor(sql, parameters, Map.of(), connectionCode);
-			param.uiHints.put("options", resolved);
+			param.choices = resolved;
 			if (!uses.isEmpty())
-				param.uiHints.put("optionsDependOn", uses);
+				param.choicesDependOn = uses;
 			log.debug("Resolved SQL options for param '" + param.id + "': " + resolved.size() + " values");
 		}
 	}
 
-	/** The SELECT a parameter takes its options from, or null when its options are a list of its own. */
+	/** The SELECT a parameter takes its choices from, or null when its choices are a list of its own. */
 	static String optionsSqlOf(ReportParameter param) {
-		Object options = param.uiHints == null ? null : param.uiHints.get("options");
-		if (!(options instanceof String))
+		if (!(param.choices instanceof String))
 			return null;
-		String sql = ((String) options).trim();
+		String sql = ((String) param.choices).trim();
 		return sql.toUpperCase().startsWith("SELECT") ? sql : null;
 	}
 

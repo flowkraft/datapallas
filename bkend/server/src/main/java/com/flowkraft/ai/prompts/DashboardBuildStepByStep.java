@@ -129,26 +129,27 @@ Consider the business context and the database schema to determine:
 - **Sensible defaults** — each parameter must have a default value that shows meaningful data on first load (e.g., last 30 days, "All" departments). The dashboard must be immediately useful without any user interaction.
 
 ```groovy
-import java.time.LocalDate
-
 reportParameters {
-    parameter(
-        id: 'startDate',
-        type: LocalDate,
-        label: 'Start Date',
-        defaultValue: LocalDate.now().minusDays(30)
-    ) {
-        constraints(required: true)
-        ui(control: 'date', format: 'yyyy-MM-dd')
+    parameter('startDate') {
+        type 'date'
+        label 'Start Date'
+        defaultValue LocalDate.now().minusDays(30)
+        required true
+        control 'date'
+        format 'yyyy-MM-dd'
     }
-    parameter(
-        id: 'department',
-        type: String,
-        label: 'Department',
-        defaultValue: 'All'
-    ) {
-        constraints(required: false)
-        ui(control: 'select', options: ['All', 'Sales', 'Engineering', 'Marketing'])
+    parameter('department') {
+        type 'string'
+        label 'Department'
+        defaultValue 'All'
+        required false
+        control 'select'
+        choices {
+            choice 'All'
+            choice 'Sales'
+            choice 'Engineering'
+            choice 'Marketing'
+        }
     }
 }
 ```

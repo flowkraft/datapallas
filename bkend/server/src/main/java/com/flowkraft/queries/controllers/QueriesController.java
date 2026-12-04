@@ -61,7 +61,7 @@ public class QueriesController {
         @SuppressWarnings("unchecked")
         Map<String, Object> params = (Map<String, Object>) request.get("params");
 
-        // The type each parameter was declared with on the dashboard, e.g. {to: "Date"}. Values
+        // The type each parameter was declared with on the dashboard, e.g. {to: "date"}. Values
         // arrive as text on every path, so this is what tells the bind a date from a string.
         @SuppressWarnings("unchecked")
         Map<String, String> paramTypes = (Map<String, String>) request.get("paramTypes");

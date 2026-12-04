@@ -21,96 +21,80 @@ You are an expert at configuring Report Parameters using the Groovy DSL for Data
 </REQUIREMENT>
 
 <EXAMPLE_DSL>
-import java.time.LocalDate
-import java.time.LocalDateTime
-
 reportParameters {
-  // Core date range parameters with constraints
-  parameter(
-    id:           'startDate',
-    type:         LocalDate,
-    label:        'Start Date',
-    description:  'Report start date',
-    defaultValue: LocalDate.now().minusDays(30)
-  ) {
-    constraints(
-      required: true,
-      min:      LocalDate.now().minusDays(365),
-      max:      endDate
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  // A date range: the end date is another parameter, named as it is
+  parameter('startDate') {
+    type         'date'
+    label        'Start Date'
+    description  'Report start date'
+    defaultValue LocalDate.now().minusDays(30)
+    required     true
+    min          LocalDate.now().minusDays(365)
+    max          endDate
+    control      'date'
+    format       'yyyy-MM-dd'
   }
 
-  parameter(
-    id:           'endDate',
-    type:         LocalDate,
-    label:        'End Date',
-    defaultValue: LocalDate.now()
-  ) {
-    constraints(
-      required: true,
-      min:      startDate,
-      max:      LocalDate.now()
-    )
-    ui(
-      control: 'date',
-      format:  'yyyy-MM-dd'
-    )
+  parameter('endDate') {
+    type         'date'
+    label        'End Date'
+    defaultValue LocalDate.now()
+    required     true
+    min          startDate
+    max          LocalDate.now()
+    control      'date'
+    format       'yyyy-MM-dd'
   }
 
-  parameter(
-    id:    'customerId',
-    type:  String,
-    label: 'Customer ID'
-  ) {
-    constraints(
-      required:  true,
-      maxLength: 10,
-      pattern:   '[A-Z0-9]+'
-    )
+  parameter('customerId') {
+    type      'string'
+    label     'Customer ID'
+    required  true
+    maxLength 10
+    pattern   '[A-Z0-9]+'
   }
 
-  parameter(
-    id:    'customer',
-    type:  String,
-    label: 'Customer'
-  ) {
-    constraints(required: true)
-    ui(
-      control: 'select',
-      options: "SELECT id, name FROM customers WHERE status = 'active'"
-    )
+  // Choices from SQL: one text is a query answering value and label
+  parameter('customer') {
+    type     'string'
+    label    'Customer'
+    required true
+    control  'select'
+    choices  "SELECT id AS value, name AS label FROM customers WHERE status = 'active'"
   }
 
-  parameter(
-    id:           'maxRecords',
-    type:         Integer,
-    label:        'Max Records',
-    defaultValue: 100
-  ) {
-    constraints(min: 1, max: 1000)
+  // Fixed choices: one line each, the value then the label (the label alone when it is the value)
+  parameter('region') {
+    type         'string'
+    label        'Region'
+    defaultValue 'north'
+    control      'radio'
+    choices {
+      choice 'north', 'North'
+      choice 'south', 'South'
+    }
   }
 
-  parameter(
-    id:           'includeInactive',
-    type:         Boolean,
-    label:        'Include Inactive',
-    defaultValue: false
-  )
+  parameter('maxRecords') {
+    type         'integer'
+    label        'Max Records'
+    defaultValue 100
+    min          1
+    max          1000
+  }
 
-  parameter(
-    id:           'processingTime',
-    type:         LocalDateTime,
-    label:        'Processing Time',
-    defaultValue: LocalDateTime.now()
-  ) {
-    ui(
-      control: 'datetime',
-      format:  "yyyy-MM-dd'T'HH:mm:ss"
-    )
+  parameter('includeInactive') {
+    type         'boolean'
+    label        'Include Inactive'
+    defaultValue false
+  }
+
+  parameter('processingTime') {
+    type         'datetime'
+    label        'Processing Time'
+    defaultValue LocalDateTime.now()
+    control      'datetime'
+    format       "yyyy-MM-dd'T'HH:mm:ss"
   }
 }
 
@@ -126,6 +110,12 @@ if (reportParametersProvided) {
 </EXAMPLE_DSL>
 
 Generate a Report Parameters DSL configuration script based on the requirement above. Use the example DSL as a reference for syntax and available options.
+
+The DSL, one block per parameter: parameter('id') { type; label; description; defaultValue; required; min; max; maxLength; pattern; control; format; choices; searchable }.
+- type is one of: string, integer, decimal, boolean, date, datetime.
+- control is one of: text, date, datetime, select, multiselect, radio, checkbox, dateRange (leave it out and the type picks one).
+- min and max may name another parameter (max endDate); defaults may use the built-in variables ('{dataToday:minus 90 days}').
+- LocalDate and LocalDateTime are available without an import; the script needs no imports.
 
 IMPORTANT — be minimalistic:
 - Return ONLY the parameters the user explicitly asked for — no assumptions, no extras.

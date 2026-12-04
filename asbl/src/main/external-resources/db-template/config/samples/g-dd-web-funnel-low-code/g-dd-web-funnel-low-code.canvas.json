@@ -715,41 +715,30 @@
       "parameters": [
         {
           "id": "dateFrom",
-          "type": "Date",
+          "type": "date",
           "label": "From",
           "description": "",
           "defaultValue": "{dataToday:minus 11 months, startOf month}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         },
         {
           "id": "dateTo",
-          "type": "Date",
+          "type": "date",
           "label": "To",
           "description": "",
           "defaultValue": "{dataToday}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         },
         {
           "id": "device",
-          "type": "String",
+          "type": "string",
           "label": "Device",
           "description": "",
           "defaultValue": [],
-          "constraints": {},
-          "uiHints": {
-            "control": "multiselect",
-            "options": "SELECT DISTINCT device AS value, device AS label FROM dash_demo.web_sessions ORDER BY label"
-          }
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT device AS value, device AS label FROM dash_demo.web_sessions ORDER BY label"
         }
       ]
     }

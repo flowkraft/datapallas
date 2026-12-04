@@ -161,9 +161,6 @@ public class LockedParamsValidator {
 		// answer than refusing to create it.
 		Object typed = typed(parameter, asText);
 
-		if (parameter.constraints == null || parameter.constraints.isEmpty())
-			return asText;
-
 		try {
 			new ParameterValidator().validate(parameter, typed, new HashMap<>());
 		} catch (ValidationException e) {

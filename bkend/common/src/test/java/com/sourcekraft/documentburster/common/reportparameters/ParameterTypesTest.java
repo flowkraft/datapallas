@@ -22,35 +22,33 @@ public class ParameterTypesTest {
 	@Test
 	public void eachDeclaredTypeBecomesTheJavaTypeTheDatabaseExpects() {
 
-		assertEquals(java.time.LocalDate.parse("2026-01-31"), ParameterTypes.typed("to", "Date", "2026-01-31"));
+		assertEquals(java.time.LocalDate.parse("2026-01-31"), ParameterTypes.typed("to", "date", "2026-01-31"));
 
 		// The datetime-local control leaves the seconds out when they are zero, and writes them when
 		// they are not: both forms are the same instant to the database.
 		assertEquals(java.time.LocalDateTime.parse("2026-01-31T14:05:00"),
-				ParameterTypes.typed("ts", "DateTime", "2026-01-31T14:05"));
+				ParameterTypes.typed("ts", "datetime", "2026-01-31T14:05"));
 		assertEquals(java.time.LocalDateTime.parse("2026-01-31T14:05:09"),
-				ParameterTypes.typed("ts", "DateTime", "2026-01-31T14:05:09"));
+				ParameterTypes.typed("ts", "datetime", "2026-01-31T14:05:09"));
 
-		assertEquals(Long.valueOf(100L), ParameterTypes.typed("min", "Integer", "100"));
-		assertEquals(new BigDecimal("100.5"), ParameterTypes.typed("min", "Double", "100.5"));
-		// Agora offers "Double"; the DSL and the web component call the same thing "decimal".
+		assertEquals(Long.valueOf(100L), ParameterTypes.typed("min", "integer", "100"));
 		assertEquals(new BigDecimal("100.5"), ParameterTypes.typed("min", "decimal", "100.5"));
 
-		assertEquals(Boolean.TRUE, ParameterTypes.typed("won", "Boolean", "true"));
-		assertEquals(Boolean.FALSE, ParameterTypes.typed("won", "Boolean", "FALSE"));
+		assertEquals(Boolean.TRUE, ParameterTypes.typed("won", "boolean", "true"));
+		assertEquals(Boolean.FALSE, ParameterTypes.typed("won", "boolean", "FALSE"));
 
-		assertEquals("Berlin", ParameterTypes.typed("city", "String", "Berlin"));
+		assertEquals("Berlin", ParameterTypes.typed("city", "string", "Berlin"));
 	}
 
 	@Test
 	public void aValueThatDoesNotParseIsRefusedByNameAndWithTheFormItExpected() {
 
 		for (String[] bad : new String[][] {
-				{ "to", "Date", "31/01/2026", "a date as yyyy-MM-dd" },
-				{ "ts", "DateTime", "2026-01-31 14:05", "a date and time as yyyy-MM-ddTHH:mm" },
-				{ "min", "Integer", "100.5", "a whole number" },
-				{ "min", "Double", "a lot", "a number" },
-				{ "won", "Boolean", "yes", "true or false" } }) {
+				{ "to", "date", "31/01/2026", "a date as yyyy-MM-dd" },
+				{ "ts", "datetime", "2026-01-31 14:05", "a date and time as yyyy-MM-ddTHH:mm" },
+				{ "min", "integer", "100.5", "a whole number" },
+				{ "min", "decimal", "a lot", "a number" },
+				{ "won", "boolean", "yes", "true or false" } }) {
 
 			IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
 					() -> ParameterTypes.typed(bad[0], bad[1], bad[2]));
@@ -73,11 +71,24 @@ public class ParameterTypesTest {
 	}
 
 	@Test
+	public void onlyTheSixWordsAreTypes() {
+
+		// given a Java class name or a control's name where the type word belongs
+		// when the value is bound
+		// then it is the text as it came: one spelling per type, no aliases
+		assertEquals("2026-01-31", ParameterTypes.typed("to", "Date", "2026-01-31"));
+		assertEquals("2026-01-31", ParameterTypes.typed("to", "LocalDate", "2026-01-31"));
+		assertEquals("2026-01-31", ParameterTypes.typed("to", "datepicker", "2026-01-31"));
+		assertEquals("100", ParameterTypes.typed("min", "Integer", "100"));
+		assertEquals("100.5", ParameterTypes.typed("min", "number", "100.5"));
+	}
+
+	@Test
 	public void anEmptyValueIsLeftAlone() {
 
 		// "No value" is not a bad date: what an empty parameter means for the query is decided where
 		// the SQL is built, not here.
-		assertEquals("", ParameterTypes.typed("to", "Date", ""));
-		assertEquals(null, ParameterTypes.typed("to", "Date", null));
+		assertEquals("", ParameterTypes.typed("to", "date", ""));
+		assertEquals(null, ParameterTypes.typed("to", "date", null));
 	}
 }

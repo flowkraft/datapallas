@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 // lucide-react removed
-import { useCanvasStore, type ParamMeta } from "@/lib/stores/canvas-store";
+import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
 import { executeQuery } from "@/lib/explore-data/rb-api";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
@@ -33,23 +33,31 @@ export type { ParamMeta };
  * canvas store, which bumps `filterVersion` and triggers widget re-fetches
  * through the existing `${paramName}` substitution in `useWidgetData.ts`.
  *
- * SQL options resolution: any parameter whose `uiHints.options` is a SELECT
+ * SQL choices resolution: any parameter whose `choices` is a SELECT
  * SQL string is executed against the canvas connection and replaced with the
- * resolved array before the `<rb-parameters>` component receives it.
+ * resolved choices before the `<rb-parameters>` component receives it.
  */
-/** The options a SELECT's rows give: one column, its values; two or more, `[value, label]` pairs. */
-function optionsOfRows(rows: Record<string, unknown>[]): unknown[] {
+/** The choices a SELECT's rows give: the first column is the value, the second (when there is one) the label. */
+function choicesOfRows(rows: Record<string, unknown>[]): ParamChoice[] {
   if (!rows.length) return [];
   const keys = Object.keys(rows[0]);
-  return keys.length >= 2
-    ? rows.map((r) => [String(r[keys[0]]), String(r[keys[1]])])
-    : rows.map((r) => String(r[keys[0]]));
+  return rows.map((r) => {
+    const value = String(r[keys[0]]);
+    return { value, label: keys.length >= 2 ? String(r[keys[1]]) : value };
+  });
 }
 
-/** The SELECT a filter takes its options from, or null when its options are a list of its own. */
-function optionsSqlOf(p: ParamMeta | undefined): string | null {
-  const options = (p?.uiHints as Record<string, unknown> | undefined)?.options;
-  return typeof options === "string" && options.trimStart().toUpperCase().startsWith("SELECT") ? options : null;
+/** The SELECT a filter takes its choices from, or null when its choices are a list of its own. */
+function choicesSqlOf(p: ParamMeta | undefined): string | null {
+  const choices = p?.choices;
+  return typeof choices === "string" && choices.trimStart().toUpperCase().startsWith("SELECT") ? choices : null;
+}
+
+/** The `<rb-parameters>` element, as far as the filter bar writes to it. */
+interface RbParametersElement extends HTMLElement {
+  parameters?: ParamMeta[];
+  dataToday?: string;
+  setDependentOptions?: (id: string, choices: ParamChoice[]) => void;
 }
 
 /** A filter's value as the text a query is sent: a list as its comma-separated values. */
@@ -78,8 +86,8 @@ export function FilterBar() {
     if (!editMode) setConfigOpen(false);
   }, [editMode]);
 
-  // Resolve any uiHints.options SQL strings → executed value arrays. The
-  // resolved array (or the unchanged param if no SQL) drives <rb-parameters>.
+  // Resolve any `choices` SQL strings → executed choices. The resolved
+  // choices (or the unchanged param if no SQL) drive <rb-parameters>.
   // Stringify the source params for the dep — array identity flips on every
   // store read, but we only want to re-resolve when the actual data changes.
   const baseKey = JSON.stringify(baseParameters);
@@ -92,29 +100,25 @@ export function FilterBar() {
     (async () => {
       const resolved = await Promise.all(
         baseParameters.map(async (p) => {
-          const optionsSql = optionsSqlOf(p);
-          if (optionsSql === null || !connectionId) {
+          const choicesSql = choicesSqlOf(p);
+          if (choicesSql === null || !connectionId) {
             return p;
           }
           // A SELECT that names other filters is answered for their defaults here, and asked again
           // by <rb-parameters> (an `optionsChange` event, below) each time one of them changes.
-          const uses = optionsUses(optionsSql, baseParameters, p.id);
+          const uses = optionsUses(choicesSql, baseParameters, p.id);
           try {
             const qr   = uses.length === 0
-              ? await executeQuery(connectionId, optionsSql)
-              : await executeQuery(connectionId, optionsSql,
+              ? await executeQuery(connectionId, choicesSql)
+              : await executeQuery(connectionId, choicesSql,
                   Object.fromEntries(baseParameters.map((q) => [q.id, valueText(q.defaultValue)])),
                   extractParamTypes(baseParameters));
             const rows = qr.data ?? [];
             if (uses.length > 0) {
-              return { ...p, uiHints: { ...(p.uiHints ?? {}), options: optionsOfRows(rows), optionsDependOn: uses } };
+              return { ...p, choices: choicesOfRows(rows), choicesDependOn: uses };
             }
             if (!rows.length) return p;
-            const keys = Object.keys(rows[0]);
-            const arr  = keys.length >= 2
-              ? rows.map((r) => [String(r[keys[0]]), String(r[keys[1]])])
-              : rows.map((r) => String(r[keys[0]]));
-            return { ...p, uiHints: { ...(p.uiHints ?? {}), options: arr } };
+            return { ...p, choices: choicesOfRows(rows) };
           } catch {
             return p;
           }
@@ -139,7 +143,7 @@ export function FilterBar() {
   }, [baseKey, connectionId]);
 
   useEffect(() => {
-    const el = elRef.current;
+    const el: RbParametersElement | null = elRef.current;
     if (!el) return;
     const handler = (e: Event) => {
       const ce = e as CustomEvent<Record<string, unknown>>;
@@ -159,27 +163,24 @@ export function FilterBar() {
       }
     };
     el.addEventListener("valueChange", handler);
-    // A filter whose options SELECT names another asks for its options again when that one changes:
+    // A filter whose choices SELECT names another asks for its choices again when that one changes:
     // run here, against the canvas connection with the values the bar holds, as a widget's query is.
     const onOptionsChange = async (e: Event) => {
       const asked = (e as CustomEvent<{ id: string; values: Record<string, unknown> }>).detail;
       const declared = useCanvasStore.getState().parametersConfig?.parameters ?? [];
-      const sql = optionsSqlOf(declared.find((q) => q.id === asked?.id));
+      const sql = choicesSqlOf(declared.find((q) => q.id === asked?.id));
       if (!asked || sql === null || !connectionId) return;
       try {
         const values = Object.fromEntries(Object.entries(asked.values ?? {}).map(([k, v]) => [k, valueText(v)]));
         const qr = await executeQuery(connectionId, sql, values, extractParamTypes(declared));
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (el as any).setDependentOptions?.(asked.id, optionsOfRows(qr.data ?? []));
+        el.setDependentOptions?.(asked.id, choicesOfRows(qr.data ?? []));
       } catch {
         // The list stays as it was; the widgets' own queries say what is wrong with the connection.
       }
     };
     el.addEventListener("optionsChange", onOptionsChange);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (el as any).parameters = parameters;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (el as any).dataToday = dataToday ?? "";
+    el.parameters = parameters;
+    el.dataToday = dataToday ?? "";
     return () => {
       el.removeEventListener("valueChange", handler);
       el.removeEventListener("optionsChange", onOptionsChange);

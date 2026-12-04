@@ -241,18 +241,41 @@ export interface WidgetQueryResult {
   ms?: number;
 }
 
-/** Single parameter definition — matches the rb-parameters web component
- *  contract. The canonical canvas-level Map is `{ parameters: ParamMeta[] }`
+/** A min or max that names another parameter (`max endDate`): that parameter's value is the bound. */
+export interface ParamRef {
+  name: string;
+}
+
+/** One of a select's, radio group's or multiselect's fixed choices. */
+export interface ParamChoice {
+  value: unknown;
+  label: string;
+}
+
+/** Single parameter definition — the keys of the parameters DSL, flat, as the rb-parameters web
+ *  component reads them. The canonical canvas-level Map is `{ parameters: ParamMeta[] }`
  *  stored at `CanvasState.parametersConfig`. The Groovy DSL text is derived
  *  on demand (DSL editor open → /serialize, publisher → /serialize). */
 export interface ParamMeta {
   id: string;
+  /** `string`, `integer`, `decimal`, `boolean`, `date` or `datetime`. */
   type: string;
-  defaultValue?: unknown;
-  constraints?: Record<string, unknown>;
-  uiHints?: Record<string, unknown>;
   label?: string;
   description?: string;
+  defaultValue?: unknown;
+  required?: boolean;
+  min?: string | number | ParamRef;
+  max?: string | number | ParamRef;
+  maxLength?: number;
+  pattern?: string;
+  /** `text`, `date`, `datetime`, `select`, `multiselect`, `radio`, `checkbox` or `dateRange`; none: the type picks. */
+  control?: string;
+  format?: string;
+  /** One SQL text (answered against the connection before the filter bar draws it), or the choices. */
+  choices?: string | ParamChoice[];
+  searchable?: boolean;
+  /** The other parameters the choices' SQL names: written by the server, and by the filter bar. */
+  choicesDependOn?: string[];
 }
 
 export interface ParametersConfig {

@@ -986,7 +986,7 @@ export async function arrangeWidgets(
   // what we just PUT.
   await page.reload();
   // networkidle can hang up to its full timeout when something keeps the
-  // network busy (multi-select param SQL options refresh, websocket pings,
+  // network busy (multiselect filter SQL choices refresh, websocket pings,
   // dashboard data fetches). 5s best-effort drain — the explicit
   // #selectConnection wait below is what proves the canvas is interactive.
   await page.waitForLoadState('networkidle', { timeout: 5_000 }).catch(() => {});
@@ -1736,7 +1736,7 @@ export async function bindCubeMember(
 /**
  * Fill the Dashboard Filters dialog's form, one row per filter: add it, name it (the id follows the
  * label unless `id` says another), pick its type and control, give it a default, its options and
- * whether it is required. A Boolean's default is the dialog's true/false choice.
+ * whether it is required. A boolean's default is the dialog's true/false choice.
  * Opens the dialog and closes it with Done, as `addFilterBarParam` does for the DSL pane.
  *
  * The row's own ids change as its label is typed (`inputParamLabel-param1` becomes
@@ -1772,7 +1772,7 @@ export async function addFilterBarParamsByForm(
     if (p.widget !== undefined) await page.locator(`#selectParamWidget-${id}`).selectOption(p.widget);
     if (p.options !== undefined) await page.locator(`#inputParamOptions-${id}`).fill(p.options);
     if (p.defaultValue !== undefined) {
-      if (p.type === 'Boolean') await page.locator(`#selectParamDefault-${id}`).selectOption(p.defaultValue);
+      if (p.type === 'boolean') await page.locator(`#selectParamDefault-${id}`).selectOption(p.defaultValue);
       else await page.locator(`#inputParamDefault-${id}`).fill(p.defaultValue);
     }
     if (p.required !== undefined) await page.locator(`#inputParamRequired-${id}`).setChecked(p.required);

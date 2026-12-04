@@ -778,9 +778,17 @@ test.describe('Data Canvas Use Cases', () => {
       // in NorthwindDataGenerator.createShippers().
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'shipper', type: String, label: 'Carrier', defaultValue: 'Speedy Express') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'select', options: ['Speedy Express', 'United Package', 'Federal Shipping'])\n" +
+        "  parameter('shipper') {\n" +
+        "    type 'string'\n" +
+        "    label 'Carrier'\n" +
+        "    defaultValue 'Speedy Express'\n" +
+        "    required false\n" +
+        "    control 'select'\n" +
+        "    choices {\n" +
+        "      choice 'Speedy Express'\n" +
+        "      choice 'United Package'\n" +
+        "      choice 'Federal Shipping'\n" +
+        "    }\n" +
         "  }\n" +
         "}"
       );
@@ -1166,9 +1174,12 @@ test.describe('Data Canvas Use Cases', () => {
       // Single date filter — "orders from startDate onwards" pattern
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'startDate', type: String, label: 'Orders from', defaultValue: '2023-01-01') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'date')\n" +
+        "  parameter('startDate') {\n" +
+        "    type 'string'\n" +
+        "    label 'Orders from'\n" +
+        "    defaultValue '2023-01-01'\n" +
+        "    required false\n" +
+        "    control 'date'\n" +
         "  }\n" +
         "}"
       );
@@ -1258,9 +1269,13 @@ test.describe('Data Canvas Use Cases', () => {
       // SQL-driven category dropdown — options resolved from the DB at runtime
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'category', type: String, label: 'Category', defaultValue: 'Beverages') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'select', options: \"SELECT DISTINCT CategoryName FROM Categories ORDER BY CategoryName\")\n" +
+        "  parameter('category') {\n" +
+        "    type 'string'\n" +
+        "    label 'Category'\n" +
+        "    defaultValue 'Beverages'\n" +
+        "    required false\n" +
+        "    control 'select'\n" +
+        "    choices \"SELECT DISTINCT CategoryName FROM Categories ORDER BY CategoryName\"\n" +
         "  }\n" +
         "}"
       );
@@ -1358,9 +1373,17 @@ test.describe('Data Canvas Use Cases', () => {
       // Integer top-N selector — controls how many top customers to rank
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'topN', type: Integer, label: 'Show top', defaultValue: 10) {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'select', options: [5, 10, 25])\n" +
+        "  parameter('topN') {\n" +
+        "    type 'integer'\n" +
+        "    label 'Show top'\n" +
+        "    defaultValue 10\n" +
+        "    required false\n" +
+        "    control 'select'\n" +
+        "    choices {\n" +
+        "      choice 5\n" +
+        "      choice 10\n" +
+        "      choice 25\n" +
+        "    }\n" +
         "  }\n" +
         "}"
       );
@@ -1573,13 +1596,19 @@ return data`,
       // Date range filter — from/to pattern for fiscal period selection
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'dateFrom', type: String, label: 'From', defaultValue: '2023-01-01') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'date')\n" +
+        "  parameter('dateFrom') {\n" +
+        "    type 'string'\n" +
+        "    label 'From'\n" +
+        "    defaultValue '2023-01-01'\n" +
+        "    required false\n" +
+        "    control 'date'\n" +
         "  }\n" +
-        "  parameter(id: 'dateTo', type: String, label: 'To', defaultValue: '2023-12-31') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'date')\n" +
+        "  parameter('dateTo') {\n" +
+        "    type 'string'\n" +
+        "    label 'To'\n" +
+        "    defaultValue '2023-12-31'\n" +
+        "    required false\n" +
+        "    control 'date'\n" +
         "  }\n" +
         "}"
       );
@@ -2058,9 +2087,12 @@ return data`,
       // so that 'Germany,France' matches rows for Germany OR France without Groovy.
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'countries', type: String, label: 'Countries', defaultValue: 'Germany,France') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'text')\n" +
+        "  parameter('countries') {\n" +
+        "    type 'string'\n" +
+        "    label 'Countries'\n" +
+        "    defaultValue 'Germany,France'\n" +
+        "    required false\n" +
+        "    control 'text'\n" +
         "  }\n" +
         "}"
       );
@@ -2202,9 +2234,12 @@ return data`,
       // row with a non-zero discount (0.05 and 0.10 values).
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'minDiscount', type: String, label: 'Min Discount', defaultValue: '0.04') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'text')\n" +
+        "  parameter('minDiscount') {\n" +
+        "    type 'string'\n" +
+        "    label 'Min Discount'\n" +
+        "    defaultValue '0.04'\n" +
+        "    required false\n" +
+        "    control 'text'\n" +
         "  }\n" +
         "}"
       );
@@ -2482,9 +2517,13 @@ return data`,
       // appends the WHERE clause when a real country is selected.
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'country', type: String, label: 'Country', defaultValue: '-- All --') {\n" +
-        "    constraints(required: false)\n" +
-        "    ui(control: 'select', options: \"SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry\")\n" +
+        "  parameter('country') {\n" +
+        "    type 'string'\n" +
+        "    label 'Country'\n" +
+        "    defaultValue '-- All --'\n" +
+        "    required false\n" +
+        "    control 'select'\n" +
+        "    choices \"SELECT '-- All --' AS ShipCountry UNION ALL SELECT DISTINCT ShipCountry FROM Orders WHERE ShipCountry IS NOT NULL ORDER BY ShipCountry\"\n" +
         "  }\n" +
         "}"
       );
@@ -3824,11 +3863,17 @@ return ctx.dbSql.rows(sql)`,
       // same number box a `decimal` gets.
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'to', type: Date, label: 'Closing on or before', defaultValue: '" + closing + "') {\n" +
-        "    constraints(required: false)\n" +
+        "  parameter('to') {\n" +
+        "    type 'date'\n" +
+        "    label 'Closing on or before'\n" +
+        "    defaultValue '" + closing + "'\n" +
+        "    required false\n" +
         "  }\n" +
-        "  parameter(id: 'min', type: Double, label: 'Amount over', defaultValue: '31999.99') {\n" +
-        "    constraints(required: false)\n" +
+        "  parameter('min') {\n" +
+        "    type 'decimal'\n" +
+        "    label 'Amount over'\n" +
+        "    defaultValue '31999.99'\n" +
+        "    required false\n" +
         "  }\n" +
         "}"
       );
@@ -3939,8 +3984,11 @@ return ctx.dbSql.rows(sql)`,
 
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'to', type: Date, label: 'Closing on or before', defaultValue: '" + closing + "') {\n" +
-        "    constraints(required: false)\n" +
+        "  parameter('to') {\n" +
+        "    type 'date'\n" +
+        "    label 'Closing on or before'\n" +
+        "    defaultValue '" + closing + "'\n" +
+        "    required false\n" +
         "  }\n" +
         "}"
       );
@@ -3958,7 +4006,7 @@ return ctx.dbSql.rows(sql)`,
           const r = await fetch('/api/dp/queries/run-sql', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ connectionId, sql, params: { to }, paramTypes: { to: 'Date' } }),
+            body: JSON.stringify({ connectionId, sql, params: { to }, paramTypes: { to: 'date' } }),
           });
           const payload = await r.json();
           const rows = payload.data as Record<string, unknown>[];
@@ -4377,11 +4425,17 @@ return ctx.dbSql.rows(sql)`,
       // a Date: that declared type is what makes the day after derivable.
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'from', type: Date, label: 'Issued from', defaultValue: '" + weekFrom + "') {\n" +
-        "    constraints(required: false)\n" +
+        "  parameter('from') {\n" +
+        "    type 'date'\n" +
+        "    label 'Issued from'\n" +
+        "    defaultValue '" + weekFrom + "'\n" +
+        "    required false\n" +
         "  }\n" +
-        "  parameter(id: 'to', type: Date, label: 'Issued to', defaultValue: '" + weekTo + "') {\n" +
-        "    constraints(required: false)\n" +
+        "  parameter('to') {\n" +
+        "    type 'date'\n" +
+        "    label 'Issued to'\n" +
+        "    defaultValue '" + weekTo + "'\n" +
+        "    required false\n" +
         "  }\n" +
         "}"
       );
@@ -4426,7 +4480,7 @@ return ctx.dbSql.rows(sql)`,
             body: JSON.stringify({
               connectionId, sql: text,
               params: { from: weekFrom, to: weekTo },
-              paramTypes: { from: 'Date', to: 'Date' },
+              paramTypes: { from: 'date', to: 'date' },
             }),
           });
           const payload = await r.json();
@@ -5507,8 +5561,11 @@ return ctx.dbSql.rows(sql)`,
       // others are known about them without asking.
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'team', type: String, label: 'Team', defaultValue: 'Tier 1') {\n" +
-        "    constraints(required: false)\n" +
+        "  parameter('team') {\n" +
+        "    type 'string'\n" +
+        "    label 'Team'\n" +
+        "    defaultValue 'Tier 1'\n" +
+        "    required false\n" +
         "  }\n" +
         "}"
       );
@@ -5607,11 +5664,11 @@ return ctx.dbSql.rows(sql)`,
       // 2026-09-29, so today - whenever this runs after that - answers all of
       // them, and so does the real calendar day asked for on its own.
       const today = fromTheServer['dp_today'];
-      const byToday = await onCanvas(todaySql, { dp_today: today }, { dp_today: 'Date' });
+      const byToday = await onCanvas(todaySql, { dp_today: today }, { dp_today: 'date' });
       expect(byToday).toBe(3000);
       // 712 tickets were opened on or before 30 June 2025 in the data as shipped: the day moves with it.
       const june = shiftedDay('2025-06-30', await demoShiftDays(page, connectionCode));
-      expect(await onCanvas(todaySql, { dp_today: june }, { dp_today: 'Date' })).toBe(712);
+      expect(await onCanvas(todaySql, { dp_today: june }, { dp_today: 'date' })).toBe(712);
 
       const d40CanvasId = page.url().split('/').pop()!;
       const { dashboardUrl: d40Url } = await publishDashboard(page);
@@ -5736,8 +5793,11 @@ return ctx.dbSql.rows(sql)`,
       // apart: this one is asked of the person looking, the other is known about them.
       await addFilterBarParam(page,
         "reportParameters {\n" +
-        "  parameter(id: 'team', type: String, label: 'Team', defaultValue: 'Tier 1') {\n" +
-        "    constraints(required: false)\n" +
+        "  parameter('team') {\n" +
+        "    type 'string'\n" +
+        "    label 'Team'\n" +
+        "    defaultValue 'Tier 1'\n" +
+        "    required false\n" +
         "  }\n" +
         "}"
       );

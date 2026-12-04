@@ -19,7 +19,7 @@ export type SlicerDslOptions = {
   maxValues?: number;
   showSearch?: boolean;
   showCount?: boolean;
-  /** 'multiselect' (the default) or 'select' - a parameter's `ui(control: ...)` word. */
+  /** 'multiselect' (the default) or 'select' - a parameter's `control` word. */
   control?: "multiselect" | "select";
   height?: string;
   /** Pre-picked values on load - a parameter's word for the same idea. */

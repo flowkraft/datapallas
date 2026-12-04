@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -41,13 +41,13 @@ if (!componentId || componentId == 'number_headcount_headcount') {
     sql << 'WHERE true\n'
     if (hasDepartment) {
         sql << '  AND d.name = ?\n'
-        params << asDeclaredType('department', 'String', department)
+        params << asDeclaredType('department', 'string', department)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND g.country = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -68,13 +68,13 @@ if (!componentId || componentId == 'number_hires_ytd_ytd') {
     sql << 'WHERE true\n'
     if (hasDepartment) {
         sql << '  AND d.name = ?\n'
-        params << asDeclaredType('department', 'String', department)
+        params << asDeclaredType('department', 'string', department)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND g.country = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -95,13 +95,13 @@ if (!componentId || componentId == 'number_leavers_ytd_ytd') {
     sql << 'WHERE true\n'
     if (hasDepartment) {
         sql << '  AND d.name = ?\n'
-        params << asDeclaredType('department', 'String', department)
+        params << asDeclaredType('department', 'string', department)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND g.country = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -130,13 +130,13 @@ if (!componentId || componentId == 'chart_dd18-chart-headcount-over-time') {
     sql << 'WHERE true\n'
     if (hasDepartment) {
         sql << '  AND d.name = ?\n'
-        params << asDeclaredType('department', 'String', department)
+        params << asDeclaredType('department', 'string', department)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND g.country = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -161,13 +161,13 @@ if (!componentId || componentId == 'chart_dd18-chart-attrition-by-department') {
     sql << '  WHERE true\n'
     if (hasDepartment) {
         sql << '    AND d.name = ?\n'
-        params << asDeclaredType('department', 'String', department)
+        params << asDeclaredType('department', 'string', department)
     } else {
         sql << '    AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '    AND g.country = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '    AND 1=1\n'   // no value: this filter is off
     }
@@ -225,7 +225,7 @@ if (!componentId || componentId == 'chart_dd18-chart-boxplot-salary-by-level') {
     sql << 'WHERE true\n'
     if (hasCountry) {
         sql << '  AND g.country = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -254,13 +254,13 @@ if (!componentId || componentId == 'chart_dd18-chart-tenure-bins') {
     sql << 'WHERE true\n'
     if (hasDepartment) {
         sql << '  AND d.name = ?\n'
-        params << asDeclaredType('department', 'String', department)
+        params << asDeclaredType('department', 'string', department)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountry) {
         sql << '  AND g.country = ?\n'
-        params << asDeclaredType('country', 'String', country)
+        params << asDeclaredType('country', 'string', country)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

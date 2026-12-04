@@ -687,41 +687,30 @@
       "parameters": [
         {
           "id": "dateFrom",
-          "type": "Date",
+          "type": "date",
           "label": "From",
           "description": "",
           "defaultValue": "{dataToday:minus 90 days}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         },
         {
           "id": "dateTo",
-          "type": "Date",
+          "type": "date",
           "label": "To",
           "description": "",
           "defaultValue": "{dataToday}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         },
         {
           "id": "carrier",
-          "type": "String",
+          "type": "string",
           "label": "Carrier",
           "description": "",
           "defaultValue": [],
-          "constraints": {},
-          "uiHints": {
-            "control": "multiselect",
-            "options": "SELECT DISTINCT o.carrier AS value, o.carrier AS label FROM dash_demo.orders o WHERE o.carrier IS NOT NULL ORDER BY label"
-          }
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT o.carrier AS value, o.carrier AS label FROM dash_demo.orders o WHERE o.carrier IS NOT NULL ORDER BY label"
         }
       ]
     }

@@ -52,7 +52,7 @@ class PublishedScriptParameterTypesTest {
 		for (String vendor : List.of("duckdb", "sqlite")) {
 			try (Connection connection = open(vendor)) {
 
-				String script = assemble(Map.of("to", "Date", "min", "Double"),
+				String script = assemble(Map.of("to", "date", "min", "decimal"),
 						"SELECT COUNT(*) AS deal_count\nFROM cube_demo.crm_deals\nWHERE close_date <= ${to}",
 						"SELECT COUNT(*) AS big_deal_count\nFROM cube_demo.crm_deals\nWHERE amount > ${min}");
 
@@ -81,7 +81,7 @@ class PublishedScriptParameterTypesTest {
 
 				// The generator writes ${to__next_day} and nothing declares it: the assembler derives it
 				// from `to`, the way QueriesService does for the canvas, so both paths ask one question.
-				String script = assemble(Map.of("from", "Date", "to", "Date"),
+				String script = assemble(Map.of("from", "date", "to", "date"),
 						"SELECT COUNT(*) AS invoice_count\nFROM cube_demo.erp_invoices\n"
 								+ "WHERE issue_date >= ${from} AND issue_date < ${to__next_day}");
 

@@ -221,8 +221,8 @@ class ScriptAssemblerTest {
     @Test
     @DisplayName("A declared type travels into the script: the bind goes through the one conversion")
     void typedParamBindsThroughTheConversion() throws Exception {
-        String s = assembleTyped("SELECT *\nFROM t\nWHERE d <= ${to}", Map.of("to", "Date"));
-        assertTrue(s.contains("        params << asDeclaredType('to', 'Date', to)\n"), s);
+        String s = assembleTyped("SELECT *\nFROM t\nWHERE d <= ${to}", Map.of("to", "date"));
+        assertTrue(s.contains("        params << asDeclaredType('to', 'date', to)\n"), s);
         assertTrue(s.contains("import com.sourcekraft.documentburster.common.reportparameters.ParameterTypes\n"), s);
         assertTrue(s.contains("    return ParameterTypes.typed(name, type, value.toString())\n"), s);
     }
@@ -231,7 +231,7 @@ class ScriptAssemblerTest {
     @DisplayName("Run: the published script converts, so JDBC is sent a date and a number, not their text")
     void runTypedParams() throws Exception {
         String sql = "SELECT *\nFROM t\nWHERE d <= ${to} AND n > ${min}";
-        List<List<Object>> calls = run(assembleTyped(sql, Map.of("to", "Date", "min", "Integer")),
+        List<List<Object>> calls = run(assembleTyped(sql, Map.of("to", "date", "min", "integer")),
             Map.of("to", "2026-01-31", "min", "32000"));
         assertEquals(1, calls.size());
         List<Object> bound = (List<Object>) calls.get(0).get(1);
@@ -243,7 +243,7 @@ class ScriptAssemblerTest {
     @DisplayName("Run: every value of a typed IN list is converted, not only the first")
     void runTypedInList() throws Exception {
         String sql = "SELECT *\nFROM t\nWHERE d IN (${days})";
-        List<List<Object>> calls = run(assembleTyped(sql, Map.of("days", "Date")),
+        List<List<Object>> calls = run(assembleTyped(sql, Map.of("days", "date")),
             Map.of("days", "2026-01-05, 2026-01-31"));
         assertEquals(List.of(List.of("SELECT *\nFROM t\nWHERE d IN (?, ?)\n",
             List.of(java.time.LocalDate.parse("2026-01-05"), java.time.LocalDate.parse("2026-01-31")))), calls);
@@ -252,7 +252,7 @@ class ScriptAssemblerTest {
     @Test
     @DisplayName("Run: a value the declared type refuses names the parameter and the form it wanted")
     void runTypedParamRefusesABadValue() throws Exception {
-        String script = assembleTyped("SELECT *\nFROM t\nWHERE d <= ${to}", Map.of("to", "Date"));
+        String script = assembleTyped("SELECT *\nFROM t\nWHERE d <= ${to}", Map.of("to", "date"));
         Exception thrown = assertThrows(Exception.class, () -> run(script, Map.of("to", "31/01/2026")));
         String message = String.valueOf(thrown.getMessage()) + String.valueOf(
             thrown.getCause() == null ? "" : thrown.getCause().getMessage());
@@ -277,8 +277,8 @@ class ScriptAssemblerTest {
         List<Map<String, Object>> params = new ArrayList<>();
         for (String id : List.of("sql", "params", "data", "name", "type", "item", "text"))
             params.add(Map.of("id", id));
-        params.add(Map.of("id", "value", "type", "Integer"));
-        params.add(Map.of("id", "items", "type", "Integer"));
+        params.add(Map.of("id", "value", "type", "integer"));
+        params.add(Map.of("id", "items", "type", "integer"));
         String script = assembleWith(sql, params);
         assertTrue(script.contains("    def tabulator_a_sql = new StringBuilder()\n"), script);
         Map<String, String> values = new LinkedHashMap<>();

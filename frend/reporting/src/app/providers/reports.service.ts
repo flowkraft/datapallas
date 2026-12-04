@@ -13,26 +13,29 @@ export interface TmplFileInfo {
   relativeFilePath: string;
 }
 
+/** One parameter as the report's parameters DSL declares it: its keys, flat. */
 export interface ReportParameter {
   id: string;
+  /** `string`, `integer`, `decimal`, `boolean`, `date` or `datetime`. */
   type: string;
   value?: any;
   label?: string;
   description?: string;
   defaultValue?: any;
-  constraints?: {
-    [key: string]: any;
-    required?: boolean;
-    min?: number | string;
-    max?: number | string;
-    pattern?: string;
-  };
-  uiHints?: {
-    [key: string]: any;
-    control?: string;
-    list?: any[];
-    sql?: string;
-  };
+  required?: boolean;
+  /** A value, or `{ name }`: another parameter, whose value is the bound. */
+  min?: number | string | { name: string };
+  max?: number | string | { name: string };
+  maxLength?: number;
+  pattern?: string;
+  /** `text`, `date`, `datetime`, `select`, `multiselect`, `radio`, `checkbox` or `dateRange`; none: the type picks. */
+  control?: string;
+  format?: string;
+  /** One SQL text, or the list of `{ value, label }`; the server answers the SQL as rows. */
+  choices?: string | { value: unknown; label: string }[];
+  searchable?: boolean;
+  /** The other parameters the choices' SQL names: written by the server. */
+  choicesDependOn?: string[];
 }
 
 export interface CfgTmplFileInfo {
@@ -641,12 +644,12 @@ export class ReportsService {
 
   convertParamValue(type: string, value: any): any {
     switch (type) {
-      case 'LocalDate':
-      case 'LocalDateTime':
+      case 'date':
+      case 'datetime':
         return value;
-      case 'Integer':
+      case 'integer':
         return parseInt(value, 10);
-      case 'Boolean':
+      case 'boolean':
         return Boolean(value);
       default:
         return value;

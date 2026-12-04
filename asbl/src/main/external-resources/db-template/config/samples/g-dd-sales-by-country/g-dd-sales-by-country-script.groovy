@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -79,12 +79,12 @@ if (!componentId || componentId == 'map_dd03-map-revenue-by-country') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasRegion) {
         sql << '  AND g.region = ?\n'
-        params << asDeclaredType('region', 'String', region)
+        params << asDeclaredType('region', 'string', region)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountries && listHasValues(countries)) {
-        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'String', it) }
+        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -105,12 +105,12 @@ if (!componentId || componentId == 'chart_dd03-chart-average-order-value-by-coun
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasRegion) {
         sql << '  AND g.region = ?\n'
-        params << asDeclaredType('region', 'String', region)
+        params << asDeclaredType('region', 'string', region)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountries && listHasValues(countries)) {
-        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'String', it) }
+        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -135,12 +135,12 @@ if (!componentId || componentId == 'map_dd03-map-orders-by-city') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     if (hasRegion) {
         sql << '  AND g.region = ?\n'
-        params << asDeclaredType('region', 'String', region)
+        params << asDeclaredType('region', 'string', region)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountries && listHasValues(countries)) {
-        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'String', it) }
+        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -170,12 +170,12 @@ if (!componentId || componentId == 'tabulator_dd03-table-country-growth') {
     sql << '            WHERE o.status <> \'cancelled\'\n'
     if (hasRegion) {
         sql << '              AND g.region = ?\n'
-        params << asDeclaredType('region', 'String', region)
+        params << asDeclaredType('region', 'string', region)
     } else {
         sql << '              AND 1=1\n'   // no value: this filter is off
     }
     if (hasCountries && listHasValues(countries)) {
-        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'String', it) }
+        addInList(sql, params, countries, 'AND g.country IN') { asDeclaredType('countries', 'string', it) }
     } else {
         sql << '              AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

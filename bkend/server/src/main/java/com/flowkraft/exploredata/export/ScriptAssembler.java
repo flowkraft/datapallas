@@ -196,7 +196,7 @@ public class ScriptAssembler {
                 .filter(name -> !UserVariables.isBuiltinName(name))
                 .toList();
 
-        // The type each parameter was declared with on the canvas ("Date", "Integer", …). Every
+        // The type each parameter was declared with on the canvas ("date", "integer", …). Every
         // value reaches the script as text, so this is what a bind has to go through to become the
         // type the database expects — the same conversion the canvas path binds with.
         Map<String, String> paramTypes = new LinkedHashMap<>();
@@ -271,9 +271,9 @@ public class ScriptAssembler {
                 // Today is a date and now is a timestamp, so they are compared with a date and a
                 // timestamp column rather than with their own text. Everything else is text.
                 if (UserVariables.DATE_NAMES.contains(builtin))
-                    paramTypes.put(builtin, "Date");
+                    paramTypes.put(builtin, "date");
                 else if (UserVariables.TIMESTAMP_NAMES.contains(builtin))
-                    paramTypes.put(builtin, "Timestamp");
+                    paramTypes.put(builtin, "datetime");
             }
             paramNames = withBuiltins;
         }
@@ -382,8 +382,8 @@ public class ScriptAssembler {
         // canvas it was published from ask the database the same question. A parameter with no
         // declared type is never handed to it: the generator writes the bare value.
         if (anyTyped) {
-            sb.append("// Converts a filter value from text to the type the dashboard declared for it (Date,\n");
-            sb.append("// Integer, ...), so the database compares a date with a date and a number with a number.\n");
+            sb.append("// Converts a filter value from text to the type the dashboard declared for it (date,\n");
+            sb.append("// integer, ...), so the database compares a date with a date and a number with a number.\n");
             sb.append("// An empty value stays empty.\n");
             sb.append("def asDeclaredType = { String name, String type, value ->\n");
             sb.append("    if (value == null || value.toString().isEmpty()) {\n");
@@ -899,12 +899,9 @@ public class ScriptAssembler {
         sb.append("\n");
     }
 
-    /** True when the filter is declared required on the canvas ({@code constraints.required}). */
+    /** True when the filter is declared required on the canvas ({@code required}). */
     private static boolean isRequired(Map<String, Object> declared) {
-        Object constraints = declared.get("constraints");
-        if (!(constraints instanceof Map<?, ?> c)) return false;
-        Object required = c.get("required");
-        return Boolean.TRUE.equals(required) || "true".equalsIgnoreCase(String.valueOf(required));
+        return Boolean.TRUE.equals(declared.get("required"));
     }
 
     /** True when the name is a required filter, or the day after one. */

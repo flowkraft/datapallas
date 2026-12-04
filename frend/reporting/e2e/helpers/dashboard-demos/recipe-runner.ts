@@ -204,19 +204,23 @@ async function doFilters(
   await addFilterBarParamsByForm(
     page,
     params.map((p) => {
-      const hints = (p.uiHints ?? {}) as Record<string, unknown>;
-      const options = hints.options;
+      const choices = p.choices;
       return {
         label: String(p.label ?? p.id),
         id: p.id,
         type: p.type,
-        widget: (hints.control ?? hints.widget) as string | undefined,
+        widget: p.control,
         defaultValue: p.defaultValue === undefined || p.defaultValue === ''
           || (Array.isArray(p.defaultValue) && p.defaultValue.length === 0)
           ? undefined
           : Array.isArray(p.defaultValue) ? p.defaultValue.join(', ') : String(p.defaultValue),
-        options: Array.isArray(options) ? (options as unknown[]).join(', ') : (options as string | undefined),
-        required: (p.constraints as Record<string, unknown> | undefined)?.required === true ? true : undefined,
+        // The form's box takes fixed choices as values, or as `value=Label` pairs when a label is not its value
+        options: Array.isArray(choices)
+          ? (choices.every((c) => String(c.value) === c.label)
+            ? choices.map((c) => c.label)
+            : choices.map((c) => `${String(c.value)}=${c.label}`)).join(', ')
+          : choices,
+        required: p.required === true ? true : undefined,
       };
     }),
   );

@@ -422,26 +422,22 @@ class CubeConditionTest {
 		// own spec, in the reportParameters DSL, exactly as par-employee-hire-dates does. The
 		// defaults are the data's current quarter, written relative to it (R7).
 		write("config/reports/period-board/period-board-report-parameters-spec.groovy", """
-				import java.time.LocalDate
-
 				reportParameters {
-				    parameter(
-				        id:           'fromDate',
-				        type:         LocalDate,
-				        label:        'From',
-				        defaultValue: '{dataToday: startOf quarter}'
-				    ) {
-				        constraints(max: toDate)
-				        ui(control: 'date', format: 'yyyy-MM-dd')
+				    parameter('fromDate') {
+				        type 'date'
+				        label 'From'
+				        defaultValue '{dataToday: startOf quarter}'
+				        max toDate
+				        control 'date'
+				        format 'yyyy-MM-dd'
 				    }
-				    parameter(
-				        id:           'toDate',
-				        type:         LocalDate,
-				        label:        'To',
-				        defaultValue: '{dataToday: endOf quarter}'
-				    ) {
-				        constraints(min: fromDate)
-				        ui(control: 'date', format: 'yyyy-MM-dd')
+				    parameter('toDate') {
+				        type 'date'
+				        label 'To'
+				        defaultValue '{dataToday: endOf quarter}'
+				        min fromDate
+				        control 'date'
+				        format 'yyyy-MM-dd'
 				    }
 				}
 				""");

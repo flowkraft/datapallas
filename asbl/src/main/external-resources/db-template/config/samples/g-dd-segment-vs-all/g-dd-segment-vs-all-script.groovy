@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -39,7 +39,7 @@ if (!componentId || componentId == 'number_aov_here_here') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     // Always applied: country is required
     sql << '  AND g.country = ?\n'
-    params << asDeclaredType('country', 'String', country)
+    params << asDeclaredType('country', 'string', country)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_aov_here_here', data)
 }
@@ -65,7 +65,7 @@ if (!componentId || componentId == 'number_return_rate_here_here') {
     sql << 'WHERE true\n'
     // Always applied: country is required
     sql << '  AND g.country = ?\n'
-    params << asDeclaredType('country', 'String', country)
+    params << asDeclaredType('country', 'string', country)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_return_rate_here_here', data)
 }
@@ -88,7 +88,7 @@ if (!componentId || componentId == 'chart_dd25-chart-category-share-here-vs-ever
     sql << '  SELECT pr.category AS category,\n'
     // Always applied: country is required
     sql << '         sum(CASE WHEN g.country = ? THEN l.line_amount ELSE 0 END) AS here,\n'
-    params << asDeclaredType('country', 'String', country)
+    params << asDeclaredType('country', 'string', country)
     sql << '         sum(l.line_amount) AS everywhere\n'
     sql << '  FROM dash_demo.order_lines l\n'
     sql << '  JOIN dash_demo.orders o ON o.order_id = l.order_id\n'
@@ -114,7 +114,7 @@ if (!componentId || componentId == 'chart_dd25-chart-quarterly-index') {
     sql << '  SELECT date_trunc(\'quarter\', o.order_ts)::DATE AS quarter,\n'
     // Always applied: country is required
     sql << '         sum(CASE WHEN g.country = ? THEN o.total_amount ELSE 0 END) AS here,\n'
-    params << asDeclaredType('country', 'String', country)
+    params << asDeclaredType('country', 'string', country)
     sql << '         sum(o.total_amount) AS everywhere\n'
     sql << '  FROM dash_demo.orders o\n'
     sql << '  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n'
@@ -141,7 +141,7 @@ if (!componentId || componentId == 'chart_dd25-chart-channel-mix-here') {
     sql << 'WHERE true\n'
     // Always applied: country is required
     sql << '  AND g.country = ?\n'
-    params << asDeclaredType('country', 'String', country)
+    params << asDeclaredType('country', 'string', country)
     sql << 'GROUP BY o.channel\n'
     sql << 'ORDER BY share_pct DESC\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)

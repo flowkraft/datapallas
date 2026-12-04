@@ -145,29 +145,21 @@
       "parameters": [
         {
           "id": "region",
-          "type": "String",
+          "type": "string",
           "label": "Region",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "radio",
-            "options": "SELECT '' AS value, '-- All regions --' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.geo_cities ORDER BY label"
-          }
+          "required": false,
+          "control": "radio",
+          "choices": "SELECT '' AS value, '-- All regions --' AS label UNION ALL SELECT DISTINCT region AS value, region AS label FROM dash_demo.geo_cities ORDER BY label"
         },
         {
           "id": "countries",
-          "type": "String",
+          "type": "string",
           "label": "Countries",
           "defaultValue": [],
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "multiselect",
-            "options": "SELECT DISTINCT country AS value, country AS label FROM dash_demo.geo_cities ORDER BY label"
-          }
+          "required": false,
+          "control": "multiselect",
+          "choices": "SELECT DISTINCT country AS value, country AS label FROM dash_demo.geo_cities ORDER BY label"
         }
       ]
     },

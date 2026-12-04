@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -81,12 +81,12 @@ if (!componentId || componentId == 'number_stock_value_value') {
     sql << 'WHERE true\n'
     if (hasWarehouse) {
         sql << '  AND w.name = ?\n'
-        params << asDeclaredType('warehouse', 'String', warehouse)
+        params << asDeclaredType('warehouse', 'string', warehouse)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCategory && listHasValues(category)) {
-        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'String', it) }
+        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -105,12 +105,12 @@ if (!componentId || componentId == 'number_skus_below_reorder_reorder') {
     sql << 'WHERE true\n'
     if (hasWarehouse) {
         sql << '  AND w.name = ?\n'
-        params << asDeclaredType('warehouse', 'String', warehouse)
+        params << asDeclaredType('warehouse', 'string', warehouse)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCategory && listHasValues(category)) {
-        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'String', it) }
+        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -130,12 +130,12 @@ if (!componentId || componentId == 'number_slow_mover_value_value') {
     sql << 'WHERE true\n'
     if (hasWarehouse) {
         sql << '  AND w.name = ?\n'
-        params << asDeclaredType('warehouse', 'String', warehouse)
+        params << asDeclaredType('warehouse', 'string', warehouse)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCategory && listHasValues(category)) {
-        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'String', it) }
+        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -155,7 +155,7 @@ if (!componentId || componentId == 'chart_dd19-chart-space-used-by-warehouse') {
     sql << 'WHERE true\n'
     if (hasWarehouse) {
         sql << '  AND w.name = ?\n'
-        params << asDeclaredType('warehouse', 'String', warehouse)
+        params << asDeclaredType('warehouse', 'string', warehouse)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -177,12 +177,12 @@ if (!componentId || componentId == 'chart_dd19-chart-slow-movers-by-value') {
     sql << 'WHERE true\n'
     if (hasWarehouse) {
         sql << '  AND w.name = ?\n'
-        params << asDeclaredType('warehouse', 'String', warehouse)
+        params << asDeclaredType('warehouse', 'string', warehouse)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCategory && listHasValues(category)) {
-        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'String', it) }
+        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -211,18 +211,18 @@ if (!componentId || componentId == 'tabulator_dd19-table-stock-by-sku') {
     sql << 'WHERE true\n'
     if (hasWarehouse) {
         sql << '  AND w.name = ?\n'
-        params << asDeclaredType('warehouse', 'String', warehouse)
+        params << asDeclaredType('warehouse', 'string', warehouse)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasCategory && listHasValues(category)) {
-        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'String', it) }
+        addInList(sql, params, category, 'AND pr.category IN') { asDeclaredType('category', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
     if (hasBelowReorderOnly) {
         sql << '  AND (sl.qty_on_hand < sl.reorder_level OR NOT ?)\n'
-        params << asDeclaredType('belowReorderOnly', 'Boolean', belowReorderOnly)
+        params << asDeclaredType('belowReorderOnly', 'boolean', belowReorderOnly)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

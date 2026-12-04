@@ -34,39 +34,40 @@ class ReportingServiceDateRangeTodayTest {
 		return service;
 	}
 
-	private static ReportParameter date(String id, String key, String control) {
+	private static ReportParameter date(String id, String control) {
 		ReportParameter p = new ReportParameter();
 		p.id = id;
-		p.type = "Date";
-		if (control != null)
-			p.uiHints.put(key, control);
+		p.type = "date";
+		p.control = control;
 		return p;
 	}
 
 	@Test
 	void aRangeIsHandedTheDataToday() {
-		List<ReportParameter> params = List.of(date("dateFrom", "control", "date-range"), date("dateTo", "control", null));
+		List<ReportParameter> params = List.of(date("dateFrom", "dateRange"), date("dateTo", null));
 		assertEquals("2026-09-30",
 				serviceWithToday(LocalDate.of(2026, 9, 30), true).dataTodayForRanges(params, "any-connection"));
 	}
 
 	@Test
-	void theDialogsWordIsTheSameRange() {
-		List<ReportParameter> params = List.of(date("dateFrom", "widget", "daterange"));
-		assertEquals("2026-09-30",
-				serviceWithToday(LocalDate.of(2026, 9, 30), true).dataTodayForRanges(params, "any-connection"));
+	void onlyTheWordDateRangeIsARange() {
+		// given other spellings of a range control
+		List<ReportParameter> params = List.of(date("dateFrom", "daterange"), date("dateTo", "date-range"));
+		// when the data's today is asked for, then nothing is read: one word per control
+		assertNull(serviceWithToday(LocalDate.of(2026, 9, 30), true).dataTodayForRanges(params, "any-connection"));
+		assertEquals(0, reads.get());
 	}
 
 	@Test
 	void noRangeReadsNothing() {
-		List<ReportParameter> params = List.of(date("dateFrom", "control", "date"), date("dateTo", "control", null));
+		List<ReportParameter> params = List.of(date("dateFrom", "date"), date("dateTo", null));
 		assertNull(serviceWithToday(LocalDate.of(2026, 9, 30), true).dataTodayForRanges(params, "any-connection"));
 		assertEquals(0, reads.get(), "the data's today is read only when a range asks for it");
 	}
 
 	@Test
 	void aConnectionWithoutADayLeavesTheBrowsersDate() {
-		List<ReportParameter> params = List.of(date("dateFrom", "control", "date-range"));
+		List<ReportParameter> params = List.of(date("dateFrom", "dateRange"));
 		assertNull(serviceWithToday(null, false).dataTodayForRanges(params, "a-customer-connection"));
 	}
 }

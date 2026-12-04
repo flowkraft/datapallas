@@ -15,8 +15,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -81,7 +81,7 @@ def dateTo = userVars?.get('dateTo')?.toString()
 def hasDateTo = (dateTo != null && !dateTo.isEmpty())
 def device = userVars?.get('device')?.toString()
 def hasDevice = (device != null && !device.isEmpty())
-def dateTo__next_day = dayAfter('dateTo', 'Date', dateTo)
+def dateTo__next_day = dayAfter('dateTo', 'date', dateTo)
 def hasDateTo__next_day = (dateTo__next_day != null && !dateTo__next_day.isEmpty())
 
 // ─── Widget: number_estimated_sessions_sessions (type=number, dataSource=sql) ───
@@ -93,12 +93,12 @@ if (!componentId || componentId == 'number_estimated_sessions_sessions') {
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND s.started_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND s.started_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -115,12 +115,12 @@ if (!componentId || componentId == 'gauge_conversion_rate_rate') {
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND s.started_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND s.started_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -138,10 +138,10 @@ if (!componentId || componentId == 'trend_started_ts_week') {
     sql << '  FROM "dash_demo"."web_sessions"\n'
     // Always applied: dateFrom and dateTo are required
     sql << '  WHERE "started_ts" >= ? AND "started_ts" < ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND "device" IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND "device" IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '    AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -166,12 +166,12 @@ if (!componentId || componentId == 'chart_dd12-chart-funnel') {
     sql << '  WHERE true\n'
     // Always applied: dateFrom is required
     sql << '    AND s.started_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '    AND s.started_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '    AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -202,10 +202,10 @@ if (!componentId || componentId == 'chart_dd12-chart-sessions-per-week-by-device
     sql << '  FROM "dash_demo"."web_sessions"\n'
     // Always applied: dateFrom and dateTo are required
     sql << '  WHERE "started_ts" >= ? AND "started_ts" < ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND "device" IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND "device" IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '    AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -229,12 +229,12 @@ if (!componentId || componentId == 'chart_dd12-chart-mobile-checkout-per-month')
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND s.started_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND s.started_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -255,12 +255,12 @@ if (!componentId || componentId == 'pivot_dd12-pivot-sessions-weekday-hour') {
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND s.started_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND s.started_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -281,12 +281,12 @@ if (!componentId || componentId == 'chart_dd12-chart-conversion-by-traffic-sourc
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND s.started_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND s.started_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasDevice && listHasValues(device)) {
-        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'String', it) }
+        addInList(sql, params, device, 'AND s.device IN') { asDeclaredType('device', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

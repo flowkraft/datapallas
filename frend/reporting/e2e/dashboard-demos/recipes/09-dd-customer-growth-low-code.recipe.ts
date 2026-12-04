@@ -16,29 +16,25 @@ export const recipe: Recipe = {
       params: [
         {
           id: 'segment',
-          type: 'String',
+          type: 'string',
           label: 'Segment',
-          constraints: { required: false },
-          uiHints: {
-            control: 'radio',
-            options: 'SELECT \'\' AS value, \'-- All segments --\' AS label UNION ALL SELECT DISTINCT segment AS value, segment AS label FROM dash_demo.customers ORDER BY label',
-          },
+          required: false,
+          control: 'radio',
+          choices: 'SELECT \'\' AS value, \'-- All segments --\' AS label UNION ALL SELECT DISTINCT segment AS value, segment AS label FROM dash_demo.customers ORDER BY label',
         },
         {
           id: 'acquisitionChannel',
-          type: 'String',
+          type: 'string',
           label: 'Acquisition channel',
           defaultValue: [],
-          constraints: { required: false },
-          uiHints: {
-            control: 'multiselect',
-            options: 'SELECT DISTINCT acquisition_channel AS value, acquisition_channel AS label FROM dash_demo.customers ORDER BY label',
-          },
+          required: false,
+          control: 'multiselect',
+          choices: 'SELECT DISTINCT acquisition_channel AS value, acquisition_channel AS label FROM dash_demo.customers ORDER BY label',
         },
       ],
       shot: {
         title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (Segment, Acquisition channel): its label, id, type, control, default and options.',
+        caption: 'Open **Filters** and add each filter in the form (Segment, Acquisition channel): its label, id, type, control, default and choices.',
       },
     },
     {

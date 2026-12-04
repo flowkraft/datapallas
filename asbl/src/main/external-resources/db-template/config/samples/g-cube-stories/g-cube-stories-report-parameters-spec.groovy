@@ -11,20 +11,16 @@
  * from the signed token and never from the query string - which is what makes the statement safe
  * to send to the customer it is about.
  *
- * Integer, because customer_id is a number in every database the page runs on: the value is bound
+ * integer, because customer_id is a number in every database the page runs on: the value is bound
  * as a number, not compared as text.
  */
 reportParameters {
-    parameter(
-        id:           'customerId',
-        type:         'Integer',
-        label:        'Customer',
-        defaultValue: ''
-    ) {
-        constraints(required: false)
-        ui(
-            control: 'select',
-            options: "SELECT '' AS value, '-- All customers --' AS label UNION ALL SELECT CAST(customer_id AS VARCHAR), name FROM cube_demo.erp_customers ORDER BY 2"
-        )
+    parameter('customerId') {
+        type         'integer'
+        label        'Customer'
+        defaultValue ''
+        required     false
+        control      'select'
+        choices      "SELECT '' AS value, '-- All customers --' AS label UNION ALL SELECT CAST(customer_id AS VARCHAR), name FROM cube_demo.erp_customers ORDER BY 2"
     }
 }

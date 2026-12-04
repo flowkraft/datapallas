@@ -15,19 +15,17 @@ export const recipe: Recipe = {
       params: [
         {
           id: 'plan',
-          type: 'String',
+          type: 'string',
           label: 'Plan',
           defaultValue: [],
-          constraints: { required: false },
-          uiHints: {
-            control: 'multiselect',
-            options: 'SELECT DISTINCT s.plan AS value, s.plan AS label FROM dash_demo.subscriptions s ORDER BY label',
-          },
+          required: false,
+          control: 'multiselect',
+          choices: 'SELECT DISTINCT s.plan AS value, s.plan AS label FROM dash_demo.subscriptions s ORDER BY label',
         },
       ],
       shot: {
         title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (Plan): its label, id, type, control, default and options.',
+        caption: 'Open **Filters** and add each filter in the form (Plan): its label, id, type, control, default and choices.',
       },
     },
     {

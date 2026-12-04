@@ -114,7 +114,7 @@ export function ensureDataTodayLoaded(connectionId: string | null | undefined): 
 const DP_VARIABLE = /[$#]\{(dp_[a-z0-9_]*)\}/g;
 
 /** The two that are not text: a widget compares them with a date and a timestamp column. */
-const DP_VARIABLE_TYPES: Record<string, string> = { dp_today: "Date", dp_now: "DateTime" };
+const DP_VARIABLE_TYPES: Record<string, string> = { dp_today: "date", dp_now: "datetime" };
 
 // One fetch per app load, shared: the values do not change while the page is open, and every
 // widget on a canvas would otherwise ask for them at once.

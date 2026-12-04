@@ -560,40 +560,29 @@
       "parameters": [
         {
           "id": "team",
-          "type": "String",
+          "type": "string",
           "label": "Team",
           "description": "",
-          "constraints": {},
-          "uiHints": {
-            "control": "radio",
-            "options": "SELECT '' AS value, '-- All teams --' AS label UNION ALL SELECT DISTINCT sa.team AS value, sa.team AS label FROM dash_demo.support_agents sa ORDER BY label"
-          }
+          "control": "radio",
+          "choices": "SELECT '' AS value, '-- All teams --' AS label UNION ALL SELECT DISTINCT sa.team AS value, sa.team AS label FROM dash_demo.support_agents sa ORDER BY label"
         },
         {
           "id": "dateFrom",
-          "type": "Date",
+          "type": "date",
           "label": "From",
           "description": "",
           "defaultValue": "{dataToday:minus 11 months, startOf month}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         },
         {
           "id": "dateTo",
-          "type": "Date",
+          "type": "date",
           "label": "To",
           "description": "",
           "defaultValue": "{dataToday}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         }
       ]
     }

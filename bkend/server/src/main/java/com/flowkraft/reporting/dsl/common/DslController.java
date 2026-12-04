@@ -241,22 +241,31 @@ public class DslController {
     }
 
     /**
-     * Converts a {@link ReportParameter} to a plain {@code Map<String,Object>}
-     * whose keys match the frontend's {@code ParamMeta} interface:
-     * id, type, label, description, defaultValue, constraints, uiHints.
+     * A {@link ReportParameter} as a plain map with the keys the DSL writes, in its order (id, type,
+     * label, description, defaultValue, required, min, max, maxLength, pattern, control, format,
+     * choices, searchable); keys with no value are left out.
      */
     private static Map<String, Object> reportParameterToMap(ReportParameter rp) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id",           rp.id);
-        m.put("type",         rp.type);
-        m.put("label",        rp.label);
-        m.put("description",  rp.description);
-        m.put("defaultValue", rp.defaultValue);
-        if (rp.constraints != null && !rp.constraints.isEmpty())
-            m.put("constraints", rp.constraints);
-        if (rp.uiHints != null && !rp.uiHints.isEmpty())
-            m.put("uiHints", rp.uiHints);
+        putIfSet(m, "id", rp.id);
+        putIfSet(m, "type", rp.type);
+        putIfSet(m, "label", rp.label);
+        putIfSet(m, "description", rp.description);
+        putIfSet(m, "defaultValue", rp.defaultValue);
+        putIfSet(m, "required", rp.required);
+        putIfSet(m, "min", rp.min);
+        putIfSet(m, "max", rp.max);
+        putIfSet(m, "maxLength", rp.maxLength);
+        putIfSet(m, "pattern", rp.pattern);
+        putIfSet(m, "control", rp.control);
+        putIfSet(m, "format", rp.format);
+        putIfSet(m, "choices", rp.choices);
+        putIfSet(m, "searchable", rp.searchable);
         return m;
+    }
+
+    private static void putIfSet(Map<String, Object> m, String key, Object value) {
+        if (value != null) m.put(key, value);
     }
 
     /** Drops null, empty maps, and empty lists — keeps the emitted DSL clean. */

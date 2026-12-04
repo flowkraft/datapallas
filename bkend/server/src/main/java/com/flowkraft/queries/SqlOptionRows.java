@@ -9,7 +9,7 @@ import java.util.Map;
  * The one place that turns the rows of an options SELECT into the options a picker shows.
  *
  * <p>Two features ask a database for a list of values a person may choose from: a report
- * parameter whose {@code uiHints.options} is a SELECT
+ * parameter whose {@code choices} is a SELECT
  * ({@code ReportingService.resolveParameterSqlOptions}), and a cube dimension's
  * {@code filter_options} ({@link com.flowkraft.cubes.CubeFilterOptions}). Both read the same two
  * shapes of result, and both used to read them with their own copy of this loop — which is how one

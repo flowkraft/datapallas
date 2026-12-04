@@ -192,8 +192,8 @@ class BuiltinVariablesJourneyTest {
 			Files.writeString(root.resolve("config/reports/" + DECLARED_DASHBOARD + "/" + DECLARED_DASHBOARD
 					+ "-report-parameters-spec.groovy"), String.join("\n",
 							"reportParameters {",
-							"    parameter(id: 'region', type: 'String', label: 'Region') { }",
-							"    parameter(id: 'dp_user_id', type: 'String', label: 'Pretend') { }",
+							"    parameter('region') { type 'string'; label 'Region' }",
+							"    parameter('dp_user_id') { type 'string'; label 'Pretend' }",
 							"}",
 							""));
 		} catch (Exception installationFailed) {
@@ -398,7 +398,7 @@ class BuiltinVariablesJourneyTest {
 
 		String spec = String.join("\n",
 				"reportParameters {",
-				"    parameter(id: 'dp_user_id', type: 'String', label: 'Pretend') { }",
+				"    parameter('dp_user_id') { type 'string'; label 'Pretend' }",
 				"}",
 				"");
 
@@ -414,7 +414,7 @@ class BuiltinVariablesJourneyTest {
 		// about the door being shut.
 		ResponseEntity<String> accepted = boris.putText(
 				"/api/reports/" + OWNER_DASHBOARD + "/script/paramsSpecScript",
-				"reportParameters {\n    parameter(id: 'region', type: 'String', label: 'Region') { }\n}\n");
+				"reportParameters {\n    parameter('region') { type 'string'; label 'Region' }\n}\n");
 		assertTrue(accepted.getStatusCode().is2xxSuccessful(),
 				"an ordinary parameter still saves: " + accepted.getStatusCode() + " " + accepted.getBody());
 	}

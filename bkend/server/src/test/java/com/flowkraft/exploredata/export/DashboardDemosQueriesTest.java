@@ -267,11 +267,9 @@ class DashboardDemosQueriesTest {
 	}
 
 	/** Whether every filter the demo declares is required (and it declares one). */
-	@SuppressWarnings("unchecked")
 	private static boolean allRequired(Demo demo) {
 		List<Map<String, Object>> parameters = demo.parameters();
-		return !parameters.isEmpty() && parameters.stream().allMatch(p -> p.get("constraints") instanceof Map<?, ?> c
-				&& Boolean.TRUE.equals(((Map<String, Object>) c).get("required")));
+		return !parameters.isEmpty() && parameters.stream().allMatch(p -> Boolean.TRUE.equals(p.get("required")));
 	}
 
 	// ── The harness ──────────────────────────────────────────────────────────────
@@ -382,9 +380,9 @@ class DashboardDemosQueriesTest {
 	private static List<String> offered(Map<String, Object> filter, String value, String where,
 			Connection connection) throws Exception {
 
-		String type = Objects.toString(filter.get("type"), "String");
+		String type = Objects.toString(filter.get("type"), "string");
 
-		if ("Date".equals(type)) {
+		if ("date".equals(type)) {
 			if (!CubeDates.mentions(value))
 				return List.of(where + ": a story writes a date the way the filter's own default is"
 						+ " written, relative to the data's today (" + filter.get("defaultValue")
@@ -406,13 +404,13 @@ class DashboardDemosQueriesTest {
 			return List.of(where + ", which is nothing at all");
 		try {
 			switch (type) {
-			case "Integer":
+			case "integer":
 				Long.parseLong(value);
 				break;
-			case "Double":
+			case "decimal":
 				Double.parseDouble(value);
 				break;
-			case "Boolean":
+			case "boolean":
 				if (!"true".equals(value) && !"false".equals(value))
 					throw new NumberFormatException(value);
 				break;
@@ -434,8 +432,7 @@ class DashboardDemosQueriesTest {
 	private static Set<String> options(Map<String, Object> filter, Connection connection)
 			throws Exception {
 
-		Object hints = filter.get("uiHints");
-		Object options = hints instanceof Map<?, ?> map ? ((Map<String, Object>) map).get("options") : null;
+		Object options = filter.get("choices");
 		Set<String> offered = new LinkedHashSet<>();
 
 		if (options instanceof List<?> written) {

@@ -362,67 +362,59 @@
       "parameters": [
         {
           "id": "priority",
-          "type": "String",
+          "type": "string",
           "label": "Priority",
           "defaultValue": [],
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "multiselect",
-            "options": [
-              {
-                "value": "urgent",
-                "label": "Urgent"
-              },
-              {
-                "value": "high",
-                "label": "High"
-              },
-              {
-                "value": "normal",
-                "label": "Normal"
-              },
-              {
-                "value": "low",
-                "label": "Low"
-              }
-            ]
-          }
+          "required": false,
+          "control": "multiselect",
+          "choices": [
+            {
+              "value": "urgent",
+              "label": "Urgent"
+            },
+            {
+              "value": "high",
+              "label": "High"
+            },
+            {
+              "value": "normal",
+              "label": "Normal"
+            },
+            {
+              "value": "low",
+              "label": "Low"
+            }
+          ]
         },
         {
           "id": "team",
-          "type": "String",
+          "type": "string",
           "label": "Team",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "select",
-            "options": [
-              {
-                "value": "",
-                "label": "-- All teams --"
-              },
-              {
-                "value": "Tier 1",
-                "label": "Tier 1"
-              },
-              {
-                "value": "Technical",
-                "label": "Technical"
-              },
-              {
-                "value": "Billing",
-                "label": "Billing"
-              },
-              {
-                "value": "Returns",
-                "label": "Returns"
-              }
-            ]
-          }
+          "required": false,
+          "control": "select",
+          "choices": [
+            {
+              "value": "",
+              "label": "-- All teams --"
+            },
+            {
+              "value": "Tier 1",
+              "label": "Tier 1"
+            },
+            {
+              "value": "Technical",
+              "label": "Technical"
+            },
+            {
+              "value": "Billing",
+              "label": "Billing"
+            },
+            {
+              "value": "Returns",
+              "label": "Returns"
+            }
+          ]
         }
       ]
     },

@@ -16,16 +16,16 @@ export const recipe: Recipe = {
       params: [
         {
           id: 'includeReturns',
-          type: 'Boolean',
+          type: 'boolean',
           label: 'Include returns',
           defaultValue: false,
-          constraints: { required: false },
-          uiHints: { control: 'checkbox' },
+          required: false,
+          control: 'checkbox',
         },
       ],
       shot: {
         title: 'The dashboard\'s filters',
-        caption: 'Open **Filters** and add each filter in the form (Include returns): its label, id, type, control, default and options.',
+        caption: 'Open **Filters** and add each filter in the form (Include returns): its label, id, type, control, default and choices.',
       },
     },
     {

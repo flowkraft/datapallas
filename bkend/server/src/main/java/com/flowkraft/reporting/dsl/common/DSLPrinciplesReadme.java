@@ -225,7 +225,11 @@ package com.flowkraft.reporting.dsl.common;
  *         type 'string'
  *         label 'Region'
  *         control 'select'
- *         choices 'EU', 'NA', 'APAC'
+ *         choices {
+ *           choice 'EU', 'Europe'
+ *           choice 'NA', 'North America'
+ *           choice 'APAC'
+ *         }
  *       }
  *     }
  *

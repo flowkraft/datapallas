@@ -368,40 +368,28 @@
       "parameters": [
         {
           "id": "dateFrom",
-          "type": "Date",
+          "type": "date",
           "label": "From",
           "defaultValue": "{dataToday:minus 7 quarter, startOf quarter}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         },
         {
           "id": "dateTo",
-          "type": "Date",
+          "type": "date",
           "label": "To",
           "defaultValue": "{dataToday}",
-          "constraints": {
-            "required": true
-          },
-          "uiHints": {
-            "control": "datepicker"
-          }
+          "required": true,
+          "control": "date"
         },
         {
           "id": "category",
-          "type": "String",
+          "type": "string",
           "label": "Category",
           "defaultValue": "",
-          "constraints": {
-            "required": false
-          },
-          "uiHints": {
-            "control": "select",
-            "options": "SELECT '' AS value, '-- All categories --' AS label UNION ALL SELECT DISTINCT p.category AS value, p.category AS label FROM dash_demo.products p ORDER BY label"
-          }
+          "required": false,
+          "control": "select",
+          "choices": "SELECT '' AS value, '-- All categories --' AS label UNION ALL SELECT DISTINCT p.category AS value, p.category AS label FROM dash_demo.products p ORDER BY label"
         }
       ]
     },

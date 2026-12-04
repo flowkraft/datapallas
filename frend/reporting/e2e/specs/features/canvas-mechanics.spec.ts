@@ -311,9 +311,12 @@ async function bSavedParamIds(page: Page, canvasId: string): Promise<string[]> {
 /** One order channel, and the filter DSL of a dashboard with one select over the channels. */
 const B_CHANNEL = 'mobile_app';
 const B_CHANNEL_FILTER_DSL = `reportParameters {
-  parameter(id: 'channel', type: 'String', label: 'Channel') {
-    constraints(required: false)
-    ui(control: 'select', options: 'SELECT \\'\\' AS value, \\'-- All channels --\\' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label')
+  parameter('channel') {
+    type 'string'
+    label 'Channel'
+    required false
+    control 'select'
+    choices 'SELECT \\'\\' AS value, \\'-- All channels --\\' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label'
   }
 }
 `;
@@ -729,24 +732,33 @@ async function fSavedState(page: Page, canvasId: string): Promise<{ widgets: Arr
 
 // ── Group G1 ─────────────────────────────────────────────────────────────────
 
-/** A filter bar with a multi-select over 120 order ids (three pages of 50, 50, 20) and a radio over channels. */
+/** A filter bar with a multiselect over 120 order ids (three pages of 50, 50, 20) and a radio over channels. */
 const G1_FILTER_DSL = `reportParameters {
-  parameter(id: 'pick', type: 'String', label: 'Pick') {
-    constraints(required: false)
-    ui(control: 'multiselect', options: 'SELECT DISTINCT CAST(order_id AS VARCHAR) AS value, CAST(order_id AS VARCHAR) AS label FROM dash_demo.orders ORDER BY 1 LIMIT 120')
+  parameter('pick') {
+    type 'string'
+    label 'Pick'
+    required false
+    control 'multiselect'
+    choices 'SELECT DISTINCT CAST(order_id AS VARCHAR) AS value, CAST(order_id AS VARCHAR) AS label FROM dash_demo.orders ORDER BY 1 LIMIT 120'
   }
-  parameter(id: 'mode', type: 'String', label: 'Mode') {
-    constraints(required: false)
-    ui(control: 'radio', options: 'SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY 1')
+  parameter('mode') {
+    type 'string'
+    label 'Mode'
+    required false
+    control 'radio'
+    choices 'SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY 1'
   }
 }
 `;
 
 /** One select filter, so a published page has a filter bar and a reload button. */
 const G1_SMALL_DSL = `reportParameters {
-  parameter(id: 'channel', type: 'String', label: 'Channel') {
-    constraints(required: false)
-    ui(control: 'select', options: 'SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY 1')
+  parameter('channel') {
+    type 'string'
+    label 'Channel'
+    required false
+    control 'select'
+    choices 'SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY 1'
   }
 }
 `;
@@ -759,7 +771,7 @@ async function g1AddNumber(page: Page): Promise<void> {
   await setNumberField(page, 'orders');
 }
 
-/** The text of a multi-select's count label. */
+/** The text of a multiselect's count label. */
 async function g1Count(page: Page, id: string): Promise<string> {
   return (await page.locator(`#${id}_lblCount`).innerText()).trim();
 }
@@ -1546,14 +1558,14 @@ test.describe('Canvas mechanics', () => {
           .evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value).filter((v) => v));
         expect(declaredOffers, 'the dashboard parameter, alone outside the server group').toEqual([region]);
 
-        // + with more parameters it is the dropdown. A Date parameter with "widget: auto" is a date input.
+        // + with more parameters it is the dropdown. A date parameter with "control: auto" is a date input.
         const channel = await bAddParam(page, 2, {
           label: 'Channel',
           widget: 'select',
           options: "SELECT '' AS value, '-- All channels --' AS label UNION ALL SELECT DISTINCT channel AS value, channel AS label FROM dash_demo.orders ORDER BY label",
         });
-        const since = await bAddParam(page, 3, { label: 'Since', type: 'Date' });
-        await expect(page.locator(`#${since}`), 'a Date with widget auto is a date input').toHaveAttribute('type', 'date');
+        const since = await bAddParam(page, 3, { label: 'Since', type: 'date' });
+        await expect(page.locator(`#${since}`), 'a date with control auto is a date input').toHaveAttribute('type', 'date');
         await expect(page.locator('#selectBindParam-0'), 'several parameters: the bind dropdown').toBeVisible();
         await expect(page.locator('#btnBindParam-0')).toHaveCount(0);
 
@@ -2526,9 +2538,12 @@ test('(canvas mechanics) M23 Visual filter operators', async () => {
 
     // − a bound-parameter chip's x unbinds it, and the box is a typed value again.
     await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'channel', type: 'String', label: 'Channel', defaultValue: 'web') {
-    constraints(required: false)
-    ui(control: 'text')
+  parameter('channel') {
+    type 'string'
+    label 'Channel'
+    defaultValue 'web'
+    required false
+    control 'text'
   }
 }
 `);
@@ -3714,13 +3729,19 @@ test('(canvas mechanics) M47 Unbind a between filter', async () => {
 
     // Both ends of the range are dashboard dates, far in the future, so a bound range holds no order.
     await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'since', type: 'Date', label: 'Since', defaultValue: '2099-01-01') {
-    constraints(required: false)
-    ui(control: 'datepicker')
+  parameter('since') {
+    type 'date'
+    label 'Since'
+    defaultValue '2099-01-01'
+    required false
+    control 'date'
   }
-  parameter(id: 'until', type: 'Date', label: 'Until', defaultValue: '2099-12-31') {
-    constraints(required: false)
-    ui(control: 'datepicker')
+  parameter('until') {
+    type 'date'
+    label 'Until'
+    defaultValue '2099-12-31'
+    required false
+    control 'date'
   }
 }
 `);
@@ -3806,9 +3827,12 @@ test('(canvas mechanics) M49 Pick a table or a cube, and bind a cube to a dashbo
     const channels = new Set(orders.map((r) => r.channel)).size;
 
     await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'channel', type: 'String', label: 'Channel', defaultValue: 'web') {
-    constraints(required: false)
-    ui(control: 'text')
+  parameter('channel') {
+    type 'string'
+    label 'Channel'
+    defaultValue 'web'
+    required false
+    control 'text'
   }
 }
 `);
@@ -4977,14 +5001,20 @@ function m65Expect(params: Record<string, any>): void {
   expect(params.shipCountry).toMatchObject({
     label: 'Shipping Country',
     defaultValue: 'DE',
-    constraints: { required: false },
-    uiHints: { control: 'select', options: [{ value: 'DE', label: 'Germany' }, { value: 'FR', label: 'France' }] },
+    required: false,
+    control: 'select',
+    choices: [{ value: 'DE', label: 'Germany' }, { value: 'FR', label: 'France' }],
   });
-  expect(params.shipCountry.uiHints.widget, 'one word for the control: `control`').toBeUndefined();
-  expect(params.channels.uiHints.control).toBe('multiselect');
-  expect(params.channels.defaultValue, 'a multi-select with nothing picked starts with []').toEqual([]);
-  expect(params.top_n).toMatchObject({ type: 'Integer', defaultValue: 10, constraints: { allowedValues: [5, 10, 20] } });
-  expect(params.active_only).toMatchObject({ type: 'Boolean', defaultValue: false });
+  expect(params.shipCountry.uiHints, 'the keys sit flat on the parameter: no uiHints').toBeUndefined();
+  expect(params.shipCountry.constraints, 'the keys sit flat on the parameter: no constraints').toBeUndefined();
+  expect(params.channels.control).toBe('multiselect');
+  expect(params.channels.defaultValue, 'a multiselect with nothing picked starts with []').toEqual([]);
+  expect(params.top_n).toMatchObject({
+    type: 'integer',
+    defaultValue: 10,
+    choices: [{ value: 5, label: '5' }, { value: 10, label: '10' }, { value: 20, label: '20' }],
+  });
+  expect(params.active_only).toMatchObject({ type: 'boolean', defaultValue: false });
 }
 
 test('(canvas mechanics) M65 The filter form names a filter, and writes its values as the shipped files do', async () => {
@@ -5012,7 +5042,7 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
     await page.locator('#inputParamRequired-shipCountry').check();
     await page.locator('#inputParamRequired-shipCountry').uncheck();
 
-    // A multi-select: its default is a list. One typed value becomes a list of one, the control kept
+    // A multiselect: its default is a list. One typed value becomes a list of one, the control kept
     // across, and an emptied box is `[]`.
     await page.locator('#btnAddParameter').click();
     await page.locator('#inputParamLabel-param2').fill('Channels');
@@ -5022,17 +5052,17 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
       { message: 'a value becomes a list of one', timeout: 20_000, intervals: [500] }).toEqual(['web']);
     await page.locator('#inputParamDefault-channels').fill('');
 
-    // An Integer: its default and the values it accepts are numbers, not text.
+    // An integer: its default and its choices' values are numbers, not text.
     await page.locator('#btnAddParameter').click();
     await page.locator('#inputParamLabel-param3').fill('Top N');
-    await page.locator('#selectParamType-top_n').selectOption('Integer');
+    await page.locator('#selectParamType-top_n').selectOption('integer');
     await page.locator('#inputParamDefault-top_n').fill('10');
-    await page.locator('#inputParamAllowedValues-top_n').fill('5, 10, 20');
+    await page.locator('#inputParamOptions-top_n').fill('5, 10, 20');
 
-    // A Boolean: `false` is a default to pick, not an empty box.
+    // A boolean: `false` is a default to pick, not an empty box.
     await page.locator('#btnAddParameter').click();
     await page.locator('#inputParamLabel-param4').fill('Active only');
-    await page.locator('#selectParamType-active_only').selectOption('Boolean');
+    await page.locator('#selectParamType-active_only').selectOption('boolean');
     await page.locator('#selectParamDefault-active_only').selectOption('false');
 
     await page.locator('#btnDoneFilters').click();
@@ -5066,20 +5096,31 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
     await page.goBack();
     await page.locator('#btnCanvasName').waitFor({ state: 'visible', timeout: 30_000 });
 
-    // A shipped file's own words for a control (`multi-select`) are read as the form's choice.
+    // A shipped file's multiselect with fixed choices is read into the form, and the form leaves it as written.
     await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'regions', type: String, label: 'Regions', defaultValue: []) {
-    ui(control: 'multi-select', options: ['North', 'South'])
+  parameter('regions') {
+    type 'string'
+    label 'Regions'
+    control 'multiselect'
+    choices {
+      choice 'North'
+      choice 'South'
+    }
   }
 }
 `);
     await page.locator('#btnConfigureFilters').click();
-    await expect(page.locator('#selectParamWidget-regions'), 'a shipped multi-select is the multiselect choice')
+    await expect(page.locator('#selectParamWidget-regions'), 'a shipped multiselect is the multiselect choice')
       .toHaveValue('multiselect', { timeout: 10_000 });
     await expect(page.locator('#inputParamOptions-regions')).toHaveValue('North, South');
     await page.locator('#btnDoneFilters').click();
-    await expect.poll(async () => (await m65Params(page, canvasId)).regions?.uiHints?.control,
-      { message: 'opening the form leaves the file as written', timeout: 20_000, intervals: [500] }).toBe('multi-select');
+    await expect.poll(async () => {
+      const regions = (await m65Params(page, canvasId)).regions;
+      return { control: regions?.control, choices: regions?.choices };
+    }, { message: 'opening the form leaves the file as written', timeout: 20_000, intervals: [500] }).toEqual({
+      control: 'multiselect',
+      choices: [{ value: 'North', label: 'North' }, { value: 'South', label: 'South' }],
+    });
   });
 });
 
@@ -5522,13 +5563,23 @@ test('(canvas mechanics) M74 A limit bound to a dashboard filter, a filter row s
     const shownCounts = (rows: Record<string, unknown>[]) => rows.map((r) => Number(r.count)).sort((a, b) => b - a);
 
     await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'includeReturns', type: 'Boolean', label: 'Include returns', defaultValue: false) {
-    constraints(required: false)
-    ui(control: 'checkbox')
+  parameter('includeReturns') {
+    type 'boolean'
+    label 'Include returns'
+    defaultValue false
+    required false
+    control 'checkbox'
   }
-  parameter(id: 'topN', type: 'Integer', label: 'How many', defaultValue: 2) {
-    constraints(required: true)
-    ui(control: 'select', options: [[value: 2, label: '2'], [value: 3, label: '3']])
+  parameter('topN') {
+    type 'integer'
+    label 'How many'
+    defaultValue 2
+    required true
+    control 'select'
+    choices {
+      choice 2
+      choice 3
+    }
   }
 }
 `);
@@ -5669,12 +5720,18 @@ test('(canvas mechanics) M76 A date range: one control, two dates, presets from 
 
       // + `dateFrom` asks for a range: it and `dateTo` are drawn as one control with presets.
       await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'dateFrom', type: 'Date', label: 'Period', defaultValue: '2026-01-02') {
-    constraints(required: false)
-    ui(control: 'date-range')
+  parameter('dateFrom') {
+    type 'date'
+    label 'Period'
+    defaultValue '2026-01-02'
+    required false
+    control 'dateRange'
   }
-  parameter(id: 'dateTo', type: 'Date', label: 'To', defaultValue: '2026-09-30') {
-    constraints(required: false)
+  parameter('dateTo') {
+    type 'date'
+    label 'To'
+    defaultValue '2026-09-30'
+    required false
   }
 }
 `);
@@ -5753,13 +5810,21 @@ test('(canvas mechanics) M77 Cascading filters: a city list that follows the cou
 
       // + the city list's SELECT names ${country}: it offers the default country's cities.
       await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'country', type: 'String', label: 'Country', defaultValue: 'DE') {
-    constraints(required: false)
-    ui(control: 'select', options: 'SELECT DISTINCT country_code AS value, country AS label FROM dash_demo.geo_cities ORDER BY label')
+  parameter('country') {
+    type 'string'
+    label 'Country'
+    defaultValue 'DE'
+    required false
+    control 'select'
+    choices 'SELECT DISTINCT country_code AS value, country AS label FROM dash_demo.geo_cities ORDER BY label'
   }
-  parameter(id: 'city', type: 'String', label: 'City', defaultValue: 'Berlin') {
-    constraints(required: false)
-    ui(control: 'select', options: 'SELECT city FROM dash_demo.geo_cities WHERE country_code = \${country} ORDER BY city')
+  parameter('city') {
+    type 'string'
+    label 'City'
+    defaultValue 'Berlin'
+    required false
+    control 'select'
+    choices 'SELECT city FROM dash_demo.geo_cities WHERE country_code = \${country} ORDER BY city'
   }
 }
 `);
@@ -5821,9 +5886,13 @@ test('(canvas mechanics) M78 A long select can be searched; Apply and Reset on t
       const matching = (text: string) => cities.filter((c) => c.toLowerCase().includes(text)).sort();
 
       await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'city', type: 'String', label: 'City', defaultValue: '') {
-    constraints(required: false)
-    ui(control: 'select', options: 'SELECT city FROM dash_demo.geo_cities ORDER BY city')
+  parameter('city') {
+    type 'string'
+    label 'City'
+    defaultValue ''
+    required false
+    control 'select'
+    choices 'SELECT city FROM dash_demo.geo_cities ORDER BY city'
   }
 }
 `);
@@ -6116,8 +6185,11 @@ test('(canvas mechanics) M82 Dashboard settings: refresh every N minutes; a page
 
       // A filter bar, and a table of orders per channel.
       await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'minTotal', type: 'Integer', label: 'Minimum total', defaultValue: 0) {
-    constraints(required: false)
+  parameter('minTotal') {
+    type 'integer'
+    label 'Minimum total'
+    defaultValue 0
+    required false
   }
 }
 `);
@@ -6196,8 +6268,11 @@ test('(canvas mechanics) M83 A click still filters after Apply and after a tile\
 
       // A filter bar, a KPI of the orders, and a bar chart whose clicks filter the dashboard.
       await addFilterBarParam(page, `reportParameters {
-  parameter(id: 'minTotal', type: 'Integer', label: 'Minimum total', defaultValue: 0) {
-    constraints(required: false)
+  parameter('minTotal') {
+    type 'integer'
+    label 'Minimum total'
+    defaultValue 0
+    required false
   }
 }
 `);
@@ -7325,15 +7400,15 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       await page.locator('#btnAddParameter').waitFor({ state: 'visible', timeout: 5_000 });
       await page.locator('#btnAddParameter').click();
       await page.locator('#inputParamLabel-param1').fill('Period');
-      await page.locator('#selectParamType-period').selectOption('Date');
+      await page.locator('#selectParamType-period').selectOption('date');
       await expect(page.locator('#paramRangeHint-period'), 'no hint before a range is asked for').toHaveCount(0);
-      await page.locator('#selectParamWidget-period').selectOption('daterange');
+      await page.locator('#selectParamWidget-period').selectOption('dateRange');
       await expect(page.locator('#paramRangeHint-period'), 'the form says what a range needs')
         .toContainText('ends in From (or _from)');
       await page.locator('#btnDoneFilters').click();
       await bar.waitFor({ state: 'visible', timeout: 10_000 });
-      await expect.poll(async () => (await m65Params(page, canvasId)).period?.uiHints?.control,
-        { message: 'the filter is saved as a range', timeout: 20_000, intervals: [500] }).toBe('daterange');
+      await expect.poll(async () => (await m65Params(page, canvasId)).period?.control,
+        { message: 'the filter is saved as a range', timeout: 20_000, intervals: [500] }).toBe('dateRange');
       expect(Object.keys(await m65Params(page, canvasId)), 'no last day was added').toEqual(['period']);
       await expect(bar.locator('#period'), 'drawn as one date').toHaveAttribute('type', 'date');
       await expect(bar.locator('#period_range'), 'and not as a range').toHaveCount(0);
@@ -7343,15 +7418,15 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       await expect(page.locator('#paramRangeHint-period'), 'the hint goes with its filter').toHaveCount(0);
 
       // + a label that ends in "from" is slugged into a first day's id; asked for a range, the form adds
-      //   its last day right after it, a Date of its own, and gives no hint.
+      //   its last day right after it, a date of its own, and gives no hint.
       await page.locator('#btnAddParameter').click();
       await page.locator('#inputParamLabel-param1').fill('Order date from');
       await expect(page.locator('#inputParamId-order_date_from')).toHaveValue('order_date_from');
-      await page.locator('#selectParamType-order_date_from').selectOption('Date');
-      await page.locator('#selectParamWidget-order_date_from').selectOption('daterange');
+      await page.locator('#selectParamType-order_date_from').selectOption('date');
+      await page.locator('#selectParamWidget-order_date_from').selectOption('dateRange');
       await expect(page.locator('#inputParamId-order_date_to'), 'the last day is added').toHaveValue('order_date_to');
       await expect(page.locator('#inputParamLabel-order_date_to')).toHaveValue('To');
-      await expect(page.locator('#selectParamType-order_date_to')).toHaveValue('Date');
+      await expect(page.locator('#selectParamType-order_date_to')).toHaveValue('date');
       await expect(page.locator('#paramRangeHint-order_date_from'), 'nothing to hint').toHaveCount(0);
       await page.locator('#inputParamDefault-order_date_from').fill('2026-01-02');
       await page.locator('#inputParamDefault-order_date_to').fill('2026-09-30');
@@ -7361,8 +7436,8 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
         { message: 'the last day\'s default is saved', timeout: 20_000, intervals: [500] }).toBe('2026-09-30');
       const params = await m65Params(page, canvasId);
       expect(Object.keys(params).sort(), 'the two days, and the removed filter gone').toEqual(['order_date_from', 'order_date_to']);
-      expect(params.order_date_from).toMatchObject({ type: 'Date', defaultValue: '2026-01-02', uiHints: { control: 'daterange' } });
-      expect(params.order_date_to).toMatchObject({ type: 'Date', label: 'To' });
+      expect(params.order_date_from).toMatchObject({ type: 'date', defaultValue: '2026-01-02', control: 'dateRange' });
+      expect(params.order_date_to).toMatchObject({ type: 'date', label: 'To' });
 
       // + the bar draws one range control: both days inside it, presets, the defaults as Custom days.
       await expect(bar.locator('#order_date_from_range'), 'one range control').toBeVisible();

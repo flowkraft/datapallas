@@ -15,8 +15,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -43,7 +43,7 @@ def hasDateFrom = (dateFrom != null && !dateFrom.isEmpty())
 // dateTo is required: it always has a value, its default when the request has none
 def dateTo = userVars?.get('dateTo')?.toString()
 def hasDateTo = (dateTo != null && !dateTo.isEmpty())
-def dateTo__next_day = dayAfter('dateTo', 'Date', dateTo)
+def dateTo__next_day = dayAfter('dateTo', 'date', dateTo)
 def hasDateTo__next_day = (dateTo__next_day != null && !dateTo__next_day.isEmpty())
 
 // ─── Widget: trend_month_csat (type=trend, dataSource=sql) ───
@@ -56,13 +56,13 @@ if (!componentId || componentId == 'trend_month_csat') {
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND t.opened_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND t.opened_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -82,13 +82,13 @@ if (!componentId || componentId == 'progress_dd22-progress-team-sla') {
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND t.opened_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND t.opened_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -105,13 +105,13 @@ if (!componentId || componentId == 'number_reopened_rate_reopened') {
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND t.opened_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND t.opened_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -129,13 +129,13 @@ if (!componentId || componentId == 'chart_dd22-chart-boxplot-resolution-hours-by
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND t.opened_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND t.opened_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
@@ -156,16 +156,16 @@ if (!componentId || componentId == 'chart_dd22-chart-csat-by-channel') {
     sql << 'LEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\n'
     // Always applied: dateTo is required
     sql << 'WHERE dash_demo.support_tickets.opened_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasTeam) {
         sql << '  AND dash_demo.support_agents.team = ?\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     // Always applied: dateFrom is required
     sql << '  AND dash_demo.support_tickets.opened_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     sql << 'GROUP BY\n'
     sql << '  dash_demo.support_tickets.channel\n'
     sql << 'ORDER BY\n'
@@ -189,13 +189,13 @@ if (!componentId || componentId == 'tabulator_dd22-table-agent-leaderboard') {
     sql << 'WHERE true\n'
     // Always applied: dateFrom is required
     sql << '  AND t.opened_ts >= ?\n'
-    params << asDeclaredType('dateFrom', 'Date', dateFrom)
+    params << asDeclaredType('dateFrom', 'date', dateFrom)
     // Always applied: dateTo is required
     sql << '  AND t.opened_ts < ?\n'
-    params << asDeclaredType('dateTo__next_day', 'Date', dateTo__next_day)
+    params << asDeclaredType('dateTo__next_day', 'date', dateTo__next_day)
     if (hasTeam) {
         sql << '  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ?)\n'
-        params << asDeclaredType('team', 'String', team)
+        params << asDeclaredType('team', 'string', team)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }

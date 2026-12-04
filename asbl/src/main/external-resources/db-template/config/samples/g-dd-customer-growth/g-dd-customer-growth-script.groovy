@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -76,12 +76,12 @@ if (!componentId || componentId == 'number_customer_id_count_customers') {
     sql << 'FROM "dash_demo"."customers"\n'
     if (hasSegment) {
         sql << 'WHERE "segment" = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << 'WHERE 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -99,12 +99,12 @@ if (!componentId || componentId == 'number_new_customers_days') {
     sql << 'WHERE true\n'
     if (hasSegment) {
         sql << '  AND c.segment = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -124,12 +124,12 @@ if (!componentId || componentId == 'trend_signup_date_month') {
     sql << '  FROM "dash_demo"."customers"\n'
     if (hasSegment) {
         sql << '  WHERE "segment" = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << '  WHERE 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '    AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -153,12 +153,12 @@ if (!componentId || componentId == 'number_repeat_buyer_pct_buyers') {
     sql << '      WHERE true\n'
     if (hasSegment) {
         sql << '        AND c.segment = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << '        AND 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '        AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -179,12 +179,12 @@ if (!componentId || componentId == 'chart_dd09-chart-new-customers-per-month-by-
     sql << 'WHERE true\n'
     if (hasSegment) {
         sql << '  AND c.segment = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -203,12 +203,12 @@ if (!componentId || componentId == 'chart_dd09-chart-segment-mix') {
     sql << 'FROM "dash_demo"."customers"\n'
     if (hasSegment) {
         sql << 'WHERE "segment" = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << 'WHERE 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -227,12 +227,12 @@ if (!componentId || componentId == 'map_dd09-map-customers-by-country') {
     sql << 'FROM "dash_demo"."customers"\n'
     if (hasSegment) {
         sql << 'WHERE "segment" = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << 'WHERE 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND "acquisition_channel" IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -268,12 +268,12 @@ if (!componentId || componentId == 'chart_dd09-chart-customers-by-lifetime-order
     sql << '            WHERE true\n'
     if (hasSegment) {
         sql << '              AND c.segment = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << '              AND 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '              AND 1=1\n'   // no values, or '*' (all): this filter is off
     }
@@ -304,12 +304,12 @@ if (!componentId || componentId == 'tabulator_dd09-table-newest-customers') {
     sql << 'WHERE true\n'
     if (hasSegment) {
         sql << '  AND c.segment = ?\n'
-        params << asDeclaredType('segment', 'String', segment)
+        params << asDeclaredType('segment', 'string', segment)
     } else {
         sql << '  AND 1=1\n'   // no value: this filter is off
     }
     if (hasAcquisitionChannel && listHasValues(acquisitionChannel)) {
-        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'String', it) }
+        addInList(sql, params, acquisitionChannel, 'AND c.acquisition_channel IN') { asDeclaredType('acquisitionChannel', 'string', it) }
     } else {
         sql << '  AND 1=1\n'   // no values, or '*' (all): this filter is off
     }

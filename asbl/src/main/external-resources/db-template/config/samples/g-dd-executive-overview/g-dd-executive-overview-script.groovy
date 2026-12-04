@@ -14,8 +14,8 @@ def dbSql       = ctx.dbSql
 def componentId = ctx.variables?.get('componentId')
 def userVars    = ctx.variables.getUserVariables(ctx.token ?: '')
 
-// Converts a filter value from text to the type the dashboard declared for it (Date,
-// Integer, ...), so the database compares a date with a date and a number with a number.
+// Converts a filter value from text to the type the dashboard declared for it (date,
+// integer, ...), so the database compares a date with a date and a number with a number.
 // An empty value stays empty.
 def asDeclaredType = { String name, String type, value ->
     if (value == null || value.toString().isEmpty()) {
@@ -39,12 +39,12 @@ if (!componentId || componentId == 'trend_year_start_revenue') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     // Always applied: year is required
     sql << '  AND year(o.order_ts) >= year(least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))) - 1\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     // Always applied: year is required
     sql << '  AND CAST(o.order_ts AS DATE) <= CASE WHEN year(o.order_ts) = year(least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))) THEN least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) ELSE least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR END\n'
-    params << asDeclaredType('year', 'Date', year)
-    params << asDeclaredType('year', 'Date', year)
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
+    params << asDeclaredType('year', 'date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << 'GROUP BY 1\n'
     sql << 'ORDER BY 1\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -59,11 +59,11 @@ if (!componentId || componentId == 'progress_dd01-kpi-revenue-vs-target') {
     sql << '                WHERE o.status <> \'cancelled\'\n'
     // Always applied: year is required
     sql << '                  AND year(o.order_ts) = year(CAST(? AS DATE)))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '       / (SELECT sum(t.revenue_target) FROM dash_demo.sales_targets t\n'
     // Always applied: year is required
     sql << '          WHERE year(t.month) = year(CAST(? AS DATE))), 4) AS pct_of_target\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('progress_dd01-kpi-revenue-vs-target', data)
 }
@@ -76,10 +76,10 @@ if (!componentId || componentId == 'number_mrr_mrr') {
     sql << 'FROM dash_demo.subscriptions s\n'
     // Always applied: year is required
     sql << 'WHERE s.start_date <= least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     // Always applied: year is required
     sql << '  AND (s.cancel_date IS NULL OR s.cancel_date > least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_mrr_mrr', data)
 }
@@ -92,17 +92,17 @@ if (!componentId || componentId == 'number_dso_days_dso') {
     sql << '       * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n'
     // Always applied: year is required
     sql << '          WHERE i.issue_date <= least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     // Always applied: year is required
     sql << '            AND (i.last_paid_date IS NULL OR i.last_paid_date > least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '       / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n'
     // Always applied: year is required
     sql << '          WHERE i.issue_date > least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 365 DAY\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     // Always applied: year is required
     sql << '            AND i.issue_date <= least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))), 2) AS dso_days\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_dso_days_dso', data)
 }
@@ -116,7 +116,7 @@ if (!componentId || componentId == 'gauge_on_time_pct_time') {
     sql << 'WHERE o.delivered_ts IS NOT NULL\n'
     // Always applied: year is required
     sql << '  AND year(o.delivered_ts) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('gauge_on_time_pct_time', data)
 }
@@ -129,10 +129,10 @@ if (!componentId || componentId == 'number_headcount_headcount') {
     sql << 'FROM dash_demo.employees e\n'
     // Always applied: year is required
     sql << 'WHERE e.hire_date <= least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     // Always applied: year is required
     sql << '  AND (e.termination_date IS NULL OR e.termination_date > least(make_date(year(CAST(? AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_headcount_headcount', data)
 }
@@ -147,7 +147,7 @@ if (!componentId || componentId == 'number_gross_margin_pct_margin') {
     sql << 'WHERE o.status <> \'cancelled\'\n'
     // Always applied: year is required
     sql << '  AND year(o.order_ts) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('number_gross_margin_pct_margin', data)
 }
@@ -160,7 +160,7 @@ if (!componentId || componentId == 'gauge_sla_met_pct_met') {
     sql << 'FROM dash_demo.support_tickets t\n'
     // Always applied: year is required
     sql << 'WHERE year(t.opened_ts) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
     ctx.reportData('gauge_sla_met_pct_met', data)
 }
@@ -177,13 +177,13 @@ if (!componentId || componentId == 'chart_dd01-chart-revenue-vs-target') {
     sql << '      WHERE o.status <> \'cancelled\'\n'
     // Always applied: year is required
     sql << '        AND year(o.order_ts) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '      GROUP BY 1) a\n'
     sql << 'LEFT JOIN (SELECT s.month AS month, sum(s.revenue_target) AS revenue_target\n'
     sql << '           FROM dash_demo.sales_targets s\n'
     // Always applied: year is required
     sql << '           WHERE year(s.month) = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '           GROUP BY 1) t ON t.month = a.month\n'
     sql << 'ORDER BY a.month\n'
     def data = params.isEmpty() ? dbSql.rows(sql.toString()) : dbSql.rows(sql.toString(), params)
@@ -200,7 +200,7 @@ if (!componentId || componentId == 'tabulator_dd01-table-off-target') {
     sql << '  FROM range(1, 10000) AS r(y)\n'
     // Always applied: year is required
     sql << '  WHERE r.y = year(CAST(? AS DATE))\n'
-    params << asDeclaredType('year', 'Date', year)
+    params << asDeclaredType('year', 'date', year)
     sql << '),\n'
     sql << 'p AS (\n'
     sql << '  SELECT k.y AS y, least(make_date(k.y, 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) AS cutoff\n'

@@ -7,6 +7,8 @@
 //
 // Calls go through this app's server-side proxy — see app/api/dp/[...path]/route.ts.
 
+import type { ParamMeta } from "@/lib/stores/canvas-store";
+
 const RB_BASE = "/api/dp";
 
 /**
@@ -40,20 +42,13 @@ export interface ShareLink {
 }
 
 /**
- * One parameter as the report declares it in `<report>-report-parameters-spec.groovy`.
+ * One parameter as the report declares it in `<report>-report-parameters-spec.groovy`: the same
+ * flat keys as a canvas's parameters.
  *
  * Passed through to <rb-parameters> untouched, so the lock value is chosen with exactly the control
  * the viewer would get (the same select options, date picker, number box, multi-select).
  */
-export interface ReportParameter {
-  id: string;
-  type?: string;
-  label?: string;
-  description?: string;
-  defaultValue?: unknown;
-  constraints?: { [k: string]: unknown };
-  uiHints?: { [k: string]: unknown };
-}
+export type ReportParameter = ParamMeta;
 
 export async function listShareLinks(reportId: string): Promise<ShareLink[]> {
   const res = await fetch(`${RB_BASE}/embed/share-link?reportId=${encodeURIComponent(reportId)}`);
@@ -87,7 +82,7 @@ export async function createShareLink(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reportId, expiresInDays, lockedParams, attributes }),
   });
-  // The server refuses an unknown parameter name or a value its constraints reject, and says which
+  // The server refuses an unknown parameter name or a value its required/min/max/pattern reject, and says which
   // one. That message is the whole point of validating at creation — show it instead of a generic
   // failure the person cannot act on.
   if (!res.ok) throw new Error((await errorMessage(res)) || "Could not create the share link");
