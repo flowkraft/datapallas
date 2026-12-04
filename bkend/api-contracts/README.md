@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T09:03:06Z, tmux kraft-dp-api-contracts): RUNNING — TODO 30 ticked (reportParameters DSL); committing, TODO 31 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T09:10:07Z, tmux kraft-dp-api-contracts): RUNNING — TODO 31 ticked (cube keyword table, names out of code); TODO 32 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1389,6 +1389,54 @@ The conventions, few on purpose:
 7. **Generated code follows the same rules**: the canvas writes the DSL files, the JSON options and most data
    scripts, and what it writes reads like a person wrote it (the owner, 14:41).
 
+**The `cube` keywords** (TODO 31; TODO 32 applies them, and a cube still produces the same SQL). A cube describes the
+data in DataPallas's own words: a general OLAP term stays where it is simply the clear word, and every other word is
+camelCase English that says what it does. Each row says kept (and why it is the clear word) or its new word (and why
+it reads better).
+
+| Written today | Becomes | Why |
+|---|---|---|
+| `cube { }`, `cube('id') { }` | kept | the clear word; one cube per file is named by its file, several in a file each by its id (as `chart`) |
+| `dimension`, `measure`, `segment`, `hierarchy`, `join` | kept, each as `keyword('id') { }` | the general OLAP words for what they are; the id in parentheses (rule 1) |
+| `name '...'` inside a member | gone | the id in parentheses is the name |
+| the `Map` forms (`dimension(Map)`, `levels(List)`, `filters(List)`, ...) | gone | one form per keyword (rule 1) |
+| `title` | `label` | the name a person sees, one keyword in every DSL (rule 3) |
+| `description`, `sql`, `type`, `format` | kept | they say what they hold: the text, the SQL behind a member, its kind, its display |
+| `sql_table` | `table` | the table the cube reads; the same word as pivotTable's |
+| `sql_alias` | `alias` | the short name the SQL gives that table |
+| `extends_` | `basedOn` | a cube that starts from another: `basedOn 'orders'` reads as what it does; no trailing underscore |
+| `public_` | `visible` | `visible false` keeps a member out of the viewer's lists, said as what it does |
+| `meta` | kept | free data about the item, the general word for it |
+| `currency` | kept | the cube's money, an ISO code: the clear word |
+| `access_filter` | `accessFilter` | DataPallas's own word, camelCase: the rows a viewer may see |
+| `condition 'Field', 'equals', value` | kept | DataPallas's own word; the operators are the query API's (`equals`, `notIn`, ...) |
+| `${CUBE}` | `${table}` | this cube's own table, written as what it is (`${table}.amount`); a cube refuses a member named `table` |
+| `${Revenue}` (another member) | kept | a member by its id |
+| join: the table in `name` | the id: `join('dash_demo.customers') { }` | the join says what it joins |
+| join `sql` | `on` | the join condition, SQL's own word for it: `on '${table}.customer_id = dash_demo.customers.customer_id'` |
+| join `parent` | `via` | the table a join is reached through: `join('dash_demo.countries') { via 'dash_demo.customers' }` |
+| `relationship` | kept | the clear word for how two tables relate |
+| `many_to_one`, `one_to_many`, `one_to_one` | `manyToOne`, `oneToMany`, `oneToOne` | camelCase values (rule 4) |
+| `has_many`, `hasMany`, `belongs_to`, `belongsTo`, `has_one`, `hasOne` | gone | one spelling per relationship |
+| `primary_key true` | `primaryKey true` | camelCase |
+| `sub_query true` | `subQuery true` | camelCase; the SQL term for a value computed by a query of its own |
+| `case_ { when sql: '...', label: '...'; else_ label: '...' }` | `cases { when '${table}.score >= 90', "Dean's List"; otherwise 'Failed' }` | `case` and `else` are Groovy words; `cases` holds the `when` lines, `otherwise` is the English for the rest |
+| `latitude`, `longitude` | kept | the clear words |
+| `order 'asc'`, `'desc'` | kept | SQL's own words, read by everyone |
+| `filter_options 'SELECT ...'` | `choices 'SELECT ...'` | the values a filter offers, the same word as `reportParameters` |
+| `drill_members 'a', 'b'` | `drillDown 'OrderID', 'OrderDate'` | the fields a drill down shows |
+| `filters { filter sql: "..." }` on a measure | `where "${table}.stage = 'won'"` | a measure over some rows reads as SQL's `WHERE`; several `where` lines all apply |
+| segment `sql` | `where` | a segment is a named WHERE, the same word as a measure's |
+| `share_of_total true` | `shareOfTotal true` | DataPallas's own word, camelCase |
+| `rolling_window trailing: 'unbounded'` | `runningTotal 'allTime'` | the two windows the generator builds, said as what they add up |
+| `rolling_window type: 'to_date', granularity: 'year'` | `runningTotal 'yearToDate'` (`quarterToDate`, `monthToDate`, `weekToDate`) | as above; no map |
+| `time_shift interval: '1 year'` | `earlierBy '1 year'` | the measure as it was that long before each row's period; a shift only looks back, and the word says so |
+| dimension types `string`, `number`, `time`, `boolean`, `geo` | kept | the clear words |
+| measure type `count`, `sum`, `median` | kept | the clear words, as pivotTable's `aggregation` |
+| `count_distinct`, `avg`, `min`, `max` | `countUnique`, `average`, `minimum`, `maximum` | the words pivotTable's `aggregation` uses: one word per concept (rule 3) |
+| measure type `number` | `calculated` | a measure computed from other measures (`${Won} / ${Closed}`); `number` said nothing a sum is not |
+| formats `currency`, `percent`, `number` | kept | the clear words |
+
 **The Agora** uses the REST names as they are, through one client module. The canvas keeps its author path (SQL
 through run-sql); a published dashboard keeps the viewer path (`/data`, `/cube`, `/pivot`); both are written down as
 two views of the same data API.
@@ -2332,7 +2380,7 @@ Decided: the REST `parameter-options` answer keeps its `options` key (endpoint s
 Checks: bkend/common reportparameters tests (ParameterTypesTest, ParameterValidatorTest, ReportParametersListDefaultTest, which now parses every keyword: types, a default, min/max, a reference both ways, both choices forms, and refuses the map form); DslFullRoundTripTest (the emitter's exact text, then parsed back); server classes one at a time: DslFullRoundTripTest, Tabulator/Chart/PivotTableOptionsParserTest, CubeCountrySalesDashboardTest, CubeWidgetExportTest, DashboardDemosExportParityTest, DashboardDemosGalleryTest, DashboardDemosQueriesTest, DashboardDemosStoriesTest, DashboardsDemoDensityTest, ScriptAssemblerTest, EmptyParameterMeansNoFilterTest, PublishedScriptParameterTypesTest, LockedParamsValidatorTest, ReportingServiceOptionsUses/DateRangeToday/RequiredFiltersTest, DateParametersTest, QueriesParameterTypesTest, CubeConditionTest, CubeRuntimeServiceTest, GeneratedSqlAllVendorsTest, BuiltinVariablesJourneyTest, EmbeddedReportsAccessTest, ShareLinkJourneyTest, FullChainAuthorJourneyTest, ReportsServiceTest, all green; specs KeywordsSpec 226, KeywordRulesSpec 2, ShippedDslFilesSpec 149, GlossaryNamesSpec 2, EndpointsSpec 368, CallerUrlsSpec 153, AnswersSpec 3175 (par-employee-hire-dates `parameters[]` keys updated); TS lane 88/88; wc units 370/370; svelte-check 9 (baseline), Agora and Angular tsc clean, e2e tsc 1 (baseline, chatSessions.ts). git grep: of the 42 shipped `-report-parameters-spec.groovy` files, none has an import or a named-argument map.
 Lint closed: 19 `as any` (url-start-values.ts 5, RbParameters.wc.svelte 11, FilterBar.tsx 3, the last 3 with their eslint-disable lines), plus the `as ParamRef` and `as Record<string, unknown>` casts in the config panel.
 UI specs touched (read only, not run), would they have failed without the update: dashboard-demos recipes 01-25 (37) yes; recipe.ts yes (compile); recipe-runner.ts yes; canvas-parity.ts no, but it compared nothing; demo-catalog.ts no; published-dashboard-checks.ts yes; explore-data-test-helper.ts yes; dashboard-demos.spec yes; canvas-mechanics yes; auth-authorization-server yes; explore-data-use-cases yes; explore-data-visualizations yes; reporting-dashboards yes; reporting yes; docs/reporting.screens yes; blog/algo-trading.screens yes; canvas-id-coverage.ts no (comment); explore-data/sql-generation.tests.ts yes.
-- [ ] 31. The `cube` DSL's own personality (the owner, 14:52, a TODO of its own). Our cube DSL is DataPallas's API for
+- [x] 31. The `cube` DSL's own personality (the owner, 14:52, a TODO of its own). Our cube DSL is DataPallas's API for
   configuring cubes, not a copy of another product's; today most of its words and the `${CUBE}` placeholder are
   another product's (Findings). Ideas and conventions may be borrowed, and a word stays when it is simply the clear,
   semantic word (`cube`, `dimension`, `measure`, `join`, `segment`, `hierarchy`, `levels`, `title`, `description`,
@@ -2345,6 +2393,123 @@ UI specs touched (read only, not run), would they have failed without the update
   tool DataPallas ships and runs stays named where it is used. Done when: a case-insensitive `git grep` for the names
   those comments carry today finds none in code or comments (apart from that tool's own use), "Conventions" has the
   cube keyword table with a reason per row, and the note has the sample cube.
+Ticked 2026-12-04. "Conventions" has the `cube` keyword table: every keyword, value and placeholder, kept (why it is the clear word) or its new camelCase word (why it reads better). The general OLAP words stay (`cube`, `dimension`, `measure`, `segment`, `hierarchy`, `join`, `levels`, `relationship`, `sql`, `type`, `format`, `description`, `currency`, `meta`, `latitude`, `longitude`, `order`, `condition`). The rest becomes English that says what it does: `table`, `alias`, `basedOn`, `visible`, `accessFilter`, `${table}`, `join('t') { on; via }`, `manyToOne`, `primaryKey`, `subQuery`, `cases { when; otherwise }`, `choices`, `drillDown`, `where`, `shareOfTotal`, `runningTotal 'allTime'|'yearToDate'`, `earlierBy '1 year'`, and the measure types `countUnique`, `average`, `minimum`, `maximum`, `calculated`. `title` becomes `label`, the id moves into parentheses and the Map forms go (TODO 28).
+Names removed from code and comments: `CubeOptionsScript` (principles 1 and 4), `CubeSqlGenerator` (2 comments), the four cube prompts (they now say "DataPallas uses its own Groovy builder DSL; follow this reference exactly"), `LimitsService`, `EmbedTokenService`, `CallerAttributes`, the Agora's `DataStep.tsx` and `field-utils.ts`, and `explore-data-visualizations.spec.ts`. The ordinary word that spells one of the names was reworded in `ChatAgentPage.tsx`, `MarkdownCode.tsx`, `type-formatters.ts` and `explore-data-smart-defaults.spec.ts`, so the grep stays clean. A case-insensitive git grep over the code (java, ts, tsx, groovy, svelte, js, py) now finds the names only where DataPallas ships and runs that tool: the apps manager, `ServicesManager`, the apps test helper, and the dbt project and its guides. README and CHANGELOG are docs, not code, and stay as they are.
+Decided: the measure types take pivotTable's `aggregation` words, one word per concept. `${CUBE}` becomes `${table}`, and a member named `table` is refused (TODO 32). `cube { }` and `cube('id') { }` both stay, as for `chart`. The condition operators are the query API's and stay.
+The sample cube for the owner, dashboard-demos/dd-crm in the new words (the comment header unchanged and left out here):
+```
+cube {
+  table 'dash_demo.crm_opportunities'
+  label 'Demo CRM'
+  description 'Opportunities won, lost and still open, win rate and pipeline, by lead source, stage, salesperson and month'
+  currency 'EUR'
+
+  join('dash_demo.customers') {
+    label 'Customers'
+    description 'The customer the opportunity is for'
+    on '${table}.customer_id = dash_demo.customers.customer_id'
+    relationship 'manyToOne'
+  }
+  join('dash_demo.employees') {
+    label 'Salespeople'
+    description 'The salesperson who owns the opportunity'
+    on '${table}.owner_employee_id = dash_demo.employees.employee_id'
+    relationship 'manyToOne'
+  }
+
+  dimension('OpportunityId') {
+    label 'Opportunity'
+    description 'The opportunity number'
+    sql '${table}.opportunity_id'
+    type 'number'
+    primaryKey true
+  }
+  dimension('CreatedAt') {
+    label 'Created'
+    description 'When the opportunity was opened. Group it by month, quarter or year'
+    sql '${table}.created_date'
+    type 'time'
+  }
+  dimension('ClosedAt') {
+    label 'Closed'
+    description 'When the opportunity was won or lost. Empty while it is still open'
+    sql '${table}.closed_date'
+    type 'time'
+  }
+  dimension('Stage') {
+    label 'Stage'
+    description 'prospecting, qualified, proposal or negotiation while it is open; won or lost once it is closed'
+    sql '${table}.stage'
+    type 'string'
+  }
+  dimension('LeadSource') {
+    label 'Lead Source'
+    description 'Where the lead came from: referral, inbound, outbound, paid_search, event or partner'
+    sql '${table}.lead_source'
+    type 'string'
+  }
+  dimension('Salesperson') {
+    label 'Salesperson'
+    description 'The salesperson who owns the opportunity'
+    sql 'dash_demo.employees.name'
+    type 'string'
+  }
+  dimension('Segment') {
+    label 'Segment'
+    description 'The segment the customer is in: Consumer, SMB or Enterprise'
+    sql 'dash_demo.customers.segment'
+    type 'string'
+  }
+
+  measure('Opportunities') {
+    label 'Opportunities'
+    description 'How many opportunities there are, open and closed'
+    type 'count'
+  }
+  measure('Won') {
+    label 'Won'
+    description 'How many opportunities were won'
+    type 'count'
+    where "\${table}.stage = 'won'"
+  }
+  measure('Lost') {
+    label 'Lost'
+    description 'How many opportunities were lost'
+    type 'count'
+    where "\${table}.stage = 'lost'"
+  }
+  measure('WinRatePct') {
+    label 'Win Rate'
+    description 'The won opportunities as a share of the closed ones, won or lost, a fraction from 0.0 to 1.0 shown as a percentage. The open ones are not in it. PICK THIS WHEN: comparing lead sources or salespeople that do not work the same number of deals'
+    sql '1.0 * ${Won} / NULLIF(${Won} + ${Lost}, 0)'
+    type 'calculated'
+    format 'percent'
+  }
+  measure('WonAmount') {
+    label 'Won Amount'
+    description 'What the won opportunities are worth'
+    sql '${table}.amount'
+    type 'sum'
+    format 'currency'
+    where "\${table}.stage = 'won'"
+  }
+  measure('Pipeline') {
+    label 'Pipeline'
+    description 'What the opportunities still open are worth. PICK THIS WHEN: the question is what may still come in, not what came in'
+    sql '${table}.amount'
+    type 'sum'
+    format 'currency'
+    where "\${table}.stage NOT IN ('won', 'lost')"
+  }
+
+  segment('open') {
+    label 'Still open'
+    description 'Opportunities nobody has won or lost yet'
+    where "\${table}.stage NOT IN ('won', 'lost')"
+  }
+}
+```
+Checks: the case-insensitive git grep above; bkend/server compiles (only comments and prompt text changed; no test reads the prompts). UI specs touched: explore-data-visualizations.spec.ts and explore-data-smart-defaults.spec.ts, comments only; neither would have failed without the update.
 - [ ] 32. The `cube` DSL carried through: TODO 31's keyword table and TODO 28's conventions applied (camelCase, no
   trailing underscore, a `join` that says what it joins). The meaning stays: a cube produces the same SQL. Moves with
   it: `CubeOptionsScript`, `CubeOptionsParser`, `CubeRules`, `CubeSqlGenerator`, `BlockFormRules`, the cube prompts

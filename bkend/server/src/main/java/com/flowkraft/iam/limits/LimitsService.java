@@ -28,9 +28,8 @@ import com.flowkraft.iam.model.UserGroup;
  * <h2>The rule: groups only add access</h2>
  * Take only the caller's groups that actually <em>set</em> limits. None of them means unlimited — which
  * is today's behaviour, so nobody's access changes on upgrade. One or more means the union: every
- * connection any of them allows, and scripts allowed if any of them allows scripts. This is how
- * Metabase, Power BI row-level security and Superset combine groups, and it has one consequence the
- * admin screen states outright: putting a limited author into a more permissive group gives them more.
+ * connection any of them allows, and scripts allowed if any of them allows scripts. This is how BI
+ * tools commonly combine groups, and it has one consequence the admin screen states outright: putting a limited author into a more permissive group gives them more.
  *
  * <h2>No cache</h2>
  * {@link #limitsFor(Authentication)} reads {@code iam.db} on every call. That is a sub-millisecond

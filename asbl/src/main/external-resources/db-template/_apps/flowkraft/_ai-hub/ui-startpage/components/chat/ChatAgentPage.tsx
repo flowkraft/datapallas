@@ -6,7 +6,7 @@
  * The agent pages (/chat2db, /chat2mnemo, /chat2pythia) render this component with a
  * different ChatAgentConfig; nothing else differs. The shared `useChatQueue` engine serializes
  * turns (each agent is a single stateful Letta agent) while the input never blocks, and the
- * superset renderer shows Athena's executed SQL / tables / charts AND any agent's inline
+ * shared renderer shows Athena's executed SQL / tables / charts AND any agent's inline
  * ```plantuml / ```html / ```svg diagrams.
  *
  * Two switches carry weight (lib/chat/agents.tsx):
@@ -711,7 +711,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                           </>
                         ) : !r?.error && msg.status === "done" && msg.content ? (
                           // Plain-markdown reply (every agent except Athena). Diagrams render inline
-                          // via the superset MarkdownCode (```plantuml / ```html / ```svg).
+                          // via the shared MarkdownCode (```plantuml / ```html / ```svg).
                           <MessageResponse className="bg-chat-assistant-bg text-chat-assistant-fg">
                             <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{msg.content}</ReactMarkdown>
                           </MessageResponse>

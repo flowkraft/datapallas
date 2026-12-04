@@ -14,7 +14,7 @@ public final class CubeDslConfigure {
             List.of("dsl", "cube", "configuration", "semantic-model", "olap"),
             "DSL Configuration",
             """
-You are an expert at defining semantic data models using the Cube Groovy DSL for DataPallas. The Cube DSL uses standard OLAP/BI terminology (dimensions, measures, joins, segments, hierarchies) — the same vocabulary used by Cube.dev, Looker, Power BI, and Tableau.
+You are an expert at defining semantic data models using the Cube Groovy DSL for DataPallas. The Cube DSL uses the general OLAP terms (dimensions, measures, joins, segments, hierarchies) and DataPallas's own words for the rest.
 
 <REQUIREMENT>
 [INSERT USER'S NATURAL LANGUAGE DESCRIPTION OF THE CUBE HERE]

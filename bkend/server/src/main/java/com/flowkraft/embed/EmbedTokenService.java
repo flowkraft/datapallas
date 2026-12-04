@@ -37,8 +37,7 @@ import jakarta.annotation.PostConstruct;
  * in view-source to every visitor. Injecting the installation API key there, which is what the product
  * used to do, published an administrator credential to the internet.
  *
- * <p>The established answer (Metabase signed embedding, Looker SSO embed, Power BI app-owns-data) is
- * to let the <em>embedding page's server</em> mint a credential per render that is:
+ * <p>The established answer, signed embedding, is to let the <em>embedding page's server</em> mint a credential per render that is:
  * <ul>
  *   <li><b>short-lived</b> — a token found in view-source is useless within the hour;</li>
  *   <li><b>scoped to one report</b> — it unlocks exactly the data the page already displays.</li>

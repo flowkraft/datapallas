@@ -1290,12 +1290,11 @@ test.describe('Data Canvas Visualizations', () => {
   // widget header plus Ctrl+D. Its test: two widgets show the same data, editing
   // one leaves the other alone, and both survive reopening the canvas.
   //
-  // It would work like Power BI's copy/paste of a visual: an independent copy with
-  // the same fields and formatting, landing slightly offset. That fits because our
-  // widgets are self-contained - each carries its own query and settings, like a
-  // Power BI visual. We have no shared master items like Qlik (whose copies stay
-  // linked to the master) and no sheet-versus-dashboard split like Tableau (where
-  // you duplicate the worksheet, not the tile).
+  // It works as a copy and paste of a widget: an independent copy with the same
+  // fields and formatting, landing slightly offset. That fits because our widgets
+  // are self-contained - each carries its own query and settings. There are no
+  // shared master items (copies that stay linked to a master) and no
+  // sheet-versus-dashboard split (where one duplicates a sheet, not the tile).
   // ══════════════════════════════════════════════════════════════════════════
   test('F-1: delete widget via Delete key', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);

@@ -198,7 +198,7 @@
 // └─────────────────────┴──────────────────────────────┴──────────────────────────────────┘
 //
 // Both layers cover the SAME 11 canonical shapes (R1–R4, K1, D1, G1, C1, D2a, D2b, S1)
-// against the SAME Northwind tables. The E2E spec is NOT a "superset" of the Jasmine
+// against the SAME Northwind tables. The E2E spec does NOT add to the Jasmine
 // fixture data — it's the same test scenarios executed through the full UI pipeline
 // instead of direct function calls, plus cross-vendor rotation.
 //

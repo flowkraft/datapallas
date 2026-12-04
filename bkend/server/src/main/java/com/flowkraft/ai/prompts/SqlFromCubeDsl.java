@@ -39,7 +39,7 @@ The following are the cubes the user has selected as context. Each one is a Groo
 
 ## DataPallas CUBE DSL — GRAMMAR REFERENCE
 
-You MUST understand the following grammar to generate correct SQL. DataPallas uses a custom Groovy builder DSL — it is **similar in spirit to Cube.dev / LookML, but the syntax is different** and you must follow this reference exactly. Do NOT assume Cube.js / LookML / dbt conventions.
+You MUST understand the following grammar to generate correct SQL. DataPallas uses its own Groovy builder DSL; follow this reference exactly. Do NOT assume the conventions of any other semantic-layer tool.
 
 ### Top-level form
 

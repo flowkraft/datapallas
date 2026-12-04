@@ -72,8 +72,8 @@ public class CubeSqlGenerator {
 		List<String> measures = requestedList(request, "measures");
 		List<String> segments = requestedList(request, "segments");
 
-		// A granularity may arrive either as a map or already glued to the dimension's name, the
-		// form Cube.js uses. Inside, there is only the glued form.
+		// A granularity may arrive either as a map or already glued to the dimension's name
+		// (OrderDate.month). Inside, there is only the glued form.
 		Object granularities = request.get("granularities");
 		if (granularities instanceof Map) {
 			for (Map.Entry<String, Object> asked : ((Map<String, Object>) granularities).entrySet()) {
@@ -353,7 +353,7 @@ public class CubeSqlGenerator {
 			Map<String, Object> dim = findMember(cube.getDimensions(), requested);
 			if (dim == null) {
 				// Not a dimension under that name: it may carry a granularity suffix,
-				// OrderDate.month, the form Cube.js uses and the one the old three lists speak.
+				// OrderDate.month, the form the old three lists speak.
 				int dot = requested.lastIndexOf('.');
 				if (dot > 0) {
 					Map<String, Object> base = findMember(cube.getDimensions(), requested.substring(0, dot));

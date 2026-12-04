@@ -47,7 +47,7 @@ function CodeBlock({ code, highlightedHtml }: { code: string; highlightedHtml?: 
 
 /**
  * Code renderer for ReactMarkdown (react-markdown v10 — block-vs-inline via the language-
- * className, not the removed `inline` prop). This is the SUPERSET renderer shared by every
+ * className, not the removed `inline` prop). This is the one renderer shared by every
  * agent, so any of them can render diagrams straight from a fenced block in its reply:
  *   - ```plantuml → Kroki SVG diagram (robust fetch + source fallback), with Full Screen
  *   - ```html     → self-contained page (Mermaid / Chart.js / D3 / mockups) in a sandboxed iframe
@@ -110,7 +110,7 @@ export function MarkdownCode({ className, children, ...props }: React.HTMLAttrib
   return <code className="rounded bg-base-200 px-1.5 py-0.5 text-xs" {...props}>{children}</code>;
 }
 
-/** Shared markdown components — links open in a new tab; code via the superset renderer;
+/** Shared markdown components — links open in a new tab; code via the shared renderer;
  *  `pre` is a passthrough so the block components above aren't double-wrapped. */
 export const markdownComponents = {
   a: (props: any) => <a {...props} target="_blank" rel="noopener noreferrer" className="text-primary underline" />,

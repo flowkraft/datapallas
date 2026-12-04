@@ -14,7 +14,7 @@
 import type { ColumnSchema } from "./types";
 import type { TimeBucket } from "@/lib/stores/canvas-store";
 
-/** Display-granularity superset of TimeBucket. Adds `hour` and `minute` as
+/** Display granularity: every TimeBucket unit, plus `hour` and `minute` as
  *  display-only units — not valid GROUP BY buckets (DB dialects differ on
  *  DATE_TRUNC('hour', …) support) but valid for rendering a raw timestamp
  *  column at a coarser display level. */

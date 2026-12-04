@@ -11,15 +11,15 @@ import java.util.*;
  * Groovy DSL base for parsing Cube semantic model definitions.
  *
  * DESIGN PRINCIPLES:
- * 1. Uses standard OLAP/BI terminology (dimensions, measures, joins, segments,
- *    hierarchies) — the same vocabulary used by Cube.dev, Looker, Power BI,
- *    Tableau, and dbt since the 1990s.
+ * 1. Uses the general OLAP terms (dimensions, measures, joins, segments,
+ *    hierarchies) where they are simply the clear words; DataPallas's own words
+ *    everywhere else.
  * 2. Each dimension/measure/join/segment uses a methodMissing catch-all so that
  *    ANY property works automatically without code changes here.
  * 3. The cube defines WHAT data means (semantic model). Downstream DSLs (tabulator,
  *    chart, pivotTable) define HOW to display it.
- * 4. ${CUBE} is a self-reference placeholder (Cube.js convention) that survives
- *    into the output and gets replaced at query generation time.
+ * 4. ${CUBE} stands for this cube's own table: it survives into the output and
+ *    is replaced when the query is generated.
  *
  * Usage:
  *   cube {

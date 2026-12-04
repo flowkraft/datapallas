@@ -1,4 +1,4 @@
-// Tableau-inspired field type classification
+// Field type classification
 // Dimensions (blue) = text, date, boolean — the WHO/WHAT/WHERE/WHEN
 // Measures (green) = numbers — the HOW MUCH
 

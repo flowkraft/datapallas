@@ -66,7 +66,7 @@ The following are the cubes the user has selected as context. Each one is a Groo
 
 ## DataPallas CUBE DSL — GRAMMAR REFERENCE
 
-You MUST understand the following grammar to translate the cubes into correct SQL inside the Groovy data script. DataPallas uses a custom Groovy builder DSL — it is **similar in spirit to Cube.dev / LookML, but the syntax is different** and you must follow this reference exactly.
+You MUST understand the following grammar to translate the cubes into correct SQL inside the Groovy data script. DataPallas uses its own Groovy builder DSL; follow this reference exactly.
 
 ### Top-level form
 

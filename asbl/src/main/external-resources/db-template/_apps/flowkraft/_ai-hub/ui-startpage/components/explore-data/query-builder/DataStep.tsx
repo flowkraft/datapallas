@@ -152,7 +152,7 @@ export function DataStep({ tables, cubes = [], value, valueKind, defaultSchema, 
         </Popover>
       </div>
 
-      {/* Column preview with Tableau-style color coding + semantic type icons
+      {/* Column preview with color coding + semantic type icons
           (only for tables). Icon chosen by getColumnIcon — PK/FK/geographic/
           email/url/currency/percentage/etc. Hover title spells out the
           semantic type for a11y. */}

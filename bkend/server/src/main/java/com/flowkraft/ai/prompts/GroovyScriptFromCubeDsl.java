@@ -44,7 +44,7 @@ The SQL queries you embed inside the Groovy script must use syntax and functions
 
 ## DataPallas CUBE DSL — GRAMMAR REFERENCE
 
-You MUST understand the following grammar to translate the cubes into correct SQL inside your Groovy script. DataPallas uses a custom Groovy builder DSL — it is **similar in spirit to Cube.dev / LookML, but the syntax is different** and you must follow this reference exactly. Do NOT assume Cube.js / LookML / dbt conventions.
+You MUST understand the following grammar to translate the cubes into correct SQL inside your Groovy script. DataPallas uses its own Groovy builder DSL; follow this reference exactly. Do NOT assume the conventions of any other semantic-layer tool.
 
 ### Top-level form
 

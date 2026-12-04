@@ -22,8 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
  * <p>A host portal renders a page for its own signed-in customer and mints a token saying
  * "this viewer is customer 4711"; a widget then writes {@code WHERE customer_id =
  * ${dp_attr_customer_id}} and sees that customer's rows and no others. It is what makes a dashboard
- * embeddable for people who never sign in here, and every embedding BI tool has the same thing
- * (Power BI {@code CUSTOMDATA()}, Tableau {@code USERATTRIBUTE()}, Looker user attributes).
+ * embeddable for people who never sign in here, and every embedding BI tool has the same thing.
  *
  * <p>It is <em>not</em> a lock. A lock ({@link LockedParams}) pins a value of a parameter the report
  * declares, and the viewer sees it disabled in {@code rb-parameters}; an attribute is declared
