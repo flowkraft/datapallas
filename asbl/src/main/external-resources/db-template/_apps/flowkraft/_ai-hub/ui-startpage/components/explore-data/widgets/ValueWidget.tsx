@@ -11,15 +11,15 @@ import { autoPickMeasure } from "@/lib/explore-data/smart-defaults";
 import { pickColumnFormat } from "@/lib/explore-data/type-formatters";
 import { useEffectiveField } from "@/lib/hooks/use-effective-field";
 
-interface NumberWidgetProps {
+interface ValueWidgetProps {
   widgetId: string;
 }
 
 /**
- * Number widget — renders one big summary value via the <rb-value> web component.
+ * Value widget — renders one big summary value via the <rb-value> web component.
  * Auto-picks the first non-ID measure and infers currency format from column name.
  */
-export function NumberWidget({ widgetId }: NumberWidgetProps) {
+export function ValueWidget({ widgetId }: ValueWidgetProps) {
   const { result, loading, error } = useWidgetData(widgetId);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const connectionId = useCanvasStore((s) => s.connectionId);
@@ -38,11 +38,11 @@ export function NumberWidget({ widgetId }: NumberWidgetProps) {
   const showAutoSummarizePrompt = isVisualMode && hasTablePick && !hasAggregation;
 
   const displayConfig = widget?.displayConfig || {};
-  const configField = (displayConfig.numberField as string) || "";
-  const configFormat = (displayConfig.numberFormat as string) || "";
-  const configLabel = (displayConfig.numberLabel as string) || "";
-  const configPrefix = (displayConfig.numberPrefix as string) || "";
-  const configSuffix = (displayConfig.numberSuffix as string) || "";
+  const configField = (displayConfig.field as string) || "";
+  const configFormat = (displayConfig.format as string) || "";
+  const configLabel = (displayConfig.label as string) || "";
+  const configPrefix = (displayConfig.prefix as string) || "";
+  const configSuffix = (displayConfig.suffix as string) || "";
 
   // SINGLE TRUTH for column inference + saved-field validation lives in
   // useEffectiveField. See lib/hooks/use-effective-field.ts.
@@ -69,7 +69,7 @@ export function NumberWidget({ widgetId }: NumberWidgetProps) {
         setAutoErr(`Table ${vq.table} not found.`);
         return;
       }
-      // A Number widget shows one aggregated value — COUNT(*) with no grouping.
+      // A value widget shows one aggregated value — COUNT(*) with no grouping.
       updateWidgetDataSource(widget.id, {
         mode: "visual",
         visualQuery: {
@@ -121,7 +121,7 @@ export function NumberWidget({ widgetId }: NumberWidgetProps) {
             {vq?.table ?? "This data"} — pick a metric
           </p>
           <p className="text-[11px] text-base-content/60 mb-3">
-            A Number widget shows one summary value. Start with the row count, or configure manually.
+            A value widget shows one summary value. Start with the row count, or configure manually.
           </p>
           <button
             type="button"

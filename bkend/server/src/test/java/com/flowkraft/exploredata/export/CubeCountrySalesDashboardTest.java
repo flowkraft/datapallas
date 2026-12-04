@@ -141,12 +141,12 @@ class CubeCountrySalesDashboardTest {
 	 */
 	private static List<Map<String, Object>> canvas(boolean bound) throws Exception {
 		return List.of(
-				widget("w-kpi-net", "number", selection(List.of(), List.of("NetSales"), bound),
-						ordered("numberField", "NetSales", "numberLabel", "Net Sales",
-								"numberFormat", "currency"),
+				widget("w-kpi-net", "value", selection(List.of(), List.of("NetSales"), bound),
+						ordered("field", "NetSales", "label", "Net Sales",
+								"format", "currency"),
 						0, 1, 3, 2),
-				widget("w-kpi-units", "number", selection(List.of(), List.of("Units"), bound),
-						ordered("numberField", "Units", "numberLabel", "Units", "numberFormat", "number"),
+				widget("w-kpi-units", "value", selection(List.of(), List.of("Units"), bound),
+						ordered("field", "Units", "label", "Units", "format", "number"),
 						3, 1, 3, 2),
 				widget("w-orders-channel", "chart",
 						selection(List.of("Channel"), List.of("Orders"), bound),
@@ -396,9 +396,9 @@ class CubeCountrySalesDashboardTest {
 		try (Connection connection = duckdb()) {
 
 			Map<String, List<Map<String, Object>>> germany = answers(canvas(true), "Germany", connection);
-			assertEquals(859422.88, money(germany, "number_netsales_net", "NetSales"), 0.01,
+			assertEquals(859422.88, money(germany, "value_netsales_net", "NetSales"), 0.01,
 					"Germany's net sales");
-			assertEquals(3508.0, money(germany, "number_units_units", "Units"), 0.5, "Germany's units");
+			assertEquals(3508.0, money(germany, "value_units_units", "Units"), 0.5, "Germany's units");
 			assertEquals(Map.of("Web", 295.0, "Mobile App", 164.0, "Marketplace", 94.0, "Phone", 43.0),
 					breakdown(germany, "chart_channel_channel", "Channel", "Orders"),
 					"Germany's orders, by channel");
@@ -413,9 +413,9 @@ class CubeCountrySalesDashboardTest {
 					0.05, "the categories add up to the KPI beside them");
 
 			Map<String, List<Map<String, Object>>> all = answers(canvas(true), ALL, connection);
-			assertEquals(3571889.64, money(all, "number_netsales_net", "NetSales"), 0.01,
+			assertEquals(3571889.64, money(all, "value_netsales_net", "NetSales"), 0.01,
 					"the whole shop's net sales");
-			assertEquals(14438.0, money(all, "number_units_units", "Units"), 0.5, "the whole shop's units");
+			assertEquals(14438.0, money(all, "value_units_units", "Units"), 0.5, "the whole shop's units");
 			assertEquals(Map.of("Web", 1141.0, "Mobile App", 683.0, "Marketplace", 390.0, "Phone", 182.0),
 					breakdown(all, "chart_channel_channel", "Channel", "Orders"),
 					"every order, by channel");
@@ -423,8 +423,8 @@ class CubeCountrySalesDashboardTest {
 			// The question every real dashboard gets asked: All is more than the countries add up
 			// to, because the guest orders have no customer and so belong to no country.
 			Map<String, List<Map<String, Object>>> guestless = answers(canvas(true), "Germany", connection);
-			assertTrue(money(all, "number_netsales_net", "NetSales")
-					> money(guestless, "number_netsales_net", "NetSales"),
+			assertTrue(money(all, "value_netsales_net", "NetSales")
+					> money(guestless, "value_netsales_net", "NetSales"),
 					"All holds what no country does");
 		}
 	}
@@ -437,13 +437,13 @@ class CubeCountrySalesDashboardTest {
 
 			// The same canvas with the binding dropped - what the dashboard was before this TODO.
 			Map<String, List<Map<String, Object>>> germany = answers(canvas(false), "Germany", connection);
-			assertEquals(3571889.64, money(germany, "number_netsales_net", "NetSales"), 0.01,
+			assertEquals(3571889.64, money(germany, "value_netsales_net", "NetSales"), 0.01,
 					"Germany is picked and the unbound KPI still answers the whole shop");
-			assertEquals(14438.0, money(germany, "number_units_units", "Units"), 0.5,
+			assertEquals(14438.0, money(germany, "value_units_units", "Units"), 0.5,
 					"and so does the unbound Units KPI");
 
 			// Which is the check going red: the story's own number is not what it answers.
-			assertTrue(Math.abs(money(germany, "number_netsales_net", "NetSales") - 859422.88) > 1.0,
+			assertTrue(Math.abs(money(germany, "value_netsales_net", "NetSales") - 859422.88) > 1.0,
 					"an unbound tile cannot pass the Germany check");
 		}
 	}

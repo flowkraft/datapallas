@@ -360,13 +360,13 @@ test.describe('Data Canvas Use Cases', () => {
       });
       await addWidget(page, 'Order Details',
         `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT COUNT(*) AS total_orders FROM Orders`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT COUNT(DISTINCT CustomerID) AS unique_customers FROM Orders`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT STRFTIME('%Y-%m', OrderDate/1000, 'unixepoch') AS order_month, SUM(Freight) AS total_freight FROM Orders GROUP BY order_month ORDER BY order_month`,
         'trend');
@@ -397,7 +397,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d1Ids, { number: 3, trend: 1, map: 1 });
 
       // total_revenue: Northwind carries substantial revenue across all order lines
-      const d1RevId = (d1Ids['number'] ?? [])[0];
+      const d1RevId = (d1Ids['value'] ?? [])[0];
       const d1RevData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -406,7 +406,7 @@ test.describe('Data Canvas Use Cases', () => {
       expect(d1TotalRevenue).toBeGreaterThan(0);
 
       // total_orders and unique_customers: Northwind customers placed multiple orders each
-      const d1OrdId = (d1Ids['number'] ?? [])[1];
+      const d1OrdId = (d1Ids['value'] ?? [])[1];
       const d1OrdData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -414,7 +414,7 @@ test.describe('Data Canvas Use Cases', () => {
       const d1TotalOrders = Number(d1OrdData.data[0].total_orders);
       expect(d1TotalOrders).toBeGreaterThan(0);
 
-      const d1CustId = (d1Ids['number'] ?? [])[2];
+      const d1CustId = (d1Ids['value'] ?? [])[2];
       const d1CustData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -445,10 +445,10 @@ test.describe('Data Canvas Use Cases', () => {
       // KPI widgets
       await addWidget(page, 'Products',
         `SELECT COUNT(*) AS total_products FROM Products`,
-        'number');
+        'value');
       await addWidget(page, 'Products',
         `SELECT COUNT(*) AS discontinued FROM Products WHERE Discontinued=1`,
-        'number');
+        'value');
 
       // Revenue analysis charts
       await addWidget(page, 'Order Details',
@@ -488,7 +488,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d2Ids, { number: 2, chart: 2, tabulator: 1 });
 
       // total_products: Northwind ships at least 77 products
-      const d2ProdId = (d2Ids['number'] ?? [])[0];
+      const d2ProdId = (d2Ids['value'] ?? [])[0];
       const d2ProdData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -497,7 +497,7 @@ test.describe('Data Canvas Use Cases', () => {
       expect(d2TotalProducts).toBe(20); // test fixture has exactly 20 products
 
       // discontinued: Northwind has some discontinued products
-      const d2DiscId = (d2Ids['number'] ?? [])[1];
+      const d2DiscId = (d2Ids['value'] ?? [])[1];
       const d2DiscData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -543,7 +543,7 @@ test.describe('Data Canvas Use Cases', () => {
       });
       await addWidget(page, 'Employees',
         `SELECT COUNT(*) AS total_employees FROM Employees`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT e.LastName, SUM(o.Freight) AS total_freight FROM Orders o JOIN Employees e ON e.EmployeeID=o.EmployeeID GROUP BY e.LastName ORDER BY total_freight DESC`,
         'chart');
@@ -580,7 +580,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d3Ids, { number: 1, chart: 1, trend: 1, map: 1, tabulator: 1 });
 
       // Test fixture has 3 employees (see NorthwindDataGenerator.createEmployees)
-      const d3NumId = (d3Ids['number'] ?? [])[0];
+      const d3NumId = (d3Ids['value'] ?? [])[0];
       const d3NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -620,7 +620,7 @@ test.describe('Data Canvas Use Cases', () => {
       });
       await addWidget(page, 'Customers',
         `SELECT COUNT(*) AS total_customers FROM Customers`,
-        'number');
+        'value');
       await addWidget(page, 'Order Details',
         `SELECT c.CompanyName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID JOIN Customers c ON c.CustomerID=o.CustomerID GROUP BY c.CompanyName ORDER BY revenue DESC LIMIT 10`,
         'chart');
@@ -657,7 +657,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d4Ids, { number: 1, chart: 2, map: 1, sankey: 1 });
 
       // Northwind has customers across multiple countries — total is positive
-      const d4NumId = (d4Ids['number'] ?? [])[0];
+      const d4NumId = (d4Ids['value'] ?? [])[0];
       const d4NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -694,10 +694,10 @@ test.describe('Data Canvas Use Cases', () => {
       });
       await addWidget(page, 'Suppliers',
         `SELECT COUNT(*) AS total_suppliers FROM Suppliers`,
-        'number');
+        'value');
       await addWidget(page, 'Products',
         `SELECT COUNT(*) AS below_reorder FROM Products WHERE UnitsInStock <= ReorderLevel`,
-        'number');
+        'value');
       await addWidget(page, 'Products',
         `SELECT s.CompanyName, COUNT(p.ProductID) AS product_count FROM Products p JOIN Suppliers s ON s.SupplierID=p.SupplierID GROUP BY s.CompanyName ORDER BY product_count DESC`,
         'chart');
@@ -731,7 +731,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d5Ids, { number: 2, chart: 1, map: 1, tabulator: 1 });
 
       // total_suppliers: Northwind sources from multiple countries
-      const d5SupId = (d5Ids['number'] ?? [])[0];
+      const d5SupId = (d5Ids['value'] ?? [])[0];
       const d5SupData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -739,7 +739,7 @@ test.describe('Data Canvas Use Cases', () => {
       expect(Number(d5SupData.data[0].total_suppliers)).toBeGreaterThan(0);
 
       // below_reorder: Northwind always has products at or below their reorder level
-      const d5ReorderId = (d5Ids['number'] ?? [])[1];
+      const d5ReorderId = (d5Ids['value'] ?? [])[1];
       const d5ReorderData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -801,12 +801,12 @@ test.describe('Data Canvas Use Cases', () => {
       // KPI 1 — total freight billed by the selected carrier (what we pay them).
       await addWidget(page, 'Orders',
         `SELECT SUM(o.Freight) AS total_freight FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE s.CompanyName = \${shipper}`,
-        'number');
+        'value');
       // KPI 2 — on-time delivery rate (quality): ShippedDate <= RequiredDate,
       // excluding still-unshipped orders so the denominator is fair.
       await addWidget(page, 'Orders',
         `SELECT ROUND(100.0 * SUM(CASE WHEN o.ShippedDate <= o.RequiredDate THEN 1 ELSE 0 END) / COUNT(*), 1) AS on_time_pct FROM Orders o JOIN Shippers s ON s.ShipperID=o.ShipVia\nWHERE o.ShippedDate IS NOT NULL\nAND s.CompanyName = \${shipper}`,
-        'number');
+        'value');
 
       // Visual break between the KPI row and the detail row.
       await addUIElement(page, 'divider');
@@ -849,7 +849,7 @@ test.describe('Data Canvas Use Cases', () => {
       const canvasId = page.url().split('/').pop()!;
       const { dashboardUrl: d6Url } = await publishDashboard(page);
       const rawIds = await getCanvasComponentIds(page, canvasId);
-      const numId = (rawIds['number'] ?? [])[0];
+      const numId = (rawIds['value'] ?? [])[0];
       const reportCode = d6Url.split('/').pop()!;
 
       await page.goto(d6Url);
@@ -898,10 +898,10 @@ test.describe('Data Canvas Use Cases', () => {
       // KPI row — total_revenue is the headline number; avg_order_value is the efficiency companion.
       await addWidget(page, 'Order Details',
         `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'number');
+        'value');
       await addWidget(page, 'Order Details',
         `SELECT AVG(order_total) AS avg_order_value FROM (SELECT SUM(UnitPrice*Quantity) AS order_total FROM "Order Details" GROUP BY OrderID)`,
-        'number');
+        'value');
 
       // Revenue by category — which product lines drive the business.
       await addWidget(page, 'Order Details',
@@ -955,7 +955,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d7Ids, { number: 2, chart: 3, trend: 1, pivot: 1 });
 
       // total_revenue: Northwind has substantial revenue across all order lines.
-      const d7RevId = (d7Ids['number'] ?? [])[0];
+      const d7RevId = (d7Ids['value'] ?? [])[0];
       const d7RevData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -964,7 +964,7 @@ test.describe('Data Canvas Use Cases', () => {
       expect(totalRevenue).toBeGreaterThan(0);
 
       // avg_order_value must be positive and far below total (it is per-order, not total).
-      const d7AvgId = (d7Ids['number'] ?? [])[1];
+      const d7AvgId = (d7Ids['value'] ?? [])[1];
       const d7AvgData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1017,10 +1017,10 @@ test.describe('Data Canvas Use Cases', () => {
 
       await addWidget(page, 'Products',
         `SELECT SUM(UnitsInStock) AS total_stock FROM Products`,
-        'number');
+        'value');
       await addWidget(page, 'Products',
         `SELECT COUNT(*) AS below_reorder FROM Products WHERE UnitsInStock <= ReorderLevel`,
-        'number');
+        'value');
       await addWidget(page, 'Products',
         `SELECT c.CategoryName, SUM(p.UnitPrice * p.UnitsInStock) AS stock_value FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY c.CategoryName ORDER BY stock_value DESC`,
         'chart');
@@ -1056,7 +1056,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d8Ids, { number: 2, chart: 2, tabulator: 1 });
 
       // total_stock: Northwind products carry inventory
-      const d8StockId = (d8Ids['number'] ?? [])[0];
+      const d8StockId = (d8Ids['value'] ?? [])[0];
       const d8StockData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1064,7 +1064,7 @@ test.describe('Data Canvas Use Cases', () => {
       expect(Number(d8StockData.data[0].total_stock)).toBeGreaterThan(0);
 
       // below_reorder: Northwind has products at or below their reorder level
-      const d8ReorderId = (d8Ids['number'] ?? [])[1];
+      const d8ReorderId = (d8Ids['value'] ?? [])[1];
       const d8ReorderData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1101,7 +1101,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await addWidget(page, 'Orders',
         `SELECT COUNT(DISTINCT ShipCountry) AS countries_served FROM Orders`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT ShipCountry, SUM(Freight) AS total_freight FROM Orders GROUP BY ShipCountry ORDER BY total_freight DESC`,
         'map');
@@ -1136,7 +1136,7 @@ test.describe('Data Canvas Use Cases', () => {
       await expectPublishedTiles(page, d9Ids, { number: 1, map: 1, chart: 1, tabulator: 1 });
 
       // Northwind ships to at least 10 countries
-      const d9NumId = (d9Ids['number'] ?? [])[0];
+      const d9NumId = (d9Ids['value'] ?? [])[0];
       const d9NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1190,10 +1190,10 @@ test.describe('Data Canvas Use Cases', () => {
 
       await addWidget(page, 'Orders',
         `SELECT COUNT(*) AS total_orders FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${startDate}`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT AVG(Freight) AS avg_freight FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${startDate}`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT STRFTIME('%Y-%m', OrderDate/1000, 'unixepoch') AS order_month, COUNT(*) AS order_count FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${startDate}\nGROUP BY order_month ORDER BY order_month`,
         'trend');
@@ -1287,7 +1287,7 @@ test.describe('Data Canvas Use Cases', () => {
       // Product count in the selected category
       await addWidget(page, 'Products',
         `SELECT COUNT(*) AS product_count FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID\nWHERE c.CategoryName = \${category}`,
-        'number');
+        'value');
       // Products in the selected category — stock levels
       await addWidget(page, 'Products',
         `SELECT p.ProductName, p.UnitsInStock AS stock FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID\nWHERE c.CategoryName = \${category}\nORDER BY stock DESC`,
@@ -1395,7 +1395,7 @@ test.describe('Data Canvas Use Cases', () => {
       // Average revenue of the top-N customers
       await addWidget(page, 'Order Details',
         `SELECT AVG(total) AS avg_customer_value FROM (SELECT SUM(od.UnitPrice*od.Quantity) AS total FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID GROUP BY o.CustomerID)`,
-        'number');
+        'value');
       await addWidget(page, 'Order Details',
         `SELECT c.CompanyName, SUM(od.UnitPrice*od.Quantity) AS revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID JOIN Customers c ON c.CustomerID=o.CustomerID GROUP BY c.CompanyName ORDER BY revenue DESC\nLIMIT \${topN}`,
         'chart');
@@ -1482,7 +1482,7 @@ test.describe('Data Canvas Use Cases', () => {
       await addScriptWidget(page, 'Orders',
 `def data = ctx.dbSql.rows('SELECT SUM(Freight) AS top_performer_freight FROM Orders GROUP BY EmployeeID ORDER BY SUM(Freight) DESC LIMIT 1')
 return data`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT e.LastName, SUM(o.Freight) AS total_freight FROM Orders o JOIN Employees e ON e.EmployeeID=o.EmployeeID GROUP BY e.LastName ORDER BY total_freight DESC`,
         'chart');
@@ -1522,7 +1522,7 @@ return data`,
       await expectPublishedTiles(page, d13Ids, { number: 1, chart: 2, tabulator: 1, map: 1 });
 
       // top_performer_freight: the best employee moved positive freight
-      const d13NumId = (d13Ids['number'] ?? [])[0];
+      const d13NumId = (d13Ids['value'] ?? [])[0];
       const d13NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1619,13 +1619,13 @@ return data`,
 
       await addWidget(page, 'Order Details',
         `SELECT SUM(od.UnitPrice*od.Quantity) AS total_revenue FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') <= \${dateTo}`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT SUM(Freight) AS total_freight FROM Orders\nWHERE STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') <= \${dateTo}`,
-        'number');
+        'value');
       await addWidget(page, 'Order Details',
         `SELECT AVG(order_total) AS avg_order_value FROM (SELECT SUM(od.UnitPrice*od.Quantity) AS order_total FROM "Order Details" od JOIN Orders o ON o.OrderID=od.OrderID\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') <= \${dateTo}\nGROUP BY od.OrderID)`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT STRFTIME('%Y-%m', o.OrderDate/1000, 'unixepoch') AS order_month, SUM(od.UnitPrice*od.Quantity) AS revenue, SUM(o.Freight) AS freight FROM Orders o JOIN "Order Details" od ON od.OrderID=o.OrderID\nWHERE STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') >= \${dateFrom}\nAND STRFTIME('%Y-%m-%d', o.OrderDate/1000, 'unixepoch') <= \${dateTo}\nGROUP BY order_month ORDER BY order_month`,
         'chart');
@@ -1647,9 +1647,9 @@ return data`,
       const canvasId = page.url().split('/').pop()!;
       const { dashboardUrl: d14Url } = await publishDashboard(page);
       const rawIds = await getCanvasComponentIds(page, canvasId);
-      const d14NumRevId  = (rawIds['number'] ?? [])[0];
-      const d14NumFrtId  = (rawIds['number'] ?? [])[1];
-      const d14NumAvgId  = (rawIds['number'] ?? [])[2];
+      const d14NumRevId  = (rawIds['value'] ?? [])[0];
+      const d14NumFrtId  = (rawIds['value'] ?? [])[1];
+      const d14NumAvgId  = (rawIds['value'] ?? [])[2];
       const d14Chart0Id  = (rawIds['chart']  ?? [])[0];
       const d14Chart1Id  = (rawIds['chart']  ?? [])[1];
       const reportCode = d14Url.split('/').pop()!;
@@ -1727,10 +1727,10 @@ return data`,
 
       await addWidget(page, 'Products',
         `SELECT COUNT(*) AS total_products FROM Products`,
-        'number');
+        'value');
       await addWidget(page, 'Products',
         `SELECT AVG(UnitPrice) AS avg_price FROM Products`,
-        'number');
+        'value');
       await addWidget(page, 'Products',
         `SELECT c.CategoryName, COUNT(p.ProductID) AS product_count FROM Products p JOIN Categories c ON c.CategoryID=p.CategoryID GROUP BY c.CategoryName ORDER BY product_count DESC`,
         'chart');
@@ -1767,7 +1767,7 @@ return data`,
       await expectPublishedTiles(page, d15Ids, { number: 2, chart: 2, tabulator: 1 });
 
       // total_products: test fixture has exactly 20 products
-      const d15NumProdId = (d15Ids['number'] ?? [])[0];
+      const d15NumProdId = (d15Ids['value'] ?? [])[0];
       const d15NumProdData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1776,7 +1776,7 @@ return data`,
       expect(totalProducts).toBe(20); // test fixture has exactly 20 products
 
       // avg_price: positive across the catalog
-      const d15NumAvgId = (d15Ids['number'] ?? [])[1];
+      const d15NumAvgId = (d15Ids['value'] ?? [])[1];
       const d15NumAvgData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1836,7 +1836,7 @@ return data`,
 
       await addWidget(page, 'Suppliers',
         `SELECT COUNT(*) AS total_suppliers FROM Suppliers`,
-        'number');
+        'value');
       // Suppliers per country — Visual mode with groupBy + aggregation.
       // Groups by Country (string label) so the chart renders. Exercises the
       // Summarize UI end-to-end: table → COUNT(SupplierID) + GROUP BY Country.
@@ -1879,7 +1879,7 @@ return data`,
       await page.waitForLoadState('networkidle');
       await expectPublishedTiles(page, d16Ids, { number: 1, chart: 2, map: 1, tabulator: 1 });
 
-      const d16NumId = (d16Ids['number'] ?? [])[0];
+      const d16NumId = (d16Ids['value'] ?? [])[0];
       const d16NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -1957,7 +1957,7 @@ return data`,
 
       await addWidget(page, 'Orders',
         `SELECT STRFTIME('%m', OrderDate/1000, 'unixepoch') AS month_num, COUNT(*) AS order_count FROM Orders GROUP BY month_num ORDER BY order_count DESC LIMIT 1`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT STRFTIME('%Y-%m-%d', OrderDate/1000, 'unixepoch') AS order_date, COUNT(*) AS daily_orders FROM Orders GROUP BY order_date ORDER BY order_date`,
         'trend');
@@ -2001,7 +2001,7 @@ return data`,
       await expectPublishedTiles(page, d17Ids, { number: 1, trend: 1, chart: 2, tabulator: 1 });
 
       // Busiest month KPI: exactly 1 row, month_num in 01–12, order_count positive
-      const d17NumId = (d17Ids['number'] ?? [])[0];
+      const d17NumId = (d17Ids['value'] ?? [])[0];
       const d17NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -2104,7 +2104,7 @@ return data`,
       // Countries matched by the current filter
       await addWidget(page, 'Orders',
         `SELECT COUNT(DISTINCT ShipCountry) AS countries_served FROM Orders`,
-        'number');
+        'value');
       // Choropleth map (unfiltered — shows global picture alongside filtered widgets)
       await addWidget(page, 'Orders',
         `SELECT ShipCountry, SUM(Freight) AS total_freight FROM Orders GROUP BY ShipCountry ORDER BY total_freight DESC`,
@@ -2136,7 +2136,7 @@ return data`,
       const canvasId = page.url().split('/').pop()!;
       const { dashboardUrl: d18Url } = await publishDashboard(page);
       const rawIds = await getCanvasComponentIds(page, canvasId);
-      const d18NumId    = (rawIds['number']   ?? [])[0];
+      const d18NumId    = (rawIds['value']   ?? [])[0];
       const d18MapId    = (rawIds['map']      ?? [])[0];
       const d18Chart0Id = (rawIds['chart']    ?? [])[0];
       const d18Chart1Id = (rawIds['chart']    ?? [])[1];
@@ -2250,10 +2250,10 @@ return data`,
 
       await addWidget(page, 'Order Details',
         `SELECT SUM(Discount * UnitPrice * Quantity) AS total_discount FROM "Order Details"`,
-        'number');
+        'value');
       await addWidget(page, 'Order Details',
         `SELECT AVG(Discount) AS avg_discount_rate FROM "Order Details"`,
-        'number');
+        'value');
       await addWidget(page, 'Order Details',
         `SELECT CASE WHEN Discount = 0 THEN 'No Discount' WHEN Discount <= 0.05 THEN '1-5%' WHEN Discount <= 0.10 THEN '6-10%' WHEN Discount <= 0.15 THEN '11-15%' ELSE 'Over 15%' END AS discount_bucket, COUNT(*) AS item_count FROM "Order Details" GROUP BY discount_bucket ORDER BY item_count DESC`,
         'chart');
@@ -2294,7 +2294,7 @@ return data`,
       await expectPublishedTiles(page, d19Ids, { number: 2, chart: 1, trend: 1, tabulator: 1 });
 
       // total_discount: positive impact across all order lines
-      const d19NumDiscId = (d19Ids['number'] ?? [])[0];
+      const d19NumDiscId = (d19Ids['value'] ?? [])[0];
       const d19NumDiscData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -2302,7 +2302,7 @@ return data`,
       expect(Number(d19NumDiscData.data[0].total_discount)).toBeGreaterThan(0);
 
       // avg_discount_rate is a fraction between 0 and 1
-      const d19NumId = (d19Ids['number'] ?? [])[1];
+      const d19NumId = (d19Ids['value'] ?? [])[1];
       const d19NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -2383,13 +2383,13 @@ return data`,
 
       await addWidget(page, 'Order Details',
         `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'number');
+        'value');
       await addWidget(page, 'Customers',
         `SELECT COUNT(*) AS total_customers FROM Customers`,
-        'number');
+        'value');
       await addWidget(page, 'Orders',
         `SELECT COUNT(*) AS total_orders FROM Orders`,
-        'number');
+        'value');
       // Monthly revenue — chart widget with custom DSL (exercises the line-chart
       // DSL path end-to-end, cribbed from samples/_frend/charts-examples).
       await addWidget(page, 'Orders',
@@ -2449,9 +2449,9 @@ return data`,
       await expectPublishedTiles(page, d20Ids, { number: 3, chart: 1, map: 1 });
 
       // All three headline KPIs — exact fixture counts
-      const d20RevId  = (d20Ids['number'] ?? [])[0];
-      const d20CustId = (d20Ids['number'] ?? [])[1];
-      const d20OrdId  = (d20Ids['number'] ?? [])[2];
+      const d20RevId  = (d20Ids['value'] ?? [])[0];
+      const d20CustId = (d20Ids['value'] ?? [])[1];
+      const d20OrdId  = (d20Ids['value'] ?? [])[2];
       const [d20RevData, d20CustData, d20OrdData] = await Promise.all([
         page.evaluate(async ({ rc, cid }) => {
           const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
@@ -2561,7 +2561,7 @@ def sql = '''SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)), 0
   FROM Orders o JOIN "Order Details" od ON o.OrderID = od.OrderID'''
 if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
 return ctx.dbSql.rows(sql)`,
-        'number');
+        'value');
 
       await addScriptWidget(page, 'Orders',
 `${countryPreamble}
@@ -2569,7 +2569,7 @@ def sql = '''SELECT COUNT(DISTINCT o.OrderID) AS orders
   FROM Orders o JOIN "Order Details" od ON o.OrderID = od.OrderID'''
 if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
 return ctx.dbSql.rows(sql)`,
-        'number');
+        'value');
 
       await addScriptWidget(page, 'Orders',
 `${countryPreamble}
@@ -2577,14 +2577,14 @@ def sql = '''SELECT ROUND(SUM(od.UnitPrice * od.Quantity * (1 - od.Discount)) / 
   FROM Orders o JOIN "Order Details" od ON o.OrderID = od.OrderID'''
 if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
 return ctx.dbSql.rows(sql)`,
-        'number');
+        'value');
 
       await addScriptWidget(page, 'Orders',
 `${countryPreamble}
 def sql = '''SELECT COUNT(DISTINCT o.CustomerID) AS customers FROM Orders o'''
 if (filterByCountry) sql += " WHERE o.ShipCountry = '\${countryVal}'"
 return ctx.dbSql.rows(sql)`,
-        'number');
+        'value');
 
       // Chart 1 (revenueTrend): line chart, monthly revenue.
       await addScriptWidget(page, 'Orders',
@@ -2760,10 +2760,10 @@ return ctx.dbSql.rows(sql)`,
       const { dashboardUrl: d21Url } = await publishDashboard(page);
       const rawIds = await getCanvasComponentIds(page, canvasId);
       const d21ComponentIds = {
-        revenue:           (rawIds['number']    ?? [])[0],
-        orders:            (rawIds['number']    ?? [])[1],
-        avgOrderValue:     (rawIds['number']    ?? [])[2],
-        customers:         (rawIds['number']    ?? [])[3],
+        revenue:           (rawIds['value']    ?? [])[0],
+        orders:            (rawIds['value']    ?? [])[1],
+        avgOrderValue:     (rawIds['value']    ?? [])[2],
+        customers:         (rawIds['value']    ?? [])[3],
         revenueTrend:      (rawIds['chart']     ?? [])[0],
         revenueByCategory: (rawIds['chart']     ?? [])[1],
         topCustomers:      (rawIds['tabulator'] ?? [])[0],
@@ -2805,7 +2805,7 @@ return ctx.dbSql.rows(sql)`,
 
       await addWidget(page, 'Order Details',
         `SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"`,
-        'number');
+        'value');
       await addWidget(page, 'geo_locations',
         `SELECT name, lat, lon FROM geo_locations`,
         'map');
@@ -2849,7 +2849,7 @@ return ctx.dbSql.rows(sql)`,
       await expectPublishedTiles(page, d22Ids, { pivot: 1, map: 1, number: 1 });
 
       // Total revenue KPI: the full Northwind order dataset drives a positive revenue total
-      const d22NumId = (d22Ids['number'] ?? [])[0];
+      const d22NumId = (d22Ids['value'] ?? [])[0];
       const d22NumData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -2939,7 +2939,7 @@ return ctx.dbSql.rows(sql)`,
       // KPI: total Revenue (no dimensions, one measure).
       await addCubeToCanvas(page, cubeId);
       await selectCubeFields(page, [], ['Revenue']);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
 
       // Chart: Revenue by CategoryName (8 Northwind categories).
       await addCubeToCanvas(page, cubeId);
@@ -2979,7 +2979,7 @@ return ctx.dbSql.rows(sql)`,
       await expectPublishedTiles(page, d23Ids, { number: 1, chart: 2, tabulator: 1 });
 
       // KPI — total revenue must be positive (Northwind has ~$1.3M in sales)
-      const d23RevId = (d23Ids['number'] ?? [])[0];
+      const d23RevId = (d23Ids['value'] ?? [])[0];
       const d23RevData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -3084,7 +3084,7 @@ return ctx.dbSql.rows(sql)`,
       await expect(page.locator('[id="btnTable-Orders"]')).toBeVisible({ timeout: 15_000 });
 
       // ── the qualified table: its row count ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'number', async () => {
+      await addVisualWidget(page, 'cube_demo.crm_deals', 'value', async () => {
         await addAggregation(page, 0, 'COUNT', 'deal_id');
       });
 
@@ -3134,7 +3134,7 @@ return ctx.dbSql.rows(sql)`,
       await expectPublishedTiles(page, d24Ids, { number: 1, tabulator: 1, chart: 1 });
 
       // 1,200 rows in cube_demo.crm_deals
-      const d24CountId = (d24Ids['number'] ?? [])[0];
+      const d24CountId = (d24Ids['value'] ?? [])[0];
       const d24CountData = await page.evaluate(async ({ rc, cid }) => {
         const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}`);
         return r.json();
@@ -3634,7 +3634,7 @@ return ctx.dbSql.rows(sql)`,
       await expect(page.locator('[id="btnTable-cube_demo.crm_deals"]')).toBeVisible({ timeout: 15_000 });
 
       // ── starts with `closed`, in lower case, against `Closed Won` / `Closed Lost` ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'number', async () => {
+      await addVisualWidget(page, 'cube_demo.crm_deals', 'value', async () => {
         await addAggregation(page, 0, 'COUNT', 'deal_id');
         await addVisualFilter(page, 0, 'stage', 'starts_with', 'closed');
       });
@@ -3651,7 +3651,7 @@ return ctx.dbSql.rows(sql)`,
       await page.locator('#btnToggleVisualSql').click();
 
       // ── starts with `%`: a character, not a wildcard ──
-      await addVisualWidget(page, 'cube_demo.crm_deals', 'number', async () => {
+      await addVisualWidget(page, 'cube_demo.crm_deals', 'value', async () => {
         await addAggregation(page, 0, 'COUNT', 'deal_id');
         await addVisualFilter(page, 0, 'stage', 'starts_with', '%');
       });
@@ -3686,7 +3686,7 @@ return ctx.dbSql.rows(sql)`,
         return Number(payload.data[0].deal_id_count);
       };
 
-      const [d27StartsId, d27PercentId] = d27Ids['number'] ?? [];
+      const [d27StartsId, d27PercentId] = d27Ids['value'] ?? [];
       // 402 Closed Won + 244 Closed Lost, found although the data holds them
       // capitalised and the filter was typed in lower case.
       expect(await readCount(d27StartsId)).toBe(646);
@@ -3887,11 +3887,11 @@ return ctx.dbSql.rows(sql)`,
       // ── the deals closing on or before the date the picker holds ──
       await addWidget(page, 'cube_demo.crm_deals',
         `SELECT COUNT(*) AS deal_count FROM cube_demo.crm_deals\nWHERE close_date <= \${to}`,
-        'number');
+        'value');
       // ── and, of those, the ones over an amount with a fraction ──
       await addWidget(page, 'cube_demo.crm_deals',
         `SELECT COUNT(*) AS big_deal_count FROM cube_demo.crm_deals\nWHERE amount > \${min}`,
-        'number');
+        'value');
 
       await layoutWidgetsByDrag(page, [
         { x: 0, y: 0, w: 6, h: 4 },  // number — deals closing by the date
@@ -3909,7 +3909,7 @@ return ctx.dbSql.rows(sql)`,
 
       // The published dashboard's own answers, from the script the publisher
       // wrote - the path that converts through ParameterTypes.typed.
-      const [byDate, byAmount] = d29Ids['number'] ?? [];
+      const [byDate, byAmount] = d29Ids['value'] ?? [];
       const answers = await page.evaluate(async ({ rc, ids }) => {
         const out: Record<string, unknown>[] = [];
         const config = await (await fetch(`/api/reports/${rc}/config`)).json();
@@ -3994,7 +3994,7 @@ return ctx.dbSql.rows(sql)`,
       );
 
       const d30Sql = `SELECT COUNT(*) AS deal_count\nFROM cube_demo.crm_deals\nWHERE close_date <= \${to}`;
-      await addWidget(page, 'cube_demo.crm_deals', d30Sql, 'number');
+      await addWidget(page, 'cube_demo.crm_deals', d30Sql, 'value');
 
       await layoutWidgetsByDrag(page, [
         { x: 0, y: 0, w: 6, h: 4 },  // number — the deals the filter lets through
@@ -4041,7 +4041,7 @@ return ctx.dbSql.rows(sql)`,
       await expectPublishedTiles(page, d30Ids, { number: 1 });
 
       // ── the published dashboard, asked both ways through its own data door ──
-      const [d30WidgetId] = d30Ids['number'] ?? [];
+      const [d30WidgetId] = d30Ids['value'] ?? [];
       const published = async (value: string): Promise<number> =>
         page.evaluate(async ({ rc, cid, to }) => {
           const r = await fetch(`/api/reports/${rc}/data?componentId=${cid}&to=${encodeURIComponent(to)}`);
@@ -5814,7 +5814,7 @@ return ctx.dbSql.rows(sql)`,
       // ── every agent but me, frozen ──
       await addCubeToCanvas(page, cubeId);
       await selectCubeFields(page, [], ['Tickets']);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await bindCube(0, 'Agent', 'not_equals', 'dp_user_id');
 
       // The dashboard's own parameter first, and not inside the server's group.
@@ -5840,7 +5840,7 @@ return ctx.dbSql.rows(sql)`,
       // ── me, frozen: the same value, the opposite question ──
       await addCubeToCanvas(page, cubeId);
       await selectCubeFields(page, [], ['Tickets']);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await bindCube(0, 'Agent', 'equals', 'dp_user_id');
       const meSql = await savedSql(1);
       expect(meSql).toContain('${dp_user_id}');
@@ -5881,7 +5881,7 @@ return ctx.dbSql.rows(sql)`,
         .toHaveCount(0, { timeout: 30_000 });
 
       // ── the frozen tiles, which nobody hands any value to ──
-      const numberIds = d41Ids['number'] ?? [];
+      const numberIds = d41Ids['value'] ?? [];
       expect(numberIds.length).toBe(2);
       const frozen = async (componentId: string): Promise<number> =>
         page.evaluate(async ({ rc, cid }) => {

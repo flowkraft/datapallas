@@ -1,15 +1,12 @@
 {
-  "number_headcount_headcount" : {
+  "value_headcount_headcount" : {
     "field" : "Headcount",
-    "format" : "number",
-    "label" : "Headcount"
+    "format" : "number"
   },
-  "number_hires_ytd_ytd" : {
-    "format" : "number",
-    "label" : "Hires YTD"
+  "value_hires_ytd_ytd" : {
+    "format" : "number"
   },
-  "number_leavers_ytd_ytd" : {
-    "format" : "number",
-    "label" : "Leavers YTD"
+  "value_leavers_ytd_ytd" : {
+    "format" : "number"
   }
 }

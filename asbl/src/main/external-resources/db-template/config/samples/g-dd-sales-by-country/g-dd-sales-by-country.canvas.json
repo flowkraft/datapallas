@@ -43,8 +43,8 @@
           "widgetTitle": "Revenue by country",
           "mapType": "region",
           "region": "world_countries",
-          "dimension": "country",
-          "metric": "revenue"
+          "regionField": "country",
+          "field": "revenue"
         },
         "columns": null,
         "shape": null
@@ -103,10 +103,10 @@
         "displayConfig": {
           "widgetTitle": "Orders by city",
           "mapType": "pin",
-          "latField": "latitude",
-          "lonField": "longitude",
-          "dimension": "city",
-          "metric": "orders"
+          "latitudeField": "latitude",
+          "longitudeField": "longitude",
+          "regionField": "city",
+          "field": "orders"
         },
         "columns": null,
         "shape": null

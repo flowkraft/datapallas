@@ -1,11 +1,9 @@
 {
-  "number_average_days_to_deliver_deliver" : {
-    "format" : "number",
-    "label" : "Average days to deliver"
+  "value_average_days_to_deliver_deliver" : {
+    "format" : "number"
   },
-  "number_late_orders" : {
+  "value_late_orders" : {
     "field" : "Late",
-    "format" : "number",
-    "label" : "Late orders"
+    "format" : "number"
   }
 }

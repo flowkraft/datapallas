@@ -1,15 +1,12 @@
 {
-  "number_customer_id_count_customers" : {
+  "value_customer_id_count_customers" : {
     "field" : "customer_id_count",
-    "format" : "number",
-    "label" : "Customers"
+    "format" : "number"
   },
-  "number_new_customers_days" : {
-    "format" : "number",
-    "label" : "New in the last 30 days"
+  "value_new_customers_days" : {
+    "format" : "number"
   },
-  "number_repeat_buyer_pct_buyers" : {
-    "format" : "percent",
-    "label" : "Repeat buyers"
+  "value_repeat_buyer_pct_buyers" : {
+    "format" : "percent"
   }
 }

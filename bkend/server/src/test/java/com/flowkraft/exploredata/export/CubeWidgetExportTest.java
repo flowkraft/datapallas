@@ -144,7 +144,7 @@ class CubeWidgetExportTest {
 	@Test
 	@DisplayName("The widget type decides how the result under the field tree is drawn, not what is published")
 	void theWidgetTypeBecomesTheDisplay() throws Exception {
-		assertEquals("value", displayOfShown("number"));
+		assertEquals("value", displayOfShown("value"));
 		assertEquals("chart", displayOfShown("chart"));
 		assertEquals("table", displayOfShown("tabulator"));
 		assertEquals("table", displayOfShown("pivot"));

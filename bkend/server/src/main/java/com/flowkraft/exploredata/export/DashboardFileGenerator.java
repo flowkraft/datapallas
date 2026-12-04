@@ -106,11 +106,11 @@ public class DashboardFileGenerator {
             generatePivotConfig(byType(widgets, "pivot")),
             generateSlicerConfig(byType(widgets, "slicer")),
             parametersSpec,
-            generateValueConfig(byType(widgets, "number")),
+            generateValueConfig(byType(widgets, "value")),
             generateMapConfig(byType(widgets, "map")),
-            generateJsonSidecar(byType(widgets, "sankey"),   "sourceField", "targetField", "valueField", "nodePadding", "nodeWidth", "palette"),
+            generateJsonSidecar(byType(widgets, "sankey"),   "sourceField", "targetField", "field", "nodePadding", "nodeWidth", "palette"),
             generateGaugeConfig(byType(widgets, "gauge")),
-            generateJsonSidecar(byType(widgets, "trend"),    "dateField", "valueField", "format", "label"),
+            generateJsonSidecar(byType(widgets, "trend"),    "dateField", "field", "format", "label"),
             generateJsonSidecar(byType(widgets, "progress"), "field", "goal", "label", "format", "color"),
             generateDetailConfig(byType(widgets, "detail")),
             // The live cubes this dashboard declares - the file the runtime reads its cube, its
@@ -225,7 +225,7 @@ public class DashboardFileGenerator {
                "      flex: 1 1 auto;\n" +
                "      min-height: 0;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .number-card {\n" +
+               "    .rb-dashboard-root .value-card {\n" +
                "      display: flex;\n" +
                "      flex-direction: column;\n" +
                "      align-items: flex-start;\n" +
@@ -238,7 +238,7 @@ public class DashboardFileGenerator {
                "      position: relative;\n" +
                "      overflow: hidden;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .number-card::before,\n" +
+               "    .rb-dashboard-root .value-card::before,\n" +
                "    .rb-dashboard-root .kpi-card::before {\n" +
                "      content: '';\n" +
                "      position: absolute;\n" +
@@ -254,7 +254,7 @@ public class DashboardFileGenerator {
                "      position: relative;\n" +
                "      overflow: hidden;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .number-label {\n" +
+               "    .rb-dashboard-root .value-label {\n" +
                "      font-size: 11px;\n" +
                "      font-weight: 600;\n" +
                "      text-transform: uppercase;\n" +
@@ -262,7 +262,7 @@ public class DashboardFileGenerator {
                "      color: var(--color-base-content, #94a3b8);\n" +
                "      margin: 0 0 6px 0;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .number-value {\n" +
+               "    .rb-dashboard-root .value-figure {\n" +
                "      font-size: 28px;\n" +
                "      font-weight: 800;\n" +
                "      color: var(--color-primary, #064e3b);\n" +
@@ -330,7 +330,7 @@ public class DashboardFileGenerator {
 
     /** The data widgets a title and a subtitle can sit over (#23): every one but the layout pieces. */
     private static final Set<String> HEADED_TYPES = Set.of(
-        "chart", "tabulator", "pivot", "number", "map", "sankey", "gauge", "trend", "progress", "detail");
+        "chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail");
 
     /**
      * A data widget's title and subtitle (#23), set in its Display tab, as the first lines of its
@@ -415,25 +415,25 @@ public class DashboardFileGenerator {
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-tabulator %s%s></rb-tabulator>\n    </div>", style, attrs, drillFieldsAttr(w));
             case "pivot" ->
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-pivot-table %s></rb-pivot-table>\n    </div>", style, attrs);
-            case "number" -> {
+            case "value" -> {
                 Map<String, Object> dc = displayConfig(w);
-                String numberField  = resolveNumberField(w, dc);
-                String numberFormat = strOr(dc, "numberFormat", "");
-                if (numberFormat.isEmpty())
-                    numberFormat = isCurrencyFieldName(numberField) ? "currency" : "number";
-                String numberLabel  = strOr(dc, "numberLabel",  numberField);
-                // What the author typed around the number, kept out of the markup when empty so
+                String field  = resolveValueField(w, dc);
+                String format = strOr(dc, "format", "");
+                if (format.isEmpty())
+                    format = isCurrencyFieldName(field) ? "currency" : "number";
+                String label  = strOr(dc, "label",  field);
+                // What the author typed around the value, kept out of the markup when empty so
                 // the component's own default stands.
-                String numberPrefix = strOr(dc, "numberPrefix", "");
-                String numberSuffix = strOr(dc, "numberSuffix", "");
+                String prefix = strOr(dc, "prefix", "");
+                String suffix = strOr(dc, "suffix", "");
                 yield String.format(
-                    "    <div class=\"grid-item number-card\" style=\"%s\">\n" +
-                    "      <p class=\"number-label\">%s</p>\n" +
-                    "      <p class=\"number-value\"><rb-value %s field=\"%s\" format=\"%s\"%s%s></rb-value></p>\n" +
+                    "    <div class=\"grid-item value-card\" style=\"%s\">\n" +
+                    "      <p class=\"value-label\">%s</p>\n" +
+                    "      <p class=\"value-figure\"><rb-value %s field=\"%s\" format=\"%s\"%s%s></rb-value></p>\n" +
                     "    </div>", style,
-                    numberLabel, attrs, numberField, numberFormat,
-                    numberPrefix.isEmpty() ? "" : " prefix=\"" + escapeHtmlAttr(numberPrefix) + "\"",
-                    numberSuffix.isEmpty() ? "" : " suffix=\"" + escapeHtmlAttr(numberSuffix) + "\"");
+                    label, attrs, field, format,
+                    prefix.isEmpty() ? "" : " prefix=\"" + escapeHtmlAttr(prefix) + "\"",
+                    suffix.isEmpty() ? "" : " suffix=\"" + escapeHtmlAttr(suffix) + "\"");
             }
             case "map" ->
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-map %s></rb-map>\n    </div>", style, attrs);
@@ -776,10 +776,10 @@ public class DashboardFileGenerator {
         if (maps.isEmpty()) return "";
         Map<String, Object> out = new LinkedHashMap<>();
         // A map has no DSL of its own, so `clicksFilter` - whether a click on a region or a point
-        // selects its dimension value, like a slicer pick (`slicer-filters.ts`) - is one of these
+        // selects its region value, like a slicer pick (`slicer-filters.ts`) - is one of these
         // keys, and travels to the published map the way every other map setting does.
-        List<String> keys = List.of("mapType", "region", "dimension", "metric",
-            "latField", "lonField", "geoJsonUrl", "geoJsonKey",
+        List<String> keys = List.of("mapType", "region", "field", "regionField",
+            "latitudeField", "longitudeField", "geoJsonUrl", "geoJsonKey",
             "tileUrl", "attribution", "colorScale", "zoom", "center", "fitBounds",
             "clicksFilter");
         for (Map<String, Object> w : maps) {
@@ -794,61 +794,55 @@ public class DashboardFileGenerator {
         return PRETTY_JSON.writeValueAsString(out) + "\n";
     }
 
-    // ── Value / Number Config (JSON) ──────────────────────────────────────────
+    // ── Value Config (JSON) ──────────────────────────────────────────────────
 
-    private static String generateValueConfig(List<Map<String, Object>> numbers) throws Exception {
-        if (numbers.isEmpty()) return "";
+    /**
+     * What rb-value reads of its own ({@code ValueOptions}): the field and the format. The label,
+     * prefix and suffix are the published card's, around the component ({@link #widgetHtml}).
+     */
+    private static String generateValueConfig(List<Map<String, Object>> values) throws Exception {
+        if (values.isEmpty()) return "";
         Map<String, Object> out = new LinkedHashMap<>();
-        // numberField gets resolved via resolveNumberField (visual-mode SQL alias
-        // derivation) — copying it raw produces stale source-column names like
-        // `equity` / `qty` / `net_pnl` instead of the actual aggregate aliases
-        // `equity_avg` / `qty_count` / `net_pnl_max` the script returns.
-        Map<String, String> mapping = new LinkedHashMap<>();
-        mapping.put("numberFormat",   "format");
-        mapping.put("numberLabel",    "label");
-        mapping.put("numberPrefix",   "prefix");
-        mapping.put("numberSuffix",   "suffix");
-        mapping.put("numberDecimals", "decimals");
-        for (Map<String, Object> w : numbers) {
+        for (Map<String, Object> w : values) {
             Map<String, Object> cfg = displayConfig(w);
             Map<String, Object> entry = new LinkedHashMap<>();
-            String resolvedField = resolveNumberField(w, cfg);
+            // The field is resolved (visual-mode SQL alias derivation): copied raw it would name
+            // the source column (`net_pnl`) instead of the alias the script returns (`net_pnl_max`).
+            String resolvedField = resolveValueField(w, cfg);
             if (!resolvedField.isEmpty()) entry.put("field", resolvedField);
-            for (Map.Entry<String, String> e : mapping.entrySet()) {
-                Object v = cfg.get(e.getKey());
-                if (v != null && !v.toString().isEmpty()) entry.put(e.getValue(), v);
-            }
+            String format = strOr(cfg, "format", "");
+            if (!format.isEmpty()) entry.put("format", format);
             out.put(componentId(w), entry);
         }
         return PRETTY_JSON.writeValueAsString(out) + "\n";
     }
 
     /**
-     * Resolve the SQL alias for a Number widget's chosen field. The displayConfig's
-     * `numberField` is the source-table column name (e.g. `net_pnl`); the actual
+     * Resolve the SQL alias for a value widget's chosen field. The displayConfig's
+     * `field` is the source-table column name (e.g. `net_pnl`); the actual
      * SQL the script generates aliases the aggregate (e.g. `MAX(net_pnl) AS net_pnl_max`).
      * The published `<rb-value field="...">` must reference the alias, not the source.
      *
      * Visual mode: derive from the visualQuery's summarize. Formula matches
      * sql-builder.ts:154 — `{field}_{aggregation}` (lowercase), or `count` for COUNT(*).
-     * numberField may name the source column or the alias itself (the Canvas's value picker stores
+     * The field may name the source column or the alias itself (the Canvas's value picker stores
      * the alias, `qty_sum`). If it matches no summarize entry, fall back to first summarize alias.
      *
      * SQL mode: returns empty — rb-value falls back to the first result column,
-     * which is the right thing for the typical Number widget (one summary column).
+     * which is the right thing for the typical value widget (one summary column).
      */
     @SuppressWarnings("unchecked")
-    private static String resolveNumberField(Map<String, Object> widget, Map<String, Object> dc) {
-        String numberField = strOr(dc, "numberField", "");
+    private static String resolveValueField(Map<String, Object> widget, Map<String, Object> dc) {
+        String chosen = strOr(dc, "field", "");
         Object dsObj = widget.get("dataSource");
-        if (!(dsObj instanceof Map<?, ?> ds)) return numberField;
+        if (!(dsObj instanceof Map<?, ?> ds)) return chosen;
         String mode = strOr((Map<String, Object>) ds, "mode", "");
         if (!"visual".equals(mode) && !mode.isEmpty()) return ""; // SQL/AI-SQL — let rb-value pick first column
 
         Object vqObj = ((Map<String, Object>) ds).get("visualQuery");
-        if (!(vqObj instanceof Map<?, ?> vq)) return numberField;
+        if (!(vqObj instanceof Map<?, ?> vq)) return chosen;
         Object summObj = ((Map<String, Object>) vq).get("summarize");
-        if (!(summObj instanceof List<?> summList) || summList.isEmpty()) return numberField;
+        if (!(summObj instanceof List<?> summList) || summList.isEmpty()) return chosen;
 
         // Build alias from first matching summarize entry (or first entry if no match).
         String firstAlias = null;
@@ -861,9 +855,9 @@ public class DashboardFileGenerator {
                 ? "count"
                 : field + "_" + aggregation;
             if (firstAlias == null) firstAlias = alias;
-            if (field.equals(numberField) || alias.equals(numberField)) return alias;
+            if (field.equals(chosen) || alias.equals(chosen)) return alias;
         }
-        return firstAlias != null ? firstAlias : numberField;
+        return firstAlias != null ? firstAlias : chosen;
     }
 
     /**
@@ -893,7 +887,7 @@ public class DashboardFileGenerator {
      * gaugeBands, gaugeBandsReverse) into the wire shape the rb-gauge web component
      * consumes (unprefixed: format, bands). Reading gauge config via the generic
      * sidecar would silently drop these fields because of the prefix mismatch —
-     * see Plan: "Fix canvas-vs-published drift on Gauge + Number + Chart widgets".
+     * see Plan: "Fix canvas-vs-published drift on Gauge + Value + Chart widgets".
      *
      * <p>Mirrors the canvas-side resolution in
      * {@code asbl/.../components/explore-data/widgets/GaugeWidget.tsx}:
@@ -902,7 +896,7 @@ public class DashboardFileGenerator {
      *       "Higher = worse" risk metrics render green-on-left / red-on-right.</li>
      *   <li>{@code gaugeFormat} unset → default to {@code "currency"} when the
      *       picked field name matches the currency heuristic, else {@code "number"}.
-     *       Mirrors the Number widget's auto-detect at {@link #widgetHtml}.</li>
+     *       Mirrors the value widget's auto-detect at {@link #widgetHtml}.</li>
      * </ul>
      */
     private static String generateGaugeConfig(List<Map<String, Object>> widgets) throws Exception {
@@ -1072,7 +1066,7 @@ public class DashboardFileGenerator {
         Map<String, Object> dc = displayConfig(widget);
         // Primary: field/table name derived from data binding — most precise
         String raw = switch (type) {
-            case "number"      -> strOr(dc, "numberField",  "");
+            case "value"       -> strOr(dc, "field",        "");
             case "chart"       -> { List<String> f = listOfStr(dc, "xFields");   yield f.isEmpty() ? "" : f.get(0); }
             case "tabulator"   -> visualQueryTable(widget);
             case "pivot"       -> { List<String> r = listOfStr(dc, "pivotRows"); yield r.isEmpty() ? "" : r.get(0); }
@@ -1085,7 +1079,7 @@ public class DashboardFileGenerator {
         if (!raw.isBlank()) return slugify(raw);
         // Fallback: user-provided title/label — semantic because the user chose it
         String label = switch (type) {
-            case "number"      -> strOr(dc, "numberLabel",     "");
+            case "value"       -> strOr(dc, "label",           "");
             case "chart"       -> strOr(dc, "chartTitle",      "");
             case "slicer" -> slicerLabel(widget);
             case "gauge"       -> strOr(dc, "label",           "");

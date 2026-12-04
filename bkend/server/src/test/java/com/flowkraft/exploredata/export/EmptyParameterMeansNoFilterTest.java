@@ -233,7 +233,7 @@ class EmptyParameterMeansNoFilterTest {
 	@Test
 	void the_assembled_script_names_the_pane_parameter_nobody_declared() throws Exception {
 		String script = ScriptAssembler.assemble(slicerCanvas(), List.of()).text();
-		assertTrue(script.contains("component('number_a') {"), "the KPI answers its own component:\n" + script);
+		assertTrue(script.contains("component('value_a') {"), "the KPI answers its own component:\n" + script);
 		assertTrue(script.contains("WHERE stage IN (:__slicer_stage)"),
 				"the slicer's pick is a value of the query, never text in it:\n" + script);
 		assertFalse(script.contains("${"), "no value is pasted into the SQL:\n" + script);
@@ -358,7 +358,7 @@ class EmptyParameterMeansNoFilterTest {
 		filteredSource.put("slicerSql", SLICER_FILTERED_SQL);
 		Map<String, Object> kpi = new LinkedHashMap<>();
 		kpi.put("id", "w-a");
-		kpi.put("type", "number");
+		kpi.put("type", "value");
 		kpi.put("dataSource", filteredSource);
 
 		Map<String, Object> slicerSource = new LinkedHashMap<>();
@@ -378,7 +378,7 @@ class EmptyParameterMeansNoFilterTest {
 		Map<String, Object> values = new LinkedHashMap<>();
 		values.put("__slicer_stage", picked);
 		Map<String, List<Map<String, Object>>> reported = runPublished(connection, values);
-		List<Map<String, Object>> rows = reported.get("number_a");
+		List<Map<String, Object>> rows = reported.get("value_a");
 		if (rows == null || rows.isEmpty())
 			throw new IllegalStateException("the KPI reported no rows: " + reported);
 		return ((Number) rows.get(0).values().iterator().next()).longValue();

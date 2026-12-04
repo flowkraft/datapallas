@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_marginpct_margin (type=number, dataSource=visual) ───
-component('number_marginpct_margin') {
+// ─── Widget: value_marginpct_margin (type=value, dataSource=visual) ───
+component('value_marginpct_margin') {
     query('''
 SELECT
   1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS "MarginPct"
@@ -19,8 +19,8 @@ WHERE dash_demo.orders.order_ts < :dateTo__next_day
 ''')
 }
 
-// ─── Widget: number_grossprofit_profit (type=number, dataSource=visual) ───
-component('number_grossprofit_profit') {
+// ─── Widget: value_grossprofit_profit (type=value, dataSource=visual) ───
+component('value_grossprofit_profit') {
     query('''
 SELECT
   (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4))) AS "GrossProfit"
@@ -33,8 +33,8 @@ WHERE dash_demo.orders.order_ts < :dateTo__next_day
 ''')
 }
 
-// ─── Widget: number_discounts_given_given (type=number, dataSource=sql) ───
-component('number_discounts_given_given') {
+// ─── Widget: value_discounts_given_given (type=value, dataSource=sql) ───
+component('value_discounts_given_given') {
     query('''
 SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given
 FROM dash_demo.order_lines l

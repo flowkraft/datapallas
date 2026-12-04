@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_stock_value_value (type=number, dataSource=sql) ───
-component('number_stock_value_value') {
+// ─── Widget: value_stock_value_value (type=value, dataSource=sql) ───
+component('value_stock_value_value') {
     query('''
 SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value
 FROM dash_demo.stock_levels sl
@@ -18,8 +18,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_skus_below_reorder_reorder (type=number, dataSource=sql) ───
-component('number_skus_below_reorder_reorder') {
+// ─── Widget: value_skus_below_reorder_reorder (type=value, dataSource=sql) ───
+component('value_skus_below_reorder_reorder') {
     query('''
 SELECT count(*) AS skus_below_reorder
 FROM dash_demo.stock_levels sl
@@ -32,8 +32,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_slow_mover_value_value (type=number, dataSource=sql) ───
-component('number_slow_mover_value_value') {
+// ─── Widget: value_slow_mover_value_value (type=value, dataSource=sql) ───
+component('value_slow_mover_value_value') {
     query('''
 SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value
 FROM dash_demo.stock_levels sl

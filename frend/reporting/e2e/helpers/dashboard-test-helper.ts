@@ -257,7 +257,7 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   // Primary: field/table name derived from data binding — most precise
   let raw = '';
   switch (type) {
-    case 'number':      raw = (dc.numberField as string) ?? ''; break;
+    case 'value':       raw = (dc.field as string) ?? ''; break;
     case 'chart':       raw = ((dc.xFields as string[]) ?? [])[0] ?? ''; break;
     case 'tabulator':   raw = w.dataSource?.visualQuery?.table ?? ''; break;
     case 'pivot':       raw = ((dc.pivotRows as string[]) ?? [])[0] ?? ''; break;
@@ -270,7 +270,7 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   // Fallback: user-provided title/label — semantic because the user chose it
   let label = '';
   switch (type) {
-    case 'number':      label = (dc.numberLabel     as string) ?? ''; break;
+    case 'value':       label = (dc.label           as string) ?? ''; break;
     case 'chart':       label = (dc.chartTitle      as string) ?? ''; break;
     case 'slicer': label = slicerDsl(dc, 'label', 'slicerLabel'); break;
     case 'gauge':       label = (dc.label           as string) ?? ''; break;

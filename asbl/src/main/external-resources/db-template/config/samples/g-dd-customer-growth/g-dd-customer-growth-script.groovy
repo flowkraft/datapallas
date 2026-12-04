@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_customer_id_count_customers (type=number, dataSource=visual) ───
-component('number_customer_id_count_customers') {
+// ─── Widget: value_customer_id_count_customers (type=value, dataSource=visual) ───
+component('value_customer_id_count_customers') {
     query('''
 SELECT COUNT("customer_id") AS "customer_id_count"
 FROM "dash_demo"."customers"
@@ -16,8 +16,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_new_customers_days (type=number, dataSource=sql) ───
-component('number_new_customers_days') {
+// ─── Widget: value_new_customers_days (type=value, dataSource=sql) ───
+component('value_new_customers_days') {
     query('''
 SELECT count(*) AS new_customers
 FROM dash_demo.customers c
@@ -45,8 +45,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_repeat_buyer_pct_buyers (type=number, dataSource=sql) ───
-component('number_repeat_buyer_pct_buyers') {
+// ─── Widget: value_repeat_buyer_pct_buyers (type=value, dataSource=sql) ───
+component('value_repeat_buyer_pct_buyers') {
     query('''
 SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct
 FROM (SELECT (SELECT count(*) FROM dash_demo.orders o

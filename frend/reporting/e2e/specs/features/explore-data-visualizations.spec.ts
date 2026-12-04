@@ -70,7 +70,7 @@
 //
 // Principles:
 //   • No .catch() swallowing — every assertion must fail the test on real failure
-//   • Use specific IDs (#selectNumberField, aria-pressed, etc.) not structural selectors
+//   • Use specific IDs (#selectValueField, aria-pressed, etc.) not structural selectors
 //   • test names / test.step() not console.log for area/widget labels
 //   • Real data contexts: scalar SQL for number/gauge/progress, categorical SQL for
 //     chart/map, temporal SQL for trend, 2-dim SQL for pivot/sankey
@@ -83,9 +83,9 @@
 //   number:     SQL — scalar: SELECT SUM(Freight) as total_freight FROM Orders
 //   map:        SQL — ShipCountry + SUM(Freight) (ShipCountry → region map)
 //   sankey:     SQL — CustomerID + ShipCountry + SUM(Freight) (2 dims → sankey)
-//   gauge:      SQL — scalar (same as number)
+//   gauge:      SQL — scalar (same as value)
 //   trend:      SQL — temporal: order_month + SUM(Freight)
-//   progress:   SQL — scalar (same as number)
+//   progress:   SQL — scalar (same as value)
 //   detail:     Categories raw drop (8 rows, always sensible)
 //
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -350,8 +350,8 @@ test.describe('Data Canvas Visualizations', () => {
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
     await clickDataTab(page);
-    await switchToWidget(page, 'number');
-    await assertWidgetRenders(page, 'number');
+    await switchToWidget(page, 'value');
+    await assertWidgetRenders(page, 'value');
     console.log('[A-4] DONE — number widget visible');
   });
 
@@ -547,7 +547,7 @@ test.describe('Data Canvas Visualizations', () => {
         .locator('[id^="btnVisualizeAs-"]')
         .evaluateAll((els) => els.map((el) => el.id.replace('btnVisualizeAs-', '')));
       // number must be #1 for scalar KPI (1 row × 1 numeric column)
-      expect(mainGridIds[0]).toBe('number');
+      expect(mainGridIds[0]).toBe('value');
       expect(mainGridIds).toContain('gauge');
       expect(mainGridIds).toContain('progress');
       console.log('[C-1] DONE — scalar SQL detected, palette shows number as #1 KPI widget');
@@ -725,7 +725,7 @@ test.describe('Data Canvas Visualizations', () => {
   //
   // Key assertions (no structural selectors — use named IDs):
   //   chart    → aria-pressed="true" on #btnChartType-bar (categorical → bar)
-  //   number   → #selectNumberField has a value
+  //   value    → #selectValueField has a value
   //   trend    → #selectTrendDate + #selectTrendValue have values
   //   map      → #btnMapType-region has aria-pressed="true" (ShipCountry → region)
   //   gauge    → #selectGaugeField has a value; #inputGaugeMin/#inputGaugeMax present
@@ -798,24 +798,24 @@ test.describe('Data Canvas Visualizations', () => {
     console.log('[D-chart-multi] DONE — scatter is #1 for multi-measure data');
   });
 
-  test('D-number: scalar → #selectNumberField has value', async () => {
+  test('D-value: scalar → #selectValueField has value', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[D-number] START — scalar SQL, assert #selectNumberField pre-selected to total_freight');
+    console.log('[D-value] START — scalar SQL, assert #selectValueField pre-selected to total_freight');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'D — Number | Auto-pick total_freight');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
     await runSqlQuery(page, SQL_SCALAR);
     await clickDataTab(page);
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await clickDisplayTab(page);
-    await expect(page.locator('#configPanel-number')).toBeVisible({ timeout: 5_000 });
-    const fieldSelect = page.locator('#selectNumberField');
+    await expect(page.locator('#configPanel-value')).toBeVisible({ timeout: 5_000 });
+    const fieldSelect = page.locator('#selectValueField');
     await fieldSelect.waitFor({ state: 'visible', timeout: 3_000 });
     // Auto-pick should have pre-selected total_freight
     const val = await fieldSelect.inputValue();
     expect(val).toBeTruthy();
     expect(val).toBe('total_freight');
-    console.log('[D-number] DONE — number field auto-picked');
+    console.log('[D-value] DONE — number field auto-picked');
   });
 
   test('D-trend: temporal → #selectTrendDate + #selectTrendValue have values', async () => {

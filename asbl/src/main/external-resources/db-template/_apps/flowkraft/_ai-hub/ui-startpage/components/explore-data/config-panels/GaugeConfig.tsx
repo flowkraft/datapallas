@@ -34,7 +34,7 @@ interface GaugeConfigProps {
 }
 
 export function GaugeConfig({ config, columns, onChange }: GaugeConfigProps) {
-  // `effective = config || autoPick || fallback` — see NumberConfig for the
+  // `effective = config || autoPick || fallback` — see ValueConfig for the
   // rationale. Mirrors GaugeWidget.tsx's render-side field resolution.
   const configField = (config.field as string) || "";
   const autoField = pickGaugeField(columns).field ?? "";

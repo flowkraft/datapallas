@@ -24,7 +24,7 @@
       },
       {
         "id": "w-dd18-kpi-headcount",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -69,12 +69,12 @@
           "generatedSql": "SELECT\n  COUNT(CASE WHEN (dash_demo.employees.termination_date IS NULL) THEN 1 END) AS \"Headcount\"\nFROM dash_demo.employees\nLEFT JOIN dash_demo.departments ON dash_demo.employees.department_id = dash_demo.departments.department_id\nLEFT JOIN dash_demo.geo_cities ON dash_demo.employees.city_id = dash_demo.geo_cities.city_id\nWHERE dash_demo.departments.name = ${department}\n  AND dash_demo.geo_cities.country = ${country}"
         },
         "displayConfig": {
-          "numberField": "Headcount",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "Headcount",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Headcount"
+          "label": "Headcount"
         },
         "columns": [
           {
@@ -95,7 +95,7 @@
       },
       {
         "id": "w-dd18-kpi-hires-ytd",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -122,12 +122,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "hires_ytd",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "hires_ytd",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Hires YTD"
+          "label": "Hires YTD"
         },
         "columns": [
           {
@@ -148,7 +148,7 @@
       },
       {
         "id": "w-dd18-kpi-leavers-ytd",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -175,12 +175,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "leavers_ytd",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "leavers_ytd",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Leavers YTD"
+          "label": "Leavers YTD"
         },
         "columns": [
           {

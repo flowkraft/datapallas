@@ -19,7 +19,7 @@ public class SankeyOptions {
     private String targetField;
 
     // Link weight column (numeric measure)
-    private String valueField;
+    private String field;
 
     // Vertical spacing between nodes (default: 12)
     private Double nodePadding;
@@ -39,8 +39,8 @@ public class SankeyOptions {
     public String getTargetField() { return targetField; }
     public void setTargetField(String targetField) { this.targetField = targetField; }
 
-    public String getValueField() { return valueField; }
-    public void setValueField(String valueField) { this.valueField = valueField; }
+    public String getField() { return field; }
+    public void setField(String field) { this.field = field; }
 
     public Double getNodePadding() { return nodePadding; }
     public void setNodePadding(Double nodePadding) { this.nodePadding = nodePadding; }

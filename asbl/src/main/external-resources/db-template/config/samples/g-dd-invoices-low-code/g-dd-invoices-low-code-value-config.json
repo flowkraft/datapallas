@@ -1,20 +1,16 @@
 {
-  "number_billed_this_month_month" : {
-    "format" : "currency",
-    "label" : "Billed this month"
+  "value_billed_this_month_month" : {
+    "format" : "currency"
   },
-  "number_collected_this_month_month" : {
-    "format" : "currency",
-    "label" : "Collected this month"
+  "value_collected_this_month_month" : {
+    "format" : "currency"
   },
-  "number_openamount_amount" : {
+  "value_openamount_amount" : {
     "field" : "OpenAmount",
-    "format" : "currency",
-    "label" : "Open amount"
+    "format" : "currency"
   },
-  "number_overdueamount_amount" : {
+  "value_overdueamount_amount" : {
     "field" : "OverdueAmount",
-    "format" : "currency",
-    "label" : "Overdue amount"
+    "format" : "currency"
   }
 }

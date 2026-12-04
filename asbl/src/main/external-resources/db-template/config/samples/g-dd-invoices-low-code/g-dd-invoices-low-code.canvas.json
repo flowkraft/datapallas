@@ -24,7 +24,7 @@
       },
       {
         "id": "w-dd13-kpi-billed-this-month",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -52,9 +52,9 @@
             "autoColumns": true
           },
           "userPicked": true,
-          "numberField": "billed_this_month",
-          "numberFormat": "currency",
-          "numberLabel": "Billed this month"
+          "field": "billed_this_month",
+          "format": "currency",
+          "label": "Billed this month"
         },
         "columns": [
           {
@@ -75,7 +75,7 @@
       },
       {
         "id": "w-dd13-kpi-collected-this-month",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -103,9 +103,9 @@
             "autoColumns": true
           },
           "userPicked": true,
-          "numberField": "collected_this_month",
-          "numberFormat": "currency",
-          "numberLabel": "Collected this month"
+          "field": "collected_this_month",
+          "format": "currency",
+          "label": "Collected this month"
         },
         "columns": [
           {
@@ -126,7 +126,7 @@
       },
       {
         "id": "w-dd13-kpi-open-amount",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -165,12 +165,12 @@
               "currency": "EUR"
             }
           },
-          "numberField": "OpenAmount",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "OpenAmount",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Open amount"
+          "label": "Open amount"
         },
         "columns": [],
         "shape": {
@@ -180,7 +180,7 @@
       },
       {
         "id": "w-dd13-kpi-overdue-amount",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -219,12 +219,12 @@
               "currency": "EUR"
             }
           },
-          "numberField": "OverdueAmount",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "OverdueAmount",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Overdue amount"
+          "label": "Overdue amount"
         },
         "columns": [],
         "shape": {

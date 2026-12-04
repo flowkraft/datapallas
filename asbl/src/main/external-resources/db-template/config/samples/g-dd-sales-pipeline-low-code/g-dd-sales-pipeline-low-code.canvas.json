@@ -24,7 +24,7 @@
       },
       {
         "id": "w-dd07-kpi-open-pipeline",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -80,12 +80,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "amount_sum",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "amount_sum",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Open pipeline"
+          "label": "Open pipeline"
         },
         "columns": [
           {
@@ -106,7 +106,7 @@
       },
       {
         "id": "w-dd07-kpi-weighted-pipeline",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -171,12 +171,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "weighted_sum",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "weighted_sum",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Weighted pipeline"
+          "label": "Weighted pipeline"
         },
         "columns": [
           {
@@ -264,7 +264,7 @@
       },
       {
         "id": "w-dd07-kpi-next-quarter-cover",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -292,9 +292,9 @@
             "autoColumns": true
           },
           "userPicked": true,
-          "numberField": "next_quarter_cover",
-          "numberFormat": "number",
-          "numberLabel": "Next quarter's pipeline / its quota"
+          "field": "next_quarter_cover",
+          "format": "number",
+          "label": "Next quarter's pipeline / its quota"
         },
         "columns": [
           {

@@ -593,13 +593,13 @@ export function ChartWidget({ widgetId }: ChartWidgetProps) {
           </button>
           {autoErr && <p className="mt-2 text-[11px] text-error">{autoErr}</p>}
           <button
-            id={`btnShowAsNumber-${widgetId}`}
+            id={`btnShowAsValue-${widgetId}`}
             type="button"
-            onClick={() => widget && changeWidgetRenderMode(widget.id, "number")}
+            onClick={() => widget && changeWidgetRenderMode(widget.id, "value")}
             className="block mx-auto mt-2 text-[11px] text-base-content/60 hover:text-base-content"
           >
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="inline w-3 h-3 mr-1"><path strokeLinecap="round" strokeLinejoin="round" d="M5.25 8.25h15m-16.5 7.5h15m-1.8-13.5-3.9 19.5m-2.1-19.5-3.9 19.5" /></svg>
-            Show as Number instead
+            Show as a value instead
           </button>
         </div>
       </div>

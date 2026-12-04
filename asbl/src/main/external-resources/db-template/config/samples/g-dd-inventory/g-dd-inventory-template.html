@@ -40,7 +40,7 @@
       flex: 1 1 auto;
       min-height: 0;
     }
-    .rb-dashboard-root .number-card {
+    .rb-dashboard-root .value-card {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -53,7 +53,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-card::before,
+    .rb-dashboard-root .value-card::before,
     .rb-dashboard-root .kpi-card::before {
       content: '';
       position: absolute;
@@ -69,7 +69,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-label {
+    .rb-dashboard-root .value-label {
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
@@ -77,7 +77,7 @@
       color: var(--color-base-content, #94a3b8);
       margin: 0 0 6px 0;
     }
-    .rb-dashboard-root .number-value {
+    .rb-dashboard-root .value-figure {
       font-size: 28px;
       font-weight: 800;
       color: var(--color-primary, #064e3b);
@@ -141,17 +141,17 @@
 <p>The money in stock, the size of today's ordering job and the money stuck, then where there is room and what to clear, then the list to act on. <strong>Below reorder level only</strong> is ticked, so the table is today's reorder list; untick it to see all 1,000 stock rows. It moves the table alone - the three numbers keep their own meaning. Space used counts everything in a building, so it does not narrow with <strong>Category</strong>.</p>
 </div>
     </div>
-    <div class="grid-item number-card" style="grid-column: 1 / span 4; grid-row: 2 / span 2;">
-      <p class="number-label">Stock value</p>
-      <p class="number-value"><rb-value report-id="g-dd-inventory" api-base-url="http://localhost:9090/api" component-id="number_stock_value_value" field="" format="currency"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 1 / span 4; grid-row: 2 / span 2;">
+      <p class="value-label">Stock value</p>
+      <p class="value-figure"><rb-value report-id="g-dd-inventory" api-base-url="http://localhost:9090/api" component-id="value_stock_value_value" field="" format="currency"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 5 / span 4; grid-row: 2 / span 2;">
-      <p class="number-label">SKUs below reorder level</p>
-      <p class="number-value"><rb-value report-id="g-dd-inventory" api-base-url="http://localhost:9090/api" component-id="number_skus_below_reorder_reorder" field="" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 5 / span 4; grid-row: 2 / span 2;">
+      <p class="value-label">SKUs below reorder level</p>
+      <p class="value-figure"><rb-value report-id="g-dd-inventory" api-base-url="http://localhost:9090/api" component-id="value_skus_below_reorder_reorder" field="" format="number"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 9 / span 4; grid-row: 2 / span 2;">
-      <p class="number-label">Slow-mover value, no sale in 90 days</p>
-      <p class="number-value"><rb-value report-id="g-dd-inventory" api-base-url="http://localhost:9090/api" component-id="number_slow_mover_value_value" field="" format="currency"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 9 / span 4; grid-row: 2 / span 2;">
+      <p class="value-label">Slow-mover value, no sale in 90 days</p>
+      <p class="value-figure"><rb-value report-id="g-dd-inventory" api-base-url="http://localhost:9090/api" component-id="value_slow_mover_value_value" field="" format="currency"></rb-value></p>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 6; grid-row: 4 / span 5; min-height: 400px;">
       <rb-chart fill-height report-id="g-dd-inventory" api-base-url="http://localhost:9090/api" component-id="chart_dd19-chart-space-used-by-warehouse"></rb-chart>

@@ -588,11 +588,11 @@ electronBeforeAfterAllTest(
         const id = await getLastWidgetId(canvas);
         await tickFields(canvas, [], ['NetRevenue']);
         await waitForWidgetData(canvas, id);
-        await setVisualization(canvas, 'number');
-        await setNumberLabel(canvas, 'Total Revenue');
-        await waitForVizRender(canvas, id, 'number');
+        await setVisualization(canvas, 'value');
+        await setValueLabel(canvas, 'Total Revenue');
+        await waitForVizRender(canvas, id, 'value');
         await captureWidgetCube(canvas, id, [], ['NetRevenue'], '280_20_kpi-revenue-cube');
-        await shotConfigPanel('280_21_kpi-revenue-config', '#configPanel-number'); // right panel Athena described
+        await shotConfigPanel('280_21_kpi-revenue-config', '#configPanel-value'); // right panel Athena described
         await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 2));
         await shotCanvas('280_22_kpi-revenue-canvas');
       }
@@ -609,11 +609,11 @@ electronBeforeAfterAllTest(
         const id = await getLastWidgetId(canvas);
         await tickFields(canvas, [], ['TransactionCount']);
         await waitForWidgetData(canvas, id);
-        await setVisualization(canvas, 'number');
-        await setNumberLabel(canvas, 'Total Sales');
-        await waitForVizRender(canvas, id, 'number');
+        await setVisualization(canvas, 'value');
+        await setValueLabel(canvas, 'Total Sales');
+        await waitForVizRender(canvas, id, 'value');
         await captureWidgetCube(canvas, id, [], ['TransactionCount'], '280_30_kpi-sales-cube');
-        await shotConfigPanel('280_31_kpi-sales-config', '#configPanel-number'); // right-panel Number config
+        await shotConfigPanel('280_31_kpi-sales-config', '#configPanel-value'); // right-panel Number config
         await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 3));
         await shotCanvas('280_32_kpi-sales-canvas');
       }
@@ -630,7 +630,7 @@ electronBeforeAfterAllTest(
         await addCube('northwind-warehouse');
         await selectLastWidget(canvas);
         const id = await getLastWidgetId(canvas);
-        await setVisualization(canvas, 'number');
+        await setVisualization(canvas, 'value');
         // Prefer Athena's OWN answered SQL (chat == editor); else the canonical query.
         const reusable = /select/i.test(athenaParetoSql) && /vw_sales_detail|net_revenue/i.test(athenaParetoSql);
         if (!reusable) console.log('[pareto] Athena SQL not reusable → canonical SQL_PARETO fallback');
@@ -642,11 +642,11 @@ electronBeforeAfterAllTest(
           await runSqlQuery(canvas, SQL_PARETO);
           await waitForWidgetData(canvas, id);
         }
-        await setNumberLabel(canvas, '% of Revenue from Top 20% Customers');
-        await setNumberFormat(canvas, 'percent');
-        await waitForVizRender(canvas, id, 'number');
+        await setValueLabel(canvas, '% of Revenue from Top 20% Customers');
+        await setValueFormat(canvas, 'percent');
+        await waitForVizRender(canvas, id, 'value');
         await captureWidgetSql(canvas, id, '280_42_pareto-sql'); // ring-highlighted widget + its Finetune SQL, pre-arrange
-        await shotConfigPanel('280_43_pareto-config', '#configPanel-number'); // label + Percent format
+        await shotConfigPanel('280_43_pareto-config', '#configPanel-value'); // label + Percent format
         await arrangeWidgets(canvas, canvasId, FINAL_LAYOUT.slice(0, 4));
         await shotCanvas('280_44_pareto-canvas');
       }
@@ -1440,7 +1440,7 @@ async function captureWidgetSql(page: Page, widgetId: string, shot: string): Pro
 async function waitForVizRender(page: Page, widgetId: string, vizType: WidgetType): Promise<void> {
   const el = page.locator(`#widgetViz-${widgetId}`);
   await el.waitFor({ state: 'visible', timeout: 30_000 });
-  if (vizType === 'number') {
+  if (vizType === 'value') {
     await el.evaluate((node) => new Promise<void>((resolve, reject) => {
       const start = Date.now();
       const tick = () => {
@@ -1455,15 +1455,15 @@ async function waitForVizRender(page: Page, widgetId: string, vizType: WidgetTyp
   await page.waitForTimeout(1000);
 }
 
-async function setNumberLabel(page: Page, label: string): Promise<void> {
+async function setValueLabel(page: Page, label: string): Promise<void> {
   await page.locator('#btnDisplayTab').click(); await page.waitForTimeout(800);
-  await page.locator('#inputNumberLabel').fill(label); await page.waitForTimeout(800);
+  await page.locator('#inputValueLabel').fill(label); await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click(); await page.waitForTimeout(800);
 }
 
-async function setNumberFormat(page: Page, format: 'number' | 'currency' | 'percent' | 'raw'): Promise<void> {
+async function setValueFormat(page: Page, format: 'number' | 'currency' | 'percent' | 'raw'): Promise<void> {
   await page.locator('#btnDisplayTab').click(); await page.waitForTimeout(800);
-  await page.locator('#selectNumberFormat').selectOption(format); await page.waitForTimeout(800);
+  await page.locator('#selectValueFormat').selectOption(format); await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click(); await page.waitForTimeout(800);
 }
 

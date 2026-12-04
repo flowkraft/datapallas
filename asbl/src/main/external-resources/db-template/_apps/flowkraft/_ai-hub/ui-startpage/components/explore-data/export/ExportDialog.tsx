@@ -28,7 +28,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
   const isOverride = !!state.exportedReportCode;
 
   const hasWidgets = state.widgets.some((w) =>
-    ["chart", "tabulator", "pivot", "number", "map", "sankey", "gauge", "trend", "progress", "detail"].includes(w.type),
+    ["chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail"].includes(w.type),
   );
 
   const handleSave = async () => {

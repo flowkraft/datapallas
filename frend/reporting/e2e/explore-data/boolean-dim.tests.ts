@@ -26,7 +26,7 @@ describe("DuckDB TINYINT with cardinality=2 is a boolean dim, not a measure", ()
 
   // | 108 | number NOT recommended — Discontinued is a dim, not a standalone KPI |
   it("Number is NOT recommended (Discontinued is a dim, not a standalone KPI)", () => {
-    expect(palette.recommended).not.toContain("number");
+    expect(palette.recommended).not.toContain("value");
   });
 });
 

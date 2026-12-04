@@ -1,6 +1,5 @@
 {
-  "number_active_subscribers_subscribers" : {
-    "format" : "number",
-    "label" : "Active subscribers"
+  "value_active_subscribers_subscribers" : {
+    "format" : "number"
   }
 }

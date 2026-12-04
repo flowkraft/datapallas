@@ -1,14 +1,11 @@
 {
-  "number_payroll_cost_cost" : {
-    "format" : "currency",
-    "label" : "Payroll cost in the period"
+  "value_payroll_cost_cost" : {
+    "format" : "currency"
   },
-  "number_average_gross_pay_pay" : {
-    "format" : "currency",
-    "label" : "Average gross pay"
+  "value_average_gross_pay_pay" : {
+    "format" : "currency"
   },
-  "number_overtime_hours_hours" : {
-    "format" : "number",
-    "label" : "Overtime hours"
+  "value_overtime_hours_hours" : {
+    "format" : "number"
   }
 }

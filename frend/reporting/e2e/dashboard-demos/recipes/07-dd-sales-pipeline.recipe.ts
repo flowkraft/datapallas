@@ -76,19 +76,19 @@ WHERE c.stage NOT IN ('won', 'lost')
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show open pipeline as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show open pipeline as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'open_pipeline', numberLabel: 'Open pipeline', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'open_pipeline', label: 'Open pipeline', format: 'currency' },
       shot: {
         title: 'Set up open pipeline',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -116,23 +116,23 @@ WHERE c.stage NOT IN ('won', 'lost')
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show weighted pipeline as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show weighted pipeline as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'weighted_pipeline',
-        numberLabel: 'Weighted pipeline',
-        numberFormat: 'currency',
+        field: 'weighted_pipeline',
+        label: 'Weighted pipeline',
+        format: 'currency',
       },
       shot: {
         title: 'Set up weighted pipeline',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -217,23 +217,23 @@ WHERE c.stage NOT IN ('won', 'lost')
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show next quarter cover as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show next quarter cover as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'next_quarter_cover',
-        numberLabel: 'Next quarter\'s pipeline / its quota',
-        numberFormat: 'number',
+        field: 'next_quarter_cover',
+        label: 'Next quarter\'s pipeline / its quota',
+        format: 'number',
       },
       shot: {
         title: 'Set up next quarter cover',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

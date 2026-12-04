@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_opentickets_tickets (type=number, dataSource=visual) ───
-component('number_opentickets_tickets') {
+// ─── Widget: value_opentickets_tickets (type=value, dataSource=visual) ───
+component('value_opentickets_tickets') {
     query('''
 SELECT
   COUNT(CASE WHEN (dash_demo.support_tickets.status IN ('open', 'pending')) THEN 1 END) AS "OpenTickets"
@@ -17,8 +17,8 @@ WHERE dash_demo.support_tickets.priority IN (:priority)
 ''')
 }
 
-// ─── Widget: number_opened_last_7_days_days (type=number, dataSource=sql) ───
-component('number_opened_last_7_days_days') {
+// ─── Widget: value_opened_last_7_days_days (type=value, dataSource=sql) ───
+component('value_opened_last_7_days_days') {
     query('''
 SELECT count(*) AS opened_last_7_days
 FROM dash_demo.support_tickets t
@@ -30,8 +30,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_avgfirstresponseminutes_response (type=number, dataSource=visual) ───
-component('number_avgfirstresponseminutes_response') {
+// ─── Widget: value_avgfirstresponseminutes_response (type=value, dataSource=visual) ───
+component('value_avgfirstresponseminutes_response') {
     query('''
 SELECT
   CAST(AVG(CAST(date_diff('minute', dash_demo.support_tickets.opened_ts, dash_demo.support_tickets.first_response_ts) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "AvgFirstResponseMinutes"

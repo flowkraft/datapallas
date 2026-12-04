@@ -40,7 +40,7 @@
       flex: 1 1 auto;
       min-height: 0;
     }
-    .rb-dashboard-root .number-card {
+    .rb-dashboard-root .value-card {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -53,7 +53,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-card::before,
+    .rb-dashboard-root .value-card::before,
     .rb-dashboard-root .kpi-card::before {
       content: '';
       position: absolute;
@@ -69,7 +69,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-label {
+    .rb-dashboard-root .value-label {
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
@@ -77,7 +77,7 @@
       color: var(--color-base-content, #94a3b8);
       margin: 0 0 6px 0;
     }
-    .rb-dashboard-root .number-value {
+    .rb-dashboard-root .value-figure {
       font-size: 28px;
       font-weight: 800;
       color: var(--color-primary, #064e3b);
@@ -144,9 +144,9 @@
     <div class="grid-item kpi-card" style="grid-column: 1 / span 5; grid-row: 2 / span 3;">
       <rb-trend report-id="g-dd-subscriptions-mrr-low-code" api-base-url="http://localhost:9090/api" component-id="trend_month_mrr"></rb-trend>
     </div>
-    <div class="grid-item number-card" style="grid-column: 6 / span 4; grid-row: 2 / span 3;">
-      <p class="number-label">Active subscribers</p>
-      <p class="number-value"><rb-value report-id="g-dd-subscriptions-mrr-low-code" api-base-url="http://localhost:9090/api" component-id="number_count_subscribers" field="count" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 6 / span 4; grid-row: 2 / span 3;">
+      <p class="value-label">Active subscribers</p>
+      <p class="value-figure"><rb-value report-id="g-dd-subscriptions-mrr-low-code" api-base-url="http://localhost:9090/api" component-id="value_count_subscribers" field="count" format="number"></rb-value></p>
     </div>
     <div class="grid-item kpi-card" style="grid-column: 10 / span 3; grid-row: 2 / span 3;">
       <rb-gauge report-id="g-dd-subscriptions-mrr-low-code" api-base-url="http://localhost:9090/api" component-id="gauge_churn_last_month_month"></rb-gauge>

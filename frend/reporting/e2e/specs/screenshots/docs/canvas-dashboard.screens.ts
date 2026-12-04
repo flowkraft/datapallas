@@ -101,9 +101,9 @@ ORDER BY 1`;
 
 /** Pareto KPI: what % of revenue comes from the top 20% of customers?
  *  Distribution math (sort, slice, ratio) is the natural Finetune-Groovy use
- *  case. Returns a single-row List<Map>; the Number widget reads the first
+ *  case. Returns a single-row List<Map>; the value widget reads the first
  *  numeric field — and uses the FIELD NAME as the user-facing label when no
- *  `displayConfig.numberLabel` is set. So instead of a snake_case identifier,
+ *  `displayConfig.label` is set. So instead of a snake_case identifier,
  *  emit human-friendly labels directly via Groovy quoted-key map syntax. */
 const GROOVY_PARETO = `def rows = ctx.dbSql.rows("""
     SELECT cu.CompanyName AS customer,
@@ -128,7 +128,7 @@ return [[
 // NOTE on the `/ 100.0`: rb-value's "percent" formatter does
 // `Math.round(value * 100) + '%'` — it MULTIPLIES by 100 because it expects a
 // fraction (0..1). Returning 0.36 lets us flip Format → "Percent" in the
-// Number widget Display panel and render "36%" cleanly. If we returned 36 the
+// value widget Display panel and render "36%" cleanly. If we returned 36 the
 // percent formatter would emit "3600%". Same constraint as any
 // dashboard tool that distinguishes "share as fraction" from "share as percent".
 
@@ -189,7 +189,7 @@ async function waitForWidgetData(
         return { phase: 'error' as const, message: (errorEl.textContent || '').trim().slice(0, 300) };
       }
       // Any rb-* viz tag means the widget has data and rendered (or is at
-      // least mid-mount with the data prop pushed). For Number widgets we
+      // least mid-mount with the data prop pushed). For value widgets we
       // also accept rb-value showing dots — the secondary content-poll in
       // waitForVizRender catches that residual case.
       const viz = widget.querySelector(
@@ -250,7 +250,7 @@ async function setVisualization(page: Page, vizType: WidgetType): Promise<void> 
 }
 
 /** Tick visual checkboxes for the given dim/measure names. Empty `dims` is
- *  valid (single-cell scalar, e.g. for KPI Number widgets that just want
+ *  valid (single-cell scalar, e.g. for KPI value widgets that just want
  *  SUM(measure) with no breakdown — the cube SQL generator skips GROUP BY
  *  when no dim is selected, see CubeSqlGenerator.java:217).
  *
@@ -326,7 +326,7 @@ async function tickFields(
  *  because the Agora container can be slow on first query after a cold
  *  start (esp. when this spec runs after canvas.screens.ts + cubes.screens.ts).
  *
- *  Number widgets need a deeper check than "element is visible". rb-value
+ *  value widgets need a deeper check than "element is visible". rb-value
  *  initializes with `loading=true` and renders the literal text "..." (its
  *  own loading dots) until React's useEffect fires `el.data = result.data`.
  *  At mount time the element is visible but the inner span shows "..." —
@@ -334,7 +334,7 @@ async function tickFields(
  *  Wait until textContent stops being "..." and starts looking like the
  *  rendered value (a digit or currency symbol). Only the first widget on a
  *  cold Agora usually needs this extra wait, but the check is cheap so we
- *  apply it to every Number widget. */
+ *  apply it to every value widget. */
 /** Final compact layout for the dashboard's 7 widgets (1 title text + 6 data).
  *  Used by `arrangeAndHighlight` to compact the canvas after EACH widget
  *  addition so all widgets-so-far stay visible in the 900px viewport. The
@@ -470,7 +470,7 @@ async function waitForVizRender(page: Page, vizType: WidgetType): Promise<void> 
   const sel = WEB_COMPONENT[vizType];
   const el = page.locator(sel).last();
   await el.waitFor({ state: 'visible', timeout: 30_000 });
-  if (vizType === 'number') {
+  if (vizType === 'value') {
     await el.evaluate(
       (node) => new Promise<void>((resolve, reject) => {
         const start = Date.now();
@@ -492,40 +492,40 @@ async function waitForVizRender(page: Page, vizType: WidgetType): Promise<void> 
  *  generated label (which falls back to the field/measure name — e.g. raw
  *  cube measure names "OrderCount" or Groovy keys like "Top 20% Share" leak
  *  to the user). Setting the label via the Display panel writes
- *  `displayConfig.numberLabel`, which is preserved through Publish into the
+ *  `displayConfig.label`, which is preserved through Publish into the
  *  exported DSL — so the published dashboard renders the friendly label too.
  *
  *  Switches back to the Data tab afterwards so the next step (which expects
  *  the cube tree / SQL editor) sees a familiar panel state. */
-async function setNumberLabel(page: Page, label: string): Promise<void> {
+async function setValueLabel(page: Page, label: string): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.waitForTimeout(800);
-  // NumberConfig.tsx renders one <input> inside #configPanel-number — the
+  // ValueConfig.tsx renders one <input> inside #configPanel-value — the
   // Label field. The placeholder uniquely identifies it among the panel's
   // <select>s and dim/measure pickers.
-  await page.locator('#configPanel-number input[placeholder*="Auto"]').fill(label);
+  await page.locator('#configPanel-value input[placeholder*="Auto"]').fill(label);
   await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(800);
 }
 
-/** Drive the Number widget's Format dropdown (number / currency / percent / raw).
+/** Drive the value widget's Format dropdown (number / currency / percent / raw).
  *  Use 'percent' on a fractional value (0..1) to render "36%" instead of the
- *  raw number. The dropdown id is `selectNumberFormat`. */
-async function setNumberFormat(
+ *  raw number. The dropdown id is `selectValueFormat`. */
+async function setValueFormat(
   page: Page,
   format: 'number' | 'currency' | 'percent' | 'raw',
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.waitForTimeout(800);
-  await page.locator('#selectNumberFormat').selectOption(format);
+  await page.locator('#selectValueFormat').selectOption(format);
   await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(800);
 }
 
-/** Same idea as setNumberLabel but for the Trend widget — TrendConfig.tsx
- *  writes its label into `displayConfig.label` (different key than Number). */
+/** Same idea as setValueLabel but for the Trend widget — TrendConfig.tsx
+ *  writes its label into `displayConfig.label`, the key the value widget uses too. */
 async function setTrendLabel(page: Page, label: string): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.waitForTimeout(800);
@@ -628,7 +628,7 @@ electronBeforeAfterAllTest(
       // (no GROUP BY) — exactly what a top-line KPI needs.
       //
       // The auto-generated label would be the raw cube field name "Revenue",
-      // which is fine here, but we override it with `setNumberLabel` to show
+      // which is fine here, but we override it with `setValueLabel` to show
       // the same flow we'll need for less-readable field names below.
       console.log('[STEP 3] KPI 1 — Total Revenue (Visual)');
       await addCubeToCanvas(page, 'northwind-sales');
@@ -642,9 +642,9 @@ electronBeforeAfterAllTest(
       // loading / placeholder / error) instead of failing 30s later at
       // waitForVizRender with a vague "rb-value not visible".
       await waitForWidgetData(page, widgetId3);
-      await setVisualization(page, 'number');
-      await setNumberLabel(page, 'Total Revenue');
-      await waitForVizRender(page, 'number');
+      await setVisualization(page, 'value');
+      await setValueLabel(page, 'Total Revenue');
+      await waitForVizRender(page, 'value');
       // Compact-arrange the 2 widgets-so-far (title + KPI 1), reselect this
       // widget so the cube tree shows the Revenue tick, paint the blue ring.
       const dispose3 = await arrangeAndHighlight(
@@ -658,18 +658,18 @@ electronBeforeAfterAllTest(
       // ───────────────────────────────────────────────────────────────────────
       // Same flow as KPI #1, different measure. The cube measure name is
       // CamelCase ("OrderCount"), which leaks straight to the user as the
-      // label if we don't override — `setNumberLabel('Total Orders')` makes
+      // label if we don't override — `setValueLabel('Total Orders')` makes
       // it human-readable on both the canvas AND the published dashboard
-      // (the override is persisted in `displayConfig.numberLabel`).
+      // (the override is persisted in `displayConfig.label`).
       console.log('[STEP 4] KPI 2 — Total Orders (Visual)');
       await addCubeToCanvas(page, 'northwind-sales');
       await selectLastWidget(page);
       const widgetId4 = await getLastWidgetId(page);
       await tickFields(page, [], ['OrderCount']);
       await waitForWidgetData(page, widgetId4);
-      await setVisualization(page, 'number');
-      await setNumberLabel(page, 'Total Orders');
-      await waitForVizRender(page, 'number');
+      await setVisualization(page, 'value');
+      await setValueLabel(page, 'Total Orders');
+      await waitForVizRender(page, 'value');
       const dispose4 = await arrangeAndHighlight(
         page, canvasId, 3, widgetId4, 'visual', { dims: [], measures: ['OrderCount'] },
       );
@@ -683,14 +683,14 @@ electronBeforeAfterAllTest(
       // from 20% of customers") needs distribution math: query all customers
       // sorted by revenue, slice the top quintile, divide. Visual mode can't
       // express that. Finetune → Script (Groovy) lets you write a tiny block
-      // of code that returns a `List<Map>`; the Number widget reads the
+      // of code that returns a `List<Map>`; the value widget reads the
       // first numeric field as the headline. We switch viz to Number BEFORE
       // running the script so the single-row result lands in the right shape.
       console.log('[STEP 5] KPI 3 — Top-20% Customer Share (Finetune Groovy)');
       await addCubeToCanvas(page, 'northwind-customers');
       await selectLastWidget(page);
       const widgetId5 = await getLastWidgetId(page);
-      await setVisualization(page, 'number');
+      await setVisualization(page, 'value');
       await runGroovyScript(page, GROOVY_PARETO);
       // Confirm the Groovy script ran and rb-value (or any viz) actually got
       // the result row before we touch the Display panel — Groovy scripts
@@ -700,12 +700,12 @@ electronBeforeAfterAllTest(
       // comes from the top 20% of customers". A label like "Top 20% Share"
       // forces the reader to guess. Spelling it out — even at the cost of a
       // slightly longer label — leaves zero ambiguity.
-      await setNumberLabel(page, '% of Revenue from Top 20% Customers');
+      await setValueLabel(page, '% of Revenue from Top 20% Customers');
       // Format → Percent. The Groovy returns a fraction (0.36); rb-value's
       // percent formatter renders it as "36%". Without this, the headline
       // would show "0.36" — informative but visually confusing on a KPI card.
-      await setNumberFormat(page, 'percent');
-      await waitForVizRender(page, 'number');
+      await setValueFormat(page, 'percent');
+      await waitForVizRender(page, 'value');
       // Pareto is Finetune Groovy — right panel must show the script editor.
       const dispose5 = await arrangeAndHighlight(
         page, canvasId, 4, widgetId5, 'script',
@@ -882,7 +882,7 @@ electronBeforeAfterAllTest(
       // order matches getCanvasComponentIds output:
       //   number[0]=Revenue  number[1]=Orders  number[2]=Pareto
       //   trend[0]=Trend     chart[0]=Chart    tabulator[0]=Top10
-      const numberIds = componentIds['number'] ?? [];
+      const numberIds = componentIds['value'] ?? [];
       const trendIds  = componentIds['trend']  ?? [];
       const chartIds  = componentIds['chart']  ?? [];
       const tabIds    = componentIds['tabulator'] ?? [];

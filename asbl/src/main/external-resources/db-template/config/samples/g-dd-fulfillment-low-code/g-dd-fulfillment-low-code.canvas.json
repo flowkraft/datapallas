@@ -122,7 +122,7 @@
       },
       {
         "id": "w-dd20-kpi-average-days-to-deliver",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -150,9 +150,9 @@
             "autoColumns": true
           },
           "userPicked": true,
-          "numberField": "average_days_to_deliver",
-          "numberFormat": "number",
-          "numberLabel": "Average days to deliver"
+          "field": "average_days_to_deliver",
+          "format": "number",
+          "label": "Average days to deliver"
         },
         "columns": [
           {
@@ -173,7 +173,7 @@
       },
       {
         "id": "w-dd20-kpi-late-orders",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -226,12 +226,12 @@
           "generatedSql": "SELECT\n  COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS \"Late\"\nFROM dash_demo.orders\nWHERE dash_demo.orders.delivered_ts < ${dateTo__next_day}\n  AND dash_demo.orders.delivered_ts >= ${dateFrom}\n  AND dash_demo.orders.carrier IN (${carrier})"
         },
         "displayConfig": {
-          "numberField": "Late",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "Late",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Late orders"
+          "label": "Late orders"
         },
         "columns": [],
         "shape": {
@@ -323,7 +323,7 @@
           "dateField": "DeliveredAt",
           "_auto_dateField": true,
           "userPicked": true,
-          "valueField": "OnTimePct",
+          "field": "OnTimePct",
           "format": "percent",
           "label": "On-time % per week"
         },
@@ -524,10 +524,10 @@
           "_auto_mapType": true,
           "region": "world_countries",
           "_auto_region": true,
-          "dimension": "country",
-          "_auto_dimension": true,
-          "metric": "late_pct",
-          "_auto_metric": true,
+          "regionField": "country",
+          "_auto_regionField": true,
+          "field": "late_pct",
+          "_auto_field": true,
           "userPicked": true
         },
         "columns": [

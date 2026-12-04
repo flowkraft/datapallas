@@ -34,7 +34,7 @@ describe("defaultDisplay — no dimensions (scalar territory)", () => {
   it("0 dims + 0 measures → number widget (no shape yet)", () => {
     const shape: SummarizeShape = { dims: [], measures: [] };
     const decision = defaultDisplay(shape);
-    expect(decision.widgetType).toBe("number");
+    expect(decision.widgetType).toBe("value");
     expect(decision.reason).toContain("No shape");
   });
 
@@ -44,7 +44,7 @@ describe("defaultDisplay — no dimensions (scalar territory)", () => {
       measures: [{ name: "total_freight", kind: "measure" }],
     };
     const decision = defaultDisplay(shape);
-    expect(decision.widgetType).toBe("number");
+    expect(decision.widgetType).toBe("value");
     expect(decision.reason).toContain("One summary");
   });
 
@@ -72,7 +72,7 @@ describe("defaultDisplay — no dimensions (scalar territory)", () => {
       ],
     };
     const decision = defaultDisplay(shape);
-    expect(decision.widgetType).toBe("number");
+    expect(decision.widgetType).toBe("value");
     expect(decision.reason).toContain("without a grouping");
   });
 });

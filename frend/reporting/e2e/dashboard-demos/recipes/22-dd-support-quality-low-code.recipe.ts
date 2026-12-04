@@ -90,7 +90,7 @@ Quality over time first - CSAT month by month, the SLA against its target from \
       widget: 'trend',
       config: {
         dateField: 'OpenedAt',
-        valueField: 'AvgCsat',
+        field: 'AvgCsat',
         format: 'number',
         label: 'CSAT per month',
       },
@@ -165,16 +165,16 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show reopened as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show reopened as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'reopened_rate', numberLabel: 'Reopened %', numberFormat: 'percent' },
+      widget: 'value',
+      config: { field: 'reopened_rate', label: 'Reopened %', format: 'percent' },
       shot: {
         title: 'Set up reopened',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

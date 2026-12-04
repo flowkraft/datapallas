@@ -208,7 +208,7 @@
       },
       {
         "id": "w-dd11-kpi-lifetime-revenue",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -254,12 +254,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "total_amount_sum",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "total_amount_sum",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Lifetime revenue"
+          "label": "Lifetime revenue"
         },
         "columns": [
           {
@@ -280,7 +280,7 @@
       },
       {
         "id": "w-dd11-kpi-open-invoices",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -326,12 +326,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "count",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Open invoices"
+          "label": "Open invoices"
         },
         "columns": [
           {
@@ -352,7 +352,7 @@
       },
       {
         "id": "w-dd11-kpi-tickets-not-closed",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 3,
@@ -398,12 +398,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "count",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Tickets not closed"
+          "label": "Tickets not closed"
         },
         "columns": [
           {
@@ -424,7 +424,7 @@
       },
       {
         "id": "w-dd11-kpi-care-plan-mrr",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 3,
@@ -451,12 +451,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "care_plan_mrr",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "care_plan_mrr",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Care plan MRR"
+          "label": "Care plan MRR"
         },
         "columns": [
           {

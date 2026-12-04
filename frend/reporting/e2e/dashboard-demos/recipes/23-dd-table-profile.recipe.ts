@@ -72,16 +72,16 @@ FROM dash_demo.\${params.tableName}""", [])`,
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show rows as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show rows as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'row_count', numberLabel: 'Rows', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'row_count', label: 'Rows', format: 'number' },
       shot: {
         title: 'Set up rows',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -109,16 +109,16 @@ WHERE table_schema = 'dash_demo'
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show columns as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show columns as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'column_count', numberLabel: 'Columns', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'column_count', label: 'Columns', format: 'number' },
       shot: {
         title: 'Set up columns',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -152,23 +152,23 @@ WHERE \${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show rows added last 30 days as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show rows added last 30 days as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'rows_added',
-        numberLabel: 'Rows added in the last 30 days',
-        numberFormat: 'number',
+        field: 'rows_added',
+        label: 'Rows added in the last 30 days',
+        format: 'number',
       },
       shot: {
         title: 'Set up rows added last 30 days',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -197,23 +197,23 @@ WHERE null_percentage > 0""", [])`,
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show columns with nulls as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show columns with nulls as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'columns_with_nulls',
-        numberLabel: 'Columns with NULLs',
-        numberFormat: 'number',
+        field: 'columns_with_nulls',
+        label: 'Columns with NULLs',
+        format: 'number',
       },
       shot: {
         title: 'Set up columns with nulls',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

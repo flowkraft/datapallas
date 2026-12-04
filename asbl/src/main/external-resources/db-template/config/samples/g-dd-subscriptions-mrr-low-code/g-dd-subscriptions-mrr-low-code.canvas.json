@@ -61,8 +61,8 @@
           },
           "dateField": "month",
           "_auto_dateField": true,
-          "valueField": "mrr",
-          "_auto_valueField": true,
+          "field": "mrr",
+          "_auto_field": true,
           "userPicked": true,
           "format": "currency",
           "label": "MRR per month"
@@ -99,7 +99,7 @@
       },
       {
         "id": "w-dd15-kpi-active-subscribers",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 5,
           "y": 1,
@@ -145,12 +145,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "count",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Active subscribers"
+          "label": "Active subscribers"
         },
         "columns": [
           {

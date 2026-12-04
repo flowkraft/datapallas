@@ -9,6 +9,7 @@ import com.flowkraft.contracts.common.ContractFile
 import com.flowkraft.contracts.common.Glossary
 import com.flowkraft.contracts.common.KnownDepartures
 import com.flowkraft.contracts.common.StartedServer
+import com.flowkraft.contracts.config.JsonOnlyOptions
 
 import spock.lang.Shared
 import spock.lang.Specification
@@ -18,7 +19,8 @@ import spock.lang.Specification
  * camelCase words, no underscore (a Groovy word is never dodged with a trailing one), and the glossary's keyword for a
  * concept the DSLs share (common/glossary.json, dslKeywords). Today's departures are listed in
  * common/known-departures.json as {@code <file>:<line> <dsl> <keyword>}, the file and line where the keyword is
- * declared, with the glossary's name and the reason. Needs no server.
+ * declared, with the glossary's name and the reason. The JSON-only widgets' options (config/json-only-options.txt)
+ * follow the same two rules, with no departures. Needs no server.
  */
 class KeywordRulesSpec extends Specification {
 
@@ -44,6 +46,16 @@ class KeywordRulesSpec extends Specification {
 		assert departing == listed, """The DSLs' keywords and the departures listed differ.
 Found, not listed (a camelCase word, the glossary's keyword; or list it with its reason): ${(departing - listed).collect { "\n  $it" }.join('')}
 Listed, no longer found (remove the entry): ${(listed - departing).collect { "\n  $it" }.join('')}"""
+	}
+
+	def "the JSON-only widgets' options are camelCase words and the glossary's for a shared concept"() {
+		given: "each widget's options, as its dsl/jsononly class declares them"
+		List<String> options = JsonOnlyOptions.lines().collect { String line -> line.split(' \\| ') }
+				.collect { String[] parts -> "${parts[0]} ${parts[1]}".toString() }
+
+		expect: "there are options to check, and none of them departs"
+		!options.isEmpty()
+		options.findAll { String option -> departs(option.split(' ')[1]) } == []
 	}
 
 	def "every departure listed names the glossary's name and a reason"() {

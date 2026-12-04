@@ -7,10 +7,10 @@
   
   ── Consumer modes (mirror rb-map) ─────────────────────────────────────────
   1. Self-contained: set `report-id` + `api-base-url` attributes; component
-     fetches { sankeyOptions: { sourceField, targetField, valueField } } + data.
+     fetches { sankeyOptions: { sourceField, targetField, field } } + data.
   2. Props-pushed: parent assigns
        el.data    = [{ source: "A", target: "B", value: 12 }, ...]
-       el.options = { sourceField: "source", targetField: "target", valueField: "value" }
+       el.options = { sourceField: "source", targetField: "target", field: "value" }
 -->
 
 <script context="module" lang="ts">
@@ -43,7 +43,7 @@
   export let options: {
     sourceField?: string;
     targetField?: string;
-    valueField?: string;
+    field?: string;
     nodePadding?: number;
     nodeWidth?: number;
     palette?: string[];
@@ -73,7 +73,7 @@
     const isNum = (v: unknown) => typeof v === "number" || (typeof v === "string" && v !== "" && !isNaN(Number(v)));
     const sourceField = opts.sourceField || inferField(rows, isStr);
     const targetField = opts.targetField || inferField(rows, isStr, [sourceField]);
-    const valueField  = opts.valueField  || inferField(rows, isNum);
+    const valueField  = opts.field       || inferField(rows, isNum);
     return { sourceField, targetField, valueField };
   }
 

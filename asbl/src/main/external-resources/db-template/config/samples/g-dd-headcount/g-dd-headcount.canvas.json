@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd18-kpi-headcount",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -40,16 +40,16 @@
           "sql": "SELECT count(*) AS headcount\nFROM dash_demo.employees e\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\nWHERE true\n  AND d.name = ${department}\n  AND g.country = ${country}\n  AND e.hire_date <= (SELECT a.as_of FROM dash_demo.as_of a)\n  AND (e.termination_date IS NULL OR e.termination_date > (SELECT a.as_of FROM dash_demo.as_of a))"
         },
         "displayConfig": {
-          "numberField": "headcount",
-          "numberLabel": "Headcount",
-          "numberFormat": "number"
+          "field": "headcount",
+          "label": "Headcount",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd18-kpi-hires-ytd",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -61,16 +61,16 @@
           "sql": "SELECT count(*) AS hires_ytd\nFROM dash_demo.employees e\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\nWHERE true\n  AND d.name = ${department}\n  AND g.country = ${country}\n  AND e.hire_date >= CAST(date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE)\n  AND e.hire_date <= (SELECT a.as_of FROM dash_demo.as_of a)"
         },
         "displayConfig": {
-          "numberField": "hires_ytd",
-          "numberLabel": "Hires YTD",
-          "numberFormat": "number"
+          "field": "hires_ytd",
+          "label": "Hires YTD",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd18-kpi-leavers-ytd",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -82,9 +82,9 @@
           "sql": "SELECT count(*) AS leavers_ytd\nFROM dash_demo.employees e\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nJOIN dash_demo.geo_cities g ON g.city_id = e.city_id\nWHERE true\n  AND d.name = ${department}\n  AND g.country = ${country}\n  AND e.termination_date >= CAST(date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE)\n  AND e.termination_date <= (SELECT a.as_of FROM dash_demo.as_of a)"
         },
         "displayConfig": {
-          "numberField": "leavers_ytd",
-          "numberLabel": "Leavers YTD",
-          "numberFormat": "number"
+          "field": "leavers_ytd",
+          "label": "Leavers YTD",
+          "format": "number"
         },
         "columns": null,
         "shape": null

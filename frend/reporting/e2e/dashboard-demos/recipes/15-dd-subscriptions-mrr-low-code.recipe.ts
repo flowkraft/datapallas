@@ -84,7 +84,7 @@ ORDER BY m.month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', valueField: 'mrr', format: 'currency', label: 'MRR per month' },
+      config: { dateField: 'month', field: 'mrr', format: 'currency', label: 'MRR per month' },
       shot: {
         title: 'Set up mrr',
         caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
@@ -116,19 +116,19 @@ ORDER BY m.month`,
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show active subscribers as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show active subscribers as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'count', numberLabel: 'Active subscribers', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'count', label: 'Active subscribers', format: 'number' },
       shot: {
         title: 'Set up active subscribers',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

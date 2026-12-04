@@ -41,7 +41,7 @@ export function useCrossFilterClicks(el: HTMLElement | null, widget: Widget | un
   const clicks = widget ? clicksFilterOf(widget) : false;
   // The field a chart's labels are values of: a chart's element cannot know it in the canvas, where
   // it is handed Chart.js-shaped data and no config file. A table reads the clicked cell's own
-  // column and a map its dimension, so neither needs telling.
+  // column and a map its region field, so neither needs telling.
   const chartField = widget?.type === "chart" ? (crossFilterFieldsOf(widget)[0] ?? "") : "";
 
   useEffect(() => {

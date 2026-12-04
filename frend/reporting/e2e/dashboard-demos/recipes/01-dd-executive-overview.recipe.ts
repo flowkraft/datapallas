@@ -73,7 +73,7 @@ ORDER BY 1`,
       widget: 'trend',
       config: {
         dateField: 'year_start',
-        valueField: 'revenue',
+        field: 'revenue',
         format: 'currency',
         label: 'Revenue YTD vs last year',
       },
@@ -144,16 +144,16 @@ WHERE s.start_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SE
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show mrr as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show mrr as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'mrr', numberLabel: 'MRR', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'mrr', label: 'MRR', format: 'currency' },
       shot: {
         title: 'Set up mrr',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -182,16 +182,16 @@ WHERE s.start_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SE
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show dso as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show dso as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'dso_days', numberLabel: 'DSO, days', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'dso_days', label: 'DSO, days', format: 'number' },
       shot: {
         title: 'Set up dso',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -259,16 +259,16 @@ WHERE e.hire_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SEL
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show headcount as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show headcount as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'headcount', numberLabel: 'Headcount', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'headcount', label: 'Headcount', format: 'number' },
       shot: {
         title: 'Set up headcount',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -295,19 +295,19 @@ WHERE o.status <> 'cancelled'
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show gross margin as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show gross margin as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'gross_margin_pct', numberLabel: 'Gross margin %', numberFormat: 'percent' },
+      widget: 'value',
+      config: { field: 'gross_margin_pct', label: 'Gross margin %', format: 'percent' },
       shot: {
         title: 'Set up gross margin',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

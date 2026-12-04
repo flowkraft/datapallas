@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "dateField": "month",
-          "valueField": "avg_csat",
+          "field": "avg_csat",
           "format": "number",
           "label": "CSAT per month"
         },
@@ -72,7 +72,7 @@
       },
       {
         "id": "w-dd22-kpi-reopened",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -84,9 +84,9 @@
           "sql": "SELECT round(count(CASE WHEN t.reopened THEN 1 END) / count(*)::DOUBLE, 4) AS reopened_rate\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})"
         },
         "displayConfig": {
-          "numberField": "reopened_rate",
-          "numberLabel": "Reopened %",
-          "numberFormat": "percent"
+          "field": "reopened_rate",
+          "label": "Reopened %",
+          "format": "percent"
         },
         "columns": null,
         "shape": null

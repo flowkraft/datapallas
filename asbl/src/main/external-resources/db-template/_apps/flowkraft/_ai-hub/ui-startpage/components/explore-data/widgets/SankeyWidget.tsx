@@ -14,7 +14,7 @@ interface SankeyWidgetProps {
 
 /**
  * SankeyWidget — thin React wrapper around the <rb-sankey> web component.
- * Auto-picks source/target/value fields (NumberWidget pattern):
+ * Auto-picks source/target/value fields (ValueWidget pattern):
  *   effective = configPick || autoPick || fallback
  * Auto-picks are computed, never written back to the store.
  */
@@ -24,10 +24,10 @@ export function SankeyWidget({ widgetId }: SankeyWidgetProps) {
   const ref = useRef<HTMLElement>(null);
   const ready = useRbElementReady("rb-sankey");
 
-  const displayConfig = widget?.displayConfig ?? {};
+  const displayConfig = useMemo(() => widget?.displayConfig ?? {}, [widget?.displayConfig]);
   const configSource = (displayConfig.sourceField as string) || "";
   const configTarget = (displayConfig.targetField as string) || "";
-  const configValue = (displayConfig.valueField as string) || "";
+  const configValue = (displayConfig.field as string) || "";
 
   const PALETTE_COLORS: Record<string, string[]> = {
     default: ["#509ee3","#88bf4d","#a989c5","#ef8c8c","#f9d45c","#f2a86f","#98d9d9","#7172ad"],

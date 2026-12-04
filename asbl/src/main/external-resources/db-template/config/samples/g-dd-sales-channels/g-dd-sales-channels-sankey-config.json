@@ -2,6 +2,6 @@
   "sankey_channel_category" : {
     "sourceField" : "channel",
     "targetField" : "category",
-    "valueField" : "revenue"
+    "field" : "revenue"
   }
 }

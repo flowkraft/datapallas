@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd02-kpi-revenue",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -76,16 +76,16 @@
           "generatedSql": "SELECT CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
         },
         "displayConfig": {
-          "numberField": "total_amount_sum",
-          "numberFormat": "currency",
-          "numberLabel": "Revenue"
+          "field": "total_amount_sum",
+          "format": "currency",
+          "label": "Revenue"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd02-kpi-orders",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -133,16 +133,16 @@
           "generatedSql": "SELECT COUNT(\"order_id\") AS \"order_id_count\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
         },
         "displayConfig": {
-          "numberField": "order_id_count",
-          "numberFormat": "number",
-          "numberLabel": "Orders"
+          "field": "order_id_count",
+          "format": "number",
+          "label": "Orders"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd02-kpi-average-order-value",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -190,17 +190,16 @@
           "generatedSql": "SELECT CAST(AVG(CAST(\"total_amount\" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"total_amount_avg\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
         },
         "displayConfig": {
-          "numberField": "total_amount_avg",
-          "numberFormat": "currency",
-          "numberLabel": "Average order value",
-          "numberDecimals": 2
+          "field": "total_amount_avg",
+          "format": "currency",
+          "label": "Average order value"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd02-kpi-customers-who-ordered",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -248,9 +247,9 @@
           "generatedSql": "SELECT COUNT(DISTINCT \"customer_id\") AS \"customer_id_count distinct\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nLIMIT 1"
         },
         "displayConfig": {
-          "numberField": "customer_id_count distinct",
-          "numberFormat": "number",
-          "numberLabel": "Customers who ordered"
+          "field": "customer_id_count distinct",
+          "format": "number",
+          "label": "Customers who ordered"
         },
         "columns": null,
         "shape": null
@@ -518,8 +517,8 @@
           "widgetTitle": "Revenue by country",
           "mapType": "region",
           "region": "world_countries",
-          "dimension": "country_code",
-          "metric": "total_amount_sum"
+          "regionField": "country_code",
+          "field": "total_amount_sum"
         },
         "columns": null,
         "shape": null

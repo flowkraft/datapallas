@@ -81,7 +81,7 @@ ORDER BY revenue DESC`,
     {
       kind: 'displayConfig',
       widget: 'map',
-      config: { widgetTitle: 'Revenue by country', mapType: 'region', region: 'world_countries', dimension: 'country', metric: 'revenue' },
+      config: { widgetTitle: 'Revenue by country', mapType: 'region', region: 'world_countries', regionField: 'country', field: 'revenue' },
       shot: {
         title: 'Set up revenue by country',
         caption: 'On the **Display** tab, set the map\'s fields, label and format.',
@@ -201,10 +201,10 @@ ORDER BY orders DESC`,
       config: {
         widgetTitle: 'Orders by city',
         mapType: 'pin',
-        latField: 'latitude',
-        lonField: 'longitude',
-        dimension: 'city',
-        metric: 'orders',
+        latitudeField: 'latitude',
+        longitudeField: 'longitude',
+        regionField: 'city',
+        field: 'orders',
       },
       shot: {
         title: 'Set up orders by city',

@@ -1,7 +1,7 @@
 {
   "trend_deliveredat_week" : {
     "dateField" : "DeliveredAt",
-    "valueField" : "OnTimePct",
+    "field" : "OnTimePct",
     "format" : "percent",
     "label" : "On-time % per week"
   }

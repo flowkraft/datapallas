@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "dateField": "month",
-          "valueField": "mrr",
+          "field": "mrr",
           "format": "currency",
           "label": "MRR per month"
         },
@@ -50,7 +50,7 @@
       },
       {
         "id": "w-dd15-kpi-active-subscribers",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 5,
           "y": 1,
@@ -62,9 +62,9 @@
           "sql": "SELECT count(*) AS active_subscribers\nFROM dash_demo.subscriptions s\nWHERE true\n  AND s.plan IN (${plan})\n  AND s.cancel_date IS NULL"
         },
         "displayConfig": {
-          "numberField": "active_subscribers",
-          "numberLabel": "Active subscribers",
-          "numberFormat": "number"
+          "field": "active_subscribers",
+          "label": "Active subscribers",
+          "format": "number"
         },
         "columns": null,
         "shape": null

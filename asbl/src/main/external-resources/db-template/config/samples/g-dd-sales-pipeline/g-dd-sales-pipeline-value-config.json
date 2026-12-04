@@ -1,14 +1,11 @@
 {
-  "number_open_pipeline_pipeline" : {
-    "format" : "currency",
-    "label" : "Open pipeline"
+  "value_open_pipeline_pipeline" : {
+    "format" : "currency"
   },
-  "number_weighted_pipeline_pipeline" : {
-    "format" : "currency",
-    "label" : "Weighted pipeline"
+  "value_weighted_pipeline_pipeline" : {
+    "format" : "currency"
   },
-  "number_next_quarter_cover_cover" : {
-    "format" : "number",
-    "label" : "Next quarter's pipeline / its quota"
+  "value_next_quarter_cover_cover" : {
+    "format" : "number"
   }
 }

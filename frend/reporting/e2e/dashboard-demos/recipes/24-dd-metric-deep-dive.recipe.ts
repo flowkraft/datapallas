@@ -124,7 +124,7 @@ ORDER BY month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', valueField: 'value', format: 'number', label: 'Per month' },
+      config: { dateField: 'month', field: 'value', format: 'number', label: 'Per month' },
       shot: {
         title: 'Set up metric per month',
         caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
@@ -198,16 +198,16 @@ WHERE f.metric = \${metric}
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show metric ytd as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show metric ytd as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'metric_ytd', numberLabel: 'Year to date', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'metric_ytd', label: 'Year to date', format: 'number' },
       shot: {
         title: 'Set up metric ytd',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -284,19 +284,19 @@ WHERE f.metric = \${metric}
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show vs last year as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show vs last year as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'vs_last_year', numberLabel: 'vs last year', numberFormat: 'percent' },
+      widget: 'value',
+      config: { field: 'vs_last_year', label: 'vs last year', format: 'percent' },
       shot: {
         title: 'Set up vs last year',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

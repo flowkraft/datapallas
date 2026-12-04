@@ -47,7 +47,7 @@ public class ScriptAssembler {
 
     /** Widget types that produce rows and therefore need a script block. */
     private static final Set<String> DATA_TYPES = Set.of(
-            "chart", "tabulator", "pivot", "number", "map",
+            "chart", "tabulator", "pivot", "value", "map",
             "sankey", "gauge", "trend", "progress", "detail",
             // A slicer produces rows too: the values of its field, which is what it lists for
             // the reader to pick from. Its block runs the very query the canvas ran for it
@@ -492,7 +492,7 @@ public class ScriptAssembler {
         Map<String, Object> dc = displayConfig(widget);
         // Primary: field/table name derived from data binding — most precise
         String raw = switch (type) {
-            case "number"      -> strOr(dc, "numberField",  "");
+            case "value"       -> strOr(dc, "field",        "");
             case "chart"       -> { List<String> f = listOfStr(dc, "xFields");   yield f.isEmpty() ? "" : f.get(0); }
             case "tabulator"   -> visualQueryTable(widget);
             case "pivot"       -> { List<String> r = listOfStr(dc, "pivotRows"); yield r.isEmpty() ? "" : r.get(0); }
@@ -505,7 +505,7 @@ public class ScriptAssembler {
         if (!raw.isBlank()) return slugify(raw);
         // Fallback: user-provided title/label — semantic because the user chose it
         String label = switch (type) {
-            case "number"      -> strOr(dc, "numberLabel",     "");
+            case "value"       -> strOr(dc, "label",           "");
             case "chart"       -> strOr(dc, "chartTitle",      "");
             case "slicer" -> slicerLabel(widget);
             case "gauge"       -> strOr(dc, "label",           "");

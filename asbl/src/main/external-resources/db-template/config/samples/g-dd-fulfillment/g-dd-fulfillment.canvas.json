@@ -65,7 +65,7 @@
       },
       {
         "id": "w-dd20-kpi-average-days-to-deliver",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -77,16 +77,16 @@
           "sql": "SELECT round(avg(date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE)), 2) AS average_days_to_deliver\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})"
         },
         "displayConfig": {
-          "numberField": "average_days_to_deliver",
-          "numberLabel": "Average days to deliver",
-          "numberFormat": "number"
+          "field": "average_days_to_deliver",
+          "label": "Average days to deliver",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd20-kpi-late-orders",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -98,9 +98,9 @@
           "sql": "SELECT count(*) AS late_orders\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\n  AND o.delivered_ts::DATE > o.promised_date"
         },
         "displayConfig": {
-          "numberField": "late_orders",
-          "numberLabel": "Late orders",
-          "numberFormat": "number"
+          "field": "late_orders",
+          "label": "Late orders",
+          "format": "number"
         },
         "columns": null,
         "shape": null
@@ -120,7 +120,7 @@
         },
         "displayConfig": {
           "dateField": "week",
-          "valueField": "on_time_rate",
+          "field": "on_time_rate",
           "format": "percent",
           "label": "On-time % per week"
         },
@@ -223,8 +223,8 @@
           "widgetTitle": "Late deliveries by country, %",
           "mapType": "region",
           "region": "world_countries",
-          "dimension": "country",
-          "metric": "late_pct"
+          "regionField": "country",
+          "field": "late_pct"
         },
         "columns": null,
         "shape": null

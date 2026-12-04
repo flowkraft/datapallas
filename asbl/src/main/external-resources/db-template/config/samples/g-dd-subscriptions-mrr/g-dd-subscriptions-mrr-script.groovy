@@ -30,8 +30,8 @@ ORDER BY m.month
 ''')
 }
 
-// ─── Widget: number_active_subscribers_subscribers (type=number, dataSource=sql) ───
-component('number_active_subscribers_subscribers') {
+// ─── Widget: value_active_subscribers_subscribers (type=value, dataSource=sql) ───
+component('value_active_subscribers_subscribers') {
     query('''
 SELECT count(*) AS active_subscribers
 FROM dash_demo.subscriptions s

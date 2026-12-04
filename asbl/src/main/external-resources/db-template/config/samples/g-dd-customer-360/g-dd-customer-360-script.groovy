@@ -27,8 +27,8 @@ WHERE c.customer_id = :customerId
 ''')
 }
 
-// ─── Widget: number_lifetime_revenue_revenue (type=number, dataSource=sql) ───
-component('number_lifetime_revenue_revenue') {
+// ─── Widget: value_lifetime_revenue_revenue (type=value, dataSource=sql) ───
+component('value_lifetime_revenue_revenue') {
     query('''
 SELECT round(sum(o.total_amount), 2) AS lifetime_revenue
 FROM dash_demo.orders o
@@ -37,8 +37,8 @@ WHERE o.status <> 'cancelled'
 ''')
 }
 
-// ─── Widget: number_open_invoices_invoices (type=number, dataSource=sql) ───
-component('number_open_invoices_invoices') {
+// ─── Widget: value_open_invoices_invoices (type=value, dataSource=sql) ───
+component('value_open_invoices_invoices') {
     query('''
 SELECT count(*) AS open_invoices
 FROM dash_demo.invoices
@@ -47,8 +47,8 @@ WHERE status IN ('open', 'overdue', 'partially_paid')
 ''')
 }
 
-// ─── Widget: number_tickets_not_closed_closed (type=number, dataSource=sql) ───
-component('number_tickets_not_closed_closed') {
+// ─── Widget: value_tickets_not_closed_closed (type=value, dataSource=sql) ───
+component('value_tickets_not_closed_closed') {
     query('''
 SELECT count(*) AS tickets_not_closed
 FROM dash_demo.support_tickets
@@ -57,8 +57,8 @@ WHERE status <> 'closed'
 ''')
 }
 
-// ─── Widget: number_care_plan_mrr_mrr (type=number, dataSource=sql) ───
-component('number_care_plan_mrr_mrr') {
+// ─── Widget: value_care_plan_mrr_mrr (type=value, dataSource=sql) ───
+component('value_care_plan_mrr_mrr') {
     query('''
 SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr
 FROM dash_demo.subscriptions

@@ -225,12 +225,12 @@ export function seedDisplayConfigForType(
       }
       break;
     }
-    case "number": {
+    case "value": {
       const col = autoPickMeasure(columns);
-      seed("numberField", col?.columnName);
+      seed("field", col?.columnName);
       if (col) {
         const spec = pickColumnFormat(col);
-        seed("numberFormat", spec.kind === "currency" ? "currency" : "number");
+        seed("format", spec.kind === "currency" ? "currency" : "number");
       }
       break;
     }
@@ -247,14 +247,14 @@ export function seedDisplayConfigForType(
     case "trend": {
       const picks = pickTrendFields(columns);
       seed("dateField", picks.dateField);
-      seed("valueField", picks.valueField);
+      seed("field", picks.valueField);
       break;
     }
     case "sankey": {
       const picks = pickSankeyFields(columns, { cardinality: hints.cardinality });
       seed("sourceField", picks.sourceField);
       seed("targetField", picks.targetField);
-      seed("valueField", picks.valueField);
+      seed("field", picks.valueField);
       break;
     }
     case "detail": {
@@ -276,10 +276,10 @@ export function seedDisplayConfigForType(
       const picks = pickMapDefaults(columns);
       seed("mapType",   picks.mapType);
       seed("region",    picks.region);
-      seed("dimension", picks.dimension);
-      seed("latField",  picks.latField);
-      seed("lonField",  picks.lonField);
-      seed("metric",    picks.metric);
+      seed("regionField",    picks.dimension);
+      seed("latitudeField",  picks.latField);
+      seed("longitudeField", picks.lonField);
+      seed("field",          picks.metric);
       break;
     }
     case "pivot": {

@@ -161,7 +161,7 @@ export function crossFilterFieldsOf(widget: Widget): string[] {
     return out;
   }
   if (widget.type === "map") {
-    add(widget.displayConfig?.dimension);
+    add(widget.displayConfig?.regionField);
     return out;
   }
   return out;

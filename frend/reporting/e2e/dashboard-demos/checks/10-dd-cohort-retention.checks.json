@@ -14,7 +14,7 @@
   },
   "kpis": [
     {
-      "widget": "number-average-6-month-retention",
+      "widget": "value-average-6-month-retention",
       "label": "Average 6-month retention",
       "format": "percent",
       "value": 42.49,
@@ -65,7 +65,7 @@
       },
       "kpis": [
         {
-          "widget": "number-average-6-month-retention",
+          "widget": "value-average-6-month-retention",
           "label": "Average 6-month retention",
           "format": "percent",
           "value": 37.14,
@@ -116,7 +116,7 @@
       },
       "kpis": [
         {
-          "widget": "number-average-6-month-retention",
+          "widget": "value-average-6-month-retention",
           "label": "Average 6-month retention",
           "format": "percent",
           "value": 43.99,

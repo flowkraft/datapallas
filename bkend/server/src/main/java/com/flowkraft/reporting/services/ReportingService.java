@@ -533,7 +533,7 @@ public class ReportingService {
 		// Load Map config (plain JSON sidecar — no DSL).
 		//
 		// Two shapes supported in {reportCode}-map-config.json:
-		//   a) single-map report:  { "mapType": "...", "dimension": "...", ... }
+		//   a) single-map report:  { "mapType": "...", "regionField": "...", ... }
 		//   b) multi-map report:   { "<componentId>": { ... }, "<componentId2>": { ... } }
 		//
 		// We detect (b) by testing whether every top-level value is itself an

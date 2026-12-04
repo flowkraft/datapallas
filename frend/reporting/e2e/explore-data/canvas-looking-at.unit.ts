@@ -14,7 +14,7 @@ const canvas = (more: Partial<CanvasView> = {}): CanvasView => ({
   widgets: [
     { id: 'w2', type: 'tabulator', gridPosition: { x: 0, y: 4 }, dataSource: sql },
     { id: 'w1', type: 'chart', gridPosition: { x: 0, y: 0 }, displayConfig: { widgetTitle: ' Revenue by month ' }, dataSource: orders },
-    { id: 'w3', type: 'number', gridPosition: { x: 6, y: 0 }, dataSource: sql },
+    { id: 'w3', type: 'value', gridPosition: { x: 6, y: 0 }, dataSource: sql },
     { id: 'w4', type: 'text', gridPosition: { x: 0, y: 8 }, dataSource: null },
   ],
   results: {
@@ -87,14 +87,14 @@ test('a widget set to show a column its result does not have says so, by the nam
   const missing = (cols: string) => `; set to show ${cols}, which its result does not have (the widget shows another column or leaves it out)`;
   const text = canvasAbout(canvas({
     widgets: [
-      { id: 'k1', type: 'number', gridPosition: { x: 0, y: 0 }, displayConfig: { numberField: 'total_amount_sum' }, dataSource: sql },
-      { id: 'k2', type: 'number', gridPosition: { x: 0, y: 1 }, displayConfig: { numberField: 'revenue' }, dataSource: sql },
+      { id: 'k1', type: 'value', gridPosition: { x: 0, y: 0 }, displayConfig: { field: 'total_amount_sum' }, dataSource: sql },
+      { id: 'k2', type: 'value', gridPosition: { x: 0, y: 1 }, displayConfig: { field: 'revenue' }, dataSource: sql },
       { id: 'c1', type: 'chart', gridPosition: { x: 0, y: 2 }, dataSource: sql,
         displayConfig: { dslConfig: { data: { labelField: 'month', datasets: [{ field: 'orders' }, { field: 'revenue' }] } } } },
-      { id: 't1', type: 'trend', gridPosition: { x: 0, y: 3 }, displayConfig: { dateField: 'day', valueField: 'amount' }, dataSource: sql },
+      { id: 't1', type: 'trend', gridPosition: { x: 0, y: 3 }, displayConfig: { dateField: 'day', field: 'amount' }, dataSource: sql },
       { id: 'p1', type: 'pivot', gridPosition: { x: 0, y: 4 }, displayConfig: { dslConfig: { rows: ['region'], cols: ['year'], values: ['sales'] } }, dataSource: sql },
-      { id: 'e1', type: 'number', gridPosition: { x: 0, y: 5 }, displayConfig: { numberField: 'total' }, dataSource: sql },
-      { id: 'g1', type: 'tabulator', gridPosition: { x: 0, y: 6 }, displayConfig: { numberField: 'nothing' }, dataSource: sql },
+      { id: 'e1', type: 'value', gridPosition: { x: 0, y: 5 }, displayConfig: { field: 'total' }, dataSource: sql },
+      { id: 'g1', type: 'tabulator', gridPosition: { x: 0, y: 6 }, displayConfig: { field: 'nothing' }, dataSource: sql },
     ],
     results: {
       k1: answered([{ revenue: 1599136.32 }]),

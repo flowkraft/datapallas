@@ -7,19 +7,19 @@
   
   ── How it picks a mode ─────────────────────────────────────────────────────
   mapType="auto" (default) inspects the data + options:
-    - latField + lonField present AND both numeric → "pin"
-    - latField + lonField present AND the query binned both → "grid"
-    - dimension column looks like a US state         → "region" + us_states
-    - dimension column looks like a country          → "region" + world_countries
+    - latitudeField + longitudeField present AND both numeric → "pin"
+    - latitudeField + longitudeField present AND the query binned both → "grid"
+    - regionField column looks like a US state         → "region" + us_states
+    - regionField column looks like a country          → "region" + world_countries
     - fallback → "region" + world_countries
 
   ── Consumer modes (same as every other rb-* component) ────────────────────
   1. Self-contained: set `report-id` + `api-base-url` attributes; the
      component fetches config + data from the reporting REST API. Config
-     shape: { mapOptions: { dimension, metric, mapType, region, ... } }.
+     shape: { mapOptions: { regionField, field, mapType, region, ... } }.
   2. Props-pushed: parent (React data-canvas ChartWidget) assigns
        el.data    = [{country: "Germany", sales: 12345}, ...]
-       el.options = { dimension: "country", metric: "sales", mapType: "auto" }
+       el.options = { regionField: "country", field: "sales", mapType: "auto" }
      No fetch happens — map renders immediately.
 
   ── GeoJSON ────────────────────────────────────────────────────────────────
@@ -116,7 +116,7 @@
   export let testMode: boolean = false;
 
   // Clicks that filter the dashboard: a click on a region or a point selects the value its own
-  // dimension column holds for it, the way a slicer pick does. A map has no DSL of its own, so a
+  // region column holds for it, the way a slicer pick does. A map has no DSL of its own, so a
   // published map is told by its `-map-config.json` entry (`clicksFilter`), and the canvas sets
   // the prop.
   export let clicksFilter: boolean = false;
@@ -128,10 +128,10 @@
   export let options: {
     mapType?: "auto" | "region" | "pin" | "grid";
     region?: "auto" | "us_states" | "world_countries";
-    dimension?: string;
-    metric?: string;
-    latField?: string;
-    lonField?: string;
+    regionField?: string;
+    field?: string;
+    latitudeField?: string;
+    longitudeField?: string;
     geoJsonUrl?: string;
     geoJsonKey?: string;            // feature.properties key to match rows against
     tileUrl?: string;
@@ -140,7 +140,7 @@
     zoom?: number | null;
     center?: [number, number] | null;
     fitBounds?: boolean;
-    /** A click on a region or a point selects its dimension value (`slicer-filters.ts`). */
+    /** A click on a region or a point selects its region value (`slicer-filters.ts`). */
     clicksFilter?: boolean;
   } = {};
 
@@ -163,8 +163,8 @@
   // real size (fitToData). Null when the author set a centre and zoom, or turned fitting off.
   let fitTarget: any = null;
   let resolved: ResolvedOptions = {
-    mapType: "region", region: "world_countries", dimension: "", metric: "",
-    latField: "", lonField: "", geoJsonUrl: "", geoJsonKey: "", tileUrl: "",
+    mapType: "region", region: "world_countries", regionField: "", field: "",
+    latitudeField: "", longitudeField: "", geoJsonUrl: "", geoJsonKey: "", tileUrl: "",
     attribution: "", colorScale: DEFAULT_COLOR_SCALE, zoom: null, center: null, fitBounds: true,
   };
   const dispatch = createEventDispatcher();
@@ -179,10 +179,10 @@
   interface ResolvedOptions {
     mapType: "region" | "pin" | "grid";
     region: "us_states" | "world_countries";
-    dimension: string;
-    metric: string;
-    latField: string;
-    lonField: string;
+    regionField: string;
+    field: string;
+    latitudeField: string;
+    longitudeField: string;
     geoJsonUrl: string;
     geoJsonKey: string;
     tileUrl: string;
@@ -200,39 +200,39 @@
     // Infer lat/lon columns by common names if not specified. Uses the
     // shared name predicates (same regex source of truth as the Next.js
     // classification layer — see frend/rb-webcomponents/src/shared/map-column-names.ts).
-    const latField = opts.latField ?? findLatitudeColumn(cols) ?? "";
-    const lonField = opts.lonField ?? findLongitudeColumn(cols) ?? "";
+    const latitudeField = opts.latitudeField ?? findLatitudeColumn(cols) ?? "";
+    const longitudeField = opts.longitudeField ?? findLongitudeColumn(cols) ?? "";
 
-    // Infer dimension column: first non-numeric, non-lat-lon column.
-    // When opts.dimension is configured (e.g. "shipcountry"), resolve it
+    // Infer the regionField: first non-numeric, non-lat-lon column.
+    // When opts.regionField is configured (e.g. "shipcountry"), resolve it
     // case-insensitively against actual data keys (API may return "ShipCountry").
-    const dimension = opts.dimension
-      ? (cols.find((c) => lower(c) === lower(opts.dimension!)) ?? opts.dimension)
-      : (cols.find((c) => c !== latField && c !== lonField && !isNumericCol(rows, c)) ?? "");
+    const regionField = opts.regionField
+      ? (cols.find((c) => lower(c) === lower(opts.regionField!)) ?? opts.regionField)
+      : (cols.find((c) => c !== latitudeField && c !== longitudeField && !isNumericCol(rows, c)) ?? "");
 
-    // Infer metric column: first numeric column that isn't lat/lon.
-    const metric = opts.metric
-      ? (cols.find((c) => lower(c) === lower(opts.metric!)) ?? opts.metric)
-      : (cols.find((c) => c !== latField && c !== lonField && isNumericCol(rows, c)) ?? "");
+    // Infer the field: first numeric column that isn't lat/lon.
+    const field = opts.field
+      ? (cols.find((c) => lower(c) === lower(opts.field!)) ?? opts.field)
+      : (cols.find((c) => c !== latitudeField && c !== longitudeField && isNumericCol(rows, c)) ?? "");
 
     // Pick map type.
     let mapType: "region" | "pin" | "grid" = "region";
     if (opts.mapType && opts.mapType !== "auto") {
       mapType = opts.mapType;
-    } else if (latField && lonField && rows.length > 0) {
+    } else if (latitudeField && longitudeField && rows.length > 0) {
       // If the query binned both lat and lon (values land on a grid),
       // prefer grid heatmap; otherwise pins.
-      mapType = looksBinned(rows, latField) && looksBinned(rows, lonField) ? "grid" : "pin";
+      mapType = looksBinned(rows, latitudeField) && looksBinned(rows, longitudeField) ? "grid" : "pin";
     } else {
       mapType = "region";
     }
 
-    // Pick region sub-type by sniffing the dimension values.
+    // Pick region sub-type by sniffing the regionField values.
     let region: "us_states" | "world_countries" = "world_countries";
     if (opts.region && opts.region !== "auto") {
       region = opts.region;
-    } else if (mapType === "region" && dimension && rows.length > 0) {
-      region = sniffRegion(rows, dimension);
+    } else if (mapType === "region" && regionField && rows.length > 0) {
+      region = sniffRegion(rows, regionField);
     }
 
     const geoJsonUrl = opts.geoJsonUrl ?? DEFAULT_GEOJSON_URLS[region];
@@ -244,7 +244,7 @@
     const colorScale = opts.colorScale && opts.colorScale.length > 0 ? opts.colorScale : DEFAULT_COLOR_SCALE;
 
     return {
-      mapType, region, dimension, metric, latField, lonField,
+      mapType, region, regionField, field, latitudeField, longitudeField,
       geoJsonUrl, geoJsonKey, tileUrl, attribution, colorScale,
       zoom: opts.zoom ?? null,
       center: opts.center ?? null,
@@ -337,7 +337,7 @@
   }
 
   // ──────────────────────────────────────────────────────────────────────────
-  // Color scale — quantile bucketing over non-zero metric values.
+  // Color scale — quantile bucketing over non-zero field values.
   // ──────────────────────────────────────────────────────────────────────────
 
   function buildQuantileScale(values: number[], palette: string[]): (v: number) => string {
@@ -497,21 +497,21 @@
   }
 
   function renderPins(L: any, r: ResolvedOptions) {
-    if (!r.latField || !r.lonField) {
+    if (!r.latitudeField || !r.longitudeField) {
       showRuntimeError("Pin map needs latitude/longitude columns.");
       return;
     }
     const markers: any[] = [];
     const metricValues: number[] = [];
-    if (r.metric) {
+    if (r.field) {
       for (const row of data) {
-        const m = Number(row[r.metric]);
+        const m = Number(row[r.field]);
         if (Number.isFinite(m)) metricValues.push(m);
       }
     }
     for (const row of data) {
-      const lat = Number(row[r.latField]);
-      const lon = Number(row[r.lonField]);
+      const lat = Number(row[r.latitudeField]);
+      const lon = Number(row[r.longitudeField]);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       const m = L.circleMarker([lat, lon], {
         radius: 5,
@@ -523,7 +523,7 @@
       m.bindPopup(buildPopup(row));
       m.on("click", () => {
         dispatch("pointClick", { row, lat, lon });
-        maybeCrossFilter(row, r.dimension);
+        maybeCrossFilter(row, r.regionField);
       });
       markers.push(m);
       layerGroup.addLayer(m);
@@ -534,24 +534,24 @@
   }
 
   function renderGrid(L: any, r: ResolvedOptions) {
-    if (!r.latField || !r.lonField || !r.metric) {
-      showRuntimeError("Grid map needs latField, lonField, and metric.");
+    if (!r.latitudeField || !r.longitudeField || !r.field) {
+      showRuntimeError("Grid map needs latitudeField, longitudeField, and field.");
       return;
     }
     // Cell size: distance between the two lowest distinct lat values.
-    const latVals = [...new Set(data.map((d) => Number(d[r.latField])).filter(Number.isFinite))].sort((a, b) => a - b);
-    const lonVals = [...new Set(data.map((d) => Number(d[r.lonField])).filter(Number.isFinite))].sort((a, b) => a - b);
+    const latVals = [...new Set(data.map((d) => Number(d[r.latitudeField])).filter(Number.isFinite))].sort((a, b) => a - b);
+    const lonVals = [...new Set(data.map((d) => Number(d[r.longitudeField])).filter(Number.isFinite))].sort((a, b) => a - b);
     const latStep = latVals.length > 1 ? latVals[1] - latVals[0] : 1;
     const lonStep = lonVals.length > 1 ? lonVals[1] - lonVals[0] : 1;
 
-    const values = data.map((d) => Number(d[r.metric])).filter(Number.isFinite);
+    const values = data.map((d) => Number(d[r.field])).filter(Number.isFinite);
     const colorFor = buildQuantileScale(values, r.colorScale);
 
     const rects: any[] = [];
     for (const row of data) {
-      const lat = Number(row[r.latField]);
-      const lon = Number(row[r.lonField]);
-      const m = Number(row[r.metric]);
+      const lat = Number(row[r.latitudeField]);
+      const lon = Number(row[r.longitudeField]);
+      const m = Number(row[r.field]);
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       const rect = L.rectangle(
         [[lat, lon], [lat + latStep, lon + lonStep]],
@@ -568,22 +568,22 @@
 
   /**
    * The one click that filters: the row behind the region or the point just clicked, read at its
-   * own dimension column, as a selection of that field.
+   * own regionField column, as a selection of that field.
    *
-   * Nothing is sent when the author did not tick the box, when the map has no dimension column, or
+   * Nothing is sent when the author did not tick the box, when the map has no regionField column, or
    * when the click landed on a shape no row answers for - a region with no data is not a value.
    */
-  function maybeCrossFilter(row: Record<string, unknown> | undefined, dimension: string) {
-    if (!clicksFilter || !row || !dimension) return;
-    const raw = row[dimension];
+  function maybeCrossFilter(row: Record<string, unknown> | undefined, regionField: string) {
+    if (!clicksFilter || !row || !regionField) return;
+    const raw = row[regionField];
     const value = raw == null ? "" : String(raw);
     if (!value) return;
-    dispatch(CROSS_FILTER_EVENT, { field: dimension, value });
+    dispatch(CROSS_FILTER_EVENT, { field: regionField, value });
   }
 
   async function renderRegion(L: any, r: ResolvedOptions, generation: number) {
-    if (!r.dimension || !r.metric) {
-      showRuntimeError("Region map needs dimension + metric columns.");
+    if (!r.regionField || !r.field) {
+      showRuntimeError("Region map needs regionField + field columns.");
       return;
     }
     const geo = await fetchGeoJsonCached(r.geoJsonUrl);
@@ -594,10 +594,10 @@
     const rowByKey = new Map<string, Record<string, unknown>>();
     const metricByKey = new Map<string, number>();
     for (const row of data) {
-      const k = canonicalKey(row[r.dimension], r.region);
+      const k = canonicalKey(row[r.regionField], r.region);
       if (!k) continue;
       rowByKey.set(k, row);
-      const m = Number(row[r.metric]);
+      const m = Number(row[r.field]);
       if (Number.isFinite(m)) metricByKey.set(k, m);
     }
 
@@ -624,11 +624,11 @@
           feature.properties?.name ??
           feature.properties?.ADMIN ??
           fk;
-        const metricVal = row ? row[r.metric] : null;
+        const metricVal = row ? row[r.field] : null;
         if (row && typeof fLayer.getBounds === "function") answered.extend(fLayer.getBounds());
         fLayer.bindTooltip(
           `<strong>${escapeHtml(String(regionName))}</strong>` +
-          (metricVal == null ? "<br><em>no data</em>" : `<br>${escapeHtml(r.metric)}: ${formatNumber(Number(metricVal))}`),
+          (metricVal == null ? "<br><em>no data</em>" : `<br>${escapeHtml(r.field)}: ${formatNumber(Number(metricVal))}`),
           { sticky: true },
         );
         fLayer.on({
@@ -636,7 +636,7 @@
           mouseout: (e: any) => layer.resetStyle(e.target),
           click: () => {
             dispatch("regionClick", { row, key: fk, feature });
-            maybeCrossFilter(row, r.dimension);
+            maybeCrossFilter(row, r.regionField);
           },
         });
       },

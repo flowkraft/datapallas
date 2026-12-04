@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd21-kpi-open-tickets",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -73,16 +73,16 @@
           "generatedSql": "SELECT\n  COUNT(CASE WHEN (dash_demo.support_tickets.status IN ('open', 'pending')) THEN 1 END) AS \"OpenTickets\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_tickets.priority IN (${priority})\n  AND dash_demo.support_agents.team = ${team}"
         },
         "displayConfig": {
-          "numberField": "OpenTickets",
-          "numberLabel": "Open tickets",
-          "numberFormat": "number"
+          "field": "OpenTickets",
+          "label": "Open tickets",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd21-kpi-opened-last-7-days",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -94,16 +94,16 @@
           "sql": "SELECT count(*) AS opened_last_7_days\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.priority IN (${priority})\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\n  AND t.opened_ts > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 7 DAY\n  AND t.opened_ts < (SELECT a.as_of FROM dash_demo.as_of a) + INTERVAL 1 DAY"
         },
         "displayConfig": {
-          "numberField": "opened_last_7_days",
-          "numberLabel": "Opened in the last 7 days",
-          "numberFormat": "number"
+          "field": "opened_last_7_days",
+          "label": "Opened in the last 7 days",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd21-kpi-average-first-response",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -148,9 +148,9 @@
           "generatedSql": "SELECT\n  CAST(AVG(CAST(date_diff('minute', dash_demo.support_tickets.opened_ts, dash_demo.support_tickets.first_response_ts) AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgFirstResponseMinutes\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_tickets.priority IN (${priority})\n  AND dash_demo.support_agents.team = ${team}"
         },
         "displayConfig": {
-          "numberField": "AvgFirstResponseMinutes",
-          "numberLabel": "Average first response, minutes",
-          "numberFormat": "number"
+          "field": "AvgFirstResponseMinutes",
+          "label": "Average first response, minutes",
+          "format": "number"
         },
         "columns": null,
         "shape": null

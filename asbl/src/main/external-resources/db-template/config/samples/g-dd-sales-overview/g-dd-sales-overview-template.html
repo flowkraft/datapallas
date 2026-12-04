@@ -40,7 +40,7 @@
       flex: 1 1 auto;
       min-height: 0;
     }
-    .rb-dashboard-root .number-card {
+    .rb-dashboard-root .value-card {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -53,7 +53,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-card::before,
+    .rb-dashboard-root .value-card::before,
     .rb-dashboard-root .kpi-card::before {
       content: '';
       position: absolute;
@@ -69,7 +69,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-label {
+    .rb-dashboard-root .value-label {
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
@@ -77,7 +77,7 @@
       color: var(--color-base-content, #94a3b8);
       margin: 0 0 6px 0;
     }
-    .rb-dashboard-root .number-value {
+    .rb-dashboard-root .value-figure {
       font-size: 28px;
       font-weight: 800;
       color: var(--color-primary, #064e3b);
@@ -140,21 +140,21 @@
 <p>Every month this year except August runs above the same month a year earlier, most of them by about a quarter; Smart Home, the newest category, has already all but caught Office Furniture for third place.</p>
 </div>
     </div>
-    <div class="grid-item number-card" style="grid-column: 1 / span 3; grid-row: 2 / span 2;">
-      <p class="number-label">Revenue</p>
-      <p class="number-value"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="number_total_amount_sum_revenue" field="total_amount_sum" format="currency"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 1 / span 3; grid-row: 2 / span 2;">
+      <p class="value-label">Revenue</p>
+      <p class="value-figure"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="value_total_amount_sum_revenue" field="total_amount_sum" format="currency"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 4 / span 3; grid-row: 2 / span 2;">
-      <p class="number-label">Orders</p>
-      <p class="number-value"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="number_order_id_count_orders" field="order_id_count" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 4 / span 3; grid-row: 2 / span 2;">
+      <p class="value-label">Orders</p>
+      <p class="value-figure"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="value_order_id_count_orders" field="order_id_count" format="number"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 7 / span 3; grid-row: 2 / span 2;">
-      <p class="number-label">Average order value</p>
-      <p class="number-value"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="number_total_amount_avg_value" field="total_amount_avg" format="currency"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 7 / span 3; grid-row: 2 / span 2;">
+      <p class="value-label">Average order value</p>
+      <p class="value-figure"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="value_total_amount_avg_value" field="total_amount_avg" format="currency"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 10 / span 3; grid-row: 2 / span 2;">
-      <p class="number-label">Customers who ordered</p>
-      <p class="number-value"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="number_customer_id_count_distinct_ordered" field="customer_id_count distinct" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 10 / span 3; grid-row: 2 / span 2;">
+      <p class="value-label">Customers who ordered</p>
+      <p class="value-figure"><rb-value report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="value_customer_id_count_distinct_ordered" field="customer_id_count distinct" format="number"></rb-value></p>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 12; grid-row: 4 / span 4; min-height: 320px;">
       <rb-chart fill-height report-id="g-dd-sales-overview" api-base-url="http://localhost:9090/api" component-id="chart_dd02-chart-revenue-per-month"></rb-chart>

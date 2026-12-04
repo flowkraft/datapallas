@@ -1,18 +1,14 @@
 {
-  "number_mrr_mrr" : {
-    "format" : "currency",
-    "label" : "MRR"
+  "value_mrr_mrr" : {
+    "format" : "currency"
   },
-  "number_dso_days_dso" : {
-    "format" : "number",
-    "label" : "DSO, days"
+  "value_dso_days_dso" : {
+    "format" : "number"
   },
-  "number_headcount_headcount" : {
-    "format" : "number",
-    "label" : "Headcount"
+  "value_headcount_headcount" : {
+    "format" : "number"
   },
-  "number_gross_margin_pct_margin" : {
-    "format" : "percent",
-    "label" : "Gross margin %"
+  "value_gross_margin_pct_margin" : {
+    "format" : "percent"
   }
 }

@@ -82,23 +82,23 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show estimated sessions as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show estimated sessions as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'estimated_sessions',
-        numberLabel: 'Estimated sessions (sampled 1 in 8)',
-        numberFormat: 'number',
+        field: 'estimated_sessions',
+        label: 'Estimated sessions (sampled 1 in 8)',
+        format: 'number',
       },
       shot: {
         title: 'Set up estimated sessions',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -199,7 +199,7 @@ WHERE true
       widget: 'trend',
       config: {
         dateField: 'started_ts',
-        valueField: 'session_id_count',
+        field: 'session_id_count',
         format: 'number',
         label: 'Sessions per week (sampled 1 in 8)',
       },

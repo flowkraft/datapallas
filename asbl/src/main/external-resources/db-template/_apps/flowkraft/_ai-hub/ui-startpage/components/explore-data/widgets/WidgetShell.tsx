@@ -25,7 +25,7 @@ import { notFilteredNote, slicerFilterPlanFor } from "@/lib/explore-data/slicer-
 import { ChartWidget } from "./ChartWidget";
 import { TabulatorWidget } from "./TabulatorWidget";
 import { PivotWidget } from "./PivotWidget";
-import { NumberWidget } from "./NumberWidget";
+import { ValueWidget } from "./ValueWidget";
 import { MapWidget } from "./MapWidget";
 import { SankeyWidget } from "./SankeyWidget";
 import { GaugeWidget } from "./GaugeWidget";
@@ -41,7 +41,7 @@ const WIDGET_META: Record<WidgetType, { label: string; icon: React.ElementType; 
   chart: { label: "Chart", icon: _BarChart3, color: "text-blue-500" },
   tabulator: { label: "Data Table", icon: _TableIcon, color: "text-emerald-500" },
   pivot: { label: "Pivot Table", icon: _PieChart, color: "text-violet-500" },
-  number: { label: "Number", icon: _Hash, color: "text-amber-500" },
+  value: { label: "Value", icon: _Hash, color: "text-amber-500" },
   map: { label: "Map", icon: _MapIcon, color: "text-sky-500" },
   sankey: { label: "Sankey", icon: _Workflow, color: "text-fuchsia-500" },
   gauge: { label: "Gauge", icon: _GaugeIcon, color: "text-rose-500" },
@@ -294,7 +294,7 @@ function LiveWidget({ widgetId, type }: { widgetId: string; type: WidgetType }) 
     case "chart": return <ChartWidget widgetId={widgetId} />;
     case "tabulator": return <TabulatorWidget widgetId={widgetId} />;
     case "pivot": return <PivotWidget widgetId={widgetId} />;
-    case "number": return <NumberWidget widgetId={widgetId} />;
+    case "value": return <ValueWidget widgetId={widgetId} />;
     case "map": return <MapWidget widgetId={widgetId} />;
     case "sankey": return <SankeyWidget widgetId={widgetId} />;
     case "gauge": return <GaugeWidget widgetId={widgetId} />;

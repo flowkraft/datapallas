@@ -4,12 +4,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Value (Number) widget options DTO — configuration for the rb-value web component.
+ * Value widget options DTO — configuration for the rb-value web component.
  *
  * Mirrors the RbValue.wc.svelte prop shape. Unlike the other JSON-only widgets,
  * RbValue exposes `field` and `format` as top-level props rather than inside an
  * `options` object; this DTO folds them into a single options shape so the
- * Phase 6 exporter can write a consistent g-dashboard-{id}-config.json sidecar.
+ * exporter can write a consistent {report}-value-config.json sidecar. The format
+ * says how the value is written, its decimals included; the label, prefix and
+ * suffix are the published card's own, around the component.
  */
 public class ValueOptions {
 

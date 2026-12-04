@@ -102,8 +102,8 @@
         "shape": null
       },
       {
-        "id": "w-dd10-number-average-6-month-retention",
-        "type": "number",
+        "id": "w-dd10-value-average-6-month-retention",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 7,
@@ -115,9 +115,9 @@
           "sql": "SELECT round(1.0 * count(CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                           WHERE o.customer_id = c.customer_id\n                                             AND o.status <> 'cancelled'\n                                             AND o.order_ts >= c.signup_date + INTERVAL 5 MONTH\n                                             AND o.order_ts < c.signup_date + INTERVAL 7 MONTH)\n                          THEN 1 END) / count(*), 4) AS retention_pct\nFROM dash_demo.customers c\nWHERE c.signup_date >= DATE '2024-01-01'\n  AND c.signup_date < DATE '2026-04-01'\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})"
         },
         "displayConfig": {
-          "numberField": "retention_pct",
-          "numberLabel": "Average 6-month retention",
-          "numberFormat": "percent"
+          "field": "retention_pct",
+          "label": "Average 6-month retention",
+          "format": "percent"
         },
         "columns": null,
         "shape": null

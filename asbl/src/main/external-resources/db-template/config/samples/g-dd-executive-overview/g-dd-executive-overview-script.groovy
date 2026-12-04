@@ -30,8 +30,8 @@ SELECT round((SELECT sum(o.total_amount) FROM dash_demo.orders o
 ''')
 }
 
-// ─── Widget: number_mrr_mrr (type=number, dataSource=sql) ───
-component('number_mrr_mrr') {
+// ─── Widget: value_mrr_mrr (type=value, dataSource=sql) ───
+component('value_mrr_mrr') {
     query('''
 SELECT round(sum(s.mrr), 2) AS mrr
 FROM dash_demo.subscriptions s
@@ -40,8 +40,8 @@ WHERE s.start_date <= least(make_date(year(CAST(:year AS DATE)), 12, 31), (SELEC
 ''')
 }
 
-// ─── Widget: number_dso_days_dso (type=number, dataSource=sql) ───
-component('number_dso_days_dso') {
+// ─── Widget: value_dso_days_dso (type=value, dataSource=sql) ───
+component('value_dso_days_dso') {
     query('''
 SELECT round(365.0
        * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i
@@ -63,8 +63,8 @@ WHERE o.delivered_ts IS NOT NULL
 ''')
 }
 
-// ─── Widget: number_headcount_headcount (type=number, dataSource=sql) ───
-component('number_headcount_headcount') {
+// ─── Widget: value_headcount_headcount (type=value, dataSource=sql) ───
+component('value_headcount_headcount') {
     query('''
 SELECT count(*) AS headcount
 FROM dash_demo.employees e
@@ -73,8 +73,8 @@ WHERE e.hire_date <= least(make_date(year(CAST(:year AS DATE)), 12, 31), (SELECT
 ''')
 }
 
-// ─── Widget: number_gross_margin_pct_margin (type=number, dataSource=sql) ───
-component('number_gross_margin_pct_margin') {
+// ─── Widget: value_gross_margin_pct_margin (type=value, dataSource=sql) ───
+component('value_gross_margin_pct_margin') {
     query('''
 SELECT round(sum(l.line_amount - l.line_cost) / sum(l.line_amount), 4) AS gross_margin_pct
 FROM dash_demo.order_lines l

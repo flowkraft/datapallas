@@ -80,16 +80,16 @@ The money in stock, the size of today's ordering job and the money stuck, then w
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show stock value as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show stock value as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'StockValue', numberLabel: 'Stock value', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'StockValue', label: 'Stock value', format: 'currency' },
       shot: {
         title: 'Set up stock value',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -119,23 +119,23 @@ The money in stock, the size of today's ordering job and the money stuck, then w
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show skus below reorder as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show skus below reorder as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'BelowReorder',
-        numberLabel: 'SKUs below reorder level',
-        numberFormat: 'number',
+        field: 'BelowReorder',
+        label: 'SKUs below reorder level',
+        format: 'number',
       },
       shot: {
         title: 'Set up skus below reorder',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -165,23 +165,23 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show slow mover value as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show slow mover value as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'slow_mover_value',
-        numberLabel: 'Slow-mover value, no sale in 90 days',
-        numberFormat: 'currency',
+        field: 'slow_mover_value',
+        label: 'Slow-mover value, no sale in 90 days',
+        format: 'currency',
       },
       shot: {
         title: 'Set up slow mover value',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "dateField": "year_start",
-          "valueField": "revenue",
+          "field": "revenue",
           "format": "currency",
           "label": "Revenue YTD vs last year"
         },
@@ -72,7 +72,7 @@
       },
       {
         "id": "w-dd01-kpi-mrr",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -84,16 +84,16 @@
           "sql": "SELECT round(sum(s.mrr), 2) AS mrr\nFROM dash_demo.subscriptions s\nWHERE s.start_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (s.cancel_date IS NULL OR s.cancel_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))"
         },
         "displayConfig": {
-          "numberField": "mrr",
-          "numberLabel": "MRR",
-          "numberFormat": "currency"
+          "field": "mrr",
+          "label": "MRR",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd01-kpi-dso",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -105,9 +105,9 @@
           "sql": "SELECT round(365.0\n       * (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n          WHERE i.issue_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n            AND (i.last_paid_date IS NULL OR i.last_paid_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))))\n       / (SELECT sum(i.amount + i.tax_amount) FROM dash_demo.invoices i\n          WHERE i.issue_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 365 DAY\n            AND i.issue_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))), 2) AS dso_days"
         },
         "displayConfig": {
-          "numberField": "dso_days",
-          "numberLabel": "DSO, days",
-          "numberFormat": "number"
+          "field": "dso_days",
+          "label": "DSO, days",
+          "format": "number"
         },
         "columns": null,
         "shape": null
@@ -147,7 +147,7 @@
       },
       {
         "id": "w-dd01-kpi-headcount",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 3,
@@ -159,16 +159,16 @@
           "sql": "SELECT count(*) AS headcount\nFROM dash_demo.employees e\nWHERE e.hire_date <= least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a))\n  AND (e.termination_date IS NULL OR e.termination_date > least(make_date(year(CAST(${year} AS DATE)), 12, 31), (SELECT a.as_of FROM dash_demo.as_of a)))"
         },
         "displayConfig": {
-          "numberField": "headcount",
-          "numberLabel": "Headcount",
-          "numberFormat": "number"
+          "field": "headcount",
+          "label": "Headcount",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd01-kpi-gross-margin",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 3,
@@ -180,9 +180,9 @@
           "sql": "SELECT round(sum(l.line_amount - l.line_cost) / sum(l.line_amount), 4) AS gross_margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o USING (order_id)\nWHERE o.status <> 'cancelled'\n  AND year(o.order_ts) = year(CAST(${year} AS DATE))"
         },
         "displayConfig": {
-          "numberField": "gross_margin_pct",
-          "numberLabel": "Gross margin %",
-          "numberFormat": "percent"
+          "field": "gross_margin_pct",
+          "label": "Gross margin %",
+          "format": "percent"
         },
         "columns": null,
         "shape": null

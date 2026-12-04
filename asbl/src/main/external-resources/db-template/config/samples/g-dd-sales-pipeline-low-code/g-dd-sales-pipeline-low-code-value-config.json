@@ -1,16 +1,13 @@
 {
-  "number_amount_sum_pipeline" : {
+  "value_amount_sum_pipeline" : {
     "field" : "amount_sum",
-    "format" : "currency",
-    "label" : "Open pipeline"
+    "format" : "currency"
   },
-  "number_weighted_sum_pipeline" : {
+  "value_weighted_sum_pipeline" : {
     "field" : "weighted_sum",
-    "format" : "currency",
-    "label" : "Weighted pipeline"
+    "format" : "currency"
   },
-  "number_next_quarter_cover_cover" : {
-    "format" : "number",
-    "label" : "Next quarter's pipeline / its quota"
+  "value_next_quarter_cover_cover" : {
+    "format" : "number"
   }
 }

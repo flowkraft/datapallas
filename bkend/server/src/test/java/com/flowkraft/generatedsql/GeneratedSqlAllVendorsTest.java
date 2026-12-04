@@ -1709,7 +1709,7 @@ class GeneratedSqlAllVendorsTest {
 			Map<String, Object> frozen = dashboardSelection(List.of(), true, bound);
 			String frozenSql = CubeSqlGenerator.buildQuery(cube, frozen, vendor).toInlineSql(vendor);
 			List<Map<String, Object>> canvas = List.of(
-					dashboardWidget("w-kpi-net", "number", frozen, false, frozenSql),
+					dashboardWidget("w-kpi-net", "value", frozen, false, frozenSql),
 					dashboardWidget("w-live-shop", "tabulator",
 							dashboardSelection(List.of("Channel"), false, bound), true, ""));
 			script = ScriptAssembler.assemble(canvas, DASHBOARD_PARAMETERS).text();
@@ -1817,7 +1817,7 @@ class GeneratedSqlAllVendorsTest {
 		widget.put("dataSource", dataSource);
 		widget.put("gridPosition", Map.of("x", 0, "y", live ? 4 : 0, "w", 6, "h", 4));
 		widget.put("displayConfig", live ? Map.of()
-				: Map.of("numberField", "NetSales", "numberLabel", "Net Sales", "numberFormat", "currency"));
+				: Map.of("field", "NetSales", "label", "Net Sales", "format", "currency"));
 		return widget;
 	}
 
@@ -2012,7 +2012,7 @@ class GeneratedSqlAllVendorsTest {
 						+ "to whoever runs it: " + frozenSql);
 			}
 			List<Map<String, Object>> canvas = List.of(
-					ownRowsWidget("w-kpi-mine", "number", frozen, false, frozenSql),
+					ownRowsWidget("w-kpi-mine", "value", frozen, false, frozenSql),
 					ownRowsWidget("w-live-mine", "tabulator", ownRowsSelection(false, bound), true, ""));
 			script = ScriptAssembler.assemble(canvas, List.of()).text();
 			files = DashboardFileGenerator.generate(canvas, List.of(), OWN_ROWS_REPORT,
@@ -2131,7 +2131,7 @@ class GeneratedSqlAllVendorsTest {
 		widget.put("dataSource", dataSource);
 		widget.put("gridPosition", Map.of("x", 0, "y", live ? 4 : 0, "w", 6, "h", 4));
 		widget.put("displayConfig", live ? Map.of()
-				: Map.of("numberField", "Tickets", "numberLabel", "Tickets", "numberFormat", "number"));
+				: Map.of("field", "Tickets", "label", "Tickets", "format", "number"));
 		return widget;
 	}
 

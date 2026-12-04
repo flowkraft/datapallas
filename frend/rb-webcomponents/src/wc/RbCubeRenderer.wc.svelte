@@ -2484,9 +2484,9 @@
 
   $: mapOptions = {
     mapType: 'pin',
-    latField: geoName ? geoName + '_lat' : '',
-    lonField: geoName ? geoName + '_lng' : '',
-    metric: askedMeasures[0] ?? '',
+    latitudeField: geoName ? geoName + '_lat' : '',
+    longitudeField: geoName ? geoName + '_lng' : '',
+    field: askedMeasures[0] ?? '',
   };
 
   // ── W4.6: the rows behind one number ────────────────────────────────────────

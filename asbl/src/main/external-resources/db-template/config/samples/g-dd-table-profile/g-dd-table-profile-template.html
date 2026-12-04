@@ -40,7 +40,7 @@
       flex: 1 1 auto;
       min-height: 0;
     }
-    .rb-dashboard-root .number-card {
+    .rb-dashboard-root .value-card {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -53,7 +53,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-card::before,
+    .rb-dashboard-root .value-card::before,
     .rb-dashboard-root .kpi-card::before {
       content: '';
       position: absolute;
@@ -69,7 +69,7 @@
       position: relative;
       overflow: hidden;
     }
-    .rb-dashboard-root .number-label {
+    .rb-dashboard-root .value-label {
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
@@ -77,7 +77,7 @@
       color: var(--color-base-content, #94a3b8);
       margin: 0 0 6px 0;
     }
-    .rb-dashboard-root .number-value {
+    .rb-dashboard-root .value-figure {
       font-size: 28px;
       font-weight: 800;
       color: var(--color-primary, #064e3b);
@@ -141,21 +141,21 @@
 <p>Size, freshness and gaps first, then what every column holds, then the one column you asked about. <strong>Type a table and a column</strong> - the page is the only one where the table itself is a filter, and every tile checks both names against <code>information_schema</code> before it builds a query, so a name that is not there shows nothing rather than running. <strong>Rows added in the last 30 days</strong> is empty for a table with no column that records a beginning, and the distribution chart draws twenty ranges for a numeric column and the twenty commonest values for any other.</p>
 </div>
     </div>
-    <div class="grid-item number-card" style="grid-column: 1 / span 3; grid-row: 2 / span 3;">
-      <p class="number-label">Rows</p>
-      <p class="number-value"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="number_row_count_rows" field="" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 1 / span 3; grid-row: 2 / span 3;">
+      <p class="value-label">Rows</p>
+      <p class="value-figure"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="value_row_count_rows" field="" format="number"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 4 / span 3; grid-row: 2 / span 3;">
-      <p class="number-label">Columns</p>
-      <p class="number-value"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="number_column_count_columns" field="" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 4 / span 3; grid-row: 2 / span 3;">
+      <p class="value-label">Columns</p>
+      <p class="value-figure"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="value_column_count_columns" field="" format="number"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 7 / span 3; grid-row: 2 / span 3;">
-      <p class="number-label">Rows added in the last 30 days</p>
-      <p class="number-value"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="number_rows_added_days" field="" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 7 / span 3; grid-row: 2 / span 3;">
+      <p class="value-label">Rows added in the last 30 days</p>
+      <p class="value-figure"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="value_rows_added_days" field="" format="number"></rb-value></p>
     </div>
-    <div class="grid-item number-card" style="grid-column: 10 / span 3; grid-row: 2 / span 3;">
-      <p class="number-label">Columns with NULLs</p>
-      <p class="number-value"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="number_columns_with_nulls_nulls" field="" format="number"></rb-value></p>
+    <div class="grid-item value-card" style="grid-column: 10 / span 3; grid-row: 2 / span 3;">
+      <p class="value-label">Columns with NULLs</p>
+      <p class="value-figure"><rb-value report-id="g-dd-table-profile" api-base-url="http://localhost:9090/api" component-id="value_columns_with_nulls_nulls" field="" format="number"></rb-value></p>
     </div>
     <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 5 / span 5;">
       <div class="rb-tile-title" id="tileTitle-tabulator_dd23-table-column-profile" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Column profile</div>

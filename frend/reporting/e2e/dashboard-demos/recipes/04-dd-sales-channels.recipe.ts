@@ -295,7 +295,7 @@ ORDER BY revenue DESC`,
         widgetTitle: 'Revenue from channel to category',
         sourceField: 'channel',
         targetField: 'category',
-        valueField: 'revenue',
+        field: 'revenue',
         label: 'Channel → category revenue',
       },
       shot: {

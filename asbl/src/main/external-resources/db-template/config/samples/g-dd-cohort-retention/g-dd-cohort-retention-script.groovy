@@ -67,8 +67,8 @@ ORDER BY 1, 2
 ''')
 }
 
-// ─── Widget: number_retention_pct_retention (type=number, dataSource=sql) ───
-component('number_retention_pct_retention') {
+// ─── Widget: value_retention_pct_retention (type=value, dataSource=sql) ───
+component('value_retention_pct_retention') {
     query('''
 SELECT round(1.0 * count(CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o
                                            WHERE o.customer_id = c.customer_id

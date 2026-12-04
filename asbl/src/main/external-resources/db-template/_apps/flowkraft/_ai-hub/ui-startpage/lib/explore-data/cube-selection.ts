@@ -48,7 +48,7 @@ export function selectionOfEvent(event: Event): { selection: CubeSelection; cube
 /** The shape a widget type asks a shown cube to draw its answer in (W3, and the exporter's own
  *  rule for `display` in `<reportId>-cube-widgets.json`). */
 export function cubeDisplayOf(type: WidgetType | undefined): string {
-  if (type === "number") return "value";
+  if (type === "value") return "value";
   if (type === "chart") return "chart";
   return "table";
 }

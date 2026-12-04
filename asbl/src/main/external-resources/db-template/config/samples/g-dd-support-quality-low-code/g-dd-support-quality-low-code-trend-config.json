@@ -1,7 +1,7 @@
 {
   "trend_openedat_csat" : {
     "dateField" : "OpenedAt",
-    "valueField" : "AvgCsat",
+    "field" : "AvgCsat",
     "format" : "number",
     "label" : "CSAT per month"
   }

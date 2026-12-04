@@ -108,8 +108,8 @@ import {
   setChartTitle,
   setChartAxes,
   setChartDsl,
-  setNumberLabel,
-  setNumberFormat,
+  setValueLabel,
+  setValueFormat,
   setGaugeConfig,
   selectLastWidget,
   getLastWidgetId,
@@ -271,7 +271,7 @@ async function ensureDatabaseConnection(
 // the blog reader can see which tab and which fields they need to configure.
 //
 // Designed to be passed as the `captureBeforeReturn` callback to set* helpers
-// (setNumberLabel, setNumberFormat, setChartType, setChartTitle, setChartLegend,
+// (setValueLabel, setValueFormat, setChartType, setChartTitle, setChartLegend,
 // setGaugeConfig). At that callback point the helper has just clicked Display
 // tab and set the value — panel is naturally on Display, no extra clicks.
 function captureConfigPanel(page: Page, filename: string): () => Promise<void> {
@@ -988,9 +988,9 @@ electronBeforeAfterAllTest(
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
       await runVisualQuery(page);
       await waitForWidgetData(page, widgetPnl);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Total P&L');
-      await setNumberFormat(page, 'currency', captureConfigPanel(page, '023_d1-total-pnl-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Total P&L');
+      await setValueFormat(page, 'currency', captureConfigPanel(page, '023_d1-total-pnl-display.png'));
       const dispose3 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 2), widgetPnl);
       await dispose3();
       await captureWidgetZoom(page, widgetPnl, '023_d1-total-pnl.png');
@@ -1005,8 +1005,8 @@ electronBeforeAfterAllTest(
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
       await runVisualQuery(page);
       await waitForWidgetData(page, widgetTrades);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Total Trades', captureConfigPanel(page, '024_d1-total-trades-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Total Trades', captureConfigPanel(page, '024_d1-total-trades-display.png'));
       const dispose4 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 3), widgetTrades);
       await dispose4();
       await captureWidgetZoom(page, widgetTrades, '024_d1-total-trades.png');
@@ -1021,9 +1021,9 @@ electronBeforeAfterAllTest(
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
       await runVisualQuery(page);
       await waitForWidgetData(page, widgetMaxDD);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Max Drawdown');
-      await setNumberFormat(page, 'percent', captureConfigPanel(page, '025_d1-max-drawdown-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Max Drawdown');
+      await setValueFormat(page, 'percent', captureConfigPanel(page, '025_d1-max-drawdown-display.png'));
       const dispose5 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 4), widgetMaxDD);
       await dispose5();
       await captureWidgetZoom(page, widgetMaxDD, '025_d1-max-drawdown.png');
@@ -1038,9 +1038,9 @@ electronBeforeAfterAllTest(
       await bindVisualFilterToParam(page, 0, 'strategy_runs');
       await runVisualQuery(page);
       await waitForWidgetData(page, widgetBest);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Best Trade');
-      await setNumberFormat(page, 'currency', captureConfigPanel(page, '026_d1-best-trade-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Best Trade');
+      await setValueFormat(page, 'currency', captureConfigPanel(page, '026_d1-best-trade-display.png'));
       const dispose6 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 5), widgetBest);
       await dispose6();
       await captureWidgetZoom(page, widgetBest, '026_d1-best-trade.png');
@@ -1066,9 +1066,9 @@ electronBeforeAfterAllTest(
         { trimBottomEmpty: true },
       );
       console.log('[capture] 011_hey-ai-help-sql.png');
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Win Rate %');
-      await setNumberFormat(page, 'percent', captureConfigPanel(page, '027_d1-win-rate-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Win Rate %');
+      await setValueFormat(page, 'percent', captureConfigPanel(page, '027_d1-win-rate-display.png'));
       const dispose7 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 6), widgetWin);
       await dispose7();
       await captureWidgetZoom(page, widgetWin, '027_d1-win-rate.png');
@@ -1080,9 +1080,9 @@ electronBeforeAfterAllTest(
       const widgetSharpe = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D1_SHARPE);
       await waitForWidgetData(page, widgetSharpe);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Sharpe Ratio');
-      await setNumberFormat(page, 'number', captureConfigPanel(page, '028_d1-sharpe-ratio-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Sharpe Ratio');
+      await setValueFormat(page, 'number', captureConfigPanel(page, '028_d1-sharpe-ratio-display.png'));
       const dispose8 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 7), widgetSharpe);
       await dispose8();
       await captureWidgetZoom(page, widgetSharpe, '028_d1-sharpe-ratio.png');
@@ -1316,7 +1316,7 @@ electronBeforeAfterAllTest(
       await captureWidgetZoom(page, d2GrossId, '032_d2-gross-exposure.png');
 
       // ── STEP 3: Net Exposure number ───────────────────────────────────────
-      // SUM(net_value) — signed exposure (long + short cancel). Number widget
+      // SUM(net_value) — signed exposure (long + short cancel). value widget
       // (not Gauge) because gauges don't represent negatives cleanly.
       console.log('[D2 step 3] Adding Net Exposure number');
       await addTableToCanvas(page, 'v_positions_marked');
@@ -1325,9 +1325,9 @@ electronBeforeAfterAllTest(
       await addAggregation(page, 0, 'SUM', 'net_value');
       await runVisualQuery(page);
       await waitForWidgetData(page, d2NetId);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Net Exposure');
-      await setNumberFormat(page, 'currency', captureConfigPanel(page, '033_d2-net-exposure-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Net Exposure');
+      await setValueFormat(page, 'currency', captureConfigPanel(page, '033_d2-net-exposure-display.png'));
       const d2Dispose3 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 3), d2NetId);
       await d2Dispose3();
       await captureWidgetZoom(page, d2NetId, '033_d2-net-exposure.png');
@@ -1548,8 +1548,8 @@ electronBeforeAfterAllTest(
       const d3P50Id = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_P50);
       await waitForWidgetData(page, d3P50Id);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Latency P50 (ms)', captureConfigPanel(page, '042_d3-p50-latency-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Latency P50 (ms)', captureConfigPanel(page, '042_d3-p50-latency-display.png'));
       const d3Dispose2 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 2), d3P50Id);
       await d3Dispose2();
       await captureWidgetZoom(page, d3P50Id, '042_d3-p50-latency.png');
@@ -1563,8 +1563,8 @@ electronBeforeAfterAllTest(
       const d3P95Id = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_P95);
       await waitForWidgetData(page, d3P95Id);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Latency P95 (ms)', captureConfigPanel(page, '043_d3-p95-latency-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Latency P95 (ms)', captureConfigPanel(page, '043_d3-p95-latency-display.png'));
       const d3Dispose3 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 3), d3P95Id);
       await d3Dispose3();
       await captureWidgetZoom(page, d3P95Id, '043_d3-p95-latency.png');
@@ -1578,8 +1578,8 @@ electronBeforeAfterAllTest(
       const d3P99Id = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_P99);
       await waitForWidgetData(page, d3P99Id);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Latency P99 (ms)', captureConfigPanel(page, '044_d3-p99-latency-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Latency P99 (ms)', captureConfigPanel(page, '044_d3-p99-latency-display.png'));
       const d3Dispose4 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 4), d3P99Id);
       await d3Dispose4();
       await captureWidgetZoom(page, d3P99Id, '044_d3-p99-latency.png');
@@ -1593,8 +1593,8 @@ electronBeforeAfterAllTest(
       const d3FillId = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_FILL_RATE);
       await waitForWidgetData(page, d3FillId);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Fill Rate %', captureConfigPanel(page, '045_d3-fill-rate-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Fill Rate %', captureConfigPanel(page, '045_d3-fill-rate-display.png'));
       const d3Dispose5 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 5), d3FillId);
       await d3Dispose5();
       await captureWidgetZoom(page, d3FillId, '045_d3-fill-rate.png');
@@ -1608,8 +1608,8 @@ electronBeforeAfterAllTest(
       const d3PartialId = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_PARTIAL_RATE);
       await waitForWidgetData(page, d3PartialId);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Partial Rate %', captureConfigPanel(page, '046_d3-partial-rate-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Partial Rate %', captureConfigPanel(page, '046_d3-partial-rate-display.png'));
       const d3Dispose6 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 6), d3PartialId);
       await d3Dispose6();
       await captureWidgetZoom(page, d3PartialId, '046_d3-partial-rate.png');
@@ -1622,8 +1622,8 @@ electronBeforeAfterAllTest(
       const d3RejectId = await getLastWidgetId(page);
       await runSqlQuery(page, SQL_D3_REJECT_RATE);
       await waitForWidgetData(page, d3RejectId);
-      await switchToWidget(page, 'number');
-      await setNumberLabel(page, 'Rejected Rate %', captureConfigPanel(page, '047_d3-rejected-rate-display.png'));
+      await switchToWidget(page, 'value');
+      await setValueLabel(page, 'Rejected Rate %', captureConfigPanel(page, '047_d3-rejected-rate-display.png'));
       const d3Dispose7 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 7), d3RejectId);
       await d3Dispose7();
       await captureWidgetZoom(page, d3RejectId, '047_d3-rejected-rate.png');

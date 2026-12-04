@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd19-kpi-stock-value",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -40,16 +40,16 @@
           "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stock_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})"
         },
         "displayConfig": {
-          "numberField": "stock_value",
-          "numberLabel": "Stock value",
-          "numberFormat": "currency"
+          "field": "stock_value",
+          "label": "Stock value",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd19-kpi-skus-below-reorder",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -61,16 +61,16 @@
           "sql": "SELECT count(*) AS skus_below_reorder\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND sl.qty_on_hand < sl.reorder_level"
         },
         "displayConfig": {
-          "numberField": "skus_below_reorder",
-          "numberLabel": "SKUs below reorder level",
-          "numberFormat": "number"
+          "field": "skus_below_reorder",
+          "label": "SKUs below reorder level",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd19-kpi-slow-mover-value",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -82,9 +82,9 @@
           "sql": "SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)"
         },
         "displayConfig": {
-          "numberField": "slow_mover_value",
-          "numberLabel": "Slow-mover value, no sale in 90 days",
-          "numberFormat": "currency"
+          "field": "slow_mover_value",
+          "label": "Slow-mover value, no sale in 90 days",
+          "format": "currency"
         },
         "columns": null,
         "shape": null

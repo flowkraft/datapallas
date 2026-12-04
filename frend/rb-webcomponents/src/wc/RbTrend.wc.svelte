@@ -9,7 +9,7 @@
   Consumer modes:
   1. Self-contained: report-id + api-base-url.
   2. Props-pushed: el.data = [{date: "2024-01", value: 100}, {date: "2024-02", value: 120}, ...]
-                   el.options = { dateField: "date", valueField: "value", format: "currency", label: "Revenue" }
+                   el.options = { dateField: "date", field: "value", format: "currency", label: "Revenue" }
 -->
 
 <script lang="ts">
@@ -31,7 +31,7 @@
   export let data: Record<string, unknown>[] = [];
   export let options: {
     dateField?: string;
-    valueField?: string;
+    field?: string;
     format?: "number" | "currency" | "percent" | "raw";
     label?: string;
   } = {};
@@ -53,7 +53,7 @@
       if (typeof v === "string" && /\d{4}/.test(v) && !isNaN(Date.parse(v))) return true;
       return false;
     }) || keys[0];
-    const valueField = opts.valueField || keys.find((k) => {
+    const valueField = opts.field || keys.find((k) => {
       if (k === dateField) return false;
       const v = rows[0][k];
       return typeof v === "number" || (typeof v === "string" && v !== "" && !isNaN(Number(v)));

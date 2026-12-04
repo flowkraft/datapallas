@@ -136,7 +136,7 @@ describe("autoPivotLayout — builds default pivot rows/cols/values from table s
 
 describe("suggestRenderModeForCube — picks widget type from cube dimension/measure counts", () => {
   it("0 dims → number (scalar KPI)", () => {
-    expect(suggestRenderModeForCube([], ["total_revenue"])).toBe("number");
+    expect(suggestRenderModeForCube([], ["total_revenue"])).toBe("value");
   });
 
   it("1 dim → chart (single-axis visualization)", () => {

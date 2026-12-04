@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_billed_this_month_month (type=number, dataSource=sql) ───
-component('number_billed_this_month_month') {
+// ─── Widget: value_billed_this_month_month (type=value, dataSource=sql) ───
+component('value_billed_this_month_month') {
     query('''
 SELECT round(sum(i.amount + i.tax_amount), 2) AS billed_this_month
 FROM dash_demo.invoices i
@@ -14,8 +14,8 @@ WHERE date_trunc('month', i.issue_date) = date_trunc('month', (SELECT a.as_of FR
 ''')
 }
 
-// ─── Widget: number_collected_this_month_month (type=number, dataSource=sql) ───
-component('number_collected_this_month_month') {
+// ─── Widget: value_collected_this_month_month (type=value, dataSource=sql) ───
+component('value_collected_this_month_month') {
     query('''
 SELECT round(sum(p.amount), 2) AS collected_this_month
 FROM dash_demo.invoice_payments p
@@ -23,8 +23,8 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
 ''')
 }
 
-// ─── Widget: number_openamount_amount (type=number, dataSource=visual) ───
-component('number_openamount_amount') {
+// ─── Widget: value_openamount_amount (type=value, dataSource=visual) ───
+component('value_openamount_amount') {
     query('''
 SELECT
   CAST(SUM(CASE WHEN (dash_demo.invoices.status IN ('open', 'overdue', 'partially_paid')) THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS "OpenAmount"
@@ -32,8 +32,8 @@ FROM dash_demo.invoices
 ''')
 }
 
-// ─── Widget: number_overdue_amount_amount (type=number, dataSource=sql) ───
-component('number_overdue_amount_amount') {
+// ─── Widget: value_overdue_amount_amount (type=value, dataSource=sql) ───
+component('value_overdue_amount_amount') {
     query('''
 SELECT round(sum(i.amount + i.tax_amount), 2) AS overdue_amount
 FROM dash_demo.invoices i

@@ -159,8 +159,8 @@ export function pickWidget(shape: PickShape, hints: PickHints = {}): WidgetPick 
       };
     }
     return {
-      ranked: ["number", "gauge", "progress"],
-      best: "number",
+      ranked: ["value", "gauge", "progress"],
+      best: "value",
       reason: "Scalar KPI",
     };
   }
@@ -314,7 +314,7 @@ export function pickWidget(shape: PickShape, hints: PickHints = {}): WidgetPick 
   if (dimCount === 0) {
     if (measureCount === 2) {
       return {
-        ranked: ["chart", "number", "tabulator"],
+        ranked: ["chart", "value", "tabulator"],
         best: "chart",
         chartSubtype: "scatter",
         reason: "Two measures with no grouping → scatter (X = first, Y = second).",
@@ -322,8 +322,8 @@ export function pickWidget(shape: PickShape, hints: PickHints = {}): WidgetPick 
     }
     if (measureCount >= 1) {
       return {
-        ranked: ["number", "gauge", "progress"],
-        best: "number",
+        ranked: ["value", "gauge", "progress"],
+        best: "value",
         reason: measureCount === 1
           ? "One summary value → Number."
           : "Summary values without a grouping → Number.",
@@ -333,8 +333,8 @@ export function pickWidget(shape: PickShape, hints: PickHints = {}): WidgetPick 
     // the palette adapter short-circuits on empty-cols separately, so the
     // ranked here only matters when defaultDisplay is called directly.
     return {
-      ranked: ["number", "tabulator", "detail"],
-      best: "number",
+      ranked: ["value", "tabulator", "detail"],
+      best: "value",
       reason: "No shape yet — add a summarize step.",
     };
   }

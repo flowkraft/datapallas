@@ -6,7 +6,13 @@ object inside the canvas state and, at export time (Phase 6 of
 CANVAS-SYNC-PLAN), is written as `g-dashboard-{widgetId}-config.json` next
 to the DSL-powered `.groovy` sidecars.
 
-**Widgets covered:** Value (Number), Detail, Gauge, Progress, Sankey, Trend, Map.
+**Widgets covered:** Value, Detail, Gauge, Progress, Sankey, Trend, Map.
+
+**Names.** A shared concept has the keyword table's name (`contracts/dsl/keywords.txt`,
+`contracts/common/glossary.json`): `field` for the column a widget reads, `<role>Field`
+for another one (`dateField`, `sourceField`, `targetField`, `regionField`,
+`latitudeField`, `longitudeField`), `label`, and `format`, which also says how many
+decimals a number is written with. The canvas config panels write these same names.
 
 **Why JSON-only?** Each of these has a small, flat option shape (field
 pickers, format strings, a goal, a region). A Groovy DSL would add ceremony

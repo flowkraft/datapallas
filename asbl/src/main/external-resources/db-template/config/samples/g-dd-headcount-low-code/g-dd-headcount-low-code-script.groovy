@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_headcount_headcount (type=number, dataSource=visual) ───
-component('number_headcount_headcount') {
+// ─── Widget: value_headcount_headcount (type=value, dataSource=visual) ───
+component('value_headcount_headcount') {
     query('''
 SELECT
   COUNT(CASE WHEN (dash_demo.employees.termination_date IS NULL) THEN 1 END) AS "Headcount"
@@ -18,8 +18,8 @@ WHERE dash_demo.departments.name = :department
 ''')
 }
 
-// ─── Widget: number_hires_ytd_ytd (type=number, dataSource=sql) ───
-component('number_hires_ytd_ytd') {
+// ─── Widget: value_hires_ytd_ytd (type=value, dataSource=sql) ───
+component('value_hires_ytd_ytd') {
     query('''
 SELECT count(*) AS hires_ytd
 FROM dash_demo.employees e
@@ -33,8 +33,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_leavers_ytd_ytd (type=number, dataSource=sql) ───
-component('number_leavers_ytd_ytd') {
+// ─── Widget: value_leavers_ytd_ytd (type=value, dataSource=sql) ───
+component('value_leavers_ytd_ytd') {
     query('''
 SELECT count(*) AS leavers_ytd
 FROM dash_demo.employees e

@@ -156,9 +156,9 @@ test.describe('', async () => {
           }, { cid: componentId, c: country });
 
         // ── The whole shop ──
-        const allNet = await ask('number_netsales_net');
+        const allNet = await ask('value_netsales_net');
         expect(Number(allNet.data[0].NetSales), 'the shop, in money').toBeCloseTo(3571889.64, 1);
-        const allUnits = await ask('number_units_units');
+        const allUnits = await ask('value_units_units');
         expect(Number(allUnits.data[0].Units), 'the shop, in units').toBe(14438);
 
         const allByChannel = new Map<string, number>(
@@ -172,9 +172,9 @@ test.describe('', async () => {
         expect(allByChannel.get('Phone'), "the shop's Phone orders").toBe(182);
 
         // ── One country ──
-        const germanyNet = await ask('number_netsales_net', 'Germany');
+        const germanyNet = await ask('value_netsales_net', 'Germany');
         expect(Number(germanyNet.data[0].NetSales), "Germany, in money").toBeCloseTo(859422.88, 1);
-        const germanyUnits = await ask('number_units_units', 'Germany');
+        const germanyUnits = await ask('value_units_units', 'Germany');
         expect(Number(germanyUnits.data[0].Units), 'Germany, in units').toBe(3508);
 
         const germanyByChannel = new Map<string, number>(
@@ -234,7 +234,7 @@ test.describe('', async () => {
         await page.selectOption('#country', 'Germany');
         await page.click('#btnReloadDashboard');
         await expect
-          .poll(async () => (await page.locator('#widgetValue-number_netsales_net').innerText()).replace(/[^0-9]/g, ''),
+          .poll(async () => (await page.locator('#widgetValue-value_netsales_net').innerText()).replace(/[^0-9]/g, ''),
             { timeout: 60000 })
           .toContain('859');
 

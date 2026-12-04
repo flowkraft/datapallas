@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd17-kpi-payroll-cost",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -40,16 +40,16 @@
           "sql": "SELECT round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS payroll_cost\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})"
         },
         "displayConfig": {
-          "numberField": "payroll_cost",
-          "numberLabel": "Payroll cost in the period",
-          "numberFormat": "currency"
+          "field": "payroll_cost",
+          "label": "Payroll cost in the period",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd17-kpi-average-gross-pay",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -61,16 +61,16 @@
           "sql": "SELECT round(avg(pl.gross_pay), 2) AS average_gross_pay\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})"
         },
         "displayConfig": {
-          "numberField": "average_gross_pay",
-          "numberLabel": "Average gross pay",
-          "numberFormat": "currency"
+          "field": "average_gross_pay",
+          "label": "Average gross pay",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd17-kpi-overtime-hours",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -82,9 +82,9 @@
           "sql": "SELECT round(sum(pl.overtime_hours), 2) AS overtime_hours\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND strftime(pl.period_month, '%Y-%m') = ${period}\n  AND d.name IN (${department})"
         },
         "displayConfig": {
-          "numberField": "overtime_hours",
-          "numberLabel": "Overtime hours",
-          "numberFormat": "number"
+          "field": "overtime_hours",
+          "label": "Overtime hours",
+          "format": "number"
         },
         "columns": null,
         "shape": null

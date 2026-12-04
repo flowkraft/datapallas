@@ -1465,7 +1465,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ mapType?: \"auto\" | \"region\" | \"pin\" | \"grid\"; region?: \"auto\" | \"us_states\" | \"world_countries\"; dimension?: string; metric?: string; latField?: string; lonField?: string; geoJsonUrl?: string; geoJsonKey?: string; // feature.properties key to match rows against tileUrl?: string; attribution?: string; colorScale?: string[]; zoom?: number | null; center?: [number, number] | null; fitBounds?: boolean; /** A click on a region or a point selects its dimension value (`slicer-filters.ts`). */ clicksFilter?: boolean; }"
+                "text": "{ mapType?: \"auto\" | \"region\" | \"pin\" | \"grid\"; region?: \"auto\" | \"us_states\" | \"world_countries\"; regionField?: string; field?: string; latitudeField?: string; longitudeField?: string; geoJsonUrl?: string; geoJsonKey?: string; // feature.properties key to match rows against tileUrl?: string; attribution?: string; colorScale?: string[]; zoom?: number | null; center?: [number, number] | null; fitBounds?: boolean; /** A click on a region or a point selects its region value (`slicer-filters.ts`). */ clicksFilter?: boolean; }"
               },
               "default": "{}"
             },
@@ -2868,7 +2868,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ sourceField?: string; targetField?: string; valueField?: string; nodePadding?: number; nodeWidth?: number; palette?: string[]; }"
+                "text": "{ sourceField?: string; targetField?: string; field?: string; nodePadding?: number; nodeWidth?: number; palette?: string[]; }"
               },
               "default": "{}"
             },
@@ -3848,7 +3848,7 @@
               "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ dateField?: string; valueField?: string; format?: \"number\" | \"currency\" | \"percent\" | \"raw\"; label?: string; }"
+                "text": "{ dateField?: string; field?: string; format?: \"number\" | \"currency\" | \"percent\" | \"raw\"; label?: string; }"
               },
               "default": "{}"
             },

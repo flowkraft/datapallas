@@ -37,7 +37,7 @@ export interface SensibilityHints {
   cardinality?: CardinalityMap;
   tableSchema?: TableSchema | null;
   /** Row count when known (post-aggregation result size). Drives 1-row gates
-   *  for Number/Gauge/Progress and the "≥2 rows" gate for Chart/Pivot/Sankey. */
+   *  for Value/Gauge/Progress and the "≥2 rows" gate for Chart/Pivot/Sankey. */
   rowCount?: number;
   /** Whether the user has applied any summarize / group-by step. When false we
    *  treat the data as a raw table drop and bias recommendations toward
@@ -54,7 +54,7 @@ export interface SensibilityGroups {
 
 // All data-renderable widget types in the order they appear in the palette.
 export const ALL_WIDGETS: WidgetType[] = [
-  "tabulator", "chart", "number", "pivot", "trend",
+  "tabulator", "chart", "value", "pivot", "trend",
   "gauge", "progress", "detail", "map", "sankey",
 ];
 
@@ -103,9 +103,9 @@ export function isSensibleWidget(
       // Per-row reader. Sensible whenever there are rows + cols.
       return rowCount >= 1;
 
-    case "number":
+    case "value":
       // Needs at least one measure; usually a single-row aggregate
-      // (we still allow N-row results — Number shows the first row's value).
+      // (we still allow N-row results — Value shows the first row's value).
       return autoPickMeasure(cols, table) !== null;
 
     case "gauge":

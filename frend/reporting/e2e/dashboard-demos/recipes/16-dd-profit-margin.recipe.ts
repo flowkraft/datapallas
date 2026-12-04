@@ -78,19 +78,19 @@ The board pack, in reading order: what the margin is, what it left and how much 
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show gross margin as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show gross margin as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'MarginPct', numberLabel: 'Gross margin %', numberFormat: 'percent' },
+      widget: 'value',
+      config: { field: 'MarginPct', label: 'Gross margin %', format: 'percent' },
       shot: {
         title: 'Set up gross margin',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -118,19 +118,19 @@ The board pack, in reading order: what the margin is, what it left and how much 
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show gross profit as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show gross profit as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'GrossProfit', numberLabel: 'Gross profit', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'GrossProfit', label: 'Gross profit', format: 'currency' },
       shot: {
         title: 'Set up gross profit',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -160,19 +160,19 @@ WHERE o.status <> 'cancelled'
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show discounts given as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show discounts given as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'discounts_given', numberLabel: 'Discounts given', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'discounts_given', label: 'Discounts given', format: 'currency' },
       shot: {
         title: 'Set up discounts given',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

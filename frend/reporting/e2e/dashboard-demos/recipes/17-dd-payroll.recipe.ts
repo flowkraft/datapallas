@@ -73,23 +73,23 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show payroll cost as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show payroll cost as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'payroll_cost',
-        numberLabel: 'Payroll cost in the period',
-        numberFormat: 'currency',
+        field: 'payroll_cost',
+        label: 'Payroll cost in the period',
+        format: 'currency',
       },
       shot: {
         title: 'Set up payroll cost',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -118,23 +118,23 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show average gross pay as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show average gross pay as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'average_gross_pay',
-        numberLabel: 'Average gross pay',
-        numberFormat: 'currency',
+        field: 'average_gross_pay',
+        label: 'Average gross pay',
+        format: 'currency',
       },
       shot: {
         title: 'Set up average gross pay',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -163,19 +163,19 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show overtime hours as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show overtime hours as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'overtime_hours', numberLabel: 'Overtime hours', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'overtime_hours', label: 'Overtime hours', format: 'number' },
       shot: {
         title: 'Set up overtime hours',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

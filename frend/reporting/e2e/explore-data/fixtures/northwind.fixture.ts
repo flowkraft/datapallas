@@ -477,7 +477,7 @@ export const REFERENCE_SHAPE_RAW_NO_GEO_WITH_MEASURE = [
 //   checks skipped; table always passes). RB omits tabulator from the scalar
 //   KPI palette because a grid view of 1 row adds no value. Also: ref returns
 //   progress before gauge; RB returns gauge before progress.
-export const SHAPE_SCALAR_KPI_RB: WidgetType[] = ["number", "gauge", "progress"];
+export const SHAPE_SCALAR_KPI_RB: WidgetType[] = ["value", "gauge", "progress"];
 export const REFERENCE_SHAPE_SCALAR_KPI = ["scalar", "progress", "gauge", "table"];
 
 // Aggregated single-row scalar, 2+ measures (e.g. SELECT SUM(Freight), COUNT(OrderID)).

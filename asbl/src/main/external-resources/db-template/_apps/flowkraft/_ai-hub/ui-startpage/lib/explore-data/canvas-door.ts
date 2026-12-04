@@ -60,10 +60,9 @@ const dig = (o: unknown, ...path: string[]) => path.reduce<unknown>((v, k) => (v
 const setToShow = (w: WidgetLike): string[] => {
   const d = w.displayConfig ?? {}, dsl = d.dslConfig;
   switch (w.type) {
-    case "number": return strings(d.numberField);
-    case "gauge": case "progress": return strings(d.field);
-    case "trend": return strings([d.dateField, d.valueField]);
-    case "sankey": return strings([d.sourceField, d.targetField, d.valueField]);
+    case "value": case "gauge": case "progress": return strings(d.field);
+    case "trend": return strings([d.dateField, d.field]);
+    case "sankey": return strings([d.sourceField, d.targetField, d.field]);
     case "chart": {
       const sets = dig(dsl, "data", "datasets");
       return strings([dig(dsl, "data", "labelField"), dig(dsl, "data", "seriesField"), ...(Array.isArray(sets) ? sets.map((x) => dig(x, "field")) : [])]);

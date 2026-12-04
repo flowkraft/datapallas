@@ -47,8 +47,8 @@ describe("Marketing asks 'how many products per category?' — 8 categories", ()
 
   // | 73b | Number NOT recommended for multi-row GROUP BY — only in More Widgets drawer |
   it("Number is NOT recommended for grouped categorical results — moves to More Widgets drawer", () => {
-    expect(palette.recommended).not.toContain("number");
-    expect(palette.sensible).toContain("number");
+    expect(palette.recommended).not.toContain("value");
+    expect(palette.sensible).toContain("value");
   });
 
   // | 74 | Pie promoted for 8 low-card | cardinality=8 | `ranked.indexOf("pie") < 5` |

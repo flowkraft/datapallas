@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_stockvalue_value (type=number, dataSource=visual) ───
-component('number_stockvalue_value') {
+// ─── Widget: value_stockvalue_value (type=value, dataSource=visual) ───
+component('value_stockvalue_value') {
     query('''
 SELECT
   CAST(SUM(stock.qty_on_hand * stock.unit_cost) AS DECIMAL(31,4)) AS "StockValue"
@@ -20,8 +20,8 @@ WHERE dash_demo.warehouses.name = :warehouse
 ''')
 }
 
-// ─── Widget: number_belowreorder_reorder (type=number, dataSource=visual) ───
-component('number_belowreorder_reorder') {
+// ─── Widget: value_belowreorder_reorder (type=value, dataSource=visual) ───
+component('value_belowreorder_reorder') {
     query('''
 SELECT
   COUNT(CASE WHEN (stock.qty_on_hand < stock.reorder_level) THEN 1 END) AS "BelowReorder"
@@ -35,8 +35,8 @@ WHERE dash_demo.warehouses.name = :warehouse
 ''')
 }
 
-// ─── Widget: number_slow_mover_value_value (type=number, dataSource=sql) ───
-component('number_slow_mover_value_value') {
+// ─── Widget: value_slow_mover_value_value (type=value, dataSource=sql) ───
+component('value_slow_mover_value_value') {
     query('''
 SELECT round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS slow_mover_value
 FROM dash_demo.stock_levels sl

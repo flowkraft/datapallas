@@ -1,18 +1,14 @@
 {
-  "number_row_count_rows" : {
-    "format" : "number",
-    "label" : "Rows"
+  "value_row_count_rows" : {
+    "format" : "number"
   },
-  "number_column_count_columns" : {
-    "format" : "number",
-    "label" : "Columns"
+  "value_column_count_columns" : {
+    "format" : "number"
   },
-  "number_rows_added_days" : {
-    "format" : "number",
-    "label" : "Rows added in the last 30 days"
+  "value_rows_added_days" : {
+    "format" : "number"
   },
-  "number_columns_with_nulls_nulls" : {
-    "format" : "number",
-    "label" : "Columns with NULLs"
+  "value_columns_with_nulls_nulls" : {
+    "format" : "number"
   }
 }

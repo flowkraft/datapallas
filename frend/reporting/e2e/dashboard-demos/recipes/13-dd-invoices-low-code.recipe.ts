@@ -86,23 +86,23 @@ WHERE date_trunc('month', i.issue_date) = date_trunc('month', (SELECT a.as_of FR
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show billed this month as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show billed this month as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'billed_this_month',
-        numberLabel: 'Billed this month',
-        numberFormat: 'currency',
+        field: 'billed_this_month',
+        label: 'Billed this month',
+        format: 'currency',
       },
       shot: {
         title: 'Set up billed this month',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -127,23 +127,23 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show collected this month as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show collected this month as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'collected_this_month',
-        numberLabel: 'Collected this month',
-        numberFormat: 'currency',
+        field: 'collected_this_month',
+        label: 'Collected this month',
+        format: 'currency',
       },
       shot: {
         title: 'Set up collected this month',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -163,16 +163,16 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show open amount as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show open amount as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'OpenAmount', numberLabel: 'Open amount', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'OpenAmount', label: 'Open amount', format: 'currency' },
       shot: {
         title: 'Set up open amount',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -192,19 +192,19 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show overdue amount as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show overdue amount as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'OverdueAmount', numberLabel: 'Overdue amount', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'OverdueAmount', label: 'Overdue amount', format: 'currency' },
       shot: {
         title: 'Set up overdue amount',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

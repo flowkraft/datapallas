@@ -14,12 +14,12 @@ public class TrendOptions {
     private String dateField;
 
     // Numeric column for the sparkline / latest-value KPI
-    private String valueField;
+    private String field;
 
     // Format: 'number', 'currency', 'percent', 'raw'
     private String format;
 
-    // Display label (default: valueField name)
+    // Display label (default: the field's name)
     private String label;
 
     // Named blocks for multi-component reports
@@ -28,8 +28,8 @@ public class TrendOptions {
     public String getDateField() { return dateField; }
     public void setDateField(String dateField) { this.dateField = dateField; }
 
-    public String getValueField() { return valueField; }
-    public void setValueField(String valueField) { this.valueField = valueField; }
+    public String getField() { return field; }
+    public void setField(String field) { this.field = field; }
 
     public String getFormat() { return format; }
     public void setFormat(String format) { this.format = format; }

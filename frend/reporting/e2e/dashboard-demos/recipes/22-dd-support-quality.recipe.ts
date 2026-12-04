@@ -87,7 +87,7 @@ ORDER BY month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', valueField: 'avg_csat', format: 'number', label: 'CSAT per month' },
+      config: { dateField: 'month', field: 'avg_csat', format: 'number', label: 'CSAT per month' },
       shot: {
         title: 'Set up csat',
         caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
@@ -159,16 +159,16 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show reopened as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show reopened as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'reopened_rate', numberLabel: 'Reopened %', numberFormat: 'percent' },
+      widget: 'value',
+      config: { field: 'reopened_rate', label: 'Reopened %', format: 'percent' },
       shot: {
         title: 'Set up reopened',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

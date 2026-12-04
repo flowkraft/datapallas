@@ -24,8 +24,9 @@
 //   The widget's own bookkeeping, which no person chooses: `_auto_*` (what the auto-pick filled in),
 //     `userPicked`, `grouped`, `series`; and a Visual query's `kind: 'table'`, empty bucket maps,
 //     `executeVersion` and the `sql` it echoes next to `generatedSql`.
-//   What an earlier widget type left behind: a Number's `numberField` / `numberFormat` on a chart, a
-//     table's `{options: {layout, autoColumns}}` or a chart's DSL on a Number, Gauge, Progress, Trend or Sankey.
+//   What an earlier widget type left behind: a value's `field` / `format` on a chart, table, pivot or
+//     detail, a table's `{options: {layout, autoColumns}}` or a chart's DSL on a value, gauge, progress,
+//     trend or sankey.
 //   A gauge `min` of 0: the box shows 0, and typing 0 over 0 writes nothing.
 //   The panel's three default gauge bands, when the shipped gauge has none of its own.
 //   A cube dimension's grain: `OrderDate.month` and `OrderDate` + `granularities` say one thing.
@@ -51,12 +52,11 @@ export const KNOWN_GAPS: ReadonlyArray<{
   /** When set, only the keys inside `key` listed here are left out (a band's colour, not its limit). */
   only?: (cfg: Json) => boolean;
 }> = [
-  { widget: 'number', key: 'numberDecimals', why: 'no Canvas control sets decimals and no Agora code reads them' },
   { widget: 'sankey', key: 'label', why: 'the Sankey panel has no label input' },
   {
     widget: 'map',
-    key: 'dimension',
-    why: 'the Map panel offers a dimension only for a region map; a pin or grid map is placed by its two coordinates',
+    key: 'regionField',
+    why: 'the Map panel offers a region field only for a region map; a pin or grid map is placed by its two coordinates',
     only: (cfg) => cfg.mapType !== undefined && cfg.mapType !== 'region',
   },
   {
@@ -191,9 +191,9 @@ function normalizeDisplay(type: string, cfg: Json | null | undefined): Json {
   delete out.grouped;
   delete out.series;
   if (type === 'gauge' && out.min === 0) delete out.min;
-  if (type !== 'number') {
-    delete out.numberField;
-    delete out.numberFormat;
+  if (['chart', 'tabulator', 'pivot', 'detail'].includes(type)) {
+    delete out.field;
+    delete out.format;
   }
   if (!['chart', 'tabulator', 'pivot', 'detail'].includes(type) && isLeftoverDsl(out.dslConfig)) delete out.dslConfig;
   if (out.columnSettings) {
@@ -275,7 +275,7 @@ export interface ParityOptions {
   withoutDataSource?: boolean;
   /**
    * Per widget, by its place: the rebuilt widget's column names under the shipped one's. A display
-   * names its widget's columns (`numberField`, a chart's fields), and a twin's widget answers with
+   * names its widget's columns (a value's `field`, a chart's fields), and a twin's widget answers with
    * its own names at the same places.
    */
   columnNames?: Array<Record<string, string> | undefined>;
@@ -286,8 +286,8 @@ export interface ParityOptions {
  * column ("Headcount" over the cube's `Headcount`) is the same words in both canvases.
  */
 const TEXT_KEYS = new Set([
-  'label', 'numberLabel', 'text', 'title', 'subtitle', 'widgetTitle', 'widgetSubtitle', 'columnTitle',
-  'noDataMessage', 'numberPrefix', 'numberSuffix',
+  'label', 'text', 'title', 'subtitle', 'widgetTitle', 'widgetSubtitle', 'columnTitle',
+  'noDataMessage', 'prefix', 'suffix',
 ]);
 
 /** A display with its column names put under other ones: every value and key that is one of them, text left as written. */

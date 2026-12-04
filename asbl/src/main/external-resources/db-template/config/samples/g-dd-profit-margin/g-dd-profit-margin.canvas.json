@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd16-kpi-gross-margin",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -81,16 +81,16 @@
           "generatedSql": "SELECT\n  1.0 * ((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4)))) / NULLIF((CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))), 0) AS \"MarginPct\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.products.category = ${category}"
         },
         "displayConfig": {
-          "numberField": "MarginPct",
-          "numberLabel": "Gross margin %",
-          "numberFormat": "percent"
+          "field": "MarginPct",
+          "label": "Gross margin %",
+          "format": "percent"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd16-kpi-gross-profit",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -143,16 +143,16 @@
           "generatedSql": "SELECT\n  (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_amount END) AS DECIMAL(31,4))) - (CAST(SUM(CASE WHEN (dash_demo.orders.status <> 'cancelled') THEN dash_demo.order_lines.line_cost END) AS DECIMAL(31,4))) AS \"GrossProfit\"\nFROM dash_demo.order_lines\nLEFT JOIN dash_demo.orders ON dash_demo.order_lines.order_id = dash_demo.orders.order_id\nLEFT JOIN dash_demo.products ON dash_demo.order_lines.product_id = dash_demo.products.product_id\nWHERE dash_demo.orders.order_ts < ${dateTo__next_day}\n  AND dash_demo.orders.order_ts >= ${dateFrom}\n  AND dash_demo.products.category = ${category}"
         },
         "displayConfig": {
-          "numberField": "GrossProfit",
-          "numberLabel": "Gross profit",
-          "numberFormat": "currency"
+          "field": "GrossProfit",
+          "label": "Gross profit",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd16-kpi-discounts-given",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -164,9 +164,9 @@
           "sql": "SELECT round(sum(l.qty * l.unit_price * l.discount_pct / 100.0), 2) AS discounts_given\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}"
         },
         "displayConfig": {
-          "numberField": "discounts_given",
-          "numberLabel": "Discounts given",
-          "numberFormat": "currency"
+          "field": "discounts_given",
+          "label": "Discounts given",
+          "format": "currency"
         },
         "columns": null,
         "shape": null

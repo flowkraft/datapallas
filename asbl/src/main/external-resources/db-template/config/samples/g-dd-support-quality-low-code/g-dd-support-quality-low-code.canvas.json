@@ -103,8 +103,8 @@
               ]
             }
           },
-          "valueField": "AvgCsat",
-          "_auto_valueField": true,
+          "field": "AvgCsat",
+          "_auto_field": true,
           "userPicked": true,
           "dateField": "OpenedAt",
           "format": "number",
@@ -195,7 +195,7 @@
       },
       {
         "id": "w-dd22-kpi-reopened",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -222,12 +222,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "reopened_rate",
-          "_auto_numberField": true,
-          "numberFormat": "percent",
-          "_auto_numberFormat": true,
+          "field": "reopened_rate",
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Reopened %"
+          "label": "Reopened %"
         },
         "columns": [
           {

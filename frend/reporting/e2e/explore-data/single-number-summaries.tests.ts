@@ -40,9 +40,9 @@ describe("Andrew (VP Sales) asks 'what did we spend on freight this year?' — S
     //   RB canonical  = [gauge, number, progress] — tabulator omitted (1-row grid adds no value)
     //   Also: ref has progress before gauge; RB has gauge before progress (cosmetic only).
     expect(canonicalize(REFERENCE_SHAPE_SCALAR_KPI).sort())
-      .toEqual(["gauge", "number", "progress", "tabulator"]);
+      .toEqual(["gauge", "progress", "tabulator", "value"]);
     // Shared core: number, gauge, progress all present in both
-    expect(palette.recommended).toContain("number");
+    expect(palette.recommended).toContain("value");
     expect(palette.recommended).toContain("gauge");
     expect(palette.recommended).toContain("progress");
   });
@@ -117,7 +117,7 @@ describe("Andrew asks 'how many orders did we process this year?' — COUNT(*) =
   it("Andrew sees — in order — Number, Gauge, Progress (same as freight KPI)", () => {
     expect(palette.recommended).toEqual(SHAPE_SCALAR_KPI_RB);
     expect(canonicalize(REFERENCE_SHAPE_SCALAR_KPI).sort())
-      .toEqual(["gauge", "number", "progress", "tabulator"]);
+      .toEqual(["gauge", "progress", "tabulator", "value"]);
   });
 });
 
@@ -132,6 +132,6 @@ describe("The CFO asks 'what's our total revenue?' — SUM(UnitPrice*Quantity) o
   it("CFO sees — in order — Number, Gauge, Progress", () => {
     expect(palette.recommended).toEqual(SHAPE_SCALAR_KPI_RB);
     expect(canonicalize(REFERENCE_SHAPE_SCALAR_KPI).sort())
-      .toEqual(["gauge", "number", "progress", "tabulator"]);
+      .toEqual(["gauge", "progress", "tabulator", "value"]);
   });
 });

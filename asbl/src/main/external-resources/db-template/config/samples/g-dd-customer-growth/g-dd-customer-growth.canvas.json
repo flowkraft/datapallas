@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd09-kpi-customers",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -65,16 +65,16 @@
           "generatedSql": "SELECT COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nLIMIT 500"
         },
         "displayConfig": {
-          "numberField": "customer_id_count",
-          "numberLabel": "Customers",
-          "numberFormat": "number"
+          "field": "customer_id_count",
+          "label": "Customers",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd09-kpi-new-in-30-days",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -86,9 +86,9 @@
           "sql": "SELECT count(*) AS new_customers\nFROM dash_demo.customers c\nWHERE true\n  AND c.segment = ${segment}\n  AND c.acquisition_channel IN (${acquisitionChannel})\n  AND c.signup_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY\n  AND c.signup_date <= (SELECT a.as_of FROM dash_demo.as_of a)"
         },
         "displayConfig": {
-          "numberField": "new_customers",
-          "numberLabel": "New in the last 30 days",
-          "numberFormat": "number"
+          "field": "new_customers",
+          "label": "New in the last 30 days",
+          "format": "number"
         },
         "columns": null,
         "shape": null
@@ -143,7 +143,7 @@
         },
         "displayConfig": {
           "dateField": "signup_date",
-          "valueField": "customer_id_count",
+          "field": "customer_id_count",
           "format": "number",
           "label": "New customers per month"
         },
@@ -152,7 +152,7 @@
       },
       {
         "id": "w-dd09-kpi-repeat-buyers",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -164,9 +164,9 @@
           "sql": "SELECT round(1.0 * count(CASE WHEN b.orders > 1 THEN 1 END) / count(*), 4) AS repeat_buyer_pct\nFROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n              WHERE o.customer_id = c.customer_id\n                AND o.status <> 'cancelled') AS orders\n      FROM dash_demo.customers c\n      WHERE true\n        AND c.segment = ${segment}\n        AND c.acquisition_channel IN (${acquisitionChannel})\n     ) b"
         },
         "displayConfig": {
-          "numberField": "repeat_buyer_pct",
-          "numberLabel": "Repeat buyers",
-          "numberFormat": "percent"
+          "field": "repeat_buyer_pct",
+          "label": "Repeat buyers",
+          "format": "percent"
         },
         "columns": null,
         "shape": null
@@ -329,8 +329,8 @@
           "widgetTitle": "Customers by country",
           "mapType": "region",
           "region": "world_countries",
-          "dimension": "country_code",
-          "metric": "customer_id_count"
+          "regionField": "country_code",
+          "field": "customer_id_count"
         },
         "columns": null,
         "shape": null

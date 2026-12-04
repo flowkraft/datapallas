@@ -24,7 +24,7 @@
       },
       {
         "id": "w-dd19-kpi-stock-value",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -75,12 +75,12 @@
               "currency": "EUR"
             }
           },
-          "numberField": "StockValue",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "StockValue",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Stock value"
+          "label": "Stock value"
         },
         "columns": [
           {
@@ -101,7 +101,7 @@
       },
       {
         "id": "w-dd19-kpi-skus-below-reorder",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -146,12 +146,12 @@
           "generatedSql": "SELECT\n  COUNT(CASE WHEN (stock.qty_on_hand < stock.reorder_level) THEN 1 END) AS \"BelowReorder\"\nFROM (SELECT l.*, p.unit_cost\n  FROM dash_demo.stock_levels l\n  LEFT JOIN dash_demo.products p ON p.product_id = l.product_id) stock\nLEFT JOIN dash_demo.products ON stock.product_id = dash_demo.products.product_id\nLEFT JOIN dash_demo.warehouses ON stock.warehouse_id = dash_demo.warehouses.warehouse_id\nWHERE dash_demo.warehouses.name = ${warehouse}\n  AND dash_demo.products.category IN (${category})"
         },
         "displayConfig": {
-          "numberField": "BelowReorder",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "BelowReorder",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "SKUs below reorder level"
+          "label": "SKUs below reorder level"
         },
         "columns": [],
         "shape": {
@@ -161,7 +161,7 @@
       },
       {
         "id": "w-dd19-kpi-slow-mover-value",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -188,12 +188,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "slow_mover_value",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "slow_mover_value",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Slow-mover value, no sale in 90 days"
+          "label": "Slow-mover value, no sale in 90 days"
         },
         "columns": [
           {

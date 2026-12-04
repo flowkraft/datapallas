@@ -392,8 +392,8 @@
           "_auto_sourceField": true,
           "targetField": "category",
           "_auto_targetField": true,
-          "valueField": "revenue",
-          "_auto_valueField": true,
+          "field": "revenue",
+          "_auto_field": true,
           "userPicked": true
         },
         "columns": [

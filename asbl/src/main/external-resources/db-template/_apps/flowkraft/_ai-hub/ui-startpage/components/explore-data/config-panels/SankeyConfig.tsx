@@ -30,7 +30,7 @@ export function SankeyConfig({ config, columns, onChange, cardinality }: SankeyC
   const auto = pickSankeyFields(columns, { cardinality: cardinality ?? {} });
   const sourceField = (config.sourceField as string) || auto.sourceField || "";
   const targetField = (config.targetField as string) || auto.targetField || "";
-  const valueField  = (config.valueField  as string) || auto.valueField  || "";
+  const valueField  = (config.field       as string) || auto.valueField  || "";
   const palette     = (config.sankeyPalette as string) || "default";
 
   const dimensions = columns.filter((c) => getFieldKind(c) === "dimension");
@@ -73,7 +73,7 @@ export function SankeyConfig({ config, columns, onChange, cardinality }: SankeyC
         <select
           id="selectSankeyValue"
           value={valueField}
-          onChange={(e) => onChange({ ...config, valueField: e.target.value })}
+          onChange={(e) => onChange({ ...config, field: e.target.value })}
           className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
         >
           <option value="">Auto-detect</option>

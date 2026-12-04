@@ -5,7 +5,7 @@ import { Helpers } from '../utils/helpers';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 export type WidgetType =
-  | 'chart' | 'tabulator' | 'pivot' | 'number'
+  | 'chart' | 'tabulator' | 'pivot' | 'value'
   | 'map'   | 'sankey'   | 'gauge' | 'trend'
   | 'progress' | 'detail';
 
@@ -21,7 +21,7 @@ export const WEB_COMPONENT: Record<WidgetType, string> = {
   tabulator: 'rb-tabulator',
   chart:     'rb-chart',
   pivot:     'rb-pivot-table',
-  number:    'rb-value',
+  value:     'rb-value',
   map:       'rb-map',
   sankey:    'rb-sankey',
   gauge:     'rb-gauge',
@@ -1207,14 +1207,14 @@ export async function setChartDsl(page: Page, dslCode: string): Promise<void> {
   await page.waitForTimeout(500);
 }
 
-/** Open Display tab, set the Number widget label, return to Data tab. */
-export async function setNumberLabel(
+/** Open Display tab, set the value widget's label, return to Data tab. */
+export async function setValueLabel(
   page: Page,
   label: string,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
-  const input = page.locator('#inputNumberLabel');
+  const input = page.locator('#inputValueLabel');
   await input.waitFor({ state: 'visible', timeout: 10_000 });
   await input.click();
   await input.fill(label);
@@ -1224,14 +1224,14 @@ export async function setNumberLabel(
   await page.waitForTimeout(500);
 }
 
-/** Open Display tab, set the Number widget format, return to Data tab. */
-export async function setNumberFormat(
+/** Open Display tab, set the value widget's format, return to Data tab. */
+export async function setValueFormat(
   page: Page,
   format: string,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
-  const select = page.locator('#selectNumberFormat');
+  const select = page.locator('#selectValueFormat');
   await select.waitFor({ state: 'visible', timeout: 10_000 });
   await select.selectOption(format);
   await page.waitForTimeout(500);
@@ -1474,18 +1474,18 @@ export async function publishDashboard(
 
 // ── Display settings and dialogs the Dashboard Demos' recipes need (TODO 10) ──────
 //
-// One function per thing a person does in the Display tab, in the style of `setNumberFormat`
+// One function per thing a person does in the Display tab, in the style of `setValueFormat`
 // above: open the tab, drive the control by its id, come back to the Data tab. Each is the only
 // place that knows its control; `helpers/dashboard-demos/recipe-runner.ts` composes them.
 
-/** Open Display tab, pick the Number widget's value field, return to Data tab. */
-export async function setNumberField(
+/** Open Display tab, pick the value widget's field, return to Data tab. */
+export async function setValueField(
   page: Page,
   field: string,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
-  const select = page.locator('#selectNumberField');
+  const select = page.locator('#selectValueField');
   await select.waitFor({ state: 'visible', timeout: 10_000 });
   await pickOption(select, field);
   await page.waitForTimeout(300);
@@ -1562,10 +1562,10 @@ export async function setMapConfig(
   opts: {
     type: 'region' | 'pin' | 'grid';
     region?: string;
-    dimension?: string;
-    metric?: string;
-    latField?: string;
-    lonField?: string;
+    regionField?: string;
+    field?: string;
+    latitudeField?: string;
+    longitudeField?: string;
   },
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
@@ -1573,10 +1573,10 @@ export async function setMapConfig(
   await page.locator(`#btnMapType-${opts.type}`).waitFor({ state: 'visible', timeout: 10_000 });
   await page.locator(`#btnMapType-${opts.type}`).click();
   if (opts.region !== undefined) await pickOption(page.locator('#selectMapRegion'), opts.region);
-  if (opts.dimension !== undefined) await pickOption(page.locator('#selectMapDimension'), opts.dimension);
-  if (opts.latField !== undefined) await pickOption(page.locator('#selectMapLatField'), opts.latField);
-  if (opts.lonField !== undefined) await pickOption(page.locator('#selectMapLonField'), opts.lonField);
-  if (opts.metric !== undefined) await pickOption(page.locator('#selectMapMetric'), opts.metric);
+  if (opts.regionField !== undefined) await pickOption(page.locator('#selectMapDimension'), opts.regionField);
+  if (opts.latitudeField !== undefined) await pickOption(page.locator('#selectMapLatField'), opts.latitudeField);
+  if (opts.longitudeField !== undefined) await pickOption(page.locator('#selectMapLonField'), opts.longitudeField);
+  if (opts.field !== undefined) await pickOption(page.locator('#selectMapMetric'), opts.field);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();

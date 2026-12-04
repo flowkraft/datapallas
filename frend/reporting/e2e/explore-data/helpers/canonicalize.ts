@@ -33,7 +33,7 @@ const REFERENCE_TO_FAMILY: Record<string, string> = {
   // Reference object/row-detail widget maps to our detail
   object:     "detail",
   // Reference scalar (big number) maps to our number
-  scalar:     "number",
+  scalar:     "value",
   // Reference smartscalar (sparkline KPI) maps to our trend
   smartscalar: "trend",
   // Same name in both systems

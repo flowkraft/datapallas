@@ -205,7 +205,7 @@ ORDER BY 1, 2`,
     },
     {
       kind: 'pickTable',
-      key: 'w-dd10-number-average-6-month-retention',
+      key: 'w-dd10-value-average-6-month-retention',
       table: 'dash_demo.orders',
       grid: { x: 8, y: 7, w: 4, h: 2 },
       shot: {
@@ -232,23 +232,23 @@ WHERE c.signup_date >= DATE '2024-01-01'
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show average 6 month retention as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show average 6 month retention as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'retention_pct',
-        numberLabel: 'Average 6-month retention',
-        numberFormat: 'percent',
+        field: 'retention_pct',
+        label: 'Average 6-month retention',
+        format: 'percent',
       },
       shot: {
         title: 'Set up average 6 month retention',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

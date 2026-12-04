@@ -49,9 +49,9 @@ import {
   setGaugeConfig,
   setGaugeField,
   setMapConfig,
-  setNumberField,
-  setNumberFormat,
-  setNumberLabel,
+  setValueField,
+  setValueFormat,
+  setValueLabel,
   setProgressConfig,
   setSankeyFields,
   setTabulatorOptions,
@@ -322,16 +322,16 @@ async function doDisplayConfig(
   current: Current,
 ): Promise<void> {
   switch (widget) {
-    case 'number':
-      if (config.numberField) await setNumberField(page, String(config.numberField));
-      if (config.numberFormat) await setNumberFormat(page, String(config.numberFormat));
-      if (config.numberLabel) await setNumberLabel(page, String(config.numberLabel));
+    case 'value':
+      if (config.field) await setValueField(page, String(config.field));
+      if (config.format) await setValueFormat(page, String(config.format));
+      if (config.label) await setValueLabel(page, String(config.label));
       return;
 
     case 'trend':
       await setTrendConfig(page, {
         date: config.dateField as string | undefined,
-        value: config.valueField as string | undefined,
+        value: config.field as string | undefined,
         format: config.format as string | undefined,
         label: config.label as string | undefined,
       });
@@ -363,11 +363,11 @@ async function doDisplayConfig(
       await setMapConfig(page, {
         type: config.mapType as 'region' | 'pin' | 'grid',
         region: config.region as string | undefined,
-        // Only a region map has a dimension to pick; a pin or grid map is placed by its coordinates.
-        dimension: config.mapType === 'region' ? (config.dimension as string | undefined) : undefined,
-        metric: config.metric as string | undefined,
-        latField: config.latField as string | undefined,
-        lonField: config.lonField as string | undefined,
+        // Only a region map has a region field to pick; a pin or grid map is placed by its coordinates.
+        regionField: config.mapType === 'region' ? (config.regionField as string | undefined) : undefined,
+        field: config.field as string | undefined,
+        latitudeField: config.latitudeField as string | undefined,
+        longitudeField: config.longitudeField as string | undefined,
       });
       return;
 
@@ -375,7 +375,7 @@ async function doDisplayConfig(
       await setSankeyFields(page, {
         source: config.sourceField as string | undefined,
         target: config.targetField as string | undefined,
-        value: config.valueField as string | undefined,
+        value: config.field as string | undefined,
       });
       return;
 

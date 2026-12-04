@@ -27,8 +27,8 @@ WHERE c.customer_id = :customerId
 ''')
 }
 
-// ─── Widget: number_total_amount_sum_revenue (type=number, dataSource=visual) ───
-component('number_total_amount_sum_revenue') {
+// ─── Widget: value_total_amount_sum_revenue (type=value, dataSource=visual) ───
+component('value_total_amount_sum_revenue') {
     query('''
 SELECT CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
@@ -38,8 +38,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_count_invoices (type=number, dataSource=visual) ───
-component('number_count_invoices') {
+// ─── Widget: value_count_invoices (type=value, dataSource=visual) ───
+component('value_count_invoices') {
     query('''
 SELECT COUNT(*) AS "count"
 FROM "dash_demo"."invoices"
@@ -49,8 +49,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_count_closed (type=number, dataSource=visual) ───
-component('number_count_closed') {
+// ─── Widget: value_count_closed (type=value, dataSource=visual) ───
+component('value_count_closed') {
     query('''
 SELECT COUNT(*) AS "count"
 FROM "dash_demo"."support_tickets"
@@ -60,8 +60,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_care_plan_mrr_mrr (type=number, dataSource=sql) ───
-component('number_care_plan_mrr_mrr') {
+// ─── Widget: value_care_plan_mrr_mrr (type=value, dataSource=sql) ───
+component('value_care_plan_mrr_mrr') {
     query('''
 SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr
 FROM dash_demo.subscriptions

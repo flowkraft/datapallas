@@ -81,19 +81,19 @@ How much is open, what came in this week and how fast we answer, then when the l
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show open tickets as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show open tickets as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'OpenTickets', numberLabel: 'Open tickets', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'OpenTickets', label: 'Open tickets', format: 'number' },
       shot: {
         title: 'Set up open tickets',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -122,23 +122,23 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show opened last 7 days as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show opened last 7 days as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'opened_last_7_days',
-        numberLabel: 'Opened in the last 7 days',
-        numberFormat: 'number',
+        field: 'opened_last_7_days',
+        label: 'Opened in the last 7 days',
+        format: 'number',
       },
       shot: {
         title: 'Set up opened last 7 days',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -168,23 +168,23 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show average first response as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show average first response as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'AvgFirstResponseMinutes',
-        numberLabel: 'Average first response, minutes',
-        numberFormat: 'number',
+        field: 'AvgFirstResponseMinutes',
+        label: 'Average first response, minutes',
+        format: 'number',
       },
       shot: {
         title: 'Set up average first response',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

@@ -70,16 +70,16 @@ Referral signups more than doubled after the loyalty programme of March 2025, fr
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show customers as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show customers as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'customer_id_count', numberLabel: 'Customers', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'customer_id_count', label: 'Customers', format: 'number' },
       shot: {
         title: 'Set up customers',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -108,23 +108,23 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show new in 30 days as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show new in 30 days as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'new_customers',
-        numberLabel: 'New in the last 30 days',
-        numberFormat: 'number',
+        field: 'new_customers',
+        label: 'New in the last 30 days',
+        format: 'number',
       },
       shot: {
         title: 'Set up new in 30 days',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -164,7 +164,7 @@ WHERE true
       widget: 'trend',
       config: {
         dateField: 'signup_date',
-        valueField: 'customer_id_count',
+        field: 'customer_id_count',
         format: 'number',
         label: 'New customers per month',
       },
@@ -201,19 +201,19 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show repeat buyers as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show repeat buyers as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'repeat_buyer_pct', numberLabel: 'Repeat buyers', numberFormat: 'percent' },
+      widget: 'value',
+      config: { field: 'repeat_buyer_pct', label: 'Repeat buyers', format: 'percent' },
       shot: {
         title: 'Set up repeat buyers',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -389,8 +389,8 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
         widgetTitle: 'Customers by country',
         mapType: 'region',
         region: 'world_countries',
-        dimension: 'country_code',
-        metric: 'customer_id_count',
+        regionField: 'country_code',
+        field: 'customer_id_count',
       },
       shot: {
         title: 'Set up customers by country',

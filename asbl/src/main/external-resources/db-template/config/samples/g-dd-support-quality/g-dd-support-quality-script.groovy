@@ -33,8 +33,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_reopened_rate_reopened (type=number, dataSource=sql) ───
-component('number_reopened_rate_reopened') {
+// ─── Widget: value_reopened_rate_reopened (type=value, dataSource=sql) ───
+component('value_reopened_rate_reopened') {
     query('''
 SELECT round(count(CASE WHEN t.reopened THEN 1 END) / count(*)::DOUBLE, 4) AS reopened_rate
 FROM dash_demo.support_tickets t

@@ -55,7 +55,7 @@
       },
       {
         "id": "w-dd11-kpi-lifetime-revenue",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -67,16 +67,16 @@
           "sql": "SELECT round(sum(o.total_amount), 2) AS lifetime_revenue\nFROM dash_demo.orders o\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}"
         },
         "displayConfig": {
-          "numberField": "lifetime_revenue",
-          "numberLabel": "Lifetime revenue",
-          "numberFormat": "currency"
+          "field": "lifetime_revenue",
+          "label": "Lifetime revenue",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd11-kpi-open-invoices",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -88,16 +88,16 @@
           "sql": "SELECT count(*) AS open_invoices\nFROM dash_demo.invoices\nWHERE status IN ('open', 'overdue', 'partially_paid')\n  AND customer_id = ${customerId}"
         },
         "displayConfig": {
-          "numberField": "open_invoices",
-          "numberLabel": "Open invoices",
-          "numberFormat": "number"
+          "field": "open_invoices",
+          "label": "Open invoices",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd11-kpi-tickets-not-closed",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 3,
@@ -109,16 +109,16 @@
           "sql": "SELECT count(*) AS tickets_not_closed\nFROM dash_demo.support_tickets\nWHERE status <> 'closed'\n  AND customer_id = ${customerId}"
         },
         "displayConfig": {
-          "numberField": "tickets_not_closed",
-          "numberLabel": "Tickets not closed",
-          "numberFormat": "number"
+          "field": "tickets_not_closed",
+          "label": "Tickets not closed",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd11-kpi-care-plan-mrr",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 3,
@@ -130,9 +130,9 @@
           "sql": "SELECT round(coalesce(sum(mrr), 0), 2) AS care_plan_mrr\nFROM dash_demo.subscriptions\nWHERE cancel_date IS NULL\n  AND customer_id = ${customerId}"
         },
         "displayConfig": {
-          "numberField": "care_plan_mrr",
-          "numberLabel": "Care plan MRR",
-          "numberFormat": "currency"
+          "field": "care_plan_mrr",
+          "label": "Care plan MRR",
+          "format": "currency"
         },
         "columns": null,
         "shape": null

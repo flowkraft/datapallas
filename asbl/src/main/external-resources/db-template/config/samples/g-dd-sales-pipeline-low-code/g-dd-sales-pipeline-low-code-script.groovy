@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_amount_sum_pipeline (type=number, dataSource=visual) ───
-component('number_amount_sum_pipeline') {
+// ─── Widget: value_amount_sum_pipeline (type=value, dataSource=visual) ───
+component('value_amount_sum_pipeline') {
     query('''
 SELECT CAST(SUM("amount") AS DECIMAL(31,4)) AS "amount_sum"
 FROM "dash_demo"."crm_opportunities"
@@ -18,8 +18,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_weighted_sum_pipeline (type=number, dataSource=visual) ───
-component('number_weighted_sum_pipeline') {
+// ─── Widget: value_weighted_sum_pipeline (type=value, dataSource=visual) ───
+component('value_weighted_sum_pipeline') {
     query('''
 SELECT CAST(SUM((CAST(("amount" * "probability_pct") AS DECIMAL(31,4)) / NULLIF(100, 0))) AS DECIMAL(31,4)) AS "weighted_sum"
 FROM "dash_demo"."crm_opportunities"
@@ -48,8 +48,8 @@ SELECT round(
 ''')
 }
 
-// ─── Widget: number_next_quarter_cover_cover (type=number, dataSource=sql) ───
-component('number_next_quarter_cover_cover') {
+// ─── Widget: value_next_quarter_cover_cover (type=value, dataSource=sql) ───
+component('value_next_quarter_cover_cover') {
     query('''
 SELECT round(
          (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c

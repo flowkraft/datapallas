@@ -1,16 +1,13 @@
 {
-  "number_opentickets_tickets" : {
+  "value_opentickets_tickets" : {
     "field" : "OpenTickets",
-    "format" : "number",
-    "label" : "Open tickets"
+    "format" : "number"
   },
-  "number_opened_last_7_days_days" : {
-    "format" : "number",
-    "label" : "Opened in the last 7 days"
+  "value_opened_last_7_days_days" : {
+    "format" : "number"
   },
-  "number_avgfirstresponseminutes_response" : {
+  "value_avgfirstresponseminutes_response" : {
     "field" : "AvgFirstResponseMinutes",
-    "format" : "number",
-    "label" : "Average first response, minutes"
+    "format" : "number"
   }
 }

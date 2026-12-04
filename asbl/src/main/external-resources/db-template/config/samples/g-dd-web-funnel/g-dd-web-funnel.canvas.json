@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd12-kpi-estimated-sessions",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -40,9 +40,9 @@
           "sql": "SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})"
         },
         "displayConfig": {
-          "numberField": "estimated_sessions",
-          "numberLabel": "Estimated sessions (sampled 1 in 8)",
-          "numberFormat": "number"
+          "field": "estimated_sessions",
+          "label": "Estimated sessions (sampled 1 in 8)",
+          "format": "number"
         },
         "columns": null,
         "shape": null
@@ -135,7 +135,7 @@
         },
         "displayConfig": {
           "dateField": "started_ts",
-          "valueField": "session_id_count",
+          "field": "session_id_count",
           "format": "number",
           "label": "Sessions per week (sampled 1 in 8)"
         },

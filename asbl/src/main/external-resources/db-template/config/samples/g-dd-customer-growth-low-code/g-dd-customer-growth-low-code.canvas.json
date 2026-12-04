@@ -24,7 +24,7 @@
       },
       {
         "id": "w-dd09-kpi-customers",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -70,12 +70,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "customer_id_count",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "customer_id_count",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Customers"
+          "label": "Customers"
         },
         "columns": [
           {
@@ -96,7 +96,7 @@
       },
       {
         "id": "w-dd09-kpi-new-in-30-days",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -123,12 +123,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "new_customers",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "new_customers",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "New in the last 30 days"
+          "label": "New in the last 30 days"
         },
         "columns": [
           {
@@ -214,8 +214,8 @@
           },
           "dateField": "signup_date",
           "_auto_dateField": true,
-          "valueField": "customer_id_count",
-          "_auto_valueField": true,
+          "field": "customer_id_count",
+          "_auto_field": true,
           "userPicked": true,
           "format": "number",
           "label": "New customers per month"
@@ -259,7 +259,7 @@
       },
       {
         "id": "w-dd09-kpi-repeat-buyers",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -286,12 +286,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "repeat_buyer_pct",
-          "_auto_numberField": true,
-          "numberFormat": "percent",
-          "_auto_numberFormat": true,
+          "field": "repeat_buyer_pct",
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Repeat buyers"
+          "label": "Repeat buyers"
         },
         "columns": [
           {
@@ -596,10 +596,10 @@
           "_auto_mapType": true,
           "region": "world_countries",
           "_auto_region": true,
-          "dimension": "country_code",
-          "_auto_dimension": true,
-          "metric": "customer_id_count",
-          "_auto_metric": true,
+          "regionField": "country_code",
+          "_auto_regionField": true,
+          "field": "customer_id_count",
+          "_auto_field": true,
           "userPicked": true
         },
         "columns": [

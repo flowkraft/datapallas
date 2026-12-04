@@ -24,7 +24,7 @@
       },
       {
         "id": "w-dd25-kpi-aov-here",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -51,12 +51,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "aov_here",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "aov_here",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Average order here"
+          "label": "Average order here"
         },
         "columns": [
           {
@@ -77,7 +77,7 @@
       },
       {
         "id": "w-dd25-kpi-aov-everywhere",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -118,12 +118,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "total_amount_avg",
-          "_auto_numberField": true,
-          "numberFormat": "currency",
-          "_auto_numberFormat": true,
+          "field": "total_amount_avg",
+          "_auto_field": true,
+          "format": "currency",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Average order everywhere"
+          "label": "Average order everywhere"
         },
         "columns": [
           {
@@ -144,7 +144,7 @@
       },
       {
         "id": "w-dd25-kpi-return-rate-here",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -189,12 +189,12 @@
               "numberStyle": "percent"
             }
           },
-          "numberField": "ReturnRatePct",
-          "_auto_numberField": true,
-          "numberFormat": "percent",
-          "_auto_numberFormat": true,
+          "field": "ReturnRatePct",
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Return rate here"
+          "label": "Return rate here"
         },
         "columns": [],
         "shape": {
@@ -204,7 +204,7 @@
       },
       {
         "id": "w-dd25-kpi-return-rate-everywhere",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -242,12 +242,12 @@
               "numberStyle": "percent"
             }
           },
-          "numberField": "ReturnRatePct",
-          "_auto_numberField": true,
-          "numberFormat": "percent",
-          "_auto_numberFormat": true,
+          "field": "ReturnRatePct",
+          "_auto_field": true,
+          "format": "percent",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Return rate everywhere"
+          "label": "Return rate everywhere"
         },
         "columns": [],
         "shape": {

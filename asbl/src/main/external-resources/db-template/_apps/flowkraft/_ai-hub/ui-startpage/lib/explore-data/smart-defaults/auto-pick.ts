@@ -30,7 +30,7 @@ import { guessTimeBucket } from "./buckets";
  *      with `groupByBuckets[col]` set to the best bucket for the data range.
  *   2. Else pick the LOWEST-cardinality non-ID, non-text-free categorical
  *      → COUNT(*) grouped by it. Use cardinality; prefer smaller.
- *   3. Else → COUNT(*) with no grouping (widget will nudge to Number).
+ *   3. Else → COUNT(*) with no grouping (widget will nudge to Value).
  */
 export async function autoSummarize(
   connectionId: string,
@@ -228,7 +228,7 @@ export function autoPivotLayout(
 
 /**
  * Given current cube selections, pick the best render mode:
- *   0 dims               → number
+ *   0 dims               → value
  *   ≥2 dims              → pivot
  *   otherwise            → chart
  */
@@ -239,8 +239,8 @@ export function suggestRenderModeForCube(
   const dimCount = selectedDimensions.length;
   const measureCount = selectedMeasures.length;
 
-  if (dimCount === 0 && measureCount >= 1) return "number";
-  if (dimCount === 0) return "number";
+  if (dimCount === 0 && measureCount >= 1) return "value";
+  if (dimCount === 0) return "value";
   if (dimCount >= 2) return "pivot";
   return "chart";
 }

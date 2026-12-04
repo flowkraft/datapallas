@@ -1,18 +1,14 @@
 {
-  "number_lifetime_revenue_revenue" : {
-    "format" : "currency",
-    "label" : "Lifetime revenue"
+  "value_lifetime_revenue_revenue" : {
+    "format" : "currency"
   },
-  "number_open_invoices_invoices" : {
-    "format" : "number",
-    "label" : "Open invoices"
+  "value_open_invoices_invoices" : {
+    "format" : "number"
   },
-  "number_tickets_not_closed_closed" : {
-    "format" : "number",
-    "label" : "Tickets not closed"
+  "value_tickets_not_closed_closed" : {
+    "format" : "number"
   },
-  "number_care_plan_mrr_mrr" : {
-    "format" : "currency",
-    "label" : "Care plan MRR"
+  "value_care_plan_mrr_mrr" : {
+    "format" : "currency"
   }
 }

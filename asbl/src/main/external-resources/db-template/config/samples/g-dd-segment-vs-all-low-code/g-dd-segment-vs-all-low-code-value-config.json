@@ -1,21 +1,17 @@
 {
-  "number_aov_here_here" : {
-    "format" : "currency",
-    "label" : "Average order here"
+  "value_aov_here_here" : {
+    "format" : "currency"
   },
-  "number_total_amount_avg_everywhere" : {
+  "value_total_amount_avg_everywhere" : {
     "field" : "total_amount_avg",
-    "format" : "currency",
-    "label" : "Average order everywhere"
+    "format" : "currency"
   },
-  "number_returnratepct_here" : {
+  "value_returnratepct_here" : {
     "field" : "ReturnRatePct",
-    "format" : "percent",
-    "label" : "Return rate here"
+    "format" : "percent"
   },
-  "number_returnratepct_everywhere" : {
+  "value_returnratepct_everywhere" : {
     "field" : "ReturnRatePct",
-    "format" : "percent",
-    "label" : "Return rate everywhere"
+    "format" : "percent"
   }
 }

@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_overdue_90_plus_plus (type=number, dataSource=sql) ───
-component('number_overdue_90_plus_plus') {
+// ─── Widget: value_overdue_90_plus_plus (type=value, dataSource=sql) ───
+component('value_overdue_90_plus_plus') {
     query('''
 SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus
 FROM dash_demo.invoices i
@@ -59,8 +59,8 @@ ORDER BY m.month
 ''')
 }
 
-// ─── Widget: number_customers_overdue_overdue (type=number, dataSource=sql) ───
-component('number_customers_overdue_overdue') {
+// ─── Widget: value_customers_overdue_overdue (type=value, dataSource=sql) ───
+component('value_customers_overdue_overdue') {
     query('''
 SELECT count(DISTINCT i.customer_id) AS customers_overdue
 FROM dash_demo.invoices i

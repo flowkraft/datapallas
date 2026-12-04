@@ -64,16 +64,16 @@ WHERE o.status <> 'cancelled'
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show aov here as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show aov here as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'aov_here', numberLabel: 'Average order here', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'aov_here', label: 'Average order here', format: 'currency' },
       shot: {
         title: 'Set up aov here',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -98,23 +98,23 @@ WHERE o.status <> 'cancelled'`,
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show aov everywhere as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show aov everywhere as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'aov_everywhere',
-        numberLabel: 'Average order everywhere',
-        numberFormat: 'currency',
+        field: 'aov_everywhere',
+        label: 'Average order everywhere',
+        format: 'currency',
       },
       shot: {
         title: 'Set up aov everywhere',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -142,19 +142,19 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show return rate here as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show return rate here as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'return_rate_here', numberLabel: 'Return rate here', numberFormat: 'percent' },
+      widget: 'value',
+      config: { field: 'return_rate_here', label: 'Return rate here', format: 'percent' },
       shot: {
         title: 'Set up return rate here',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -179,23 +179,23 @@ FROM dash_demo.orders o`,
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show return rate everywhere as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show return rate everywhere as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'return_rate_everywhere',
-        numberLabel: 'Return rate everywhere',
-        numberFormat: 'percent',
+        field: 'return_rate_everywhere',
+        label: 'Return rate everywhere',
+        format: 'percent',
       },
       shot: {
         title: 'Set up return rate everywhere',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

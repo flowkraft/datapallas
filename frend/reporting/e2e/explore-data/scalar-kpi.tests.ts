@@ -1,6 +1,6 @@
 // Scalar KPI scenarios — verifies widget recommendations for single-row aggregations.
 // Covers two distinct cases:
-//   1. 0 dims + 1 measure  → number/gauge/progress  (classic KPI card)
+//   1. 0 dims + 1 measure  → value/gauge/progress  (classic KPI card)
 //   2. 0 dims + 2+ measures → tabulator/detail        (all metrics visible, reference parity)
 
 import { groupWidgetsBySensibility } from "@/lib/explore-data/smart-defaults";
@@ -19,9 +19,9 @@ describe("Single scalar KPI (0 dims + 1 measure, rowCount=1)", () => {
   ];
   const palette = groupWidgetsBySensibility(cols, { isAggregated: true, rowCount: 1 });
 
-  // | 98 | Single KPI — number leads |
-  it("Number, Gauge, Progress are all recommended for a single KPI", () => {
-    expect(palette.recommended).toContain("number");
+  // | 98 | Single KPI — value leads |
+  it("Value, Gauge, Progress are all recommended for a single KPI", () => {
+    expect(palette.recommended).toContain("value");
     expect(palette.recommended).toContain("gauge");
     expect(palette.recommended).toContain("progress");
   });
@@ -57,9 +57,9 @@ describe("Multiple scalar KPIs (0 dims + 2 measures, rowCount=1) — reference p
     expect(palette.recommended).not.toContain("chart");
   });
 
-  // | 103 | number is NOT recommended — would silently drop second metric |
-  it("Number is NOT recommended — picks only first metric, second is lost", () => {
-    expect(palette.recommended).not.toContain("number");
+  // | 103 | value is NOT recommended — would silently drop second metric |
+  it("Value is NOT recommended — picks only first metric, second is lost", () => {
+    expect(palette.recommended).not.toContain("value");
   });
 
   // | 104 | Full palette matches SHAPE_SCALAR_KPI_MULTI_RB |
@@ -83,8 +83,8 @@ describe("Three scalar KPIs (0 dims + 3 measures, rowCount=1) — same tabulator
     expect(palette.recommended[0]).toBe("tabulator");
   });
 
-  // | 106 | number NOT recommended — would show only first of three |
-  it("Number is NOT recommended for 3 measures", () => {
-    expect(palette.recommended).not.toContain("number");
+  // | 106 | value NOT recommended — would show only first of three |
+  it("Value is NOT recommended for 3 measures", () => {
+    expect(palette.recommended).not.toContain("value");
   });
 });

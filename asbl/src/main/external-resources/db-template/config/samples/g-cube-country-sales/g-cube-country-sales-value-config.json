@@ -1,12 +1,10 @@
 {
-  "number_netsales_net" : {
+  "value_netsales_net" : {
     "field" : "NetSales",
-    "format" : "currency",
-    "label" : "Net Sales"
+    "format" : "currency"
   },
-  "number_units_units" : {
+  "value_units_units" : {
     "field" : "Units",
-    "format" : "number",
-    "label" : "Units"
+    "format" : "number"
   }
 }

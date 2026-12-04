@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_netsales_net (type=number, dataSource=visual) ───
-component('number_netsales_net') {
+// ─── Widget: value_netsales_net (type=value, dataSource=visual) ───
+component('value_netsales_net') {
     query('''
 SELECT
   CAST(SUM(CASE WHEN (cube_demo.shop_orders.status NOT IN ('Cancelled', 'Returned')) THEN cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price * (100 - cube_demo.shop_order_lines.discount_pct) * 0.01 END) AS DECIMAL(31,4)) AS "NetSales"
@@ -19,8 +19,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_units_units (type=number, dataSource=visual) ───
-component('number_units_units') {
+// ─── Widget: value_units_units (type=value, dataSource=visual) ───
+component('value_units_units') {
     query('''
 SELECT
   CAST(SUM(cube_demo.shop_order_lines.qty) AS DECIMAL(31,4)) AS "Units"

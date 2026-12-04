@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_estimated_sessions_sessions (type=number, dataSource=sql) ───
-component('number_estimated_sessions_sessions') {
+// ─── Widget: value_estimated_sessions_sessions (type=value, dataSource=sql) ───
+component('value_estimated_sessions_sessions') {
     query('''
 SELECT count(*) * (SELECT a.web_session_sample_rate FROM dash_demo.as_of a) AS estimated_sessions
 FROM dash_demo.web_sessions s

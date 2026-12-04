@@ -71,16 +71,16 @@ The size and the flow first: how many people there are, how many joined this yea
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show headcount as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show headcount as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'Headcount', numberLabel: 'Headcount', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'Headcount', label: 'Headcount', format: 'number' },
       shot: {
         title: 'Set up headcount',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -111,16 +111,16 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show hires ytd as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show hires ytd as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'hires_ytd', numberLabel: 'Hires YTD', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'hires_ytd', label: 'Hires YTD', format: 'number' },
       shot: {
         title: 'Set up hires ytd',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -151,16 +151,16 @@ WHERE true
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show leavers ytd as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show leavers ytd as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'leavers_ytd', numberLabel: 'Leavers YTD', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'leavers_ytd', label: 'Leavers YTD', format: 'number' },
       shot: {
         title: 'Set up leavers ytd',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

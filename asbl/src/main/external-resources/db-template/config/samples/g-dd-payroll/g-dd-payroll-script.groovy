@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_payroll_cost_cost (type=number, dataSource=sql) ───
-component('number_payroll_cost_cost') {
+// ─── Widget: value_payroll_cost_cost (type=value, dataSource=sql) ───
+component('value_payroll_cost_cost') {
     query('''
 SELECT round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS payroll_cost
 FROM dash_demo.payroll_lines pl
@@ -18,8 +18,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_average_gross_pay_pay (type=number, dataSource=sql) ───
-component('number_average_gross_pay_pay') {
+// ─── Widget: value_average_gross_pay_pay (type=value, dataSource=sql) ───
+component('value_average_gross_pay_pay') {
     query('''
 SELECT round(avg(pl.gross_pay), 2) AS average_gross_pay
 FROM dash_demo.payroll_lines pl
@@ -31,8 +31,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_overtime_hours_hours (type=number, dataSource=sql) ───
-component('number_overtime_hours_hours') {
+// ─── Widget: value_overtime_hours_hours (type=value, dataSource=sql) ───
+component('value_overtime_hours_hours') {
     query('''
 SELECT round(sum(pl.overtime_hours), 2) AS overtime_hours
 FROM dash_demo.payroll_lines pl

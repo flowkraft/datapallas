@@ -1,10 +1,8 @@
 {
-  "number_overdue_90_plus_plus" : {
-    "format" : "currency",
-    "label" : "Overdue 90+ days"
+  "value_overdue_90_plus_plus" : {
+    "format" : "currency"
   },
-  "number_customers_overdue_overdue" : {
-    "format" : "number",
-    "label" : "Customers overdue"
+  "value_customers_overdue_overdue" : {
+    "format" : "number"
   }
 }

@@ -424,15 +424,11 @@ final class DashboardDemos {
 		Map<String, Object> row;
 		switch (type) {
 			case "trend" -> {
-				field = Objects.toString(display.get("valueField"), "");
+				field = Objects.toString(display.get("field"), "");
 				row = answered.get(answered.size() - 1);
 			}
-			case "gauge", "progress" -> {
+			case "gauge", "progress", "value" -> {
 				field = Objects.toString(display.get("field"), "");
-				row = answered.get(0);
-			}
-			case "number" -> {
-				field = Objects.toString(display.get("numberField"), "");
 				row = answered.get(0);
 			}
 			default -> {
@@ -445,7 +441,7 @@ final class DashboardDemos {
 		// the answer.
 		Object value = has(row, field) ? valueOf(row, field) : first(row);
 
-		String format = firstText(display, "numberFormat", "gaugeFormat", "format");
+		String format = firstText(display, "gaugeFormat", "format");
 		if ("percent".equals(format) && value instanceof Number number)
 			return number.doubleValue() * 100;
 		return value;

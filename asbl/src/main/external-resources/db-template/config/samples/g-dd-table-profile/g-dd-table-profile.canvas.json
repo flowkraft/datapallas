@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd23-kpi-rows",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -40,16 +40,16 @@
           "script": "// Groovy, not SQL: the table comes from a filter, and a table name cannot be a SQL parameter.\n// Whitelisted, never trusted: the name must be a table of dash_demo before it goes\n// anywhere near a query, because it lands in FROM where no bind can carry it.\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?\", [params.tableName])) return []\nctx.dbSql.rows(\"\"\"SELECT count(*) AS row_count\nFROM dash_demo.${params.tableName}\"\"\", [])"
         },
         "displayConfig": {
-          "numberField": "row_count",
-          "numberLabel": "Rows",
-          "numberFormat": "number"
+          "field": "row_count",
+          "label": "Rows",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd23-kpi-columns",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -61,16 +61,16 @@
           "sql": "SELECT count(*) AS column_count\nFROM information_schema.columns\nWHERE table_schema = 'dash_demo'\n  AND table_name = ${tableName}"
         },
         "displayConfig": {
-          "numberField": "column_count",
-          "numberLabel": "Columns",
-          "numberFormat": "number"
+          "field": "column_count",
+          "label": "Columns",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd23-kpi-rows-added-last-30-days",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -82,16 +82,16 @@
           "script": "// Groovy, not SQL: the table comes from a filter and its date column is found at runtime; neither name can be a SQL parameter.\n// Whitelisted, never trusted: the name must be a table of dash_demo before it goes\n// anywhere near a query, because it lands in FROM where no bind can carry it.\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?\", [params.tableName])) return []\n// The first date or timestamp column whose name speaks of a beginning. A table with\n// none of them has no freshness to show, and the tile stays empty.\ndef created = ctx.dbSql.firstRow(\"SELECT column_name FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND data_type IN ('DATE', 'TIMESTAMP') AND (column_name LIKE '%created%' OR column_name LIKE '%opened%' OR column_name LIKE '%signup%' OR column_name LIKE '%issue%' OR column_name LIKE '%order_ts%' OR column_name LIKE '%hire%' OR column_name LIKE '%period%' OR column_name LIKE '%started%') ORDER BY ordinal_position LIMIT 1\", [params.tableName])?.column_name\nif (created == null) return []\nctx.dbSql.rows(\"\"\"SELECT count(*) AS rows_added\nFROM dash_demo.${params.tableName}\nWHERE ${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY\n  AND ${created} <= (SELECT a.as_of FROM dash_demo.as_of a)\"\"\", [])"
         },
         "displayConfig": {
-          "numberField": "rows_added",
-          "numberLabel": "Rows added in the last 30 days",
-          "numberFormat": "number"
+          "field": "rows_added",
+          "label": "Rows added in the last 30 days",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd23-kpi-columns-with-nulls",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -103,9 +103,9 @@
           "script": "// Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.\n// Whitelisted, never trusted: the name must be a table of dash_demo before it goes\n// anywhere near a query, because it lands in FROM where no bind can carry it.\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?\", [params.tableName])) return []\nctx.dbSql.rows(\"\"\"SELECT count(*) AS columns_with_nulls\nFROM (SUMMARIZE dash_demo.${params.tableName})\nWHERE null_percentage > 0\"\"\", [])"
         },
         "displayConfig": {
-          "numberField": "columns_with_nulls",
-          "numberLabel": "Columns with NULLs",
-          "numberFormat": "number"
+          "field": "columns_with_nulls",
+          "label": "Columns with NULLs",
+          "format": "number"
         },
         "columns": null,
         "shape": null

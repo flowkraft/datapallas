@@ -58,8 +58,8 @@ ORDER BY month
 ''')
 }
 
-// ─── Widget: number_metric_ytd_ytd (type=number, dataSource=sql) ───
-component('number_metric_ytd_ytd') {
+// ─── Widget: value_metric_ytd_ytd (type=value, dataSource=sql) ───
+component('value_metric_ytd_ytd') {
     query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total
@@ -110,8 +110,8 @@ WHERE f.metric = :metric
 ''')
 }
 
-// ─── Widget: number_vs_last_year_year (type=number, dataSource=sql) ───
-component('number_vs_last_year_year') {
+// ─── Widget: value_vs_last_year_year (type=value, dataSource=sql) ───
+component('value_vs_last_year_year') {
     query('''
 WITH line_totals AS (
   SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total

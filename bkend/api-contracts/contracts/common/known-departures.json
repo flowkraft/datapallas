@@ -1,14 +1,9 @@
 {
-  "config/ShippedConfigSpec": {
-    "ValueOptions.label": "32 shipped *-value-config.json files have label, which ValueOptions and rb-value have not: the value widget shows no label (Findings, TODO 34)",
-    "ValueOptions.decimals": "g-dd-sales-overview-value-config.json has decimals, which ValueOptions has not (format carries it; Findings, TODO 34)"
-  },
+  "config/ShippedConfigSpec": {},
   "rest/CallerUrlsSpec": {
     "POST /api/system/license/{}": "LicenseService.verifyLicense posts to /system/license/{action}, action being activate or deactivate, both registered"
   },
-  "web-components/json-only-options.test.ts": {
-    "rb-map reads clicksFilter, which MapOptions has not": "the Agora map config panel writes clicksFilter and rb-map reads it, but MapOptions has no such field, so a map config that turns it on loads with an unknown key (Findings, TODO 34)"
-  },
+  "web-components/json-only-options.test.ts": {},
   "rest/GlossaryNamesSpec": {},
   "dsl/KeywordRulesSpec": {},
   "common/areas.test.ts": {}

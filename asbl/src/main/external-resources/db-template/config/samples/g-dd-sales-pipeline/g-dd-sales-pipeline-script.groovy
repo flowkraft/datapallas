@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_open_pipeline_pipeline (type=number, dataSource=sql) ───
-component('number_open_pipeline_pipeline') {
+// ─── Widget: value_open_pipeline_pipeline (type=value, dataSource=sql) ───
+component('value_open_pipeline_pipeline') {
     query('''
 SELECT round(sum(c.amount), 2) AS open_pipeline
 FROM dash_demo.crm_opportunities c
@@ -17,8 +17,8 @@ WHERE c.stage NOT IN ('won', 'lost')
 ''')
 }
 
-// ─── Widget: number_weighted_pipeline_pipeline (type=number, dataSource=sql) ───
-component('number_weighted_pipeline_pipeline') {
+// ─── Widget: value_weighted_pipeline_pipeline (type=value, dataSource=sql) ───
+component('value_weighted_pipeline_pipeline') {
     query('''
 SELECT round(sum(c.amount * c.probability_pct / 100.0), 2) AS weighted_pipeline
 FROM dash_demo.crm_opportunities c
@@ -46,8 +46,8 @@ SELECT round(
 ''')
 }
 
-// ─── Widget: number_next_quarter_cover_cover (type=number, dataSource=sql) ───
-component('number_next_quarter_cover_cover') {
+// ─── Widget: value_next_quarter_cover_cover (type=value, dataSource=sql) ───
+component('value_next_quarter_cover_cover') {
     query('''
 SELECT round(
          (SELECT sum(c.amount) FROM dash_demo.crm_opportunities c

@@ -139,7 +139,7 @@
 //      correct order. This should be a clearly named helper function like:
 //        assertVisualizeAs({
 //          recommended: ["tabulator", "map", "detail"],
-//          sensible: ["chart", "pivot", "number", ...],
+//          sensible: ["chart", "pivot", "value", ...],
 //          nonsensible: ["gauge", "progress"]
 //        })
 //      The function should verify:
@@ -158,9 +158,9 @@
 //        - Chart widget: assert chartType matches rankChartSubtypes() #1 pick
 //          (temporal dim → "line", categorical → "bar", etc.)
 //        - Chart widget: assert xFields/yFields match pickDefaultAxes() output
-//        - Number widget: assert the measure field is the most relevant one
+//        - value widget: assert the measure field is the most relevant one
 //          (via autoPickMeasure())
-//        - Trend widget: assert dateField + valueField are correctly auto-picked
+//        - Trend widget: assert dateField + field are correctly auto-picked
 //        - Map widget: assert geo field detection (lat/lon or country/state)
 //
 //      This validates the deeper smart-defaults:
@@ -333,7 +333,7 @@ interface Branch {
   moreWidgets: WidgetType[];
   /**
    * Expected default config for #1 recommended widget (mainGrid[0]).
-   * Keys: chartType | xField | yField | numberField | trendDateField |
+   * Keys: chartType | xField | yField | valueField | trendDateField |
    *       trendValueField | mapType | gaugeField | progressField |
    *       sankeySource | sankeyTarget | sankeyValue
    */
@@ -423,7 +423,7 @@ const ALL_BRANCHES: Branch[] = [
     // per-vendor so this works on SQLite, DuckDB, Supabase, MySQL, etc.
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
     ...BRANCH_SHAPE_SCALAR_KPI,
-    defaultConfig: { numberField: 'Freight_sum' },
+    defaultConfig: { valueField: 'Freight_sum' },
   },
 
   // ── Rule 4: Multi-dim + measure ───────────────────────────────────────────
@@ -510,7 +510,7 @@ const ALL_BRANCHES: Branch[] = [
     groupBy: ['ShipCountry', 'ShipCity', 'OrderDate'],
     summarize: [{ aggregation: 'SUM', field: 'Freight' }],
     mainGrid: ['tabulator', 'pivot', 'chart'],
-    moreWidgets: ['number', 'trend', 'gauge', 'progress', 'detail', 'map', 'sankey'],
+    moreWidgets: ['value', 'trend', 'gauge', 'progress', 'detail', 'map', 'sankey'],
   },
 
   // ── Raw Order Details — all measures, no dims ────────────────────────────
@@ -572,13 +572,13 @@ const ALL_BRANCHES: Branch[] = [
   // // Verified code path:
   // //   shapeFromResult() → isCoordinate=true for lat/lon columns
   // //   defaultDisplay() line 163-170 → bothCoord=true → map/pin ✅
-  // //   MapConfig.tsx → shows pin map config with latField/lonField ✅
+  // //   MapConfig.tsx → shows pin map config with latitudeField/longitudeField ✅
   // {
   //   name: 'Warehouse locations — lat + lon + StockValue (pin map)',
   //   rule: 'Rule 2', shape: 'G1-pin',
   //   tableName: 'Warehouses', // DOES NOT EXIST in Northwind
   //   mainGrid: ['map', 'chart', 'tabulator'],
-  //   moreWidgets: ['trend', 'gauge', 'progress', 'number', 'sankey', 'pivot', 'detail'],
+  //   moreWidgets: ['trend', 'gauge', 'progress', 'value', 'sankey', 'pivot', 'detail'],
   //   defaultConfig: { mapType: 'pin' },
   // },
 
@@ -587,7 +587,7 @@ const ALL_BRANCHES: Branch[] = [
   // // rows. Northwind's Order Details has UnitPrice/Quantity/Discount but also
   // // OrderID/ProductID (which become dims). A hypothetical SQL like
   // //   SELECT UnitPrice, UnitsInStock, ReorderLevel FROM Products
-  // // gives 0 dims + 3 measures × 20 rows — but defaultDisplay returns "number"
+  // // gives 0 dims + 3 measures × 20 rows — but defaultDisplay returns "value"
   // // for 0 dims (scalar territory). Chart is still in the palette as sensible;
   // // user picks Chart → Bubble subtype manually.
   // //
@@ -600,19 +600,19 @@ const ALL_BRANCHES: Branch[] = [
   // //   isSensibleChartSubtype("bubble", [], [3 measures]) → sensible=true ✅
   // //   pickDefaultAxes([], [m1,m2,m3], "bubble") → X=m1, Y=m2, bubbleSize=m3 ✅
   // //   ChartConfig.tsx → shows bubble in subtype grid, auto-picks axes ✅
-  // //   NOTE: defaultDisplay for 0 dims returns "number" (not chart/bubble),
+  // //   NOTE: defaultDisplay for 0 dims returns "value" (not chart/bubble),
   // //   so bubble is NOT the #1 default — user must switch to Chart → Bubble.
-  // //   This is by design: scalar data defaults to Number widget.
+  // //   This is by design: scalar data defaults to value widget.
   // {
   //   name: 'Product price/stock/reorder — 0 dims + 3 measures (bubble)',
   //   rule: 'Rule 1', shape: 'K1-bubble',
   //   tableName: 'Products',
   //   sql: 'SELECT UnitPrice, UnitsInStock, ReorderLevel FROM Products',
-  //   mainGrid: ['number', 'chart', 'tabulator'],
+  //   mainGrid: ['value', 'chart', 'tabulator'],
   //   moreWidgets: ['map', 'gauge', 'progress', 'trend', 'sankey', 'pivot', 'detail'],
-  //   // #1 is "number" (scalar default). Chart is sensible; bubble subtype works.
+  //   // #1 is "value" (scalar default). Chart is sensible; bubble subtype works.
   //   // To assert bubble specifically, user must click Chart → verify bubble in subtype grid.
-  //   defaultConfig: { widgetType: 'number' }, // scalar default, not bubble
+  //   defaultConfig: { widgetType: 'value' }, // scalar default, not bubble
   // },
 ];
 
@@ -816,7 +816,7 @@ async function assertVisualizeAs(
  *
  * Supported keys in expectedConfig:
  *   chart   → chartType (aria-pressed on #btnChartType-{val})
- *   number  → numberField (#selectNumberField selected value)
+ *   value   → valueField (#selectValueField selected value)
  *   trend   → trendDateField, trendValueField (#selectTrendDate, #selectTrendValue)
  *   map     → mapType (aria-pressed on #btnMapType-{val})
  *   gauge   → gaugeField (#selectGaugeField), gaugeMin (#inputGaugeMin), gaugeMax (#inputGaugeMax)
@@ -858,7 +858,7 @@ async function assertDefaultConfig(
   // is fully rendered with data.
   const configPanelSentinel: Partial<Record<WidgetType, string>> = {
     chart:    `#configPanel-chart [id^="btnChartType-"]`,
-    number:   `#selectNumberField`,
+    value:    `#selectValueField`,
     trend:    `#selectTrendDate`,
     map:      `#configPanel-map [id^="btnMapType-"]`,
     gauge:    `#selectGaugeField`,
@@ -891,9 +891,9 @@ async function assertDefaultConfig(
         break;
       }
 
-      // ── Number widget ──────────────────────────────────────────────────────
-      case 'numberField': {
-        await expect(page.locator('#selectNumberField')).toHaveValue(expectedValue, { timeout: 3_000 });
+      // ── value widget ──────────────────────────────────────────────────────
+      case 'valueField': {
+        await expect(page.locator('#selectValueField')).toHaveValue(expectedValue, { timeout: 3_000 });
         break;
       }
 

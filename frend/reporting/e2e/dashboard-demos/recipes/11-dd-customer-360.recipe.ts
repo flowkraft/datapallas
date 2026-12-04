@@ -122,19 +122,19 @@ WHERE o.status <> 'cancelled'
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show lifetime revenue as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show lifetime revenue as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'lifetime_revenue', numberLabel: 'Lifetime revenue', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'lifetime_revenue', label: 'Lifetime revenue', format: 'currency' },
       shot: {
         title: 'Set up lifetime revenue',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -161,19 +161,19 @@ WHERE status IN ('open', 'overdue', 'partially_paid')
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show open invoices as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show open invoices as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'open_invoices', numberLabel: 'Open invoices', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'open_invoices', label: 'Open invoices', format: 'number' },
       shot: {
         title: 'Set up open invoices',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -200,23 +200,23 @@ WHERE status <> 'closed'
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show tickets not closed as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show tickets not closed as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'tickets_not_closed',
-        numberLabel: 'Tickets not closed',
-        numberFormat: 'number',
+        field: 'tickets_not_closed',
+        label: 'Tickets not closed',
+        format: 'number',
       },
       shot: {
         title: 'Set up tickets not closed',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -243,19 +243,19 @@ WHERE cancel_date IS NULL
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show care plan mrr as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show care plan mrr as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'care_plan_mrr', numberLabel: 'Care plan MRR', numberFormat: 'currency' },
+      widget: 'value',
+      config: { field: 'care_plan_mrr', label: 'Care plan MRR', format: 'currency' },
       shot: {
         title: 'Set up care plan mrr',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {

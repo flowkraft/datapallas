@@ -46,13 +46,13 @@ final class LiveCubeWidgets {
 
     /**
      * How the result under the field tree is drawn. The widget type picker keeps working and is
-     * what decides it: a number widget shows one value, a chart widget a chart, and anything else
+     * what decides it: a value widget shows one value, a chart widget a chart, and anything else
      * the rows as a table.
      */
     static String displayOf(Map<String, Object> widget) {
         String type = Objects.toString(widget.get("type"), "");
         return switch (type) {
-            case "number" -> "value";
+            case "value" -> "value";
             case "chart" -> "chart";
             default -> "table";
         };

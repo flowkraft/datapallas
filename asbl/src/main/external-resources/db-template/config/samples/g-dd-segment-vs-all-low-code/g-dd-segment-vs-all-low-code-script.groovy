@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_aov_here_here (type=number, dataSource=sql) ───
-component('number_aov_here_here') {
+// ─── Widget: value_aov_here_here (type=value, dataSource=sql) ───
+component('value_aov_here_here') {
     query('''
 SELECT round(avg(o.total_amount), 2) AS aov_here
 FROM dash_demo.orders o
@@ -16,8 +16,8 @@ WHERE o.status <> 'cancelled'
 ''')
 }
 
-// ─── Widget: number_total_amount_avg_everywhere (type=number, dataSource=visual) ───
-component('number_total_amount_avg_everywhere') {
+// ─── Widget: value_total_amount_avg_everywhere (type=value, dataSource=visual) ───
+component('value_total_amount_avg_everywhere') {
     query('''
 SELECT CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
 FROM "dash_demo"."orders"
@@ -26,8 +26,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: number_returnratepct_here (type=number, dataSource=visual) ───
-component('number_returnratepct_here') {
+// ─── Widget: value_returnratepct_here (type=value, dataSource=visual) ───
+component('value_returnratepct_here') {
     query('''
 SELECT
   1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS "ReturnRatePct"
@@ -37,8 +37,8 @@ WHERE dash_demo.geo_cities.country = :country
 ''')
 }
 
-// ─── Widget: number_returnratepct_everywhere (type=number, dataSource=visual) ───
-component('number_returnratepct_everywhere') {
+// ─── Widget: value_returnratepct_everywhere (type=value, dataSource=visual) ───
+component('value_returnratepct_everywhere') {
     query('''
 SELECT
   1.0 * (COUNT(CASE WHEN (dash_demo.orders.status = 'returned') THEN 1 END)) / NULLIF((COUNT(*)), 0) AS "ReturnRatePct"

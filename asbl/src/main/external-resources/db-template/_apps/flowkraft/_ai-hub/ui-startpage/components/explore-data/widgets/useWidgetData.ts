@@ -17,7 +17,7 @@ import { LAST_EXEC, shouldReExecute, type LastExec } from "@/lib/explore-data/wi
 // table outside the default schema has its own entry instead of sharing one with
 // a same-named table in the default schema.
 // Used by visual-query mode to get the selected table's full column list
-// (including foreignKeys) for FK-column exclusion in ChartWidget / NumberWidget.
+// (including foreignKeys) for FK-column exclusion in ChartWidget / ValueWidget.
 const SCHEMA_CACHE: Map<string, Promise<TableSchema | null>> = new Map();
 
 // Full-connection schema cache: keyed by connectionId alone.
@@ -123,7 +123,7 @@ export function useWidgetData(widgetId: string) {
   const tableSchemaName = dataSource?.visualQuery?.tableSchema;
 
   // Expose the TableSchema (with foreignKeys) for the widget's table.
-  // Lets ChartWidget/NumberWidget call `isIdColumn(k, tableSchema)` so FK columns
+  // Lets ChartWidget/ValueWidget call `isIdColumn(k, tableSchema)` so FK columns
   // like `Orders.ShipVia` are excluded from Y-axis measures at render time,
   // even though their names don't match the `/id|code|key$/i` pattern.
   useEffect(() => {

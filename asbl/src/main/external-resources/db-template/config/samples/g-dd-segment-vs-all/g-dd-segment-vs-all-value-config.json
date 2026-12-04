@@ -1,18 +1,14 @@
 {
-  "number_aov_here_here" : {
-    "format" : "currency",
-    "label" : "Average order here"
+  "value_aov_here_here" : {
+    "format" : "currency"
   },
-  "number_aov_everywhere_everywhere" : {
-    "format" : "currency",
-    "label" : "Average order everywhere"
+  "value_aov_everywhere_everywhere" : {
+    "format" : "currency"
   },
-  "number_return_rate_here_here" : {
-    "format" : "percent",
-    "label" : "Return rate here"
+  "value_return_rate_here_here" : {
+    "format" : "percent"
   },
-  "number_return_rate_everywhere_everywhere" : {
-    "format" : "percent",
-    "label" : "Return rate everywhere"
+  "value_return_rate_everywhere_everywhere" : {
+    "format" : "percent"
   }
 }

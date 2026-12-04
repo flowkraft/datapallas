@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_aov_here_here (type=number, dataSource=sql) ───
-component('number_aov_here_here') {
+// ─── Widget: value_aov_here_here (type=value, dataSource=sql) ───
+component('value_aov_here_here') {
     query('''
 SELECT round(avg(o.total_amount), 2) AS aov_here
 FROM dash_demo.orders o
@@ -16,8 +16,8 @@ WHERE o.status <> 'cancelled'
 ''')
 }
 
-// ─── Widget: number_aov_everywhere_everywhere (type=number, dataSource=sql) ───
-component('number_aov_everywhere_everywhere') {
+// ─── Widget: value_aov_everywhere_everywhere (type=value, dataSource=sql) ───
+component('value_aov_everywhere_everywhere') {
     query('''
 SELECT round(avg(o.total_amount), 2) AS aov_everywhere
 FROM dash_demo.orders o
@@ -25,8 +25,8 @@ WHERE o.status <> 'cancelled'
 ''')
 }
 
-// ─── Widget: number_return_rate_here_here (type=number, dataSource=sql) ───
-component('number_return_rate_here_here') {
+// ─── Widget: value_return_rate_here_here (type=value, dataSource=sql) ───
+component('value_return_rate_here_here') {
     query('''
 SELECT round(count(CASE WHEN o.status = 'returned' THEN 1 END)
              / count(*)::DOUBLE, 4) AS return_rate_here
@@ -37,8 +37,8 @@ WHERE true
 ''')
 }
 
-// ─── Widget: number_return_rate_everywhere_everywhere (type=number, dataSource=sql) ───
-component('number_return_rate_everywhere_everywhere') {
+// ─── Widget: value_return_rate_everywhere_everywhere (type=value, dataSource=sql) ───
+component('value_return_rate_everywhere_everywhere') {
     query('''
 SELECT round(count(CASE WHEN o.status = 'returned' THEN 1 END)
              / count(*)::DOUBLE, 4) AS return_rate_everywhere

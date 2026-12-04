@@ -43,10 +43,10 @@ interface MapConfigProps {
 export function MapConfig({ config, columns, shape, onChange }: MapConfigProps) {
   const mapType  = (config.mapType  as string) || "auto";
   const region   = (config.region   as string) || "auto";
-  const dimension = (config.dimension as string) || "";
-  const metric    = (config.metric    as string) || "";
-  const latField  = (config.latField  as string) || "";
-  const lonField  = (config.lonField  as string) || "";
+  const dimension = (config.regionField    as string) || "";
+  const metric    = (config.field          as string) || "";
+  const latField  = (config.latitudeField  as string) || "";
+  const lonField  = (config.longitudeField as string) || "";
 
   const dimensions = dimensionsOf(columns, shape);
   const measures   = measuresOf(columns, shape);
@@ -115,14 +115,14 @@ export function MapConfig({ config, columns, shape, onChange }: MapConfigProps) 
         <div>
           <span className="text-xs text-base-content/60">
             Location <span className="text-blue-500">(dimension)</span>
-            {isAutoField(config, "dimension") && (
+            {isAutoField(config, "regionField") && (
               <AutoBadge reason="Picked from the first non-numeric, non-ID column (looks like country/state names)." />
             )}
           </span>
           <select
             id="selectMapDimension"
             value={dimension}
-            onChange={(e) => onChange(clearAutoFlag({ ...config, dimension: e.target.value }, "dimension"))}
+            onChange={(e) => onChange(clearAutoFlag({ ...config, regionField: e.target.value }, "regionField"))}
             className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
           >
             <option value="">Auto-detect</option>
@@ -141,7 +141,7 @@ export function MapConfig({ config, columns, shape, onChange }: MapConfigProps) 
             <select
               id="selectMapLatField"
               value={latField}
-              onChange={(e) => onChange({ ...config, latField: e.target.value })}
+              onChange={(e) => onChange({ ...config, latitudeField: e.target.value })}
               className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
             >
               <option value="">Auto-detect</option>
@@ -155,7 +155,7 @@ export function MapConfig({ config, columns, shape, onChange }: MapConfigProps) 
             <select
               id="selectMapLonField"
               value={lonField}
-              onChange={(e) => onChange({ ...config, lonField: e.target.value })}
+              onChange={(e) => onChange({ ...config, longitudeField: e.target.value })}
               className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
             >
               <option value="">Auto-detect</option>
@@ -189,14 +189,14 @@ export function MapConfig({ config, columns, shape, onChange }: MapConfigProps) 
       <div>
         <span className="text-xs text-base-content/60">
           Metric <span className="text-emerald-500">(measure)</span>
-          {isAutoField(config, "metric") && (
+          {isAutoField(config, "field") && (
             <AutoBadge reason="First numeric column (ID columns excluded)." />
           )}
         </span>
         <select
           id="selectMapMetric"
           value={metric}
-          onChange={(e) => onChange(clearAutoFlag({ ...config, metric: e.target.value }, "metric"))}
+          onChange={(e) => onChange(clearAutoFlag({ ...config, field: e.target.value }, "field"))}
           className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
         >
           <option value="">Auto-detect</option>

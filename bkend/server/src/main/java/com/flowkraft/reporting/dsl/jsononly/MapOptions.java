@@ -18,17 +18,17 @@ public class MapOptions {
     // 'auto' | 'us_states' | 'world_countries'
     private String region;
 
-    // Dimension column for choropleth matching (state / country)
-    private String dimension;
+    // Numeric measure column for the color ramp
+    private String field;
 
-    // Numeric measure column for choropleth color ramp
-    private String metric;
+    // Region column for choropleth matching (state / country)
+    private String regionField;
 
     // Latitude column (for pin maps)
-    private String latField;
+    private String latitudeField;
 
     // Longitude column (for pin maps)
-    private String lonField;
+    private String longitudeField;
 
     // Optional explicit GeoJSON URL override
     private String geoJsonUrl;
@@ -54,6 +54,9 @@ public class MapOptions {
     // When true, pan/zoom to fit visible features on load
     private Boolean fitBounds;
 
+    // When true, a click on a region or a point selects its region value, as a slicer pick does
+    private Boolean clicksFilter;
+
     // Named blocks for multi-component reports
     private Map<String, MapOptions> namedOptions = new LinkedHashMap<>();
 
@@ -63,17 +66,17 @@ public class MapOptions {
     public String getRegion() { return region; }
     public void setRegion(String region) { this.region = region; }
 
-    public String getDimension() { return dimension; }
-    public void setDimension(String dimension) { this.dimension = dimension; }
+    public String getField() { return field; }
+    public void setField(String field) { this.field = field; }
 
-    public String getMetric() { return metric; }
-    public void setMetric(String metric) { this.metric = metric; }
+    public String getRegionField() { return regionField; }
+    public void setRegionField(String regionField) { this.regionField = regionField; }
 
-    public String getLatField() { return latField; }
-    public void setLatField(String latField) { this.latField = latField; }
+    public String getLatitudeField() { return latitudeField; }
+    public void setLatitudeField(String latitudeField) { this.latitudeField = latitudeField; }
 
-    public String getLonField() { return lonField; }
-    public void setLonField(String lonField) { this.lonField = lonField; }
+    public String getLongitudeField() { return longitudeField; }
+    public void setLongitudeField(String longitudeField) { this.longitudeField = longitudeField; }
 
     public String getGeoJsonUrl() { return geoJsonUrl; }
     public void setGeoJsonUrl(String geoJsonUrl) { this.geoJsonUrl = geoJsonUrl; }
@@ -98,6 +101,9 @@ public class MapOptions {
 
     public Boolean getFitBounds() { return fitBounds; }
     public void setFitBounds(Boolean fitBounds) { this.fitBounds = fitBounds; }
+
+    public Boolean getClicksFilter() { return clicksFilter; }
+    public void setClicksFilter(Boolean clicksFilter) { this.clicksFilter = clicksFilter; }
 
     public Map<String, MapOptions> getNamedOptions() { return namedOptions; }
     public void setNamedOptions(Map<String, MapOptions> namedOptions) { this.namedOptions = namedOptions; }

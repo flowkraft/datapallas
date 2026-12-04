@@ -78,7 +78,7 @@ describe("Nancy (sales rep) opens the Customers list to phone her German account
   // | 4 | Nancy — Number/Gauge/Progress pushed to 'More widgets' | Customers raw |
   // | RB: all 3 nonsensible | ref: scalar/gauge/progress need 1-row result, we have 25 |
   it("Number, Gauge, Progress are all 'More widgets' — none handle 25-row tables", () => {
-    expect(palette.nonsensible).toContain("number");
+    expect(palette.nonsensible).toContain("value");
     expect(palette.nonsensible).toContain("gauge");
     expect(palette.nonsensible).toContain("progress");
   });

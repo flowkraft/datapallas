@@ -24,7 +24,7 @@
       },
       {
         "id": "w-dd12-kpi-estimated-sessions",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -51,12 +51,12 @@
             "layout": "fitColumns",
             "autoColumns": true
           },
-          "numberField": "estimated_sessions",
-          "_auto_numberField": true,
-          "numberFormat": "number",
-          "_auto_numberFormat": true,
+          "field": "estimated_sessions",
+          "_auto_field": true,
+          "format": "number",
+          "_auto_format": true,
           "userPicked": true,
-          "numberLabel": "Estimated sessions (sampled 1 in 8)"
+          "label": "Estimated sessions (sampled 1 in 8)"
         },
         "columns": [
           {
@@ -237,8 +237,8 @@
               ]
             }
           },
-          "valueField": "session_id_count",
-          "_auto_valueField": true,
+          "field": "session_id_count",
+          "_auto_field": true,
           "userPicked": true,
           "dateField": "started_ts",
           "format": "number",

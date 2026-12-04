@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "dateField": "month",
-          "valueField": "value",
+          "field": "value",
           "format": "number",
           "label": "Per month"
         },
@@ -50,7 +50,7 @@
       },
       {
         "id": "w-dd24-kpi-metric-ytd",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 4,
           "y": 1,
@@ -62,16 +62,16 @@
           "sql": "WITH line_totals AS (\n  SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total\n  FROM dash_demo.order_lines l\n  GROUP BY l.order_id\n),\nfeed AS (\n  -- Revenue at line grain: each order's own total spread over its lines in proportion to what they\n  -- cost, so the categories below add up to the number above them.\n  SELECT 'Revenue' AS metric,\n         o.order_ts AS happened_at,\n         o.total_amount * l.line_amount / t.line_total AS value,\n         p.category AS made_of,\n         g.country AS country\n  FROM dash_demo.order_lines l\n  JOIN line_totals t ON t.order_id = l.order_id\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'Orders', o.order_ts, 1, o.channel, g.country\n  FROM dash_demo.orders o\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'New customers', c.signup_date, 1, c.acquisition_channel, g.country\n  FROM dash_demo.customers c\n  JOIN dash_demo.geo_cities g ON g.city_id = c.city_id\n  UNION ALL\n  SELECT 'Tickets', tk.opened_ts, 1, tk.category, g.country\n  FROM dash_demo.support_tickets tk\n  JOIN dash_demo.customers c ON c.customer_id = tk.customer_id\n  JOIN dash_demo.geo_cities g ON g.city_id = c.city_id\n  UNION ALL\n  SELECT 'Payroll cost', pl.period_month,\n         pl.gross_pay + pl.employer_taxes + pl.benefits, d.name, g.country\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  JOIN dash_demo.geo_cities g ON g.city_id = e.city_id\n)\nSELECT round(sum(f.value), 2) AS metric_ytd\nFROM feed f\nWHERE f.metric = ${metric}\n  AND f.happened_at >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a))\n  AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a)"
         },
         "displayConfig": {
-          "numberField": "metric_ytd",
-          "numberLabel": "Year to date",
-          "numberFormat": "number"
+          "field": "metric_ytd",
+          "label": "Year to date",
+          "format": "number"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd24-kpi-vs-last-year",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 8,
           "y": 1,
@@ -83,9 +83,9 @@
           "sql": "WITH line_totals AS (\n  SELECT l.order_id AS order_id, sum(l.line_amount) AS line_total\n  FROM dash_demo.order_lines l\n  GROUP BY l.order_id\n),\nfeed AS (\n  -- Revenue at line grain: each order's own total spread over its lines in proportion to what they\n  -- cost, so the categories below add up to the number above them.\n  SELECT 'Revenue' AS metric,\n         o.order_ts AS happened_at,\n         o.total_amount * l.line_amount / t.line_total AS value,\n         p.category AS made_of,\n         g.country AS country\n  FROM dash_demo.order_lines l\n  JOIN line_totals t ON t.order_id = l.order_id\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'Orders', o.order_ts, 1, o.channel, g.country\n  FROM dash_demo.orders o\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  UNION ALL\n  SELECT 'New customers', c.signup_date, 1, c.acquisition_channel, g.country\n  FROM dash_demo.customers c\n  JOIN dash_demo.geo_cities g ON g.city_id = c.city_id\n  UNION ALL\n  SELECT 'Tickets', tk.opened_ts, 1, tk.category, g.country\n  FROM dash_demo.support_tickets tk\n  JOIN dash_demo.customers c ON c.customer_id = tk.customer_id\n  JOIN dash_demo.geo_cities g ON g.city_id = c.city_id\n  UNION ALL\n  SELECT 'Payroll cost', pl.period_month,\n         pl.gross_pay + pl.employer_taxes + pl.benefits, d.name, g.country\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  JOIN dash_demo.geo_cities g ON g.city_id = e.city_id\n)\nSELECT round(\n         sum(CASE WHEN f.happened_at >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a))\n                  THEN f.value END)\n         / sum(CASE WHEN f.happened_at < date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a))\n                    THEN f.value END) - 1, 4) AS vs_last_year\nFROM feed f\nWHERE f.metric = ${metric}\n  AND ((f.happened_at >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a))\n  AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a))\n    OR (f.happened_at >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 1 YEAR\n      AND f.happened_at <= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 1 YEAR))"
         },
         "displayConfig": {
-          "numberField": "vs_last_year",
-          "numberLabel": "vs last year",
-          "numberFormat": "percent"
+          "field": "vs_last_year",
+          "label": "vs last year",
+          "format": "percent"
         },
         "columns": null,
         "shape": null

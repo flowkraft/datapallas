@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_total_amount_sum_revenue (type=number, dataSource=visual) ───
-component('number_total_amount_sum_revenue') {
+// ─── Widget: value_total_amount_sum_revenue (type=value, dataSource=visual) ───
+component('value_total_amount_sum_revenue') {
     query('''
 SELECT CAST(SUM("total_amount") AS DECIMAL(31,4)) AS "total_amount_sum"
 FROM "dash_demo"."orders"
@@ -18,8 +18,8 @@ LIMIT 1
 ''')
 }
 
-// ─── Widget: number_order_id_count_orders (type=number, dataSource=visual) ───
-component('number_order_id_count_orders') {
+// ─── Widget: value_order_id_count_orders (type=value, dataSource=visual) ───
+component('value_order_id_count_orders') {
     query('''
 SELECT COUNT("order_id") AS "order_id_count"
 FROM "dash_demo"."orders"
@@ -31,8 +31,8 @@ LIMIT 1
 ''')
 }
 
-// ─── Widget: number_total_amount_avg_value (type=number, dataSource=visual) ───
-component('number_total_amount_avg_value') {
+// ─── Widget: value_total_amount_avg_value (type=value, dataSource=visual) ───
+component('value_total_amount_avg_value') {
     query('''
 SELECT CAST(AVG(CAST("total_amount" AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS "total_amount_avg"
 FROM "dash_demo"."orders"
@@ -44,8 +44,8 @@ LIMIT 1
 ''')
 }
 
-// ─── Widget: number_customer_id_count_distinct_ordered (type=number, dataSource=visual) ───
-component('number_customer_id_count_distinct_ordered') {
+// ─── Widget: value_customer_id_count_distinct_ordered (type=value, dataSource=visual) ───
+component('value_customer_id_count_distinct_ordered') {
     query('''
 SELECT COUNT(DISTINCT "customer_id") AS "customer_id_count distinct"
 FROM "dash_demo"."orders"

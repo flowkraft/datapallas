@@ -24,9 +24,9 @@ export function TrendWidget({ widgetId }: TrendWidgetProps) {
   const ref = useRef<HTMLElement>(null);
   const ready = useRbElementReady("rb-trend");
 
-  const displayConfig = widget?.displayConfig ?? {};
+  const displayConfig = useMemo(() => widget?.displayConfig ?? {}, [widget?.displayConfig]);
   const configDate = (displayConfig.dateField as string) || "";
-  const configValue = (displayConfig.valueField as string) || "";
+  const configValue = (displayConfig.field as string) || "";
   const configFormat = (displayConfig.format as string) || "";
 
   // SINGLE TRUTH for column inference + saved-field validation lives in
@@ -47,7 +47,7 @@ export function TrendWidget({ widgetId }: TrendWidgetProps) {
   const effectiveDate = validateField(configDate) || auto.dateField || keys[0] || "";
   const effectiveValue = validateField(configValue) || auto.valueField || keys[1] || "";
 
-  // Format inference — same source as NumberWidget uses.
+  // Format inference — same source as ValueWidget uses.
   const effectiveFormat = useMemo<"number" | "currency" | "percent" | "raw">(() => {
     if (configFormat === "number" || configFormat === "currency" || configFormat === "percent" || configFormat === "raw") {
       return configFormat;

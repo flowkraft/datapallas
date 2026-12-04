@@ -44,8 +44,8 @@ public class ReportFullConfigDto {
     /** Map options parsed from {reportId}-map-config.json.
      *  Unlike the other widget configs this is plain JSON (no DSL) — map has
      *  no callback surface, so Groovy buys us nothing. Shape mirrors the
-     *  `options` prop of <rb-map>: { mapType, region, dimension, metric,
-     *  latField, lonField, colorScale, tileUrl, geoJsonUrl, zoom, center }. */
+     *  `options` prop of <rb-map>: { mapType, region, field, regionField,
+     *  latitudeField, longitudeField, colorScale, tileUrl, geoJsonUrl, zoom, center }. */
     public Map<String, Object> mapOptions;
 
     /** Sankey, gauge, trend, progress, detail options — same JSON-sidecar pattern
@@ -85,9 +85,9 @@ public class ReportFullConfigDto {
     public Map<String, Map<String, Object>> namedProgressOptions;
     public Map<String, Map<String, Object>> namedDetailOptions;
 
-    /** Value/Number widget options parsed from {reportId}-value-config.json.
+    /** Value widget options parsed from {reportId}-value-config.json.
      *  Same named-blocks shape as the other JSON sidecars:
-     *  single-block: top-level keys are option names (field, format, label, …).
+     *  single-block: top-level keys are option names (field, format).
      *  Named-blocks: top-level keys are componentIds, values are options. */
     public Map<String, Object> valueOptions;
     public Map<String, Map<String, Object>> namedValueOptions;

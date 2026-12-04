@@ -74,7 +74,7 @@ import {
   setGaugeConfig,
   setGaugeField,
   setMapConfig,
-  setNumberField,
+  setValueField,
   setProgressConfig,
   setSankeyFields,
   setTabulatorOptions,
@@ -246,12 +246,12 @@ function bOnlyNumber(rows: Array<Record<string, unknown>>): number {
   return Number(Object.values(rows[0])[0]);
 }
 
-/** A Number widget on `dash_demo.orders` from a SQL statement. */
+/** A value widget on `dash_demo.orders` from a SQL statement. */
 async function bAddSqlNumber(page: Page, sql: string, field: string): Promise<void> {
   await addTableToCanvas(page, 'dash_demo.orders');
   await runSqlQuery(page, sql);
-  await switchToWidget(page, 'number');
-  await setNumberField(page, field);
+  await switchToWidget(page, 'value');
+  await setValueField(page, field);
 }
 
 /** A fresh canvas on the demo connection that the test itself deletes (the list tests delete it as their subject). */
@@ -763,12 +763,12 @@ const G1_SMALL_DSL = `reportParameters {
 }
 `;
 
-/** A Number widget on dash_demo.orders: a canvas that can be published. */
+/** A value widget on dash_demo.orders: a canvas that can be published. */
 async function g1AddNumber(page: Page): Promise<void> {
   await addTableToCanvas(page, 'dash_demo.orders');
   await runSqlQuery(page, 'SELECT count(*) AS orders FROM dash_demo.orders');
-  await switchToWidget(page, 'number');
-  await setNumberField(page, 'orders');
+  await switchToWidget(page, 'value');
+  await setValueField(page, 'orders');
 }
 
 /** The text of a multiselect's count label. */
@@ -1573,8 +1573,8 @@ test.describe('Canvas mechanics', () => {
         await bindVisualFilterToParam(page, 0, channel);
         await addAggregation(page, 0, 'COUNT', 'order_id');
         await runVisualQuery(page);
-        await switchToWidget(page, 'number');
-        await setNumberField(page, 'order_id_count');
+        await switchToWidget(page, 'value');
+        await setValueField(page, 'order_id_count');
 
         // The truth, said another way: the same orders counted by a SQL widget with the channel typed in.
         await bAddSqlNumber(
@@ -1964,10 +1964,10 @@ test.describe('Canvas mechanics', () => {
       await addTableToCanvas(page, 'dash_demo.customers');
       await switchToWidget(page, 'chart');
       const numId = await getLastWidgetId(page);
-      await page.locator(`[id="btnShowAsNumber-${numId}"]`).click();
+      await page.locator(`[id="btnShowAsValue-${numId}"]`).click();
       await expect
         .poll(async () => (await cStoredWidget(page, canvasId, numId))?.type, { message: 'the widget is a number', timeout: 30_000, intervals: [1_000] })
-        .toBe('number');
+        .toBe('value');
 
       // − a pie over more than 5 slices is not drawn as a pie unless the type was picked; picked, it stays.
       await addTableToCanvas(page, 'dash_demo.products');
@@ -2356,7 +2356,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
     await runVisualQuery(page);
     await switchToWidget(page, 'map');
     await setMapConfig(page, {
-      type: 'region', region: 'world_countries', dimension: 'country_code', metric: 'order_id_count',
+      type: 'region', region: 'world_countries', regionField: 'country_code', field: 'order_id_count',
     });
     const countries = new Set(orders.map((r) => r.country_code)).size;
     await expect
@@ -2367,7 +2367,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
     const pinId = await eNewVisualWidget(page, 'geo_cities');
     await runVisualQuery(page);
     await switchToWidget(page, 'map');
-    await setMapConfig(page, { type: 'pin', latField: 'latitude', lonField: 'longitude' });
+    await setMapConfig(page, { type: 'pin', latitudeField: 'latitude', longitudeField: 'longitude' });
     await expect
       .poll(() => eMapShapes(page, pinId), { timeout: 60_000, intervals: [1_000] })
       .toBe(cities.length);
@@ -2378,7 +2378,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
     await runSqlQuery(page,
       'SELECT latitude, longitude, COUNT(*) AS cities FROM dash_demo.geo_cities GROUP BY latitude, longitude');
     await switchToWidget(page, 'map');
-    await setMapConfig(page, { type: 'grid', latField: 'latitude', lonField: 'longitude', metric: 'cities' });
+    await setMapConfig(page, { type: 'grid', latitudeField: 'latitude', longitudeField: 'longitude', field: 'cities' });
     await expect
       .poll(() => eMapShapes(page, gridId), { timeout: 60_000, intervals: [1_000] })
       .toBeGreaterThan(0);
@@ -2391,9 +2391,9 @@ test('(canvas mechanics) M11 Map settings', async () => {
     });
     const maps = stored.filter((w) => w.type === 'map').map((w) => w.displayConfig);
     expect(maps.map((m) => m.mapType)).toEqual(['region', 'pin', 'grid']);
-    expect(maps[0]).toMatchObject({ region: 'world_countries', dimension: 'country_code', metric: 'order_id_count' });
-    expect(maps[1]).toMatchObject({ latField: 'latitude', lonField: 'longitude' });
-    expect(maps[2]).toMatchObject({ latField: 'latitude', lonField: 'longitude', metric: 'cities' });
+    expect(maps[0]).toMatchObject({ region: 'world_countries', regionField: 'country_code', field: 'order_id_count' });
+    expect(maps[1]).toMatchObject({ latitudeField: 'latitude', longitudeField: 'longitude' });
+    expect(maps[2]).toMatchObject({ latitudeField: 'latitude', longitudeField: 'longitude', field: 'cities' });
 
     // − pin over data that has no latitude or longitude: the map says what it needs, it is not broken.
     const noLatLonId = await eNewVisualWidget(page, 'orders');
@@ -3867,24 +3867,24 @@ test('(canvas mechanics) M49 Pick a table or a cube, and bind a cube to a dashbo
   });
 });
 
-test('(canvas mechanics) M50 Number widget auto-summarize', async () => {
+test('(canvas mechanics) M50 value widget auto-summarize', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M50 Auto-summarize', async () => {
     const orders = frozenRows('orders');
 
-    // + a Number widget on a table with nothing summarized asks for a metric; one click counts the rows.
+    // + a value widget on a table with nothing summarized asks for a metric; one click counts the rows.
     const id = await eNewVisualWidget(page, 'orders');
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await expect(page.locator('#btnAutoSummarize'), 'the widget asks for a metric').toBeVisible();
     await page.locator('#btnAutoSummarize').click();
     await expect(page.locator('#btnAutoSummarize'), 'the prompt is gone').toHaveCount(0);
     await g4ScalarIs(page, id, orders.length, 'the row count of the orders is shown');
     await expect(page.locator('#selectAggFunc-0'), 'the metric is now an aggregation of the query').toHaveValue('COUNT');
 
-    // − a Number widget that already has an aggregation is not asked.
+    // − a value widget that already has an aggregation is not asked.
     const summed = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await g4ScalarIs(page, summed, orders.length, 'the chosen aggregation is shown');
     await expect(page.locator('#btnAutoSummarize')).toHaveCount(0);
   });
@@ -4199,7 +4199,7 @@ test('(canvas mechanics) M56 A slicer filters every widget built on its table', 
     const kpi = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await runVisualQuery(page);
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
     const chart = await eNewVisualWidget(page, 'orders');
@@ -4312,7 +4312,7 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
       const table = await fAddTabulator(page, 'dash_demo.orders',
@@ -4466,7 +4466,7 @@ test('(canvas mechanics) M58 Clicks that filter the dashboard, in the Canvas and
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
       const table = await fAddTabulator(page, 'dash_demo.orders',
@@ -4587,7 +4587,7 @@ async function oneKpiCanvas(page: Page, name: string): Promise<string> {
   const kpi = await eNewVisualWidget(page, 'orders');
   await addAggregation(page, 0, 'COUNT', 'order_id');
   await runVisualQuery(page);
-  await switchToWidget(page, 'number');
+  await switchToWidget(page, 'value');
   await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
   return canvasId;
 }
@@ -4746,16 +4746,16 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
     const money = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await runVisualQuery(page);
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await g4ScalarIs(page, money, pOrders.length, 'the KPI counts every order');
     await clickDisplayTab(page);
-    await page.locator('#selectNumberFormat').selectOption('number');
-    await page.locator('#inputNumberPrefix').fill('€ ');
+    await page.locator('#selectValueFormat').selectOption('number');
+    await page.locator('#inputValuePrefix').fill('€ ');
     await expect(page.locator(`#widgetViz-${money}`), 'the Canvas puts the sign before the number')
       .toHaveText(`€ ${orders}`, { timeout: 15_000 });
     // + Compact (#27): the sign stays where it is, the number reads short.
     const short = pOrders.length.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-    await page.locator('#selectNumberFormat').selectOption('compact');
+    await page.locator('#selectValueFormat').selectOption('compact');
     await expect(page.locator(`#widgetViz-${money}`), 'the Canvas writes it short')
       .toHaveText(`€ ${short}`, { timeout: 15_000 });
 
@@ -4763,18 +4763,18 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
     const unit = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await runVisualQuery(page);
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await clickDisplayTab(page);
-    await page.locator('#selectNumberFormat').selectOption('number');
-    await page.locator('#inputNumberSuffix').fill(' %');
+    await page.locator('#selectValueFormat').selectOption('number');
+    await page.locator('#inputValueSuffix').fill(' %');
     await expect(page.locator(`#widgetViz-${unit}`), 'and the unit after it')
       .toHaveText(`${orders} %`, { timeout: 15_000 });
 
     // − Taken out again, the number is on its own: the box is what puts them there, nothing else.
-    await page.locator('#inputNumberSuffix').fill('');
+    await page.locator('#inputValueSuffix').fill('');
     await expect(page.locator(`#widgetViz-${unit}`), 'an empty box adds nothing')
       .toHaveText(orders, { timeout: 15_000 });
-    await page.locator('#inputNumberSuffix').fill(' %');
+    await page.locator('#inputValueSuffix').fill(' %');
     await expect(page.locator(`#widgetViz-${unit}`)).toHaveText(`${orders} %`, { timeout: 15_000 });
 
     // + Published, the two tiles read the same as they do in the Canvas.
@@ -4877,7 +4877,7 @@ test('(canvas mechanics) M63 A widget whose query fails says so, and a wait for 
     const fails = 'SELECT no_such_column FROM dash_demo.orders';
 
     // Every kind of widget: drawn first from a query that works, then given one that does not.
-    for (const type of ['chart', 'number', 'tabulator', 'pivot', 'trend', 'map', 'sankey', 'gauge', 'progress', 'detail'] as const) {
+    for (const type of ['chart', 'value', 'tabulator', 'pivot', 'trend', 'map', 'sankey', 'gauge', 'progress', 'detail'] as const) {
       await runSqlQuery(page, works);
       await switchToWidget(page, type);
       await expect
@@ -5139,7 +5139,7 @@ test('(canvas mechanics) M66 A relative date filter counts from the data\'s toda
     await addVisualFilter(page, 0, 'order_ts', 'last_n_days', '7');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await runVisualQuery(page);
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, lastWeek, 'the last 7 days end on the data\'s today');
 
     // + a period: this month is the data's month.
@@ -5748,7 +5748,7 @@ test('(canvas mechanics) M76 A date range: one control, two dates, presets from 
       await bindVisualFilterToParam(page, 0, 'dateTo', 'valueTo');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, between('2026-01-02', '2026-09-30'), 'the defaults: 2 January to the data\'s today');
 
       // + a preset fills both days at once, from the data's today.
@@ -5843,7 +5843,7 @@ test('(canvas mechanics) M77 Cascading filters: a city list that follows the cou
       await bindVisualFilterToParam(page, 0, 'city');
       await addAggregation(page, 0, 'COUNT', 'city_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, 1, 'Berlin');
 
       // + another country: the list is France's, and Berlin, no longer offered, is no filter any more.
@@ -5908,7 +5908,7 @@ test('(canvas mechanics) M78 A long select can be searched; Apply and Reset on t
       await bindVisualFilterToParam(page, 0, 'city');
       await addAggregation(page, 0, 'COUNT', 'city_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, 1, 'Lyon');
 
       // − a search with no match leaves only the city the filter holds.
@@ -6279,7 +6279,7 @@ test('(canvas mechanics) M83 A click still filters after Apply and after a tile\
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
@@ -6336,7 +6336,7 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       const chart = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addGroupBy(page, 'channel');
@@ -6736,7 +6736,7 @@ test('(canvas mechanics) M90 The words a widget says when its query answers no r
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
       await page.locator('#btnDisplayTab').click();
       await page.locator('#inputNoDataMessage').fill(words);
@@ -7454,7 +7454,7 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       await bindVisualFilterToParam(page, 0, 'order_date_to', 'valueTo');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       // SELECT count(*) FROM dash_demo.orders WHERE order_ts >= DATE '2026-01-02' AND order_ts < DATE '2026-10-01'  -> 7230
       await g4ScalarIs(page, kpi, between('2026-01-02', '2026-09-30'), 'the defaults: 2 January to the data\'s today');
 
@@ -7864,29 +7864,29 @@ test('(canvas mechanics) M104 A number tile shows the value field the author pic
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await addAggregation(page, 1, 'SUM', 'qty');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await clickDisplayTab(page);
       // A plain number, so what the tile writes is the value itself.
-      await page.locator('#selectNumberFormat').selectOption('number');
+      await page.locator('#selectValueFormat').selectOption('number');
       // As it comes: the first measure of the answer.
       await expect(page.locator(`#widgetViz-${tile}`), 'before a pick the tile shows the first measure')
         .toHaveText(shown(lineCount), { timeout: 30_000 });
 
       // + the second measure picked as the value field: the tile shows the units, not the line count.
-      await page.locator('#selectNumberField').selectOption('qty_sum');
+      await page.locator('#selectValueField').selectOption('qty_sum');
       await expect(page.locator(`#widgetViz-${tile}`), 'the Canvas shows the units')
         .toHaveText(shown(units), { timeout: 30_000 });
 
       // - picked back, the first measure shows again.
-      await page.locator('#selectNumberField').selectOption('order_id_count');
+      await page.locator('#selectValueField').selectOption('order_id_count');
       await expect(page.locator(`#widgetViz-${tile}`), 'picked back, the line count again')
         .toHaveText(shown(lineCount), { timeout: 30_000 });
 
       // + the units once more, stored, and published.
-      await page.locator('#selectNumberField').selectOption('qty_sum');
+      await page.locator('#selectValueField').selectOption('qty_sum');
       await expect(page.locator(`#widgetViz-${tile}`)).toHaveText(shown(units), { timeout: 30_000 });
-      const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.numberField === 'qty_sum');
-      expect(stored[0].displayConfig.numberField, 'the canvas keeps the pick').toBe('qty_sum');
+      const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.field === 'qty_sum');
+      expect(stored[0].displayConfig.field, 'the canvas keeps the pick').toBe('qty_sum');
       let numbers: string[] = [];
       await expect.poll(async () => (numbers = (await getCanvasComponentIds(page, canvasId)).number ?? []).length,
         { message: 'the saved canvas names the tile', timeout: 30_000, intervals: [1_000] }).toBe(1);
@@ -7963,7 +7963,7 @@ test('(canvas mechanics) M105 A map of US states', async () => {
 
       // + Region "US states": the map is the 52 US shapes, and the states the orders went to are
       //   coloured, each with its count.
-      await setMapConfig(page, { type: 'region', region: 'us_states', dimension: 'state', metric: 'orders' });
+      await setMapConfig(page, { type: 'region', region: 'us_states', regionField: 'state', field: 'orders' });
       await expect.poll(() => eMapShapes(page, mapId), { message: 'the US map, state by state', timeout: 60_000, intervals: [1_000] })
         .toBe(US_SHAPES);
       await expect.poll(() => coloured(page.locator(`[id="widgetViz-${mapId}"]`)),
@@ -7984,7 +7984,7 @@ test('(canvas mechanics) M105 A map of US states', async () => {
       // The region, the location and the metric, as the canvas stores them.
       const stored = await eStoredWidgets(page, canvasId,
         (w) => w[0]?.type === 'map' && w[0]?.displayConfig?.region === 'us_states' && w[0]?.displayConfig?.metric === 'orders');
-      expect(stored[0].displayConfig).toMatchObject({ mapType: 'region', region: 'us_states', dimension: 'state', metric: 'orders' });
+      expect(stored[0].displayConfig).toMatchObject({ mapType: 'region', region: 'us_states', regionField: 'state', field: 'orders' });
 
       // + Published: the same US map, the same states with the same numbers.
       let maps: string[] = [];
@@ -8032,7 +8032,7 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
       const slicer = await addSlicer(page, 'orders', 'channel');
       const box = page.locator(`[id="slicer-${slicer}"]`);
@@ -8179,7 +8179,7 @@ test('(canvas mechanics) M107 A slicer\'s search box, height and code view', asy
     const kpi = await eNewVisualWidget(page, 'orders');
     await addAggregation(page, 0, 'COUNT', 'order_id');
     await runVisualQuery(page);
-    await switchToWidget(page, 'number');
+    await switchToWidget(page, 'value');
     await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
     const slicer = await addSlicer(page, 'orders', 'country_code');
@@ -8332,7 +8332,7 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       const kpi = await eNewVisualWidget(page, 'orders');
       await addAggregation(page, 0, 'COUNT', 'order_id');
       await runVisualQuery(page);
-      await switchToWidget(page, 'number');
+      await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
 
       const table = await eNewVisualWidget(page, 'orders');
@@ -8349,7 +8349,7 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       await runVisualQuery(page);
       await switchToWidget(page, 'map');
       await setMapConfig(page, {
-        type: 'region', region: 'world_countries', dimension: 'country_code', metric: 'order_id_count',
+        type: 'region', region: 'world_countries', regionField: 'country_code', field: 'order_id_count',
       });
       await expect.poll(() => eMapShapes(page, map), { message: 'the map draws its countries', timeout: 60_000, intervals: [1_000] })
         .toBeGreaterThan(0);

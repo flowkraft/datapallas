@@ -32,7 +32,7 @@ import { QueryBuilder } from "./query-builder/QueryBuilder";
 import { ChartConfig, CHART_TYPES } from "./config-panels/ChartConfig";
 import { TabulatorConfig } from "./config-panels/TabulatorConfig";
 import { PivotConfig } from "./config-panels/PivotConfig";
-import { NumberConfig } from "./config-panels/NumberConfig";
+import { ValueConfig } from "./config-panels/ValueConfig";
 import { MapConfig } from "./config-panels/MapConfig";
 import { SankeyConfig } from "./config-panels/SankeyConfig";
 import { GaugeConfig } from "./config-panels/GaugeConfig";
@@ -244,7 +244,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   ]);
 
   // Probe distinct-value counts for the group-by columns — only for chart
-  // widgets (pie/doughnut cardinality rules don't apply to Number/tabulator/etc.)
+  // widgets (pie/doughnut cardinality rules don't apply to Value/tabulator/etc.)
   // and only when we have a resolved table. Re-runs when the groupBy set
   // changes; the underlying cache dedupes repeated probes across session.
   useEffect(() => {
@@ -482,7 +482,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
     );
   }
 
-  const isDataWidget = ["chart", "tabulator", "pivot", "number", "map", "sankey", "gauge", "trend", "progress", "detail"].includes(selectedWidget.type);
+  const isDataWidget = ["chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail"].includes(selectedWidget.type);
   const isSlicer = selectedWidget.type === "slicer";
   const isText = selectedWidget.type === "text";
   const isDivider = selectedWidget.type === "divider";
@@ -510,7 +510,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
             tabulator: { label: "Table", Icon: _TableIcon },
             chart: { label: "Chart", Icon: _BarChart3Icon },
             pivot: { label: "Pivot", Icon: _PieChartIcon },
-            number: { label: "Number", Icon: _HashIcon },
+            value: { label: "Value", Icon: _HashIcon },
             map: { label: "Map", Icon: _MapIcon },
             sankey: { label: "Sankey", Icon: _WorkflowIcon },
             gauge: { label: "Gauge", Icon: _GaugeIcon },
@@ -565,7 +565,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
                   // auto-switch (see canvas-store's setWidgetQueryResult:
                   // skips widgets with userPicked=true). Seed target widget's
                   // display fields with the shared helper so the first-time
-                  // click on Number / Gauge / Progress / Trend / Sankey lands
+                  // click on Value / Gauge / Progress / Trend / Sankey lands
                   // on sensible preselected columns without an extra click.
                   const prevConfig = selectedWidget.displayConfig || {};
                   // Strip auto-picked values from prior widget-type eras so the
@@ -573,8 +573,8 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
                   // `_auto_<key>` sibling flag (written by the `seed()` helper
                   // in widget-defaults.ts) is the contract distinguishing
                   // "auto-picked, free to refresh" from "user-set via Display
-                  // panel, sacred". Fixes the gauge↔progress `field` carryover
-                  // and the trend↔sankey `valueField` carryover.
+                  // panel, sacred". Fixes the `field` carryover between
+                  // gauge, progress, value, trend and sankey.
                   const cleaned: WidgetDisplayConfig = {};
                   for (const [k, v] of Object.entries(prevConfig)) {
                     if (k.startsWith("_auto_")) continue;            // drop the flags themselves
@@ -743,8 +743,8 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
             {selectedWidget.type === "pivot" && (
               <PivotConfig config={selectedWidget.displayConfig} columns={columns} onChange={handleDisplayChange} />
             )}
-            {selectedWidget.type === "number" && (
-              <NumberConfig config={selectedWidget.displayConfig} columns={columns} onChange={handleDisplayChange} />
+            {selectedWidget.type === "value" && (
+              <ValueConfig config={selectedWidget.displayConfig} columns={columns} onChange={handleDisplayChange} />
             )}
             {selectedWidget.type === "map" && (
               <MapConfig config={selectedWidget.displayConfig} columns={columns} shape={selectedWidget.shape} onChange={handleDisplayChange} />

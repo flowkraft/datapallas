@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd13-kpi-billed-this-month",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -40,16 +40,16 @@
           "sql": "SELECT round(sum(i.amount + i.tax_amount), 2) AS billed_this_month\nFROM dash_demo.invoices i\nWHERE date_trunc('month', i.issue_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))"
         },
         "displayConfig": {
-          "numberField": "billed_this_month",
-          "numberLabel": "Billed this month",
-          "numberFormat": "currency"
+          "field": "billed_this_month",
+          "label": "Billed this month",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd13-kpi-collected-this-month",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 3,
           "y": 1,
@@ -61,16 +61,16 @@
           "sql": "SELECT round(sum(p.amount), 2) AS collected_this_month\nFROM dash_demo.invoice_payments p\nWHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a))"
         },
         "displayConfig": {
-          "numberField": "collected_this_month",
-          "numberLabel": "Collected this month",
-          "numberFormat": "currency"
+          "field": "collected_this_month",
+          "label": "Collected this month",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd13-kpi-open-amount",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 6,
           "y": 1,
@@ -104,16 +104,16 @@
           "generatedSql": "SELECT\n  CAST(SUM(CASE WHEN (dash_demo.invoices.status IN ('open', 'overdue', 'partially_paid')) THEN dash_demo.invoices.amount + dash_demo.invoices.tax_amount END) AS DECIMAL(31,4)) AS \"OpenAmount\"\nFROM dash_demo.invoices"
         },
         "displayConfig": {
-          "numberField": "OpenAmount",
-          "numberLabel": "Open amount",
-          "numberFormat": "currency"
+          "field": "OpenAmount",
+          "label": "Open amount",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
       },
       {
         "id": "w-dd13-kpi-overdue-amount",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -125,9 +125,9 @@
           "sql": "SELECT round(sum(i.amount + i.tax_amount), 2) AS overdue_amount\nFROM dash_demo.invoices i\nWHERE i.status = 'overdue'"
         },
         "displayConfig": {
-          "numberField": "overdue_amount",
-          "numberLabel": "Overdue amount",
-          "numberFormat": "currency"
+          "field": "overdue_amount",
+          "label": "Overdue amount",
+          "format": "currency"
         },
         "columns": null,
         "shape": null

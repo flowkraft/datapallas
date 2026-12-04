@@ -1,7 +1,7 @@
 // Smart-defaults for the Row-2 widgets: Sankey, Gauge, Trend, Progress, Detail.
 //
 // Each function returns the field picks for its widget. Widgets use
-// `effective = userPick || autoPick || fallback` (the NumberWidget pattern) — no
+// `effective = userPick || autoPick || fallback` (the ValueWidget pattern) — no
 // writes back to the store. Reuses existing classifiers; no duplicate logic.
 
 import type { ColumnSchema, TableSchema } from "../types";

@@ -28,7 +28,7 @@
       },
       {
         "id": "w-dd14-kpi-overdue-90-plus",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 0,
           "y": 1,
@@ -40,9 +40,9 @@
           "sql": "SELECT round(coalesce(sum(i.amount + i.tax_amount), 0), 2) AS overdue_90_plus\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY"
         },
         "displayConfig": {
-          "numberField": "overdue_90_plus",
-          "numberLabel": "Overdue 90+ days",
-          "numberFormat": "currency"
+          "field": "overdue_90_plus",
+          "label": "Overdue 90+ days",
+          "format": "currency"
         },
         "columns": null,
         "shape": null
@@ -99,7 +99,7 @@
         },
         "displayConfig": {
           "dateField": "month",
-          "valueField": "dso_days",
+          "field": "dso_days",
           "format": "number",
           "label": "DSO per month, days"
         },
@@ -108,7 +108,7 @@
       },
       {
         "id": "w-dd14-kpi-customers-overdue",
-        "type": "number",
+        "type": "value",
         "gridPosition": {
           "x": 9,
           "y": 1,
@@ -120,9 +120,9 @@
           "sql": "SELECT count(DISTINCT i.customer_id) AS customers_overdue\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)"
         },
         "displayConfig": {
-          "numberField": "customers_overdue",
-          "numberLabel": "Customers overdue",
-          "numberFormat": "number"
+          "field": "customers_overdue",
+          "label": "Customers overdue",
+          "format": "number"
         },
         "columns": null,
         "shape": null

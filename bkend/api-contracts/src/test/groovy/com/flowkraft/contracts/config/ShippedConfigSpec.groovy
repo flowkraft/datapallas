@@ -97,14 +97,14 @@ class ShippedConfigSpec extends Specification {
 		file << JsonOnlyOptions.shippedFiles()
 	}
 
-	def "the JSON-only departure #key still departs in a shipped config"() {
-		when: "the shipped configs are loaded"
-		boolean departs = JsonOnlyOptions.shippedFiles().any { String file -> key in JsonOnlyOptions.unknownKeysIn(file) }
+	def "every JSON-only departure listed still departs in a shipped config"() {
+		when: "the shipped configs are loaded, noting the keys no class reads"
+		Set<String> found = JsonOnlyOptions.shippedFiles()
+				.collectMany { String file -> JsonOnlyOptions.unknownKeysIn(file) } as Set
+		List<String> gone = KnownDepartures.of(TEST)
+				.findAll { String item -> item ==~ /[A-Z]\w*\.\w+/ && !(item in found) }.toList()
 
-		then: "some file still has the key"
-		assert departs, "No shipped config has $key any more: remove it from contracts/common/known-departures.json."
-
-		where:
-		key << KnownDepartures.of(TEST).findAll { String item -> item ==~ /[A-Z]\w*\.\w+/ }
+		then: "each one listed is still in some file (none listed is fine)"
+		assert gone.isEmpty(), "No shipped config has ${gone.join(', ')} any more: remove it from contracts/common/known-departures.json."
 	}
 }

@@ -17,8 +17,8 @@ WHERE dash_demo.orders.delivered_ts < :dateTo__next_day
 ''')
 }
 
-// ─── Widget: number_average_days_to_deliver_deliver (type=number, dataSource=sql) ───
-component('number_average_days_to_deliver_deliver') {
+// ─── Widget: value_average_days_to_deliver_deliver (type=value, dataSource=sql) ───
+component('value_average_days_to_deliver_deliver') {
     query('''
 SELECT round(avg(date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE)), 2) AS average_days_to_deliver
 FROM dash_demo.orders o
@@ -29,8 +29,8 @@ WHERE o.delivered_ts IS NOT NULL
 ''')
 }
 
-// ─── Widget: number_late_orders (type=number, dataSource=visual) ───
-component('number_late_orders') {
+// ─── Widget: value_late_orders (type=value, dataSource=visual) ───
+component('value_late_orders') {
     query('''
 SELECT
   COUNT(CASE WHEN (CAST(dash_demo.orders.delivered_ts AS DATE) > dash_demo.orders.promised_date) THEN 1 END) AS "Late"

@@ -1,14 +1,11 @@
 {
-  "number_stock_value_value" : {
-    "format" : "currency",
-    "label" : "Stock value"
+  "value_stock_value_value" : {
+    "format" : "currency"
   },
-  "number_skus_below_reorder_reorder" : {
-    "format" : "number",
-    "label" : "SKUs below reorder level"
+  "value_skus_below_reorder_reorder" : {
+    "format" : "number"
   },
-  "number_slow_mover_value_value" : {
-    "format" : "currency",
-    "label" : "Slow-mover value, no sale in 90 days"
+  "value_slow_mover_value_value" : {
+    "format" : "currency"
   }
 }

@@ -84,16 +84,16 @@ Every month this year except August runs above the same month a year earlier, mo
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show revenue as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show revenue as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'total_amount_sum', numberFormat: 'currency', numberLabel: 'Revenue' },
+      widget: 'value',
+      config: { field: 'total_amount_sum', format: 'currency', label: 'Revenue' },
       shot: {
         title: 'Set up revenue',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -122,16 +122,16 @@ Every month this year except August runs above the same month a year earlier, mo
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show orders as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show orders as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'order_id_count', numberFormat: 'number', numberLabel: 'Orders' },
+      widget: 'value',
+      config: { field: 'order_id_count', format: 'number', label: 'Orders' },
       shot: {
         title: 'Set up orders',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -160,24 +160,23 @@ Every month this year except August runs above the same month a year earlier, mo
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show average order value as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show average order value as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'total_amount_avg',
-        numberFormat: 'currency',
-        numberLabel: 'Average order value',
-        numberDecimals: 2,
+        field: 'total_amount_avg',
+        format: 'currency',
+        label: 'Average order value',
       },
       shot: {
         title: 'Set up average order value',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -206,19 +205,19 @@ Every month this year except August runs above the same month a year earlier, mo
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show customers who ordered as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show customers who ordered as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'customer_id_count distinct', numberFormat: 'number', numberLabel: 'Customers who ordered' },
+      widget: 'value',
+      config: { field: 'customer_id_count distinct', format: 'number', label: 'Customers who ordered' },
       shot: {
         title: 'Set up customers who ordered',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -474,8 +473,8 @@ ORDER BY revenue DESC`,
         widgetTitle: 'Revenue by country',
         mapType: 'region',
         region: 'world_countries',
-        dimension: 'country_code',
-        metric: 'total_amount_sum',
+        regionField: 'country_code',
+        field: 'total_amount_sum',
       },
       shot: {
         title: 'Set up revenue by country',

@@ -5,8 +5,8 @@
 // with no value turns its line off, and every value reaches the database as a ? parameter,
 // never pasted into the SQL text.
 
-// ─── Widget: number_row_count_rows (type=number, dataSource=script) ───
-component('number_row_count_rows') {
+// ─── Widget: value_row_count_rows (type=value, dataSource=script) ───
+component('value_row_count_rows') {
     // Groovy, not SQL: the table comes from a filter, and a table name cannot be a SQL parameter.
     // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
     // anywhere near a query, because it lands in FROM where no bind can carry it.
@@ -15,8 +15,8 @@ component('number_row_count_rows') {
     FROM dash_demo.${params.tableName}""", [])
 }
 
-// ─── Widget: number_column_count_columns (type=number, dataSource=sql) ───
-component('number_column_count_columns') {
+// ─── Widget: value_column_count_columns (type=value, dataSource=sql) ───
+component('value_column_count_columns') {
     query('''
 SELECT count(*) AS column_count
 FROM information_schema.columns
@@ -25,8 +25,8 @@ WHERE table_schema = 'dash_demo'
 ''')
 }
 
-// ─── Widget: number_rows_added_days (type=number, dataSource=script) ───
-component('number_rows_added_days') {
+// ─── Widget: value_rows_added_days (type=value, dataSource=script) ───
+component('value_rows_added_days') {
     // Groovy, not SQL: the table comes from a filter and its date column is found at runtime; neither name can be a SQL parameter.
     // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
     // anywhere near a query, because it lands in FROM where no bind can carry it.
@@ -41,8 +41,8 @@ component('number_rows_added_days') {
       AND ${created} <= (SELECT a.as_of FROM dash_demo.as_of a)""", [])
 }
 
-// ─── Widget: number_columns_with_nulls_nulls (type=number, dataSource=script) ───
-component('number_columns_with_nulls_nulls') {
+// ─── Widget: value_columns_with_nulls_nulls (type=value, dataSource=script) ───
+component('value_columns_with_nulls_nulls') {
     // Groovy, not SQL: SUMMARIZE takes the filter's table by name, and a table name cannot be a SQL parameter.
     // Whitelisted, never trusted: the name must be a table of dash_demo before it goes
     // anywhere near a query, because it lands in FROM where no bind can carry it.

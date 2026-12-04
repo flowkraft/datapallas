@@ -51,7 +51,7 @@ import {
 
 /** The id prefix each widget type's tile is drawn under, which is also how many of them a demo must show. */
 const TILE_ID: Record<string, string> = {
-  number: 'widgetValue',
+  value: 'widgetValue',
   trend: 'widgetTrend',
   gauge: 'widgetGauge',
   progress: 'widgetProgress',
@@ -64,7 +64,7 @@ const TILE_ID: Record<string, string> = {
 };
 
 /** The tiles whose reading is a number or a word the reader can see written out. */
-const WRITTEN_OUT = ['number', 'trend', 'gauge', 'progress'];
+const WRITTEN_OUT = ['value', 'trend', 'gauge', 'progress'];
 
 /** What a tile says while it is still asking. */
 const STILL_ASKING = ['...', '…', ''];
@@ -468,16 +468,13 @@ export function reading(widget: DemoWidget, rows: Array<Record<string, unknown>>
   let row: Record<string, unknown>;
   switch (widget.type) {
     case 'trend':
-      field = String(display.valueField ?? '');
+      field = String(display.field ?? '');
       row = answered[answered.length - 1];
       break;
     case 'gauge':
     case 'progress':
+    case 'value':
       field = String(display.field ?? '');
-      row = answered[0];
-      break;
-    case 'number':
-      field = String(display.numberField ?? '');
       row = answered[0];
       break;
     default:
@@ -488,7 +485,7 @@ export function reading(widget: DemoWidget, rows: Array<Record<string, unknown>>
   // A visual-mode tile names the source column and the builder aliased it (total_amount_sum), so
   // the first column is the reading wherever the named one is not in the answer.
   const value = has(row, field) ? valueOf(row, field) : first(row);
-  const format = String(display.numberFormat ?? display.gaugeFormat ?? display.format ?? '');
+  const format = String(display.gaugeFormat ?? display.format ?? '');
   if (format === 'percent' && typeof value === 'number') return value * 100;
   return value;
 }

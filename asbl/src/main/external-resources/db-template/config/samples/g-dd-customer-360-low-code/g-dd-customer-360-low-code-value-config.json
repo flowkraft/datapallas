@@ -1,21 +1,17 @@
 {
-  "number_total_amount_sum_revenue" : {
+  "value_total_amount_sum_revenue" : {
     "field" : "total_amount_sum",
-    "format" : "currency",
-    "label" : "Lifetime revenue"
+    "format" : "currency"
   },
-  "number_count_invoices" : {
+  "value_count_invoices" : {
     "field" : "count",
-    "format" : "number",
-    "label" : "Open invoices"
+    "format" : "number"
   },
-  "number_count_closed" : {
+  "value_count_closed" : {
     "field" : "count",
-    "format" : "number",
-    "label" : "Tickets not closed"
+    "format" : "number"
   },
-  "number_care_plan_mrr_mrr" : {
-    "format" : "currency",
-    "label" : "Care plan MRR"
+  "value_care_plan_mrr_mrr" : {
+    "format" : "currency"
   }
 }

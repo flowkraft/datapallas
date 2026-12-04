@@ -34,7 +34,7 @@ export function TrendConfig({ config, columns, shape, onChange }: TrendConfigPro
   // without a reactive write.
   const { dateField: autoDate, valueField: autoValue } = pickTrendFields(columns);
   const dateField  = (config.dateField  as string) || autoDate  || "";
-  const valueField = (config.valueField as string) || autoValue || "";
+  const valueField = (config.field as string) || autoValue || "";
   const format     = (config.format     as string) || "number";
   const label      = (config.label      as string) || "";
 
@@ -72,7 +72,7 @@ export function TrendConfig({ config, columns, shape, onChange }: TrendConfigPro
         <select
           id="selectTrendValue"
           value={valueField}
-          onChange={(e) => onChange({ ...config, valueField: e.target.value })}
+          onChange={(e) => onChange({ ...config, field: e.target.value })}
           className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
         >
           <option value="">Auto-detect</option>

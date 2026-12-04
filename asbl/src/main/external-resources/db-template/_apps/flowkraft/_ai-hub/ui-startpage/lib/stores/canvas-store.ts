@@ -17,7 +17,7 @@ import { queryTookMs } from "@/lib/explore-data/canvas-door";
 // --- Types ---
 
 export type WidgetType =
-  | "chart" | "tabulator" | "pivot" | "number" | "map"
+  | "chart" | "tabulator" | "pivot" | "value" | "map"
   | "sankey" | "gauge" | "trend" | "progress" | "detail"
   | "text" | "divider" | "iframe" | "slicer";
 
@@ -361,7 +361,7 @@ const WIDGET_DEFAULTS: Record<WidgetType, { w: number; h: number }> = {
   chart: { w: 6, h: 4 },
   tabulator: { w: 12, h: 4 },
   pivot: { w: 12, h: 5 },
-  number: { w: 3, h: 2 },
+  value: { w: 3, h: 2 },
   map: { w: 6, h: 5 },
   sankey: { w: 8, h: 5 },
   gauge: { w: 3, h: 3 },

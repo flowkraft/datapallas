@@ -126,23 +126,23 @@ WHERE o.delivered_ts IS NOT NULL
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
+      widget: 'value',
       shot: {
-        title: 'Show average days to deliver as number',
-        caption: 'Under **Visualize as**, choose **number**.',
+        title: 'Show average days to deliver as value',
+        caption: 'Under **Visualize as**, choose **value**.',
       },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
+      widget: 'value',
       config: {
-        numberField: 'average_days_to_deliver',
-        numberLabel: 'Average days to deliver',
-        numberFormat: 'number',
+        field: 'average_days_to_deliver',
+        label: 'Average days to deliver',
+        format: 'number',
       },
       shot: {
         title: 'Set up average days to deliver',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -171,16 +171,16 @@ WHERE o.delivered_ts IS NOT NULL
     },
     {
       kind: 'visualizeAs',
-      widget: 'number',
-      shot: { title: 'Show late orders as number', caption: 'Under **Visualize as**, choose **number**.' },
+      widget: 'value',
+      shot: { title: 'Show late orders as value', caption: 'Under **Visualize as**, choose **value**.' },
     },
     {
       kind: 'displayConfig',
-      widget: 'number',
-      config: { numberField: 'late_orders', numberLabel: 'Late orders', numberFormat: 'number' },
+      widget: 'value',
+      config: { field: 'late_orders', label: 'Late orders', format: 'number' },
       shot: {
         title: 'Set up late orders',
-        caption: 'On the **Display** tab, set the number\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
       },
     },
     {
@@ -223,7 +223,7 @@ ORDER BY week`,
       widget: 'trend',
       config: {
         dateField: 'week',
-        valueField: 'on_time_rate',
+        field: 'on_time_rate',
         format: 'percent',
         label: 'On-time % per week',
       },
@@ -416,7 +416,7 @@ ORDER BY g.country`,
     {
       kind: 'displayConfig',
       widget: 'map',
-      config: { widgetTitle: 'Late deliveries by country, %', mapType: 'region', region: 'world_countries', dimension: 'country', metric: 'late_pct' },
+      config: { widgetTitle: 'Late deliveries by country, %', mapType: 'region', region: 'world_countries', regionField: 'country', field: 'late_pct' },
       shot: {
         title: 'Set up late by country',
         caption: 'On the **Display** tab, set the map\'s fields, label and format.',
