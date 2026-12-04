@@ -289,6 +289,26 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
+  /** The provider answered with this script on this model (the agent was asked through that model). */
+  public scriptShouldHaveAnsweredOnModel(script: string, model: string): FluentTesterAgora {
+    return this.step(async () => {
+      await expect
+        .poll(() => ScriptedAiProvider.log().filter((r) => r.script === script).map((r) => r.model), {
+          timeout: UI_TIMEOUT,
+          message: `the scripted provider never answered with "${script}" on ${model}`,
+        })
+        .toContain(model);
+    });
+  }
+
+  /** The provider never answered with this script (the line that would have asked it never reached the agent). */
+  public scriptShouldNotHaveAnswered(script: string): FluentTesterAgora {
+    return this.step(async () => {
+      const asked = ScriptedAiProvider.log().filter((r) => r.script === script);
+      expect(asked, `the scripted provider answered with "${script}"`).toHaveLength(0);
+    });
+  }
+
   /** Answers the browser's calls to one of the hub's own routes with this JSON, or with what `json` gives for the URL asked
    *  (for the routes behind which the hub calls a fixed outside address: the spec names each fake). */
   public fakeAgoraApi(route: RegExp, json: unknown | ((url: URL) => unknown), status = 200): FluentTesterAgora {
