@@ -10,7 +10,8 @@
     "jsx": "react-jsx",
     "types": ["node"],
     "paths": {
-      "@/*": ["../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/*"]
+      "@/*": ["../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/*"],
+      "next/server": ["../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/node_modules/next/server"]
     }
   },
   "include": ["src/test/typescript/**/*.ts"]

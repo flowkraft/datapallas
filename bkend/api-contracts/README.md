@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-03T23:57:24Z, tmux kraft-dp-api-contracts): RUNNING — TODO 11 ticked (sample answers green), committing; TODO 12 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:18:53Z, tmux kraft-dp-api-contracts): RUNNING — TODO 12 ticked (Agora, agents and Chat2DB contracts green), committing; TODO 13 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -887,6 +887,9 @@ CLI and REST:
   widgets, which then send no `dataFetched`), `fetchData()` (chart, tabulator, pivot table), `refresh()` (slicer),
   `fetchConfig()` or `reloadNow()` (parameters). `rb-parameters`, `rb-report` and `rb-slicer` send
   `Content-Type: application/json` on GET. `rb-map` takes its shapes from `/geojson/` on the page's own origin.
+- Seen by TODO 12 (2026-12-04): Chat2DB's `POST /api/sql` is the one route that reads no `X-Chat2DB-Key` (connect
+  and ask do); no Agora route calls it. The started installation lists no connections and no cubes while Show
+  Samples is off, even though the sample connection answers its schema and SQL.
 
 REST naming and shapes:
 
@@ -1809,7 +1812,7 @@ Phase 1, the safety net:
   - Choice: a shape is every key of an answer and the keys one level in, each with its JSON type; deeper levels are
     the DSLs' options and the rows' values, which other contracts check. `/data` is asked per component the config
     names, the way the widgets ask.
-- [ ] 12. The Agora's, the agents' and Chat2DB's contracts. `agora/routes.test.ts` lists every
+- [x] 12. The Agora's, the agents' and Chat2DB's contracts. `agora/routes.test.ts` lists every
   `AGORA/app/api/**/route.ts` but the agents', with the methods it exports, compared with `agora/routes.txt` (each
   route's access decision and kind of caller come with the sign-in contract); `agents/routes.test.ts` does the same
   for the agents' routes (`agents-lc`, `a2a`, `a2a-agent`, `openai`, `voice`, `voice-lc`, `workspace`, `agent-boards`,
@@ -1822,6 +1825,24 @@ Phase 1, the safety net:
   reads the agreed stream events, and that the OpenAI-compatible handler writes the agreed chunk shape.
   `agora/client.test.ts` runs the Agora's DataPallas client and proxy route against the started server. Done when:
   they pass, and a new route or a renamed Chat2DB request field, in a scratch copy, fails.
+  - Ticked 2026-12-04: `agora/routes.test.ts` (50 routes) and `agents/routes.test.ts` (44) pass against
+    `agora/routes.txt` and `agents/routes.txt`. `chat2db/test_routes.py` and `chat2db/test_stream.py` pass on
+    Chat2DB's real app: its own SQLite JDBC driver ran the SQL its stubbed model wrote on the started server's
+    Northwind copy (`samples/model-stream.txt` in, `samples/ask-stream.txt` out). `chat2db/agora-side.test.ts` (5)
+    and `agora/client.test.ts` (6) pass. In a scratch copy, a new `app/api/contracts-throwaway/route.ts` failed
+    `agora/routes.test.ts`; `AskRequest.question` renamed to `query` failed `test_routes.py`, and with the rename
+    written into `routes.txt` too, `agora-side.test.ts` failed (the Agora still sends `question`).
+  - Choice: the Agora's Chat2DB routes reach the started server through a relay that adds the installation's key for
+    the signed-in caller (the server has no users; cookies come with the sign-in contract). Without it the refusal
+    is checked: 401, nothing forwarded to Chat2DB.
+  - Choice: the client's connection and cube lists are checked equal to the server's own answers: the installation
+    lists no samples, and turning the preference on would change it for every test running at the same time.
+  - Choice: the handler's chunk shape is checked on a Kilo helper call, which it answers itself in the shape of an
+    agent's answer; an agent's own turn needs Letta Code.
+  - Choice: the Chat2DB tests leave the JVM up at the end of the process (`jpype.config.destroy_jvm = False`): the
+    test client's worker threads stay attached to it, and destroying it waited for them for ever.
+  - Choice: `next/server` is mapped to the Agora's own node_modules in `tsconfig.json`, so its routes and the tests
+    use one Next.
 - [ ] 13. The smaller APIs and the skills' calls. Reading the files as text: `websocket/topics.test.ts` writes
   `websocket/topics.txt` from the topics the server sends to (`Constants.java`, `WebSocketConfiguration.java`, every
   `convertAndSend`) and the subscriptions in `websocket.service.ts`; `desktop-ipc/channels.test.ts` writes

@@ -1,0 +1,14 @@
+# The chunks Chat2DB's model writes, in the shape the Agora's OpenAI-compatible handler writes them
+# (src/services/letta-code/openaiHandler.ts): a role chunk, content chunks, a stop chunk, then [DONE].
+# chat2db/test_stream.py serves them to Chat2DB as its model; chat2db/agora-side.test.ts checks that the handler
+# writes chunks of this shape. Lines starting with # are left out.
+data: {"id": "chatcmpl-contracts", "object": "chat.completion.chunk", "created": 0, "model": "letta:athena", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-contracts", "object": "chat.completion.chunk", "created": 0, "model": "letta:athena", "choices": [{"index": 0, "delta": {"content": "Here are the first three customers.\n\n"}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-contracts", "object": "chat.completion.chunk", "created": 0, "model": "letta:athena", "choices": [{"index": 0, "delta": {"content": "```sql\nSELECT CustomerID, CompanyName FROM Customers ORDER BY CustomerID LIMIT 3\n```"}, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-contracts", "object": "chat.completion.chunk", "created": 0, "model": "letta:athena", "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]}
+
+data: [DONE]
+

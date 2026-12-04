@@ -1,0 +1,54 @@
+# The Agora's own HTTP routes (_ai-hub/ui-startpage/app/api/**/route.ts), the agents' left out (agents/routes.txt):
+# `METHOD /api/path`, with Next.js's segment names, for each method a route file exports.
+# agora/routes.test.ts reads them from the sources and compares, both ways. Each route's access decision and kind of
+# caller come with the sign-in contract. A new, moved or dropped route: update this file in the same commit.
+DELETE /api/dp/[...path]
+GET /api/agents-debug
+GET /api/agents-debug/[agentId]
+GET /api/agents-debug/[agentId]/messages
+GET /api/agents-debug/[agentId]/models
+GET /api/agents-debug/a2a-clean
+GET /api/agents-debug/events
+GET /api/agents-debug/live
+GET /api/agents-debug/meetings-clean
+GET /api/agents-debug/skills
+GET /api/config
+GET /api/dp/[...path]
+GET /api/feedback
+GET /api/gpu-lc/bar
+GET /api/gpu-lc/llm
+GET /api/gpu-lc/offers
+GET /api/gpu-lc/whisper
+GET /api/health
+GET /api/llm-lc/agents
+GET /api/llm-lc/auto-compact
+GET /api/llm-lc/models
+GET /api/llm-lc/providers
+GET /api/prompts
+GET /api/sensitive/pad
+PATCH /api/dp/[...path]
+POST /api/agents-debug/[agentId]/history-clean
+POST /api/agents-debug/[agentId]/messages
+POST /api/agents-debug/[agentId]/models
+POST /api/agents-debug/[agentId]/reset-memory
+POST /api/agents-debug/[agentId]/thinking
+POST /api/agents-debug/[agentId]/unstick
+POST /api/agents-debug/a2a-clean
+POST /api/agents-debug/meetings-clean
+POST /api/agents-debug/restart
+POST /api/agents-debug/skills
+POST /api/agents-debug/system-clean
+POST /api/chat2db
+POST /api/chat2db/connect
+POST /api/dp/[...path]
+POST /api/feedback
+POST /api/gpu-lc/llm
+POST /api/gpu-lc/whisper
+POST /api/llm-lc/auto-compact
+POST /api/llm-lc/providers
+POST /api/prompts/send
+POST /api/sensitive/pad
+POST /api/sensitive/tools
+PUT /api/config
+PUT /api/dp/[...path]
+PUT /api/prompts
