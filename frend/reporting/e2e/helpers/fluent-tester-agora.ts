@@ -1,9 +1,10 @@
-import { Browser, BrowserContext, Page } from 'playwright';
-import { expect } from '@playwright/test';
+import { Browser, BrowserContext, ElectronApplication, Page } from 'playwright';
+import { expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestType } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 
 import { FluentTester } from './fluent-tester';
+import { electronBeforeAfterAllTest } from '../utils/common-setup';
 import { Helpers } from '../utils/helpers';
 import { SelfServicePortalsTestHelper } from './areas/self-service-portals-test-helper';
 import { ScriptBook, ScriptedAiProvider } from './scripted-ai-provider';
@@ -223,12 +224,45 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
-  /** Answers the browser's calls to one of the hub's own routes with this JSON (for the routes behind which the hub calls
-   *  a fixed outside address). */
-  public fakeAgoraApi(route: string | RegExp, json: unknown, status = 200): FluentTesterAgora {
+  /** Answers the browser's calls to one of the hub's own routes with this JSON, or with what `json` gives for the URL asked
+   *  (for the routes behind which the hub calls a fixed outside address: the spec names each fake). */
+  public fakeAgoraApi(route: RegExp, json: unknown | ((url: URL) => unknown), status = 200): FluentTesterAgora {
     return this.step(async () => {
-      const match = typeof route === 'string' ? `${AI_HUB_BASE_URL}${route}` : route;
-      await this.window.context().route(match, (r) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) }));
+      await this.window.context().route(route, (r) => {
+        const body = typeof json === 'function' ? (json as (url: URL) => unknown)(new URL(r.request().url())) : json;
+        return r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+      });
+    });
+  }
+
+  /** In AI Providers: connects an account (picked in the accounts not connected yet) with this key, and the address for Other. */
+  public connectAccount(account: string, key: string, baseUrl?: string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.locator('#ai-account-pick').selectOption(account, { timeout: UI_TIMEOUT });
+      if (baseUrl) await this.window.locator(`#ai-account-base-url-${account}`).fill(baseUrl);
+      await this.window.locator(`#ai-account-key-${account}`).fill(key);
+      await this.window.locator(`#ai-account-save-${account}`).click({ timeout: UI_TIMEOUT });
+      await expect(this.window.locator(`#ai-account-status-${account}`)).toHaveAttribute('data-connected', 'true', { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** In AI Providers: removes a connected account; it is offered again among the accounts to connect. */
+  public removeAccount(account: string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.locator(`#ai-account-remove-${account}`).click({ timeout: UI_TIMEOUT });
+      await expect(this.window.locator(`#ai-account-status-${account}`)).toBeHidden({ timeout: UI_TIMEOUT });
+      await expect(this.window.locator(`#ai-account-pick option[value="${account}"]`)).toHaveCount(1, { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** In a text editor (a prompts or voices document): replaces the first `from` with `to`, as a user retyping it. */
+  public replaceInEditor(selector: string, from: string, to: string): FluentTesterAgora {
+    return this.step(async () => {
+      const box = this.window.locator(selector);
+      await expect(box).toHaveValue(new RegExp(from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), { timeout: UI_TIMEOUT });
+      const text = await box.inputValue();
+      await box.fill(text.replace(from, to));
+      await expect(box).toHaveValue(text.replace(from, to), { timeout: UI_TIMEOUT });
     });
   }
 
@@ -268,11 +302,32 @@ export class OutsideCalls {
 }
 
 export type AgoraRun = { browser: Browser; context: BrowserContext; page: Page; agora: FluentTesterAgora; outside: OutsideCalls };
+/** What the worker fixture beforeAfterAll gives: the Electron app, or the browser and its context (web). */
+export type DataPallasWorker = ElectronApplication | { browser: Browser; context: BrowserContext };
+
+/** The Agora specs' `test`: common-setup's, whose two kinds (Electron, web) TypeScript cannot call as one; the worker's app is either. */
+export const agoraTest = electronBeforeAfterAllTest as unknown as TestType<
+  PlaywrightTestArgs & PlaywrightTestOptions,
+  PlaywrightWorkerArgs & PlaywrightWorkerOptions & { beforeAfterAll: DataPallasWorker }
+>;
 
 /** The start shared by the Agora spec files, and the stop. */
 export class AgoraStart {
   /** The model of the scripted provider that becomes the agents' main model. */
   static readonly MODEL = 'scripted-model-01';
+
+  /**
+   * The DataPallas window (Electron) or page (web) of the worker, in the clean state on its start screen: what the
+   * per-test fixture gives a test, for a spec file that starts the Agora once in beforeAll.
+   */
+  static async dataPallasPage(worker: DataPallasWorker): Promise<Page> {
+    const page = 'firstWindow' in worker
+      ? await (Helpers.currentElectronApp ?? worker).firstWindow()
+      : worker.context.pages()[0];
+    await Helpers.restoreDocumentBursterCleanState(false);
+    await new FluentTester(page).signInIfLoginFormIsShown().gotoStartScreen();
+    return page;
+  }
 
   /**
    * Starts the Agora from DataPallas' Apps screen, the scripted provider with these scripts, and a browser signed in to
@@ -281,7 +336,11 @@ export class AgoraStart {
   static async start(firstPage: Page, book: ScriptBook | string): Promise<AgoraRun> {
     await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
     await ScriptedAiProvider.start(book);
-    const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT });
+    // a fake microphone (a tone), allowed: the screens that record (Speech to Text's Try them) and the calls need one
+    const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT }, {
+      args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+      permissions: ['microphone'],
+    });
     try {
       const outside = await OutsideCalls.install(context);
       // the Agora reaches DataPallas with the user's own session (its /api/dp proxy): the browser signs in like a person

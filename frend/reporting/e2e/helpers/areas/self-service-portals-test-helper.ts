@@ -208,8 +208,10 @@ export class SelfServicePortalsTestHelper {
   static async createExternalBrowser(
     headless: boolean = false,
     contextOptions: { deviceScaleFactor?: number; viewport?: { width: number; height: number } } = {},
+    // more browser flags and permissions (the Agora specs: a fake microphone, for the screens that record)
+    extra: { args?: string[]; permissions?: string[] } = {},
   ): Promise<{ browser: Browser; context: BrowserContext; page: Page }> {
-    const launchArgs: string[] = [];
+    const launchArgs: string[] = [...(extra.args ?? [])];
     if (contextOptions.deviceScaleFactor && contextOptions.deviceScaleFactor !== 1) {
       launchArgs.push(`--force-device-scale-factor=${contextOptions.deviceScaleFactor}`);
     }
@@ -223,7 +225,7 @@ export class SelfServicePortalsTestHelper {
     // Testing 138, the Chromium inside Electron 37): the regressions above showed there as an empty
     // Demo Pivot [DuckDB] (grand total 0) while the server had already sent the rows.
     const browser = await Helpers.launchChromium({ headless, args: launchArgs });
-    const context = await browser.newContext(contextOptions);
+    const context = await browser.newContext({ ...contextOptions, ...(extra.permissions ? { permissions: extra.permissions } : {}) });
     const page = await context.newPage();
     // The portal pages run in their own browser: without this their errors are invisible in the run log
     page.on('pageerror', (error) => console.error(`[EXTERNAL pageerror] ${error.message}`));
