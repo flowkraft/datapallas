@@ -118,6 +118,8 @@ test('a tool call, then the text after its result: two turns of one script, as L
     assert.strictEqual(third.text, 'Default answer.');
     assert.deepStrictEqual(log.map((e) => [e.script, e.turn]), [['er-diagram', 1], ['er-diagram', 2], [null, null]]);
     assert.match(log[2].why, /used up/);
+    assert.deepStrictEqual(log[0].tools, ['Bash'], 'the tools its turn called');
+    assert.deepStrictEqual(log[0].offered, ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep'], 'the tools the request offered');
   });
 });
 

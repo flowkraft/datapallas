@@ -37,8 +37,11 @@ export type ScriptedRequest = {
   script: string | null;
   turn: number | null;
   why: string | null;
+  /** The tools its turn called. */
   tools: string[];
   error: number | null;
+  /** The tools the request offered (the agent's toolset). */
+  offered: string[];
 };
 
 export class ScriptedAiProvider {

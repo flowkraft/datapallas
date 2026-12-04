@@ -57,6 +57,9 @@ interface FluentTesterSteps extends Rechained<FluentTester, FluentTesterAgora> {
 const FluentTesterBase = FluentTester as unknown as new (window: Page) => FluentTesterSteps;
 
 export class FluentTesterAgora extends FluentTesterBase {
+  /** The chat box's size noted by noteChatBoxSize(). */
+  private notedBox: { w: number; h: number } | null = null;
+
   constructor(window: Page, private readonly outside: OutsideCalls | null = null) {
     super(window);
   }
@@ -159,6 +162,37 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
+  /** A key pressed with no field focused (the Agora's one-key shortcuts are typed letters in a field). */
+  public pressOutsideFields(key: string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await this.window.keyboard.press(key);
+    });
+  }
+
+  /** Notes the chat box's size now, for chatBoxShouldMeasureNoted(). */
+  public noteChatBoxSize(): FluentTesterAgora {
+    return this.step(async () => {
+      const box = await this.window.locator('[data-testid="hub-chat-box"]').boundingBox({ timeout: UI_TIMEOUT });
+      if (!box) throw new Error('The chat box is not shown.');
+      this.notedBox = { w: Math.round(box.width), h: Math.round(box.height) };
+    });
+  }
+
+  /** The chat box measures the noted size plus `dw` x `dh` pixels. */
+  public chatBoxShouldMeasureNoted(dw = 0, dh = 0): FluentTesterAgora {
+    return this.step(async () => {
+      if (!this.notedBox) throw new Error('noteChatBoxSize() first.');
+      const want = { w: this.notedBox.w + dw, h: this.notedBox.h + dh };
+      await expect
+        .poll(async () => {
+          const box = await this.window.locator('[data-testid="hub-chat-box"]').boundingBox();
+          return box ? { w: Math.round(box.width), h: Math.round(box.height) } : null;
+        }, { timeout: UI_TIMEOUT, message: 'the chat box size' })
+        .toEqual(want);
+    });
+  }
+
   public chatBoxAnswerShouldContain(text: string): FluentTesterAgora {
     return this.step(async () => {
       const last = this.window.locator('[data-testid="hub-chat-line"][data-role="assistant"]').last();
@@ -214,7 +248,7 @@ export class FluentTesterAgora extends FluentTesterBase {
 
   // ── The scripted provider, the fakes, the outside calls ──────────────────────────────────────────────────────────
 
-  /** The provider answered with this script (its turn, if given). */
+  /** The provider answered with this script (its turn, if given: 1 is the first). */
   public scriptShouldHaveAnswered(script: string, turn?: number): FluentTesterAgora {
     return this.step(async () => {
       await expect

@@ -138,6 +138,7 @@ function create({ book }) {
         script: chosen.script ? chosen.script.name || asList(chosen.script.when).join(' + ') : null,
         turn: chosen.script ? chosen.index + 1 : null, why: chosen.why || null,
         tools: asList(turn.tools).map((c) => c.name), error: turn.error ? turn.error.status || 500 : null,
+        offered: asList(body.tools).map((t) => t && t.function && t.function.name).filter(Boolean),
       };
       log.push(entry);
       console.log(JSON.stringify(entry));
