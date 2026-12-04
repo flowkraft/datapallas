@@ -195,23 +195,15 @@ test.describe('REST — Merge (samples.spec.ignore)', () => {
     test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
     InterfaceTestHelper.cleanOutputAndLogs();
 
-    // Installation-relative: the server resolves them against its own install, which in the Docker
-    // server is /app and not the folder these tests see on the host.
-    const prepareResponse = await fetchWithApiKey(`${BASE_URL}/api/jobs/merge-prepare-list`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        filePaths: [
-          'samples/burst/Invoices-Oct.pdf',
-          'samples/burst/Invoices-Nov.pdf',
-          'samples/burst/Invoices-Dec.pdf',
-        ],
-      }),
-    });
-    const { listFile } = await prepareResponse.json();
-
+    // One call, the files in its body. Installation-relative: the server resolves them against its
+    // own install, which in the Docker server is /app and not the folder these tests see on the host.
     await InterfaceTestHelper.execRest('merge', {
-      listFile, outputName: 'merged.pdf', burst: true, reportId: 'split-only',
+      files: [
+        'samples/burst/Invoices-Oct.pdf',
+        'samples/burst/Invoices-Nov.pdf',
+        'samples/burst/Invoices-Dec.pdf',
+      ],
+      outputName: 'merged.pdf', burst: true, reportId: 'split-only',
     }, BASE_URL, 5 * Constants.DELAY_SIXTY_SECONDS);
 
     await InterfaceTestHelper.assertOutputFiles([

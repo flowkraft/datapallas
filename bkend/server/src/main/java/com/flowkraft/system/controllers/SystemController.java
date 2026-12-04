@@ -29,6 +29,7 @@ import com.flowkraft.system.dtos.FindCriteriaDto;
 import com.flowkraft.system.dtos.InspectResultDto;
 import com.flowkraft.system.dtos.ProcessOutputResultDto;
 import com.flowkraft.jobs.models.FileInfo;
+import com.flowkraft.jobs.services.JobExecutionService;
 import com.flowkraft.system.models.SystemInfo;
 import com.flowkraft.system.services.DockerService;
 import com.flowkraft.system.services.FileSystemService;
@@ -37,6 +38,7 @@ import com.flowkraft.system.services.SystemService;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @RestController
 @RequestMapping(value = "/api/system", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -50,6 +52,9 @@ public class SystemController {
 
 	@Autowired
 	ProcessService processService;
+
+	@Autowired
+	JobExecutionService jobExecutionService;
 
 	@Autowired
 	DockerService dockerService;
@@ -234,7 +239,8 @@ public class SystemController {
 	 *
 	 * <p>A body carrying neither field still answers a {@code ProcessOutputResultDto} rather than an
 	 * error status — the CLI is what decides whether an empty request is worth sending, and reporting
-	 * its verdict is this endpoint's whole job.
+	 * its verdict is this endpoint's whole job. The CLI command runs in this JVM, as every other command
+	 * the server runs ({@link JobExecutionService#executeSync}).
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
 	@PostMapping("/feedback/feature-request")
@@ -242,10 +248,19 @@ public class SystemController {
 		String jobFilePath = systemService.writeFeatureRequestJobFile(
 				request.get("subject"), request.get("message"));
 
-		return processService.spawn(
-			java.util.Arrays.asList("datapallas.bat", "system", "feature-request", "-f", "\"" + jobFilePath + "\""),
-			Optional.empty()
-		);
+		return Mono.fromCallable(() -> sendFeatureRequest(jobFilePath)).subscribeOn(Schedulers.boundedElastic());
+	}
+
+	private ProcessOutputResultDto sendFeatureRequest(String jobFilePath) {
+		String[] args = { "system", "feature-request", "-f", jobFilePath };
+		try {
+			int exitCode = jobExecutionService.executeSync(args);
+			return new ProcessOutputResultDto(exitCode == 0, List.of(exitCode == 0
+					? "The feature request was sent."
+					: "The feature request was not sent: the command ended with exit code " + exitCode + "."));
+		} catch (Throwable e) {
+			return new ProcessOutputResultDto(false, List.of("The feature request was not sent: " + e.getMessage()));
+		}
 	}
 
 	// ============================================================

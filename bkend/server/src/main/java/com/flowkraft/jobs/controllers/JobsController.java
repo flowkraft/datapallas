@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import jakarta.validation.constraints.NotNull;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,7 +37,10 @@ import com.flowkraft.common.AppPaths;
 import com.flowkraft.iam.limits.ReportAccess;
 import com.sourcekraft.documentburster.job.JobUtils;
 import com.sourcekraft.documentburster.job.model.JobProgressDetails;
+import com.flowkraft.jobs.models.JobActionRequest;
 import com.flowkraft.jobs.models.JobRecord;
+import com.flowkraft.jobs.models.JobRequest;
+import com.flowkraft.jobs.models.JobResumeRequest;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.jobs.services.JobExecutionService;
 import com.flowkraft.jobs.services.JobStore;
@@ -77,15 +82,14 @@ public class JobsController {
 	// ── Async job dispatch ─────────────────────────────────────────────────────
 
 	/**
-	 * POST /api/jobs — unified async dispatch.
-	 * Body: { type: "burst"|"generate"|"merge", ...type-specific params }
-	 * Returns 202 Accepted + Location: /api/jobs/{id} + body { jobId, status }.
+	 * POST /api/jobs — runs a job: {@link JobRequest} names its type and what it reads.
+	 * Returns 202 Accepted + Location: /api/jobs/{jobId} + body { jobId, status }.
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<Map<String, Object>> submitJob(@RequestBody Map<String, Object> request) {
-		String type = (String) request.get("type");
-		if (type == null || type.isBlank()) {
+	public ResponseEntity<Map<String, Object>> submitJob(@RequestBody JobRequest request) throws Exception {
+		String type = request.type();
+		if (isBlank(type)) {
 			return ResponseEntity.badRequest().body(Map.of("error", "type is required"));
 		}
 
@@ -95,36 +99,32 @@ public class JobsController {
 		// The report this job would run, in both the forms the check accepts: an id when the request
 		// carried one, and the settings file the engine will actually read. burst and merge can both
 		// arrive with no reportId at all, which is why the file is tracked and not only the id.
-		String reportId = null;
+		String reportId = request.reportId();
 		String settingsPath = null;
+
+		// A merge's list of files, written once the check below has passed (the engine deletes it).
+		String mergeListFile = null;
 
 		switch (type) {
 			case "burst": {
-				String inputFile = (String) request.get("inputFile");
-				if (inputFile == null || inputFile.isBlank())
+				String inputFile = request.inputFile();
+				if (isBlank(inputFile))
 					return ResponseEntity.badRequest().body(Map.of("error", "inputFile is required for burst"));
 				args.add("job"); args.add("burst"); args.add(resolveFilePath(inputFile));
-				reportId = (String) request.get("reportId");
-				if (reportId != null && !reportId.isBlank()) {
-					settingsPath = resolveSettingsPath(reportId);
-					args.add("-c"); args.add(settingsPath);
-				} else {
-					// No -c: the engine falls back to config/burst/settings.xml, so that is the report
-					// being run and that is the file layer 1 has to look at.
-					settingsPath = Utils.resolvePathAgainstPortableDir("config/burst/settings.xml");
-				}
+				// No -c: the engine falls back to config/burst/settings.xml, so that is the report
+				// being run and that is the file layer 1 has to look at.
+				settingsPath = settingsArgs(args, reportId);
 				addQaArgs(args, request);
 				jobSignalBaseName = FilenameUtils.getBaseName(inputFile);
 				break;
 			}
 			case "generate": {
-				reportId = (String) request.get("reportId");
-				if (reportId == null || reportId.isBlank())
+				if (isBlank(reportId))
 					return ResponseEntity.badRequest().body(Map.of("error", "reportId is required for generate"));
 				settingsPath = resolveSettingsPath(reportId);
 				args.add("job"); args.add("generate"); args.add("-c"); args.add(settingsPath);
-				String input = (String) request.get("input");
-				if (input != null && !input.isBlank()) {
+				String input = request.input();
+				if (!isBlank(input)) {
 					args.add(input.contains("/") || input.contains("\\") ? resolveFilePath(input) : input);
 				} else {
 					args.add(reportId);
@@ -135,25 +135,20 @@ public class JobsController {
 				break;
 			}
 			case "merge": {
-				String listFile = (String) request.get("listFile");
-				if (listFile == null || listFile.isBlank())
-					return ResponseEntity.badRequest().body(Map.of("error", "listFile is required for merge"));
-				args.add("job"); args.add("merge"); args.add(resolveFilePath(listFile));
-				String outputName = (String) request.get("outputName");
-				if (outputName != null && !outputName.isBlank()) { args.add("-o"); args.add(outputName); }
-				if (Boolean.TRUE.equals(request.get("burst"))) {
-					args.add("-b");
-					reportId = (String) request.get("reportId");
-					if (reportId != null && !reportId.isBlank()) {
-						settingsPath = resolveSettingsPath(reportId);
-						args.add("-c"); args.add(settingsPath);
-					} else {
-						settingsPath = Utils.resolvePathAgainstPortableDir("config/burst/settings.xml");
-					}
-				}
+				List<String> files = request.files();
+				if (files == null || files.isEmpty())
+					return ResponseEntity.badRequest().body(Map.of("error", "files is required for merge"));
+				mergeListFile = Utils.resolvePathAgainstPortableDir("temp/merge-files-" + UUID.randomUUID());
+				args.add("job"); args.add("merge"); args.add(mergeListFile);
+				String outputName = request.outputName();
+				if (!isBlank(outputName)) { args.add("-o"); args.add(outputName); }
 				// A merge that does not burst runs no report: there is nothing to check and nothing
 				// to refuse.
-				jobSignalBaseName = FilenameUtils.getBaseName(listFile);
+				if (Boolean.TRUE.equals(request.burst())) {
+					args.add("-b");
+					settingsPath = settingsArgs(args, reportId);
+				}
+				jobSignalBaseName = FilenameUtils.getBaseName(mergeListFile);
 				break;
 			}
 			default:
@@ -165,12 +160,16 @@ public class JobsController {
 		if (settingsPath != null)
 			reportAccess.assertSettingsFileRunnable(reportId, settingsPath);
 
-		JobRecord job = jobStore.create(type, request, jobSignalBaseName);
+		if (mergeListFile != null) {
+			Files.createDirectories(Path.of(mergeListFile).getParent());
+			Files.writeString(Path.of(mergeListFile),
+					request.files().stream().map(this::resolveFilePath).collect(Collectors.joining("\n")));
+		}
+
+		JobRecord job = jobStore.create(type, Map.of("type", type), jobSignalBaseName);
 		jobExecutionService.executeTracked(args.toArray(new String[0]), job.id, jobStore);
 		log.info("Dispatched {} job id={}", type, job.id);
-		return ResponseEntity.status(HttpStatus.ACCEPTED)
-				.header("Location", "/api/jobs/" + job.id)
-				.body(Map.of("jobId", job.id, "status", job.status));
+		return accepted(job);
 	}
 
 	// ── Job resource endpoints ─────────────────────────────────────────────────
@@ -185,113 +184,83 @@ public class JobsController {
 		return ResponseEntity.ok(out);
 	}
 
-	/** GET /api/jobs/{id} — status of a single job. */
-	@GetMapping(value = "/{id}", consumes = MediaType.ALL_VALUE)
-	public ResponseEntity<Map<String, Object>> getJob(@PathVariable String id) {
-		return jobStore.find(id)
+	/** GET /api/jobs/{jobId} — status of a single job: a submitted one, a resume, a polled file or a seed run. */
+	@GetMapping(value = "/{jobId}", consumes = MediaType.ALL_VALUE)
+	public ResponseEntity<Map<String, Object>> getJob(@PathVariable String jobId) {
+		return jobStore.find(jobId)
 				.map(rec -> ResponseEntity.ok(rec.toMap()))
 				.orElse(ResponseEntity.notFound().<Map<String, Object>>build());
 	}
 
-	/** GET /api/jobs/{id}/logs — SSE stream of status events for a job. */
-	@GetMapping(value = "/{id}/logs", produces = MediaType.TEXT_EVENT_STREAM_VALUE, consumes = MediaType.ALL_VALUE)
-	public SseEmitter getJobLogs(@PathVariable String id) {
-		Optional<JobRecord> optRec = jobStore.find(id);
+	/** GET /api/jobs/{jobId}/logs — SSE stream of status events for a job. */
+	@GetMapping(value = "/{jobId}/logs", produces = MediaType.TEXT_EVENT_STREAM_VALUE, consumes = MediaType.ALL_VALUE)
+	public SseEmitter getJobLogs(@PathVariable String jobId) {
+		Optional<JobRecord> optRec = jobStore.find(jobId);
 		if (optRec.isEmpty()) {
 			SseEmitter dead = new SseEmitter(0L);
 			try {
-				dead.send(SseEmitter.event().name("error").data(Map.of("error", "Unknown jobId: " + id)));
+				dead.send(SseEmitter.event().name("error").data(Map.of("error", "Unknown jobId: " + jobId)));
 				dead.complete();
 			} catch (Exception ignored) {}
 			return dead;
 		}
 		JobRecord job = optRec.get();
-		if ("done".equals(job.status) || "failed".equals(job.status)) {
+		if (job.isEnded()) {
 			SseEmitter terminal = new SseEmitter(0L);
 			try {
-				terminal.send(SseEmitter.event().name("status").data(Map.of("status", job.status, "id", id)));
+				terminal.send(SseEmitter.event().name("status").data(Map.of("status", job.status, "jobId", jobId)));
 				terminal.complete();
 			} catch (Exception ignored) {}
 			return terminal;
 		}
-		SseEmitter existing = jobStore.getEmitter(id);
-		return existing != null ? existing : jobStore.createEmitter(id);
+		SseEmitter existing = jobStore.getEmitter(jobId);
+		return existing != null ? existing : jobStore.createEmitter(jobId);
 	}
 
-	/** DELETE /api/jobs/{id} — cancel a running job. */
-	@DeleteMapping(value = "/{id}", consumes = MediaType.ALL_VALUE)
-	public ResponseEntity<Void> cancelJob(@PathVariable String id) {
-		// log.info("DELETE /api/jobs/{} (cancel)", id);
-		Optional<JobRecord> optRec = jobStore.find(id);
+	/** DELETE /api/jobs/{jobId} — cancel a job: its status becomes cancelled. A job that has ended stays as it is. */
+	@DeleteMapping(value = "/{jobId}", consumes = MediaType.ALL_VALUE)
+	public ResponseEntity<Void> cancelJob(@PathVariable String jobId) {
+		Optional<JobRecord> optRec = jobStore.find(jobId);
 		if (optRec.isEmpty()) {
-			// log.warn("DELETE /api/jobs/{} — jobStore.find returned EMPTY (job not tracked); cancel cannot signal worker", id);
 			return ResponseEntity.notFound().build();
 		}
 		JobRecord rec = optRec.get();
-		String baseName = rec.effectiveSignalBaseName();
-		// log.info("DELETE /api/jobs/{} — found job: effectiveSignalBaseName='{}' (initial='{}' active='{}') status='{}'",
-		// 		id, baseName, rec.jobSignalBaseName, rec.activeJobFilePath, rec.status);
-		if (!baseName.isBlank()) {
-			String cancelPath = AppPaths.JOBS_DIR_PATH + "/" + baseName + ".cancel";
-			try {
-				FileUtils.touch(new File(cancelPath));
-				// log.info("CANCEL signal written to: {}", cancelPath);
-			} catch (Exception e) {
-				log.warn("Could not touch cancel file for job {}: {}", id, e.getMessage());
-			}
-		} else {
-			// log.warn("DELETE cancel /api/jobs/{} — effectiveSignalBaseName is BLANK; no .cancel file written, worker will never see signal", id);
+		if (!rec.isEnded()) {
+			signal(rec, ".cancel");
+			jobStore.cancel(jobId);
 		}
-		jobStore.updateStatus(id, "failed");
 		return ResponseEntity.noContent().build();
 	}
 
-	/** PATCH /api/jobs/{id} — pause or resume a job. Body: { action: "pause"|"resume" } */
-	@PatchMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+	/**
+	 * PATCH /api/jobs/{jobId} — pause or resume a job. Body: { action: "pause"|"resume" }. Only a paused job
+	 * resumes (409 otherwise); the resume runs as the same job, which reaches done or failed when it ends.
+	 */
+	@PatchMapping(value = "/{jobId}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Map<String, Object>> patchJob(
-			@PathVariable String id,
-			@RequestBody Map<String, Object> body) {
-		String action = (String) body.get("action");
-		// log.info("PATCH /api/jobs/{} action={}", id, action);
-		Optional<JobRecord> optRec = jobStore.find(id);
+			@PathVariable String jobId,
+			@RequestBody JobActionRequest body) {
+		String action = body.action();
+		Optional<JobRecord> optRec = jobStore.find(jobId);
 		if (optRec.isEmpty()) {
-			// log.warn("PATCH /api/jobs/{} — jobStore.find returned EMPTY (job not tracked); pause/cancel cannot signal worker", id);
 			return ResponseEntity.notFound().build();
 		}
 		JobRecord rec = optRec.get();
-		String baseName = rec.effectiveSignalBaseName();
-		// log.info("PATCH /api/jobs/{} — found job: effectiveSignalBaseName='{}' (initial='{}' active='{}') status='{}'",
-		// 		id, baseName, rec.jobSignalBaseName, rec.activeJobFilePath, rec.status);
 		switch (String.valueOf(action)) {
 			case "pause":
-				if (!baseName.isBlank()) {
-					String pausePath = AppPaths.JOBS_DIR_PATH + "/" + baseName + ".pause";
-					try {
-						FileUtils.touch(new File(pausePath));
-						// log.info("PAUSE signal written to: {}", pausePath);
-					} catch (Exception e) {
-						log.warn("Could not touch pause file for job {}: {}", id, e.getMessage());
-					}
-				} else {
-					// log.warn("PATCH pause /api/jobs/{} — effectiveSignalBaseName is BLANK; no .pause file written, worker will never see signal", id);
+				if (!rec.isEnded()) {
+					signal(rec, ".pause");
+					jobStore.updateStatus(jobId, "paused");
 				}
-				jobStore.updateStatus(id, "paused");
 				break;
 			case "resume":
-				if (rec.activeJobFilePath != null && !rec.activeJobFilePath.isBlank()) {
-					final String jobFilePath = rec.activeJobFilePath;
-					// log.info("Spawning resume worker for {} with jobFilePath={}", id, jobFilePath);
-					jobExecutionService.executeAsync(new String[] { "job", "resume", jobFilePath }, () -> {
-						try {
-							FileUtils.forceDelete(new File(jobFilePath));
-						} catch (java.io.IOException e) {
-							log.warn("Could not delete job file {} after resume: {}", jobFilePath, e.getMessage());
-						}
-					});
-				} else {
-					log.warn("PATCH resume /api/jobs/{} — activeJobFilePath is BLANK; cannot spawn resume worker", id);
+				final String jobFilePath = rec.activeJobFilePath;
+				if (!"paused".equals(rec.status) || isBlank(jobFilePath)) {
+					return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error",
+							"Only a paused job with a job file resumes; this one is " + rec.status));
 				}
-				jobStore.updateStatus(id, "running");
+				jobExecutionService.executeTracked(new String[] { "job", "resume", jobFilePath }, jobId, jobStore,
+						() -> deleteFile(jobFilePath));
 				break;
 			default:
 				return ResponseEntity.badRequest().body(Map.of("error", "Unknown action: " + action));
@@ -301,23 +270,22 @@ public class JobsController {
 
 	/**
 	 * POST /api/jobs/resume — resume a previously-paused burst job from its
-	 * on-disk .progress file. Distinct from {@code PATCH /jobs/{id}} because
+	 * on-disk .progress file. Distinct from {@code PATCH /jobs/{jobId}} because
 	 * resume operates on a file path (the JobRecord may no longer be in
 	 * memory — e.g. across app restarts) while pause/cancel act on the
 	 * in-memory active job by id.
 	 *
-	 * Body: { jobFilePath, cleanupPath? }. The worker runs in-process with
-	 * CLI args ["resume", jobFilePath]; cleanupPath is force-deleted afterwards.
-	 * For backwards compatibility the legacy keys {id, info} from the main
-	 * branch are also accepted: id → jobFilePath, info → cleanupPath.
+	 * The resume is a job of its own: 202 Accepted + Location: /api/jobs/{jobId} + body { jobId, status },
+	 * as POST /api/jobs answers. The worker runs in-process with CLI args ["job", "resume", jobFilePath];
+	 * cleanupPath, when given, is deleted once it has ended.
 	 */
 	@PostMapping("/resume")
-	public ResponseEntity<Void> resumeFromDisk(@RequestBody @NotNull Map<String, String> body) {
-		String jobFilePath = body.getOrDefault("jobFilePath", body.get("id"));
-		String cleanupPath = body.getOrDefault("cleanupPath", body.get("info"));
+	public ResponseEntity<Map<String, Object>> resumeFromDisk(@RequestBody @NotNull JobResumeRequest body) {
+		String jobFilePath = body.jobFilePath();
+		String cleanupPath = body.cleanupPath();
 		log.info("POST /api/jobs/resume jobFilePath={} cleanupPath={}", jobFilePath, cleanupPath);
-		if (jobFilePath == null || jobFilePath.isBlank()) {
-			return ResponseEntity.badRequest().build();
+		if (isBlank(jobFilePath)) {
+			return ResponseEntity.badRequest().body(Map.of("error", "jobFilePath is required"));
 		}
 
 		// Resume is the fourth door that makes the engine run a report, and the only one that names
@@ -328,16 +296,13 @@ public class JobsController {
 		if (reportAccess.isLimited())
 			reportAccess.assertSettingsFileRunnable(null, configurationFileOfResumedJob(jobFilePath));
 
-		jobExecutionService.executeAsync(new String[] { "job", "resume", jobFilePath }, () -> {
-			if (cleanupPath != null && !cleanupPath.isBlank()) {
-				try {
-					FileUtils.forceDelete(new File(cleanupPath));
-				} catch (java.io.IOException e) {
-					log.warn("Could not delete job file {}: {}", cleanupPath, e.getMessage());
-				}
-			}
+		JobRecord job = jobStore.create("resume", Map.of("jobFilePath", jobFilePath),
+				FilenameUtils.getBaseName(jobFilePath));
+		jobExecutionService.executeTracked(new String[] { "job", "resume", jobFilePath }, job.id, jobStore, () -> {
+			if (!isBlank(cleanupPath))
+				deleteFile(cleanupPath);
 		});
-		return ResponseEntity.ok().build();
+		return accepted(job);
 	}
 
 	// ── Housekeeping endpoints (scope boundary — these are NOT touched by C9) ──
@@ -373,55 +338,71 @@ public class JobsController {
 		return ResponseEntity.noContent().build();
 	}
 
-	/**
-	 * POST /api/jobs/merge-prepare-list — prepare file list for a merge job.
-	 * Utility endpoint that writes filePaths to a temp file and returns its path.
-	 */
-	@SuppressWarnings("unchecked")
-	@PostMapping(value = "/merge-prepare-list", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public Mono<ResponseEntity<Map<String, String>>> prepareMergeList(@RequestBody Map<String, Object> request) throws Exception {
-		List<String> filePaths = (List<String>) request.get("filePaths");
-		if (filePaths == null || filePaths.isEmpty()) {
-			return Mono.just(ResponseEntity.badRequest().body(Map.of("error", "filePaths is required")));
-		}
-
-		String uniqueId = Long.toString(System.currentTimeMillis(), 36)
-				+ Long.toString((long) (Math.random() * 1e9), 36);
-		String listFilePath = "temp/merge-files-" + uniqueId;
-		String fullPath = Utils.resolvePathAgainstPortableDir(listFilePath);
-
-		List<String> resolvedPaths = filePaths.stream()
-				.map(this::resolveFilePath)
-				.collect(Collectors.toList());
-		Files.createDirectories(Path.of(fullPath).getParent());
-		Files.writeString(Path.of(fullPath), String.join("\n", resolvedPaths));
-
-		return Mono.just(ResponseEntity.ok(Map.of("listFile", listFilePath)));
-	}
-
 	// ── Private helpers ────────────────────────────────────────────────────────
 
-	private void addQaArgs(List<String> args, Map<String, Object> request) {
-		if (Boolean.TRUE.equals(request.get("testAll"))) {
+	private void addQaArgs(List<String> args, JobRequest request) {
+		if (Boolean.TRUE.equals(request.testAll())) {
 			args.add("-ta");
-		} else if (request.get("testList") != null) {
+		} else if (request.testList() != null) {
 			args.add("-tl");
-			args.add(String.valueOf(request.get("testList")));
-		} else if (request.get("testRandom") != null) {
+			args.add(request.testList());
+		} else if (request.testRandom() != null) {
 			args.add("-tr");
-			args.add(String.valueOf(request.get("testRandom")));
+			args.add(String.valueOf(request.testRandom()));
 		}
 	}
 
-	@SuppressWarnings("unchecked")
-	private void addParamArgs(List<String> args, Map<String, Object> request) {
-		Map<String, String> params = (Map<String, String>) request.get("params");
-		if (params != null) {
-			for (Map.Entry<String, String> entry : params.entrySet()) {
+	private void addParamArgs(List<String> args, JobRequest request) {
+		if (request.params() != null) {
+			for (Map.Entry<String, Object> entry : request.params().entrySet()) {
 				args.add("-p");
 				args.add(entry.getKey() + "=" + entry.getValue());
 			}
 		}
+	}
+
+	/**
+	 * Adds {@code -c <settings>} for a report a burst runs and answers the settings file the engine will
+	 * read: the report's, or config/burst/settings.xml when there is no reportId (then no -c is added).
+	 */
+	private String settingsArgs(List<String> args, String reportId) {
+		if (isBlank(reportId))
+			return Utils.resolvePathAgainstPortableDir("config/burst/settings.xml");
+		String settingsPath = resolveSettingsPath(reportId);
+		args.add("-c"); args.add(settingsPath);
+		return settingsPath;
+	}
+
+	private static ResponseEntity<Map<String, Object>> accepted(JobRecord job) {
+		return ResponseEntity.status(HttpStatus.ACCEPTED)
+				.header("Location", "/api/jobs/" + job.id)
+				.body(Map.of("jobId", job.id, "status", job.status));
+	}
+
+	/** Touches the job's pause or cancel signal file, the one the engine looks for. */
+	private void signal(JobRecord rec, String extension) {
+		String baseName = rec.effectiveSignalBaseName();
+		if (baseName.isBlank()) {
+			log.warn("Job {} has no signal file name yet; its {} signal is not written", rec.id, extension);
+			return;
+		}
+		try {
+			FileUtils.touch(new File(AppPaths.JOBS_DIR_PATH + "/" + baseName + extension));
+		} catch (Exception e) {
+			log.warn("Could not touch the {} file of job {}: {}", extension, rec.id, e.getMessage());
+		}
+	}
+
+	private static void deleteFile(String path) {
+		try {
+			FileUtils.forceDelete(new File(path));
+		} catch (java.io.IOException e) {
+			log.warn("Could not delete job file {} after resume: {}", path, e.getMessage());
+		}
+	}
+
+	private static boolean isBlank(String value) {
+		return value == null || value.isBlank();
 	}
 
 	/**
@@ -430,6 +411,7 @@ public class JobsController {
 	 * @return {@code null} when the file cannot be read or names no configuration — which the caller
 	 *         turns into a refusal rather than into permission
 	 */
+	@Nullable
 	private String configurationFileOfResumedJob(String jobFilePath) {
 		try {
 			JobProgressDetails progress = JobUtils.loadJobProgressFile(resolveFilePath(jobFilePath));

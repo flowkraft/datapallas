@@ -1,6 +1,7 @@
 ﻿import {
   Component,
   OnInit,
+  OnDestroy,
   ChangeDetectorRef,
   DestroyRef,
   ViewChild,
@@ -87,7 +88,7 @@ import { AiManagerComponent, AiManagerLaunchConfig } from '../../components/ai-m
     schemas: [CUSTOM_ELEMENTS_SCHEMA],
     imports: [...SHARED_IMPORTS, NgSelectModule, LogFilesViewerSeparateTabsComponent, LicenseComponent],
 })
-export class ProcessingComponent implements OnInit {
+export class ProcessingComponent implements OnInit, OnDestroy {
   isModalSamplesLearnMoreVisible = false;
 
   modalSampleInfo = {
@@ -850,7 +851,7 @@ export class ProcessingComponent implements OnInit {
     this.confirmService.askConfirmation({
       message: dialogQuestion,
       confirmAction: async () => {
-        let mergeFilePath = '';
+        let mergeFiles: string[] = [];
 
         if (!this.processingService.procBurstInfo.isSample) {
           const formData = new FormData();
@@ -865,17 +866,11 @@ export class ProcessingComponent implements OnInit {
             return;
           }
 
-          const uploadResult = await this.jobsService.prepareMergeList(
-              uploadedFilesInfo.map((fileInfo: { filePath: string }) => fileInfo.filePath),
-            );
-          mergeFilePath = uploadResult.listFile;
+          mergeFiles = uploadedFilesInfo.map((fileInfo: { filePath: string }) => fileInfo.filePath);
         } else if (this.processingService.procBurstInfo.isSample) {
-          const sampleResult = await this.jobsService.prepareMergeList(
-              this.processingService.procMergeBurstInfo.inputFiles.map(
-                (fileInfo: { path: string }) => fileInfo.path,
-              ),
-            );
-          mergeFilePath = sampleResult.listFile;
+          mergeFiles = this.processingService.procMergeBurstInfo.inputFiles.map(
+            (fileInfo: { path: string }) => fileInfo.path,
+          );
         }
 
         this.messagesService.showInfo(
@@ -884,7 +879,7 @@ export class ProcessingComponent implements OnInit {
         );
 
         const { jobId: mergeJobId } = await this.jobsService.submitJob('merge', {
-          listFile: mergeFilePath,
+          files: mergeFiles,
           outputName: this.processingService.procMergeBurstInfo.mergedFileName,
           burst: this.processingService.procMergeBurstInfo.shouldBurstResultedMergedFile,
         });
@@ -1242,7 +1237,7 @@ export class ProcessingComponent implements OnInit {
 
     this.confirmService.askConfirmation({
       message: dialogQuestion,
-      confirmAction: () => {
+      confirmAction: async () => {
         this.executionStatsService.jobStats.jobsToResume = [];
 
         this.messagesService.showInfo(
@@ -1250,12 +1245,8 @@ export class ProcessingComponent implements OnInit {
           '', { messageClass: 'java-started' },
         );
 
-        this.apiService.post('/jobs/resume', {
-          id: jobFilePath,
-          info: jobFilePath,
-        });
-
-        this.executionStatsService.jobStats.jobsToResume = [];
+        const { jobId: resumedJobId } = await this.jobsService.resumeJobFile(jobFilePath);
+        this.executionStatsService.jobStats.currentJobId = resumedJobId;
       },
     });
   }

@@ -10,6 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import com.flowkraft.reports.ReportsService;
@@ -50,7 +51,7 @@ public class ReportsDeclaredConnections implements ReportConnectionCatalog {
 	}
 
 	@Override
-	public Optional<List<String>> connectionsOfSettingsFile(String settingsFilePath) {
+	public Optional<List<String>> connectionsOfSettingsFile(@Nullable String settingsFilePath) {
 
 		if (StringUtils.isBlank(settingsFilePath))
 			return Optional.empty();

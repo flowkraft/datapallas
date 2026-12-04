@@ -38,18 +38,9 @@ final class CapturedExecution extends JobExecutionService {
 	}
 
 	@Override
-	void executeAsync(String[] args) {
+	int executeSync(String[] args) {
 		captured << args.toList()
-	}
-
-	@Override
-	void executeAsync(String[] args, Runnable onComplete) {
-		captured << args.toList()
-	}
-
-	@Override
-	void executeSync(String[] args) {
-		captured << args.toList()
+		0
 	}
 
 	@Override

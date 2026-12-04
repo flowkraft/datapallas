@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T01:13:16Z, tmux kraft-dp-api-contracts): RUNNING — TODO 17 ticked (the static HTML report, offline, 196 warnings, its test green); TODO 18 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T01:46:49Z, tmux kraft-dp-api-contracts): RUNNING — TODO 18 ticked (jobs: tracking fixed, one way into the engine, typed bodies, 6 fast tests green); TODO 19 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -841,18 +841,20 @@ The components and their APIs:
 
 CLI and REST:
 
-- burst, generate, merge, resume, license and run-seed go through the CLI from REST, so both sides behave the same.
+- burst, generate, merge, resume, license and run-seed go through the CLI from REST, so both sides behave the same
+  (TODO 18: the starter packs and the feature request too).
   Connections and queries do not: REST calls engine classes directly (`ConnectionsService`, `ReportingService`,
   `QueriesService`) and has drifted: `connection list` defaults to all types in the CLI and to email in REST
   (`ConnectionsController:114`); run-sql is a raw statement in the CLI (`CliJob:774-818`) and read-only with row and
   time caps in REST (`QueriesService:103-139`); the CLI's schema fetch writes the schema cache, REST's does not; the CLI
   can save an OAuth token, REST never does; inline test-email reuses the connection path segment as a report id
-  (`ConnectionsService:149-161`); a cancelled job is "failed" in REST and "cancelled" in the CLI.
-- Three ways into the engine: `DocumentBurster.execute` (logs and log archive), `new MainProgram()` (services: no start
-  or end line, no archive), a launcher process (feature-request).
-- Job tracking lives only in REST, in memory, 100 jobs (`JobStore:25`). Resumes and polling-folder bursts are not
+  (`ConnectionsService:149-161`); ~~a cancelled job is "failed" in REST and "cancelled" in the CLI~~ (fixed, TODO 18).
+- ~~Three ways into the engine: `DocumentBurster.execute` (logs and log archive), `new MainProgram()` (services: no
+  start or end line, no archive), a launcher process (feature-request).~~ (fixed, TODO 18: one, `DocumentBurster.execute`)
+- Job tracking lives only in REST, in memory, 100 jobs (`JobStore:25`). ~~Resumes and polling-folder bursts are not
   tracked (`JobsController:284,331`; `PollScheduler:125`); after `PATCH resume` a job stays "running"
-  (`JobsController:294`); a pause or cancel is probably overwritten by "done" (`JobExecutionService:104-107`).
+  (`JobsController:294`); a pause or cancel is probably overwritten by "done" (`JobExecutionService:104-107`).~~
+  (fixed, TODO 18; also: a command that ended with an exit code other than 0 read "done")
 - CLI faults: `job status` and `job cancel` call a fixed `http://localhost:9090` (`MainProgram:268,350`); `--json` goes
   into the launchers' log file, so scripts never see it; `test-query` ignores `--sql-query` (`MainProgram:709`);
   `test-sms --id` is never used; `fetch-schema` does what `test-database` does.
@@ -861,7 +863,8 @@ CLI and REST:
   synopsis allows it) ends in an index error (`MainProgram:1205`); `test-sms` exists twice (`connection test-sms`,
   `system test-sms`); `jasper` sits outside the three groups; the licence state is `system license check` in the CLI
   and `GET /api/system/license/status` in REST.
-- Dead code: `JobsService.doResume` and `doBurst` (no callers); `oauth/EmailOAuthController.java` (no `@RestController`).
+- ~~Dead code: `JobsService.doResume` and `doBurst` (no callers); `oauth/EmailOAuthController.java` (no
+  `@RestController`).~~ (removed, TODO 18)
 - Seen by TODOs 4 and 5 (2026-12-03): `jasper` is registered twice, at the root and as `job jasper`
   (`cli/commands.txt`); the license endpoints are registered as `/api/system/license/`, with the trailing slash
   Angular calls (`rest/endpoints.txt`).
@@ -947,8 +950,8 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
   pivot (`/analytics/pivot?reportId=`), a slicer's values (`explore`), querying files (`file-sample`, `file-schema`,
   `query-file`), the pivot's aggregator names, a cache and a health check; a connection's schema lives in two areas
   (`/queries/schema/{connectionId}` and `/connections/{connectionId}/metadata/{type}`); a cube's DSL is parsed in two
-  (`/cubes/parse-dsl`, `/dsl/{type}/parse`); a seed run is a job tracked outside `/jobs` (`run-seed/{jobId}`,
-  `seed-status`); a merge takes two calls (`merge-prepare-list` writes the list file the CLI reads). Where it serves
+  (`/cubes/parse-dsl`, `/dsl/{type}/parse`); a seed run is a job tracked outside `/jobs` (`run-seed/{jobId}`;
+  `seed-status` is the state of the seed tables, not of a run, TODO 18); a merge takes two calls (`merge-prepare-list` writes the list file the CLI reads). Where it serves
   them well: `jobs` and `job`, `reports`, `cubes`, `connections`, `explorations`, `embed`, and the helpers.
 - The website's REST page (`advanced/api.mdx`, "API Domains") names paths the server does not have (`/api/jobs/burst`,
   `/generate`, `/merge`, `/api/starter-packs`, `/api/license`).
@@ -972,7 +975,8 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
     user, SQL runs on a connection); the CLI <-> REST mapping pairs it with `/queries/run-sql`.
   - Connections (databases and mail servers: list, test, schema, sample data): `/connections` and `connection` kept;
     one home for the schema (`/connections/{connectionId}/schema`, next to its saved `metadata`); a seed run stays
-    here but is tracked as a job (`GET /jobs/{jobId}`; `run-seed/{jobId}` and `seed-status` go).
+    here but is tracked as a job (`GET /jobs/{jobId}`; `run-seed/{jobId}` goes; `seed-status`, the state of the seed
+    tables, stays: TODO 18).
   - Embedding (embed tokens minted by portals, share links): `/embed` kept, a core public API.
   - Helpers, a light touch only: `/system` (it gets the `analytics` cache and health check), `/iam`, `/auth`, `/me`,
     `/user-variables`, and the CLI's `system`.
@@ -1238,9 +1242,6 @@ holds both tables, `common/areas.test.ts` checks them against the endpoints and 
 | rest `/api/explorations` | canvases | TODO 19 | the same |
 | rest `/api/queries/schema/{connectionId}` | connections | TODO 19 | a connection's schema has one home, `/connections/{connectionId}/schema`, next to its saved metadata, instead of two areas |
 | rest `/api/cubes/parse-dsl` | gone | TODO 19 | `/dsl/cube/parse` does the same; the website's pages name it (TODO 40 updates them) |
-| rest `/api/connections/{connectionId}/run-seed/{jobId}` | jobs | TODO 18 | a seed run is a job: `GET /jobs/{jobId}` follows it like every other job |
-| rest `/api/connections/{connectionId}/seed-status` | jobs | TODO 18 | the same |
-| rest `/api/jobs/merge-prepare-list` | gone | TODO 18 | a merge in one call, with the files in its body, as the CLI's `job merge` does |
 | cli `jasper` | jobs | TODO 24 | `job jasper` does the same; each operation lives once, in the group it belongs to |
 | cli `system test-sms` | connections | TODO 24 | `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested |
 
@@ -2031,12 +2032,44 @@ touches, fixes the failing tests and closes the lint findings TESTS asks for, ke
 section "NO BACKWARD COMPATIBILITY" at the top, including its `git grep` check), removes the `known-departures.json`
 entries it fixes, and breaks nothing that works today (TESTS, "No regressions")):
 
-- [ ] 18. Jobs. Fix the tracking: resumes and polling-folder bursts get a job id; `PATCH resume` reaches "done"; a
+- [x] 18. Jobs. Fix the tracking: resumes and polling-folder bursts get a job id; `PATCH resume` reaches "done"; a
   pause or cancel is never overwritten by "done"; a cancelled job reads "cancelled". One way into the engine: services
   and feature-request go through `DocumentBurster.execute` like the other commands. A typed DTO for `POST /api/jobs`.
   Remove `JobsService.doResume` and `doBurst` and `EmailOAuthController`. Done when: `rest/endpoints.txt` and
   `cli/commands.txt` show the intended change, the module's tests pass, and fast tests prove each tracking fix (no
   test covers job tracking today; TESTS).
+  Ticked 2026-12-04: a job's status follows what happened to it. `JobStore` keeps an end (done, failed, cancelled)
+  once reached; `finish` (the end of an engine run) keeps a pause; DELETE makes it "cancelled"; `PATCH resume` runs
+  the same job again (`executeTracked`) to "done"; `POST /api/jobs/resume` and a polling-folder file are jobs with an
+  id (the resume answers 202, `Location` and `{jobId, status}`, as `POST /api/jobs` does). One way into the engine:
+  `JobExecutionService.executeSync` (`DocumentBurster.execute`) for jobs, resumes, polling, seed runs, the licence,
+  the starter packs and the feature request (in-process now, no launcher); `executeAsync` and
+  `JobsService.doResume`/`doBurst`, `ClientServerCommunicationInfo` and `EmailOAuthController` are gone. Typed
+  bodies: `JobRequest` for `POST /api/jobs` (a merge takes `files`; `merge-prepare-list` is gone), `JobActionRequest`
+  for PATCH, `JobResumeRequest` for the resume. `{id}` -> `{jobId}`; the job map's `id` -> `jobId` (the Angular
+  `JobRecord` already said `jobId`); the resume's old keys `id`/`info` are gone. A seed run is followed by
+  `GET /api/jobs/{jobId}` (`run-seed/{jobId}` and `GenericSeedExecutor.findRun` gone). `rest/endpoints.txt` and
+  `roles.txt` show it; `cli/commands.txt` needs no change (`job status`/`cancel` already take `--job-id`; their fixed
+  URL is TODO 24). Fast tests: `JobTrackingTest` (bkend/server, 6, the real controller, poller, store and
+  `executeTracked`, the engine run replaced except where it fails) proves each fix; green. Green, one class at a
+  time: `OwnerScenarioFullChainTest`, `OperatorAndViewerJourneyTest`, `FullChainAuthorJourneyTest`,
+  `UnlimitedCallersJourneyTest`, `CubeDemoSeedTabJourneyTest` (now on `/api/jobs/{jobId}`); the specs
+  `ServerArgumentsSpec` (29: typed bodies, merge files, the resume's 202 and job, the feature request's command line),
+  `EndpointsSpec`, `RolesSpec`, `CallerUrlsSpec`, `GlossaryNamesSpec`, `AnswersSpec`; `areas.test.ts`,
+  `report.test.ts`; Angular tsc and eslint; e2e tsc (its one error is in an AI Hub file, not touched). Callers moved:
+  `jobs.service.ts` (`resumeJobFile`, no `prepareMergeList`), the processing screen (merge with its files, resume by
+  the service with its job id), the seed tab (`jobsService.getJobStatus`), `light-set.txt`'s comment. UI specs,
+  updated by reading: `interface-client-rest.spec.ts` "05_merge_then_burst_invoices" (one call with `files`; it
+  would have failed: 404 on `merge-prepare-list`) and `auth-authorization-server.spec.ts` "(reports) the same resume
+  runs for the admin" (202; it would have failed on 200); read and unchanged, still right: the auth spec's job
+  submissions, `GET /api/jobs/{jobId}`, the refused resume (refused before any job record), the run-seed helpers,
+  the feature-request REST test, `capability-endpoints.ts`. Choices: `seed-status` stays in connections (it reports
+  the seed tables, not a run: TODO 15's move was a mistake; its line, README row and departure removed); a command
+  that ends with an exit code other than 0 reads "failed" (it read "done"); only a paused job resumes (409
+  otherwise); a pause or cancel of an ended job writes no signal file; the engine's one exception handler also tells
+  `StartProgress` the reason (nothing outside a start), so a starter pack's Start line keeps it. Lint: 10 NullAway
+  warnings closed (`JobExecutionService`, `JobStore`, `JobsController`, `PollScheduler`, the nullable settings file
+  of `ReportAccess`), `ProcessingComponent` implements `OnDestroy`. Findings struck; 137 departures left.
 - [ ] 19. Configuration resources and embedding. Path variables named per the glossary (`{reportId}` in
   `ReportsController` and `DashboardController`; `connectionId` in `ConnectionSeedController` and the analytics DTOs,
   replacing `connectionCode`); `lockedParams` and `attributes` replacing `lockedParameters` and `attrs`; `connection

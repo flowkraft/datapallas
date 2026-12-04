@@ -261,7 +261,7 @@ class OperatorAndViewerJourneyTest {
 
 		// 3 - the logs. The list of log files is the door the Processing screen opens before it
 		// tails one; the tailer is the request that starts the stream. The stream itself
-		// (GET /api/jobs/{id}/logs, text/event-stream) is left alone on purpose: reading it here
+		// (GET /api/jobs/{jobId}/logs, text/event-stream) is left alone on purpose: reading it here
 		// would hold this test open for as long as the server kept the stream alive, and what is
 		// under test is the door, which the two requests below already ask for.
 		assertTrue(json(caller.getAsTheClientDoes("/api/jobs/logs")).isArray(),

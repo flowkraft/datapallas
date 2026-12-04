@@ -6,6 +6,7 @@ import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.messaging.simp.SimpMessageSendingOperations;
 import org.springframework.stereotype.Service;
 
@@ -16,18 +17,13 @@ import com.sourcekraft.documentburster.DocumentBurster;
 import com.sourcekraft.documentburster.common.settings.Settings;
 
 /**
- * Executes ReportBurster jobs in-process by calling MainProgram.execute() —
- * the exact same code path as running reportburster.bat from the CLI.
+ * The server's one way into the engine: {@code DocumentBurster.execute}, the code path of the CLI
+ * (MainProgram, picocli, CliJob) without its {@code System.exit}, in this JVM. Jobs, resumes, the polling
+ * folder, seed runs, the licence, the starter packs and the feature request all run through it.
  *
- * MainProgram (picocli) → CliJob → _createJobFile() → work → _deleteJobFile()
- *
- * Replaces ShellService which spawned a separate JVM process via reportburster.bat.
- * Uses a dedicated thread pool (same pattern as StarterPacksManagementService)
- * to avoid blocking reactor threads.
- *
- * WebSocket notifications match the old ShellService behavior exactly:
- * - "on.process.complete" with exit value on success
- * - "on.process.failed" with exception message on failure
+ * Tracked jobs run on a dedicated thread pool, away from the reactor threads, and keep their status in
+ * {@link JobStore}. Their end is also sent on the WebSocket topic the UI's stats panels listen to:
+ * "on.process.complete" when the command succeeded, "on.process.failed" with the reason when it did not.
  */
 @Service
 public class JobExecutionService {
@@ -44,47 +40,39 @@ public class JobExecutionService {
 	private SimpMessageSendingOperations messagingTemplate;
 
 	/**
-	 * Execute a job asynchronously. Returns immediately — the job runs on a
-	 * background thread. WebSocket notifications are sent on completion/failure.
+	 * Runs a CLI command in this thread and answers its exit code (0 when it succeeded). Used where the
+	 * caller needs the result before it answers (the licence, the starter packs, the feature request).
 	 *
-	 * @param args CLI args (same format as reportburster.bat command line)
+	 * @param args CLI args, as DataPallas.bat gets them
 	 */
-	public void executeAsync(String[] args) {
-		executeAsync(args, null);
-	}
-
-	/**
-	 * Execute a job synchronously — blocks until the job completes.
-	 * Used for operations where the caller needs the result before proceeding
-	 * (e.g., license activation/deactivation).
-	 */
-	public void executeSync(String[] args) throws Throwable {
+	public int executeSync(String[] args) throws Throwable {
 		final String cmdDescription = String.join(" ", args);
 		log.info("Executing job (sync): {}", cmdDescription);
 		System.setProperty("DOCUMENTBURSTER_HOME", AppPaths.PORTABLE_EXECUTABLE_DIR_PATH);
 		Settings.PORTABLE_EXECUTABLE_DIR_PATH = AppPaths.PORTABLE_EXECUTABLE_DIR_PATH;
-		DocumentBurster.execute(args);
-		log.info("Job completed (sync): {}", cmdDescription);
+		int exitCode = DocumentBurster.execute(args);
+		log.info("Job ended (sync) with exit code {}: {}", exitCode, cmdDescription);
+		return exitCode;
 	}
 
 	/**
-	 * Execute a tracked job asynchronously. Updates {@link JobStore} status
-	 * (queued → running → done/failed) and sends SSE events via the emitter
-	 * registered for the given job ID. Also sends the legacy WebSocket notification
-	 * so existing UI stats panels continue to work alongside the new job model.
+	 * Runs a CLI command in the background as the job {@code jobId}: its status becomes running, then done
+	 * when the command succeeded, failed (with resultMetadata.error) when it threw or ended with an exit code
+	 * other than 0. A job paused or cancelled meanwhile keeps that status ({@link JobStore#finish}).
 	 */
 	public void executeTracked(String[] args, String jobId, JobStore jobStore) {
 		executeTracked(args, jobId, jobStore, null);
 	}
 
 	/**
-	 * The same, with a callback that runs after the job ends (success or failure), before its status
-	 * becomes done/failed: whoever reads the status as ended may rely on the callback's work being
-	 * done. Used by GenericSeedExecutor to delete the seed run's temp script.
+	 * The same, with a callback that runs after the command ends (success or failure), before the job's
+	 * status becomes done/failed: whoever reads the status as ended may rely on the callback's work being
+	 * done. The resumes delete their job file with it, the polling folder its copy of the file, a seed run
+	 * its temp script.
 	 *
 	 * @param onComplete may be null
 	 */
-	public void executeTracked(String[] args, String jobId, JobStore jobStore, Runnable onComplete) {
+	public void executeTracked(String[] args, String jobId, JobStore jobStore, @Nullable Runnable onComplete) {
 		final String cmdDescription = String.join(" ", args);
 		log.info("Submitting tracked job {}: {}", jobId, cmdDescription);
 
@@ -96,32 +84,40 @@ public class JobExecutionService {
 			// and resume needs to pass this exact path back as a CLI arg.
 			Settings.ACTIVE_JOB_FILE_PATH_SINK.set(jobFilePath -> {
 				jobStore.find(jobId).ifPresent(rec -> rec.activeJobFilePath = jobFilePath);
-				// log.info("Worker reported active jobFilePath for {}: {}", jobId, jobFilePath);
 			});
+			String error = null;
 			try {
-				System.setProperty("DOCUMENTBURSTER_HOME", AppPaths.PORTABLE_EXECUTABLE_DIR_PATH);
-				Settings.PORTABLE_EXECUTABLE_DIR_PATH = AppPaths.PORTABLE_EXECUTABLE_DIR_PATH;
-				DocumentBurster.execute(args);
-				log.info("Tracked job completed: {} ({})", jobId, cmdDescription);
-				runOnComplete(onComplete, cmdDescription);
-				jobStore.updateStatus(jobId, "done");
-				messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS,
-						new WebSocketJobsExecutionStatsInfo("on.process.complete", 0));
+				int exitCode = executeSync(args);
+				if (exitCode != 0)
+					error = "The command ended with exit code " + exitCode;
 			} catch (Throwable e) {
 				log.error("Tracked job failed: {} ({}): {}", jobId, cmdDescription, e.getMessage(), e);
-				jobStore.find(jobId).ifPresent(rec -> rec.resultMetadata.put("error", e.getMessage()));
-				runOnComplete(onComplete, cmdDescription);
-				jobStore.updateStatus(jobId, "failed");
-				WebSocketJobsExecutionStatsInfo info = new WebSocketJobsExecutionStatsInfo("on.process.failed");
-				info.setExceptionMessage(e.getMessage());
-				messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS, info);
+				error = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
 			} finally {
 				Settings.ACTIVE_JOB_FILE_PATH_SINK.remove();
 			}
+			runOnComplete(onComplete, cmdDescription);
+			end(jobId, jobStore, error);
 		});
 	}
 
-	private static void runOnComplete(Runnable onComplete, String cmdDescription) {
+	private void end(String jobId, JobStore jobStore, @Nullable String error) {
+		if (error == null) {
+			log.info("Tracked job completed: {}", jobId);
+			jobStore.finish(jobId, "done");
+			messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS,
+					new WebSocketJobsExecutionStatsInfo("on.process.complete", 0));
+			return;
+		}
+		final String reason = error;
+		jobStore.find(jobId).ifPresent(rec -> rec.resultMetadata.put("error", reason));
+		jobStore.finish(jobId, "failed");
+		WebSocketJobsExecutionStatsInfo info = new WebSocketJobsExecutionStatsInfo("on.process.failed");
+		info.setExceptionMessage(reason);
+		messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS, info);
+	}
+
+	private static void runOnComplete(@Nullable Runnable onComplete, String cmdDescription) {
 		if (onComplete == null)
 			return;
 		try {
@@ -129,54 +125,5 @@ public class JobExecutionService {
 		} catch (Exception e) {
 			log.warn("Post-completion callback failed for {}: {}", cmdDescription, e.getMessage());
 		}
-	}
-
-	/**
-	 * Execute a job asynchronously with a callback that runs after the job
-	 * completes (before WebSocket notification). Used by PollScheduler for
-	 * post-burst cleanup.
-	 *
-	 * @param args         CLI args
-	 * @param onComplete   callback to run after job completes (success or failure), may be null
-	 */
-	public void executeAsync(String[] args, Runnable onComplete) {
-		final String cmdDescription = String.join(" ", args);
-		log.info("Submitting job: {}", cmdDescription);
-
-		executor.submit(() -> {
-			try {
-				// Same code path as CLI (DocumentBurster.main) but without System.exit().
-				// Logs "Program Started", runs the command, logs "Execution Ended", archives logs.
-				System.setProperty("DOCUMENTBURSTER_HOME", AppPaths.PORTABLE_EXECUTABLE_DIR_PATH);
-				Settings.PORTABLE_EXECUTABLE_DIR_PATH = AppPaths.PORTABLE_EXECUTABLE_DIR_PATH;
-				DocumentBurster.execute(args);
-				log.info("Job completed: {}", cmdDescription);
-
-				if (onComplete != null) {
-					try {
-						onComplete.run();
-					} catch (Exception e) {
-						log.warn("Post-completion callback failed for {}: {}", cmdDescription, e.getMessage());
-					}
-				}
-
-				messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS,
-						new WebSocketJobsExecutionStatsInfo("on.process.complete", 0));
-			} catch (Throwable e) {
-				log.error("Job failed: {}: {}", cmdDescription, e.getMessage(), e);
-
-				if (onComplete != null) {
-					try {
-						onComplete.run();
-					} catch (Exception ex) {
-						log.warn("Post-failure callback failed for {}: {}", cmdDescription, ex.getMessage());
-					}
-				}
-
-				WebSocketJobsExecutionStatsInfo info = new WebSocketJobsExecutionStatsInfo("on.process.failed");
-				info.setExceptionMessage(e.getMessage());
-				messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS, info);
-			}
-		});
 	}
 }

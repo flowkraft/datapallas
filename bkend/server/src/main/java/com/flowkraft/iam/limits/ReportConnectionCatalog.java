@@ -3,6 +3,8 @@ package com.flowkraft.iam.limits;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.lang.Nullable;
+
 /**
  * Which database connections a report declares.
  *
@@ -32,7 +34,7 @@ public interface ReportConnectionCatalog {
 	 * @return the connection codes that running this report would open, empty when it opens none,
 	 *         {@link Optional#empty()} when the file could not be read
 	 */
-	Optional<List<String>> connectionsOfSettingsFile(String settingsFilePath);
+	Optional<List<String>> connectionsOfSettingsFile(@Nullable String settingsFilePath);
 
 	/**
 	 * The same question by report id — the folder name under {@code config/reports},

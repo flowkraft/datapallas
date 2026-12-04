@@ -6,6 +6,7 @@ import java.util.Set;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -91,7 +92,7 @@ public class ReportAccess {
 	 * without one (the engine runs {@code config/burst/settings.xml}) and a resumed job, whose
 	 * settings file comes out of its {@code .progress} file.
 	 */
-	public void assertSettingsFileRunnable(String reportId, String settingsFilePath) {
+	public void assertSettingsFileRunnable(@Nullable String reportId, @Nullable String settingsFilePath) {
 		assertRunnable(StringUtils.defaultIfBlank(reportId, nameOf(settingsFilePath)),
 				catalog.connectionsOfSettingsFile(settingsFilePath));
 	}
@@ -191,7 +192,7 @@ public class ReportAccess {
 	}
 
 	/** A settings file with no report id still has a name worth putting in the refusal. */
-	private String nameOf(String settingsFilePath) {
+	private String nameOf(@Nullable String settingsFilePath) {
 
 		if (StringUtils.isBlank(settingsFilePath))
 			return StringUtils.EMPTY;

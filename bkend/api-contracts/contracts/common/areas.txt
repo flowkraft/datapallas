@@ -41,8 +41,5 @@ move rest /api/explorations/** -> canvases | TODO 19 | the glossary's word, the 
 move rest /api/explorations -> canvases | TODO 19 | the same
 move rest /api/queries/schema/{connectionId} -> connections | TODO 19 | a connection's schema has one home, `/connections/{connectionId}/schema`, next to its saved metadata, instead of two areas
 move rest /api/cubes/parse-dsl -> gone | TODO 19 | `/dsl/cube/parse` does the same; the website's pages name it (TODO 40 updates them)
-move rest /api/connections/{connectionId}/run-seed/{jobId} -> jobs | TODO 18 | a seed run is a job: `GET /jobs/{jobId}` follows it like every other job
-move rest /api/connections/{connectionId}/seed-status -> jobs | TODO 18 | the same
-move rest /api/jobs/merge-prepare-list -> gone | TODO 18 | a merge in one call, with the files in its body, as the CLI's `job merge` does
 move cli jasper -> jobs | TODO 24 | `job jasper` does the same; each operation lives once, in the group it belongs to
 move cli system test-sms -> connections | TODO 24 | `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested

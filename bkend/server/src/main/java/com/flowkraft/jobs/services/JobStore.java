@@ -10,6 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -62,19 +63,41 @@ public class JobStore {
         return result;
     }
 
-    /** Update status; emits SSE event; completes emitter on terminal states. */
+    /**
+     * Sets a job's status (running, paused) and sends it to the job's SSE stream. A job that has ended
+     * (done, failed, cancelled) keeps its end: a resume or a pause that comes after it changes nothing.
+     */
     public void updateStatus(String id, String newStatus) {
+        change(id, newStatus, false);
+    }
+
+    /**
+     * Ends a run of the engine with {@code done} or {@code failed}. A job paused or cancelled while it ran
+     * keeps that status: the engine stops normally when it sees the signal file, and that stop is not the
+     * job's end.
+     */
+    public void finish(String id, String outcome) {
+        change(id, outcome, true);
+    }
+
+    /** Cancels a job: its status becomes {@code cancelled}, its end. */
+    public void cancel(String id) {
+        change(id, "cancelled", false);
+    }
+
+    private void change(String id, String newStatus, boolean keepPause) {
         JobRecord rec = records.get(id);
         if (rec == null) return;
-        rec.status = newStatus;
-        if ("done".equals(newStatus) || "failed".equals(newStatus)) {
-            rec.completedAt = Instant.now();
+        synchronized (rec) {
+            if (rec.isEnded() || (keepPause && "paused".equals(rec.status))) return;
+            rec.status = newStatus;
+            if (rec.isEnded()) rec.completedAt = Instant.now();
         }
         SseEmitter emitter = emitters.get(id);
         if (emitter != null) {
             try {
-                emitter.send(SseEmitter.event().name("status").data(Map.of("status", newStatus, "id", id)));
-                if ("done".equals(newStatus) || "failed".equals(newStatus)) {
+                emitter.send(SseEmitter.event().name("status").data(Map.of("status", newStatus, "jobId", id)));
+                if (rec.isEnded()) {
                     emitter.complete();
                     emitters.remove(id);
                 }
@@ -92,6 +115,7 @@ public class JobStore {
         return emitter;
     }
 
+    @Nullable
     public SseEmitter getEmitter(String id) {
         return emitters.get(id);
     }

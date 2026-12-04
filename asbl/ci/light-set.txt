@@ -83,7 +83,7 @@ interface: CLI | all | specs/features/interface-client-cli.spec.ts | 05_merge_th
 # Eleven of the twelve recipe step kinds: filters, five tables, three cubes bound to the filters, visual queries with a
 # computed column, SQL widgets, layout, published, checked against what ships.
 dashboard builder | all | specs/features/canvas-dashboard-demos.spec.ts | (dashboard demos) DD13 Invoices & Billing — rebuilt in the Canvas like a user, published, same as shipped
-# The deepest REST test: a merge list, then POST /api/jobs (merge and burst), ten outputs named.
+# The deepest REST test: POST /api/jobs (merge, its files in the body, and burst), ten outputs named.
 interface: REST | all | specs/features/interface-client-rest.spec.ts | 05_merge_then_burst_invoices (pdf2pdf)
 # Three screens: the test SMTP server, the connection's modal and list, Configuration > Email (reuse, valid, invalid);
 # six real deliveries counted. No vendor rotation, no database container.

@@ -6,6 +6,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.sourcekraft.documentburster.common.StartProgress;
 import com.sourcekraft.documentburster.utils.Utils;
 
 import picocli.CommandLine;
@@ -104,6 +105,8 @@ public class DocumentBurster {
 			commandLine.setExecutionExceptionHandler((ex, cmd, parseResult) -> {
 				String errorMsg = ex.getMessage();
 				log.error(errorMsg, ex);
+				// The reason a start failed, for the line beside its Start button; nothing outside a start
+				StartProgress.fail(ex);
 				return 1;
 			});
 

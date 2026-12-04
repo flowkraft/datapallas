@@ -30,6 +30,7 @@ import {
 } from '../../providers/configuration-repository.service';
 import { AppPathsService } from '../../providers/app-paths.service';
 import { ConnectionsService } from '../../providers/connections.service';
+import { JobsService } from '../../providers/jobs.service';
 import { ConfirmService } from '../dialog-confirm/confirm.service';
 import { ToastrMessagesService } from '../../providers/toastr-messages.service';
 import { InfoService } from '../dialog-info/info.service';
@@ -165,6 +166,7 @@ export class ConnectionDetailsComponent implements OnInit {
   private customSeedRunPoll: Subscription | null = null;
   private customSeedRunEndCallback: (() => void) | null = null;
   private destroyRef = inject(DestroyRef);
+  private jobsService = inject(JobsService);
 
   // dp-tabs active-index bindings (drive [activeIndex] inputs)
   emailActiveTabIndex = 0;
@@ -3249,7 +3251,7 @@ export class ConnectionDetailsComponent implements OnInit {
 
     try {
       const submitted = await this.connectionsService.runCustomSeed(connectionCode, this.customSeedScript, {});
-      if (submitted?.jobId) this.followCustomSeedRun(connectionCode, submitted.jobId);
+      if (submitted?.jobId) this.followCustomSeedRun(submitted.jobId);
     } catch (err) {
       this.endCustomSeedRun();
       this.messagesService.showError(`Failed to submit script: ${err?.message || err}`);
@@ -3263,11 +3265,11 @@ export class ConnectionDetailsComponent implements OnInit {
    * stayed disabled for 40 minutes after a 63-second seed (run-all D, [duckdb] seed-wipe on the
    * Windows VM). When the WebSocket message arrives first, the run ends exactly as before.
    */
-  private followCustomSeedRun(connectionCode: string, jobId: string): void {
+  private followCustomSeedRun(jobId: string): void {
     if (!this.isCustomSeedRunning) return; // the WebSocket message came before the answer to Run
     this.customSeedRunPoll = interval(1000)
       .pipe(
-        exhaustMap(() => from(this.connectionsService.getSeedRun(connectionCode, jobId))),
+        exhaustMap(() => from(this.jobsService.getJobStatus(jobId))),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({

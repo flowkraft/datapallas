@@ -7,15 +7,15 @@ import java.util.Map;
 import org.apache.commons.io.FilenameUtils;
 
 /**
- * Tracks an async job submitted via POST /api/jobs.
- * status lifecycle: queued → running → done | failed
- * paused is reachable from running via PATCH {action:"pause"}.
+ * A job the server runs: POST /api/jobs, a resume, a file in the polling folder, a seed run.
+ * status lifecycle: queued → running → done | failed; paused from running (PATCH {action:"pause"}) and back
+ * to running on resume; cancelled (DELETE) from any status that has not ended. done, failed and cancelled end it.
  */
 public class JobRecord {
 
     public final String id;
     public final String type;
-    public volatile String status; // queued|running|paused|done|failed
+    public volatile String status; // queued|running|paused|done|failed|cancelled
     public final Map<String, Object> params;
     public final Instant startedAt;
     public volatile Instant completedAt;
@@ -53,6 +53,11 @@ public class JobRecord {
         this.resultMetadata = new LinkedHashMap<>();
     }
 
+    /** Whether the job has ended (done, failed or cancelled): its status no longer changes. */
+    public boolean isEnded() {
+        return "done".equals(status) || "failed".equals(status) || "cancelled".equals(status);
+    }
+
     /** Returns the basename to use for pause/cancel signal files. */
     public String effectiveSignalBaseName() {
         return activeJobFilePath != null && !activeJobFilePath.isBlank()
@@ -62,7 +67,7 @@ public class JobRecord {
 
     public Map<String, Object> toMap() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("id", id);
+        m.put("jobId", id);
         m.put("type", type);
         m.put("status", status);
         m.put("startedAt", startedAt.toString());

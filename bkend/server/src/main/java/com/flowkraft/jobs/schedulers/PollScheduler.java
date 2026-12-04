@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Collection;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -23,7 +24,9 @@ import org.springframework.stereotype.Component;
 import com.flowkraft.common.Constants;
 import com.flowkraft.common.Utils;
 import com.flowkraft.jobs.models.FileInfo;
+import com.flowkraft.jobs.models.JobRecord;
 import com.flowkraft.jobs.services.JobExecutionService;
+import com.flowkraft.jobs.services.JobStore;
 import com.flowkraft.jobs.services.JobsService;
 import com.flowkraft.common.AppPaths;
 
@@ -33,13 +36,16 @@ public class PollScheduler {
 	private static final Logger log = LoggerFactory.getLogger(PollScheduler.class);
 
 	@Value("${POLLING_PATH:}")
-	private String pollingPath;
+	private String pollingPath = "";
 
 	@Autowired
 	JobsService jobsService;
 
 	@Autowired
 	JobExecutionService jobExecutionService;
+
+	@Autowired
+	JobStore jobStore;
 
 	// put the new files in a waitQueue just to be sure we don't try to process
 	// incomplete files which are not yet fully copied to the "poll" folder
@@ -121,8 +127,10 @@ public class PollScheduler {
 
 					FileUtils.moveFile(polledFile, fileToProcess);
 
-					// In-process execution via JobExecutionService (replaces ShellService)
-					jobExecutionService.executeAsync(new String[] { "job", "burst", filePathToProcess }, () -> {
+					// A job like the ones POST /api/jobs starts: GET /api/jobs lists it, and its status ends
+					JobRecord job = jobStore.create("burst", Map.of("inputFile", filePathToProcess),
+							FilenameUtils.getBaseName(filePathToProcess));
+					jobExecutionService.executeTracked(new String[] { "job", "burst", filePathToProcess }, job.id, jobStore, () -> {
 						try {
 							List<FileInfo> progressFile = this.jobsService.fetchStats()
 									.filter(f -> f.fileName.endsWith(Constants.EXTENTION_PROGRESS_FILE)

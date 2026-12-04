@@ -1,11 +1,12 @@
 package com.flowkraft.starterpacks.services;
 
+import com.flowkraft.jobs.services.JobExecutionService;
 import com.flowkraft.starterpacks.dtos.ExecuteCommandResponseDto;
-import com.sourcekraft.documentburster.MainProgram;
 import com.sourcekraft.documentburster.common.StartProgress;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -14,8 +15,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Executes starter pack commands by calling MainProgram.execute() —
- * the exact same code path as running DataPallas.bat from the CLI.
+ * Executes starter pack commands through {@link JobExecutionService#executeSync} (DocumentBurster.execute),
+ * the server's one way into the engine and the code path of DataPallas.bat:
  *
  * MainProgram (picocli) → ServiceCommand.call() → CliJob.doService()
  *   → _createJobFile() (drives WebSocket progress tracking)
@@ -37,6 +38,9 @@ public class StarterPacksManagementService {
         t.setDaemon(true);
         return t;
     });
+
+    @Autowired
+    private JobExecutionService jobExecutionService;
 
     /**
      * The CLI arguments of a starter pack command, as DataPallas.bat would get them: the command split on
@@ -77,8 +81,14 @@ public class StarterPacksManagementService {
                 : null;
         executor.submit(() -> StartProgress.within(progressId, () -> {
             try {
-                new MainProgram().execute(args);
-                log.info("Command completed: {}", cmd);
+                int exitCode = jobExecutionService.executeSync(args);
+                if (exitCode == 0) {
+                    log.info("Command completed: {}", cmd);
+                } else {
+                    // The engine has already said why when it knew (the first failure stays)
+                    log.error("Command failed with exit code {}: {}", exitCode, cmd);
+                    StartProgress.fail("Failed: the command ended with exit code " + exitCode);
+                }
             } catch (Throwable e) {
                 log.error("Command failed: {}", e.getMessage(), e);
                 StartProgress.fail(e);

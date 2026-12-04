@@ -222,19 +222,16 @@ class CubeDemoSeedTabJourneyTest {
 
 		assertEquals("done", theRunsEnd(jobId).path("status").asText(),
 				"the server keeps the run's end, so the tab learns it even when it missed the WebSocket message");
-		assertEquals(HttpStatus.NOT_FOUND,
-				admin.get("/api/connections/" + CONNECTION + "/run-seed/no-such-run").getStatusCode(),
+		assertEquals("run-seed", theRunsEnd(jobId).path("type").asText(), "it is a job like the others, of its own type");
+		assertEquals(HttpStatus.NOT_FOUND, admin.get("/api/jobs/no-such-run").getStatusCode(),
 				"an unknown run is not found");
-		assertEquals(HttpStatus.NOT_FOUND,
-				admin.get("/api/connections/db-another-connection/run-seed/" + jobId).getStatusCode(),
-				"a run is found only on the connection it ran on");
 
 		assertEquals("200", inTheDatabase("SELECT COUNT(*) FROM seed_inv_invoice"),
 				"the seed that was there before the cube demo still loads through the same endpoint");
 	}
 
 	/**
-	 * What the tab does after Run: it asks GET .../run-seed/{jobId} until the run has ended. The
+	 * What the tab does after Run: it asks GET /api/jobs/{jobId} until the run has ended. The
 	 * temp script (what waitForTheRunToFinish watches) is removed just before the status becomes
 	 * done or failed, so this takes a moment at most.
 	 */
@@ -242,7 +239,7 @@ class CubeDemoSeedTabJourneyTest {
 		long until = System.currentTimeMillis() + 30_000;
 		JsonNode run = null;
 		while (System.currentTimeMillis() < until) {
-			run = json(admin.get("/api/connections/" + CONNECTION + "/run-seed/" + jobId));
+			run = json(admin.get("/api/jobs/" + jobId));
 			String status = run.path("status").asText();
 			if ("done".equals(status) || "failed".equals(status)) {
 				return run;

@@ -29,7 +29,7 @@ DELETE /api/jobs/logs/{logFileName} -> JOB_OPERATOR
 DELETE /api/jobs/quarantine -> JOB_OPERATOR
 DELETE /api/jobs/resume-file -> JOB_OPERATOR
 DELETE /api/jobs/temp/{folderName} -> JOB_OPERATOR
-DELETE /api/jobs/{id} -> JOB_OPERATOR
+DELETE /api/jobs/{jobId} -> JOB_OPERATOR
 DELETE /api/reports/{reportId} -> REPORT_AUTHOR
 # One viewer's own view of one live cube - the fields, filters and order they last looked at, and
 # whether they had the panel folded away. Not a role but a report and a person: the same
@@ -57,7 +57,6 @@ GET /api/auth/providers -> (none)
 # the limit is on databases.
 GET /api/connections -> REPORT_AUTHOR
 GET /api/connections/seed-templates -> ADMIN
-GET /api/connections/{connectionCode}/run-seed/{jobId} -> ADMIN
 GET /api/connections/{connectionCode}/seed-status -> ADMIN
 # and then by data: limitsService.assertDatabaseConnectionAllowed - a connection outside the
 # caller's limits is refused by name, not quietly emptied.
@@ -78,8 +77,8 @@ GET /api/iam/tenants -> ADMIN
 GET /api/iam/users -> ADMIN
 GET /api/jobs -> JOB_OPERATOR
 GET /api/jobs/logs -> JOB_OPERATOR
-GET /api/jobs/{id} -> JOB_OPERATOR
-GET /api/jobs/{id}/logs -> JOB_OPERATOR
+GET /api/jobs/{jobId} -> JOB_OPERATOR
+GET /api/jobs/{jobId}/logs -> JOB_OPERATOR
 # Signed in is the whole requirement, deliberately: a dashboard viewer is answered with their own groups' grants and nothing else, every other role with the published catalog. The filtering is the authorization, and it lives in the handler because it depends on who is asking.
 GET /api/me/dashboards -> (none)
 GET /api/queries/data-today/{connectionId} -> REPORT_AUTHOR
@@ -157,7 +156,7 @@ GET /api/system/test-url -> JOB_OPERATOR
 GET /api/user-variables -> REPORT_AUTHOR
 # The shared dashboard page: a share token or an embed token opens it without a session (SecurityConfig), and the handler then runs dashboardAccess.check and reportAccess.assertReportReadable. Report access, not role access.
 GET /dashboard/{reportCode} -> (none)
-PATCH /api/jobs/{id} -> JOB_OPERATOR
+PATCH /api/jobs/{jobId} -> JOB_OPERATOR
 # and then by data: limitsService.assertConnectionAllowed.
 POST /api/analytics/explore -> REPORT_AUTHOR
 # and then by data: limitsService.assertConnectionAllowed.
@@ -210,7 +209,6 @@ POST /api/iam/users/{username}/enable -> ADMIN
 # 2 are enforced, and where the refusal names the connection.
 POST /api/jobs -> JOB_OPERATOR
 POST /api/jobs/logs/tailer -> JOB_OPERATOR
-POST /api/jobs/merge-prepare-list -> JOB_OPERATOR
 # and then by data: reportAccess.assertSettingsFileRunnable on the resumed job's own configuration
 # file - resuming somebody else's job is still running it.
 POST /api/jobs/resume -> JOB_OPERATOR

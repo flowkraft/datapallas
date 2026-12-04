@@ -49,6 +49,7 @@ import com.flowkraft.iam.reports.ReportCatalog.CatalogReport;
 import com.flowkraft.iam.reports.ReportGrantAccess;
 import com.flowkraft.iam.reports.ReportNotGrantedException;
 import com.flowkraft.jobs.controllers.JobsController;
+import com.flowkraft.jobs.models.JobRequest;
 import com.flowkraft.jobs.services.JobExecutionService;
 import com.flowkraft.jobs.services.JobStore;
 import com.flowkraft.reporting.services.ReportingService;
@@ -265,7 +266,7 @@ class OwnerScenarioFullChainTest {
 		signInAs("ana", Role.REPORT_AUTHOR);
 
 		ReportNotRunnableException refused = assertThrows(ReportNotRunnableException.class,
-				() -> jobsController().submitJob(Map.of("type", "generate", "reportId", REPORT_ON_C)));
+				() -> jobsController().submitJob(generate(REPORT_ON_C)));
 
 		assertEquals(HttpStatus.FORBIDDEN, refused.getStatusCode());
 		// Not a generic 403: the sentence names the connection that stopped it, the report, and what
@@ -314,7 +315,7 @@ class OwnerScenarioFullChainTest {
 		assertNotNull(reports.getReportDetails(REPORT_ON_A).block(), "the report they picked opens");
 
 		ResponseEntity<Map<String, Object>> accepted =
-				jobsController().submitJob(Map.of("type", "generate", "reportId", REPORT_ON_A));
+				jobsController().submitJob(generate(REPORT_ON_A));
 
 		assertEquals(HttpStatus.ACCEPTED, accepted.getStatusCode());
 		assertNotNull(accepted.getBody().get("jobId"), "an accepted job comes back with an id");
@@ -342,7 +343,7 @@ class OwnerScenarioFullChainTest {
 		signInAs("ana", Role.REPORT_AUTHOR);
 
 		assertEquals(HttpStatus.ACCEPTED,
-				jobsController().submitJob(Map.of("type", "generate", "reportId", FILE_REPORT)).getStatusCode());
+				jobsController().submitJob(generate(FILE_REPORT)).getStatusCode());
 	}
 
 	// ============================================================
@@ -359,9 +360,9 @@ class OwnerScenarioFullChainTest {
 
 		JobsController jobs = jobsController();
 		assertEquals(HttpStatus.ACCEPTED,
-				jobs.submitJob(Map.of("type", "generate", "reportId", REPORT_ON_A)).getStatusCode());
+				jobs.submitJob(generate(REPORT_ON_A)).getStatusCode());
 		assertEquals(HttpStatus.ACCEPTED,
-				jobs.submitJob(Map.of("type", "generate", "reportId", REPORT_ON_C)).getStatusCode());
+				jobs.submitJob(generate(REPORT_ON_C)).getStatusCode());
 
 		// Including the one the author could not read: the administrator really gets C's rows.
 		ReportDataResult data = reports.fetchReportData(REPORT_ON_C, null, null, false, null,
@@ -380,10 +381,10 @@ class OwnerScenarioFullChainTest {
 		assertTrue(listed.contains(REPORT_ON_A), listed.toString());
 
 		assertThrows(ReportNotRunnableException.class,
-				() -> jobsController().submitJob(Map.of("type", "generate", "reportId", REPORT_ON_C)));
+				() -> jobsController().submitJob(generate(REPORT_ON_C)));
 
 		assertEquals(HttpStatus.ACCEPTED,
-				jobsController().submitJob(Map.of("type", "generate", "reportId", REPORT_ON_A)).getStatusCode());
+				jobsController().submitJob(generate(REPORT_ON_A)).getStatusCode());
 
 		ReportDataResult data = reportsController().fetchReportData(REPORT_ON_A, null, null, false, null,
 				new java.util.HashMap<>(), new MockHttpServletRequest()).block();
@@ -417,7 +418,7 @@ class OwnerScenarioFullChainTest {
 		assertFalse(listedReportIds().contains(REPORT_ON_C));
 
 		ReportNotRunnableException refused = assertThrows(ReportNotRunnableException.class,
-				() -> jobsController().submitJob(Map.of("type", "generate", "reportId", REPORT_ON_C)));
+				() -> jobsController().submitJob(generate(REPORT_ON_C)));
 		assertTrue(refused.getReason().contains(CONNECTION_C), refused.getReason());
 		assertTrue(jobStore.list(null, 100).isEmpty());
 	}
@@ -430,7 +431,7 @@ class OwnerScenarioFullChainTest {
 		assertTrue(listedReportIds().contains(REPORT_ON_A));
 		assertNotNull(reportsController().getReportDetails(REPORT_ON_A).block());
 		assertEquals(HttpStatus.ACCEPTED,
-				jobsController().submitJob(Map.of("type", "generate", "reportId", REPORT_ON_A)).getStatusCode());
+				jobsController().submitJob(generate(REPORT_ON_A)).getStatusCode());
 
 		ReportDataResult data = reportsController().fetchReportData(REPORT_ON_A, null, null, false, null,
 				new java.util.HashMap<>(), new MockHttpServletRequest()).block();
@@ -517,6 +518,11 @@ class OwnerScenarioFullChainTest {
 		ReflectionTestUtils.setField(controller, "userVariables", new UserVariables(repository));
 		ReflectionTestUtils.setField(controller, "objectMapper", new ObjectMapper());
 		return controller;
+	}
+
+	/** The body of POST /api/jobs that generates the report. */
+	private static JobRequest generate(String reportId) {
+		return new JobRequest("generate", null, reportId, null, null, null, null, null, null, null, null);
 	}
 
 	private JobsController jobsController() {

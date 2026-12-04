@@ -3658,13 +3658,14 @@ test.describe('Auth — Server: the reports a caller may run', () => {
   test('(reports) the same resume runs for the admin', async () => {
     // The other half, on the same file: if resume were simply broken, the test above would pass
     // anyway. An administrator is never limited, so the endpoint must accept exactly this request.
-    // Accepted, not finished — resume answers as soon as it has handed the file to the engine.
+    // Accepted, not finished — resume answers 202 as soon as it has handed the file to the engine,
+    // with the id of the job it started, as POST /api/jobs does.
     const admin = await login(ADMIN.username, ADMIN.password);
 
     expect(
       await statusAs(admin, 'POST', '/api/jobs/resume', { jobFilePath: RESUME_PROGRESS_FILE }),
       'an administrator resumes the very job the limited caller could not',
-    ).toBe(200);
+    ).toBe(202);
   });
 
   test('(operator) the report settings endpoint does not name a connection the caller may not use', async () => {

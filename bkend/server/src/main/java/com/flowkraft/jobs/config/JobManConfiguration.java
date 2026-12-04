@@ -50,7 +50,7 @@ public class JobManConfiguration {
 		config.setAllowCredentials(true);
 		config.setAllowedOriginPatterns(Constants.ALLOWED_ORIGIN_PATTERNS);
 		// Every method the UI's ApiService sends. PATCH is how a running job is paused and resumed
-		// (PATCH /api/jobs/{id}); without it the browser's request is refused with 403 "Invalid CORS
+		// (PATCH /api/jobs/{jobId}); without it the browser's request is refused with 403 "Invalid CORS
 		// request" before it reaches JobsController, and Pause/Resume silently do nothing.
 		config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 		// Headers stay open deliberately. CORS allowed-headers only constrains what a BROWSER will

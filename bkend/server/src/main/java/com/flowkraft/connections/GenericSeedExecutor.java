@@ -10,7 +10,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,7 +51,7 @@ public class GenericSeedExecutor {
     @Autowired
     private JobStore jobStore;
 
-    /** The JobRecord type of a seed run (see findRun). */
+    /** The JobRecord type of a seed run. */
     static final String RUN_SEED_JOB_TYPE = "run-seed";
 
     // ── Public API ────────────────────────────────────────────────────────────
@@ -64,7 +63,7 @@ public class GenericSeedExecutor {
      * CliJob._createJobFile(), and sends the on.process.complete WebSocket event.
      *
      * The run is also a JobRecord, so its end is kept: the Seed tab follows it by
-     * jobId (findRun, GET .../run-seed/{jobId}) instead of depending on that one
+     * jobId (GET /api/jobs/{jobId}) instead of depending on that one
      * WebSocket message, which the server pushes once to whoever is connected at
      * that moment and which a UI reconnecting after a drop (30 s) never gets.
      *
@@ -121,18 +120,6 @@ public class GenericSeedExecutor {
         result.put("submitted", true);
         result.put("jobId",     run.id);
         return result;
-    }
-
-    /**
-     * The state of a seed run that execute() started on this connection: the JobRecord's map
-     * (status queued|running|done|failed, resultMetadata.error when it failed). Empty when there
-     * is no such run on this connection, or the in-memory job list has dropped it.
-     */
-    public Optional<Map<String, Object>> findRun(String connectionCode, String jobId) {
-        return jobStore.find(jobId)
-                .filter(rec -> RUN_SEED_JOB_TYPE.equals(rec.type)
-                        && connectionCode.equals(rec.params.get("connectionCode")))
-                .map(JobRecord::toMap);
     }
 
     /**

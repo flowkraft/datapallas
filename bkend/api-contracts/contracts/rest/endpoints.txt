@@ -23,7 +23,7 @@ DELETE /api/jobs/logs/{logFileName} | path: logFileName | params: - | body: - | 
 DELETE /api/jobs/quarantine | path: - | params: - | body: - | answer: Mono<ResponseEntity<Void>>
 DELETE /api/jobs/resume-file | path: - | params: path | body: - | answer: ResponseEntity<Void>
 DELETE /api/jobs/temp/{folderName} | path: folderName | params: - | body: - | answer: Mono<ResponseEntity<Void>>
-DELETE /api/jobs/{id} | path: id | params: - | body: - | answer: ResponseEntity<Void>
+DELETE /api/jobs/{jobId} | path: jobId | params: - | body: - | answer: ResponseEntity<Void>
 DELETE /api/reports/{reportId} | path: reportId | params: - | body: - | answer: Mono<ResponseEntity<Void>>
 DELETE /api/reports/{reportId}/cube/{componentId}/my-view | path: reportId, componentId | params: - | body: - | answer: ResponseEntity<Void>
 DELETE /api/system/fs | path: - | params: path | body: - | answer: Mono<Boolean>
@@ -37,7 +37,6 @@ GET /api/auth/me | path: - | params: - | body: - | answer: ResponseEntity<Identi
 GET /api/auth/providers | path: - | params: - | body: - | answer: ResponseEntity<List<FederatedLogin>>
 GET /api/connections | path: - | params: type? | body: - | answer: Flux<ConnectionFileInfo>
 GET /api/connections/seed-templates | path: - | params: - | body: - | answer: Mono<List<Map<String, Object>>>
-GET /api/connections/{connectionCode}/run-seed/{jobId} | path: connectionCode, jobId | params: - | body: - | answer: Mono<ResponseEntity<Map<String, Object>>>
 GET /api/connections/{connectionCode}/seed-status | path: connectionCode | params: - | body: - | answer: Mono<Map<String, Object>>
 GET /api/connections/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<Object>
 GET /api/connections/{connectionId}/metadata/{type} | path: connectionId, type | params: - | body: - | answer: Mono<ResponseEntity<Map<String, String>>>
@@ -56,8 +55,8 @@ GET /api/iam/tenants | path: - | params: - | body: - | answer: List<Tenant>
 GET /api/iam/users | path: - | params: tenantCode? | body: - | answer: List<TenantUserDto>
 GET /api/jobs | path: - | params: status?, limit? | body: - | answer: ResponseEntity<List<Map<String, Object>>>
 GET /api/jobs/logs | path: - | params: - | body: - | answer: Flux<FileInfo>
-GET /api/jobs/{id} | path: id | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
-GET /api/jobs/{id}/logs | path: id | params: - | body: - | answer: SseEmitter
+GET /api/jobs/{jobId} | path: jobId | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/jobs/{jobId}/logs | path: jobId | params: - | body: - | answer: SseEmitter
 GET /api/me/dashboards | path: - | params: - | body: - | answer: MyDashboardsDto
 GET /api/queries/data-today/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<Map<String, Object>>
 GET /api/queries/schema/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<SchemaInfo>
@@ -111,7 +110,7 @@ GET /swagger-ui.html | path: - | params: - | body: - | answer: ResponseEntity<Vo
 GET /v3/api-docs | path: - | params: apiDocsUrl? | body: - | answer: byte[]
 GET /v3/api-docs.yaml | path: - | params: apiDocsUrl? | body: - | answer: byte[]
 GET /v3/api-docs/swagger-config | path: - | params: - | body: - | answer: Map<String, Object>
-PATCH /api/jobs/{id} | path: id | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+PATCH /api/jobs/{jobId} | path: jobId | params: - | body: JobActionRequest {action} | answer: ResponseEntity<Map<String, Object>>
 POST /api/analytics/explore | path: - | params: - | body: ExploreRequest {connectionCode, fields, limit, selections, tableName, tableSchema} | answer: ResponseEntity<?>
 POST /api/analytics/file-sample | path: - | params: - | body: Map | answer: ResponseEntity<?>
 POST /api/analytics/file-schema | path: - | params: - | body: Map | answer: ResponseEntity<?>
@@ -146,10 +145,9 @@ POST /api/iam/tenants | path: - | params: - | body: Map | answer: ResponseEntity
 POST /api/iam/users | path: - | params: - | body: CreateUserRequestDto {email, groupIds, password, role, tenantCode, username} | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/disable | path: username | params: - | body: - | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/enable | path: username | params: - | body: - | answer: ResponseEntity<?>
-POST /api/jobs | path: - | params: - | body: Map | answer: ResponseEntity<Map<String, Object>>
+POST /api/jobs | path: - | params: - | body: JobRequest {burst, files, input, inputFile, outputName, params, reportId, testAll, testList, testRandom, type} | answer: ResponseEntity<Map<String, Object>>
 POST /api/jobs/logs/tailer | path: - | params: - | body: TailCommandInfo {command, fileName} | answer: Mono<ResponseEntity<Void>>
-POST /api/jobs/merge-prepare-list | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, String>>>
-POST /api/jobs/resume | path: - | params: - | body: Map | answer: ResponseEntity<Void>
+POST /api/jobs/resume | path: - | params: - | body: JobResumeRequest {cleanupPath, jobFilePath} | answer: ResponseEntity<Map<String, Object>>
 POST /api/jobs/upload-and-burst | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
 POST /api/jobs/upload-and-burst-many | path: - | params: files (part) | body: - | answer: Flux<FileInfo>
 POST /api/jobs/upload-and-qa | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
