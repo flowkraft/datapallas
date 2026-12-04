@@ -583,7 +583,7 @@ class CubeCountrySalesDashboardTest {
 
 	// ── Helpers ──────────────────────────────────────────────────────────────────
 
-	/** The SQL the canvas freezes: what {@code POST /api/cubes/{id}/generate-sql} answers. */
+	/** The SQL the canvas freezes: what {@code POST /api/cubes/{id}/sql} answers. */
 	private static String frozenSql(Map<String, Object> selection) throws Exception {
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(Files.readString(Path.of(SHOP)));
 		CubeQuery query = CubeSqlGenerator.buildQuery(cube, selection, "duckdb");

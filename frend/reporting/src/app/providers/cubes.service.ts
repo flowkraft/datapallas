@@ -70,21 +70,21 @@ export class CubesService {
     return this.apiService.post('/cubes/parse-dsl', { dslCode, cubeName });
   }
 
-  async generateSqlFromDsl(
+  async sqlOfDsl(
     dslCode: string,
     connectionId: string,
-    selectedDimensions: string[],
-    selectedMeasures: string[],
-    selectedSegments: string[] = [],
+    dimensions: string[],
+    measures: string[],
+    segments: string[] = [],
     cubeName?: string | null,
     filters: any[] = [],
   ): Promise<{ sql: string; dialect: string }> {
-    return this.apiService.post('/cubes/generate-sql', {
+    return this.apiService.post('/cubes/sql', {
       dslCode,
       connectionId,
-      selectedDimensions,
-      selectedMeasures,
-      selectedSegments,
+      dimensions,
+      measures,
+      segments,
       cubeName,
       filters,
     });
@@ -105,26 +105,6 @@ export class CubesService {
     return this.apiService.post(
       `/cubes/${encodeURIComponent(cubeId)}/filter-options`,
       { dimension, connectionId, cubeName, search },
-    );
-  }
-
-  async generateSql(
-    cubeId: string,
-    connectionId: string,
-    selectedDimensions: string[],
-    selectedMeasures: string[],
-    selectedSegments: string[] = [],
-    cubeName?: string | null,
-  ): Promise<{ sql: string; dialect: string }> {
-    return this.apiService.post(
-      `/cubes/${encodeURIComponent(cubeId)}/generate-sql`,
-      {
-        connectionId,
-        selectedDimensions,
-        selectedMeasures,
-        selectedSegments,
-        cubeName,
-      },
     );
   }
 }

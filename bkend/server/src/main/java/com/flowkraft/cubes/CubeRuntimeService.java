@@ -86,9 +86,7 @@ public class CubeRuntimeService {
 	public static final int MAX_LIMIT = 5000;
 
 	/**
-	 * The keys a runtime request may carry. The three the editor's older screens still send
-	 * ({@code selectedDimensions} and its two siblings) are not among them: the runtime is new, and
-	 * one spelling is enough.
+	 * The keys a runtime request may carry: the author's {@code /sql} reads the same ones.
 	 */
 	private static final List<String> QUERY_KEYS = List.of(
 			"dimensions", "measures", "segments", "granularities", "filters", "order", "limit", "totals",

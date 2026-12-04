@@ -41,7 +41,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.analytics.controllers.AnalyticsController;
-import com.flowkraft.analytics.engine.dto.ExploreRequest;
 import com.flowkraft.analytics.engine.dto.PivotRequest;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.connections.ConnectionsController;
@@ -437,11 +436,6 @@ class ConnectionLimitsEnforcementTest {
 	}
 
 	@Test
-	void exploringATableOnABlockedConnectionIsRefused() {
-		assertThrows(ConnectionNotAllowedException.class, () -> analyticsController().explore(exploreOf(BLOCKED)));
-	}
-
-	@Test
 	void pivotingATableOnABlockedConnectionIsRefused() {
 		assertThrows(ConnectionNotAllowedException.class,
 				() -> analyticsController().executePivot(pivotOfATable(BLOCKED), null, null));
@@ -480,7 +474,6 @@ class ConnectionLimitsEnforcementTest {
 	void anUnlimitedAuthorKeepsTodaysPathThroughTheAnalyticsEndpoints() {
 		signInAs("free", Role.REPORT_AUTHOR);
 
-		assertNotRefused(() -> analyticsController().explore(exploreOf(BLOCKED)));
 		assertNotRefused(() -> analyticsController().queryFile(fileRequest(BLOCKED)));
 		assertNotRefused(() -> analyticsController().executePivot(pivotOfATable(BLOCKED), null, null));
 	}
@@ -675,14 +668,6 @@ class ConnectionLimitsEnforcementTest {
 		ReflectionTestUtils.setField(controller, "reportAccess", mock(ReportAccess.class));
 		ReflectionTestUtils.setField(controller, "limitsService", limitsService);
 		return controller;
-	}
-
-	private static ExploreRequest exploreOf(String conncode) {
-		ExploreRequest request = new ExploreRequest();
-		request.setConnectionId(conncode);
-		request.setTableName("employees");
-		request.setFields(List.of("salary"));
-		return request;
 	}
 
 	private static PivotRequest pivotOfATable(String conncode) {

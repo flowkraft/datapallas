@@ -3,7 +3,7 @@ package com.flowkraft.analytics.engine;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -95,59 +95,59 @@ public class DuckDBPivotProcessorTest {
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #3  Filtered pivot — WHERE clause from array-format filters
-	//     "Show revenue by product but only for East and West regions."
-	//     Verifies IN clause generation from array-format filter values.
+	// #3  Filtered pivot — the values the user unticked are left out
+	//     "Show revenue by product, without the North and South regions."
+	//     The request carries the browser engine's valueFilter: true = left out.
 	//     Used by: CRM, ERP — any filtered analysis
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testSumWithArrayFilters() {
+	public void testValueFilterLeavesTheTickedValuesOut() {
+		// given: North and South unticked in the region filter
 		PivotRequest request = new PivotRequest();
 		request.setTableName("sales");
 		request.setRows(Arrays.asList("product"));
 		request.setVals(Arrays.asList("revenue"));
 		request.setAggregatorName("Sum");
+		Map<String, Boolean> region = new LinkedHashMap<>();
+		region.put("North", true);
+		region.put("South", true);
+		request.setValueFilter(Map.of("region", region));
 
-		Map<String, Object> filters = new HashMap<>();
-		filters.put("region", Arrays.asList("East", "West"));
-		request.setFilters(filters);
-
+		// when
 		String sql = processor.generateSQL(request);
 
-		assertTrue(sql.contains("WHERE"));
-		assertTrue(sql.contains("\"region\" IN ('East', 'West')"));
+		// then: every other region stays, and so do the rows with no region (as in the browser)
+		assertTrue(sql.contains(" WHERE (\"region\" IS NULL OR \"region\" NOT IN ('North', 'South'))"), sql);
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #4  Object-format filters (react-pivottable's valueFilter shape)
-	//     { "region": { "East": true, "West": true, "North": false } }
-	//     Only truthy values are included in the WHERE IN clause.
-	//     Used by: Frontend — react-pivottable sends filters in this shape
+	// #4  A value marked false is not left out; an attribute with none left out adds no condition
+	//     The browser engine treats only true as left out.
+	//     Used by: Frontend — the pivot table sends its valueFilter as it is
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testSumWithObjectFormatFilters() {
+	public void testValueFilterKeepsTheValuesMarkedFalse() {
+		// given
 		PivotRequest request = new PivotRequest();
 		request.setTableName("sales");
 		request.setRows(Arrays.asList("product"));
 		request.setVals(Arrays.asList("revenue"));
 		request.setAggregatorName("Sum");
+		Map<String, Boolean> region = new LinkedHashMap<>();
+		region.put("North", true);
+		region.put("East", false);
+		Map<String, Map<String, Boolean>> valueFilter = new LinkedHashMap<>();
+		valueFilter.put("region", region);
+		valueFilter.put("product", Map.of("Widget", false));
+		request.setValueFilter(valueFilter);
 
-		Map<String, Object> regionFilter = new HashMap<>();
-		regionFilter.put("East", true);
-		regionFilter.put("West", true);
-		regionFilter.put("North", false);
-
-		Map<String, Object> filters = new HashMap<>();
-		filters.put("region", regionFilter);
-		request.setFilters(filters);
-
+		// when
 		String sql = processor.generateSQL(request);
 
-		assertTrue(sql.contains("WHERE"));
-		assertTrue(sql.contains("\"region\" IN ("));
-		assertTrue(sql.contains("'East'"));
-		assertTrue(sql.contains("'West'"));
-		assertFalse(sql.contains("'North'"));
+		// then
+		assertTrue(sql.contains("NOT IN ('North')"), sql);
+		assertFalse(sql.contains("'East'"), sql);
+		assertFalse(sql.contains("'Widget'"), sql);
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════

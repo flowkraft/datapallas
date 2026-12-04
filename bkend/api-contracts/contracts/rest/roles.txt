@@ -158,7 +158,6 @@ GET /api/user-variables -> REPORT_AUTHOR
 GET /dashboard/{reportId} -> (none)
 PATCH /api/jobs/{jobId} -> JOB_OPERATOR
 # and then by data: limitsService.assertConnectionAllowed.
-POST /api/analytics/explore -> REPORT_AUTHOR
 # and then by data: limitsService.assertConnectionAllowed.
 POST /api/analytics/file-sample -> REPORT_AUTHOR
 # and then by data: limitsService.assertConnectionAllowed.
@@ -182,12 +181,12 @@ POST /api/connections/{connectionId}/test-database -> ADMIN
 POST /api/connections/{connectionId}/test-email -> ADMIN
 POST /api/connections/{connectionId}/test-sms -> ADMIN
 POST /api/cubes -> REPORT_AUTHOR
-POST /api/cubes/generate-sql -> REPORT_AUTHOR
+POST /api/cubes/sql -> REPORT_AUTHOR
 POST /api/cubes/parse-dsl -> REPORT_AUTHOR
 POST /api/cubes/{cubeId}/drill -> REPORT_AUTHOR
 POST /api/cubes/{cubeId}/duplicate -> REPORT_AUTHOR
 POST /api/cubes/{cubeId}/filter-options -> REPORT_AUTHOR
-POST /api/cubes/{cubeId}/generate-sql -> REPORT_AUTHOR
+POST /api/cubes/{cubeId}/sql -> REPORT_AUTHOR
 POST /api/cubes/{cubeId}/query -> REPORT_AUTHOR
 # and then by data: limitsService.assertConnectionAllowed on the connection the DSL names.
 POST /api/dsl/{type}/parse -> REPORT_AUTHOR

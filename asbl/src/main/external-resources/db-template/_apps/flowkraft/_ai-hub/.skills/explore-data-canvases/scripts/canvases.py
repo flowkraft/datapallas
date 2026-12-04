@@ -101,7 +101,7 @@ def changes(path):
     return out
 
 
-# What generate-sql reads of a cube widget's selection (the page's own call: generateCubeSql in lib/explore-data/rb-api.ts).
+# What /cubes/{id}/sql reads of a cube widget's selection (the page's own call: generateCubeSql in lib/explore-data/rb-api.ts).
 SELECTION_KEYS = (("dimensions", []), ("measures", []), ("segments", []), ("granularities", {}), ("filters", []), ("order", []),
                   ("limit", None))
 
@@ -164,7 +164,7 @@ def main(argv=None):
         elif a.cmd == "cube-sql":
             sel = cube_selection(a.selection)
             body = {"connectionId": a.connection, **{k: sel.get(k, empty) for k, empty in SELECTION_KEYS}, "cubeName": a.cube_name}
-            answer = call("POST", "/cubes/" + urllib.parse.quote(a.cube_id, safe="") + "/generate-sql", body) or {}
+            answer = call("POST", "/cubes/" + urllib.parse.quote(a.cube_id, safe="") + "/sql", body) or {}
             print(answer.get("sql", ""))
         return 0
     except ValueError as e:

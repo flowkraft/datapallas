@@ -234,7 +234,7 @@ class FullChainAuthorJourneyTest {
 		assertTrue(tableNames(schema).contains(TABLE),
 				"the schema really came from this database: " + tableNames(schema));
 
-		// 3 — the four ways an author interrogates a database before writing a report.
+		// 3 — the three ways an author interrogates a database before writing a report.
 		JsonNode rows = json(author.postJson("/api/queries/run-sql",
 				Map.of("connectionId", CONNECTION_A, "sql", QUERY)));
 		assertEquals(countCustomers(), rows.path("rowCount").asInt(),
@@ -245,11 +245,6 @@ class FullChainAuthorJourneyTest {
 				Map.of("dslCode", CHART_DSL, "connectionId", CONNECTION_A)));
 		assertEquals("bar", chart.path("options").path("type").asText(),
 				"the DSL parsed into the chart it describes: " + chart);
-
-		JsonNode explored = json(author.postJson("/api/analytics/explore",
-				Map.of("connectionId", CONNECTION_A, "tableName", TABLE, "fields", List.of("Country"))));
-		assertTrue(explored.toString().contains("Country"),
-				"the explore answered about the field it was asked about: " + explored);
 
 		JsonNode pivotOfATable = json(author.postJson("/api/analytics/pivot", pivotBody()));
 		assertTrue(cellCount(pivotOfATable) > 0, "a pivot with no cells is not a pivot: " + pivotOfATable);
@@ -328,9 +323,6 @@ class FullChainAuthorJourneyTest {
 				Map.of("connectionId", CONNECTION_C, "sql", QUERY)), "run-sql");
 		refused(author.postJson("/api/dsl/chart/parse",
 				Map.of("dslCode", CHART_DSL, "connectionId", CONNECTION_C)), "the DSL parser");
-		refused(author.postJson("/api/analytics/explore",
-				Map.of("connectionId", CONNECTION_C, "tableName", TABLE, "fields", List.of("Country"))),
-				"explore");
 		refused(author.postJson("/api/analytics/pivot", pivotBodyOn(CONNECTION_C)), "a pivot by table");
 		refused(author.postJson("/api/queries/run-script",
 				Map.of("connectionId", CONNECTION_C, "script", "return [[one: 1]]")), "run-script");

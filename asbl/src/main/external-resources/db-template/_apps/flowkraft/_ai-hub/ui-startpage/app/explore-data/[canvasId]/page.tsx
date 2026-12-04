@@ -62,7 +62,6 @@ function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, keep
     editMode: true,
     exportedReportCode: (canvas.exportedReportCode as string) || null,
     exploreSelections: [],
-    exploreFieldStates: {},
     exploreVersion: 0,
   });
   const signature = publishSignature(canvas.name as string, (canvas.connectionId as string) || null, (canvas.state as string) || "{}");

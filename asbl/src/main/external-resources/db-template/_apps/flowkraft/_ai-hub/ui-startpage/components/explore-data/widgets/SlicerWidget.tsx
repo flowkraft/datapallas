@@ -2,10 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { executeQuery, exploreAssociations, fetchSchema, getConnectionType } from "@/lib/explore-data/rb-api";
+import { executeQuery, fetchSchema, getConnectionType } from "@/lib/explore-data/rb-api";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { buildDistinctValuesSql } from "@/lib/explore-data/sql-builder";
-import { selectableFieldsForTable, slicerNarrowingLines, slicerTableKeyOf } from "@/lib/explore-data/slicer-filters";
+import {
+  selectableFieldsForTable,
+  selectedValuesOf,
+  slicerGreys,
+  slicerNarrowingLines,
+  slicerParamValues,
+  slicerTableKeyOf,
+} from "@/lib/explore-data/slicer-filters";
 import { asTableRef, findTable } from "@/lib/explore-data/table-ref";
 import { autoSlicerField, probeCardinality, classifyColumn } from "@/lib/explore-data/smart-defaults";
 import { useRbElementReady } from "./useRbElementReady";
@@ -38,10 +45,7 @@ export function SlicerWidget({ widgetId }: SlicerWidgetProps) {
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
   const connectionId = useCanvasStore((s) => s.connectionId);
   const exploreSelections = useCanvasStore((s) => s.exploreSelections);
-  const exploreFieldStates = useCanvasStore((s) => s.exploreFieldStates);
-  const exploreVersion = useCanvasStore((s) => s.exploreVersion);
   const toggleExploreSelection = useCanvasStore((s) => s.toggleExploreSelection);
-  const setExploreFieldStates = useCanvasStore((s) => s.setExploreFieldStates);
   const widgets = useCanvasStore((s) => s.widgets);
   const updateWidgetDataSource = useCanvasStore((s) => s.updateWidgetDataSource);
 
@@ -54,6 +58,12 @@ export function SlicerWidget({ widgetId }: SlicerWidgetProps) {
   const [slicerEl, setSlicerEl] = useState<HTMLElement | null>(null);
   const ready = useRbElementReady("rb-slicer");
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
+  // The greys, with the picks they were read for (`pickParamsKey` below): greys read for other picks
+  // are not shown.
+  const [greysRead, setGreysRead] = useState<{
+    picks: string;
+    greys: { associated: string[]; excluded: string[] };
+  } | null>(null);
   const [loading, setLoading] = useState(false);
   const [autoBusy, setAutoBusy] = useState(false);
   const [autoErr, setAutoErr] = useState<string | null>(null);
@@ -115,10 +125,9 @@ export function SlicerWidget({ widgetId }: SlicerWidgetProps) {
     // its report for the widget's own rows and counted the values of whatever came back, which is the
     // first 500 rows of the table and not its values.
     //
-    // The published one carries the other slicers' conditions as well, and the slicer here does not:
-    // this one shows every value and greys them by what `/api/analytics/explore` answers, while a
-    // published slicer - which may not ask that endpoint - reads its greys off this query instead
-    // (`slicerNarrowingLines` says why, and `RbSlicer` does the reading).
+    // The published one carries the other slicers' conditions as well, and the list here does not:
+    // this one is every value, and the greys come from the published query run with the picks
+    // (the effect below), the same way a published slicer reads them (`slicerNarrowingLines`).
     const published = buildDistinctValuesSql(
       tableRef,
       field,
@@ -136,27 +145,43 @@ export function SlicerWidget({ widgetId }: SlicerWidgetProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionId, field, table, tableSchema, otherSlicerFieldsKey]);
 
-  // Recompute associative-exploration field states. Reads slicer fields
-  // from each widget's dslConfig.field (canonical Map), not legacy filterField.
+  // The greys: the value query narrowed by the other fields' picks, against the whole list. The
+  // picks travel as the slicer parameters, and a field nothing is picked in is a line the server
+  // does not apply (`SqlParameterLines.linesThatApply`). They are kept as one string, so the effect
+  // runs again when a pick changes and not each time the canvas's widgets do.
+  const pickParamsKey = JSON.stringify(slicerParamValues(widgets, exploreSelections));
+  const pickedElsewhere = (otherSlicerFieldsKey ? otherSlicerFieldsKey.split(",") : [])
+    .some((f) => selectedValuesOf(exploreSelections, f).length > 0);
+  const greys = pickedElsewhere && greysRead?.picks === pickParamsKey ? greysRead.greys : null;
   useEffect(() => {
-    if (!connectionId || !table || exploreSelections.length === 0) return;
-
-    const slicerFields = widgets
-      .filter((w) => w.type === "slicer")
-      .map((w) => (w.displayConfig?.dslConfig as SlicerDslOptions | undefined)?.field)
-      .filter((f): f is string => typeof f === "string" && f.length > 0);
-
-    if (slicerFields.length === 0) return;
-
-    exploreAssociations(connectionId, tableRef, exploreSelections, slicerFields)
-      .then((res) => setExploreFieldStates(res.fieldStates))
-      .catch((err) => console.warn("Explore failed:", err));
-  }, [connectionId, table, tableSchema, exploreVersion]);
+    if (!connectionId || !field || !table || !pickedElsewhere) return;
+    const otherFields = otherSlicerFieldsKey.split(",");
+    const dialect = dialectFor(getConnectionType(connectionId));
+    const narrowed = buildDistinctValuesSql(
+      asTableRef(table, tableSchema),
+      field,
+      DISTINCT_VALUES_LIMIT,
+      dialect,
+      slicerNarrowingLines(otherFields, dialect),
+    );
+    const pickParams: Record<string, string> = JSON.parse(pickParamsKey);
+    let current = true;
+    executeQuery(connectionId, narrowed, pickParams)
+      .then((res) => {
+        if (current) {
+          setGreysRead({
+            picks: pickParamsKey,
+            greys: slicerGreys(rows.map((r) => r[field]), res.data.map((r) => r[field])),
+          });
+        }
+      })
+      .catch((err) => console.warn("The slicer's narrowed values failed:", err));
+    return () => { current = false; };
+  }, [connectionId, field, table, tableSchema, otherSlicerFieldsKey, pickedElsewhere, pickParamsKey, rows]);
 
   useEffect(() => {
     if (!slicerEl || !field) return;
 
-    const fieldStates = exploreFieldStates[field];
     const selectedSet = exploreSelections.filter((s) => s.field === field).map((s) => s.value);
 
     // Sort pick: explicit dslMap.sort wins; else infer from value type.
@@ -215,9 +240,9 @@ export function SlicerWidget({ widgetId }: SlicerWidgetProps) {
     el.height = cfgHeight;
     el.data = rows;
     el.selectedValues = selectedSet;
-    el.associatedValues = fieldStates ? fieldStates.associated : null;
-    el.excludedValues = fieldStates ? fieldStates.excluded : null;
-  }, [slicerEl, rows, field, exploreSelections, exploreFieldStates, dslMap]);
+    el.associatedValues = greys ? greys.associated : null;
+    el.excludedValues = greys ? greys.excluded : null;
+  }, [slicerEl, rows, field, exploreSelections, greys, dslMap]);
 
   useEffect(() => {
     if (!slicerEl) return;

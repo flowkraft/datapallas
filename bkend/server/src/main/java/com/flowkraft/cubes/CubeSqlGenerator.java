@@ -62,19 +62,15 @@ public class CubeSqlGenerator {
 	/**
 	 * One structured query, from the request the caller sent.
 	 *
-	 * <p>The request may speak either language. {@code dimensions}, {@code measures},
-	 * {@code segments}, {@code granularities}, {@code filters}, {@code order} and {@code limit} are
-	 * the structured form; {@code selectedDimensions}, {@code selectedMeasures} and
-	 * {@code selectedSegments} are what the Angular editor, the report datasource screen and the
-	 * canvas send today, and each of them is read whenever its structured twin is absent. Sending
-	 * the same fields either way gives the same SQL.
+	 * <p>The request's keys: {@code dimensions}, {@code measures}, {@code segments},
+	 * {@code granularities}, {@code filters}, {@code order} and {@code limit}.
 	 */
 	@SuppressWarnings("unchecked")
 	public static CubeQuery buildQuery(CubeOptions cube, Map<String, Object> request, String dbVendor) {
 
-		List<String> dimensions = new ArrayList<>(requestedList(request, "dimensions", "selectedDimensions"));
-		List<String> measures = requestedList(request, "measures", "selectedMeasures");
-		List<String> segments = requestedList(request, "segments", "selectedSegments");
+		List<String> dimensions = new ArrayList<>(requestedList(request, "dimensions"));
+		List<String> measures = requestedList(request, "measures");
+		List<String> segments = requestedList(request, "segments");
 
 		// A granularity may arrive either as a map or already glued to the dimension's name, the
 		// form Cube.js uses. Inside, there is only the glued form.
@@ -118,12 +114,11 @@ public class CubeSqlGenerator {
 		return build(cube, dimensions, measures, segments, order, filters, limit, dbVendor);
 	}
 
-	/** A request key, or the older key that says the same thing when the new one is absent. */
+	/** A request key's list of names; none when the key is absent. */
 	@SuppressWarnings("unchecked")
-	private static List<String> requestedList(Map<String, Object> request, String key, String oldKey) {
+	private static List<String> requestedList(Map<String, Object> request, String key) {
 
 		Object value = request.get(key);
-		if (!(value instanceof List)) value = request.get(oldKey);
 		if (!(value instanceof List)) return List.of();
 
 		List<String> names = new ArrayList<>();

@@ -164,7 +164,7 @@ public class CubesController {
 	 * {@link CubeFilterOptions}'s, so the runtime twin of this endpoint answers exactly the same.
 	 * Without a {@code connectionId} the cube's own saved connection is read, which is what the
 	 * editor means every time; without a {@code cubeName} the name the file keeps this cube under
-	 * is, exactly as generate-sql does it.
+	 * is, exactly as {@code /sql} does it.
 	 */
 	@PostMapping(value = "/{cubeId}/filter-options", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> filterOptions(
@@ -289,19 +289,19 @@ public class CubesController {
 	// SQL Generation
 	// ═══════════════════════════════════════════════════════════════════════════
 
-	/** Generate SQL directly from DSL code (no saved cube needed — for live preview) */
+	/** The SQL of a selection on a cube given as DSL code (no saved cube needed — for live preview). */
 	@SuppressWarnings("unchecked")
-	@PostMapping(value = "/generate-sql", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public Mono<Map<String, Object>> generateSqlFromDsl(@RequestBody Map<String, Object> request) throws Exception {
+	@PostMapping(value = "/sql", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public Mono<Map<String, Object>> sqlOfDsl(@RequestBody Map<String, Object> request) throws Exception {
 		String dslCode = (String) request.get("dslCode");
 		limitsSandbox.check(dslCode);
 		CubeOptions cube = cubesService.parseDsl(dslCode);
-		return generateSqlInternal(cube, request);
+		return sqlOf(cube, request);
 	}
 
-	/** Generate vendor-specific SQL from cube metadata + user field selections */
-	@PostMapping(value = "/{cubeId}/generate-sql", consumes = MediaType.APPLICATION_JSON_VALUE)
-	public Mono<Map<String, Object>> generateSql(
+	/** The vendor's SQL of a selection on a saved cube. */
+	@PostMapping(value = "/{cubeId}/sql", consumes = MediaType.APPLICATION_JSON_VALUE)
+	public Mono<Map<String, Object>> sqlOfCube(
 			@PathVariable String cubeId,
 			@RequestBody Map<String, Object> request) throws Exception {
 		Map<String, Object> cubeData = cubesService.load(cubeId);
@@ -312,17 +312,17 @@ public class CubesController {
 		// A cube kept under a name in its file is picked by that name, unless the caller names another.
 		Map<String, Object> asked = new LinkedHashMap<>(request);
 		asked.putIfAbsent("cubeName", cubeData.get("cubeName"));
-		return generateSqlInternal(cube, asked);
+		return sqlOf(cube, asked);
 	}
 
 	/**
 	 * Shared core for both SQL-generation endpoints. Resolves the DB vendor from the
 	 * connection (so dialect-specific SQL can be emitted) and runs the generator.
 	 * The DSL parsing is the only step that differs between the two endpoints —
-	 * see {@link #getSql} (inline DSL) and {@link #generateSql} (saved cube).
+	 * see {@link #sqlOfDsl} (inline DSL) and {@link #sqlOfCube} (saved cube).
 	 */
 	@SuppressWarnings("unchecked")
-	private Mono<Map<String, Object>> generateSqlInternal(CubeOptions cube, Map<String, Object> request) throws Exception {
+	private Mono<Map<String, Object>> sqlOf(CubeOptions cube, Map<String, Object> request) throws Exception {
 		String connectionId = (String) request.get("connectionId");
 
 		// A request either names a connection, whose settings say which database it is, or names
@@ -347,8 +347,7 @@ public class CubesController {
 		// file's unnamed cube answers, and a file that has none says so, with the names it does have.
 		CubeOptions picked = CubeSqlGenerator.pickCube(cube, (String) request.get("cubeName"));
 
-		// One structured query: the new request keys, and the three old lists wherever they are what
-		// the caller sent. Design time shows the SQL with its values written in, because there is
+		// One structured query, from the request's keys. Design time shows the SQL with its values written in, because there is
 		// nothing to bind them to; params go with it, for whoever wants to see what was bound.
 		CubeQuery query = CubeSqlGenerator.buildQuery(picked, request, dbVendor);
 

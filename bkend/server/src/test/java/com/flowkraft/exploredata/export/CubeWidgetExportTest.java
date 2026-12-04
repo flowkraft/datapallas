@@ -283,7 +283,7 @@ class CubeWidgetExportTest {
 	}
 
 	/**
-	 * The SQL the canvas freezes: exactly what {@code POST /api/cubes/{id}/generate-sql} answers for
+	 * The SQL the canvas freezes: exactly what {@code POST /api/cubes/{id}/sql} answers for
 	 * this selection, values written in, because that is what the canvas stores on the widget.
 	 */
 	private static String frozenSql(Map<String, Object> selection) throws Exception {

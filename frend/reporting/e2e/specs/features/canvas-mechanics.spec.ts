@@ -4371,8 +4371,8 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
       await expect(page.locator('#selectionBar'), 'and the chips bar goes with the picks')
         .toHaveCount(0);
 
-      // + the grey-outs, which a published slicer reads off its own list (it may not ask
-      //   /api/analytics/explore): a mobile_app order only ever ships on a phone, so with
+      // + the grey-outs, which a published slicer reads off its own list, narrowed by the
+      //   other slicers' picks: a mobile_app order only ever ships on a phone, so with
       //   mobile_app picked the other devices are the values that would answer no row.
       await pClick(page, pubChannelSlicer, 'mobile_app');
       for (const device of pDevicesOf('mobile_app')) {

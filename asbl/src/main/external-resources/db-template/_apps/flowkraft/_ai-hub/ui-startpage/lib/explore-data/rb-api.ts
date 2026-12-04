@@ -7,7 +7,6 @@
 
 import type { SchemaInfo, ConnectionInfo, QueryResult } from "./types";
 import type { CubeSelection } from "@/lib/stores/canvas-store";
-import { asTableRef, type TableRef } from "./table-ref";
 
 const RB_BASE = "/api/dp";
 
@@ -259,11 +258,11 @@ export async function fetchCube(cubeId: string): Promise<{ id: string; name: str
   return res.json();
 }
 
-/** The generate-sql calls not answered yet. */
+/** The cube SQL calls not answered yet. */
 const cubeSqlNotAnswered = new Set<Promise<string>>();
 
 /**
- * Settles once every generate-sql asked so far has answered. A cube widget takes a new selection only
+ * Settles once every cube SQL call asked so far has answered. A cube widget takes a new selection only
  * with its SQL, so until then the canvas still holds the selection before it: Publish waits for this,
  * or the filter the author has just applied is not in the dashboard.
  */
@@ -272,12 +271,8 @@ export async function cubeSqlAnswered(): Promise<void> {
 }
 
 /**
- * Generate SQL from a cube's selected dimensions, measures and segments.
- *
- * The segments are the cube's named WHERE clauses. They were left out of this
- * call, so a user who picked a segment in the renderer got the unsegmented SQL
- * back — every row, silently. The backend has always read them
- * (`CubeSqlGenerator.requestedList(request, "segments", "selectedSegments")`).
+ * The SQL of a cube's selection: its dimensions, measures, segments, filters, order and limit
+ * (`POST /api/cubes/{cubeId}/sql`, read by `CubeSqlGenerator.buildQuery`).
  */
 export function generateCubeSql(
   cubeId: string,
@@ -299,7 +294,7 @@ async function askCubeSql(
   cubeName?: string | null,
 ): Promise<string> {
   const id = cubeId && cubeId !== "(default)" ? cubeId : "preview";
-  const res = await fetch(`${RB_BASE}/cubes/${encodeURIComponent(id)}/generate-sql`, {
+  const res = await fetch(`${RB_BASE}/cubes/${encodeURIComponent(id)}/sql`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -484,60 +479,4 @@ export async function unpublishDashboard(
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json().catch(() => ({}));
-}
-
-// --- Associative exploration ---
-
-export interface ExploreSelection {
-  field: string;
-  value: string;
-}
-
-export interface ExploreFieldState {
-  associated: string[];
-  excluded: string[];
-}
-
-export interface ExploreResponse {
-  fieldStates: Record<string, ExploreFieldState>;
-  metadata: {
-    executionTimeMs: number;
-    engine: string;
-    cached: boolean;
-    hint?: string;
-  };
-}
-
-/**
- * Compute associated/excluded values per field given active selections.
- * Works transparently across DuckDB, ClickHouse, and regular SQL databases.
- */
-export async function exploreAssociations(
-  connectionId: string,
-  table: TableRef | string,
-  selections: ExploreSelection[],
-  fields: string[],
-): Promise<ExploreResponse> {
-  // A table is a (schema, name) pair here as everywhere else (`table-ref.ts`), and it travels as
-  // a pair: the server quotes each name on its own (`ExploreRequest.quotedTable`). Sent as one
-  // string, `dash_demo.orders` asked for a table of that exact name and the sample table of the
-  // same name in the default schema answered instead - with other columns, so every grey-out
-  // request came back a 500 and no slicer ever dimmed a value.
-  const ref = asTableRef(table);
-  const res = await fetch(`${RB_BASE}/analytics/explore`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      connectionId,
-      tableName: ref.name,
-      tableSchema: ref.schema,
-      selections,
-      fields,
-    }),
-  });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "Explore failed");
-  }
-  return res.json();
 }

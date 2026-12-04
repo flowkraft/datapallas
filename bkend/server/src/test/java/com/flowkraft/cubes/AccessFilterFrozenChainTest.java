@@ -327,8 +327,8 @@ class AccessFilterFrozenChainTest {
 	/**
 	 * The cube the canvas widget was built on, and the SQL the export freezes.
 	 *
-	 * <p>The generator is called exactly as the generate-sql endpoint calls it, for the vendor the
-	 * connection is on. Nobody is asking at this moment - that is the whole point of a frozen
+	 * <p>The generator is called exactly as {@code POST /api/cubes/{id}/sql} calls it, for the
+	 * vendor the connection is on. Nobody is asking at this moment - that is the whole point of a frozen
 	 * export - so the condition's {@code ${dp_user_email}} travels into the dashboard's script.
 	 */
 	private static String generateFromTheCube() throws Exception {

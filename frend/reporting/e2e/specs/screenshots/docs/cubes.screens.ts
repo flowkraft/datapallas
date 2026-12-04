@@ -61,7 +61,7 @@ const DB_VENDOR = 'sqlite';
  *   FROM "public.orders"
  *   JOIN customers ON "public.orders".customer_id = customers.id
  *
- * generate-sql is pure text generation from DSL + selection — it does not
+ * /api/cubes/sql is pure text generation from DSL + selection — it does not
  * execute against a real DB, so using `sql_table 'public.orders'` is fine
  * even though the Northwind sample is SQLite (different actual table names).
  */

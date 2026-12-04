@@ -56,7 +56,7 @@ public final class CubeSqlDialect {
 	}
 
 	/**
-	 * Which dialect a generate-sql request asks for: the vendor key when the request names one,
+	 * Which dialect a cube SQL request asks for: the vendor key when the request names one,
 	 * null when the request's connection decides (the caller looks that up), and
 	 * {@link #DEFAULT_KEY} when it says neither, as before.
 	 *

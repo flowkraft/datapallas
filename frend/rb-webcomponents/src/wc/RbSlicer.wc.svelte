@@ -338,13 +338,9 @@
   }
 
   /**
-   * The greys on a published dashboard, read off this slicer's own list.
-   *
-   * The canvas asks `/api/analytics/explore` which values still answer rows. A published slicer may not:
-   * that endpoint answers to report authors, and it reads the table directly - past the parameters a
-   * share link locked, which is the same reason a server-side pivot refuses a locked view. So the
-   * slicer reads it off what it is given instead. Its value query carries the OTHER slicers' conditions
-   * (`slicerNarrowingLines`), so the list it gets back while nothing is picked is every value it could
+   * The greys on a published dashboard, read off this slicer's own list (the canvas reads them the same
+   * way, `slicerGreys`). It is fetched through the report, so a share link's locked parameters hold.
+   * Its value query carries the OTHER slicers' conditions (`slicerNarrowingLines`), so the list it gets back while nothing is picked is every value it could
    * ever show - its baseline - and the shorter list it gets once another slicer has a pick is the
    * values that still answer rows. The difference is the greys, and the baseline stays on screen:
    * a value that answers nothing is greyed, never taken away, or the next click could not be made.

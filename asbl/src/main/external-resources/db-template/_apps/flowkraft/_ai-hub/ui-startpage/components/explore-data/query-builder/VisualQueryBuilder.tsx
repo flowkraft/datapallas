@@ -88,7 +88,7 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
   const [cubeConfig, setCubeConfig] = useState<unknown>(null);
   const [cubeLoading, setCubeLoading] = useState(false);
   const [cubeError, setCubeError] = useState<string | null>(null);
-  /** What the last generate-sql said when it refused, shown under the picker instead of nothing. */
+  /** What the last cube SQL call said when it refused, shown under the picker instead of nothing. */
   const [cubeSqlError, setCubeSqlError] = useState<string | null>(null);
   /** The cube whose saved selection has already been put back into the tree: once per load. */
   const restoredFor = useRef("");
@@ -207,7 +207,7 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cubeReady, cubeConfig, query.cubeId]);
 
-  // Listen for selectionChanged → call generate-sql → update generatedSql on the data source
+  // Listen for selectionChanged → ask /api/cubes/{id}/sql → update generatedSql on the data source
   // so useWidgetData picks it up and re-runs the query automatically.
   useEffect(() => {
     const el = cubeRef.current;
@@ -403,7 +403,7 @@ export function VisualQueryBuilder({ widgetId, schema, dataSource, onChange, onR
         onPickCube={handlePickCube}
       />
 
-      {/* What the server said when it refused the last generate-sql — the sentence naming the
+      {/* What the server said when it refused the last cube SQL call — the sentence naming the
           member and what is wrong with it, straight from the /api/cubes/* error shape. */}
       {cubeSqlError && (
         <div id="cubeSqlError" className="text-xs text-error bg-error/10 border border-error/20 rounded-md p-2 overflow-hidden">

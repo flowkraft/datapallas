@@ -3,7 +3,7 @@ package com.flowkraft.analytics.engine;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -105,54 +105,49 @@ public class ClickHousePivotProcessorTest {
 	//     Used by: CRM, ERP — filtered analysis with special characters
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testSumWithFiltersBackslashEscape() {
+	public void testValueFilterBackslashEscape() {
+		// given: two names left out, each with a quote in it
 		PivotRequest request = new PivotRequest();
 		request.setTableName("customers");
 		request.setRows(Arrays.asList("country"));
 		request.setVals(Arrays.asList("revenue"));
 		request.setAggregatorName("Sum");
+		Map<String, Boolean> name = new LinkedHashMap<>();
+		name.put("O'Brien", true);
+		name.put("McDonald's", true);
+		request.setValueFilter(Map.of("name", name));
 
-		Map<String, Object> filters = new HashMap<>();
-		filters.put("name", Arrays.asList("O'Brien", "McDonald's"));
-		request.setFilters(filters);
-
+		// when
 		String sql = processor.generateSQL(request);
 
-		assertTrue(sql.contains("WHERE"));
-		// ClickHouse backslash escaping
-		assertTrue(sql.contains("'O\\'Brien'"));
-		assertTrue(sql.contains("'McDonald\\'s'"));
+		// then: ClickHouse backslash escaping
+		assertTrue(sql.contains("NOT IN ('O\\'Brien', 'McDonald\\'s')"), sql);
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #4  Object-format filters — same as DuckDB but with backtick quoting
-	//     Verifies that the truthy/falsy filter logic works with ClickHouse syntax.
-	//     Used by: Frontend — react-pivottable sends filters in this shape
+	// #4  The browser engine's valueFilter — same as DuckDB but with backtick quoting
+	//     true = left out; a value marked false stays.
+	//     Used by: Frontend — the pivot table sends its valueFilter as it is
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testSumWithObjectFormatFilters() {
+	public void testValueFilterLeavesTheTickedValuesOut() {
+		// given
 		PivotRequest request = new PivotRequest();
 		request.setTableName("sales");
 		request.setRows(Arrays.asList("product"));
 		request.setVals(Arrays.asList("revenue"));
 		request.setAggregatorName("Sum");
+		Map<String, Boolean> region = new LinkedHashMap<>();
+		region.put("North", true);
+		region.put("East", false);
+		request.setValueFilter(Map.of("region", region));
 
-		Map<String, Object> regionFilter = new HashMap<>();
-		regionFilter.put("East", true);
-		regionFilter.put("West", true);
-		regionFilter.put("North", false);
-
-		Map<String, Object> filters = new HashMap<>();
-		filters.put("region", regionFilter);
-		request.setFilters(filters);
-
+		// when
 		String sql = processor.generateSQL(request);
 
-		assertTrue(sql.contains("WHERE"));
-		assertTrue(sql.contains("`region` IN ("));
-		assertTrue(sql.contains("'East'"));
-		assertTrue(sql.contains("'West'"));
-		assertFalse(sql.contains("'North'"));
+		// then
+		assertTrue(sql.contains(" WHERE (`region` IS NULL OR `region` NOT IN ('North'))"), sql);
+		assertFalse(sql.contains("'East'"), sql);
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════

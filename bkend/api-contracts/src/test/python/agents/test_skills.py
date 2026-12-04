@@ -204,7 +204,7 @@ class TestTheCanvasesSkillAgainstTheStartedServer:
         # then
         assert exit_codes == [0, 0, 0]
         called = calls_to(sent, server["baseUrl"])
-        assert "POST /api/cubes/no-such-cube/generate-sql" in called
+        assert "POST /api/cubes/no-such-cube/sql" in called
         assert unlisted(called, contract_lines("rest/endpoints.txt")) == [], (
             "canvases.py calls a URL the server does not have (contracts/rest/endpoints.txt): change the skill with "
             "the server, in the same commit."

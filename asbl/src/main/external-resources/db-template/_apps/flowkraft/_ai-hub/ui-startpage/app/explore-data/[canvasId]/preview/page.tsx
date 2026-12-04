@@ -44,7 +44,6 @@ export default function CanvasPreviewPage({ params }: PageProps) {
         editMode: false,
         exportedReportCode: (canvas.exportedReportCode as string) || null,
         exploreSelections: [],
-        exploreFieldStates: {},
         exploreVersion: 0,
       });
       setLoading(false);

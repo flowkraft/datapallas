@@ -415,7 +415,7 @@ cube {
 
     try {
       // Call backend to generate SQL from cube DSL + selections
-      const result = await this.cubesService.generateSqlFromDsl(
+      const result = await this.cubesService.sqlOfDsl(
         this.editingCube.dslCode,
         this.editingCube.connectionId,
         this.lastSelectedDimensions,

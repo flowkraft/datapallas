@@ -366,11 +366,6 @@ class UnlimitedCallersJourneyTest {
 		assertEquals("Customers", cube.path("title").asText(),
 				who + " got the cube the DSL describes: " + cube);
 
-		JsonNode explored = json(caller.postJson("/api/analytics/explore",
-				Map.of("connectionId", IN_NO_GROUP, "tableName", TABLE, "fields", List.of("Country"))), who);
-		assertTrue(explored.toString().contains("Country"),
-				who + " got the exploration they asked for: " + explored);
-
 		JsonNode pivotOfATable = json(caller.postJson("/api/analytics/pivot", pivotBody()), who);
 		assertTrue(cellCount(pivotOfATable) > 0, who + " got cells, not an empty pivot: " + pivotOfATable);
 

@@ -189,10 +189,10 @@ class EmptyParameterMeansNoFilterTest {
 	/**
 	 * Two slicers on one table: each one's list is narrowed by the other's pick and never by its own.
 	 *
-	 * This is the whole of the published grey-outs. The canvas asks `/api/analytics/explore` which
-	 * values still answer rows; a published dashboard may not (that endpoint answers to report
-	 * authors, and it reads the table past the values a share link locked), so a published slicer
-	 * reads it off its own list instead. The frozen deals make the answer exact: every stage sits at
+	 * This is the whole of the grey-outs, on the canvas and published alike: a slicer reads them off
+	 * its own list, narrowed by the other slicers' picks, and greys what the narrowing dropped. The
+	 * canvas runs that query itself; a published slicer asks the report for it. The frozen deals make
+	 * the answer exact: every stage sits at
 	 * one probability, so picking 100 leaves one stage, and picking Negotiation leaves one
 	 * probability.
 	 */

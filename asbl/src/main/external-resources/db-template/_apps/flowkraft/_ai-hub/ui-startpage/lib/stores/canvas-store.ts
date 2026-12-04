@@ -53,7 +53,7 @@ export interface NumericBucket {
  *
  *  It is what `<rb-cube-renderer>` reports through `selectionChanged` and what it takes back
  *  through `applySelection`, so reopening a widget restores the very ticks, grains and filter
- *  chips it was saved with. The same shape is sent to `/generate-sql` for the frozen SQL, and,
+ *  chips it was saved with. The same shape is sent to `/sql` for the frozen SQL, and,
  *  for a widget with `showInDashboard`, written into the published `-cube-widgets.json` as the
  *  selection the dashboard opens with. A dimension carries its grain in its own name
  *  (`OrderDate.month`); `granularities` says the same thing the way the backend's map form does.
@@ -309,7 +309,6 @@ export interface CanvasState {
   exportedReportCode: string | null;
   // Associative exploration (activates when ≥1 slicer widget exists)
   exploreSelections: ExploreSelection[];
-  exploreFieldStates: FieldStates;
   exploreVersion: number; // bumped on selection change — widgets watch this
 }
 
@@ -330,7 +329,6 @@ const DEFAULT_STATE: CanvasState = {
   editMode: true,
   exportedReportCode: null,
   exploreSelections: [],
-  exploreFieldStates: {},
   exploreVersion: 0,
 };
 
@@ -360,9 +358,6 @@ export interface ExploreSelection {
   value: string;
 }
 
-export interface FieldStates {
-  [field: string]: { associated: string[]; excluded: string[] };
-}
 
 // --- Store ---
 
@@ -428,9 +423,8 @@ interface CanvasActions {
    *  as the published page does (`slicer-selections.ts`). */
   toggleExploreSelection: (field: string, value: string, multiSelect?: boolean) => void;
   clearExploreSelections: () => void;
-  setExploreFieldStates: (states: FieldStates) => void;
   isExploreActive: () => boolean; // true when ≥1 slicer widget exists
-  getSerializableState: () => Omit<CanvasState, "selectedWidgetId" | "editMode" | "filterValues" | "filterVersion" | "exploreSelections" | "exploreFieldStates" | "exploreVersion" | "exportedReportCode" | "queryResults">;
+  getSerializableState: () => Omit<CanvasState, "selectedWidgetId" | "editMode" | "filterValues" | "filterVersion" | "exploreSelections" | "exploreVersion" | "exportedReportCode" | "queryResults">;
 }
 
 /**
@@ -862,11 +856,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   },
 
   clearExploreSelections: () => {
-    set({ exploreSelections: [], exploreFieldStates: {}, exploreVersion: get().exploreVersion + 1 });
-  },
-
-  setExploreFieldStates: (states) => {
-    set({ exploreFieldStates: states });
+    set({ exploreSelections: [], exploreVersion: get().exploreVersion + 1 });
   },
 
   isExploreActive: () => {
@@ -876,9 +866,9 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
   getSerializableState: () => {
     // queryResults is transient per-session cache — strip it along with the
     // other non-serializable runtime fields.
-    const { selectedWidgetId, editMode, filterValues, filterVersion, exploreSelections, exploreFieldStates, exploreVersion, exportedReportCode, queryResults, ...rest } = get();
+    const { selectedWidgetId, editMode, filterValues, filterVersion, exploreSelections, exploreVersion, exportedReportCode, queryResults, ...rest } = get();
     // Strip store actions — only keep data properties
-    const { loadCanvas, resetCanvas, setName, setDescription, setConnectionId, addWidget, addWidgetFromTable, addWidgetFromCube, changeWidgetRenderMode, removeWidget, duplicateWidget, updateWidgetPosition, updateWidgetDataSource, updateWidgetDisplayConfig, setWidgetQueryLoading, setWidgetQueryResult, setWidgetQueryError, selectWidget, setEditMode, updateLayout, setParametersConfig, setDashboardSettings, setFilterValue, setExportedReportCode, toggleExploreSelection, clearExploreSelections, setExploreFieldStates, isExploreActive, getSerializableState, ...state } = rest as CanvasState & CanvasActions;
+    const { loadCanvas, resetCanvas, setName, setDescription, setConnectionId, addWidget, addWidgetFromTable, addWidgetFromCube, changeWidgetRenderMode, removeWidget, duplicateWidget, updateWidgetPosition, updateWidgetDataSource, updateWidgetDisplayConfig, setWidgetQueryLoading, setWidgetQueryResult, setWidgetQueryError, selectWidget, setEditMode, updateLayout, setParametersConfig, setDashboardSettings, setFilterValue, setExportedReportCode, toggleExploreSelection, clearExploreSelections, isExploreActive, getSerializableState, ...state } = rest as CanvasState & CanvasActions;
     return state;
   },
 }));

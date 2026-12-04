@@ -2688,7 +2688,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         'the schema really came from this database',
       ).toContain('Customers');
 
-      // 3 — the four ways an author interrogates a database before writing anything.
+      // 3 — the three ways an author interrogates a database before writing anything.
       const rows = await runSql(author, ALLOWED_CONNECTION, query);
       expect(rows.body.error, 'run-sql is theirs to use').toBeUndefined();
       expect(rows.body.rowCount, 'and it comes back with rows, not an empty shell').toBeGreaterThan(0);
@@ -2700,16 +2700,6 @@ test.describe('Auth — Server: run-sql and author limits', () => {
       });
       expect(chart.status).toBe(200);
       expect(chart.json?.options?.type, 'the DSL parsed into the chart it describes').toBe('bar');
-
-      const explored = await answerAs(author, 'POST', '/api/analytics/explore', {
-        connectionId: ALLOWED_CONNECTION,
-        tableName: 'Customers',
-        fields: ['Country'],
-      });
-      expect(explored.status).toBe(200);
-      expect(explored.text, 'the explore answered about the field it was asked about').toContain(
-        'Country',
-      );
 
       const pivotOfATable = await answerAs(author, 'POST', '/api/analytics/pivot', {
         connectionId: ALLOWED_CONNECTION,
@@ -2842,11 +2832,6 @@ test.describe('Auth — Server: run-sql and author limits', () => {
           dslCode: CHART_DSL,
           connectionId: BLOCKED_CONNECTION,
         })],
-        ['the explore', () => answerAs(author, 'POST', '/api/analytics/explore', {
-          connectionId: BLOCKED_CONNECTION,
-          tableName: 'Customers',
-          fields: ['Country'],
-        })],
         ['a pivot by table', () => answerAs(author, 'POST', '/api/analytics/pivot', {
           connectionId: BLOCKED_CONNECTION,
           tableName: 'Customers',
@@ -2944,14 +2929,6 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         });
         expect(chart.status, `the DSL parser on ${code}`).toBe(200);
         expect(chart.json?.options?.type).toBe('bar');
-
-        const explored = await answerAs(admin, 'POST', '/api/analytics/explore', {
-          connectionId: code,
-          tableName: 'Customers',
-          fields: ['Country'],
-        });
-        expect(explored.status, `explore on ${code}`).toBe(200);
-        expect(explored.text).toContain('Country');
 
         const pivot = await answerAs(admin, 'POST', '/api/analytics/pivot', {
           connectionId: code,
@@ -3076,14 +3053,6 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         const rows = await runSql(author, BLOCKED_CONNECTION, 'SELECT CustomerID FROM Customers');
         expect(rows.body.error, `${who.username} runs SQL on it`).toBeUndefined();
         expect(rows.body.rowCount).toBeGreaterThan(0);
-
-        const explored = await answerAs(author, 'POST', '/api/analytics/explore', {
-          connectionId: BLOCKED_CONNECTION,
-          tableName: 'Customers',
-          fields: ['Country'],
-        });
-        expect(explored.status).toBe(200);
-        expect(explored.text).toContain('Country');
 
         const pivot = await answerAs(author, 'POST', '/api/analytics/pivot', {
           connectionId: BLOCKED_CONNECTION,

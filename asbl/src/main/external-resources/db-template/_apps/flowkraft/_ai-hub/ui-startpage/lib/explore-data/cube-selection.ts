@@ -26,8 +26,8 @@ export interface CubeSelectionDetail {
 
 /**
  * The whole question the tree is asking, in one place: it is saved on the widget, it is what
- * generate-sql is asked with, and for a shown cube it is the selection the dashboard opens with.
- * Anything the tree does not say is empty here rather than absent, so a saved canvas and a fresh
+ * `/api/cubes/{id}/sql` is asked with, and for a shown cube it is the selection the dashboard
+ * opens with. Anything the tree does not say is empty here rather than absent, so a saved canvas and a fresh
  * one have the same shape. An empty tree is not a question, and answers `null`.
  */
 export function selectionOfEvent(event: Event): { selection: CubeSelection; cubeName: string } | null {
@@ -130,7 +130,7 @@ export function bindingsAsFilters(bindings: CubeParamBinding[] | undefined): Cub
 }
 
 /**
- * The selection generate-sql is asked with: the question the tree asks, and the author's bindings
+ * The selection the cube SQL endpoint is asked with: the question the tree asks, and the author's bindings
  * after it. The bindings are kept apart on the widget (`paramBindings`) and only joined here, so
  * reopening the widget puts the author's own chips back into the tree and no parameter name ever
  * appears there as if a viewer had typed it.

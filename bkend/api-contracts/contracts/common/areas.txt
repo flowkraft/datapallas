@@ -28,7 +28,6 @@ area sign-in | helper | rest /api/auth/**, /api/me/** | cli - | sign in and out,
 area pages | helper | rest /, /error, /dashboard/{reportId}, /swagger-ui.html, /v3/** | cli - | the server's web pages and its API docs | not API calls; listed so every path has a home
 
 move rest /api/analytics/pivot -> report-data | TODO 22 | a viewer's pivot reads one report: `POST /reports/{reportId}/pivot` sits with the report's other data, not under the engine's name with the report in a query parameter
-move rest /api/analytics/explore -> report-data | TODO 21 | a slicer's values are report data; TODO 21 picks the one way for them
 move rest /api/analytics/aggregators -> report-data | TODO 22 | the pivot's aggregator names belong next to the pivot that uses them
 move rest /api/analytics/aggregators/** -> report-data | TODO 22 | the same: their display names
 move rest /api/analytics/file-sample -> queries | TODO 22 | querying a file is a query, like ad-hoc SQL; one area for the author's queries

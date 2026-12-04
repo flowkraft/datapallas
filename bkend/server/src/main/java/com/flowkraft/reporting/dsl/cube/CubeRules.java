@@ -1118,7 +1118,7 @@ public final class CubeRules {
 	/**
 	 * One entry per problem in the whole file — the unnamed cube and every named one — each
 	 * {@code {cube, block, member, key, level, message}}. A {@code warning} still works; an
-	 * {@code error} is what generate-sql would answer 400 for.
+	 * {@code error} is what {@code /cubes/{cubeId}/sql} would answer 400 for.
 	 */
 	public static List<Map<String, Object>> warnings(CubeOptions file) {
 		List<Map<String, Object>> all = new ArrayList<>();

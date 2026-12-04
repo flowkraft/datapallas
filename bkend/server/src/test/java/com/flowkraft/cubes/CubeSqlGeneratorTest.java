@@ -2145,22 +2145,18 @@ class CubeSqlGeneratorTest {
 
 	/** Test 22 — the structured query and its value filters. */
 	@Test
-	void ansi_structuredQuery_filtersWhereAndHavingAndTheOldListsAgree() throws Exception {
+	void ansi_structuredQuery_filtersWhereAndHavingAndTheThreeListsAgree() throws Exception {
 		CubeOptions cube = filterCube();
 
 		for (String vendor : CubeSqlDialect.VENDOR_KEYS) {
 
-			// The old three lists and the new request say the same thing.
+			// The generator's three lists and the request say the same thing.
 			String oldWay = CubeSqlGenerator.generateSql(cube, List.of("ShipCountry"),
 					List.of("Revenue"), List.of(), vendor);
 			String newWay = CubeSqlGenerator.buildQuery(cube,
 					request("dimensions", List.of("ShipCountry"), "measures", List.of("Revenue")),
 					vendor).toInlineSql(vendor);
 			assertEquals(oldWay, newWay, "The two request forms give the same SQL, on " + vendor);
-			assertEquals(oldWay, CubeSqlGenerator.buildQuery(cube,
-					request("selectedDimensions", List.of("ShipCountry"), "selectedMeasures", List.of("Revenue")),
-					vendor).toInlineSql(vendor),
-					"The old keys are still read, on " + vendor);
 
 			// A granularity, glued to the name or in the map: the same query either way.
 			assertEquals(
@@ -2574,7 +2570,7 @@ class CubeSqlGeneratorTest {
 					"Alias '" + alias + "' resolves to " + CubeSqlDialect.key(alias) + ", which is not listed");
 		}
 
-		// Which dialect a generate-sql request asks for. Null means "the connection says".
+		// Which dialect a cube SQL request asks for. Null means "the connection says".
 		assertEquals("oracle", CubeSqlDialect.requestedKey(null, "oracle"),
 				"dbVendor alone is the dialect");
 		assertEquals("postgres", CubeSqlDialect.requestedKey(null, "Supabase"),

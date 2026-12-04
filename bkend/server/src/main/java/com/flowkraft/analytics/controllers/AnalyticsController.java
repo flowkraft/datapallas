@@ -9,8 +9,6 @@ import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.analytics.services.ClickHouseAnalyticsService;
 import com.flowkraft.analytics.services.DuckDBAnalyticsService;
 import com.flowkraft.reporting.services.ReportingService;
-import com.flowkraft.analytics.engine.dto.ExploreRequest;
-import com.flowkraft.analytics.engine.dto.ExploreResponse;
 import com.flowkraft.analytics.engine.dto.PivotRequest;
 import com.flowkraft.analytics.engine.dto.PivotResponse;
 import com.flowkraft.analytics.engine.duckdb.DuckDBFileHandler;
@@ -209,8 +207,8 @@ public class AnalyticsController {
      *   "cols": ["product_category"],
      *   "vals": ["revenue"],
      *   "aggregatorName": "Sum",
-     *   "filters": {
-     *     "year": ["2023", "2024"]
+     *   "valueFilter": {
+     *     "year": { "2022": true }
      *   }
      * }
      *
@@ -224,6 +222,9 @@ public class AnalyticsController {
      *   "vals": ["revenue"],
      *   "aggregatorName": "Sum"
      * }
+     *
+     * {@code valueFilter} is the browser engine's: each attribute's values left out ({@code true}),
+     * so a pivot gives the same rows whichever engine runs it.
      *
      * A report named in the query string ({@code ?reportId=}) wins over the body. That is the form
      * rb-pivot-table sends, and the only one an embed token opens: the token was checked against that
@@ -344,83 +345,6 @@ public class AnalyticsController {
                 if (availableColumns != null) {
                     response.getMetadata().setAvailableColumns(availableColumns);
                 }
-            }
-
-            return ResponseEntity.ok(response);
-        }
-    }
-
-    /**
-     * Execute associative exploration — compute associated/excluded values per field
-     * given active selections.
-     *
-     * POST /api/analytics/explore
-     *
-     * Works transparently across all database types:
-     * - DuckDB: fastest (columnar SELECT DISTINCT)
-     * - ClickHouse: fast (columnar, backtick quoting)
-     * - Regular SQL (MySQL, Postgres, etc.): works fine, just slower on large datasets
-     *
-     * Unlike /pivot, there is NO "browser" fallback — SELECT DISTINCT is standard SQL
-     * that every database handles. The difference is only performance.
-     *
-     * Request body example:
-     * {
-     *   "connectionId": "northwind-duckdb",
-     *   "tableName": "orders",
-     *   "selections": [
-     *     { "field": "ShipCountry", "value": "Germany" }
-     *   ],
-     *   "fields": ["ShipCountry", "ShipCity", "CategoryName"],
-     *   "limit": 500
-     * }
-     *
-     * @param request The explore configuration
-     * @return ExploreResponse with per-field associated/excluded states
-     */
-    @PostMapping("/explore")
-    public ResponseEntity<?> explore(@RequestBody ExploreRequest request) throws Exception {
-        if (request.getConnectionId() == null || request.getConnectionId().isEmpty()) {
-            return ResponseEntity.badRequest().body(createErrorResponse("connectionId is required"));
-        }
-        if (request.getTableName() == null || request.getTableName().isEmpty()) {
-            return ResponseEntity.badRequest().body(createErrorResponse("tableName is required"));
-        }
-        if (request.getFields() == null || request.getFields().isEmpty()) {
-            return ResponseEntity.badRequest().body(createErrorResponse("fields is required (list of fields to explore)"));
-        }
-
-        // Named by table, so the connection is the caller's choice and the limit applies --
-        // the same question POST /api/queries/run-sql answers before it runs anything.
-        limitsService.assertConnectionAllowed(request.getConnectionId());
-
-        log.info("Received explore request for table: {}, selections: {}, fields: {}",
-                request.getTableName(), request.getSelections().size(), request.getFields().size());
-
-        try (DatabaseConnectionManager cm = ConnectionFactory.newConnectionManager()) {
-            DuckDBAnalyticsService duckDBService = new DuckDBAnalyticsService(cm);
-            ClickHouseAnalyticsService clickHouseService = new ClickHouseAnalyticsService(cm);
-
-            String engine = detectEngineFromConnection(request.getConnectionId(), cm);
-
-            ExploreResponse response;
-            switch (engine) {
-                case "clickhouse":
-                    log.debug("Routing explore to ClickHouse service");
-                    response = clickHouseService.executeExplore(request);
-                    break;
-                case "duckdb":
-                    log.debug("Routing explore to DuckDB service");
-                    response = duckDBService.executeExplore(request);
-                    break;
-                default:
-                    log.debug("Routing explore to DuckDB service for regular SQL database (engine: {})", engine);
-                    response = duckDBService.executeExplore(request);
-                    response.getMetadata().setEngine(engine);
-                    response.getMetadata().setHint(
-                            "Associative exploration works on all databases. " +
-                            "For best performance on large datasets, use a DuckDB or ClickHouse connection.");
-                    break;
             }
 
             return ResponseEntity.ok(response);

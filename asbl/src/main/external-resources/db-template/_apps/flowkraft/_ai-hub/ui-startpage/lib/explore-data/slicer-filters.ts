@@ -319,13 +319,11 @@ export function wrapWithSlicerFilters(
 /**
  * The condition lines that narrow ONE slicer's value list by the OTHER slicers' picks.
  *
- * This is how a published slicer greys out. The canvas asks `/api/analytics/explore` which values of a
- * field still answer rows; a published dashboard cannot ask that - the endpoint answers to report
- * authors, and it reads the table directly, which is past the parameters a share link locked (a
- * server-side pivot refuses a locked view for exactly that reason). What a published slicer has
- * instead is its own value query, which it fetches through its report, so the report's locks hold:
- * with these lines it comes back holding the values that still answer rows, and the values missing
- * from the list it got while nothing was picked are the greys.
+ * This is how a slicer greys out, on the canvas and published alike: its own value query, with these
+ * lines, comes back holding the values that still answer rows, and the values missing from the list
+ * it got while nothing was picked are the greys (`slicerGreys`). The canvas runs that query itself; a
+ * published slicer fetches it through its report, so the report's locks hold - a share link's locked
+ * parameters narrow it like any other.
  *
  * The slicer's own field is never among `fields`: picking a value has to leave the rest of ITS list
  * clickable, which is the whole of associative exploration.
@@ -340,6 +338,27 @@ export function slicerNarrowingLines(
   return fields.map(
     (field) => `AND ${quoteIdent(field, dialect)} IN (${paramRefOf(slicerParamName(field))})`,
   );
+}
+
+/**
+ * The greys of one slicer: the values of its whole list that its narrowed list no longer holds.
+ *
+ * `all` is the field's value in each row of the list fetched with nothing picked elsewhere,
+ * `stillAnswering` the same from the list narrowed by the other slicers' picks
+ * (`slicerNarrowingLines`). A row with no value is not a value of the list, so it greys nothing.
+ */
+export function slicerGreys(
+  all: readonly unknown[],
+  stillAnswering: readonly unknown[],
+): { associated: string[]; excluded: string[] } {
+  const valuesOf = (list: readonly unknown[]) =>
+    [...new Set(list.filter((value) => value !== null && value !== undefined).map(String))];
+  const answering = new Set(valuesOf(stillAnswering));
+  const values = valuesOf(all);
+  return {
+    associated: values.filter((value) => answering.has(value)),
+    excluded: values.filter((value) => !answering.has(value)),
+  };
 }
 
 /** How the widget says which slicer fields do not reach it. */

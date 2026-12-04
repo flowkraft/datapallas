@@ -2218,7 +2218,7 @@ export class ConfigurationComponent implements OnInit {
     this.cubesReuseGeneratedSql = '';
     this.isCubesReuseSqlModalVisible = true;
     try {
-      const result = await this.cubesService.generateSqlFromDsl(
+      const result = await this.cubesService.sqlOfDsl(
         this.selectedCubeForReuse.dslCode,
         this.selectedCubeForReuse.connectionId,
         this.cubesReuseSelectedDimensions,

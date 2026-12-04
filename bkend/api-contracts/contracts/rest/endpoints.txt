@@ -111,10 +111,9 @@ GET /v3/api-docs | path: - | params: apiDocsUrl? | body: - | answer: byte[]
 GET /v3/api-docs.yaml | path: - | params: apiDocsUrl? | body: - | answer: byte[]
 GET /v3/api-docs/swagger-config | path: - | params: - | body: - | answer: Map<String, Object>
 PATCH /api/jobs/{jobId} | path: jobId | params: - | body: JobActionRequest {action} | answer: ResponseEntity<Map<String, Object>>
-POST /api/analytics/explore | path: - | params: - | body: ExploreRequest {connectionId, fields, limit, selections, tableName, tableSchema} | answer: ResponseEntity<?>
 POST /api/analytics/file-sample | path: - | params: - | body: Map | answer: ResponseEntity<?>
 POST /api/analytics/file-schema | path: - | params: - | body: Map | answer: ResponseEntity<?>
-POST /api/analytics/pivot | path: - | params: reportId? | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, filters, includeSubtotals, limit, orderByColumn, partitionByColumn, periodComparison, reportId, reportParams, rowOrder, rows, tableName, timeAggregation, vals, windowFunction} | answer: ResponseEntity<?>
+POST /api/analytics/pivot | path: - | params: reportId? | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, includeSubtotals, limit, orderByColumn, partitionByColumn, periodComparison, reportId, reportParams, rowOrder, rows, tableName, timeAggregation, vals, valueFilter, windowFunction} | answer: ResponseEntity<?>
 POST /api/analytics/query-file | path: - | params: - | body: Map | answer: ResponseEntity<?>
 POST /api/auth/login | path: - | params: - | body: LoginRequestDto {password, username} | answer: ResponseEntity<?>
 POST /api/auth/logout | path: - | params: - | body: - | answer: ResponseEntity<Void>
@@ -126,12 +125,12 @@ POST /api/connections/{connectionId}/test-database | path: connectionId | params
 POST /api/connections/{connectionId}/test-email | path: connectionId | params: - | body: Map? | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/connections/{connectionId}/test-sms | path: connectionId | params: - | body: SmsTestRequest {fromNumber, reportId, toNumber} | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/cubes | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
-POST /api/cubes/generate-sql | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/cubes/sql | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
 POST /api/cubes/parse-dsl | path: - | params: - | body: Map | answer: Mono<CubeOptions>
 POST /api/cubes/{cubeId}/drill | path: cubeId | params: - | body: Map? | answer: Mono<Map<String, Object>>
 POST /api/cubes/{cubeId}/duplicate | path: cubeId | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/cubes/{cubeId}/filter-options | path: cubeId | params: - | body: Map | answer: Mono<Map<String, Object>>
-POST /api/cubes/{cubeId}/generate-sql | path: cubeId | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/cubes/{cubeId}/sql | path: cubeId | params: - | body: Map | answer: Mono<Map<String, Object>>
 POST /api/cubes/{cubeId}/query | path: cubeId | params: - | body: Map? | answer: Mono<Map<String, Object>>
 POST /api/dsl/{type}/parse | path: type | params: - | body: DslParseRequest {connectionId, dslCode} | answer: ResponseEntity<Map<String, Object>>
 POST /api/dsl/{type}/serialize | path: type | params: - | body: DslSerializeRequest {options} | answer: ResponseEntity<Map<String, Object>>

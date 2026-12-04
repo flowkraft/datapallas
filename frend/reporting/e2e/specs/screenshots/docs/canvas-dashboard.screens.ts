@@ -311,7 +311,7 @@ async function tickFields(
     await page.waitForTimeout(800);
   }
   await page.waitForLoadState('networkidle').catch(() => {});
-  // Final settle — generate-sql + query + render fully drains before the
+  // Final settle — cube SQL + query + render fully drains before the
   // next step (setVisualization or screenshot). Bumped from 3s to 5s after a
   // cold-start regression where widget 1's data fetch never completed; the
   // upstream root cause is verified with `waitForWidgetData` in each step,

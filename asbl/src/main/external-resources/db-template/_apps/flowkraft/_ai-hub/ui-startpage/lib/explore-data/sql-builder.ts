@@ -395,7 +395,7 @@ export interface BuildSqlOptions {
 
 export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): string {
   // Cube-bound widgets do not generate SQL here — the cube renderer
-  // (rb-cube-renderer) drives its own SQL via /api/cubes/{id}/generate-sql.
+  // (rb-cube-renderer) drives its own SQL via /api/cubes/{id}/sql.
   if (query.kind === "cube") return "";
   if (!query.table) return "";
 
@@ -1365,9 +1365,8 @@ export const SLICER_COUNT_COLUMN = "slicer_count";
  * and Db2 — the slicer's list came back empty on all three).
  *
  * `narrowingLines` are whole condition lines the caller wrote (`AND "x" IN (${p})`),
- * which go in beside the IS NOT NULL. The slicer on the canvas passes none: it shows every value and
- * learns which of them still answer rows from `/api/analytics/explore`. A published slicer has no
- * such road open to it and passes the other slicers' lines instead (`slicerNarrowingLines`).
+ * which go in beside the IS NOT NULL: the other slicers' lines (`slicerNarrowingLines`), so the list
+ * holds the values that still answer rows. The slicer's whole list passes none.
  */
 export function buildDistinctValuesSql(
   table: TableRef | string,

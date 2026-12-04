@@ -985,7 +985,7 @@ class GeneratedSqlAllVendorsTest {
 		private final Map<String, Object> locked;
 
 		/**
-		 * The vendors generate-sql is expected to REFUSE this question on, from the check - never
+		 * The vendors the cube SQL endpoint is expected to REFUSE this question on, from the check - never
 		 * from the hint. A hint ships with the cube and, like the cube, names no vendor (THE RULE);
 		 * which database cannot answer it is a truth about that database, so it lives with the
 		 * other truths, in the checks file.
@@ -1177,7 +1177,7 @@ class GeneratedSqlAllVendorsTest {
 
 	/**
 	 * The SQL a request gets: generated for the vendor - the preview form, literals in the
-	 * statement, which is what {@code generate-sql} answers and what a canvas freezes on a widget.
+	 * statement, which is what {@code POST /api/cubes/{id}/sql} answers and what a canvas freezes on a widget.
 	 *
 	 * <p>No dashboard declares anything here, which is design time (R1): a name one of the cube's
 	 * conditions uses is left with no value, so that condition is dropped and the statement is the
@@ -1259,18 +1259,18 @@ class GeneratedSqlAllVendorsTest {
 
 		String sql;
 		try {
-			// The same two calls the generate-sql endpoint makes with dbVendor.
+			// The same two calls the cube SQL endpoint makes with dbVendor.
 			CubeOptions cube = CubeSqlGenerator.pickCube(ask.file, ask.cubeKey());
 			sql = inlineSql(cube, ask.query, vendor, ask.locked);
 		} catch (IllegalArgumentException refusal) {
 			// IllegalArgumentException is what the endpoint answers as a 400.
 			if (mustRefuse) return null;
-			return report(vendor, ask, "-", "generate-sql refused it: " + refusal.getMessage());
+			return report(vendor, ask, "-", "the cube SQL endpoint refused it: " + refusal.getMessage());
 		}
 
 		if (mustRefuse) {
 			return report(vendor, ask, sql,
-					"generate-sql was expected to refuse this on " + vendor + ", and generated SQL instead");
+					"the cube SQL endpoint was expected to refuse this on " + vendor + ", and generated SQL instead");
 		}
 
 		List<List<Object>> actual;
@@ -1327,7 +1327,7 @@ class GeneratedSqlAllVendorsTest {
 	 * database (design "Tests", <b>"The two modes give the same rows"</b>).
 	 *
 	 * <p><b>Mode 1, Show In Dashboard unchecked:</b> the selection is turned into SQL the way
-	 * {@code generate-sql} turns it, the canvas freezes that SQL on the widget, and the real
+	 * {@code POST /api/cubes/{id}/sql} turns it, the canvas freezes that SQL on the widget, and the real
 	 * exporter publishes it - so what is run here is the SQL the published dashboard's own data
 	 * script holds, read back out of the assembled script line by line.
 	 *
@@ -1348,7 +1348,7 @@ class GeneratedSqlAllVendorsTest {
 
 		if (ask.refusedOn(vendor)) {
 			notAsked.add(vendor + " | parity " + ask.cube + " | " + ask.hint
-					+ ": generate-sql refuses this question on " + vendor + ", so neither mode publishes it");
+					+ ": the cube SQL endpoint refuses this question on " + vendor + ", so neither mode publishes it");
 			return List.of();
 		}
 

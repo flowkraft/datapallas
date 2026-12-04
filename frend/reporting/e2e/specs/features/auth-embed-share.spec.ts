@@ -910,12 +910,6 @@ test.describe('Embedding and sharing: tokens and share links', () => {
           { connectionId: connectionCode, sql: 'SELECT CustomerID FROM Customers' },
         ],
         [
-          'an exploration of it',
-          'POST',
-          '/api/analytics/explore',
-          { connectionId: connectionCode, tableName: 'Customers', fields: ['Country'] },
-        ],
-        [
           'reading its file',
           'GET',
           `/api/system/fs/content?path=${encodeURIComponent(

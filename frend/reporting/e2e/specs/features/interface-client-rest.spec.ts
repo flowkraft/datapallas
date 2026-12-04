@@ -673,8 +673,8 @@ test.describe('REST — Cubes', () => {
   // cube viewer, so the keys below are the viewer's own contract: what is ticked, what it is
   // filtered by, which period a date is rolled up to, how it is sorted and how much comes back.
   // No connection is seeded here, so the vendor is named outright — generation needs no database.
-  test('POST /api/cubes/northwind-sales/generate-sql writes one query from the whole selection', async () => {
-    const response = await fetchWithApiKey(`${BASE_URL}/api/cubes/northwind-sales/generate-sql`, {
+  test('POST /api/cubes/northwind-sales/sql writes one query from the whole selection', async () => {
+    const response = await fetchWithApiKey(`${BASE_URL}/api/cubes/northwind-sales/sql`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -704,10 +704,10 @@ test.describe('REST — Cubes', () => {
     expect(body.params).toEqual({ cf1_0: 'Germany', cf1_1: 'France' });
   });
 
-  test('POST /api/cubes/northwind-sales/generate-sql answers a request with no measure ticked', async () => {
+  test('POST /api/cubes/northwind-sales/sql answers a request with no measure ticked', async () => {
     // Picking a dimension and no measure is the first thing a viewer does, and it must answer
     // the list of values rather than refusing for want of a number.
-    const response = await fetchWithApiKey(`${BASE_URL}/api/cubes/northwind-sales/generate-sql`, {
+    const response = await fetchWithApiKey(`${BASE_URL}/api/cubes/northwind-sales/sql`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ dbVendor: 'sqlite', dimensions: ['ShipCountry'], measures: [] }),
@@ -718,10 +718,10 @@ test.describe('REST — Cubes', () => {
     expect(body.sql.toLowerCase()).toContain('group by');
   });
 
-  test('POST /api/cubes/generate-sql refuses a cube whose measure type does not exist', async () => {
+  test('POST /api/cubes/sql refuses a cube whose measure type does not exist', async () => {
     // A cube the generator cannot write is the author's mistake, so the answer is 400 with the
     // sentence that names the member — not a 500 the editor can only show as "server error".
-    const response = await fetchWithApiKey(`${BASE_URL}/api/cubes/generate-sql`, {
+    const response = await fetchWithApiKey(`${BASE_URL}/api/cubes/sql`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

@@ -47,10 +47,9 @@ public class PivotRequest {
     private List<String> cols = new ArrayList<>();
     private List<String> vals = new ArrayList<>();
     private String aggregatorName = "Count";
-    // Filters can be either:
-    // - Array format: { "region": ["East", "West"] }
-    // - Object format: { "region": { "East": true, "West": true } }
-    private Map<String, Object> filters = new HashMap<>();
+    // The values left out, per attribute, as the browser engine reads them:
+    // { "region": { "North": true } } leaves North out and keeps every other region.
+    private Map<String, Map<String, Boolean>> valueFilter = new HashMap<>();
     private String rowOrder = "key_a_to_z";
     private String colOrder = "key_a_to_z";
     private boolean includeSubtotals = false;
@@ -155,12 +154,12 @@ public class PivotRequest {
         this.aggregatorName = aggregatorName;
     }
 
-    public Map<String, Object> getFilters() {
-        return filters;
+    public Map<String, Map<String, Boolean>> getValueFilter() {
+        return valueFilter;
     }
 
-    public void setFilters(Map<String, Object> filters) {
-        this.filters = filters;
+    public void setValueFilter(Map<String, Map<String, Boolean>> valueFilter) {
+        this.valueFilter = valueFilter;
     }
 
     public String getRowOrder() {
@@ -261,7 +260,7 @@ public class PivotRequest {
                 ", cols=" + cols +
                 ", vals=" + vals +
                 ", aggregatorName='" + aggregatorName + '\'' +
-                ", filters=" + filters +
+                ", valueFilter=" + valueFilter +
                 ", rowOrder='" + rowOrder + '\'' +
                 ", colOrder='" + colOrder + '\'' +
                 ", includeSubtotals=" + includeSubtotals +

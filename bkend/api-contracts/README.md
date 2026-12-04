@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T02:56:03Z, tmux kraft-dp-api-contracts): RUNNING — TODO 20 ticked (helper areas typed, error shape, analytics upkeep under system); committing, then TODO 21
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T03:33:24Z, tmux kraft-dp-api-contracts): RUNNING — TODO 21 ticked (one way per data job); committing, then TODO 22
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -919,16 +919,20 @@ REST naming and shapes:
   list's items keep `connectionCode`, a field of the engine's `ConnectionFileInfo`); filter values = query string,
   `params`, `reportParams` (`PivotRequest:31`), `filterValues` (run-script); ~~`lockedParams` (embed API) vs
   `lockedParameters` (config DTO); `attrs` (embed token) vs `attributes` (share link)~~ (fixed, TODO 19); rows = `data` vs `rows` (cube); `executionTimeMillis` vs
-  `executionTimeMs`; cube SQL = `/sql` (viewer root) vs `/generate-sql` (author root).
+  `executionTimeMs`; ~~cube SQL = `/sql` (viewer root) vs `/generate-sql` (author root)~~ (fixed, TODO 21: `/sql` on both).
 - `POST /api/analytics/pivot?reportId=` carries the report in the query string; everything else uses the path.
 - `GET /api/reports/{reportId}/data` mixes report parameters and control keys in one query namespace; `componentId`
   stays in the parameter map (`ReportsController:373-375`).
 - Error answers come in four shapes; run-sql answers a failure with HTTP 200 `{error}` (`QueriesController:64-72`).
-- Several ways for one data job (re-check each): a slicer's greyed-out values come from `POST /api/analytics/explore`,
+- ~~Several ways for one data job (re-check each): a slicer's greyed-out values come from `POST /api/analytics/explore`,
   from diffing two `/data` answers, or from run-sql; a widget's underlying rows from the cube's `/drill`, from `/data`
   with a rows component id, or from the Agora's run-sql; dependent filter options from `parameter-options` and from the
   cube's `filter-options`; the cube's SQL is `/sql` on the viewer root and `/generate-sql` on the author root; the
-  pivot table's server engine (`/api/analytics/pivot`) and its browser engine take different request shapes.
+  pivot table's server engine (`/api/analytics/pivot`) and its browser engine take different request shapes.~~
+  (fixed, TODO 21: one way per job, table under Conventions; `/analytics/explore` removed, the canvas greys its
+  slicers off their own narrowed value query as a published slicer does; the author's cube SQL is `/cubes/{cubeId}/sql`;
+  the server pivot takes the browser engine's `valueFilter`, which also fixes the server keeping only the values the
+  reader had unticked.)
 - The areas outside the three paradigms (`/api/system` 47 endpoints, of which files `/api/system/fs` 17; users and
   groups `/api/iam` 18; ~~`/api/embed` 4~~) have not been read against the conventions yet. (TODO 19 read `/api/embed`:
   typed bodies, `attributes`, `{linkId}` and the error shape `{error, message}`; a malformed `ttlSeconds` or
@@ -947,10 +951,10 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
 - How people use them: the website shows the CLI and REST for jobs (burst, generate, merge, QA test runs, scheduling),
   and the data side through the embedded web components and `/api/embed/token`. The e2e specs `interface-client-rest`
   and `interface-client-cli` walk the same job use cases one for one; the portal, dashboard, pivot, datatable, cube
-  and canvas specs reach data through `/reports/{reportId}/...`, `/analytics/pivot`, `/analytics/explore`, `/queries`
+  and canvas specs reach data through `/reports/{reportId}/...`, `/analytics/pivot`, ~~`/analytics/explore`~~ (removed, TODO 21), `/queries`
   and `/explorations`.
 - Where today's split serves the use cases less well: `analytics` is named after its engine and mixes the viewer's
-  pivot (`/analytics/pivot?reportId=`), a slicer's values (`explore`), querying files (`file-sample`, `file-schema`,
+  pivot (`/analytics/pivot?reportId=`), ~~a slicer's values (`explore`)~~ (removed, TODO 21), querying files (`file-sample`, `file-schema`,
   `query-file`), the pivot's aggregator names, a cache and a health check; a connection's schema lives in two areas
   ~~(`/queries/schema/{connectionId}` and `/connections/{connectionId}/metadata/{type}`)~~ (fixed, TODO 19:
   `/connections/{connectionId}/schema`); a cube's DSL is parsed in two (`/cubes/parse-dsl`, `/dsl/{type}/parse`; kept,
@@ -969,8 +973,8 @@ Areas, a first reading (Claude, 2026-12-03, from the code, the website's docs an
   - Reports (configure a report: settings, template, data source, script): `/reports` kept.
   - Report data (what dashboards, datatables, pivot tables and cubes read, in DataPallas and in portals):
     `/reports/{reportId}/config`, `data`, `parameter-options` and `cube/...` kept; the pivot
-    (`/analytics/pivot?reportId=` -> `/reports/{reportId}/pivot`) and a slicer's values (`/analytics/explore`; TODO 21
-    picks the one way) move here. One path with Reports, its own OpenAPI tag.
+    (`/analytics/pivot?reportId=` -> `/reports/{reportId}/pivot`) moves here; a slicer's values are its own value
+    query through `data` (TODO 21). One path with Reports, its own OpenAPI tag.
   - Cubes (define, query, drill, SQL): `/cubes` kept; `/cubes/parse-dsl` kept too (TODO 19 found it answers what
     `/dsl/cube/parse` does not: the cube a file defines, picked by name, with its warnings).
   - DSL text (parse and serialize every DSL): `/dsl` kept.
@@ -1014,7 +1018,7 @@ DataPallas Agora:
 - The canvas runs SQL built in the browser through `/api/queries/run-sql`; a published dashboard runs through `/data`.
   That is the design (author preview vs viewer). Its cost: constants copied in three places (`__slicer_`, `__drill_`,
   `crossFilterSelect`: web components, Agora, `ScriptAssembler.java`).
-- The cube widget calls `generate-sql` on every selection change although the component's own query already returns
+- The cube widget calls `/cubes/{cubeId}/sql` on every selection change although the component's own query already returns
   the SQL (`CubeRendererWidget.tsx:103`, `RbCubeRenderer:2333`).
 - `share-api.ts:112-114` writes a fixed port 9090 into the embed snippet; `rbApiClient.ts:32-33` has a dead fallback URL.
 - The agents' routes (Context) have not been read against the conventions yet; `canvases.py`, the only skill that
@@ -1236,7 +1240,6 @@ holds both tables, `common/areas.test.ts` checks them against the endpoints and 
 | Today | Moves to | TODO | Why |
 | --- | --- | --- | --- |
 | rest `/api/analytics/pivot` | report-data | TODO 22 | a viewer's pivot reads one report: `POST /reports/{reportId}/pivot` sits with the report's other data, not under the engine's name with the report in a query parameter |
-| rest `/api/analytics/explore` | report-data | TODO 21 | a slicer's values are report data; TODO 21 picks the one way for them |
 | rest `/api/analytics/aggregators` | report-data | TODO 22 | the pivot's aggregator names belong next to the pivot that uses them |
 | rest `/api/analytics/aggregators/**` | report-data | TODO 22 | the same: their display names |
 | rest `/api/analytics/file-sample` | queries | TODO 22 | querying a file is a query, like ad-hoc SQL; one area for the author's queries |
@@ -1262,8 +1265,18 @@ holds both tables, `common/areas.test.ts` checks them against the endpoints and 
    Paging and sorting as query parameters (`page`, `size`, `sort`); control keys never mix with report parameters.
    **One way per job:** each data job (rows, greyed-out slicer values, underlying rows, dependent filter options, the
    SQL behind a widget, the pivot) has one endpoint on each root (viewer and author) with the same verb, request and
-   answer shape; TODO 21 picks them and writes the table here. Pivot and OLAP needs (rows, columns, measures,
-   filters, drill) are served by the cube and pivot endpoints in this paradigm, not by a separate API.
+   answer shape (TODO 21; TODO 22 aligns the names). Pivot and OLAP needs (rows, columns, measures, filters, drill)
+   are served by the cube and pivot endpoints in this paradigm, not by a separate API.
+
+   | Job | Viewer (`/reports/{reportId}/...`) | Author (`/cubes/{cubeId}/...`, `/queries/...`) | Same on both |
+   |---|---|---|---|
+   | Greyed-out slicer values | `GET data?componentId=<slicer>` with the picks as parameters | `POST /queries/run-sql` with the slicer's value SQL and the picks as `__slicer_<field>` parameters | the slicer's own value query, narrowed by the other slicers' picks (`slicerNarrowingLines`); the values the whole list holds and the narrowed one does not are the greys (`slicerGreys`, `RbSlicer`) |
+   | A widget's underlying rows (cube widget) | `POST cube/{componentId}/drill` | `POST /cubes/{cubeId}/drill` | verb, request, answer |
+   | A widget's underlying rows (Visual-tab widget) | `GET data?componentId=<widget>__rows` | `POST /queries/run-sql` with the canvas's own SQL | the rows SQL is the canvas's (by design: the author path builds its SQL in the browser) |
+   | Dependent filter options (cube dimension) | `POST cube/{componentId}/filter-options` | `POST /cubes/{cubeId}/filter-options` | verb, `dimension` and `search`, the answer `{values, truncated}`; the author adds where to ask (`cubeName`, `connectionId`), the viewer the dashboard's `params` |
+   | Dependent filter options (report parameter) | `POST parameter-options` | - | viewer only: a report's parameters exist once it is a report |
+   | The SQL behind a widget (cube) | `POST cube/{componentId}/sql` | `POST /cubes/{cubeId}/sql` (`POST /cubes/sql` for DSL not saved yet) | verb, the structured request (`dimensions`, `measures`, `segments`, `granularities`, `filters`, `order`, `limit`), `{sql, dialect}`; the author's answer adds `params`, the viewer's `exportSql` when the cube has parameters |
+   | The pivot | `POST /analytics/pivot?reportId=` (TODO 22: `POST pivot`) | `POST /analytics/pivot` with `connectionId` and `tableName` | one `PivotRequest` for the server engines and the browser engine: `valueFilter` `{attribute: {value: true}}` = the values left out |
 
 The helper areas stay catch-all where they are (Areas above). Swagger groups the endpoints by area (OpenAPI tags),
 each with a one-line summary.
@@ -2096,13 +2109,18 @@ Decided: no split of system or fs, no other renames (users keep {username}, the 
 Tests: build green; GroupsEndpointsTest (bodies through Jackson, error text read from message), DashboardsEndpointsTest, BuiltinVariablesJourneyTest, EmbeddedReportsAccessTest green; specs (ServerArguments with the typed feature request, Endpoints, Roles, CallerUrls, GlossaryNames re-lined, Answers) green; areas/glossary/report TS tests green. 4 departures and 3 move lines removed.
 NullAway: the new code adds none (IamRepository's nullable binds, preference and group-list parameters annotated where null was already handled); the warnings left in the moved upkeep methods (new XAnalyticsService(null)) were there before the move.
 UI specs: none touched; the e2e specs reach the iam endpoints by status only and send the same JSON keys, so none would fail. Robot: no change.
-- [ ] 21. One way per job in the data API (before TODO 22, which then aligns the names). For each data job pick one
+- [x] 21. One way per job in the data API (before TODO 22, which then aligns the names). For each data job pick one
   endpoint per root (viewer: `/reports/{reportId}/...`; author: `/cubes/{cubeId}/...`, `/queries/...`) with the same
   verb, request and answer shape on both: greyed-out slicer values, a widget's underlying rows, dependent filter
   options, the SQL behind a widget, and the pivot (its server and browser engines take one request shape). Findings
   lists today's ways. The other ways are removed, and the web components and the Agora move to the chosen way. The
   canvas building SQL in the browser stays (the author path, by design). Done when: "Conventions" has the
   one-way-per-job table, the contract files show the changes, the callers are updated and the module's tests pass.
+Ticked 2026-12-04. One way per job, table under Conventions ("One way per job"). Decided: greyed-out slicer values = the slicer's own value query narrowed by the other slicers' picks, on both roots (viewer: data?componentId=, author: run-sql with the __slicer_ parameters); POST /api/analytics/explore removed (ExploreRequest, ExploreResponse, ExploreSelections and both engines' executeExplore gone), the canvas greys through slicerGreys (slicer-filters.ts, with its node:test) exactly as RbSlicer does.
+The SQL behind a cube widget: POST /cubes/{cubeId}/sql and /cubes/sql (were generate-sql), the structured keys only (the selectedDimensions/Measures/Segments fallback in CubeSqlGenerator.buildQuery removed; Angular cubes.service sends dimensions/measures/segments, its unused generateSql removed). Underlying rows and dependent filter options: already one way each (drill and filter-options on both roots; parameter-options is viewer only), unchanged.
+Pivot: one request shape, the browser engine's valueFilter ({attribute: {value: true}} = left out). PivotRequest.filters -> valueFilter; both processors write (col IS NULL OR col NOT IN (...)); pivot-api.ts sends state.valueFilter as is. This also fixes the server engines keeping only the values the reader had unticked (the old conversion sent the unticked values and the server built IN). The pivot's move to /reports/{reportId}/pivot stays TODO 22.
+Tests: build green; Duck/ClickHousePivotProcessorTest (valueFilter cases rewritten), CubeSqlGeneratorTest, ConnectionLimitsEnforcementTest, EmbedTokenAuthorizationManagerTest, FullChainAuthorJourneyTest, UnlimitedCallersJourneyTest green (explore cases removed); specs green (GlossaryNames re-lined); areas/glossary/report TS green; python agents (test_skills: canvases.py calls /sql) green; web components rb-pivot-table and rb-slicer against the started server green; Agora slicer-filters test, tsc, eslint (no new finding), Angular tsc and eslint clean. Lint closed: 4 NullAway (explore DTOs), the Agora explore effect's missing deps.
+UI specs touched (by reading): interface-client-rest (3 cube SQL tests, would have failed: 404), auth-authorization-server (4 explore calls removed, would have failed), auth-embed-share (explore door removed, would have failed: 404, not 403), cube-modes-parity (route **/cubes/*/sql; would not have failed, the delay would silently not apply), canvas-mechanics, canvas-dashboard.screens, cubes.screens (comments only). explore-data-test-helper unchanged (the component event keeps its keys). Robot: no change.
 - [ ] 22. Data and queries. One rows shape for every answer with rows; `params` in every body (replacing
   `reportParams` and `filterValues`); failures answered with an HTTP error status, never 200 `{error}` (callers
   updated, e.g. `failureText` in the Agora's SQL panel); pivot at `POST /api/reports/{reportId}/pivot` (replacing

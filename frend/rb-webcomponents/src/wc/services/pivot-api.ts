@@ -21,7 +21,8 @@ export interface ServerPivotRequest {
   cols?: string[];
   vals?: string[];
   aggregatorName?: string;
-  filters?: Record<string, string[]>;
+  /** The browser engine's valueFilter, as it is: each attribute's values left out (`true`). */
+  valueFilter?: Record<string, Record<string, boolean>>;
   rowOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
   colOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
   includeSubtotals?: boolean;
@@ -208,32 +209,6 @@ export class PivotApiClient {
 export const pivotApi = new PivotApiClient();
 
 /**
- * Helper to convert client-side valueFilter to server-side filters
- *
- * Client format: { country: { 'USA': true, 'Canada': true } }
- * Server format: { country: ['USA', 'Canada'] }
- */
-export function convertValueFilterToServerFilters(
-  valueFilter?: Record<string, Record<string, boolean>>
-): Record<string, string[]> | undefined {
-  if (!valueFilter) return undefined;
-
-  const filters: Record<string, string[]> = {};
-
-  for (const [attr, values] of Object.entries(valueFilter)) {
-    const selectedValues = Object.entries(values)
-      .filter(([_, isSelected]) => isSelected)
-      .map(([value]) => value);
-
-    if (selectedValues.length > 0) {
-      filters[attr] = selectedValues;
-    }
-  }
-
-  return Object.keys(filters).length > 0 ? filters : undefined;
-}
-
-/**
  * Helper to build ServerPivotRequest from PivotTable state.
  * Uses reportId so the server resolves connectionId + tableName internally.
  */
@@ -261,7 +236,7 @@ export function buildServerPivotRequest(
     cols: state.cols || [],
     vals: state.vals || [],
     aggregatorName: state.aggregatorName || 'Count',
-    filters: convertValueFilterToServerFilters(state.valueFilter),
+    ...(state.valueFilter && Object.keys(state.valueFilter).length > 0 ? { valueFilter: state.valueFilter } : {}),
     rowOrder: state.rowOrder || 'key_a_to_z',
     colOrder: state.colOrder || 'key_a_to_z',
     includeSubtotals: false,

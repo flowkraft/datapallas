@@ -211,7 +211,7 @@ test.describe('Cube widgets — the two publishing modes', () => {
       await page.locator('#ShipCountry_btnOk').click();
       // The server answers the filter's SQL late, as the Windows Docker server once did (3.8 s): the widget
       // takes the filter only with that answer, and Publish waits for it instead of publishing the selection before.
-      await page.route('**/cubes/*/generate-sql', async (route) => {
+      await page.route('**/cubes/*/sql', async (route) => {
         if (route.request().postData()?.includes('Germany')) await new Promise((r) => setTimeout(r, 4_000));
         await route.continue();
       });
@@ -224,7 +224,7 @@ test.describe('Cube widgets — the two publishing modes', () => {
       // ── Mode 1: Show In Dashboard unchecked — the frozen SQL ──────────────
       await expect(page.locator('#chkCubeShowInDashboard')).not.toBeChecked();
       const frozen = await publishDashboard(page);
-      await page.unroute('**/cubes/*/generate-sql');
+      await page.unroute('**/cubes/*/sql');
       const frozenIds = await getCanvasComponentIds(page, canvasId);
       const componentId = (frozenIds['tabulator'] ?? [])[0];
       expect(componentId).toBeTruthy();

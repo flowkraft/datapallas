@@ -75,7 +75,7 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
 
         // WHERE clause (filters)
-        String whereClause = generateWhereClause(request.getFilters());
+        String whereClause = generateWhereClause(request.getValueFilter());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }
@@ -147,79 +147,6 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         return aggregator.generateSQL(quotedColumn);
     }
 
-    /**
-     * Generate WHERE clause from filters.
-     * Supports two formats:
-     * 1. Array format: { "region": ["East", "West"] }
-     * 2. Object format: { "region": { "East": true, "West": true, "North": false } }
-     */
-    private String generateWhereClause(Map<String, Object> filters) {
-        if (filters == null || filters.isEmpty()) {
-            return "";
-        }
-
-        return filters.entrySet().stream()
-                .map(entry -> {
-                    String column = quoteIdentifier(entry.getKey());
-                    Object value = entry.getValue();
-
-                    List<String> filterValues = extractFilterValues(value);
-
-                    if (filterValues.isEmpty()) {
-                        return null; // Skip empty filters
-                    }
-
-                    String values = filterValues.stream()
-                            .map(this::escapeSQLString)
-                            .collect(Collectors.joining(", "));
-                    return column + " IN (" + values + ")";
-                })
-                .filter(condition -> condition != null)
-                .collect(Collectors.joining(" AND "));
-    }
-
-    /**
-     * Extract filter values from either array or object format.
-     */
-    @SuppressWarnings("unchecked")
-    private List<String> extractFilterValues(Object value) {
-        List<String> result = new ArrayList<>();
-
-        if (value == null) {
-            return result;
-        }
-
-        if (value instanceof List) {
-            // Array format: ["East", "West"]
-            List<?> list = (List<?>) value;
-            for (Object item : list) {
-                if (item != null) {
-                    result.add(item.toString());
-                }
-            }
-        } else if (value instanceof Map) {
-            // Object format: { "East": true, "West": true, "North": false }
-            Map<String, Object> map = (Map<String, Object>) value;
-            for (Map.Entry<String, Object> entry : map.entrySet()) {
-                Object val = entry.getValue();
-                // Include only if value is true (boolean) or truthy
-                if (val instanceof Boolean) {
-                    if ((Boolean) val) {
-                        result.add(entry.getKey());
-                    }
-                } else if (val != null) {
-                    // Non-boolean values are considered truthy if non-null
-                    result.add(entry.getKey());
-                }
-            }
-        } else {
-            // Single value - treat as single-element list
-            result.add(value.toString());
-        }
-
-        return result;
-    }
-
     private boolean isValueSort(String orderType) {
         return orderType != null && orderType.toLowerCase().startsWith("value_");
     }
@@ -283,6 +210,29 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         } else {
             return "\"" + identifier.replace("\"", "\"\"") + "\"";
         }
+    }
+
+    /**
+     * The WHERE clause of a {@code valueFilter}: each attribute's values left out, as the browser
+     * engine leaves them out ({@code { "region": { "North": true } }} keeps every region but North).
+     * A row with no value for the attribute stays, as it does in the browser.
+     */
+    private String generateWhereClause(Map<String, Map<String, Boolean>> valueFilter) {
+        if (valueFilter == null || valueFilter.isEmpty()) {
+            return "";
+        }
+
+        return valueFilter.entrySet().stream()
+                .filter(entry -> entry.getValue() != null && entry.getValue().containsValue(Boolean.TRUE))
+                .map(entry -> {
+                    String column = quoteIdentifier(entry.getKey());
+                    String values = entry.getValue().entrySet().stream()
+                            .filter(value -> Boolean.TRUE.equals(value.getValue()))
+                            .map(value -> escapeSQLString(value.getKey()))
+                            .collect(Collectors.joining(", "));
+                    return "(" + column + " IS NULL OR " + column + " NOT IN (" + values + "))";
+                })
+                .collect(Collectors.joining(" AND "));
     }
 
     private String escapeSQLString(String value) {
@@ -359,7 +309,7 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
 
         // WHERE clause (filters)
-        String whereClause = generateWhereClause(request.getFilters());
+        String whereClause = generateWhereClause(request.getValueFilter());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }
@@ -421,7 +371,7 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
 
         // WHERE clause
-        String whereClause = generateWhereClause(request.getFilters());
+        String whereClause = generateWhereClause(request.getValueFilter());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }
@@ -489,7 +439,7 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
 
         // WHERE clause
-        String whereClause = generateWhereClause(request.getFilters());
+        String whereClause = generateWhereClause(request.getValueFilter());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }

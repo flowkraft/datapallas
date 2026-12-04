@@ -238,7 +238,7 @@ class EmbedTokenAuthorizationManagerTest {
 
 	@Test
 	void aTokenOpensNoOtherAnalyticsEndpoint() {
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/analytics/explore");
+		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/analytics/file-schema");
 		request.addParameter("reportId", "sales-summary");
 		request.addHeader("X-Embed-Token", embedTokenService.mint("sales-summary", 600));
 
