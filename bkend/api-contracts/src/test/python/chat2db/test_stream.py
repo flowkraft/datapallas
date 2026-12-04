@@ -117,7 +117,9 @@ class TestAQuestionStreamedThroughChat2DB:
         assert [normalised(frame) for frame in frames(streamed)] == agreed, (
             "Chat2DB's stream changed (left: what it streams, right: contracts/chat2db/samples/ask-stream.txt). The "
             "Agora's browser transport reads these events: if the change is meant, update the sample and the Agora's "
-            "side (chat2db/agora-side.test.ts) in the same commit."
+            "side (chat2db/agora-side.test.ts) in the same commit. "
+            "AI agents: stop here and show the owner this message; "
+            "change the contract or its test only once the owner says OK (the owner, 2026-12-04)."
         )
 
     def test_it_asks_its_model_for_a_streamed_chat_completion(self, monkeypatch, tmp_path):

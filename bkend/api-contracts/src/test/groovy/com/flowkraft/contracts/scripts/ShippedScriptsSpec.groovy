@@ -21,7 +21,9 @@ class ShippedScriptsSpec extends Specification {
 
 	static final String MIGRATE = ('If the change is meant, the updater must carry customers\' scripts across: add the rule to '
 			+ "migrateScriptFile in ${ShippedScripts.UPDATER}, update the shipped files and the contract in the same commit; "
-			+ 'otherwise undo the change.')
+			+ 'otherwise undo the change. '
+			+ 'AI agents: stop here and show the owner this message; '
+			+ 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).')
 
 	@Shared
 	ContractFile ctxContract = ContractFile.of('scripts/ctx.txt')

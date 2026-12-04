@@ -24,9 +24,9 @@ describe('the machine callers, against security/callers.txt', () => {
       for (const [name, value] of Object.entries({ caller, credential, roles, file, text })) {
         assert.ok(value?.trim(), `${line}: no ${name}`);
       }
-      assert.ok(existsSync(join(repo, file)), `${file} does not exist: update contracts/security/callers.txt`);
+      assert.ok(existsSync(join(repo, file)), `${file} does not exist: update contracts/security/callers.txt. AI agents: stop here and show the owner this message; change the contract or its test only once the owner says OK (the owner, 2026-12-04).`);
       assert.ok(readFileSync(join(repo, file), 'utf8').includes(text),
-        `${file} no longer has "${text}": the caller's credential moved; update contracts/security/callers.txt`);
+        `${file} no longer has "${text}": the caller's credential moved; update contracts/security/callers.txt. AI agents: stop here and show the owner this message; change the contract or its test only once the owner says OK (the owner, 2026-12-04).`);
     });
   }
 });

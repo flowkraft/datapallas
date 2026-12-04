@@ -54,7 +54,9 @@ describe('the JSON-only widgets, against the options config/json-only-options.tx
         listed,
         `rb-${widget} and its options class differ. A renamed option: rename it in the widget, the class and `
           + 'contracts/config/json-only-options.txt in the same commit; a difference that stays: list it in '
-          + 'contracts/common/known-departures.json with its reason.',
+          + 'contracts/common/known-departures.json with its reason. '
+          + 'AI agents: stop here and show the owner this message; '
+          + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).',
       );
     });
   }

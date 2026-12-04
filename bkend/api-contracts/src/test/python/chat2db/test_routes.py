@@ -61,5 +61,7 @@ class TestChat2DBsRoutesAgainstTheirContract:
         assert served == written, (
             "Chat2DB's routes or request fields changed (left: the app, right: contracts/chat2db/routes.txt). The "
             "Agora sends these requests (app/api/chat2db): if the change is meant, update the file and the Agora in "
-            "the same commit."
+            "the same commit. "
+            "AI agents: stop here and show the owner this message; "
+            "change the contract or its test only once the owner says OK (the owner, 2026-12-04)."
         )

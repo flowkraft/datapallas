@@ -102,7 +102,9 @@ describe("the desktop app's IPC channels between Electron's main process and the
 
     // then
     assert.deepEqual(lines, written, 'An IPC channel changed (+ in the code, - in contracts/desktop-ipc/channels.txt). '
-      + 'Change main.ts and the renderer together, and the file in the same commit.');
+      + 'Change main.ts and the renderer together, and the file in the same commit. '
+      + 'AI agents: stop here and show the owner this message; '
+      + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
   });
 
   it('match on both sides, but for the departures listed', () => {

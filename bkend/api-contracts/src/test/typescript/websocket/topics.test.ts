@@ -106,7 +106,9 @@ describe("the server's WebSocket endpoint and topics, and the frend's subscripti
 
     // then
     assert.deepEqual(lines, written, 'A WebSocket endpoint or topic changed (+ in the code, - in '
-      + 'contracts/websocket/topics.txt). Change the server and the frend together, and the file in the same commit.');
+      + 'contracts/websocket/topics.txt). Change the server and the frend together, and the file in the same commit. '
+      + 'AI agents: stop here and show the owner this message; '
+      + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
   });
 
   it('match on both sides, but for the departures listed', () => {

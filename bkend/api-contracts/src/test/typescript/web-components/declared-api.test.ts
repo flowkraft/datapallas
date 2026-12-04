@@ -20,7 +20,9 @@ describe('the web components\' declared API, as the Svelte compiler reads their 
       declared,
       written,
       'A web component\'s attributes, properties, events or methods changed: pages and dashboards use them. If the '
-        + 'change is meant, update contracts/web-components/custom-elements.json in the same commit.',
+        + 'change is meant, update contracts/web-components/custom-elements.json in the same commit. '
+        + 'AI agents: stop here and show the owner this message; '
+        + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).',
     );
   });
 });

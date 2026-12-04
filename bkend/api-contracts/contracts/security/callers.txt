@@ -1,3 +1,6 @@
+# AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
+# meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
+#
 # Every machine caller: what calls DataPallas (or a service beside it) with no person signed in, the credential it
 # holds, the roles it really needs, and where its code takes the credential.
 #

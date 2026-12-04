@@ -142,7 +142,9 @@ const posted = (path: string, body: object) => new NextRequest(`http://agora.tes
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
 });
 
-const CHANGED = 'A changed request: update the Agora, Chat2DB and contracts/chat2db/routes.txt in the same commit.';
+const CHANGED = 'A changed request: update the Agora, Chat2DB and contracts/chat2db/routes.txt in the same commit. '
+  + 'AI agents: stop here and show the owner this message; '
+  + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).';
 
 describe("The Agora's Chat2DB routes, against Chat2DB's routes and the started server", () => {
   const chat2db = new Chat2DBStub();
@@ -280,6 +282,8 @@ describe("The Agora's OpenAI-compatible handler, against the chunks Chat2DB read
     assert.equal(answer.headers.get('content-type'), 'text/event-stream; charset=utf-8');
     assert.deepEqual(shapes(written), shapes(sseText('model-stream.txt')),
       'The chunks changed shape: Chat2DB reads them from its model (letta_chat2db.py). Update the handler, Chat2DB and '
-        + 'contracts/chat2db/samples/model-stream.txt in the same commit.');
+        + 'contracts/chat2db/samples/model-stream.txt in the same commit. '
+        + 'AI agents: stop here and show the owner this message; '
+        + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
   });
 });

@@ -1,3 +1,6 @@
+# AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
+# meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
+#
 # The markers customers put in their own documents, and what the real burster reads from documents that use them.
 #
 # The first lines are the markers: the burst token delimiters of the shipped settings, the user variables and the

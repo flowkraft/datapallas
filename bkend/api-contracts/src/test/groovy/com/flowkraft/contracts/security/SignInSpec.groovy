@@ -178,7 +178,9 @@ class SignInSpec extends StartedServerSpec {
 	private void hasLine(String start) {
 		assert signIn.lines().any { String line -> line.startsWith(start) },
 				("contracts/security/sign-in.txt has no line starting \"$start\": this spec proves that line; if the "
-						+ 'sign-in changed, update the file and this spec together.')
+						+ 'sign-in changed, update the file and this spec together. '
+						+ 'AI agents: stop here and show the owner this message; '
+						+ 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).')
 	}
 
 	/** The rest doors sign-in.txt lists as open: the paths of its `rest | anyone | none` lines. */

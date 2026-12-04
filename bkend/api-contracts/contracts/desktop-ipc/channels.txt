@@ -1,3 +1,6 @@
+# AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
+# meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
+#
 # The desktop app's IPC channels between Electron's main process (frend/reporting/app/main.ts) and the renderer
 # (frend/reporting/src): `to main <channel> | main <on, handle> | renderer <send, invoke>` and
 # `to renderer <channel> | main <send> | renderer <on, once>`, `-` for a side that does not use it.

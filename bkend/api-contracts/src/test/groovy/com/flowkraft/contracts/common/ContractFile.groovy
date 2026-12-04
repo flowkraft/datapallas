@@ -61,7 +61,8 @@ final class ContractFile {
 		"""${inTheFile ? "$file has this line and the code has not" : "The code has this line and $file has not"}:
   $line
 What ${inTheFile ? 'the code' : file} has for $key: ${other ? '\n  ' + other.join('\n  ') : 'nothing'}
-If you meant it, update $file in the same commit."""
+If you meant it, update $file in the same commit.
+AI agents: stop here and show the owner this message; change the contract or its test only once the owner says OK (the owner, 2026-12-04)."""
 	}
 
 	@Override

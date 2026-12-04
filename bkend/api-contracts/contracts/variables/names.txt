@@ -1,3 +1,6 @@
+# AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
+# meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
+#
 # The variable names a burst gives, as customers write them in their settings, templates and scripts: ${name}.
 #
 # One line each: name | kind. A built-in is filled by the burst; the user variables come from the document's

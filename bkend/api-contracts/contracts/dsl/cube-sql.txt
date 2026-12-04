@@ -1,3 +1,6 @@
+# AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
+# meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
+#
 # The SQL the shipped sample cubes generate: every dimension, measure and segment of every cube, with the real DSL
 # parser and SQL generator, for the engine the cube's metadata names (no database is asked).
 #

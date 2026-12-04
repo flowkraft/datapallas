@@ -102,7 +102,9 @@ describe('the areas of the REST API and the CLI', () => {
 
     // then
     assert.deepEqual(areaRows, readmeTable('| Area |'), "contracts/common/areas.txt and the README's area table "
-      + 'differ (+ the file, - the README): change both in the same commit.');
+      + 'differ (+ the file, - the README): change both in the same commit. '
+      + 'AI agents: stop here and show the owner this message; '
+      + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
     assert.deepEqual(moveRows, readmeTable('| Today |'), "contracts/common/areas.txt and the README's moves differ.");
     assert.deepEqual(pairs.map((pair) => [`\`${pair.command}\``, pair.rest === '-' ? '-' : `\`${pair.rest}\``, pair.why]),
       readmeTable('| CLI | REST |'), "contracts/common/areas.txt and the README's CLI <-> REST pairs differ.");

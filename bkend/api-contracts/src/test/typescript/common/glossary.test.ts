@@ -40,7 +40,9 @@ describe('the glossary', () => {
 
     // then
     assert.deepEqual(rows, written, "contracts/common/glossary.json and the README's Conventions table differ "
-      + '(+ the glossary, - the README): change both in the same commit.');
+      + '(+ the glossary, - the README): change both in the same commit. '
+      + 'AI agents: stop here and show the owner this message; '
+      + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
   });
 
   it("writes each concept's id the same in every layer, in each layer's style", () => {

@@ -21,7 +21,9 @@ export function signInLine(surface: string, caller: string, credentialStart: str
     && line.credential.startsWith(credentialStart));
   if (!found) {
     throw new Error(`contracts/security/sign-in.txt has no line "${surface} | ${caller} | ${credentialStart}...": `
-      + 'the test proves that line; if the sign-in changed, update the file and this test together.');
+      + 'the test proves that line; if the sign-in changed, update the file and this test together. '
+      + 'AI agents: stop here and show the owner this message; '
+      + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
   }
   return found;
 }

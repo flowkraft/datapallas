@@ -91,7 +91,9 @@ class ShippedConfigSpec extends Specification {
 		then: "every key is an option, or departs as common/known-departures.json says"
 		assert unlisted.isEmpty(), ("$file has keys its widget's options class does not read: ${unlisted.join(', ')}. "
 				+ 'Rename them in the file, or add the option to the class (and config/json-only-options.txt) in the '
-				+ 'same commit.')
+				+ 'same commit. '
+				+ 'AI agents: stop here and show the owner this message; '
+				+ 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).')
 
 		where:
 		file << JsonOnlyOptions.shippedFiles()

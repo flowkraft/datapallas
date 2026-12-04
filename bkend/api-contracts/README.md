@@ -18,6 +18,19 @@ the JSON widget options and the data scripts (TODOs 28-34), and at 15:19 the web
 **living plan**: every run ticks its TODOs, writes what it found into "Findings", and keeps "Conventions" up to date.
 New TODOs go at the end, only when they are needed.
 
+## AI AGENTS NEVER CHANGE THE CONTRACTS ON THEIR OWN (the owner, 2026-12-04; binding)
+
+The owner's words, 2026-12-04 21:28Z: "I believe I need a rule like AI Agents to never be allowed to modify
+api-contracts automatically by themselves"; 21:33Z: "if I give them the OK I want them to be able to do the change".
+
+- An AI agent never changes this module on its own: the contract files in `contracts/` (`common/known-departures.json`
+  included) and the tests in `src/test/`.
+- When a contract test fails: if the change was not meant, undo it. If it was meant, stop and show the owner the
+  failure message and the lines the change needs; once the owner says OK, make the change, in the same commit as the
+  code. An unattended run notes it in its plan, goes on with the work that does not depend on it, and asks the owner.
+- A new API needs its contract lines too, so it needs the same OK.
+- The contract files, the failure messages and this README say it where an agent meets a failing test.
+
 ## THE PUBLIC APIS, AND THE OWNER'S WORDS BY THEIR SPIRIT (read this first; binding for every TODO and every run)
 
 The owner's words of 2026-12-03 16:45 to 17:13 (quoted in "The owner's words").
@@ -202,7 +215,7 @@ test is written only when one is meaningfully missing, which overrides any habit
   none skipped or ignored.
 - A change that breaks a contract without the author meaning it fails a test whose message names the contract and
   says how to make the change on purpose: update the contract file in the same commit, so the diff records the
-  decision.
+  decision. An AI agent makes it only once the owner says OK (the first section).
 - The CLI, the REST API, the web components, the Agora's calls, the agents' routes and Chat2DB read as members of one
   whole: one name per concept, written in each layer's own style, and each paradigm (jobs, configuration, data and
   queries) designed well for its own use, with one way to do each job.
@@ -1685,7 +1698,8 @@ needed.
 - a language model's or Letta's real answers: not tested automatically.
 
 When a test fails: if the change was not meant, undo it. If it was meant, update the contract file in the same
-commit; the failure message says exactly which file and lines. `known-departures.json` lets today's code pass while
+commit; the failure message says exactly which file and lines. An AI agent stops there and shows the owner the failure, and
+changes the contract only once the owner says OK (the first section). `known-departures.json` lets today's code pass while
 it is not yet aligned; each alignment TODO removes the entries it fixes, and the report shows the rest as warnings.
 
 Who runs them: the build, automatically (the module is in the root `pom.xml`; its test run starts the server once,

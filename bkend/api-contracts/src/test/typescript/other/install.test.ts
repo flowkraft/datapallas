@@ -60,7 +60,9 @@ describe('the Docker install, as asbl/docker/docker-compose.yml declares it', ()
       declared,
       written,
       'The install changed: customers\' installs keep these ports and folders. If the change is meant, update '
-        + 'contracts/other/install.txt in the same commit.',
+        + 'contracts/other/install.txt in the same commit. '
+        + 'AI agents: stop here and show the owner this message; '
+        + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).',
     );
   });
 });

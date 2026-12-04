@@ -23,7 +23,8 @@ class AnswersSpec extends StartedServerSpec {
 
 		then: "each sample has its file"
 		assert reviewed, "contracts/rest/answers/${sample}.txt is missing: write the shape SampleAnswers gives for it " +
-				'and review it in the same commit'
+				'and review it in the same commit. AI agents: stop here and show the owner this message; ' +
+				'change the contract or its test only once the owner says OK (the owner, 2026-12-04).'
 
 		where:
 		sample << shapes.keySet()

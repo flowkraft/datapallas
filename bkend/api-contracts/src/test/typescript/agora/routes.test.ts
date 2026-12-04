@@ -13,7 +13,9 @@ describe('the Agora routes, against agora/routes.txt', () => {
 
     // then
     assert.deepEqual(routes, written.map(routeOf), 'The Agora\'s routes changed (+ in the code, - in '
-      + 'contracts/agora/routes.txt). If the change is meant, update contracts/agora/routes.txt in the same commit.');
+      + 'contracts/agora/routes.txt). If the change is meant, update contracts/agora/routes.txt in the same commit. '
+      + 'AI agents: stop here and show the owner this message; '
+      + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
   });
 
   it('gives each route the access decision its middleware takes, with the callers that pass (started-server)', async () => {
@@ -26,6 +28,8 @@ describe('the Agora routes, against agora/routes.txt', () => {
     // then
     assert.deepEqual(decided, written, 'A route\'s access changed (+ as the middleware decides it, - in '
       + 'contracts/agora/routes.txt). If the change is meant, update the line in the same commit; '
-      + 'security/sign-in.txt says who may pass each decision.');
+      + 'security/sign-in.txt says who may pass each decision. '
+      + 'AI agents: stop here and show the owner this message; '
+      + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).');
   });
 });

@@ -71,7 +71,9 @@ describe('the constants the web components, the Agora and the server each keep a
       copied,
       written,
       'A copied constant changed: change every copy (the web components, the Agora, ScriptAssembler) and '
-        + 'contracts/other/copied-constants.txt in the same commit.',
+        + 'contracts/other/copied-constants.txt in the same commit. '
+        + 'AI agents: stop here and show the owner this message; '
+        + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).',
     );
   });
 });

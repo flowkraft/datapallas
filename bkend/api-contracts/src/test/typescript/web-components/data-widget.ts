@@ -117,7 +117,9 @@ export function describeDataWidget(widget: DataWidget): void {
 
       // then
       assertGaps(widget, 'asks', requestGaps(toTheApi(shown.requests), widget.requests, embedToken),
-        'A changed request: update the widget, the server and this test in the same commit.',
+        'A changed request: update the widget, the server and this test in the same commit. '
+        + 'AI agents: stop here and show the owner this message; '
+        + 'change the contract or its test only once the owner says OK (the owner, 2026-12-04).',
         sentList(toTheApi(shown.requests), embedToken));
       if (fetched && widget.fetched) await widget.fetched.agrees(fetched.detail, embedToken);
       assertGaps(widget, 'tells', widget.fetched ? [] : ['no event says what it got'],
