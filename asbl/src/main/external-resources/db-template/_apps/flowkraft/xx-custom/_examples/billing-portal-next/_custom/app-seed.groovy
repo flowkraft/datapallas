@@ -500,8 +500,8 @@ try {
 
     // ── 2) reporting.xml — COPY the canonical default, patch only the ds.scriptfile bits ─────
     // config/_defaults/reporting.xml is the reference DataPallas ships and its own UI writes: it
-    // already carries every datasource block (parser, csv/fixedwidth/xml/excel/sql/script options,
-    // transformationoptions). Copying it and changing only what this report needs means a future
+    // already carries every datasource block (parser, csv/fixedwidth/xml/excel/sql/script
+    // options). Copying it and changing only what this report needs means a future
     // DataPallas that adds or renames an element is inherited for free — a from-scratch template would
     // omit it and lean on JAXB defaults that may drift.
     File baseReporting = new File(Utils.resolvePathAgainstPortableDir('config/_defaults/reporting.xml'))

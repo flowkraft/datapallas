@@ -1,35 +1,13 @@
 {
   "config/ShippedConfigSpec": {
-    "asbl/src/main/external-resources/db-template/config/_defaults/reporting.xml": "has <showadditionaltransformations> (ReportingSettings reads the singular) and <transformationoptions>, which no code reads (Findings, TODO 6)",
     "ValueOptions.label": "32 shipped *-value-config.json files have label, which ValueOptions and rb-value have not: the value widget shows no label (Findings, TODO 34)",
     "ValueOptions.decimals": "g-dd-sales-overview-value-config.json has decimals, which ValueOptions has not (format carries it; Findings, TODO 34)"
   },
   "rest/CallerUrlsSpec": {
-    "GET /api/system/fs/inspect/{}": "FsService.inspect asks the path in the URL; the server takes it as ?path= (Findings, TODO 8)",
     "POST /api/system/license/{}": "LicenseService.verifyLicense posts to /system/license/{action}, action being activate or deactivate, both registered"
   },
   "web-components/json-only-options.test.ts": {
     "rb-map reads clicksFilter, which MapOptions has not": "the Agora map config panel writes clicksFilter and rb-map reads it, but MapOptions has no such field, so a map config that turns it on loads with an unknown key (Findings, TODO 34)"
-  },
-  "desktop-ipc/channels.test.ts": {
-    "app.relaunch: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
-    "app.shutserver: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
-    "backend-ready: main sends, no renderer listens": "main tells the windows the backend is up; no renderer listens (Findings, TODO 13)",
-    "jetpack.copyAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "jetpack.dirAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "jetpack.existsAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "jetpack.findAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "jetpack.moveAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "jetpack.readAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "jetpack.removeAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "jetpack.writeAsync: main listens, the renderer never sends to it": "the renderer uses fs-jetpack itself (nodeIntegration), not through main (Findings, TODO 13)",
-    "open-html-in-browser-error: main sends, no renderer listens": "the answer to open-html-in-browser, which nobody sends (Findings, TODO 13)",
-    "open-html-in-browser: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
-    "renderer.init.complete: main listens, the renderer never sends to it": "the renderer handshake: main waits for it, the Angular app never sends it, main goes on by its timers (Findings, TODO 13)",
-    "renderer.init.failed: main listens, the renderer never sends to it": "the renderer handshake: main waits for it, the Angular app never sends it, main goes on by its timers (Findings, TODO 13)",
-    "renderer.init.retry: main sends, no renderer listens": "the renderer handshake: main waits for it, the Angular app never sends it, main goes on by its timers (Findings, TODO 13)",
-    "restart_app: main listens, the renderer never sends to it": "main.ts handles it, no renderer code sends it (Findings, TODO 13)",
-    "splash-progress: main sends, no renderer listens": "splash.html animates its own bar and listens to nothing (Findings, TODO 13)"
   },
   "rest/GlossaryNamesSpec": {},
   "dsl/KeywordRulesSpec": {

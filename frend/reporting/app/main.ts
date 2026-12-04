@@ -2,7 +2,6 @@ import { app, BrowserWindow, shell, ipcMain, dialog } from 'electron';
 import log from 'electron-log';
 import * as path from 'path';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as net from 'net';
 import { screen } from 'electron';
 
@@ -10,7 +9,6 @@ import { ChildProcessWithoutNullStreams, exec as _execSync, spawn as _spawnSync 
 import { promisify } from 'util';
 const execAsync = promisify(_execSync);
 
-import * as jetpack from 'fs-jetpack';
 
 ipcMain.on('window-minimize', () => {
   try { if (win) win.minimize(); } catch { }
@@ -99,7 +97,6 @@ log.transports.ipc.level = false;
 let splashWindow: BrowserWindow | null = null;
 let uiLoaded = false;
 let backendReady = false;
-let rendererReady = false; // set by renderer via ipc
 let focusRequestedBySecondInstance = false; // flag set when second-instance occurs before window is created
 
 // choose theme centrally (packaged: prefer OS choice or fallback to dark; dev: random)
@@ -156,14 +153,6 @@ function createSplashWindow(theme: 'light' | 'dark'): BrowserWindow {
   }
 
   return splash;
-}
-
-// send progress or text to the splash window (no-op if missing)
-function sendSplashProgress(payload: { text?: string; progress?: number }) {
-  if (!splashWindow || splashWindow.isDestroyed()) return;
-  try {
-    splashWindow.webContents.send('splash-progress', payload);
-  } catch { }
 }
 
 const SERVER_PORT = 9090;
@@ -373,10 +362,6 @@ async function waitForServerPort(port = 9090, timeoutMs = 120000): Promise<boole
 
     if (ok) return true;
 
-    sendSplashProgress({
-      text: `Waiting for backend on port ${port} (attempt ${tries})…`,
-      progress: Math.min(70, 10 + tries * 6),
-    });
     await sleep(800 + Math.min(tries * 200, 1500));
   }
   return false;
@@ -521,7 +506,6 @@ function createWindow(): BrowserWindow {
     uiLoaded = true;
     windowCreated = true;
     windowCreating = false;
-    sendSplashProgress({ text: 'UI loaded', progress: 75 });
 
     // Try showing the main window if both the UI and backend are ready
     showMainWindowIfBackendAndUIReady('did-finish-load');
@@ -573,7 +557,6 @@ try {
         const theme = chooseTheme();
         // show splash early with matching native background color (no change to main window)
         splashWindow = createSplashWindow(theme);
-        sendSplashProgress({ text: 'Starting application...', progress: 6 });
       }
 
       // defer heavy module actions after splash painted
@@ -589,7 +572,6 @@ try {
       // (like the old behavior) — gulp already waited for server, no coordination needed.
       if (!app.isPackaged) {
         log.info('main: Development mode — creating window immediately');
-        sendSplashProgress({ text: 'Development mode — initializing UI', progress: 20 });
         setTimeout(() => {
           if (!win) {
             win = createWindow();
@@ -613,7 +595,7 @@ try {
       }
 
       // Packaged mode only — dev mode already returned above.
-      // Start/monitor server, forwarding log lines to splash with sendSplashProgress().
+      // Start/monitor server.
       startBackendServer();
 
       // Rely primarily on the server's stdout to decide when to create the main window.
@@ -625,14 +607,7 @@ try {
         const fallbackMs = 120000;
         setTimeout(() => {
           if (!windowCreated) {
-            sendSplashProgress({ text: 'Backend not responding; showing UI for diagnostics', progress: 90 });
             try { if (!win) createWindow(); win?.show(); win?.focus(); } catch { }
-            try {
-              if (!rendererReady) {
-                BrowserWindow.getAllWindows().forEach((w) => { try { w.webContents.send('renderer.init.retry'); } catch { } });
-                log.info('main: sent renderer.init.retry to renderers (fallback)');
-              }
-            } catch { }
             setTimeout(() => { try { splashWindow?.close(); } catch { } }, 800);
           }
         }, fallbackMs);
@@ -723,8 +698,6 @@ function handleServerOutput(data: Buffer | string, isError = false) {
   for (const line of lines) {
     log.info(line);
 
-    // forward to splash for visibility
-    sendSplashProgress({ text: line.trim(), progress: undefined });
 
     // If we haven't already created a window, only then attempt to create
     if (!windowCreated) {
@@ -782,11 +755,9 @@ function startBackendServer(): void {
     windowsHide: true,
   });
   serverProcess.stdout.on('data', (data) => {
-    sendSplashProgress({ text: String(data).trim(), progress: 20 });
     handleServerOutput(data, false);
   });
   serverProcess.stderr.on('data', (data) => {
-    sendSplashProgress({ text: String(data).trim(), progress: 15 });
     handleServerOutput(data, true);
   });
 }
@@ -910,64 +881,6 @@ ipcMain.handle('choco.version', async () => {
   return getChocoVersionNonInvasive();
 });
 
-ipcMain.handle('app.relaunch', async (event) => {
-  app.relaunch();
-  app.exit(0);
-});
-
-ipcMain.handle('app.shutserver', async (event) => {
-  return _shutServer();
-});
-
-ipcMain.on('restart_app', () => {
-  app.relaunch();
-  app.exit(0);
-});
-
-// Renderer handshake: renderer notifies main that its init is complete (or failed)
-ipcMain.on('renderer.init.complete', (event) => {
-  rendererReady = true;
-  log.info('renderer.init.complete received');
-
-  // If backend already ready and UI loaded -> show app and close splash
-  if (backendReady && uiLoaded) {
-    try { win?.show(); win?.focus(); } catch { }
-    try { splashWindow?.close(); } catch { }
-  } else {
-    sendSplashProgress({ text: 'Renderer initialized; still waiting for backend', progress: 84 });
-  }
-  // If a second-instance requested focus while the window was not created,
-  // honor that now and focus the window.
-  if (focusRequestedBySecondInstance) {
-    try { win?.show(); win?.focus(); } catch { }
-    focusRequestedBySecondInstance = false;
-  }
-});
-
-ipcMain.on('renderer.init.failed', (event, reason) => {
-  log.warn('renderer.init.failed', reason);
-  sendSplashProgress({ text: 'Renderer init failed - will retry when backend is ready', progress: 80 });
-});
-
-// Handle opening HTML in browser
-ipcMain.on('open-html-in-browser', (event, args) => {
-  try {
-    // Create a more unique filename with template name
-    const tempName = args.title
-      ? args.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()
-      : 'template';
-
-    const tempPath = path.join(os.tmpdir(), `${tempName}-${Date.now()}.html`);
-    fs.writeFileSync(tempPath, args.html, 'utf8');
-
-    // Use shell.openExternal which is more reliable
-    shell.openExternal(`file://${tempPath}`);
-  } catch (error) {
-    console.error('Error opening HTML in browser:', error);
-    event.sender.send('open-html-in-browser-error', { error: error.message });
-  }
-});
-
 ipcMain.handle('getBackendUrl', async (event) => {
   //if non-"production"
   if (!app.isPackaged) return 'http://localhost:9090/api';
@@ -1009,94 +922,6 @@ ipcMain.handle('getApiKey', async (event) => {
     log.info('api-key.txt not found yet; continuing without an API key.');
     return '';
   }
-});
-
-ipcMain.handle(
-  'jetpack.dirAsync',
-  async (event, pathFolder, criteria = { empty: false, mode: undefined }) => {
-    const mkdir = promisify(fs.mkdir);
-    const readdir = promisify(fs.readdir);
-    const unlink = promisify(fs.unlink);
-    const chmod = promisify(fs.chmod);
-    const stat = promisify(fs.stat);
-
-    try {
-      const stats = await stat(pathFolder);
-
-      if (!stats.isDirectory()) {
-        throw new Error(`Path ${pathFolder} exists but is not a directory`);
-      }
-
-      if (criteria.empty) {
-        const files = await readdir(pathFolder);
-        await Promise.all(
-          files.map((file) => unlink(path.join(pathFolder, file))),
-        );
-      }
-
-      if (criteria.mode !== undefined) {
-        await chmod(pathFolder, criteria.mode);
-      }
-    } catch (error) {
-      if (error.code === 'ENOENT') {
-        await mkdir(pathFolder, { recursive: true, mode: criteria.mode });
-      } else {
-        throw error;
-      }
-    }
-  },
-);
-
-ipcMain.handle(
-  'jetpack.copyAsync',
-  async (
-    event,
-    from,
-    to,
-    options: {
-      overwrite?:
-      | boolean
-      | ((source: any, destination: any) => boolean | Promise<boolean>);
-      matching?: string;
-      ignoreCase?: boolean;
-    },
-  ) => {
-    return await jetpack.copyAsync(from, to, options);
-  },
-);
-
-ipcMain.handle(
-  'jetpack.moveAsync',
-  async (
-    event,
-    from,
-    to,
-    options: {
-      overwrite?: false;
-    },
-  ) => {
-    return await jetpack.moveAsync(from, to, options);
-  },
-);
-
-ipcMain.handle('jetpack.existsAsync', async (event, filePath) => {
-  return await jetpack.existsAsync(filePath);
-});
-
-ipcMain.handle('jetpack.removeAsync', async (event, filePath) => {
-  return await jetpack.removeAsync(filePath);
-});
-
-ipcMain.handle('jetpack.writeAsync', async (event, filePath, content) => {
-  return await jetpack.writeAsync(filePath, content);
-});
-
-ipcMain.handle('jetpack.readAsync', async (event, filePath) => {
-  return await jetpack.readAsync(filePath);
-});
-
-ipcMain.handle('jetpack.findAsync', async (event, directory, options) => {
-  return await jetpack.findAsync(directory, options);
 });
 
 async function _shutServer() {
@@ -1424,7 +1249,6 @@ async function generateSplashIfMissing(): Promise<void> {
 
     if (fs.existsSync(dark)) return;
 
-    sendSplashProgress({ text: 'Generating splash image (dark)…', progress: 16 });
     fs.mkdirSync(outDir, { recursive: true });
 
     // Capture scale: choose 2 or 3 depending how large/high-DPI you want the embedded BMP.
@@ -1524,26 +1348,20 @@ async function generateSplashIfMissing(): Promise<void> {
 
               const resized = cropped.resize({ width: Math.max(1, targetW), height: Math.max(1, targetH) });
               writeBmpFromNativeImage(resized, outFileSmall);
-              sendSplashProgress({ text: 'Saved small splash', progress: undefined });
-            } else {
-              sendSplashProgress({ text: 'No small element found; skipped small BMP', progress: undefined });
             }
           } catch (err) {
             log.warn('Small splash capture failed', err);
           }
         }
 
-        sendSplashProgress({ text: 'Saved splash', progress: undefined });
       } finally {
         try { w.destroy(); } catch { }
       }
     }
     await captureSplash(dark);
 
-    sendSplashProgress({ text: 'Splash image generated.', progress: 20 });
   } catch (err) {
     log.warn('generateSplashIfMissing failed', err);
-    sendSplashProgress({ text: 'Failed to generate splash images', progress: undefined });
   }
 }
 
@@ -1559,7 +1377,5 @@ function showMainWindowIfBackendAndUIReady(source?: string) {
 function setBackendReady(isReady: boolean, source?: string) {
   backendReady = !!isReady;
   log.info(`main: backendReady=${backendReady} (source=${source || 'unknown'})`);
-  // broadcast to renderers like before
-  try { BrowserWindow.getAllWindows().forEach((w) => { try { w.webContents.send('backend-ready'); } catch { } }); } catch (e) { }
   showMainWindowIfBackendAndUIReady(source);
 }

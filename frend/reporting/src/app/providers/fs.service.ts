@@ -164,8 +164,9 @@ export class FsService {
     } = {},
   ): Promise<InspectResult | undefined> {
     return this.apiService.get(
-      `/system/fs/inspect/${encodeURIComponent(Utilities.slash(path))}`,
+      '/system/fs/inspect',
       {
+        path: encodeURIComponent(Utilities.slash(path)),
         checksum: criteria.checksum,
         mode: criteria.mode,
         times: criteria.times,

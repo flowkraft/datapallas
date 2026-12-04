@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T06:11:50Z, tmux kraft-dp-api-contracts): RUNNING — TODO 26 ticked (web components: purpose lines, one event set, reload(params), rb-report only); committing, then TODO 27
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T06:21:31Z, tmux kraft-dp-api-contracts): RUNNING — TODO 27 ticked (smaller APIs: unused IPC channels gone, inspect path fixed); committing, then TODO 28
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -870,14 +870,15 @@ CLI and REST:
 - Seen by TODOs 4 and 5 (2026-12-03): `jasper` is registered twice, at the root and as `job jasper`
   (`cli/commands.txt`); the license endpoints are registered as `/api/system/license/`, with the trailing slash
   Angular calls (`rest/endpoints.txt`).
-- Seen by TODO 6 (2026-12-03): `config/_defaults/reporting.xml` has `<showadditionaltransformations>` (the class
+- Seen by TODO 6 (2026-12-03): ~~`config/_defaults/reporting.xml` has `<showadditionaltransformations>` (the class
   reads `showadditionaltransformation`) and `<transformationoptions>`, which no code reads (in
-  `known-departures.json`); no settings loader sets a JAXB event handler, so an element the code no longer reads is
+  `known-departures.json`)~~ (fixed, TODO 27: the singular, and the unread block gone); no settings loader sets a JAXB event handler, so an element the code no longer reads is
   skipped silently in customers' files; the `olap-data-warehouse-analytics` skill shows a one-argument
   `ctx.reportData(rows)`, which `BurstingContext` does not have (it takes the id and the rows); three running-total
   measures (`RevenueRunning`, `RevenueYTD`, `InvoicedYTD`) generate SQL only with a date (`dsl/cube-sql.txt`).
-- Seen by TODO 8 (2026-12-03): `FsService.inspect` (Angular) asks `GET /api/system/fs/inspect/{path}`, while the
-  server answers `GET /api/system/fs/inspect?path=` (no caller of `inspect` was found, so it looks dead).
+- Seen by TODO 8 (2026-12-03): ~~`FsService.inspect` (Angular) asks `GET /api/system/fs/inspect/{path}`, while the
+  server answers `GET /api/system/fs/inspect?path=` (no caller of `inspect` was found, so it looks dead).~~ (fixed,
+  TODO 27: it asks `?path=`)
 - Seen by TODO 9 (2026-12-03): 32 shipped `*-value-config.json` files have `label`, which neither `ValueOptions` nor
   `rb-value` has, and `g-dd-sales-overview-value-config.json` has `decimals`; the Agora map config panel writes
   `clicksFilter`, which `rb-map` reads and `MapOptions` has not (all in `known-departures.json`). The server reads
@@ -898,11 +899,11 @@ CLI and REST:
   and ask do); its caller is the db-query skill (`db_query.py`), which sends none. The started installation
   lists no connections and no cubes while Show Samples is off, even though the sample connection answers its schema
   and SQL.
-- Seen by TODO 13 (2026-12-04): the desktop app's main process handles 13 channels no renderer sends to (the
+- Seen by TODO 13 (2026-12-04): ~~the desktop app's main process handles 13 channels no renderer sends to (the
   `renderer.init.*` handshake it waits for, `app.relaunch`, `app.shutserver`, `restart_app`,
   `open-html-in-browser`, the eight `jetpack.*` the renderer does itself) and sends 4 no renderer listens to
   (`backend-ready`, `splash-progress`, `renderer.init.retry`, `open-html-in-browser-error`); all in
-  `known-departures.json`. The WebSocket endpoint and topics match on both sides.
+  `known-departures.json`.~~ (fixed, TODO 27: main handles and sends only what the renderer uses) The WebSocket endpoint and topics match on both sides.
 - Seen by TODO 14 (2026-12-04): the rules find 82 departures (`known-departures.json`): web components 35 (six types
   given their own way, e.g. `data` typed `any` in rb-chart; 27 base attributes, events or `reload(params)` lacking on
   the data widgets, rb-report and rb-parameters most; `rows` in rb-drill-rows, `lockedParameters` in rb-parameters),
@@ -2246,9 +2247,12 @@ Decided: the cube renderer's three modes stay (one purpose, three askers); the s
 Contracts: 39 known departures gone (rb-report tells/reloads/fails, rb-value fails, the conventions entries); rb-report's test now checks dataFetched, reload (its rows, then each child's part) and fetchError; custom-elements.json regenerated. frend/rb-webcomponents/README.md rewritten to today's attributes, events and reload.
 Tests: wc units 360/360 (node 22), TS lane 88/88, svelte-check 9 (was 10: the pivot's callback error closed), Agora tsc 0, Angular tsc 0, e2e tsc 1 (pre-existing chatSessions.ts), server EmbeddedReportsAccess, ShareLinkJourney, TryItLinkJourney, DashboardDemosGallery, DashboardSettingsExport, OperatorAndViewerJourney, DashboardDemosExportParity, DashboardsDemoDensity, CubeCountrySalesDashboard green; specs CallerUrls, Endpoints, GlossaryNames green. next-playground not type-checked (no node_modules in the checkout).
 UI specs touched (by reading): DataPallas-Server-Auth.robot:171, auth-authorization-server.spec, auth-embed-share.spec, canvas-mechanics.spec:7094, dashboard-demos.spec:611, canvas-dashboard.screens, reporting.screens, samples.screens - each would have failed without the update (the page and the embed code now say rb-report); self-service-portals-test-helper (a comment only, would not have failed).
-- [ ] 27. The smaller APIs, good enough. Fix only the clear faults that TODO 13's files and the report show: a channel
+- [x] 27. The smaller APIs, good enough. Fix only the clear faults that TODO 13's files and the report show: a channel
   or topic nobody uses, a call with no receiver, a misspelled name, a portal sample calling an old path. Nothing is
   redesigned. Done when: those `known-departures.json` entries are gone or each carries its reason.
+Ticked 2026-12-04. Clear faults only, nothing redesigned. Desktop IPC: main.ts no longer handles or sends the 18 channels the renderer never uses (the `renderer.init.*` handshake, `app.relaunch`, `app.shutserver`, `restart_app`, `open-html-in-browser` and its error, the eight `jetpack.*`, `backend-ready`, `splash-progress`; the splash animates its own bar), and `channels.txt` lists 17 channels, each used on both sides; fs-jetpack stays a dependency (the renderer requires it). `FsService.inspectAsync` asks `/system/fs/inspect?path=`, the path the server answers. `config/_defaults/reporting.xml` writes `showadditionaltransformation` (the name the class reads, same value) and drops the unread `transformationoptions`. 20 entries gone from `known-departures.json`; the ones left carry their reasons (the license action path, and those TODO 34 owns).
+Lint closed: two unused imports (`os`, `fs-jetpack`) and an empty else block in main.ts.
+Tests: desktop-ipc 2/2, TS lane 87/87 otherwise, CallerUrlsSpec, ShippedConfigSpec, EndpointsSpec green, main.ts and Angular tsc 0 errors. UI specs touched: none (no e2e or Robot spec uses these channels or `inspectAsync`).
 - [ ] 28. The DSL conventions, settled first (TODOs 29-34 apply them). Read each DSL whole: its `*Script` keywords,
   its parser, `BlockFormRules`, the Agora's mapper, its AI prompt, a few shipped files. Write each DSL's purpose in
   one line (what a report author describes with it) and check every keyword against it: does it say what it means

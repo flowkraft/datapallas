@@ -5,7 +5,7 @@
       <type>ds.csvfile</type>
       <parser>opencsv</parser>
       <showmoreoptions>false</showmoreoptions>
-      <showadditionaltransformations>false</showadditionaltransformations>
+      <showadditionaltransformation>false</showadditionaltransformation>
       <csvoptions>
         <separatorchar>,</separatorchar>
         <header>noheader</header>
@@ -59,10 +59,6 @@
         <idcolumn>notused</idcolumn>
         <selectfileexplorer>notused</selectfileexplorer>
       </scriptoptions>
-      <transformationoptions>
-        <transformationcode></transformationcode>
-        <transformationscriptpath></transformationscriptpath>
-      </transformationoptions>
     </datasource>
     <template>
       <outputtype>output.none</outputtype>
