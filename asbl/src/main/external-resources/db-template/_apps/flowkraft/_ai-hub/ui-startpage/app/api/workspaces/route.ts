@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 
+import { errorAnswer, messageOf } from '@/lib/error-answer';
+
 const TEXT_EXTENSIONS: Record<string, string> = {
   '.md': 'markdown',
   '.json': 'json',
@@ -161,12 +163,9 @@ export async function GET() {
     }
 
     return NextResponse.json({ files, agentDirMap });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Workspace API error:', err);
-    return NextResponse.json(
-      { error: err?.message || String(err) },
-      { status: 500 }
-    );
+    return errorAnswer(500, messageOf(err));
   }
 }
 
@@ -175,12 +174,12 @@ export async function PATCH(request: NextRequest) {
     const { sourceFsRelPath, destFsRelFolder } = await request.json();
 
     if (!sourceFsRelPath || !destFsRelFolder) {
-      return NextResponse.json({ error: 'Missing source or destination path' }, { status: 400 });
+      return errorAnswer(400, 'Missing source or destination path');
     }
 
     const headquarterDir = getHeadquarterDir();
     if (!headquarterDir) {
-      return NextResponse.json({ error: 'Workspace not available' }, { status: 500 });
+      return errorAnswer(503, 'Workspace not available');
     }
 
     const sourcePath = path.resolve(headquarterDir, sourceFsRelPath);
@@ -190,31 +189,28 @@ export async function PATCH(request: NextRequest) {
     const resolvedHeadquarter = path.resolve(headquarterDir);
     const inside = (p: string) => p === resolvedHeadquarter || p.startsWith(resolvedHeadquarter + path.sep);
     if (!inside(sourcePath) || !inside(destFolder)) {
-      return NextResponse.json({ error: 'Path traversal not allowed' }, { status: 403 });
+      return errorAnswer(403, 'Path traversal not allowed');
     }
 
     if (!fs.existsSync(sourcePath) || !fs.statSync(sourcePath).isFile()) {
-      return NextResponse.json({ error: 'Source file not found' }, { status: 404 });
+      return errorAnswer(404, 'Source file not found');
     }
 
     if (!fs.existsSync(destFolder) || !fs.statSync(destFolder).isDirectory()) {
-      return NextResponse.json({ error: 'Destination folder not found' }, { status: 404 });
+      return errorAnswer(404, 'Destination folder not found');
     }
 
     const fileName = path.basename(sourcePath);
     const destPath = path.join(destFolder, fileName);
 
     if (fs.existsSync(destPath)) {
-      return NextResponse.json({ error: 'A file with this name already exists in the destination' }, { status: 409 });
+      return errorAnswer(409, 'A file with this name already exists in the destination');
     }
 
     fs.renameSync(sourcePath, destPath);
     return NextResponse.json({ success: true });
-  } catch (err: any) {
+  } catch (err) {
     console.error('Workspace move error:', err);
-    return NextResponse.json(
-      { error: err?.message || String(err) },
-      { status: 500 }
-    );
+    return errorAnswer(500, messageOf(err));
   }
 }

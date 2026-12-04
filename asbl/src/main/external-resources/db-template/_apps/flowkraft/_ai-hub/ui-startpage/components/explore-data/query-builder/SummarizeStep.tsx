@@ -7,7 +7,7 @@ import type { NumericBucket, TimeBucket } from "@/lib/stores/canvas-store";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 import { asTableRef } from "@/lib/explore-data/table-ref";
 import { dialectFor, hasMedian } from "@/lib/explore-data/sql-dialects";
-import { getConnectionType } from "@/lib/explore-data/rb-api";
+import { getConnectionType } from "@/lib/rb-api";
 import {
   AGGREGATIONS, HAVING_OPS, SHARE_LABEL, RUNNING_TOTAL_LABEL,
   RUNNING_TOTAL_AGGREGATIONS, WHERE_LABEL, QUICK_CALCS, QUICK_CALC_AGGREGATIONS, MOVING_AVERAGE_LABEL,
@@ -189,9 +189,7 @@ export function SummarizeStep({
   const removeFromGroupBy = (col: string) => {
     const next = groupBy.filter((g) => g !== col);
     // Drop bucket entries when the column leaves group-by.
-    const { [col]: _n, ...restNum } = groupByNumericBuckets;
-    const { [col]: _t, ...restTime } = groupByBuckets;
-    onChange(summarize, next, restNum, restTime);
+    onChange(summarize, next, without(groupByNumericBuckets, col), without(groupByBuckets, col));
   };
 
   const toggleGroupBy = (col: string) => {
@@ -202,8 +200,7 @@ export function SummarizeStep({
   const setNumericBucket = async (col: string, numBins: number | null) => {
     // "Don't bin" → drop from the map entirely so the SQL builder emits the raw column.
     if (numBins == null) {
-      const { [col]: _dropped, ...rest } = groupByNumericBuckets;
-      onChange(summarize, groupBy, rest, groupByBuckets);
+      onChange(summarize, groupBy, without(groupByNumericBuckets, col), groupByBuckets);
       return;
     }
     // Ensure we have a min/max range for this column. Probe on demand.
@@ -229,8 +226,7 @@ export function SummarizeStep({
   const setTemporalBucket = async (col: string, choice: TemporalBucketChoice) => {
     // "Raw timestamp" → drop the entry so SQL builder emits the raw column.
     if (choice === "none") {
-      const { [col]: _dropped, ...rest } = groupByBuckets;
-      onChange(summarize, groupBy, groupByNumericBuckets, rest);
+      onChange(summarize, groupBy, groupByNumericBuckets, without(groupByBuckets, col));
       return;
     }
     // Explicit bucket — use as-is.
@@ -609,4 +605,11 @@ export function SummarizeStep({
       )}
     </div>
   );
+}
+
+/** A copy of the map without the column's entry. */
+function without<V>(map: Record<string, V>, col: string): Record<string, V> {
+  const rest = { ...map };
+  delete rest[col];
+  return rest;
 }

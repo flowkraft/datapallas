@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useWidgetData } from "./useWidgetData";
 import { asDerivedWrite, useCanvasStore } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "./useRbElementReady";
 import { useCrossFilterClicks, useRbElement } from "./useCrossFilter";
 import { DrillRowsPanel, useDrillRows } from "./useDrillRows";
 import { IconSparkles as Sparkles } from "@/components/shared/Icons";
-import { ensureDataTodayLoaded, fetchSchema, getConnectionType, getDataToday } from "@/lib/explore-data/rb-api";
+import { ensureDataTodayLoaded, fetchSchema, getConnectionType, getDataToday } from "@/lib/rb-api";
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
 import {

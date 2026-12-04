@@ -1,41 +1,34 @@
 #!/usr/bin/env python3
 """Read, create and change the Data Canvases of /explore-data through the DataPallas backend's /api/canvases
-(see ../SKILL.md). python3 standard library only. The skills' own machine token (agent-skills, REPORT_AUTHOR, which
-DataPallas writes at its start) is read from its file and sent as X-API-Key; it is never printed."""
+(see ../SKILL.md). python3 standard library only. It calls DataPallas through the skills' shared helper
+(.skills/_shared/datapallas_api.py), with the skills' own machine token, which is never printed."""
 import argparse
+import importlib.util
 import json
 import os
 import sys
 import urllib.error
 import urllib.parse
-import urllib.request
+
+SHARED = "datapallas_api.py"
 
 
-def base_url():
-    return os.environ.get("DP_API_URL", "http://host.docker.internal:9090/api").rstrip("/")
+def shared_helper():
+    """The skills' one client of DataPallas: beside this skill in the .skills folder, else in the installation the
+    agents' container mounts (an agent holds each of its skills as a folder of its own)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for folder in (os.path.join(here, "..", "..", "_shared"), "/datapallas/_apps/flowkraft/_ai-hub/.skills/_shared"):
+        path = os.path.join(folder, SHARED)
+        if os.path.isfile(path):
+            spec = importlib.util.spec_from_file_location("datapallas_api", path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+    raise SystemExit(f"The skills' {SHARED} is missing from .skills/_shared: the AI Hub's files are incomplete.")
 
 
-def api_key():
-    path = os.environ.get("DATAPALLAS_TOKEN_FILE", "/datapallas/config/_internal/tokens/agent-skills.txt")
-    try:
-        with open(path, encoding="utf-8") as f:
-            return f.read().strip()
-    except OSError:
-        return ""
-
-
-def call(method, path, body=None, timeout=60):
-    data = None if body is None else json.dumps(body).encode("utf-8")
-    headers = {"Accept": "application/json"}
-    if data is not None:
-        headers["Content-Type"] = "application/json"
-    key = api_key()
-    if key:
-        headers["X-API-Key"] = key
-    req = urllib.request.Request(base_url() + path, data=data, headers=headers, method=method)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        text = resp.read().decode("utf-8")
-        return json.loads(text) if text.strip() else None
+dp = shared_helper()
+call = dp.call
 
 
 def one(canvas_id):
@@ -177,13 +170,11 @@ def main(argv=None):
         print(f"Not sent: {e}", file=sys.stderr)
         return 2
     except urllib.error.HTTPError as e:
-        detail = e.read().decode("utf-8", "replace")[:500]
-        hint = {401: " (no valid API key: the installation's key file could not be read)", 403: " (refused: the canvases need a report author)",
-                404: " (no such cube)" if a.cmd == "cube-sql" else " (no such canvas)"}.get(e.code, "")
-        print(f"DataPallas answered {e.code}{hint}: {detail}", file=sys.stderr)
+        print(dp.refusal(e, {403: " (refused: the canvases need a report author)",
+                             404: " (no such cube)" if a.cmd == "cube-sql" else " (no such canvas)"}), file=sys.stderr)
         return 1
     except (urllib.error.URLError, OSError) as e:
-        print(f"Could not reach DataPallas at {base_url()}: {e}", file=sys.stderr)
+        print(dp.unreachable(e), file=sys.stderr)
         return 1
 
 

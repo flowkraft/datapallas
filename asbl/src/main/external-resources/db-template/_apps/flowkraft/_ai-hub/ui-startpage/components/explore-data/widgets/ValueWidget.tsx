@@ -5,7 +5,7 @@ import { useWidgetData } from "./useWidgetData";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "./useRbElementReady";
 import { IconSparkles as Sparkles } from "@/components/shared/Icons";
-import { fetchSchema } from "@/lib/explore-data/rb-api";
+import { fetchSchema } from "@/lib/rb-api";
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import { autoPickMeasure } from "@/lib/explore-data/smart-defaults";
 import { pickColumnFormat } from "@/lib/explore-data/type-formatters";

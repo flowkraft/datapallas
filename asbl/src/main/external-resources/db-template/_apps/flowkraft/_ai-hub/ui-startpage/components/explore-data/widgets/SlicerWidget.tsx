@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { executeQuery, fetchSchema, getConnectionType } from "@/lib/explore-data/rb-api";
+import { executeQuery, fetchSchema, getConnectionType } from "@/lib/rb-api";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { buildDistinctValuesSql } from "@/lib/explore-data/sql-builder";
 import {

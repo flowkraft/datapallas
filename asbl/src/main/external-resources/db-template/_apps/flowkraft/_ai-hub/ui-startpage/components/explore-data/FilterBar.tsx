@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 // lucide-react removed
 import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
-import { executeQuery } from "@/lib/explore-data/rb-api";
+import { executeQuery } from "@/lib/rb-api";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
 import { filterValueApplies, optionsUses } from "@/lib/explore-data/filter-values";
 import { useDataToday } from "@/lib/explore-data/use-data-today";

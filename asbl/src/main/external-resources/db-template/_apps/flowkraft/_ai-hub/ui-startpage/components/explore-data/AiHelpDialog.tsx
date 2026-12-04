@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 // lucide-react removed
 import type { SchemaInfo } from "@/lib/explore-data/types";
 import { buildAiPrompt, type AiMode, type AiKind } from "@/lib/explore-data/ai-prompt-builder";
-import { fetchCopilotUrl } from "@/lib/explore-data/rb-api";
+import { fetchCopilotUrl } from "@/lib/rb-api";
 import { SchemaBrowser } from "./SchemaBrowser";
 
 export interface AiHelpDialogProps {

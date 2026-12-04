@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ensureDataTodayLoaded, getDataToday, hasDataToday } from "./rb-api";
+import { ensureDataTodayLoaded, getDataToday, hasDataToday } from "@/lib/rb-api";
 
 /**
  * The day a relative date filter counts from on this connection (`getDataToday`), and whether it

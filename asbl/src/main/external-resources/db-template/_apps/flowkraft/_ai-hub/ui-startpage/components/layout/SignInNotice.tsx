@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useDpSession } from '@/components/layout/DpSession';
+import { fetchFirstRun, logIn } from '@/lib/rb-api';
 
 /**
  * Signs the visitor in to DataPallas, without the Agora owning any of it.
@@ -45,8 +46,7 @@ export function SignInGate({ children }: { children: React.ReactNode }) {
     if (!needsSignIn && !refusedRole) return;
     let cancelled = false;
 
-    fetch('/api/dp/auth/first-run', { headers: { Accept: 'application/json' } })
-      .then((response) => (response.ok ? response.json() : null))
+    fetchFirstRun()
       .then((status) => {
         if (cancelled || !status?.usingDefaultCredentials) return;
         setDefaults({ username: status.defaultUsername, password: status.defaultPassword });
@@ -77,11 +77,7 @@ export function SignInGate({ children }: { children: React.ReactNode }) {
     setError('');
 
     try {
-      const response = await fetch('/api/dp/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: user, password: pass }),
-      });
+      const response = await logIn(user, pass);
 
       if (response.ok) {
         // Signed in — but the Agora is for authors. An operator's credentials are correct and their

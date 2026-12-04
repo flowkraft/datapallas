@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { SchemaInfo, TableSchema } from "@/lib/explore-data/types";
-import { executeQuery, executeScript, fetchSchema, getConnectionType, hasConnectionsCached, ensureConnectionsLoaded } from "@/lib/explore-data/rb-api";
+import { executeQuery, executeScript, fetchSchema, getConnectionType, hasConnectionsCached, ensureConnectionsLoaded } from "@/lib/rb-api";
 import { buildSql, columnKindsOf, extractParamTypes, sqlForDataSource } from "@/lib/explore-data/sql-builder";
 import { drillFieldsOf, drillFiltersOf, rowsQueryOf } from "@/lib/explore-data/drill-rows";
 import { useDataToday } from "@/lib/explore-data/use-data-today";

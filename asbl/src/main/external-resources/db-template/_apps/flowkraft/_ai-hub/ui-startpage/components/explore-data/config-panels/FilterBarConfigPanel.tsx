@@ -7,6 +7,7 @@ import { EditorView } from "@codemirror/view";
 import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { optionsUses } from "@/lib/explore-data/filter-values";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
+import { parseDsl, serializeDsl } from "@/lib/rb-api";
 import { DslHelpDialog } from "./DslHelpDialog";
 import { DslExampleDialog } from "./DslExampleDialog";
 
@@ -32,8 +33,6 @@ const CodeMirror = dynamic(
   { ssr: false },
 );
 
-// Same-origin proxy — see app/api/dp/[...path]/route.ts.
-const RB_BASE = "/api/dp";
 
 /** The parameters DSL's type words. */
 const PARAM_TYPES = ["string", "integer", "decimal", "boolean", "date", "datetime"];
@@ -139,15 +138,9 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
     setDslStatus("syncing");
     (async () => {
       try {
-        const res = await fetch(`${RB_BASE}/dsl/reportparameters/serialize`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ options: { parameters: params } }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json() as { dslCode: string };
+        const dslCode = await serializeDsl("reportparameters", { parameters: params });
         if (!cancelled) {
-          setDslText(data.dslCode);
+          setDslText(dslCode);
           setDslStatus("synced");
           setDslError(null);
         }
@@ -169,15 +162,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
     if (parseTimer.current) clearTimeout(parseTimer.current);
     parseTimer.current = setTimeout(async () => {
       try {
-        const res = await fetch(`${RB_BASE}/dsl/reportparameters/parse`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ dslCode: text }),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json() as { parameters?: ParamMeta[]; error?: string };
-        if (data.error) throw new Error(data.error);
-        const parsed = data.parameters ?? [];
+        const parsed = (await parseDsl("reportparameters", text)).parameters ?? [];
         setParametersConfig({ parameters: parsed });
         setDslStatus("synced");
         setDslError(null);

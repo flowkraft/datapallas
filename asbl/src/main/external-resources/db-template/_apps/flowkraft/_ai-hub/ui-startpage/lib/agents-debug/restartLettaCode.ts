@@ -4,15 +4,11 @@
  * (refused first by the hub while another agent works, unless forced: POST /api/agents-debug/restart).
  */
 
+import { restartLettaCodeService } from "@/lib/rb-api";
+
 /** Asks the DataPallas backend to restart the letta-code service; true when it accepted. */
-export async function restartLettaCode(): Promise<boolean> {
-  try {
-    const r = await fetch("/api/dp/system/services/execute", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ command: "system service app restart letta-code" }),
-    });
-    return r.ok;
-  } catch { return false; }
+export function restartLettaCode(): Promise<boolean> {
+  return restartLettaCodeService();
 }
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));

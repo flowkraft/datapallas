@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { fetchMyDashboards } from "@/lib/rb-api";
+
 /** One dashboard the signed-in person may open: the report id, and what it is called. */
 export type MyDashboard = { id: string; name: string };
 
@@ -35,8 +37,7 @@ export function useMyDashboards(): MyDashboards {
   useEffect(() => {
     let cancelled = false;
 
-    fetch("/api/dp/me/dashboards", { headers: { Accept: "application/json" } })
-      .then((response) => (response.ok ? response.json() : null))
+    fetchMyDashboards()
       .then((body) => {
         if (cancelled) return;
         setState({

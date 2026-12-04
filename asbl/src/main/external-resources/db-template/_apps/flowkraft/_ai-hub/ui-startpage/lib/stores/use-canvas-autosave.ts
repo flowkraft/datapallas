@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { persistedStateOf, useCanvasStore, type DashboardSettings, type ParametersConfig } from "./canvas-store";
 import { useSaveStatusStore } from "./save-status-store";
-import { updateCanvas } from "@/lib/explore-data/rb-api";
+import { updateCanvas } from "@/lib/rb-api";
 
 const AUTOSAVE_DEBOUNCE_MS = 1200;
 

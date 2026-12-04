@@ -15,7 +15,7 @@ const apiDir = join(agoraDir, 'app', 'api');
 const METHODS = ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'];
 
 /** The route groups that are the agents' (agents/routes.txt); every other route is the Agora's (agora/routes.txt). */
-export const AGENT_GROUPS = ['agents-lc', 'a2a', 'a2a-agent', 'openai', 'voice', 'voice-lc', 'workspace', 'agent-boards',
+export const AGENT_GROUPS = ['agents-lc', 'a2a', 'a2a-agent', 'openai', 'voice', 'voice-lc', 'workspaces', 'agent-boards',
   'agent-plans', 'agent-actions'];
 
 /** The names a module exports, with `export function`, `export const` or `export { ... }`. */

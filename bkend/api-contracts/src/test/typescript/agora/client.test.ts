@@ -1,4 +1,4 @@
-// The Agora's DataPallas client (lib/explore-data/rb-api.ts), the way its pages run it: each call goes to the Agora's
+// The Agora's DataPallas client (lib/rb-api.ts), the way its pages run it: each call goes to the Agora's
 // own /api/dp proxy (app/api/dp/[...path]/route.ts), which sends it on to the started server. A changed path, body or
 // answer on either side fails here.
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ type ProxyHandler = (request: NextRequest, context: { params: Promise<{ path: st
 
 describe("The Agora's DataPallas client, through its /api/dp proxy, against the started server", () => {
   const pageFetch = globalThis.fetch;
-  let client: typeof import('@/lib/explore-data/rb-api');
+  let client: typeof import('@/lib/rb-api');
   let proxy: Record<string, ProxyHandler>;
 
   /** Sends a request the way a page's fetch of /api/dp reaches the proxy, signed in with the installation's key. */
@@ -46,7 +46,7 @@ describe("The Agora's DataPallas client, through its /api/dp proxy, against the 
     // given: the proxy reads where DataPallas is when it loads; a page's relative fetch of /api/dp reaches it
     process.env.DP_API_URL = `${startedServer().baseUrl}/api`;
     proxy = { ...await import('@/app/api/dp/[...path]/route') };
-    client = await import('@/lib/explore-data/rb-api');
+    client = await import('@/lib/rb-api');
     globalThis.fetch = async (input, init) => String(input).startsWith(PROXY)
       ? throughTheProxy(String(input), init) : pageFetch(input, init);
   });

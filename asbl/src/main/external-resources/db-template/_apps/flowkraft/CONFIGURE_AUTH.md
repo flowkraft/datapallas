@@ -356,9 +356,11 @@ no second registration, no second redirect URI.
   it. The AI features — chats, agents, Chat2DB, the language-model settings — are for ADMIN only.
 - **Desktop.** No sign-in at all.
 
-The one setting the Agora has is where DataPallas Server lives, which the installer sets
-(`DP_API_URL=http://host.docker.internal:9090/api` in `_ai-hub/docker-compose.yml`). Change it only if
-the Agora runs somewhere else.
+The Agora has two settings, both in `_ai-hub/docker-compose.yml`. `DP_API_URL` is where DataPallas
+Server lives, which the installer sets (`http://host.docker.internal:9090/api`); change it only if the
+Agora runs somewhere else. `DP_PUBLIC_URL` is the address people use to reach DataPallas, which the
+share links and embed snippets the Agora hands out start with; leave it empty and they start with the
+address the browser is on, at DataPallas's port.
 
 ---
 

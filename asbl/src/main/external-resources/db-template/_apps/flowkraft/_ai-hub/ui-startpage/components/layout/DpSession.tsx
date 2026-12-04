@@ -2,14 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 
-/** Mirrors the backend `IdentityDto`, of which only these fields matter here. */
-type Identity = {
-  mode: 'standalone' | 'tenant' | 'gateway';
-  authenticated: boolean;
-  user: { username: string } | null;
-  roles: string[];
-  capabilities: Record<string, boolean>;
-};
+import { fetchIdentity } from '@/lib/rb-api';
 
 type DpSession = {
   /** True only on a server with nobody signed in — the one state that hides things. */
@@ -103,8 +96,7 @@ export function DpSessionProvider({ children }: { children: React.ReactNode }) {
 
     // Also what earns a CSRF token: the backend sets it on any response and the proxy relays it, so
     // the sign-in POST has one to echo.
-    fetch('/api/dp/auth/me', { headers: { Accept: 'application/json' } })
-      .then((response) => (response.ok ? (response.json() as Promise<Identity>) : null))
+    fetchIdentity()
       .then((identity) => {
         if (cancelled || !identity) return;
         setSession({

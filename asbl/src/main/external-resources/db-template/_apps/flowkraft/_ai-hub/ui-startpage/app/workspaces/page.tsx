@@ -101,7 +101,7 @@ export default function WorkspacesPage() {
     async function loadWorkspaces() {
       try {
         setLoading(true);
-        const res = await fetch('/api/workspace');
+        const res = await fetch('/api/workspaces');
         if (res.ok) {
           const data = await res.json();
           const wsFiles: FileNode[] = data.files || [];
@@ -260,14 +260,14 @@ export default function WorkspacesPage() {
     }
 
     try {
-      const res = await fetch('/api/workspace', {
+      const res = await fetch('/api/workspaces', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sourceFsRelPath: sourceFsRel, destFsRelFolder: destFsRel }),
       });
       if (res.ok) {
         toast.success(`Moved ${file.path.split('/').pop()} to ${destFolder.split('/').pop()}`);
-        const refreshRes = await fetch('/api/workspace');
+        const refreshRes = await fetch('/api/workspaces');
         if (refreshRes.ok) {
           const data = await refreshRes.json();
           setFiles(data.files || []);
@@ -277,7 +277,7 @@ export default function WorkspacesPage() {
         }
       } else {
         const err = await res.json();
-        toast.error(err.error || 'Failed to move file');
+        toast.error(err.message || 'Failed to move file');
       }
     } catch {
       toast.error('Failed to move file');

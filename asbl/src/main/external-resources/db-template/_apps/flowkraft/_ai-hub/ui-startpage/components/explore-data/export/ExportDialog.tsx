@@ -7,8 +7,8 @@ import { persistedStateOf, useCanvasStore } from "@/lib/stores/canvas-store";
 import { usePublishStatusStore, publishSignature, rememberPublished } from "@/lib/stores/publish-status-store";
 import { columnKindsOf, extractParamTypes, sqlForDataSource } from "@/lib/explore-data/sql-builder";
 import { temporalColumnNamesOf } from "@/lib/explore-data/widget-defaults";
-import { cubeSqlAnswered, ensureDataTodayLoaded, getConnectionType, getDataToday, updateCanvas } from "@/lib/explore-data/rb-api";
-import { saveDashboardToDataPallas } from "./rbApiClient";
+import { cubeSqlAnswered, ensureDataTodayLoaded, getConnectionType, getDataToday, updateCanvas } from "@/lib/rb-api";
+import { saveDashboardToDataPallas } from "@/lib/rb-api";
 
 interface ExportDialogProps {
   open: boolean;

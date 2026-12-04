@@ -12,15 +12,12 @@
  * No LLM calls are made here — this is purely a prompt builder.
  */
 
-import { fetchCube } from "./rb-api";
+import { fetchAiPromptText, fetchCube } from "@/lib/rb-api";
 import { findTable } from "./table-ref";
 import type { SchemaInfo, ColumnSchema } from "./types";
 
 export type AiMode = "sql" | "script";
 export type AiKind = "table" | "cube";
-
-// Same-origin proxy — see app/api/dp/[...path]/route.ts.
-const RB_BASE = "/api/dp";
 
 // ── Prompt ID selection ───────────────────────────────────────────────────────
 
@@ -31,11 +28,8 @@ const PROMPT_IDS: Record<AiMode, Record<AiKind, string>> = {
 
 // ── Template fetching ─────────────────────────────────────────────────────────
 
-async function fetchTemplate(promptId: string): Promise<string> {
-  const res = await fetch(`${RB_BASE}/system/ai-prompts/${encodeURIComponent(promptId)}`);
-  if (!res.ok) throw new Error(`Prompt template "${promptId}" not found (HTTP ${res.status})`);
-  const data = await res.json();
-  return data.promptText || "";
+function fetchTemplate(promptId: string): Promise<string> {
+  return fetchAiPromptText(promptId);
 }
 
 // ── Schema formatting ─────────────────────────────────────────────────────────

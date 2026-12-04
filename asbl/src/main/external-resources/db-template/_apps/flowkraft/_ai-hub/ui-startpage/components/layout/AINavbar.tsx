@@ -10,6 +10,7 @@ import { useDpSession } from "@/components/layout/DpSession"
 import { DashboardSwitcher } from "@/components/layout/DashboardSwitcher"
 import { openHubWindow } from "@/lib/hub-window/windowStore"
 import { openTeamSettings } from "@/lib/team/teamSettings"
+import { logOut } from "@/lib/rb-api"
 
 /**
  * The gear's menu, "Administration": the Team & AI Settings window (prompts, the team, AI providers) and the pages that are not for
@@ -213,7 +214,7 @@ export function AINavbar() {
                     <div className="my-1 border-t border-base-300" role="separator" />
                     <button id="btnLogout" type="button" className="w-full text-left px-4 py-2 text-sm text-base-content hover:bg-base-200 transition-colors flex items-center gap-3"
                       onClick={async () => {
-                        await fetch('/api/dp/auth/logout', { method: 'POST' }).catch(() => {})
+                        await logOut()
                         window.location.reload()
                       }}>
                       Sign Out

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
-import { executeQuery } from "@/lib/explore-data/rb-api";
+import { executeQuery } from "@/lib/rb-api";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
 import { clicksFilterOf, slicerParamValues } from "@/lib/explore-data/slicer-filters";
 import { DRILL_ROWS_LIMIT, drillValuesOf } from "@/lib/explore-data/drill-rows";

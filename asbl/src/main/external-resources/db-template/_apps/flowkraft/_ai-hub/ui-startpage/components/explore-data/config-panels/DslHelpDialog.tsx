@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect } from "react";
 // lucide-react removed
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { buildDslAiPrompt } from "@/lib/explore-data/ai-prompt-builder";
-import { fetchCopilotUrl } from "@/lib/explore-data/rb-api";
+import { fetchCopilotUrl } from "@/lib/rb-api";
 
 const DIALOG_TITLES: Record<string, string> = {
   tabulator:     "Hey AI, Help Me Configure This Tabulator Table\u2026",

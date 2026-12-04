@@ -7,8 +7,8 @@ import type { Canvas } from "@/lib/db/schema";
 import {
   listCanvases, createCanvas as apiCreateCanvas, deleteCanvas as apiDeleteCanvas,
   duplicateCanvas, updateCanvas, listDemoCanvases, createCanvasFromDemo, fetchShowSamples,
-} from "@/lib/explore-data/rb-api";
-import { listShareLinks } from "@/lib/explore-data/share-api";
+} from "@/lib/rb-api";
+import { listShareLinks } from "@/lib/rb-api";
 import { ShareDialog } from "@/components/explore-data/export/ShareDialog";
 
 /** The report code a canvas has published, read the way the editor page reads it. */

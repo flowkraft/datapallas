@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useSaveStatusStore, type SaveStatus } from "@/lib/stores/save-status-store";
 import { usePublishStatusStore } from "@/lib/stores/publish-status-store";
-import { unpublishDashboard } from "@/lib/explore-data/rb-api";
-import { listShareLinks } from "@/lib/explore-data/share-api";
+import { unpublishDashboard } from "@/lib/rb-api";
+import { listShareLinks } from "@/lib/rb-api";
 // lucide-react removed — icons replaced with inline heroicons below
 import { ExportDialog } from "./export/ExportDialog";
 import { ShareDialog } from "./export/ShareDialog";
@@ -76,7 +76,6 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
   const { name, setName, editMode, setEditMode } = useCanvasStore();
   const widgetCount = useCanvasStore((s) => s.widgets.length);
   const publishDirty = usePublishStatusStore((s) => s.dirty);
-  const saveStatus = useSaveStatusStore((s) => s.status);
   // Set by Publish. Its presence is what makes sharing possible at all.
   const exportedReportCode = useCanvasStore((s) => s.exportedReportCode);
   const [editing, setEditing] = useState(false);
@@ -91,8 +90,6 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
   const setExportedReportCode = useCanvasStore((s) => s.setExportedReportCode);
   const markPublishDirty = usePublishStatusStore((s) => s.markDirty);
   const router = useRouter();
-
-  const saving = saveStatus === "saving";
 
   useEffect(() => {
     if (!showUnpublish || !exportedReportCode) return;

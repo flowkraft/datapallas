@@ -1,4 +1,4 @@
-# The agents' HTTP routes in the Agora (app/api/ agents-lc, a2a, a2a-agent, openai, voice, voice-lc, workspace,
+# The agents' HTTP routes in the Agora (app/api/ agents-lc, a2a, a2a-agent, openai, voice, voice-lc, workspaces,
 # agent-boards, agent-plans, agent-actions), one line for each method a route file exports:
 # `METHOD /api/path -> access | callers`, with Next.js's segment names.
 # The access is the decision the Agora's middleware takes, by the capability DataPallas's /api/auth/me answers for the
@@ -8,6 +8,10 @@
 # agents/routes.test.ts reads the routes from the sources and asks the real middleware each decision, against the
 # started server; both compare both ways. A new, moved or dropped route, or a changed access: update this file in
 # the same commit.
+# They follow the REST conventions (nouns, plural collections, {agentId}, the error shape {error, message} through
+# lib/error-answer.ts, status codes); openai and a2a/a2a-agent keep the outside protocol's own names. Next, with the
+# Agora e2e specs that fake them (apps-ai-hub-*): /api/agents-lc becomes /api/agents and /api/voice-lc joins
+# /api/voice, whose answers then take the error shape too.
 
 DELETE /api/voice-lc/history -> useAi | person
 GET /api/a2a -> useAi | person
@@ -30,10 +34,10 @@ GET /api/voice-lc/todo -> useAi | person
 GET /api/voice/worker/agents -> open | the voice worker (x-api-key)
 GET /api/voice/worker/hints -> open | the voice worker (x-api-key)
 GET /api/voice/worker/settings -> open | the voice worker (x-api-key)
-GET /api/workspace -> useAi | person
-GET /api/workspace/[agentKey] -> useAi | person
+GET /api/workspaces -> useAi | person
+GET /api/workspaces/[agentId] -> useAi | person
 PATCH /api/voice-lc/history -> useAi | person
-PATCH /api/workspace -> useAi | person
+PATCH /api/workspaces -> useAi | person
 POST /api/a2a-agent -> open | the key-proxy (x-a2a-key)
 POST /api/agent-actions -> useAi | person
 POST /api/agent-plans/file -> useAi | person

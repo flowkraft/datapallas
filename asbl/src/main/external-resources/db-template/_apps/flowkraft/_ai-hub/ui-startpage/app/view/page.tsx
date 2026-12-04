@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
 import { useMyDashboards } from "@/lib/hooks/use-my-dashboards";
+import { RB_BASE } from "@/lib/rb-api";
 
 /**
  * A dashboard viewer's home: one published dashboard, and the URL says which.
@@ -61,7 +62,7 @@ function ViewDashboard() {
         it to swap its report underneath itself.
       */}
       {/* @ts-expect-error - Web component custom element */}
-      <rb-report key={current} report-id={current} api-base-url="/api/dp" />
+      <rb-report key={current} report-id={current} api-base-url={RB_BASE} />
     </div>
   );
 }

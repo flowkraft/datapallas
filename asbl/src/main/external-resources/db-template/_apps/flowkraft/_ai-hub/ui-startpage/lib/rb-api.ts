@@ -1,14 +1,136 @@
-// Client for the DataPallas Java backend.
+// The Agora's one client of the DataPallas API: every call a page of this app makes to DataPallas is
+// here, by the REST names the server has (contracts/rest/endpoints.txt; CallerUrlsSpec reads this file).
 //
 // Calls go through this app's own server-side proxy (app/api/dp/[...path]/route.ts) rather than
 // straight to port 9090. Two reasons: it is same-origin, so no CORS is involved and the browser sends
 // the session cookie normally; and the backend credential stays on the server instead of being handed
 // to every script on the page. Never point this at :9090 again.
 
-import type { SchemaInfo, ConnectionInfo, QueryResult } from "./types";
+import type { SchemaInfo, ConnectionInfo, QueryResult } from "@/lib/explore-data/types";
 import type { CubeSelection } from "@/lib/stores/canvas-store";
+import type { CallerAttributes, LockedParams, ReportParameter, ShareLink } from "@/lib/explore-data/share-api";
 
-const RB_BASE = "/api/dp";
+/** The proxy's address for DataPallas's `/api`: also what the web components are given as `api-base-url`. */
+export const RB_BASE = "/api/dp";
+
+// --- Who is asking ---
+
+/** Mirrors the backend `IdentityDto`, of which only these fields matter here. */
+export type Identity = {
+  mode: "standalone" | "tenant" | "gateway";
+  authenticated: boolean;
+  user: { username: string } | null;
+  roles: string[];
+  capabilities: Record<string, boolean>;
+};
+
+/**
+ * Who is asking (`GET /api/auth/me`), or null when it did not answer. Also what earns a CSRF token:
+ * the backend sets it on any response and the proxy relays it, so the sign-in POST has one to echo.
+ */
+export async function fetchIdentity(): Promise<Identity | null> {
+  const res = await fetch(`${RB_BASE}/auth/me`, { headers: { Accept: "application/json" } });
+  return res.ok ? res.json() : null;
+}
+
+/** Whether the shipped account still has its original password (`GET /api/auth/first-run`), or null. */
+export async function fetchFirstRun(): Promise<
+  { usingDefaultCredentials?: boolean; defaultUsername: string; defaultPassword: string } | null
+> {
+  const res = await fetch(`${RB_BASE}/auth/first-run`, { headers: { Accept: "application/json" } });
+  return res.ok ? res.json() : null;
+}
+
+/** Signs in (`POST /api/auth/login`): the answer itself, whose status and identity the form reads. */
+export function logIn(username: string, password: string): Promise<Response> {
+  return fetch(`${RB_BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+/** Signs out (`POST /api/auth/logout`). Never rejects: the page reloads either way. */
+export async function logOut(): Promise<void> {
+  await fetch(`${RB_BASE}/auth/logout`, { method: "POST" }).catch(() => undefined);
+}
+
+/** The dashboards the signed-in person may open (`GET /api/me/dashboards`), or null when it did not answer. */
+export async function fetchMyDashboards(): Promise<
+  { dashboards?: { id: string; name: string }[]; defaultDashboard?: string | null } | null
+> {
+  const res = await fetch(`${RB_BASE}/me/dashboards`, { headers: { Accept: "application/json" } });
+  return res.ok ? res.json() : null;
+}
+
+// --- The installation ---
+
+/** Asks DataPallas to restart the letta-code service (`POST /api/system/services/execute`); true when it accepted. */
+export async function restartLettaCodeService(): Promise<boolean> {
+  try {
+    const res = await fetch(`${RB_BASE}/system/services/execute`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command: "system service app restart letta-code" }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// --- AI prompts ---
+
+/** One of the AI prompts DataPallas ships, without its text. */
+export type AiPromptMeta = { id: string; title: string; description?: string; tags?: string[]; category?: string };
+
+/** The AI prompts DataPallas ships (`GET /api/system/ai-prompts`). Rejects with the status when refused. */
+export async function fetchAiPrompts(): Promise<AiPromptMeta[]> {
+  const res = await fetch(`${RB_BASE}/system/ai-prompts`, { cache: "no-store" });
+  if (!res.ok) throw new Error(`answered ${res.status}`);
+  const all = await res.json();
+  return Array.isArray(all) ? all : [];
+}
+
+/** One AI prompt's text (`GET /api/system/ai-prompts/{promptId}`). */
+export async function fetchAiPromptText(promptId: string): Promise<string> {
+  const res = await fetch(`${RB_BASE}/system/ai-prompts/${encodeURIComponent(promptId)}`);
+  if (!res.ok) throw new Error(`Prompt "${promptId}" not found (HTTP ${res.status})`);
+  const prompt = await res.json();
+  return String(prompt?.promptText ?? "");
+}
+
+// --- DSL text ---
+
+/** A widget's options as DSL text (`POST /api/dsl/{kind}/serialize`). */
+export async function serializeDsl(kind: string, options: unknown, priorDslCode?: string): Promise<string> {
+  const res = await fetch(`${RB_BASE}/dsl/${kind}/serialize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(priorDslCode === undefined ? { options } : { options, priorDslCode }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const answer = await res.json();
+  return String(answer?.dslCode ?? "");
+}
+
+/**
+ * DSL text read back (`POST /api/dsl/{kind}/parse`): `options` for a widget, `parameters` for the
+ * report parameters. Rejects with the parser's own words when it refused the text.
+ */
+export async function parseDsl<Options = Record<string, unknown>>(
+  kind: string,
+  dslCode: string,
+): Promise<{ options?: Options; parameters?: ReportParameter[] }> {
+  const res = await fetch(`${RB_BASE}/dsl/${kind}/parse`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ dslCode }),
+  });
+  const answer = await res.json().catch(() => ({}));
+  if (!res.ok || answer?.error) throw new Error(answer?.error || `HTTP ${res.status}`);
+  return answer;
+}
 
 // Module-level singleton: fires once per app load, shared by all callers.
 // Multiple AiHelpDialog mounts all await the same promise instead of each
@@ -485,4 +607,119 @@ export async function unpublishDashboard(
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json().catch(() => ({}));
+}
+
+// --- Publishing a canvas ---
+
+export interface PublishResult {
+  success: boolean;
+  reportId: string;
+  /** Where the published dashboard opens, as the server says; empty when it did not publish. */
+  dashboardUrl: string;
+  error?: string;
+  /** Widget ID blamed when the Groovy compile check fails (HTTP 422). */
+  widgetId?: string;
+}
+
+/**
+ * Publishes a canvas as a DataPallas dashboard (`POST /api/canvases/{canvasId}/export`).
+ *
+ * No request body is sent: the server reads everything it needs (name, connectionId, widgets,
+ * filterDsl, exportedReportCode) from the canvas the client auto-saves, and derives the dashboard's
+ * id itself. The answer carries that id, so the client can update its exportedReportCode.
+ */
+export async function saveDashboardToDataPallas(canvasId: string): Promise<PublishResult> {
+  try {
+    const res = await fetch(`${RB_BASE}/canvases/${encodeURIComponent(canvasId)}/export`, { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    const reportId = typeof data?.reportId === "string" ? data.reportId : "";
+    const dashboardUrl = typeof data?.dashboardUrl === "string" ? data.dashboardUrl : "";
+    if (!res.ok || !data?.success) {
+      return {
+        success: false, reportId, dashboardUrl,
+        error: typeof data?.error === "string" && data.error ? data.error : `Export failed (HTTP ${res.status})`,
+        widgetId: typeof data?.widgetId === "string" ? data.widgetId : undefined,
+      };
+    }
+    return { success: true, reportId, dashboardUrl };
+  } catch (e) {
+    return { success: false, reportId: "", dashboardUrl: "", error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+// --- Share links and embed tokens ---
+
+export async function listShareLinks(reportId: string): Promise<ShareLink[]> {
+  const res = await fetch(`${RB_BASE}/embed/share-link?reportId=${encodeURIComponent(reportId)}`);
+  if (!res.ok) throw new Error("Could not load the share links");
+  return res.json();
+}
+
+/** The parameters this report declares — the only things a link can lock. */
+export async function fetchReportParameters(reportId: string): Promise<ReportParameter[]> {
+  const res = await fetch(`${RB_BASE}/reports/${encodeURIComponent(reportId)}/config`);
+  if (!res.ok) throw new Error("Could not load the report's parameters");
+  const config = await res.json();
+  return Array.isArray(config?.parameters) ? config.parameters : [];
+}
+
+/**
+ * Create a link. The returned URL contains the token and is the ONLY time it is available.
+ *
+ * @param expiresInDays omit for a link that never expires on its own
+ * @param lockedParams  values forced on every request made with this link; omit for none
+ * @param attributes    who the recipient is, for widgets filtering on `${dp_attr_<name>}`
+ */
+export async function createShareLink(
+  reportId: string,
+  expiresInDays?: number,
+  lockedParams?: LockedParams,
+  attributes?: CallerAttributes,
+): Promise<{ url: string }> {
+  const res = await fetch(`${RB_BASE}/embed/share-link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reportId, expiresInDays, lockedParams, attributes }),
+  });
+  // The server refuses an unknown parameter name or a value its required/min/max/pattern reject, and says which
+  // one. That message is the whole point of validating at creation — show it instead of a generic
+  // failure the person cannot act on.
+  if (!res.ok) throw new Error((await messageOf(res)) || "Could not create the share link");
+  return res.json();
+}
+
+export async function revokeShareLink(linkId: number): Promise<void> {
+  const res = await fetch(`${RB_BASE}/embed/share-link/${linkId}`, { method: "DELETE" });
+  if (!res.ok) throw new Error("Could not revoke the share link");
+}
+
+/**
+ * A short-lived embed token for one dashboard (`POST /api/embed/token`), carrying the same locks and
+ * attributes a share link would. It is what the embed code hands `<rb-report>`. A portal that
+ * embeds the dashboard for real mints a fresh one for each page view with the same call, server to
+ * server, so no token outlives the page it was minted for.
+ */
+export async function mintEmbedToken(
+  reportId: string,
+  ttlSeconds: number,
+  lockedParams?: LockedParams,
+  attributes?: CallerAttributes,
+): Promise<{ token: string; expiresInSeconds: number }> {
+  const res = await fetch(`${RB_BASE}/embed/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reportId, ttlSeconds, lockedParams, attributes }),
+  });
+  if (!res.ok) throw new Error((await messageOf(res)) || "Could not create the embed token");
+  return res.json();
+}
+
+/** The error shape's `message`, or "" when the answer has none. */
+async function messageOf(res: Response): Promise<string> {
+  try {
+    const body = await res.json();
+    return typeof body?.message === "string" ? body.message : "";
+  } catch {
+    return "";
+  }
 }

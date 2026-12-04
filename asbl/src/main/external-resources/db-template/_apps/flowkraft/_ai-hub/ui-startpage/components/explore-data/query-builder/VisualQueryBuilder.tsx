@@ -9,7 +9,7 @@ import { buildDistinctValuesSql, buildSql, columnClassOf, columnKindsOf, extract
 import { computedColumnSchemas } from "@/lib/explore-data/computed-columns";
 import { useDataToday } from "@/lib/explore-data/use-data-today";
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
-import { fetchCubes, fetchCube, parseCubeDsl, generateCubeSql, fetchCubeFilterOptions, fetchBuiltinParamNames, getConnectionType, executeQuery, type CubeInfo } from "@/lib/explore-data/rb-api";
+import { fetchCubes, fetchCube, parseCubeDsl, generateCubeSql, fetchCubeFilterOptions, fetchBuiltinParamNames, getConnectionType, executeQuery, type CubeInfo } from "@/lib/rb-api";
 import { dialectFor } from "@/lib/explore-data/sql-dialects";
 import { cubeBindableMembers, seedCubeColumnFormats, selectionOfEvent, selectionWithBindings } from "@/lib/explore-data/cube-selection";
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";

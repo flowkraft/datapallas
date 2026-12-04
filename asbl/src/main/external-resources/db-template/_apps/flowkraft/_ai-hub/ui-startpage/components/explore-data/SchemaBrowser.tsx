@@ -10,7 +10,7 @@ const _FrameIcon = ({ className }: { className?: string }) => <svg xmlns="http:/
 const _ListFilter = ({ className }: { className?: string }) => <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" /></svg>;
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { WidgetType } from "@/lib/stores/canvas-store";
-import { fetchConnections, fetchSchema, fetchCubes, type CubeInfo } from "@/lib/explore-data/rb-api";
+import { fetchConnections, fetchSchema, fetchCubes, type CubeInfo } from "@/lib/rb-api";
 import type { ConnectionInfo, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { getFieldKind } from "@/lib/explore-data/field-utils";

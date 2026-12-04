@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { CHAT_AGENTS } from "@/lib/chat/agents";
 import { NO, NoKey, sureBox, YES, YesKey } from "@/components/shared/Sure";
 import { JsonEditor } from "./JsonEditor";
+import { fetchAiPromptText, fetchAiPrompts } from "@/lib/rb-api";
 
 /*
  * The prompts: browse them (the default) or edit one of the JSON files they live in (Edit). Used by the Prompts tab of the Team & AI Settings
@@ -21,8 +22,6 @@ type P = { id: string; owner: string; key: string; title: string; text: string[]
 type Sel = { agent?: string; area?: string }; // agent: undefined = all prompts, "*" = the ones for everyone, "copilot" = the AI Copilot's
 type PromptFile = { owner: string; path: string; error?: string };
 type Editing = { owner: string; path: string; text: string; version: string; theirs?: { text: string; version: string } };
-type CopilotMeta = { id: string; title: string; description?: string; tags?: string[]; category?: string };
-
 const GENERAL = "General";
 const EVERYONE = "everyone";
 const COPILOT = "copilot";
@@ -86,8 +85,8 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
   useEffect(() => {
     void load();
     // the AI Copilot's own prompts (DataPallas's backend): the hub's files come back from there too, as "Ask <Agent>", and are left out
-    fetch("/api/dp/system/ai-prompts", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`answered ${r.status}`))))
-      .then((all: CopilotMeta[]) => setCopilot((Array.isArray(all) ? all : []).filter((m) => !/^Ask /.test(m.category ?? "")).map((m) => ({
+    fetchAiPrompts()
+      .then((all) => setCopilot(all.filter((m) => !/^Ask /.test(m.category ?? "")).map((m) => ({
         id: m.id, owner: COPILOT, key: `${COPILOT}/${m.id}`, title: m.title, text: [], area: m.category || GENERAL, description: m.description, tags: m.tags, copilot: true,
       }))))
       .catch((e) => { setCopilot([]); setCopilotError(`DataPallas did not give its general prompts (${String(e.message || e)}).`); });
@@ -118,9 +117,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
   const textOf = async (p: P): Promise<string> => {
     if (!p.copilot) return p.text.join("\n");
     if (texts[p.key] !== undefined) return texts[p.key];
-    const r = await fetch(`/api/dp/system/ai-prompts/${encodeURIComponent(p.id)}`).catch(() => null);
-    const j = r?.ok ? await r.json().catch(() => ({})) : {};
-    const t = String(j.promptText ?? "");
+    const t = await fetchAiPromptText(p.id).catch(() => "");
     setTexts((m) => ({ ...m, [p.key]: t }));
     return t;
   };

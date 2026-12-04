@@ -3,7 +3,7 @@
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { useCanvasStore, type DashboardSettings, type ParametersConfig } from "@/lib/stores/canvas-store";
-import { fetchCanvas } from "@/lib/explore-data/rb-api";
+import { fetchCanvas } from "@/lib/rb-api";
 import { Canvas } from "@/components/explore-data/Canvas";
 import { FilterBar } from "@/components/explore-data/FilterBar";
 import { SelectionBar } from "@/components/explore-data/SelectionBar";

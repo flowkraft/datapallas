@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { generateCubeSql } from "@/lib/explore-data/rb-api";
+import { generateCubeSql } from "@/lib/rb-api";
 import { cubeDisplayOf, selectionOfEvent } from "@/lib/explore-data/cube-selection";
 import { useRbElementReady } from "./useRbElementReady";
 // lucide-react removed

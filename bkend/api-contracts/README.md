@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T14:09:52Z, tmux kraft-dp-api-contracts): RUNNING — TODO 37 in progress: AI Hub callers get own tokens (AiHubCallerTokens), portal samples read DATAPALLAS_TOKEN; verification run going
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T14:19:26Z, tmux kraft-dp-api-contracts): RUNNING — TODO 37 ticked (each machine caller its own token, 72f484db); TODO 38 next (the Agora calls, the agents routes)
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -702,7 +702,7 @@ The components and their APIs:
   Tests: `npm test` = `node --experimental-strip-types --test src/**/*.test.ts` (39 files).
 - **Angular UI**: `frend/reporting/src`, every server call goes through `ApiService.request()` (`BACKEND_URL = '/api'`).
 - **DataPallas Agora** (the AI Hub's web app, Next.js): `asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage`
-  (below: `AGORA/`). Server calls: `AGORA/lib/explore-data/rb-api.ts`, `share-api.ts`, `AGORA/lib/chat2db-access.ts`,
+  (below: `AGORA/`). Server calls: `AGORA/lib/rb-api.ts` (its one DataPallas client), `AGORA/lib/chat2db-access.ts`,
   the proxy `AGORA/app/api/dp/[...path]/route.ts`, access rules in `AGORA/middleware.ts` (`AI_ROUTES`).
   Tests: node:test files run with `npx --yes tsx@4.21.0 --test <file>`.
 - **Agents**: their routes in the Agora, `AGORA/app/api/` `agents-lc`, `a2a`, `a2a-agent`, `openai`, `voice`,
@@ -1032,16 +1032,21 @@ Web components:
 
 DataPallas Agora:
 
-- `RB_BASE = "/api/dp"` is defined six times (`rb-api.ts:12`, `share-api.ts:10`, `ai-prompt-builder.ts:23`,
-  `use-dsl-config.ts:42`, `FilterBar.tsx:36`, `rbApiClient.ts:12`).
+- ~~`RB_BASE = "/api/dp"` is defined six times (`rb-api.ts:12`, `share-api.ts:10`, `ai-prompt-builder.ts:23`,
+  `use-dsl-config.ts:42`, `FilterBar.tsx:36`, `rbApiClient.ts:12`).~~ (fixed, TODO 38: once, in `lib/rb-api.ts`,
+  the Agora's one DataPallas client; `rbApiClient.ts` removed)
 - The canvas runs SQL built in the browser through `/api/queries/run-sql`; a published dashboard runs through `/data`.
   That is the design (author preview vs viewer). Its cost: constants copied in three places (`__slicer_`, `__drill_`,
   `crossFilterSelect`: web components, Agora, `ScriptAssembler.java`).
-- The cube widget calls `/cubes/{cubeId}/sql` on every selection change although the component's own query already returns
-  the SQL (`CubeRendererWidget.tsx:103`, `RbCubeRenderer:2333`).
-- `share-api.ts:112-114` writes a fixed port 9090 into the embed snippet; `rbApiClient.ts:32-33` has a dead fallback URL.
-- The agents' routes (Context) have not been read against the conventions yet; `canvases.py`, the only skill that
-  calls DataPallas, carries its own client code.
+- ~~The cube widget calls `/cubes/{cubeId}/sql` on every selection change although the component's own query already returns
+  the SQL (`CubeRendererWidget.tsx:103`, `RbCubeRenderer:2333`).~~ (kept, TODO 38: the component's answer is the SQL it
+  ran, with the row limit and bound markers; `/sql` gives the form the widget stores and exports)
+- ~~`share-api.ts:112-114` writes a fixed port 9090 into the embed snippet; `rbApiClient.ts:32-33` has a dead fallback URL.~~
+  (fixed, TODO 38: the address is `DP_PUBLIC_URL`, else the browser's host at DP_API_URL's port, from
+  `/api/datapallas-address`; the fallback removed)
+- ~~The agents' routes (Context) have not been read against the conventions yet; `canvases.py`, the only skill that
+  calls DataPallas, carries its own client code.~~ (fixed, TODO 38: read in `agents/routes.txt`, `/api/workspaces`
+  renamed with `{agentId}` and the error shape; the skills' one client is `.skills/_shared/datapallas_api.py`)
 
 Chat2DB:
 
@@ -2619,13 +2624,21 @@ Decided: the AI Hub's tokens are written by the server at its start, so nobody c
 Checks: AiHubCallerTokensTest 3 of 3 (new): each caller gets its own token with its role in its file; a good token is kept at the next start; a revoked one and a changed file are replaced and the old tokens refused. MachineTokensTest 9, SignInSpec 8 pass. The started contract server lists exactly agent-skills REPORT_AUTHOR, chat2db ADMIN, kilo-code ADMIN at GET /api/iam/tokens. callers.test.ts 17 of 17 against the new callers.txt (each caller's own token and role, and the file that reads it); sign-in.test.ts 5 (the Kilo Code line now says its own machine token). Python: test_skills.py 4 (the canvases test now issues a REPORT_AUTHOR token and the skill works with it), chat2db 7. By reading: the four compose files parse, pass DATAPALLAS_TOKEN and mount no config; kilo.jsonc parses; RbUtils.groovy parses; the changed TS files transpile with no syntax errors.
 Lint closed: in letta_chat2db.py the unused `field` import (F401), two f-strings with no placeholders (F541), the import order (I001), and two blind `except Exception` narrowed to what is really raised (BLE001, with the S110 try-except-pass); canvases.py's import order (I001); rb-config.ts's `eslint-disable no-var-requires` suppression went with the file read. NullAway count unchanged at 676, none in the new code.
 UI specs touched: none; frend/reporting/e2e/utils/helpers.ts (the clean-state helper) keeps tokens/. Without it, an AI Hub test started after a clean state would find no token file and its callers would be refused.
-- [ ] 38. The Agora's calls and the agents' routes. One client module for the DataPallas API (`RB_BASE` once), using
+- [x] 38. The Agora's calls and the agents' routes. One client module for the DataPallas API (`RB_BASE` once), using
   the glossary names; the embed snippet uses the configured server address instead of a fixed port; the dead fallback
   URL removed; the cube widget takes the SQL from the component's own answer if that holds. The agents' routes follow
   the REST conventions (names, `{agentId}`, the error shape, status codes), outside protocols (OpenAI-compatible, A2A)
   listed as exceptions. The skills call DataPallas through one shared helper (starting from `canvases.py`) with the
   agent's own token from TODO 37. Done when: `CallerUrlsSpec`, `agents/test_skills.py` and the Agora tests
   pass, `RB_BASE` is defined once, and `agora/routes.txt` and `agents/routes.txt` show the intended changes.
+The Agora's one DataPallas client; the workspaces routes; the skills' shared helper.
+lib/rb-api.ts (moved from lib/explore-data/) is the Agora's one DataPallas client and the only place with RB_BASE: sign-in (fetchIdentity, fetchFirstRun, logIn, logOut), my dashboards, the AI prompts, the DSL serialize/parse, publish (saveDashboardToDataPallas), share links, report parameters, embed tokens and the letta-code restart joined it, and every page, hook and component calls it (use-dsl-config, FilterBar, ai-prompt-builder, AgentPromptsPanel, PromptsTab, DpSession, SignInNotice, AINavbar, use-my-dashboards, restartLettaCode, RbWebComponentsLoader, app/view). rbApiClient.ts is gone, with its dead fallback URL (the dashboard URL is the server's, or none). share-api.ts keeps the types and the formatting: the embed snippet and the share links start with dataPallasAddress(), from the new GET /api/datapallas-address: DP_PUBLIC_URL (new in _ai-hub/docker-compose.yml, empty by default), else the browser's host at DP_API_URL's port, instead of a fixed 9090. CONFIGURE_AUTH.md §8 says what both settings are.
+Agents' routes: /api/workspace/{agentKey} is /api/workspaces/{agentId}; both workspace routes answer the error shape ({error, message}, lib/error-answer.ts) with real status codes (no workspace: 503, was 500), the `err: any` gone; the page and the middleware use the new name. agents/routes.txt says the conventions and lists the outside protocols (OpenAI-compatible, A2A) as exceptions; agora/routes.txt adds /api/datapallas-address.
+Skills: .skills/_shared/datapallas_api.py is the skills' one client of DataPallas (address, the agent-skills token as X-API-Key, the call, what a refusal and an unreachable server read like). canvases.py loads it from .skills/_shared beside it, else from the installation the agents' container mounts (an agent holds each skill as a folder of its own; _shared is never listed as a skill: its name does not start with a letter or digit). callers.txt names the helper as the file that reads the token.
+Decided: the cube widget keeps /cubes/{id}/sql: the component's /query answer is the SQL it ran (row limit + 1, bound markers), not the form the widget stores and exports, so "if that holds" does not hold. /api/agents-lc and /api/voice-lc keep their names for now: the Agora e2e specs being written (apps-ai-hub-*) fake them; agents/routes.txt says they become /api/agents and join /api/voice with those specs. The Letta-style `ready`/`thinking` answers stay (the agents' own protocol). The server-side DP_TARGET copies (middleware, the proxy) stay: they are server code, not browser calls.
+Checks: CallerUrlsSpec 154 and EndpointsSpec 374 pass (the Agora's calls read from lib/rb-api.ts and chat2db-access.ts only); agora/client.test.ts 7 against the started server through the Agora's /api/dp proxy (its import moved to @/lib/rb-api), agora/routes.test.ts 2, agents/routes.test.ts 2, chat2db/agora-side.test.ts 5, sign-in.test.ts 5, callers.test.ts 17 (the canvases skill's token now read by .skills/_shared/datapallas_api.py), copied-constants 1, install 1, areas 5; test_skills.py 4 (canvases through the shared helper with its own token); the Agora's tsc --noEmit clean; RB_BASE is defined once (grep).
+Lint closed (9, eslint over the 47 touched Agora files, 62 -> 53): probes.ts prefer-const; unused isLoaded state (RbWebComponentsLoader), VisualQuery import (QueryBuilder), useRef import (ChartWidget), saveStatus/saving (CanvasToolbar); four throwaway destructured names in SummarizeStep, now a small without(map, col). Left: the react-hooks setState-in-effect findings (behaviour of components no fast check covers), CanvasToolbar's unused onSave prop (its page's save handler), ruff TRY004 x2 in canvases.py (a bad file is a ValueError, which main answers with exit 2).
+UI specs touched: frend/reporting/e2e/explore-data/builtins-in-the-preview.tests.ts and builtins-in-the-bind-chip.tests.ts require @/lib/rb-api (updated by reading; both would have failed to load the moved module).
 - [ ] 39. Chat2DB's API. The glossary on the wire (`connectionId`, the rows shape, the error shape), with the Agora
   and Athena's SQL tool moved to it. Its SQL runs through DataPallas: the schema from the connection's schema endpoint
   (the areas, TODO 15), the rows from `run-sql`, with its own token from TODO 37; where that costs more than it gives

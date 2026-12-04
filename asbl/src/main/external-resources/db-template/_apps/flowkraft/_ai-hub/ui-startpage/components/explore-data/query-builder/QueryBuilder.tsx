@@ -3,10 +3,10 @@
 import { useState, useEffect, useCallback } from "react";
 // lucide-react removed
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import type { VisualQuery, DataSource, DataSourceMode } from "@/lib/stores/canvas-store";
+import type { DataSource, DataSourceMode } from "@/lib/stores/canvas-store";
 import type { SchemaInfo, ConnectionInfo } from "@/lib/explore-data/types";
 import type { AiKind, AiMode } from "@/lib/explore-data/ai-prompt-builder";
-import { fetchConnections, fetchSchema } from "@/lib/explore-data/rb-api";
+import { fetchConnections, fetchSchema } from "@/lib/rb-api";
 import { VisualQueryBuilder } from "./VisualQueryBuilder";
 import { FinetuneEditor } from "./FinetuneEditor";
 import { AiHelpDialog } from "../AiHelpDialog";

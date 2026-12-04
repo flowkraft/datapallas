@@ -7,7 +7,7 @@ import { persistedStateOf, useCanvasStore, type DashboardSettings, type Paramete
 import { useSaveStatusStore } from "@/lib/stores/save-status-store";
 import { usePublishStatusStore, publishSignature, editedSincePublish } from "@/lib/stores/publish-status-store";
 import { usePublishDirty } from "@/lib/stores/use-publish-dirty";
-import { fetchCanvas } from "@/lib/explore-data/rb-api";
+import { fetchCanvas } from "@/lib/rb-api";
 import { useCanvasAutosave } from "@/lib/stores/use-canvas-autosave";
 import { useCanvasHistory } from "@/lib/stores/use-canvas-history";
 import { useCanvasShortcuts } from "@/lib/stores/use-canvas-shortcuts";

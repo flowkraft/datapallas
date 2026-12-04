@@ -39,9 +39,13 @@ services:
       - CODE_SERVER_URL=http://localhost:8442
       - CHAT2DB_URL=http://flowkraft-ai-hub-chat2db:8888
       # Where the DataPallas backend is, AS SEEN FROM THIS CONTAINER — a container's own localhost
-      # is the container, not the host. This is the only DataPallas setting the Agora needs: it
-      # holds no credential of its own and forwards the caller's session instead.
+      # is the container, not the host. The Agora holds no credential of its own and forwards the
+      # caller's session instead.
       - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
+      # Where a page OUTSIDE the Agora reaches DataPallas, for the share links and the embed code the
+      # Share dialog writes (e.g. https://reports.acme.com). Empty: the browser's own host name with
+      # DP_API_URL's port, right whenever DataPallas and the Agora are opened at the same name.
+      - DP_PUBLIC_URL=${DP_PUBLIC_URL:-}
       # Letta Code's App Server (the agents): its address and the token file from the letta-code-token volume.
       - LETTA_APP_SERVER_URL=http://flowkraft-ai-hub-letta-code:4500
       - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token

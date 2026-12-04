@@ -23,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
-import { executeQuery, fetchSchema } from "@/lib/explore-data/rb-api";
+import { executeQuery, fetchSchema } from "@/lib/rb-api";
 import type { SchemaInfo } from "@/lib/explore-data/types";
 import { refForTable, tableKey } from "@/lib/explore-data/table-ref";
 import { dialectFor, quoteIdent, quoteTableRef } from "@/lib/explore-data/sql-dialects";

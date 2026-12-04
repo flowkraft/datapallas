@@ -5,7 +5,7 @@
 // All cached per (connectionId, schema-qualified table) with a 5-min TTL so repeat clicks
 // during a canvas edit session don't re-run `COUNT(DISTINCT)` or `MIN/MAX`.
 
-import { executeQuery, getConnectionType } from "../rb-api";
+import { executeQuery, getConnectionType } from "@/lib/rb-api";
 import { quoteIdent, quoteTableRef, dialectFor, datetimeExpr, limitClause, type SqlDialect } from "../sql-dialects";
 import { asTableRef, tableKey, type TableRef } from "../table-ref";
 import type { CardinalityMap } from "./classification";
@@ -329,7 +329,7 @@ export async function probeSemanticType(
   const sql = sampleRowsSql(table, textCols.map((c) => c.columnName), sampleSize, dialect);
 
   console.log('[probeSemanticType] START table=' + tableKey(table) + ' textCols=' + textCols.length);
-  let samples: Record<string, PredicateSample> = {};
+  const samples: Record<string, PredicateSample> = {};
   try {
     const res = await executeQuery(connectionId, sql);
     console.log('[probeSemanticType] DONE rows=' + res.data?.length);

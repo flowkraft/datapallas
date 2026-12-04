@@ -3,7 +3,7 @@
 import { useState } from "react";
 // lucide-react removed
 import type { TableSchema } from "@/lib/explore-data/types";
-import type { CubeInfo } from "@/lib/explore-data/rb-api";
+import type { CubeInfo } from "@/lib/rb-api";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 import { findTable, refForTable } from "@/lib/explore-data/table-ref";
 import { getColumnIcon, getColumnIconLabel } from "@/lib/explore-data/column-icons";

@@ -109,8 +109,8 @@ describe('The bind chip offers the values the server sets, not only the dashboar
 describe('The names the chip offers come from the server', () => {
 
   function freshRbApi(): any {
-    delete require.cache[require.resolve('@/lib/explore-data/rb-api')];
-    return require('@/lib/explore-data/rb-api');
+    delete require.cache[require.resolve('@/lib/rb-api')];
+    return require('@/lib/rb-api');
   }
 
   afterEach(() => {

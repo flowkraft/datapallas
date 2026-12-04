@@ -13,7 +13,7 @@ import com.flowkraft.contracts.common.StartedServer
  * {@code METHOD /api/path} with every part the caller fills in written {@code {}}, and where it is.
  *
  * <p>The Angular app calls through {@code apiService.get|post|put|patch|delete(path)} ({@code /api} in front). The
- * Agora, the playgrounds and the portal examples call {@code fetch} or {@code HttpURLConnection} with a URL that
+ * Agora (its one client, {@code lib/rb-api.ts}), the playgrounds and the portal examples call {@code fetch} or {@code HttpURLConnection} with a URL that
  * starts with their base for the server ({@link #BASES}); the method is the {@code method:} or {@code requestMethod}
  * that follows the URL, GET when none does.
  */
@@ -53,12 +53,8 @@ final class CallerUrls {
 	/** The other callers: files, and folders read whole. */
 	static final List<String> OTHER_CALLERS = [
 		WEB_COMPONENTS_CLIENT,
-		"$AGORA/lib/explore-data/rb-api.ts",
-		"$AGORA/lib/explore-data/share-api.ts",
+		"$AGORA/lib/rb-api.ts",
 		"$AGORA/lib/chat2db-access.ts",
-		"$AGORA/components/explore-data/export/rbApiClient.ts",
-		"$AGORA/lib/hooks/use-dsl-config.ts",
-		"$AGORA/components/explore-data/FilterBar.tsx",
 		"$APPS/grails-playground/src/main/groovy/flowkraft/frend/RbUtils.groovy",
 		"$APPS/next-playground",
 		"$APPS/xx-custom/_examples/billing-portal-grails",

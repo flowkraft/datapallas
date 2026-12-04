@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import Script from "next/script"
 import { appUrl } from "@/lib/app-url"
+import { RB_BASE } from "@/lib/rb-api"
 
 // The DataPallas web components script, from this app's own address (app/rb-webcomponents relays it from the server),
 // so it loads at whatever address the hub is opened at
@@ -20,7 +21,6 @@ const RB_WEBCOMPONENTS_URL = process.env.NEXT_PUBLIC_RB_API_BASE_URL
  * is loaded once and available to all pages.
  */
 export function RbWebComponentsLoader() {
-  const [isLoaded, setIsLoaded] = useState(false)
   // Set in the browser only: where DataPallas is depends on where this page was opened from
   const [src, setSrc] = useState<string | null>(null)
 
@@ -36,7 +36,7 @@ export function RbWebComponentsLoader() {
     // credential server-side, where a page script cannot read it.
     // @ts-expect-error - Global window extension
     window.rbConfig = {
-      apiBaseUrl: "/api/dp",
+      apiBaseUrl: RB_BASE,
     }
     setSrc(appUrl(RB_WEBCOMPONENTS_URL))
   }, [])
@@ -49,7 +49,6 @@ export function RbWebComponentsLoader() {
       strategy="afterInteractive"
       onLoad={() => {
         console.log("DataPallas web components loaded successfully")
-        setIsLoaded(true)
         // Dispatch a custom event that pages can listen for
         window.dispatchEvent(new CustomEvent("rb-components-loaded"))
       }}

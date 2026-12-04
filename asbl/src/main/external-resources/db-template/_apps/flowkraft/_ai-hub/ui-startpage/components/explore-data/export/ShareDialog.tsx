@@ -9,15 +9,18 @@ import {
   ReportParameter,
   ShareLink,
   absoluteShareUrl,
-  createShareLink,
+  dataPallasAddress,
   describeAttributes,
   describeLocks,
   embedSnippet,
+} from "@/lib/explore-data/share-api";
+import {
+  createShareLink,
   fetchReportParameters,
   listShareLinks,
   mintEmbedToken,
   revokeShareLink,
-} from "@/lib/explore-data/share-api";
+} from "@/lib/rb-api";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
 
 /**
@@ -241,7 +244,7 @@ export function ShareDialog({ open, onClose, reportId }: ShareDialogProps) {
         collectLocks(),
         collectAttributes(),
       );
-      setNewUrl(absoluteShareUrl(url));
+      setNewUrl(absoluteShareUrl(url, await dataPallasAddress()));
       setCopied(false);
       await reload();
     } catch (e) {
@@ -278,7 +281,7 @@ export function ShareDialog({ open, onClose, reportId }: ShareDialogProps) {
     setError("");
     try {
       const { token } = await mintEmbedToken(reportId, Number(embedTtl), collectLocks(), collectAttributes());
-      setEmbedCode(embedSnippet(reportId, token));
+      setEmbedCode(embedSnippet(reportId, token, await dataPallasAddress()));
       setEmbedCopied(false);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : "Could not create the embed code.");

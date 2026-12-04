@@ -19,6 +19,7 @@ GET /api/agents-debug/live -> useAi | person
 GET /api/agents-debug/meetings-clean -> useAi | person
 GET /api/agents-debug/skills -> useAi | person
 GET /api/config -> editReports | person
+GET /api/datapallas-address -> editReports | person
 GET /api/dp/[...path] -> editReports or dashboardsOnly | person
 GET /api/feedback -> useAi | person
 GET /api/gpu-lc/bar -> useAi | person

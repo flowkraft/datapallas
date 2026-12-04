@@ -19,8 +19,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-// Same-origin proxy — see app/api/dp/[...path]/route.ts.
-const RB_BASE = "/api/dp";
+import { fetchAiPromptText, fetchAiPrompts } from "@/lib/rb-api";
 
 /** A prompt belongs to the agent when its category is in `categories` OR any tag is in `tags`. */
 export interface AgentPromptsFilter {
@@ -99,9 +98,10 @@ export function AgentPromptsPanel({ agentName, agent, filter, buttonLabel }: Age
         id: `${p.owner}-${p.id}`, title: p.title, description: p.description || "", tags: p.tags || [],
         category: p.owner === "everyone" ? "Everyone" : `${agentName}${p.area ? ` › ${p.area}` : ""}`, text: p.text.join("\n"),
       })));
-    const copilot = fetch(`${RB_BASE}/system/ai-prompts`)
-      .then((r) => (r.ok ? r.json() : []))
-      .then((all: PromptMeta[]) => (all || []).filter((p) => promptMatches(p, filter)))
+    const copilot = fetchAiPrompts()
+      .then((all) => all.map((p): PromptMeta => ({
+        id: p.id, title: p.title, description: p.description ?? "", tags: p.tags ?? [], category: p.category ?? "",
+      })).filter((p) => promptMatches(p, filter)))
       .catch(() => [] as PromptMeta[]);
     Promise.all([files.catch((e) => { if (alive) setError(e?.message || "Could not load prompts"); return [] as PromptMeta[]; }), copilot])
       .then(([own, more]) => {
@@ -118,10 +118,9 @@ export function AgentPromptsPanel({ agentName, agent, filter, buttonLabel }: Age
   useEffect(() => {
     if (!expandedId || textById[expandedId] !== undefined || !prompts?.some((p) => p.id === expandedId)) return;
     let alive = true;
-    fetch(`${RB_BASE}/system/ai-prompts/${encodeURIComponent(expandedId)}`)
-      .then((r) => { if (!r.ok) throw new Error("Could not load prompt"); return r.json(); })
-      .then((full: { promptText?: string }) => {
-        if (alive) setTextById((prev) => ({ ...prev, [expandedId]: full.promptText ?? "" }));
+    fetchAiPromptText(expandedId)
+      .then((text) => {
+        if (alive) setTextById((prev) => ({ ...prev, [expandedId]: text }));
       })
       .catch(() => { if (alive) setTextById((prev) => ({ ...prev, [expandedId]: "" })); });
     return () => { alive = false; };

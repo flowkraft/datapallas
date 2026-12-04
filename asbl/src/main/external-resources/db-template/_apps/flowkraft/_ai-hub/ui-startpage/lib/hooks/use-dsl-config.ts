@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { parseDsl, serializeDsl } from "@/lib/rb-api";
 import {
   type DslWidgetType,
   type DslMapByWidgetType,
@@ -37,9 +38,6 @@ import {
  * endpoints. The DSL text is a derived view — never stored, always re-derived
  * when the editor opens (or on toggle between Visual/Code slicers).
  */
-
-// Same-origin proxy — see app/api/dp/[...path]/route.ts.
-const RB_BASE = "/api/dp";
 
 export interface UseDslConfigResult<T> {
   /** Current canonical DSL Map for this widget. */
@@ -87,13 +85,7 @@ export function useDslConfig<W extends DslWidgetType>(
 
   const getDslText = useCallback(async (): Promise<string> => {
     try {
-      const res = await fetch(`${RB_BASE}/dsl/${widgetType}/serialize`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ options: config, priorDslCode: "" }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const { dslCode } = (await res.json()) as { dslCode: string };
+      const dslCode = await serializeDsl(widgetType, config, "");
       setError(null);
       return dslCode;
     } catch (e) {
@@ -106,13 +98,7 @@ export function useDslConfig<W extends DslWidgetType>(
   const saveDslText = useCallback(
     async (text: string): Promise<void> => {
       try {
-        const res = await fetch(`${RB_BASE}/dsl/${widgetType}/parse`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ dslCode: text }),
-        });
-        const data = (await res.json()) as { options?: T; error?: string };
-        if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
+        const data = await parseDsl<T>(widgetType, text);
         if (data.options) updateConfig(data.options);
         setError(null);
       } catch (e) {

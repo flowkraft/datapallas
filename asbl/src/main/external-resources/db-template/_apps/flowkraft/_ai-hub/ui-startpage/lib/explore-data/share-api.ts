@@ -5,11 +5,10 @@
 // to revoke, not a short expiry. The server stores only a hash, which is why an existing link can
 // never be shown again: it is displayed once at creation, and otherwise reissued.
 //
-// Calls go through this app's server-side proxy — see app/api/dp/[...path]/route.ts.
+// The calls to DataPallas are in the Agora's one client of it, lib/rb-api.ts; here are what they
+// carry and how the dialog writes them.
 
 import type { ParamMeta } from "@/lib/stores/canvas-store";
-
-const RB_BASE = "/api/dp";
 
 /**
  * The values a link forces on every data request made with it.
@@ -50,94 +49,32 @@ export interface ShareLink {
  */
 export type ReportParameter = ParamMeta;
 
-export async function listShareLinks(reportId: string): Promise<ShareLink[]> {
-  const res = await fetch(`${RB_BASE}/embed/share-link?reportId=${encodeURIComponent(reportId)}`);
-  if (!res.ok) throw new Error("Could not load the share links");
-  return res.json();
-}
-
-/** The parameters this report declares — the only things a link can lock. */
-export async function fetchReportParameters(reportId: string): Promise<ReportParameter[]> {
-  const res = await fetch(`${RB_BASE}/reports/${encodeURIComponent(reportId)}/config`);
-  if (!res.ok) throw new Error("Could not load the report's parameters");
-  const config = await res.json();
-  return Array.isArray(config?.parameters) ? config.parameters : [];
-}
-
 /**
- * Create a link. The returned URL contains the token and is the ONLY time it is available.
- *
- * @param expiresInDays omit for a link that never expires on its own
- * @param lockedParams  values forced on every request made with this link; omit for none
- * @param attributes    who the recipient is, for widgets filtering on `${dp_attr_<name>}`
+ * The DataPallas address a page outside this app reaches it at, which share links and the embed code
+ * are written with: the Agora's DP_PUBLIC_URL setting when it is set (a reverse proxy, another host
+ * name), else this page's own host with the port of the DataPallas address the Agora is configured
+ * with (app/api/datapallas-address). Asked once per page.
  */
-export async function createShareLink(
-  reportId: string,
-  expiresInDays?: number,
-  lockedParams?: LockedParams,
-  attributes?: CallerAttributes,
-): Promise<{ url: string }> {
-  const res = await fetch(`${RB_BASE}/embed/share-link`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reportId, expiresInDays, lockedParams, attributes }),
-  });
-  // The server refuses an unknown parameter name or a value its required/min/max/pattern reject, and says which
-  // one. That message is the whole point of validating at creation — show it instead of a generic
-  // failure the person cannot act on.
-  if (!res.ok) throw new Error((await errorMessage(res)) || "Could not create the share link");
-  return res.json();
-}
-
-async function errorMessage(res: Response): Promise<string> {
-  try {
-    const body = await res.json();
-    return typeof body?.message === "string" ? body.message : "";
-  } catch {
-    return "";
+let addressPromise: Promise<string> | null = null;
+export function dataPallasAddress(): Promise<string> {
+  if (!addressPromise) {
+    addressPromise = fetch("/api/datapallas-address", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : {}))
+      .catch(() => ({}))
+      .then((answer: { url?: string | null; port?: string }) =>
+        answer.url || `${window.location.protocol}//${window.location.hostname}${answer.port ? `:${answer.port}` : ""}`);
   }
-}
-
-export async function revokeShareLink(linkId: number): Promise<void> {
-  const res = await fetch(`${RB_BASE}/embed/share-link/${linkId}`, { method: "DELETE" });
-  if (!res.ok) throw new Error("Could not revoke the share link");
-}
-
-/** The DataPallas server this app talks to, as a page outside this app reaches it. */
-export function serverBaseUrl(): string {
-  return `${window.location.protocol}//${window.location.hostname}:9090`;
+  return addressPromise;
 }
 
 /** Share links are relative to the DataPallas server, not to this app. */
-export function absoluteShareUrl(url: string): string {
+export function absoluteShareUrl(url: string, server: string): string {
   if (/^https?:\/\//i.test(url)) return url;
-  return `${serverBaseUrl()}${url}`;
-}
-
-/**
- * A short-lived embed token for one dashboard (`POST /api/embed/token`), carrying the same locks and
- * attributes a share link would. It is what the embed code hands `<rb-report>`. A portal that
- * embeds the dashboard for real mints a fresh one for each page view with the same call, server to
- * server, so no token outlives the page it was minted for.
- */
-export async function mintEmbedToken(
-  reportId: string,
-  ttlSeconds: number,
-  lockedParams?: LockedParams,
-  attributes?: CallerAttributes,
-): Promise<{ token: string; expiresInSeconds: number }> {
-  const res = await fetch(`${RB_BASE}/embed/token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ reportId, ttlSeconds, lockedParams, attributes }),
-  });
-  if (!res.ok) throw new Error((await errorMessage(res)) || "Could not create the embed token");
-  return res.json();
+  return `${server}${url}`;
 }
 
 /** What a web page pastes to show this dashboard: the components' script and the dashboard's tag. */
-export function embedSnippet(reportId: string, token: string): string {
-  const server = serverBaseUrl();
+export function embedSnippet(reportId: string, token: string, server: string): string {
   return [
     `<script src="${server}/rb-webcomponents/rb-webcomponents.umd.js"></script>`,
     `<rb-report`,

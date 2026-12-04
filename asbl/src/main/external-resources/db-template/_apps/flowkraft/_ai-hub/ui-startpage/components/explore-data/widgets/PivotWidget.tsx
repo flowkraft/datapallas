@@ -5,7 +5,7 @@ import { useWidgetData } from "./useWidgetData";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useRbElementReady } from "./useRbElementReady";
 import { IconSparkles as Sparkles, IconBarChart3 as BarChart3 } from "@/components/shared/Icons";
-import { fetchSchema } from "@/lib/explore-data/rb-api";
+import { fetchSchema } from "@/lib/rb-api";
 import { findTable, refForQuery } from "@/lib/explore-data/table-ref";
 import { autoPivotLayout, isIdColumn, probeCardinality, classifyColumn, MAX_PIVOT_CELLS } from "@/lib/explore-data/smart-defaults";
 import { useEffectiveField } from "@/lib/hooks/use-effective-field";

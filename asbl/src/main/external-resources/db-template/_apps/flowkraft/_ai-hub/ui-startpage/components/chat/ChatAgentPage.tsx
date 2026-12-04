@@ -56,7 +56,7 @@ import {
   PromptInputSubmit,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { fetchConnections, fetchSchema } from "@/lib/explore-data/rb-api";
+import { fetchConnections, fetchSchema } from "@/lib/rb-api";
 import type { SchemaInfo } from "@/lib/explore-data/types";
 
 import { markdownComponents } from "@/components/chat/MarkdownCode";

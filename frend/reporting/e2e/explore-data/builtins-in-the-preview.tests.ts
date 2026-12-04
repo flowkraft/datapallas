@@ -14,8 +14,8 @@ interface Sent {
 
 /** The module memoizes the values for the life of the page, so each spec gets its own load. */
 function freshRbApi(): any {
-  delete require.cache[require.resolve('@/lib/explore-data/rb-api')];
-  return require('@/lib/explore-data/rb-api');
+  delete require.cache[require.resolve('@/lib/rb-api')];
+  return require('@/lib/rb-api');
 }
 
 /** A server that answers the two calls the preview makes, and remembers what it was sent. */

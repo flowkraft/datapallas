@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
 
+import { errorAnswer, messageOf } from '@/lib/error-answer';
+
 const TEXT_EXTENSIONS: Record<string, string> = {
   '.md': 'markdown',
   '.json': 'json',
@@ -89,20 +91,20 @@ function readDirectoryRecursive(
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: Promise<{ agentKey: string }> }
+  { params }: { params: Promise<{ agentId: string }> }
 ) {
   try {
-    const { agentKey } = await params;
+    const { agentId } = await params;
 
-    // Validate agentKey to prevent path traversal
-    if (!agentKey || !/^[a-z0-9_-]+$/i.test(agentKey)) {
-      return NextResponse.json({ error: 'Invalid agent key' }, { status: 400 });
+    // Validate agentId to prevent path traversal
+    if (!agentId || !/^[a-z0-9_-]+$/i.test(agentId)) {
+      return errorAnswer(400, 'Invalid agent id');
     }
 
     const workspaceRoot = getWorkspaceRoot();
     if (!workspaceRoot) {
       return NextResponse.json({
-        agentKey,
+        agentId,
         files: [],
         message: 'Workspace directory not available',
       });
@@ -111,7 +113,7 @@ export async function GET(
     const files: Array<{ path: string; type: string; content: string }> = [];
 
     // 1. Agent's personal workspace: agents/workspace-{key}/
-    const wsPath = path.join(workspaceRoot, 'agents', `workspace-${agentKey}`);
+    const wsPath = path.join(workspaceRoot, 'agents', `workspace-${agentId}`);
     readDirectoryRecursive(wsPath, 'My Workspace', files);
 
     // 2. Shared agents directory — top-level files only (README, etc.)
@@ -139,12 +141,9 @@ export async function GET(
     const docsPath = path.join(workspaceRoot, 'docs', 'product');
     readDirectoryRecursive(docsPath, 'PRD Documents', files);
 
-    return NextResponse.json({ agentKey, files });
-  } catch (err: any) {
+    return NextResponse.json({ agentId, files });
+  } catch (err) {
     console.error('Workspace API error:', err);
-    return NextResponse.json(
-      { error: err?.message || String(err) },
-      { status: 500 }
-    );
+    return errorAnswer(500, messageOf(err));
   }
 }
