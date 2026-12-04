@@ -23,7 +23,7 @@ function readmeRows(): string[][] {
 }
 
 const glossaryRow = (concept: Concept) => [
-  [concept.concept], concept.java, concept.rest, concept.cli, concept.webComponent,
+  [concept.concept], concept.java, concept.rest, concept.cli, concept.webComponent, concept.dsl,
   Object.values(concept.otherNames).flat().sort(),
 ];
 
@@ -32,8 +32,8 @@ const kebab = (name: string) => name.replace(/[A-Z]/g, (letter) => `-${letter.to
 describe('the glossary', () => {
   it("is the table of the README's section Conventions", () => {
     // given
-    const written = readmeRows().map(([concept, ...cells]) => [[concept], ...cells.slice(0, 4).map(namesIn),
-      namesIn(cells[4] ?? '').sort()]);
+    const written = readmeRows().map(([concept, ...cells]) => [[concept], ...cells.slice(0, 5).map(namesIn),
+      namesIn(cells[5] ?? '').sort()]);
 
     // when
     const rows = glossary().concepts.map(glossaryRow);

@@ -9,6 +9,7 @@
       "rest": ["/reports/{reportId}"],
       "cli": ["--report-id"],
       "webComponent": ["report-id"],
+      "dsl": [],
       "otherNames": { "java": ["id", "reportCode", "configPath"], "cli": ["-c <settings path>"] }
     },
     {
@@ -17,6 +18,7 @@
       "rest": [".../cube/{componentId}/..."],
       "cli": [],
       "webComponent": ["component-id"],
+      "dsl": ["component('componentId')", "chart('componentId')"],
       "otherNames": {}
     },
     {
@@ -25,6 +27,7 @@
       "rest": ["/connections/{connectionId}"],
       "cli": ["--connection-id"],
       "webComponent": ["connection-id"],
+      "dsl": [],
       "otherNames": { "java": ["connectionCode"], "cli": ["--id"] }
     },
     {
@@ -33,6 +36,7 @@
       "rest": ["/cubes/{cubeId}"],
       "cli": [],
       "webComponent": ["cube-id"],
+      "dsl": [],
       "otherNames": {}
     },
     {
@@ -41,6 +45,7 @@
       "rest": ["/canvases/{canvasId}"],
       "cli": [],
       "webComponent": [],
+      "dsl": [],
       "otherNames": { "java": ["exploration"], "rest": ["/explorations"] }
     },
     {
@@ -49,6 +54,7 @@
       "rest": ["/jobs/{jobId}"],
       "cli": ["--job-id"],
       "webComponent": [],
+      "dsl": [],
       "otherNames": { "java": ["id"] }
     },
     {
@@ -57,6 +63,7 @@
       "rest": ["params"],
       "cli": ["-p name=value"],
       "webComponent": ["report-params"],
+      "dsl": ["params"],
       "otherNames": { "java": ["reportParams", "filterValues"] }
     },
     {
@@ -65,6 +72,7 @@
       "rest": [],
       "cli": [],
       "webComponent": [],
+      "dsl": [],
       "otherNames": { "java": ["lockedParameters"] }
     },
     {
@@ -73,6 +81,7 @@
       "rest": [],
       "cli": [],
       "webComponent": [],
+      "dsl": [],
       "otherNames": { "java": ["attrs"] }
     },
     {
@@ -81,6 +90,7 @@
       "rest": [],
       "cli": ["--json"],
       "webComponent": ["dataFetched"],
+      "dsl": [],
       "otherNames": { "java": ["rows", "reportData", "rowCount", "executionTimeMillis"] }
     },
     {
@@ -89,6 +99,7 @@
       "rest": [],
       "cli": ["--json", "{status:\"error\", message}"],
       "webComponent": ["fetchError {message}"],
+      "dsl": [],
       "otherNames": { "java": ["{error}", "{status, details}"] }
     }
   ],
@@ -120,11 +131,20 @@
     }
   },
   "dslKeywords": {
-    "about": "The same concept has the same keyword in every DSL (the README's Conventions, Groovy DSLs): each shared keyword with today's other keywords for it. TODO 28 writes the full table.",
-    "field": [],
+    "about": "The same concept has the same keyword in every DSL and in the JSON options (the README's Conventions, Groovy DSLs, 3): each shared keyword with today's other keywords for it.",
+    "field": ["valueField", "metric"],
     "label": ["title"],
-    "defaultValue": [],
+    "description": [],
+    "type": ["rendererName"],
     "control": [],
-    "format": []
+    "defaultValue": [],
+    "required": [],
+    "min": [],
+    "max": [],
+    "format": [],
+    "height": [],
+    "values": ["vals"],
+    "aggregation": ["aggregatorName"],
+    "table": ["tableName"]
   }
 }

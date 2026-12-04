@@ -13,6 +13,8 @@ export interface Concept {
   rest: string[];
   cli: string[];
   webComponent: string[];
+  /** The Groovy DSLs' and data scripts' names. */
+  dsl: string[];
   /** Today's other names, by layer (java, rest, cli). */
   otherNames: Record<string, string[]>;
 }

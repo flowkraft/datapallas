@@ -19,7 +19,11 @@
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:124 cube access_filter": "glossary: camelCase accessFilter, not access_filter. TODO 32 renames it",
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:305 cube drill_members": "glossary: camelCase drillMembers, not drill_members. TODO 32 renames it",
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:326 cube case_": "glossary: camelCase words, no trailing underscore (case_ works around a Groovy word). TODO 31 names it, TODO 32 applies it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:400 cube else_": "glossary: camelCase words, no trailing underscore (else_ works around a Groovy word). TODO 31 names it, TODO 32 applies it"
+    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:400 cube else_": "glossary: camelCase words, no trailing underscore (else_ works around a Groovy word). TODO 31 names it, TODO 32 applies it",
+    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/pivottable/PivotTableOptionsScript.java:204 pivotTable vals": "glossary: values is the shared keyword for the fields in the cells; vals is its other keyword (pivottable.js). TODO 29 renames it",
+    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/pivottable/PivotTableOptionsScript.java:206 pivotTable aggregatorName": "glossary: aggregation is the shared keyword, with words as values (sum, count); aggregatorName takes the library display name. TODO 29 renames it",
+    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/pivottable/PivotTableOptionsScript.java:207 pivotTable rendererName": "glossary: type is the shared keyword for what kind of display, with words as values; rendererName takes the library display name. TODO 29 renames it",
+    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/pivottable/PivotTableOptionsScript.java:252 pivotTable tableName": "glossary: table is the shared keyword for the table a thing reads; tableName is its other keyword. TODO 29 renames it"
   },
   "common/areas.test.ts": {}
 }

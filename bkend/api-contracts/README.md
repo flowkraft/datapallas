@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T06:21:31Z, tmux kraft-dp-api-contracts): RUNNING — TODO 27 ticked (smaller APIs: unused IPC channels gone, inspect path fixed); committing, then TODO 28
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T06:30:31Z, tmux kraft-dp-api-contracts): RUNNING — TODO 28 ticked (DSL conventions settled in README, glossary, DSLPrinciplesReadme); committing, then TODO 29
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1189,19 +1189,19 @@ DOM events camelCase (the components' existing style, e.g. `dataFetched`); Groov
 The bursting lifecycle's `${...}` variables keep their snake_case names (`burst_token`; the owner, 16:53, open
 question 10).
 
-| Concept | Java / JSON | REST | CLI | Web component attribute | Today's other names (Phase 3 replaces them) |
-|---|---|---|---|---|---|
-| report | `reportId` | `/reports/{reportId}` | `--report-id` | `report-id` | `id`, `reportCode`, `configPath`, CLI `-c <settings path>` |
-| widget in a report | `componentId` | `.../cube/{componentId}/...` | - | `component-id` | - |
-| connection | `connectionId` | `/connections/{connectionId}` | `--connection-id` | `connection-id` | `connectionCode`, CLI `--id` |
-| cube definition | `cubeId` | `/cubes/{cubeId}` | - | `cube-id` | - |
-| canvas | `canvasId` | `/canvases/{canvasId}` | - | - | `exploration`, `/explorations` |
-| job | `jobId` | `/jobs/{jobId}` | `--job-id` | - | `id` |
-| filter values | `params` | query string on GET, `params` in bodies | `-p name=value` | `report-params` | `reportParams`, `filterValues` |
-| locked values | `lockedParams` | - | - | - | `lockedParameters` |
-| caller attributes | `attributes` | - | - | - | `attrs` |
-| rows in an answer | `data`, `totalRows`, `executionTimeMs`, `truncated` | - | `--json` prints the rows | `dataFetched` detail | `rows`, `reportData`, `rowCount`, `executionTimeMillis` |
-| error | HTTP status + `{error, message}` | never HTTP 200 for a failure | exit code + `--json` `{status:"error", message}` | `fetchError {message}` | HTTP 200 `{error}`, `{status, details}` |
+| Concept | Java / JSON | REST | CLI | Web component attribute | Groovy DSL | Today's other names (Phase 3 replaces them) |
+|---|---|---|---|---|---|---|
+| report | `reportId` | `/reports/{reportId}` | `--report-id` | `report-id` | - | `id`, `reportCode`, `configPath`, CLI `-c <settings path>` |
+| widget in a report | `componentId` | `.../cube/{componentId}/...` | - | `component-id` | `component('componentId')`, `chart('componentId')` | - |
+| connection | `connectionId` | `/connections/{connectionId}` | `--connection-id` | `connection-id` | - | `connectionCode`, CLI `--id` |
+| cube definition | `cubeId` | `/cubes/{cubeId}` | - | `cube-id` | - | - |
+| canvas | `canvasId` | `/canvases/{canvasId}` | - | - | - | `exploration`, `/explorations` |
+| job | `jobId` | `/jobs/{jobId}` | `--job-id` | - | - | `id` |
+| filter values | `params` | query string on GET, `params` in bodies | `-p name=value` | `report-params` | `params` | `reportParams`, `filterValues` |
+| locked values | `lockedParams` | - | - | - | - | `lockedParameters` |
+| caller attributes | `attributes` | - | - | - | - | `attrs` |
+| rows in an answer | `data`, `totalRows`, `executionTimeMs`, `truncated` | - | `--json` prints the rows | `dataFetched` detail | - | `rows`, `reportData`, `rowCount`, `executionTimeMillis` |
+| error | HTTP status + `{error, message}` | never HTTP 200 for a failure | exit code + `--json` `{status:"error", message}` | `fetchError {message}` | - | HTTP 200 `{error}`, `{status, details}` |
 
 Decided in the glossary (TODO 14, the simplest option): **canvas**, the word people see in the UI, the Agora and the
 skill `explore-data-canvases`; `/api/explorations` was the one place that said exploration, and TODO 19 renamed it
@@ -1337,29 +1337,52 @@ happened (`rowClick`, `crossFilterSelect`). Widgets that wrap a library take its
 Names borrowed from a library the users know stay (rb-pivot-table's `rows`, `cols`, `vals` from pivottable.js) and are
 listed as exceptions.
 
-**Groovy DSLs and data scripts** (TODO 28 settles them and writes them into `DSLPrinciplesReadme.java` too). A DSL is
-an API that people read and write: it should read like a description of the report, with nothing a reader has to skip.
+**Groovy DSLs and data scripts** (settled by TODO 28; `DSLPrinciplesReadme.java` carries the same rules). A DSL is
+an API that people read and write and the canvas generates: it reads like a description of the report, with nothing a
+reader has to skip. Each DSL has one purpose:
 
-- One shape: `<dsl> { keyword value }`; a named item `keyword('id') { ... }`; a list `keyword 'a', 'b'`; a nested
-  block only where the thing has parts. No named-argument maps in parentheses, no `new`, no `return`, no semicolons,
-  no imports.
-- Keywords are camelCase words a report author would say, and mean what they say for that DSL's purpose (the owner's
-  answer to open question 8). DataPallas's DSLs have their own personality: a word used elsewhere stays when it is
-  simply the clear, semantic word, and nothing changes only to be different. A Groovy word is never dodged with a
-  trailing underscore; a better word is found. Comments, prompts and docs explain a DSL in its own words and name no
-  other product (the owner, 14:52); a library a DSL really feeds may be named.
-- The same concept has the same keyword in every DSL, e.g. `field` (the column it reads), `label` (the name a person
-  sees), `defaultValue`, `control` (the kind of input), `format`; TODO 28 writes the table into the glossary (a
-  "Groovy DSL" column).
-- Values as words: `type 'date'`, dates as `'2024-01-01'`; never a Java class or constructor that needs an import.
-- Data scripts get what they need ready: the parameters typed, in one binding (e.g. `params.startDate` is a date, a
-  multi-value parameter a list); a block that feeds one component said once (e.g. `component('salesByRegion') { ...
-  }`) instead of the `componentId` guard; one SQL helper for parameters and IN-lists; the common imports implicit.
-  `ctx` keeps its names (the protected area).
-- The JSON-only widgets' options use the same names as the DSLs for the same concept (`field`, `label`, `format`), in
-  JSON's camelCase.
-- Generated code reads as well as hand-written code: the canvas writes the DSL files, the JSON options and most data
-  scripts, and what it writes follows these conventions (the owner, 14:41).
+| DSL | What a report author describes with it |
+|---|---|
+| `chart` | a chart of the report's rows: the column its labels come from, its series and values, and how it looks |
+| `tabulator` | a table of the report's rows: its columns, what each shows, and how the table pages and sorts |
+| `pivotTable` | a pivot of the report's rows: the fields down the side, across the top and in the cells, and how the cells are aggregated and drawn |
+| `slicer` | a list of one field's values to pick from; the picks filter the dashboard's other tiles |
+| `reportParameters` | the values a report asks for before it runs: each one's type, label, default, limits and the input that asks for it |
+| `cube` | a cube over the database: the tables it reads and how they join, the dimensions to slice by and the measures to aggregate |
+| data script | where the report's rows come from: the query or code that answers each of its components |
+| JSON-only options | how a small widget (value, detail, gauge, progress, sankey, trend, map) shows one or a few fields; the canvas writes them |
+
+The conventions, few on purpose:
+
+1. **One shape.** `<dsl> { keyword value }`; a thing with a name of its own is `keyword('id') { ... }` (a component
+   `chart('salesByRegion')`, a parameter `parameter('startDate')`, a cube's `dimension('country')`); a list is
+   `keyword 'a', 'b'`; a nested block only where the thing has parts (`columns { column { ... } }`, `datasets`). No
+   named-argument maps in parentheses and no second form of the same keyword, no `new`, no `return`, no semicolons,
+   no imports.
+2. **camelCase words that mean what they say** for that DSL's purpose (the owner's answer to open question 8). A
+   word used elsewhere stays when it is simply the clear one (`rows`, `cols`, `sql`, `measure`, `dimension`);
+   nothing changes only to be different; a Groovy word is never dodged with a trailing underscore, a better word is
+   found. Comments, prompts and docs explain a DSL in its own words and name no other product; a library a DSL
+   really feeds may be named.
+3. **One keyword per shared concept**, the same in every DSL and in the JSON options (`common/glossary.json`,
+   `dslKeywords`): `field` (the column a thing reads; a second column with a role of its own is `<role>Field`, as
+   `labelField`, `seriesField`), `label` (the name a person sees), `description`, `type` (what kind of thing: a
+   chart's, a pivot's display, a parameter's value, a dimension's), `control` (the input a person uses),
+   `defaultValue`, `required`, `min`, `max`, `format`, `height` (a size), `values` (a pivot's cell fields),
+   `aggregation`, `table`.
+4. **Values as words**: `type 'date'`, `aggregation 'sum'`, dates as `'2024-01-01'`; never a Java class, a
+   constructor or a library's display name.
+5. **A library keeps its own words, in one place.** A widget that feeds a library (Chart.js, Tabulator, the pivot)
+   says what it shows in DataPallas's words and passes the library's tuning in its `options { }` block, in the
+   library's names; a Tabulator column's own settings (`hozAlign`, `sorter`, ...) stay in the column, as Tabulator
+   names them. These are the DSLs' exceptions, with this reason.
+6. **A data script gets what it needs ready**: `params`, the report's parameters typed (a date a `LocalDate`, a
+   multi-value parameter a list, an empty value `null`); `component('id') { ... }`, a block that answers one
+   component, run when that component is asked for or when none is; `query(sql)`, the rows of an SQL text whose
+   `:name` placeholders take `params` (a list becomes one `?` per item) and whose line naming an empty parameter (no
+   value, or `*`) is left out; the common imports implicit. `ctx` keeps its names (the protected area).
+7. **Generated code follows the same rules**: the canvas writes the DSL files, the JSON options and most data
+   scripts, and what it writes reads like a person wrote it (the owner, 14:41).
 
 **The Agora** uses the REST names as they are, through one client module. The canvas keeps its author path (SQL
 through run-sql); a published dashboard keeps the viewer path (`/data`, `/cube`, `/pivot`); both are written down as
@@ -2253,7 +2276,7 @@ UI specs touched (by reading): DataPallas-Server-Auth.robot:171, auth-authorizat
 Ticked 2026-12-04. Clear faults only, nothing redesigned. Desktop IPC: main.ts no longer handles or sends the 18 channels the renderer never uses (the `renderer.init.*` handshake, `app.relaunch`, `app.shutserver`, `restart_app`, `open-html-in-browser` and its error, the eight `jetpack.*`, `backend-ready`, `splash-progress`; the splash animates its own bar), and `channels.txt` lists 17 channels, each used on both sides; fs-jetpack stays a dependency (the renderer requires it). `FsService.inspectAsync` asks `/system/fs/inspect?path=`, the path the server answers. `config/_defaults/reporting.xml` writes `showadditionaltransformation` (the name the class reads, same value) and drops the unread `transformationoptions`. 20 entries gone from `known-departures.json`; the ones left carry their reasons (the license action path, and those TODO 34 owns).
 Lint closed: two unused imports (`os`, `fs-jetpack`) and an empty else block in main.ts.
 Tests: desktop-ipc 2/2, TS lane 87/87 otherwise, CallerUrlsSpec, ShippedConfigSpec, EndpointsSpec green, main.ts and Angular tsc 0 errors. UI specs touched: none (no e2e or Robot spec uses these channels or `inspectAsync`).
-- [ ] 28. The DSL conventions, settled first (TODOs 29-34 apply them). Read each DSL whole: its `*Script` keywords,
+- [x] 28. The DSL conventions, settled first (TODOs 29-34 apply them). Read each DSL whole: its `*Script` keywords,
   its parser, `BlockFormRules`, the Agora's mapper, its AI prompt, a few shipped files. Write each DSL's purpose in
   one line (what a report author describes with it) and check every keyword against it: does it say what it means
   here, is it needed, is it Java or library protocol a reader has to skip? No keyword that says nothing, no block that
@@ -2264,6 +2287,14 @@ Tests: desktop-ipc 2/2, TS lane 87/87 otherwise, CallerUrlsSpec, ShippedConfigSp
   `ui(widget:)` against the shipped `ui(control:)`). The JSON-only widgets stay JSON (the canvas writes them); their
   option names join the keyword table (TODO 34). Done when: the conventions agree in the three places, and the note
   has each DSL's purpose line and its list of changes for TODOs 29-34.
+Ticked 2026-12-04. Read the `*Script` classes (`dsl/keywords.txt`), `BlockFormRules` and `DSLPrinciplesReadme.java`, the Findings and the shipped files (42 chart, 26 tabulator, 16 pivot configs; the generated data scripts; the parameter files). The conventions now agree in the three places: "Conventions" (Groovy DSLs and data scripts: each DSL's purpose and 7 rules; a "Groovy DSL" column in the table), `DSLPrinciplesReadme.java` (the purposes, the rules, GOOD/BAD per DSL in the new words; its `ui(widget:)` example is gone) and `common/glossary.json` (a `dsl` list per concept, the `dslKeywords` table: field, label, description, type, control, defaultValue, required, min, max, format, height, values, aggregation, table). `glossary.test.ts` reads the new column; KeywordRulesSpec now lists pivot's `vals`, `aggregatorName`, `rendererName`, `tableName` for TODO 29.
+Decided: the name a person sees is `label` in every DSL (tabulator's and cube's `title` go; TODO 31's list named `title` as a word that may stay, one keyword per concept wins); a library's tuning moves into the widget's `options { }` (Tabulator's table settings too), a Tabulator column keeps its own settings; `reportParameters` is flat, no `constraints`/`ui` groups, and the `/config` JSON follows; a select's fixed values are `choices` (`options` is the library block); the data script's helper is `query(sql)` with `:name` placeholders, a line naming an empty parameter left out.
+Changes for TODO 29 (widget DSLs): chart - drop `labels(List)`, `data(List)`, the `dataset(Map)` forms and NamedChartDelegate's top-level `labelField`/`seriesField`/`datasets`/`labels` (they belong in `data { }`), keep `type`, `data { labelField; seriesField; datasets { dataset { field; label } } }`, `options`, `palette`, `clicksFilter`. tabulator - column `title` -> `label`; `column(Map)` and `column(Map, Closure)` and `data(List)` go; the table's Tabulator settings (`layout`, `pagination`, `paginationSize`, `autoColumns`, `theme`, ...) into `options { }`; `height` stays a keyword. pivotTable - `vals` -> `values`, `aggregatorName` -> `aggregation` ('sum', 'count', ... as words), `rendererName` -> `type` ('table', 'heatmap', ... as words), `tableName` -> `table`, `valueFilter` -> a word for the values left out (`exclude`); `hiddenAttributes`, `hiddenFromAggregators`, `hiddenFromDragDrop`, `menuLimit`, `unusedOrientationCutoff`, `sorters`, `derivedAttributes` into `options { }`; the `List` forms of `rows`/`cols`/`values` and `data(List)` go; `rows`, `cols`, `rowOrder`, `colOrder`, `rowTotals`, `colTotals` stay. slicer - keeps its 9 keywords (already the conventions).
+TODO 30 (reportParameters): `parameter('id') { type 'date'; label; description; defaultValue; required; min; max; control; format; choices }`, types as words, no `constraints`/`ui` groups, no imports or named-argument maps, the `/config` JSON with the same flat names (the `uiHints` alias goes).
+TODOs 31-32 (cube): the named-item form (`dimension('country') { ... }`, `measure`, `segment`, `join`, `hierarchy`), `label` for `title`, camelCase for the snake_case keywords and values, a word for each trailing-underscore keyword, the `Map` forms gone; TODO 31 writes the keyword table.
+TODO 33 (data scripts): bindings `params`, `component('id') { }`, `query(sql)`, the common imports implicit; `ctx` unchanged.
+TODO 34 (JSON-only): `field` for the column a widget reads (trend's and sankey's `valueField`, map's `metric`), `<role>Field` for a second one (map `regionField`/`latitudeField`/`longitudeField` for `dimension`/`latField`/`lonField`, sankey `sourceField`/`targetField`), `label`, `format` (value's `decimals` folds in), one name for the value widget (value).
+Tests: server build green; glossary.test 3/3; KeywordRulesSpec, KeywordsSpec, GlossaryNamesSpec green with the four entries listed. UI specs touched: none.
 - [ ] 29. The widget DSLs: `chart`, `tabulator`, `pivotTable`, `slicer`. Apply TODO 28's list to each: keywords
   renamed to what they mean, needless ones removed or merged, library tuning an author rarely needs left to the
   library's own `options` block, one named-item form, one keyword per shared concept. Each change moves in the same
