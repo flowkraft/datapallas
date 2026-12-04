@@ -338,8 +338,8 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
-  /** A link that opens in a new tab: the tab is at `urlPath` and shows `shown` with `text`; then it is closed. */
-  public clickOpensNewTab(selector: string, urlPath: string, shown: string, text: string): FluentTesterAgora {
+  /** A click that opens a new tab: it shows `shown` with `text` (at `urlPath`, when given); then it is closed. */
+  public clickOpensNewTab(selector: string, shown: string, text: string, urlPath?: string): FluentTesterAgora {
     return this.step(async () => {
       const [tab] = await Promise.all([
         this.window.context().waitForEvent('page', { timeout: UI_TIMEOUT }),
@@ -347,11 +347,18 @@ export class FluentTesterAgora extends FluentTesterBase {
       ]);
       try {
         await tab.waitForLoadState('domcontentloaded');
-        expect(new URL(tab.url()).pathname).toBe(urlPath);
+        if (urlPath !== undefined) expect(new URL(tab.url()).pathname).toBe(urlPath);
         await expect(tab.locator(shown)).toContainText(text, { timeout: UI_TIMEOUT });
       } finally {
         await tab.close();
       }
+    });
+  }
+
+  /** A frame of the page (a preview) shows this text. */
+  public frameShouldContainText(frame: string, text: string): FluentTesterAgora {
+    return this.step(async () => {
+      await expect(this.window.frameLocator(frame).locator('body')).toContainText(text, { timeout: UI_TIMEOUT });
     });
   }
 

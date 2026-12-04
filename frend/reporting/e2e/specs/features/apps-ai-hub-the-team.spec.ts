@@ -179,7 +179,7 @@ test.describe('Agora: Data Greeks (AI Crew), The Team', () => {
       .gotoAgora('/agents')
       .openAgentsTab('team')
       .click('#agent-more-apollo')
-      .clickOpensNewTab('#agent-page-link-apollo', '/agents/apollo', '#agent-page-heading', 'Apollo');
+      .clickOpensNewTab('#agent-page-link-apollo', '#agent-page-heading', 'Apollo', '/agents/apollo');
   });
 
   test('With no AI account for the agents, the page says so and Configure AI Provider(s) opens AI Providers', async () => {
