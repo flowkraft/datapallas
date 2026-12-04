@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:45:18Z, tmux kraft-dp-api-contracts): RUNNING — TODO 14 ticked (glossary.json and the rules for web components, Java and DSLs, 82 departures listed); TODO 15 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:51:28Z, tmux kraft-dp-api-contracts): RUNNING — TODO 15 ticked (13 areas, 19 moves with their TODOs, the area rule test green); TODO 16 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -903,6 +903,10 @@ CLI and REST:
   `executionTimeMillis`, `reportParams`, `filterValues`, `reportCode`, `configPath`, `lockedParameters`, `attrs`), the
   cube DSL 9 (`sql_table`, `sql_alias`, `access_filter`, `drill_members`, `title` for `label`, and four trailing
   underscores: `extends_`, `public_`, `case_`, `else_`). The other DSLs' keywords are camelCase already.
+- Seen by TODO 15 (2026-12-04): `system test-sms` and `connection test-sms` both test SMS through Twilio, from the
+  settings file and from a connection (or `-c`); the e2e spec interface-client-cli calls `system test-sms`.
+  `/api/analytics/aggregators` and its display names have no caller in the web components or the Agora (only the e2e
+  spec interface-client-rest); they move with the pivot (TODO 22), which may also find them unneeded.
 
 REST naming and shapes:
 
@@ -1198,6 +1202,47 @@ purpose, and no effort goes into splitting them. Today's split is the starting p
 each area is checked against how people use DataPallas (the website's docs, the e2e specs' use cases), kept where it
 fits, changed where it does not, with a reason; no change for a neater map, and the result is never worse than today
 for the people who call it.
+
+| Area | Kind | REST | CLI | Use cases | Why |
+| --- | --- | --- | --- | --- | --- |
+| `jobs` | core | `/api/jobs`, `/api/jobs/**` | `job`, `job **` | burst, generate, merge, distribute, QA test runs, pause, resume, cancel, logs | kept: the website's CLI and REST pages and the e2e specs interface-client-cli and interface-client-rest walk exactly these, one for one, and REST and the CLI already say the same (`/jobs`, `job`) |
+| `reports` | core | `/api/reports`, `/api/reports/**` | - | configure a report: its settings, template, data source and scripts; list, create, duplicate, delete, restore defaults | kept: one report, one resource with its parts as sub-resources; the CLI configures a report through its settings file and needs no group |
+| `report-data` | core | `/api/reports/{reportId}/config`, `/api/reports/{reportId}/data`, `/api/reports/{reportId}/parameter-options`, `/api/reports/{reportId}/cube/**`, `/api/reports/{reportId}/pivot` | - | what dashboards, datatables with paging, pivot tables and cubes read, in DataPallas and in portals (the viewer's side) | kept under the report the viewer reads (one path with reports, its own OpenAPI tag); it gets the pivot and a slicer's values, which today sit in analytics apart from the report they read |
+| `cubes` | core | `/api/cubes`, `/api/cubes/**` | - | define a cube, query it, drill, see its SQL (the author's side) | kept: the semantic layer's own resource |
+| `dsl` | core | `/api/dsl/**` | - | parse and serialize the text of every DSL (the Agora's editors) | kept: one home for every DSL's text, the cube's included |
+| `canvases` | core | `/api/canvases`, `/api/canvases/**` | - | explore data on a canvas, save it, the demos, export it to a dashboard | the glossary's word (TODO 14): the UI, the Agora and the skill say canvas; today `/api/explorations` |
+| `queries` | core | `/api/queries/**` | - | run ad-hoc SQL or a data script, query a file (the author's side) | kept; it gets the file queries from analytics; the CLI runs SQL on a connection (`connection run-sql`), the word a CLI user looks for |
+| `connections` | core | `/api/connections`, `/api/connections/**` | `connection`, `connection **` | databases, mail and SMS servers: list, edit, test, schema, sample data, seed | kept; one home for a connection's schema, next to its saved metadata |
+| `embedding` | core | `/api/embed/**` | - | the embed tokens portals mint, share links | kept: a core public API, the one portals call |
+| `system` | helper | `/api/system/**`, `/api/user-variables` | `system`, `system **` | files, licence, services, info, gallery, preferences, AI prompts, the signed-in author's template values | catch-all on purpose (not DataPallas's core; no split) |
+| `users-and-groups` | helper | `/api/iam/**` | - | users, groups and the dashboards they see | catch-all on purpose |
+| `sign-in` | helper | `/api/auth/**`, `/api/me/**` | - | sign in and out, the signed-in user and their dashboards | kept as today |
+| `pages` | helper | `/`, `/error`, `/dashboard/{reportId}`, `/swagger-ui.html`, `/v3/**` | - | the server's web pages and its API docs | not API calls; listed so every path has a home |
+
+What moves, and why it is better for the people who call it (Phase 3's TODOs carry it; `contracts/common/areas.txt`
+holds both tables, `common/areas.test.ts` checks them against the endpoints and commands):
+
+| Today | Moves to | TODO | Why |
+| --- | --- | --- | --- |
+| rest `/api/analytics/pivot` | report-data | TODO 22 | a viewer's pivot reads one report: `POST /reports/{reportId}/pivot` sits with the report's other data, not under the engine's name with the report in a query parameter |
+| rest `/api/analytics/explore` | report-data | TODO 21 | a slicer's values are report data; TODO 21 picks the one way for them |
+| rest `/api/analytics/aggregators` | report-data | TODO 22 | the pivot's aggregator names belong next to the pivot that uses them |
+| rest `/api/analytics/aggregators/**` | report-data | TODO 22 | the same: their display names |
+| rest `/api/analytics/file-sample` | queries | TODO 22 | querying a file is a query, like ad-hoc SQL; one area for the author's queries |
+| rest `/api/analytics/file-schema` | queries | TODO 22 | the same: a file's columns before querying it |
+| rest `/api/analytics/query-file` | queries | TODO 22 | the same: querying a file |
+| rest `/api/analytics/cache/**` | system | TODO 20 | an engine cache is a helper, not a use case |
+| rest `/api/analytics/cache` | system | TODO 20 | the same |
+| rest `/api/analytics/health` | system | TODO 20 | a health check is a helper, not a use case |
+| rest `/api/explorations/**` | canvases | TODO 19 | the glossary's word, the one people see in the UI and the Agora |
+| rest `/api/explorations` | canvases | TODO 19 | the same |
+| rest `/api/queries/schema/{connectionId}` | connections | TODO 19 | a connection's schema has one home, `/connections/{connectionId}/schema`, next to its saved metadata, instead of two areas |
+| rest `/api/cubes/parse-dsl` | gone | TODO 19 | `/dsl/cube/parse` does the same; the website's pages name it (TODO 40 updates them) |
+| rest `/api/connections/{connectionId}/run-seed/{jobId}` | jobs | TODO 18 | a seed run is a job: `GET /jobs/{jobId}` follows it like every other job |
+| rest `/api/connections/{connectionId}/seed-status` | jobs | TODO 18 | the same |
+| rest `/api/jobs/merge-prepare-list` | gone | TODO 18 | a merge in one call, with the files in its body, as the CLI's `job merge` does |
+| cli `jasper` | jobs | TODO 24 | `job jasper` does the same; each operation lives once, in the group it belongs to |
+| cli `system test-sms` | connections | TODO 24 | `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested |
 
 **REST, three paradigms that share the names above, the error shape and the sign-in:**
 
@@ -1899,7 +1944,7 @@ Phase 1, the safety net:
   and the `"word"` keys in controllers, and a bare `id` only as a parameter; the data widgets are the ones with a
   data-widget test (`rb-*.test.ts`); "one options object per wrapped library" and pivottable.js's `rows`, `cols`,
   `vals` are the glossary's exceptions; a bare `{id}` of a share link or an AI prompt is listed (TODOs 19, 20 name it).
-- [ ] 15. The areas of the REST API and the CLI (the owner, 18:12 to 18:22; Conventions, "Areas"). Decide them; Phase
+- [x] 15. The areas of the REST API and the CLI (the owner, 18:12 to 18:22; Conventions, "Areas"). Decide them; Phase
   3 moves the endpoints and commands. First read how people use DataPallas: the website's docs pages (Context:
   bursting, generation and distribution, dashboards and the web components, OLAP, the semantic layer, the canvas,
   connections, portals, scheduling, the CLI and REST pages) and the use cases the e2e specs and Robot tests walk
@@ -1913,6 +1958,19 @@ Phase 1, the safety net:
   listed in `known-departures.json`. Done when: the area table is in "Conventions" and `areas.txt`, every change has
   its reason, no documented call or e2e use case is worse off than today (each keeps an obvious home), and the rule
   test passes.
+  Ticked 2026-12-04: 13 areas in "Conventions" and `common/areas.txt` (9 core: jobs, reports, report-data, cubes, dsl,
+  canvases, queries, connections, embedding; 4 helpers: system, users-and-groups, sign-in, pages), each with its use
+  cases, REST patterns, CLI group, kind and why; 19 moves, each with its TODO (18, 19, 20, 21, 22, 24) and why.
+  `common/areas.test.ts` gives every endpoint and command one home (the most specific pattern wins), lists the 26
+  misplaced ones in `known-departures.json`, rejects a move that names nothing today, and holds the README's tables
+  equal to the file; green, eslint and tsc clean; a throwaway endpoint with no area fails. Re-checked against the
+  website's docs (the REST and CLI pages name `/jobs`, `job`, `connection`, `system`, `/embed/token`,
+  `/cubes/parse-dsl`, `jasper`) and the e2e specs (`/reports` most, then `/connections`, `/embed`, `/jobs`,
+  `/explorations`, `/queries`, `/analytics/pivot` and `/explore`): Claude's first reading holds. Choices: report data
+  is its own area under `/reports/{reportId}` (one path with reports, its own OpenAPI tag); the pivot's aggregator
+  names go with the pivot; `system test-sms` goes (`connection test-sms -c` does the same), found in this re-check;
+  `/`, `/error`, `/dashboard/...` and the API docs form the helper area `pages`; every moved call keeps an obvious
+  home, and the documented ones (`/cubes/parse-dsl`, `jasper`) are updated on the website by TODO 40.
 
 Phase 2, the report:
 

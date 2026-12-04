@@ -135,5 +135,33 @@
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:305 cube drill_members": "glossary: camelCase drillMembers, not drill_members. TODO 32 renames it",
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:326 cube case_": "glossary: camelCase words, no trailing underscore (case_ works around a Groovy word). TODO 31 names it, TODO 32 applies it",
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:400 cube else_": "glossary: camelCase words, no trailing underscore (else_ works around a Groovy word). TODO 31 names it, TODO 32 applies it"
+  },
+  "common/areas.test.ts": {
+    "cli jasper": "common/areas.txt: moves to the area jobs (TODO 24): `job jasper` does the same; each operation lives once, in the group it belongs to",
+    "cli system test-sms": "common/areas.txt: moves to the area connections (TODO 24): `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested",
+    "rest DELETE /api/analytics/cache": "common/areas.txt: moves to the area system (TODO 20): the same",
+    "rest DELETE /api/explorations/{id}": "common/areas.txt: moves to the area canvases (TODO 19): the glossary's word, the one people see in the UI and the Agora",
+    "rest DELETE /api/explorations/{id}/export": "common/areas.txt: moves to the area canvases (TODO 19): the glossary's word, the one people see in the UI and the Agora",
+    "rest GET /api/analytics/aggregators": "common/areas.txt: moves to the area report-data (TODO 22): the pivot's aggregator names belong next to the pivot that uses them",
+    "rest GET /api/analytics/aggregators/display-names": "common/areas.txt: moves to the area report-data (TODO 22): the same: their display names",
+    "rest GET /api/analytics/cache/stats": "common/areas.txt: moves to the area system (TODO 20): an engine cache is a helper, not a use case",
+    "rest GET /api/analytics/health": "common/areas.txt: moves to the area system (TODO 20): a health check is a helper, not a use case",
+    "rest GET /api/connections/{connectionCode}/run-seed/{jobId}": "common/areas.txt: moves to the area jobs (TODO 18): a seed run is a job: `GET /jobs/{jobId}` follows it like every other job",
+    "rest GET /api/connections/{connectionCode}/seed-status": "common/areas.txt: moves to the area jobs (TODO 18): the same",
+    "rest GET /api/explorations": "common/areas.txt: moves to the area canvases (TODO 19): the same",
+    "rest GET /api/explorations/demos": "common/areas.txt: moves to the area canvases (TODO 19): the glossary's word, the one people see in the UI and the Agora",
+    "rest GET /api/explorations/{id}": "common/areas.txt: moves to the area canvases (TODO 19): the glossary's word, the one people see in the UI and the Agora",
+    "rest GET /api/queries/schema/{connectionId}": "common/areas.txt: moves to the area connections (TODO 19): a connection's schema has one home, `/connections/{connectionId}/schema`, next to its saved metadata, instead of two areas",
+    "rest POST /api/analytics/explore": "common/areas.txt: moves to the area report-data (TODO 21): a slicer's values are report data; TODO 21 picks the one way for them",
+    "rest POST /api/analytics/file-sample": "common/areas.txt: moves to the area queries (TODO 22): querying a file is a query, like ad-hoc SQL; one area for the author's queries",
+    "rest POST /api/analytics/file-schema": "common/areas.txt: moves to the area queries (TODO 22): the same: a file's columns before querying it",
+    "rest POST /api/analytics/pivot": "common/areas.txt: moves to the area report-data (TODO 22): a viewer's pivot reads one report: `POST /reports/{reportId}/pivot` sits with the report's other data, not under the engine's name with the report in a query parameter",
+    "rest POST /api/analytics/query-file": "common/areas.txt: moves to the area queries (TODO 22): the same: querying a file",
+    "rest POST /api/cubes/parse-dsl": "common/areas.txt: moves to nowhere (it goes) (TODO 19): `/dsl/cube/parse` does the same; the website's pages name it (TODO 40 updates them)",
+    "rest POST /api/explorations": "common/areas.txt: moves to the area canvases (TODO 19): the same",
+    "rest POST /api/explorations/demos/{demoId}": "common/areas.txt: moves to the area canvases (TODO 19): the glossary's word, the one people see in the UI and the Agora",
+    "rest POST /api/explorations/{id}/export": "common/areas.txt: moves to the area canvases (TODO 19): the glossary's word, the one people see in the UI and the Agora",
+    "rest POST /api/jobs/merge-prepare-list": "common/areas.txt: moves to nowhere (it goes) (TODO 18): a merge in one call, with the files in its body, as the CLI's `job merge` does",
+    "rest PUT /api/explorations/{id}": "common/areas.txt: moves to the area canvases (TODO 19): the glossary's word, the one people see in the UI and the Agora"
   }
 }
