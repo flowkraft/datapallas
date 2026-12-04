@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.ErrorAnswer;
 import com.flowkraft.iam.dashboards.DashboardGrants;
 import com.flowkraft.iam.dtos.GroupDto;
@@ -28,6 +29,9 @@ import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.iam.model.Tenant;
 import com.flowkraft.iam.model.UserGroup;
 import com.flowkraft.iam.reports.ReportGrants;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Group administration — {@code ADMIN} only, the same rule and the same shape as
@@ -39,6 +43,7 @@ import com.flowkraft.iam.reports.ReportGrants;
 @RestController
 @RequestMapping(value = "/api/iam/groups", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('ADMIN')")
+@Tag(name = ApiAreas.USERS_AND_GROUPS)
 public class GroupsController {
 
 	@Autowired
@@ -53,11 +58,13 @@ public class GroupsController {
 	@Autowired
 	private ReportGrants reportGrants;
 
+	@Operation(summary = "The groups")
 	@GetMapping
 	public List<GroupDto> listGroups(@RequestParam(required = false) String tenantCode) {
 		return limitsService.groupsInTenant(resolveTenantCode(tenantCode)).stream().map(this::toDto).toList();
 	}
 
+	@Operation(summary = "Creates a group")
 	@PostMapping
 	public ResponseEntity<?> createGroup(@RequestBody GroupRequest body) {
 		try {
@@ -83,6 +90,7 @@ public class GroupsController {
 		}
 	}
 
+	@Operation(summary = "Saves a group")
 	@PutMapping("/{groupId}")
 	public ResponseEntity<?> updateGroup(@PathVariable long groupId, @RequestBody GroupRequest body) {
 		try {
@@ -108,6 +116,7 @@ public class GroupsController {
 		}
 	}
 
+	@Operation(summary = "Deletes a group")
 	@DeleteMapping("/{groupId}")
 	public ResponseEntity<?> deleteGroup(@PathVariable long groupId) {
 		try {

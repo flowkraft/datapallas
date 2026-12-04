@@ -148,9 +148,7 @@ POST /api/iam/users/{username}/enable | path: username | params: - | body: - | a
 POST /api/jobs | path: - | params: - | body: JobRequest {burst, files, input, inputFile, outputName, params, reportId, testAll, testList, testRandom, type} | answer: ResponseEntity<Map<String, Object>>
 POST /api/jobs/logs/tailer | path: - | params: - | body: TailCommandInfo {command, fileName} | answer: Mono<ResponseEntity<Void>>
 POST /api/jobs/resume | path: - | params: - | body: JobResumeRequest {cleanupPath, jobFilePath} | answer: ResponseEntity<Map<String, Object>>
-POST /api/jobs/upload-and-burst | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
-POST /api/jobs/upload-and-burst-many | path: - | params: files (part) | body: - | answer: Flux<FileInfo>
-POST /api/jobs/upload-and-qa | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
+POST /api/jobs/input-files | path: - | params: files (part) | body: - | answer: Flux<FileInfo>
 POST /api/queries/run-script | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/queries/run-sql | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/reports | path: - | params: - | body: Map | answer: Mono<ResponseEntity<ConfigurationFileInfo>>

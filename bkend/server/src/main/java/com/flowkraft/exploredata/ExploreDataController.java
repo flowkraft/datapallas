@@ -1,6 +1,7 @@
 package com.flowkraft.exploredata;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.exploredata.export.CanvasExportService;
 import com.flowkraft.iam.limits.LimitsService;
 import org.slf4j.Logger;
@@ -13,6 +14,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * REST controller for the Explore Data canvas feature.
@@ -28,6 +33,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/canvases")
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.CANVASES)
 public class ExploreDataController {
 
     private static final Logger log = LoggerFactory.getLogger(ExploreDataController.class);
@@ -46,12 +52,14 @@ public class ExploreDataController {
     // ── Canvas CRUD ───────────────────────────────────────────────────────────
 
     /** GET /api/canvases — list all canvases, newest-first. */
+    @Operation(summary = "The canvases, newest first")
     @GetMapping
     public List<Map<String, Object>> listCanvases() throws Exception {
         return service.listCanvases();
     }
 
     /** POST /api/canvases — create a new canvas. */
+    @Operation(summary = "Creates a canvas")
     @PostMapping
     public ResponseEntity<Map<String, Object>> createCanvas(@RequestBody CanvasRequest body)
             throws Exception {
@@ -60,12 +68,14 @@ public class ExploreDataController {
     }
 
     /** GET /api/canvases/demos — the canvases the dashboard demos ship, to start one from (#36). */
+    @Operation(summary = "The demo canvases to start one from")
     @GetMapping("/demos")
     public List<Map<String, Object>> listDemoCanvases() throws Exception {
         return service.listDemoCanvases();
     }
 
     /** POST /api/canvases/demos/{demoId} — a new canvas, a copy of that demo's (#36). */
+    @Operation(summary = "Creates a canvas from a demo")
     @PostMapping("/demos/{demoId}")
     public ResponseEntity<Map<String, Object>> createCanvasFromDemo(@PathVariable String demoId)
             throws Exception {
@@ -77,6 +87,7 @@ public class ExploreDataController {
     }
 
     /** GET /api/canvases/{canvasId} — get one canvas by ID. */
+    @Operation(summary = "One canvas")
     @GetMapping("/{canvasId}")
     public ResponseEntity<Map<String, Object>> getCanvas(@PathVariable String canvasId) throws Exception {
         return service.getCanvas(canvasId)
@@ -85,6 +96,7 @@ public class ExploreDataController {
     }
 
     /** PUT /api/canvases/{canvasId} — update name / description / connectionId / state. */
+    @Operation(summary = "Saves a canvas: its name, description, connection and state")
     @PutMapping("/{canvasId}")
     public ResponseEntity<Map<String, Object>> updateCanvas(
             @PathVariable String canvasId, @RequestBody CanvasRequest body) throws Exception {
@@ -100,8 +112,10 @@ public class ExploreDataController {
      * <p>{@code keepPublished=true} leaves that dashboard and its share links answering: the
      * delete dialog offers it, and says either way what goes (D2).
      */
+    @Operation(summary = "Deletes a canvas and the dashboard it published")
     @DeleteMapping("/{canvasId}")
     public ResponseEntity<Map<String, Object>> deleteCanvas(@PathVariable String canvasId,
+            @Parameter(description = "true leaves the published dashboard and its share links answering")
             @RequestParam(name = "keepPublished", defaultValue = "false") boolean keepPublished)
             throws Exception {
         service.deleteCanvas(canvasId, keepPublished);
@@ -115,6 +129,7 @@ public class ExploreDataController {
      * takes away is what that call made. The answer says what went, so the Canvas can tell the
      * person exactly that.
      */
+    @Operation(summary = "Unpublishes the canvas's dashboard; the canvas stays")
     @DeleteMapping("/{canvasId}/export")
     public ResponseEntity<Map<String, Object>> unpublishCanvas(@PathVariable String canvasId) throws Exception {
         return ResponseEntity.ok(service.unpublish(canvasId));
@@ -138,6 +153,7 @@ public class ExploreDataController {
      * slug is derived server-side from {@code exportedReportCode} (re-export)
      * or by slugifying the canvas name (first export).
      */
+    @Operation(summary = "Publishes the canvas as a dashboard")
     @PostMapping("/{canvasId}/export")
     public ResponseEntity<Map<String, Object>> exportCanvas(@PathVariable String canvasId) throws Exception {
         return ResponseEntity.ok(exportService.export(canvasId));

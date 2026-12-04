@@ -27,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.iam.limits.LimitSettings;
 import com.flowkraft.iam.limits.LimitsService;
@@ -47,6 +48,10 @@ import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSett
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * REST API for managing database and email connections.
  *
@@ -66,7 +71,12 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(value = "/api/connections", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.CONNECTIONS)
 public class ConnectionsController {
+
+	/** The saved descriptions of a database, by type. */
+	private static final String METADATA_TYPE =
+			"domain-grouped-schema, er-diagram, ubiquitous-language or information-schema";
 
 	private static final Logger log = LoggerFactory.getLogger(ConnectionsController.class);
 	private static final String PASSWORD_MASK = "******";
@@ -121,8 +131,10 @@ public class ConnectionsController {
 	 * The connections, of one type ({@code email} or {@code database}) or, without {@code type}, of both: the
 	 * email connections first, as the CLI's {@code connection list} prints them.
 	 */
+	@Operation(summary = "The connections, of one type or of both")
 	@GetMapping(consumes = MediaType.ALL_VALUE)
-	public Flux<ConnectionFileInfo> listConnections(@RequestParam(required = false) @Nullable String type)
+	public Flux<ConnectionFileInfo> listConnections(
+			@Parameter(description = "email or database; without it, both") @RequestParam(required = false) @Nullable String type)
 			throws Exception {
 		if (type != null && !"email".equals(type) && !"database".equals(type))
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -143,6 +155,7 @@ public class ConnectionsController {
 
 	// ========== LOAD SINGLE CONNECTION (V3.2) ==========
 
+	@Operation(summary = "One connection's settings")
 	@GetMapping(value = "/{connectionId}", consumes = MediaType.ALL_VALUE)
 	public Mono<Object> loadConnection(@PathVariable String connectionId) throws Exception {
 		limitsService.assertDatabaseConnectionAllowed(connectionId);
@@ -171,6 +184,7 @@ public class ConnectionsController {
 
 	/** Creates or overwrites a connection, credentials included — {@code ADMIN}. */
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Creates or replaces a connection")
 	@PutMapping(value = "/{connectionId}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<Void>> saveConnection(
 			@PathVariable String connectionId,
@@ -224,6 +238,7 @@ public class ConnectionsController {
 	 * connection to a real remote system, and in the email case it sends a real message.
 	 */
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Sends a test email through the connection")
 	@PostMapping(value = "/{connectionId}/test-email",
 	             consumes = { MediaType.APPLICATION_JSON_VALUE, MediaType.ALL_VALUE })
 	public Mono<ResponseEntity<Map<String, Object>>> testEmailConnection(
@@ -242,6 +257,7 @@ public class ConnectionsController {
 	}
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Opens the database connection, to test it")
 	@PostMapping(value = "/{connectionId}/test-database",
 	             consumes = { MediaType.APPLICATION_JSON_VALUE, MediaType.ALL_VALUE })
 	public Mono<ResponseEntity<Map<String, Object>>> testDatabaseConnection(
@@ -257,6 +273,7 @@ public class ConnectionsController {
 	// ========== TEST SMS (V3.4 — {id} added) ==========
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Sends a test SMS through the connection")
 	@PostMapping(value = "/{connectionId}/test-sms", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<Map<String, Object>>> testSms(
 			@PathVariable String connectionId,
@@ -277,6 +294,7 @@ public class ConnectionsController {
 
 	/** The whole OAuth round trip is {@code ADMIN} — it ends with a refresh token stored on the connection. */
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Starts the OAuth sign-in that gives the connection its refresh token")
 	@PostMapping(value = "/{connectionId}/oauth-sign-in",
 	             consumes = MediaType.APPLICATION_JSON_VALUE,
 	             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -321,6 +339,7 @@ public class ConnectionsController {
 	}
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "The OAuth sign-in's progress, as server-sent events")
 	@GetMapping(value = "/{connectionId}/oauth-flow/{flowId}/events",
 	            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
 	public SseEmitter oauthEvents(@PathVariable String connectionId, @PathVariable String flowId) {
@@ -339,6 +358,7 @@ public class ConnectionsController {
 	}
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Cancels an OAuth sign-in")
 	@PostMapping("/{connectionId}/oauth-flow/{flowId}/cancel")
 	public ResponseEntity<Void> cancelOAuth(@PathVariable String connectionId, @PathVariable String flowId) {
 		SseEmitter emitter = flows.remove(flowId);
@@ -356,6 +376,7 @@ public class ConnectionsController {
 	// ========== DELETE / METADATA / REVEAL-PASSWORD (unchanged) ==========
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Deletes a connection")
 	@DeleteMapping("/{connectionId}")
 	public Mono<ResponseEntity<Void>> deleteConnection(@PathVariable String connectionId) throws Exception {
 		log.info("Deleting connection: {}", connectionId);
@@ -368,16 +389,18 @@ public class ConnectionsController {
 	}
 
 	/** The connection's schema: its tables and their columns, read from the database now. */
+	@Operation(summary = "The database's tables and columns, read now")
 	@GetMapping(value = "/{connectionId}/schema", consumes = MediaType.ALL_VALUE)
 	public Mono<SchemaInfo> getSchema(@PathVariable String connectionId) throws Exception {
 		log.info("Fetching schema for connection '{}'", connectionId);
 		return Mono.just(queriesService.getSchema(connectionId));
 	}
 
+	@Operation(summary = "One saved description of the database: grouped schema, ER diagram, glossary or information schema")
 	@GetMapping(value = "/{connectionId}/metadata/{type}", consumes = MediaType.ALL_VALUE)
 	public Mono<ResponseEntity<Map<String, String>>> getMetadata(
 			@PathVariable String connectionId,
-			@PathVariable String type) throws Exception {
+			@Parameter(description = METADATA_TYPE) @PathVariable String type) throws Exception {
 		// The information schema, the table names, the ER diagram and the glossary of a connection
 		// are that connection's schema under another name, and GET /api/connections/{connectionId}/schema refuses
 		// a hidden one. Refusing it here too is what keeps "hidden" meaning hidden.
@@ -390,10 +413,11 @@ public class ConnectionsController {
 	}
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Saves one description of the database")
 	@PutMapping(value = "/{connectionId}/metadata/{type}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<Void>> saveMetadata(
 			@PathVariable String connectionId,
-			@PathVariable String type,
+			@Parameter(description = METADATA_TYPE) @PathVariable String type,
 			@RequestBody Map<String, String> request) throws Exception {
 		String content = request.get("content");
 		connectionsService.saveMetadata(connectionId, type, content);
@@ -405,6 +429,7 @@ public class ConnectionsController {
 	 * API — an REPORT_AUTHOR who could call this would hold every credential in the tenant.
 	 */
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "The connection's stored password, in clear text")
 	@PostMapping(value = "/{connectionId}/reveal-password")
 	public Mono<ResponseEntity<Map<String, String>>> revealPassword(
 			@PathVariable String connectionId,

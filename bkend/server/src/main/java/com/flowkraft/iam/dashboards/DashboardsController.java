@@ -10,8 +10,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.iam.IamRepository;
 import com.flowkraft.iam.dashboards.PublishedDashboardCatalog.PublishedDashboard;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * The two dashboard lists: the one an admin grants from, and the one the signed-in person may open.
@@ -34,6 +38,8 @@ public class DashboardsController {
 	private IamRepository repository;
 
 	/** What the group dialog offers to tick. */
+	@Operation(summary = "The published dashboards a group can be given")
+	@Tag(name = ApiAreas.USERS_AND_GROUPS)
 	@GetMapping(value = "/api/iam/dashboards", produces = MediaType.APPLICATION_JSON_VALUE)
 	@PreAuthorize("hasRole('ADMIN')")
 	public List<PublishedDashboard> publishedDashboards() {
@@ -48,6 +54,8 @@ public class DashboardsController {
 	 * role has ever been restricted to a list of dashboards and this is not where that would start.
 	 * The Agora's viewer page and its dashboard switcher are both rendered from this one answer.
 	 */
+	@Operation(summary = "The dashboards the signed-in user may open, and where they land")
+	@Tag(name = ApiAreas.SIGN_IN)
 	@GetMapping(value = "/api/me/dashboards", produces = MediaType.APPLICATION_JSON_VALUE)
 	public MyDashboardsDto myDashboards() {
 

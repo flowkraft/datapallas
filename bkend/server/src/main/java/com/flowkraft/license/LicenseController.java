@@ -34,17 +34,23 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.license.model.LicenseDetails;
 
 import reactor.core.publisher.Mono;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping(value = "/api/system/license", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = ApiAreas.SYSTEM)
 public final class LicenseController {
 
 	@Autowired
 	LicenseService licenseService;
 
+	@Operation(summary = "The license key and its details")
 	@GetMapping("/")
 	public Mono<LicenseDetails> loadLicenseFile() throws Exception {
 
@@ -54,6 +60,7 @@ public final class LicenseController {
 
 	}
 
+	@Operation(summary = "Saves the license key")
 	@PutMapping("/")
 	public Mono<ResponseEntity<Void>> saveLicenseFile(@RequestBody @NotNull LicenseDetails licenseDetails)
 			throws Exception {
@@ -65,6 +72,7 @@ public final class LicenseController {
 
 	}
 
+	@Operation(summary = "Activates the license")
 	@PostMapping("/activate")
 	public void activateLicense() throws Throwable {
 
@@ -72,6 +80,7 @@ public final class LicenseController {
 
 	}
 
+	@Operation(summary = "Checks the license with the license server")
 	@GetMapping("/status")
 	public void getLicenseStatus() throws Throwable {
 
@@ -79,6 +88,7 @@ public final class LicenseController {
 
 	}
 
+	@Operation(summary = "Deactivates the license")
 	@PostMapping("/deactivate")
 	public void deActivateLicense() throws Throwable {
 
@@ -86,6 +96,7 @@ public final class LicenseController {
 
 	}
 
+	@Operation(summary = "The product, its version and its license, for the About screen")
 	@GetMapping("/about")
 	public Mono<AboutInfo> about() throws Exception {
 

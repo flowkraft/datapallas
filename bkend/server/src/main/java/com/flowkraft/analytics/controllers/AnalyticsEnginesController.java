@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.flowkraft.analytics.services.ClickHouseAnalyticsService;
 import com.flowkraft.analytics.services.DuckDBAnalyticsService;
+import com.flowkraft.common.ApiAreas;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * The analytics engines' upkeep, a helper of the area {@code system}: their health, and their query caches' stats
@@ -22,8 +26,10 @@ import com.flowkraft.analytics.services.DuckDBAnalyticsService;
 @RestController
 @RequestMapping("/api/system/analytics")
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.SYSTEM)
 public class AnalyticsEnginesController {
 
+    @Operation(summary = "Whether the analytics engines answer")
     @GetMapping("/health")
     public ResponseEntity<Map<String, Object>> health() {
         DuckDBAnalyticsService duckDBService = new DuckDBAnalyticsService(null);
@@ -44,6 +50,7 @@ public class AnalyticsEnginesController {
         return ResponseEntity.ok(health);
     }
 
+    @Operation(summary = "An analytics engine's query cache statistics")
     @GetMapping("/cache/stats")
     public ResponseEntity<Map<String, Object>> getCacheStats(
             @RequestParam(defaultValue = "duckdb") String engine) {
@@ -58,6 +65,7 @@ public class AnalyticsEnginesController {
 
     /** {@code ADMIN} — the cache is installation-wide, so clearing it slows the next query for everyone. */
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Clears an analytics engine's query cache")
     @DeleteMapping("/cache")
     public ResponseEntity<Map<String, Object>> clearCache(
             @RequestParam(defaultValue = "duckdb") String engine) {

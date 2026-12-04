@@ -22,12 +22,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.MimeTypeUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -84,6 +87,13 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(value = "/api/reports")
 public class ReportsController {
+
+	/** The report template's output type, as the report's settings name it. */
+	private static final String OUTPUT_TYPE = "the output type: html, docx, fop2pdf, jasper, dashboard, ...";
+
+	/** The report's Groovy scripts, by type. */
+	private static final String SCRIPT_TYPE = "datasourceScript, paramsSpecScript, transformScript, "
+			+ "tabulatorConfigScript, chartConfigScript or pivotTableConfigScript";
 
 	private static final Logger log = LoggerFactory.getLogger(ReportsController.class);
 	private static final String PASSWORD_MASK = "******";
@@ -236,10 +246,12 @@ public class ReportsController {
 	 * below: those are the files that can hold a query, a path or a credential.
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "The reports, or the report templates")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(consumes = MediaType.ALL_VALUE)
 	public Flux<ConfigurationFileInfo> listReports(
-			@RequestParam(required = false) Boolean withDetails,
-			@RequestParam(required = false) String type) throws Exception {
+			@Parameter(description = "true answers each report's settings too") @RequestParam(required = false) Boolean withDetails,
+			@Parameter(description = "templates answers the report templates instead of the reports") @RequestParam(required = false) String type) throws Exception {
 		if ("templates".equals(type)) {
 			return Flux.fromStream(rbSettingsService.loadRbTemplatesAll());
 		}
@@ -299,6 +311,8 @@ public class ReportsController {
 	 * never offered. A filtered list is a courtesy; this is the rule.
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "One report's details")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/{reportId}", consumes = MediaType.ALL_VALUE)
 	public Mono<ConfigurationFileInfo> getReportDetails(@PathVariable String reportId) throws Exception {
 		reportAccess.assertReportRunnable(reportId);
@@ -309,7 +323,8 @@ public class ReportsController {
 
 	// ── V4.1: Report config for web component (moved from ReportingController) ──
 
-	@Operation(summary = "Full wired config (resolved paths + merged defaults) — runtime-assembled; never stored as-is on disk")
+	@Operation(summary = "The report's configuration as its components read it: paths resolved, defaults merged")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@GetMapping(value = "/{reportId}/config", consumes = MediaType.ALL_VALUE)
 	public Mono<ReportFullConfigDto> getReportConfig(@PathVariable String reportId,
 			HttpServletRequest httpRequest) throws Exception {
@@ -334,13 +349,15 @@ public class ReportsController {
 
 	// ── V4.1: Report data (moved from ReportingController) ──
 
+	@Operation(summary = "The report's rows, a page at a time")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@GetMapping(value = "/{reportId}/data", consumes = MediaType.ALL_VALUE)
 	public Mono<ReportDataResult> fetchReportData(
 			@PathVariable String reportId,
 			@RequestParam(required = false) Integer page,
 			@RequestParam(required = false) Integer size,
-			@RequestParam(required = false, defaultValue = "false") Boolean testMode,
-			@RequestParam(required = false) String componentId,
+			@Parameter(description = "true answers the report's sample rows; a locked view ignores it") @RequestParam(required = false, defaultValue = "false") Boolean testMode,
+			@Parameter(description = "the widget of a dashboard whose rows are asked for") @RequestParam(required = false) String componentId,
 			@RequestParam Map<String, String> parameters,
 			HttpServletRequest httpRequest) throws Exception {
 
@@ -384,6 +401,7 @@ public class ReportsController {
 	// {reportId}-cube-widgets.json — never from the request. Everything else is CubeRuntimeService's.
 
 	@Operation(summary = "The live cube behind one component of a dashboard, as much of it as a viewer may see")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@GetMapping(value = "/{reportId}/cube/{componentId}/meta", consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> getLiveCubeMeta(@PathVariable String reportId,
 			@PathVariable String componentId, HttpServletRequest httpRequest) throws Exception {
@@ -408,6 +426,7 @@ public class ReportsController {
 	}
 
 	@Operation(summary = "The rows one selection of a dashboard's live cube asks for")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@PostMapping(value = "/{reportId}/cube/{componentId}/query", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> queryLiveCube(@PathVariable String reportId,
 			@PathVariable String componentId, @RequestBody(required = false) Map<String, Object> request,
@@ -423,6 +442,7 @@ public class ReportsController {
 	}
 
 	@Operation(summary = "The SQL one selection of a dashboard's live cube would be answered by")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@PostMapping(value = "/{reportId}/cube/{componentId}/sql", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> liveCubeSql(@PathVariable String reportId,
 			@PathVariable String componentId, @RequestBody(required = false) Map<String, Object> request,
@@ -439,6 +459,7 @@ public class ReportsController {
 	}
 
 	@Operation(summary = "The rows behind one number of a dashboard's live cube")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@PostMapping(value = "/{reportId}/cube/{componentId}/drill", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> drillLiveCube(@PathVariable String reportId,
 			@PathVariable String componentId, @RequestBody(required = false) Map<String, Object> request,
@@ -454,6 +475,7 @@ public class ReportsController {
 	}
 
 	@Operation(summary = "The values one dimension of a dashboard's live cube may be filtered by")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@PostMapping(value = "/{reportId}/cube/{componentId}/filter-options", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> liveCubeFilterOptions(@PathVariable String reportId,
 			@PathVariable String componentId, @RequestBody(required = false) Map<String, Object> request,
@@ -475,6 +497,7 @@ public class ReportsController {
 	}
 
 	@Operation(summary = "One filter's options for the values the viewer picked, when its SELECT names other filters")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@PostMapping(value = "/{reportId}/parameter-options", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> parameterOptions(@PathVariable String reportId,
 			@RequestBody(required = false) Map<String, Object> request, HttpServletRequest httpRequest)
@@ -546,6 +569,7 @@ public class ReportsController {
 	// caller is refused here (401) and keeps its view in its own browser instead.
 
 	@Operation(summary = "The view this viewer saved for one live cube of a dashboard")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@GetMapping(value = "/{reportId}/cube/{componentId}/my-view", consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Map<String, Object>> getMyCubeView(@PathVariable String reportId,
 			@PathVariable String componentId, HttpServletRequest httpRequest) throws Exception {
@@ -558,6 +582,7 @@ public class ReportsController {
 	}
 
 	@Operation(summary = "Saves what this viewer is looking at, as their own view of one live cube")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@PutMapping(value = "/{reportId}/cube/{componentId}/my-view", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Map<String, Object>> saveMyCubeView(@PathVariable String reportId,
 			@PathVariable String componentId, @RequestBody(required = false) Map<String, Object> request,
@@ -571,6 +596,7 @@ public class ReportsController {
 	}
 
 	@Operation(summary = "Reset view: this viewer goes back to the one the dashboard's author published")
+	@Tag(name = ApiAreas.REPORT_DATA)
 	@DeleteMapping(value = "/{reportId}/cube/{componentId}/my-view", consumes = MediaType.ALL_VALUE)
 	public ResponseEntity<Void> resetMyCubeView(@PathVariable String reportId,
 			@PathVariable String componentId, HttpServletRequest httpRequest) throws Exception {
@@ -602,6 +628,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "A file a report template uses: an image, a font, a stylesheet")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/serve-asset", produces = MediaType.ALL_VALUE)
 	public Mono<ResponseEntity<?>> serveAsset(@RequestParam String path) throws Exception {
 		// System.out.println("========== SERVE ASSET ENDPOINT CALLED ==========");
@@ -643,6 +671,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "A template file shown as an HTML page")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/preview-template", produces = MediaType.TEXT_HTML_VALUE)
 	public Mono<ResponseEntity<String>> viewTemplate(@RequestParam String path) throws Exception {
 		String fullPath = resolvePathAgainstPortableDir(
@@ -765,6 +795,8 @@ public class ReportsController {
 	// ── Phase 2: High-level atomic configuration endpoints ──
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Creates a report")
+	@Tag(name = ApiAreas.REPORTS)
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<ConfigurationFileInfo>> createConfiguration(@RequestBody Map<String, Object> request)
 			throws Exception {
@@ -782,6 +814,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Copies a report under a new id")
+	@Tag(name = ApiAreas.REPORTS)
 	@PostMapping(value = "/{reportId}/duplicate", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<ConfigurationFileInfo>> duplicateConfiguration(@PathVariable String reportId,
 			@RequestBody Map<String, Object> request) throws Exception {
@@ -798,6 +832,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Restores a report's default settings")
+	@Tag(name = ApiAreas.REPORTS)
 	@PostMapping(value = "/{reportId}/restore-defaults", consumes = MediaType.ALL_VALUE)
 	public Mono<ResponseEntity<Void>> restoreDefaults(@PathVariable String reportId) throws Exception {
 		rbSettingsService.restoreDefaults(reportId);
@@ -805,6 +841,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Deletes a report")
+	@Tag(name = ApiAreas.REPORTS)
 	@DeleteMapping(value = "/{reportId}")
 	public Mono<ResponseEntity<Void>> deleteConfiguration(@PathVariable String reportId) throws Exception {
 		rbSettingsService.deleteConfiguration(reportId);
@@ -815,6 +853,7 @@ public class ReportsController {
 
 	@Operation(summary = "Raw settings XML as stored on disk — the source of truth before path resolution or defaults are applied")
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/{reportId}/settings", consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<DocumentBursterSettings> loadReportSettings(@PathVariable String reportId) throws Exception {
 		// The list already hides a report whose connection the caller may not use; this endpoint takes
@@ -846,6 +885,8 @@ public class ReportsController {
 	 * {something}/15-settings-6.2-custom.xml.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Loads a settings file by its path")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/load-by-path", consumes = MediaType.ALL_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<DocumentBursterSettings> loadSettingsByPath(@RequestParam String path) throws Exception {
 		String fullPath = resolvePathAgainstPortableDir(path);
@@ -857,6 +898,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Saves a report's settings")
+	@Tag(name = ApiAreas.REPORTS)
 	@PutMapping(value = "/{reportId}/settings")
 	public void saveReportSettings(@PathVariable String reportId, @RequestBody DocumentBursterSettings settings)
 			throws Exception {
@@ -869,6 +912,7 @@ public class ReportsController {
 
 	@Operation(summary = "Data-source section from a separate datasource XML file on disk — distinct from the main settings.xml")
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/{reportId}/datasource", consumes = MediaType.ALL_VALUE)
 	public Mono<ReportingSettings> loadReportDataSource(@PathVariable String reportId) throws Exception {
 		String fullPath = resolveSettingsPath(reportId);
@@ -876,6 +920,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Saves a report's data source")
+	@Tag(name = ApiAreas.REPORTS)
 	@PutMapping(value = "/{reportId}/datasource")
 	public void saveReportDataSource(@PathVariable String reportId, @RequestBody ReportingSettings settings)
 			throws Exception {
@@ -902,19 +948,24 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "The report's template for one output type")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/{reportId}/template/{type}", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.ALL_VALUE)
-	public Mono<String> loadReportTemplate(@PathVariable String reportId, @PathVariable String type) throws Exception {
+	public Mono<String> loadReportTemplate(@PathVariable String reportId,
+			@Parameter(description = OUTPUT_TYPE) @PathVariable String type) throws Exception {
 		String templatePath = resolveTemplatePath(reportId, type);
 		String content = fileSystemService.unixCliCat(templatePath);
 		return Mono.just(content != null ? content : "");
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Saves the report's template for one output type")
+	@Tag(name = ApiAreas.REPORTS)
 	@PutMapping(value = "/{reportId}/template/{type}", consumes = "text/plain",
 			produces = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<java.util.Map<String, String>>> saveReportTemplate(@PathVariable String reportId,
-			@PathVariable String type, @RequestBody Optional<String> content,
-			@RequestParam(required = false) String assetSourceDir) throws Exception {
+			@Parameter(description = OUTPUT_TYPE) @PathVariable String type, @RequestBody Optional<String> content,
+			@Parameter(description = "a gallery template's folder, whose fonts and images are copied next to the template") @RequestParam(required = false) String assetSourceDir) throws Exception {
 		String templatePath = resolveTemplatePath(reportId, type);
 		assertTemplateSaveAllowed(templatePath);
 		String relativeTemplatePath = resolveRelativeTemplatePath(reportId, type);
@@ -953,6 +1004,8 @@ public class ReportsController {
 	 * GET /api/reports/{reportId}/preview — return the saved HTML dashboard template fragment.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "The saved HTML of a dashboard, for its preview")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/{reportId}/preview", produces = MediaType.TEXT_HTML_VALUE, consumes = MediaType.ALL_VALUE)
 	public ResponseEntity<String> getDashboardPreview(@PathVariable String reportId) throws Exception {
 		String html = canvasExportService.getTemplateHtml(reportId);
@@ -961,6 +1014,8 @@ public class ReportsController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "The report's template, for its configured output type")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/{reportId}/template", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.ALL_VALUE)
 	public Mono<String> loadReportTemplateAuto(@PathVariable String reportId) throws Exception {
 		String templatePath = resolveTemplatePathFromConfig(reportId);
@@ -982,6 +1037,8 @@ public class ReportsController {
 	 * capability as viewing a report.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Saves the report's template, for its configured output type")
+	@Tag(name = ApiAreas.REPORTS)
 	@PutMapping(value = "/{reportId}/template", consumes = "text/plain")
 	public Mono<ResponseEntity<Void>> saveReportTemplateAuto(@PathVariable String reportId,
 			@RequestBody Optional<String> content) throws Exception {
@@ -1011,8 +1068,11 @@ public class ReportsController {
 	 * Scripts live in the report's config folder: config/reports/{reportId}/{reportId}-{suffix}.groovy
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "One of the report's Groovy scripts")
+	@Tag(name = ApiAreas.REPORTS)
 	@GetMapping(value = "/{reportId}/script/{scriptType}", produces = MediaType.TEXT_PLAIN_VALUE, consumes = MediaType.ALL_VALUE)
-	public Mono<String> loadReportScript(@PathVariable String reportId, @PathVariable String scriptType)
+	public Mono<String> loadReportScript(@PathVariable String reportId,
+			@Parameter(description = SCRIPT_TYPE) @PathVariable String scriptType)
 			throws Exception {
 		String suffix = resolveScriptSuffix(scriptType);
 		if (suffix == null) {
@@ -1033,9 +1093,11 @@ public class ReportsController {
 	 * Save a Groovy DSL script for a report by type.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Saves one of the report's Groovy scripts")
+	@Tag(name = ApiAreas.REPORTS)
 	@PutMapping(value = "/{reportId}/script/{scriptType}", consumes = "text/plain")
 	public Mono<ResponseEntity<Void>> saveReportScript(@PathVariable String reportId,
-			@PathVariable String scriptType, @RequestBody Optional<String> content) throws Exception {
+			@Parameter(description = SCRIPT_TYPE) @PathVariable String scriptType, @RequestBody Optional<String> content) throws Exception {
 		String suffix = resolveScriptSuffix(scriptType);
 		if (suffix == null) {
 			return Mono.just(new ResponseEntity<>(HttpStatus.BAD_REQUEST));

@@ -3,6 +3,8 @@ package com.flowkraft.common;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 
+import io.swagger.v3.oas.annotations.Hidden;
+
 /**
  * Hands the root URL to the Angular application.
  *
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
  * <p>Nothing else needs a fallback. The app routes with a hash, so a deep link such as
  * {@code /#/configuration-crud/reports} still arrives here as a plain request for {@code /}.
  */
+@Hidden
 @Controller
 public class FrontendController {
 

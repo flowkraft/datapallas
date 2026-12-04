@@ -1,5 +1,6 @@
 package com.flowkraft.starterpacks.controllers;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.starterpacks.dtos.ExecuteCommandRequestDto;
 import com.flowkraft.starterpacks.dtos.ExecuteCommandResponseDto;
 import com.flowkraft.starterpacks.services.StarterPacksManagementService;
@@ -25,6 +26,10 @@ import reactor.core.publisher.Mono;
 
 import jakarta.validation.Valid;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * Controller for managing Starter Packs (databases, apps).
  * Delegates command execution to ServicesManager via StarterPacksManagementService.
@@ -44,6 +49,7 @@ import jakarta.validation.Valid;
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
 @RequestMapping(value = "/api/system/services",
 		produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = ApiAreas.SYSTEM)
 public class StarterPacksController {
 
 	private static final Logger log = LoggerFactory.getLogger(StarterPacksController.class);
@@ -60,6 +66,7 @@ public class StarterPacksController {
 	 * author works with. See the class note for why this is {@code REPORT_AUTHOR} and not {@code ADMIN}.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Starts or stops an app or a starter pack (Docker Compose)")
 	@PostMapping("/execute")
 	public Mono<ResponseEntity<ExecuteCommandResponseDto>> executeStarterPackCommand(
 			@Valid @RequestBody ExecuteCommandRequestDto request) {
@@ -82,8 +89,10 @@ public class StarterPacksController {
 	 * the execute answers gave ({@code ids} comma-separated). {id: {text, ageMs, done, failed}}; unknown ids are left out.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "What Docker is doing now for each start")
 	@GetMapping("/progress")
 	public Mono<Map<String, Map<String, Object>>> startProgress(
+			@Parameter(description = "the progress ids the execute answers gave, comma-separated")
 			@RequestParam(name = "ids", defaultValue = "") String ids) {
 		return Mono.just(StartProgress.of(Arrays.stream(ids.split(",")).map(String::trim)
 				.filter(id -> !id.isEmpty()).limit(50).toList()));

@@ -210,9 +210,7 @@ POST /api/jobs/logs/tailer -> JOB_OPERATOR
 # and then by data: reportAccess.assertSettingsFileRunnable on the resumed job's own configuration
 # file - resuming somebody else's job is still running it.
 POST /api/jobs/resume -> JOB_OPERATOR
-POST /api/jobs/upload-and-burst -> JOB_OPERATOR
-POST /api/jobs/upload-and-burst-many -> JOB_OPERATOR
-POST /api/jobs/upload-and-qa -> JOB_OPERATOR
+POST /api/jobs/input-files -> JOB_OPERATOR
 # and then by data: limitsService.assertConnectionAllowed - the connection the script runs on.
 POST /api/queries/run-script -> REPORT_AUTHOR
 POST /api/queries/run-sql -> REPORT_AUTHOR

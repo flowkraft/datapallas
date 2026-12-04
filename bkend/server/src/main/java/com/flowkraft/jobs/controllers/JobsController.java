@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.iam.limits.ReportAccess;
 import com.sourcekraft.documentburster.job.JobUtils;
@@ -49,6 +50,9 @@ import com.flowkraft.reports.ReportSettingsFiles;
 
 import reactor.core.publisher.Mono;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * Running work and looking at what it produced — the whole of a {@code JOB_OPERATOR}'s job.
  *
@@ -59,6 +63,7 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(value = "/api/jobs", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('JOB_OPERATOR')")
+@Tag(name = ApiAreas.JOBS)
 public class JobsController {
 
 	private static final Logger log = LoggerFactory.getLogger(JobsController.class);
@@ -87,6 +92,7 @@ public class JobsController {
 	 * Returns 202 Accepted + Location: /api/jobs/{jobId} + body { jobId, status }.
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "Starts a job and answers its id at once")
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Map<String, Object>> submitJob(@RequestBody JobRequest request) throws Exception {
 		String type = request.type();
@@ -176,6 +182,7 @@ public class JobsController {
 	// ── Job resource endpoints ─────────────────────────────────────────────────
 
 	/** GET /api/jobs — list recent jobs, replacing GET /api/jobs/stats. */
+	@Operation(summary = "The recent jobs")
 	@GetMapping(consumes = MediaType.ALL_VALUE)
 	public ResponseEntity<List<Map<String, Object>>> listJobs(
 			@RequestParam(required = false) String status,
@@ -186,6 +193,7 @@ public class JobsController {
 	}
 
 	/** GET /api/jobs/{jobId} — status of a single job: a submitted one, a resume, a polled file or a seed run. */
+	@Operation(summary = "One job's status")
 	@GetMapping(value = "/{jobId}", consumes = MediaType.ALL_VALUE)
 	public ResponseEntity<Map<String, Object>> getJob(@PathVariable String jobId) {
 		return jobStore.find(jobId)
@@ -194,6 +202,7 @@ public class JobsController {
 	}
 
 	/** GET /api/jobs/{jobId}/logs — SSE stream of status events for a job. */
+	@Operation(summary = "One job's status events, as server-sent events")
 	@GetMapping(value = "/{jobId}/logs", produces = MediaType.TEXT_EVENT_STREAM_VALUE, consumes = MediaType.ALL_VALUE)
 	public SseEmitter getJobLogs(@PathVariable String jobId) {
 		Optional<JobRecord> optRec = jobStore.find(jobId);
@@ -219,6 +228,7 @@ public class JobsController {
 	}
 
 	/** DELETE /api/jobs/{jobId} — cancel a job: its status becomes cancelled. A job that has ended stays as it is. */
+	@Operation(summary = "Cancels a job")
 	@DeleteMapping(value = "/{jobId}", consumes = MediaType.ALL_VALUE)
 	public ResponseEntity<Void> cancelJob(@PathVariable String jobId) {
 		Optional<JobRecord> optRec = jobStore.find(jobId);
@@ -237,6 +247,7 @@ public class JobsController {
 	 * PATCH /api/jobs/{jobId} — pause or resume a job. Body: { action: "pause"|"resume" }. Only a paused job
 	 * resumes (409 otherwise); the resume runs as the same job, which reaches done or failed when it ends.
 	 */
+	@Operation(summary = "Pauses or resumes a job")
 	@PatchMapping(value = "/{jobId}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public ResponseEntity<Map<String, Object>> patchJob(
 			@PathVariable String jobId,
@@ -280,6 +291,7 @@ public class JobsController {
 	 * as POST /api/jobs answers. The worker runs in-process with CLI args ["job", "resume", jobFilePath];
 	 * cleanupPath, when given, is deleted once it has ended.
 	 */
+	@Operation(summary = "Resumes a paused job from its job file")
 	@PostMapping("/resume")
 	public ResponseEntity<Map<String, Object>> resumeFromDisk(@RequestBody @NotNull JobResumeRequest body) {
 		String jobFilePath = body.jobFilePath();
@@ -309,6 +321,7 @@ public class JobsController {
 	// ── Housekeeping endpoints (scope boundary — these are NOT touched by C9) ──
 
 	/** DELETE /api/jobs/quarantine — clear quarantined files. */
+	@Operation(summary = "Clears the quarantined files")
 	@DeleteMapping(value = "/quarantine", consumes = MediaType.ALL_VALUE)
 	public Mono<ResponseEntity<Void>> clearQuarantinedFiles() throws Exception {
 		FileUtils.cleanDirectory(new File(AppPaths.QUARANTINE_DIR_PATH));
@@ -316,6 +329,7 @@ public class JobsController {
 	}
 
 	/** DELETE /api/jobs/temp/{folderName} — clear temp folder for a completed job. */
+	@Operation(summary = "Clears the temporary folder of an ended job")
 	@DeleteMapping("/temp/{folderName}")
 	public Mono<ResponseEntity<Void>> clearTempFiles(@PathVariable String folderName) throws Exception {
 		long activeJobs = jobsService.fetchStats().count();
@@ -329,6 +343,7 @@ public class JobsController {
 	 * Used by the Angular "Clear this job" action for pre-C9 paused jobs
 	 * that have no UUID in JobStore.
 	 */
+	@Operation(summary = "Removes the job file of a paused job that has no job id")
 	@DeleteMapping(value = "/resume-file", consumes = MediaType.ALL_VALUE)
 	public ResponseEntity<Void> clearResumeFile(@RequestParam String path) {
 		try {

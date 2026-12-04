@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSettingsInternal;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.iam.limits.FsLimitsGuard;
@@ -42,8 +43,13 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping(value = "/api/system", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = ApiAreas.SYSTEM)
 public class SystemController {
 
 	@Autowired
@@ -72,12 +78,14 @@ public class SystemController {
 	// the /info endpoints around it: the weakest signed-in role that has any business asking is the one
 	// that runs things.
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "Whether a URL answers")
 	@GetMapping("/test-url")
 	public Mono<Boolean> checkUrl(@RequestParam String url) throws Exception {
 		String decodedUrl = URLDecoder.decode(url, StandardCharsets.UTF_8.toString());
 		return systemService.checkUrl(decodedUrl);
 	}
 
+	@Operation(summary = "The changelog of one item, read from datapallas.com")
 	@GetMapping("/info/changelog")
 	public Mono<Map<String, String>> getChangelog(@RequestParam String itemName) throws Exception {
 		String itemNameDecoded = URLDecoder.decode(itemName, StandardCharsets.UTF_8.toString());
@@ -95,22 +103,26 @@ public class SystemController {
 	 * <p>Answers empty rather than failing when the file is absent, which is a thing a user can do —
 	 * a missing changelog should hide the panel, not break the screen carrying it.
 	 */
+	@Operation(summary = "The release notes shipped with this installation")
 	@GetMapping(value = "/info/release-notes", produces = MediaType.TEXT_PLAIN_VALUE)
 	public Mono<String> getReleaseNotes() {
 		return Mono.just(systemService.readReleaseNotes());
 	}
 
+	@Operation(summary = "The latest posts of the DataPallas blog")
 	@GetMapping("/info/news")
 	public Mono<String> getNews() {
 		return systemService.getBlogPosts();
 	}
 
+	@Operation(summary = "The installation's system information")
 	@GetMapping("/info")
 	public Mono<SystemInfo> getSystemInfo() throws Exception {
 		SystemInfo info = systemService.getSystemInfo();
 		return Mono.just(info);
 	}
 
+	@Operation(summary = "The AI Copilot's URL")
 	@GetMapping(value = "/info/copilot-url", produces = MediaType.TEXT_PLAIN_VALUE)
 	public Mono<String> getCopilotUrl() {
 		return systemService.getCopilotUrl();
@@ -120,6 +132,7 @@ public class SystemController {
 	//  Preferences — load/save user preferences
 	// ============================================================
 
+	@Operation(summary = "The installation's preferences")
 	@GetMapping(value = "/preferences")
 	public Mono<DocumentBursterSettingsInternal> getPreferences() {
 		return Mono.fromCallable(() -> systemService.loadInternalSettings());
@@ -140,6 +153,7 @@ public class SystemController {
 	 * <p>Reading stays open to everyone, because the frontend loads it during startup.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Saves the installation's preferences")
 	@PutMapping(value = "/preferences")
 	public Mono<Void> savePreferences(@RequestBody DocumentBursterSettingsInternal settings) {
 		return Mono.fromRunnable(() -> {
@@ -156,12 +170,14 @@ public class SystemController {
 	// ============================================================
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Installs Chocolatey on the Windows host")
 	@PostMapping("/install/chocolatey")
 	public Mono<ProcessOutputResultDto> installChocolatey() throws Exception {
 		return processService.installChocolatey();
 	}
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Uninstalls Chocolatey from the Windows host")
 	@PostMapping("/uninstall/chocolatey")
 	public Mono<ProcessOutputResultDto> uninstallChocolatey() throws Exception {
 		return processService.unInstallChocolatey();
@@ -172,6 +188,7 @@ public class SystemController {
 	// ============================================================
 
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "Starts the test email server")
 	@PostMapping("/test-email-server/start")
 	public Mono<ProcessOutputResultDto> startTestEmailServer() throws Exception {
 		return processService.spawn(
@@ -181,6 +198,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "Stops the test email server")
 	@PostMapping("/test-email-server/stop")
 	public Mono<ProcessOutputResultDto> stopTestEmailServer() throws Exception {
 		return processService.spawn(
@@ -190,8 +208,11 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "The status of the apps and starter packs")
 	@GetMapping("/services/status")
-	public Mono<List<DockerService.ServiceStatusInfo>> getServicesStatus(@RequestParam Optional<Boolean> forceProbe, @RequestParam Optional<Boolean> skipProbe) throws Exception {
+	public Mono<List<DockerService.ServiceStatusInfo>> getServicesStatus(
+			@Parameter(description = "true asks Docker again instead of answering the last status") @RequestParam Optional<Boolean> forceProbe,
+			@Parameter(description = "true answers the last status without asking Docker") @RequestParam Optional<Boolean> skipProbe) throws Exception {
 		boolean force = forceProbe.orElse(false);
 		boolean skip = skipProbe.orElse(false);
 		List<DockerService.ServiceStatusInfo> statuses = dockerService.getAllServicesStatus(force, skip);
@@ -206,6 +227,7 @@ public class SystemController {
 	 * start an app are the ones who need to see the list of them.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "The custom apps added to the installation")
 	@GetMapping("/apps")
 	public Mono<List<Map<String, Object>>> getCustomApps() {
 		return Mono.fromCallable(() -> systemService.listCustomAppManifests());
@@ -216,6 +238,7 @@ public class SystemController {
 	// ============================================================
 
 	@PreAuthorize("hasRole('ADMIN')")
+	@Operation(summary = "Applies a DataPallas update")
 	@PostMapping("/update/apply")
 	public Mono<ProcessOutputResultDto> applyUpdate(@RequestBody UpdateRequestDto request) throws Exception {
 		String resolvedPath = Utils.resolvePathAgainstPortableDir(request.jobFilePath());
@@ -244,6 +267,7 @@ public class SystemController {
 	 * the server runs ({@link JobExecutionService#executeSync}).
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "Sends a feature request to support")
 	@PostMapping("/feedback/feature-request")
 	public Mono<ProcessOutputResultDto> featureRequest(@RequestBody FeatureRequestDto request) throws Exception {
 		String jobFilePath = systemService.writeFeatureRequestJobFile(request.subject(), request.message());
@@ -282,6 +306,7 @@ public class SystemController {
 	//
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Finds files and folders under a path")
 	@GetMapping("/fs/find")
 	public Mono<List<String>> find(@RequestParam String path, @RequestParam List<String> matching,
 			@RequestParam Optional<Boolean> files, @RequestParam Optional<Boolean> directories,
@@ -303,6 +328,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Deletes a file or a folder")
 	@DeleteMapping("/fs")
 	public Mono<Boolean> deleteQuietly(@RequestParam String path) throws Exception {
 		// resolveWithinPortableDir accepts absolute paths that already point inside the
@@ -316,6 +342,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "A text file's content")
 	@GetMapping(value = "/fs/content", produces = MediaType.TEXT_PLAIN_VALUE)
 	Mono<String> readFileToString(@RequestParam String path) throws Exception {
 
@@ -329,6 +356,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "A path resolved against the installation folder")
 	@GetMapping("/fs/resolve")
 	public Map<String, String> resolveAbsolutePath(@RequestParam("path") String relativePath) {
 		String absolutePath = Utils.resolveWithinPortableDir(relativePath);
@@ -339,6 +367,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Writes a text file")
 	@PutMapping(value = "/fs/content", consumes = "text/plain")
 	Mono<Void> writeStringToFile(@RequestParam String path, @RequestBody Optional<String> content) throws Exception {
 
@@ -356,6 +385,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Copies a file or a folder")
 	@PostMapping("/fs/copy")
 	public Mono<Void> copy(@RequestParam String fromPath, @RequestParam String toPath,
 			@RequestParam(defaultValue = "false") boolean overwrite, @RequestParam(required = false) String[] matching,
@@ -376,6 +406,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Moves a file or a folder")
 	@PostMapping("/fs/move")
 	public Mono<Void> move(@RequestParam String fromPath, @RequestParam String toPath,
 			@RequestParam(defaultValue = "false") boolean overwrite) throws Exception {
@@ -395,6 +426,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Whether a path is a file, a folder or nothing")
 	@GetMapping(value = "/fs/exists", produces = MediaType.TEXT_PLAIN_VALUE)
 	public Mono<String> exists(@RequestParam String path) throws Exception {
 		String fullPath = Utils.resolveWithinPortableDir(URLDecoder.decode(path, StandardCharsets.UTF_8.toString()));
@@ -406,6 +438,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Makes sure a folder exists")
 	@PostMapping(value = "/fs/dir")
 	public Mono<Void> dir(@RequestParam String path, @RequestBody Optional<DirCriteriaDto> criteria) throws Exception {
 
@@ -419,6 +452,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Makes sure a file exists")
 	@PostMapping("/fs/file")
 	public Mono<String> file(@RequestParam String path, @RequestBody Optional<FileCriteriaDto> criteria)
 			throws Exception {
@@ -432,6 +466,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "A file's or a folder's details: size, type, dates")
 	@GetMapping("/fs/inspect")
 	public Mono<Optional<InspectResultDto>> inspect(@RequestParam String path, @RequestParam Optional<String> checksum,
 			@RequestParam Optional<Boolean> mode, @RequestParam Optional<Boolean> times,
@@ -447,6 +482,7 @@ public class SystemController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "The entries of a folder")
 	@GetMapping("/fs/list")
 	public Flux<FileInfo> listFiles(@RequestParam String path) throws Exception {
 		String fullPath = Utils.resolveWithinPortableDir(URLDecoder.decode(path, StandardCharsets.UTF_8.toString()));

@@ -376,13 +376,10 @@ export class ProcessingComponent implements OnInit, OnDestroy {
   private async uploadInputFile(
     inputFile: any,
     inputFileName: string,
-    useQaEndpoint: boolean = false,
   ): Promise<string | null> {
     const formData = new FormData();
-    formData.append('file', inputFile, inputFileName);
-    const uploadedFilesInfo = useQaEndpoint
-      ? await this.jobsService.uploadQa(formData)
-      : await this.jobsService.uploadSingle(formData);
+    formData.append('files', inputFile, inputFileName);
+    const uploadedFilesInfo = await this.jobsService.uploadInputFiles(formData);
     if (!uploadedFilesInfo || !uploadedFilesInfo.length) return null;
     return uploadedFilesInfo[0].filePath;
   }
@@ -861,7 +858,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
             },
           );
 
-          const uploadedFilesInfo = await this.jobsService.uploadMultiple(formData);
+          const uploadedFilesInfo = await this.jobsService.uploadInputFiles(formData);
           if (!uploadedFilesInfo || !uploadedFilesInfo.length) {
             return;
           }
@@ -1055,7 +1052,6 @@ export class ProcessingComponent implements OnInit, OnDestroy {
           const uploaded = await this.uploadInputFile(
             this.processingService.procQualityAssuranceInfo.inputFile,
             this.processingService.procQualityAssuranceInfo.inputFileName,
-            true, // useQaEndpoint
           );
           if (uploaded) {
             inputFilePath = uploaded;

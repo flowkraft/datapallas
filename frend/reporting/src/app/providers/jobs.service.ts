@@ -21,7 +21,7 @@ export interface JobRecord {
  * List:      getJobs() → GET /api/jobs
  *
  * Housekeeping (not dispatch):
- *   uploadSingle / uploadMultiple / uploadQa — file upload + burst
+ *   uploadInputFiles — POST /api/jobs/input-files: stores a job's input files, answers their paths
  *   clearQuarantine — DELETE /api/jobs/quarantine
  *   clearResumeJobFile — DELETE /api/jobs/resume-file (pre-C9 paused jobs)
  */
@@ -33,19 +33,10 @@ export class JobsService {
 
   // ========== File uploads ==========
 
-  async uploadSingle(formData: FormData): Promise<any> {
+  /** Stores a job's input files (one or more `files` parts) on the server; answers each one's path, in order. */
+  async uploadInputFiles(formData: FormData): Promise<any> {
     const customHeaders = new Headers({ Accept: 'application/json' });
-    return this.apiService.post('/jobs/upload-and-burst', formData, customHeaders);
-  }
-
-  async uploadMultiple(formData: FormData): Promise<any> {
-    const customHeaders = new Headers({ Accept: 'application/json' });
-    return this.apiService.post('/jobs/upload-and-burst-many', formData, customHeaders);
-  }
-
-  async uploadQa(formData: FormData): Promise<any> {
-    const customHeaders = new Headers({ Accept: 'application/json' });
-    return this.apiService.post('/jobs/upload-and-qa', formData, customHeaders);
+    return this.apiService.post('/jobs/input-files', formData, customHeaders);
   }
 
   // ========== Async job dispatch ==========

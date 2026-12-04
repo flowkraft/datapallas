@@ -23,9 +23,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.ErrorAnswer;
 import com.flowkraft.common.GlobalExceptionHandler;
 import com.flowkraft.iam.limits.ReportAccess;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Mints embed tokens for host applications.
@@ -41,6 +45,7 @@ import com.flowkraft.iam.limits.ReportAccess;
  */
 @RestController
 @RequestMapping(value = "/api/embed", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = ApiAreas.EMBEDDING)
 public class EmbedController {
 
 	@Autowired
@@ -81,6 +86,7 @@ public class EmbedController {
 	 * @return {@code {"token": "...", "expiresInSeconds": 3600, "lockedParams": {...}, "attributes": {...}}}
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@Operation(summary = "Mints an embed token for one report")
 	@PostMapping("/token")
 	public ResponseEntity<?> mintToken(@RequestBody EmbedTokenRequest request) {
 
@@ -144,6 +150,7 @@ public class EmbedController {
 	 * same terms.
 	 */
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Creates a share link to one dashboard")
 	@PostMapping("/share-link")
 	public ResponseEntity<?> createShareLink(@RequestBody ShareLinkRequest request) {
 
@@ -222,12 +229,14 @@ public class EmbedController {
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "The share links of one report")
 	@GetMapping("/share-link")
 	public ResponseEntity<?> listShareLinks(@RequestParam String reportId) {
 		return ResponseEntity.ok(shareTokenService.listShareLinks(reportId));
 	}
 
 	@PreAuthorize("hasRole('REPORT_AUTHOR')")
+	@Operation(summary = "Revokes a share link")
 	@DeleteMapping("/share-link/{linkId}")
 	public ResponseEntity<?> revokeShareLink(@PathVariable long linkId, Authentication authentication) {
 		// Any author may list a report's links; only the one who created a link, or an administrator,

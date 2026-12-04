@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.iam.limits.LimitsSandbox;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.reporting.services.ReportingService;
@@ -32,6 +33,10 @@ import com.sourcekraft.documentburster.common.reportparameters.ReportParametersH
 import groovy.lang.Binding;
 import groovy.lang.GroovyShell;
 import groovy.lang.Script;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * <h2>DslController — single bidirectional DSL round-trip endpoint.</h2>
@@ -69,7 +74,11 @@ import groovy.lang.Script;
 @RestController
 @RequestMapping(value = "/api/dsl", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.DSL)
 public class DslController {
+
+    /** The widgets whose options have a DSL. */
+    private static final String WIDGET_TYPE = "slicer, chart, tabulator, pivot or cube";
 
     static { DSLPrinciplesReadme.iAmImportantReadme(); }
 
@@ -90,9 +99,10 @@ public class DslController {
      * gated as an authoring capability, exactly like {@code /api/queries/run-script}.
      */
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
+    @Operation(summary = "Reads a widget's DSL text into its options (runs the Groovy)")
     @PostMapping(value = "/{type}/parse", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> parse(
-            @PathVariable String type,
+            @Parameter(description = WIDGET_TYPE) @PathVariable String type,
             @RequestBody DslParseRequest body) {
         String dslCode = body.text();
         String connectionId = body.connectionId();
@@ -140,9 +150,10 @@ public class DslController {
         }
     }
 
+    @Operation(summary = "Writes a widget's options as DSL text")
     @PostMapping(value = "/{type}/serialize", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> serialize(
-            @PathVariable String type,
+            @Parameter(description = WIDGET_TYPE) @PathVariable String type,
             @RequestBody DslSerializeRequest body) {
         try {
             Map<String, Object> options = body.options();

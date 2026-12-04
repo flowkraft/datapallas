@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.embed.UserVariables;
 import com.flowkraft.iam.limits.LimitsSandbox;
 import com.flowkraft.queries.ConnectionFactory;
@@ -30,6 +31,9 @@ import com.sourcekraft.documentburster.common.settings.model.ServerDatabaseSetti
 
 import jakarta.servlet.http.HttpServletRequest;
 import reactor.core.publisher.Mono;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * REST API for managing cube definitions.
@@ -43,6 +47,7 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(value = "/api/cubes", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.CUBES)
 public class CubesController {
 
 	private static final Logger log = LoggerFactory.getLogger(CubesController.class);
@@ -68,18 +73,21 @@ public class CubesController {
 	// ═══════════════════════════════════════════════════════════════════════════
 
 	/** List all cube definitions */
+	@Operation(summary = "The cubes")
 	@GetMapping(consumes = MediaType.ALL_VALUE)
 	public Mono<List<Map<String, String>>> listAll() throws Exception {
 		return Mono.just(cubesService.listAll());
 	}
 
 	/** Load a cube definition (metadata + DSL code) */
+	@Operation(summary = "One cube: its name, description and DSL")
 	@GetMapping(value = "/{cubeId}", consumes = MediaType.ALL_VALUE)
 	public Mono<Map<String, Object>> load(@PathVariable String cubeId) throws Exception {
 		return Mono.just(cubesService.load(cubeId));
 	}
 
 	/** Save a cube definition (metadata + DSL code) */
+	@Operation(summary = "Saves a cube")
 	@PutMapping(value = "/{cubeId}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Void> save(
 			@PathVariable String cubeId,
@@ -93,6 +101,7 @@ public class CubesController {
 	}
 
 	/** Create a new cube definition */
+	@Operation(summary = "Creates a cube")
 	@PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<Map<String, Object>>> create(@RequestBody Map<String, String> request) throws Exception {
 		String cubeId = request.get("cubeId");
@@ -102,6 +111,7 @@ public class CubesController {
 	}
 
 	/** Delete a cube definition */
+	@Operation(summary = "Deletes a cube")
 	@DeleteMapping("/{cubeId}")
 	public Mono<Void> delete(@PathVariable String cubeId) throws Exception {
 		cubesService.delete(cubeId);
@@ -109,6 +119,7 @@ public class CubesController {
 	}
 
 	/** Duplicate a cube definition */
+	@Operation(summary = "Copies a cube under a new id")
 	@PostMapping(value = "/{cubeId}/duplicate", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<Map<String, Object>>> duplicate(
 			@PathVariable String cubeId,
@@ -127,6 +138,7 @@ public class CubesController {
 	 * The databases this generator writes SQL for: one entry per distinct SQL, in the connection
 	 * screen's order. The list lives in the vendor layer, so a new database appears here by itself.
 	 */
+	@Operation(summary = "The databases a cube's SQL can be written for")
 	@GetMapping(value = "/dialects", consumes = MediaType.ALL_VALUE)
 	public Mono<List<Map<String, String>>> dialects() {
 		return Mono.just(CubeSqlDialect.DIALECTS);
@@ -137,6 +149,7 @@ public class CubesController {
 	 * holds under that name - the one a loaded cube's cubeName says is meant - and the file's
 	 * warnings with it.
 	 */
+	@Operation(summary = "The cube a DSL text defines, with its warnings")
 	@PostMapping(value = "/parse-dsl", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<CubeOptions> parseDsl(@RequestBody Map<String, String> request) throws Exception {
 		String dslCode = request.get("dslCode");
@@ -166,6 +179,7 @@ public class CubesController {
 	 * editor means every time; without a {@code cubeName} the name the file keeps this cube under
 	 * is, exactly as {@code /sql} does it.
 	 */
+	@Operation(summary = "The values one dimension may be filtered by")
 	@PostMapping(value = "/{cubeId}/filter-options", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> filterOptions(
 			@PathVariable String cubeId,
@@ -217,6 +231,7 @@ public class CubesController {
 	 * <p>The one thing this answer carries that the dashboard's does not is {@code sql}, the
 	 * statement the rows were read by: an author writes it, a viewer never sees it.
 	 */
+	@Operation(summary = "The rows one selection of the cube asks for")
 	@PostMapping(value = "/{cubeId}/query", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> queryCube(
 			@PathVariable String cubeId,
@@ -235,6 +250,7 @@ public class CubesController {
 	 * {@code /drill}. Body: {@code { measure, cell, filters, segments, granularities }}, plus
 	 * {@code cubeName} and {@code connectionId} as above.
 	 */
+	@Operation(summary = "The rows behind one number of a selection")
 	@PostMapping(value = "/{cubeId}/drill", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> drillCube(
 			@PathVariable String cubeId,
@@ -291,6 +307,7 @@ public class CubesController {
 
 	/** The SQL of a selection on a cube given as DSL code (no saved cube needed — for live preview). */
 	@SuppressWarnings("unchecked")
+	@Operation(summary = "The SQL of a selection on a cube's DSL, saved or not")
 	@PostMapping(value = "/sql", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> sqlOfDsl(@RequestBody Map<String, Object> request) throws Exception {
 		String dslCode = (String) request.get("dslCode");
@@ -300,6 +317,7 @@ public class CubesController {
 	}
 
 	/** The vendor's SQL of a selection on a saved cube. */
+	@Operation(summary = "The SQL of a selection on a saved cube")
 	@PostMapping(value = "/{cubeId}/sql", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<Map<String, Object>> sqlOfCube(
 			@PathVariable String cubeId,

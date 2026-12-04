@@ -30,10 +30,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.ai.prompts.AiPromptRegistry;
 import com.flowkraft.ai.prompts.PromptDefinition;
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.ErrorAnswer;
 import com.sourcekraft.documentburster.utils.Utils;
 
 import reactor.core.publisher.Mono;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Serves the AI prompt templates: the AI Copilot's own, from {@link AiPromptRegistry} at startup, and
@@ -55,6 +59,7 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(value = "/api/system/ai-prompts", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.SYSTEM)
 public class AiPromptController {
 
     private static final Logger log = LoggerFactory.getLogger(AiPromptController.class);
@@ -163,6 +168,7 @@ public class AiPromptController {
     // ────────────────────────────────────────────────────────────────────────
 
     /** GET /api/system/ai-prompts — list all prompts (metadata only, no promptText): the AI Copilot's, then the Agora's */
+    @Operation(summary = "The AI prompts, the AI Copilot's then the Agora's, without their text")
     @GetMapping(value = "", consumes = MediaType.ALL_VALUE)
     public Mono<List<Map<String, Object>>> listPrompts() {
         List<Map<String, Object>> list = new ArrayList<>();
@@ -177,6 +183,7 @@ public class AiPromptController {
     }
 
     /** GET /api/system/ai-prompts/{promptId} — get a single prompt including its text (an Agora prompt: "agent:id", read fresh) */
+    @Operation(summary = "One AI prompt, with its text")
     @GetMapping(value = "/{promptId}", consumes = MediaType.ALL_VALUE)
     public Mono<ResponseEntity<Map<String, Object>>> getPrompt(@PathVariable String promptId) {
         Map<String, Object> prompt = promptsById.get(promptId);

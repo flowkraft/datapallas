@@ -12,6 +12,11 @@ import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletRequest;
 import reactor.core.publisher.Mono;
 
+import com.flowkraft.common.ApiAreas;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * The {@code ${dp_…}} variables of whoever is asking — their own, and nobody else's.
  *
@@ -32,12 +37,14 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(value = "/api/user-variables", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.SYSTEM)
 public class UserVariablesController {
 
 	@Autowired
 	private UserVariables userVariables;
 
 	/** @return {@code {dp_user_id: …, dp_today: …, dp_attr_…: …}} for this caller. */
+	@Operation(summary = "The signed-in user's template values: dp_user_id, dp_today and their attributes")
 	@GetMapping(consumes = MediaType.ALL_VALUE)
 	public Mono<Map<String, String>> mine(HttpServletRequest request) {
 		return Mono.just(userVariables.of(request));

@@ -1,5 +1,6 @@
 package com.flowkraft.queries.controllers;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.ErrorAnswer;
 import com.flowkraft.iam.limits.ConnectionNotAllowedException;
 import com.flowkraft.iam.limits.LimitsService;
@@ -19,6 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * REST controller for ad-hoc SQL and script execution.
  *
@@ -33,6 +37,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/queries")
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.QUERIES)
 public class QueriesController {
 
     private static final Logger log = LoggerFactory.getLogger(QueriesController.class);
@@ -47,6 +52,7 @@ public class QueriesController {
     private LimitsService limitsService;
 
     /** POST /api/queries/run-sql — execute an ad-hoc SQL query. */
+    @Operation(summary = "Runs ad-hoc SQL on a connection")
     @PostMapping("/run-sql")
     public Mono<ResponseEntity<Map<String, Object>>> executeQuery(@RequestBody Map<String, Object> request) {
         String connectionId = (String) request.get("connectionId");
@@ -80,6 +86,7 @@ public class QueriesController {
      * GET /api/queries/data-today/{connectionId} — the day the data on this connection calls today,
      * {@code {today: "2026-09-30"}}, or {@code {today: null}} when it holds no demo marker table.
      */
+    @Operation(summary = "The day the demo data on a connection calls today")
     @GetMapping(value = "/data-today/{connectionId}", consumes = MediaType.ALL_VALUE)
     public Mono<Map<String, Object>> getDataToday(@PathVariable String connectionId) throws Exception {
         java.time.LocalDate today = queriesService.dataTodayOrNull(connectionId);
@@ -97,6 +104,7 @@ public class QueriesController {
      * would hand out a shell.
      */
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
+    @Operation(summary = "Runs a Groovy data script")
     @PostMapping("/run-script")
     public Mono<ResponseEntity<Map<String, Object>>> executeScript(@RequestBody Map<String, Object> request) {
         String connectionId = (String) request.get("connectionId");

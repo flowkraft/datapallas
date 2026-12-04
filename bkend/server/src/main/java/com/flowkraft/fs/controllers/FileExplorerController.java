@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.MimeTypeUtils;
 import com.flowkraft.fs.config.FileExplorerConfiguration;
 import com.flowkraft.fs.models.FileTreeVO;
@@ -37,6 +38,9 @@ import com.flowkraft.iam.limits.FsLimitsGuard;
 import com.flowkraft.system.services.FileSystemService;
 
 import reactor.core.publisher.Mono;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * The file explorer, over the {@code db/} folder.
@@ -54,6 +58,7 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(value = "/api/system/fs/explorer")
 @PreAuthorize("hasRole('REPORT_AUTHOR')")
+@Tag(name = ApiAreas.SYSTEM)
 public class FileExplorerController {
 
 	@Autowired
@@ -71,6 +76,7 @@ public class FileExplorerController {
 	/**
 	 * Get metadata information about the file explorer
 	 */
+	@Operation(summary = "The file explorer's title, description, quick links and base folder")
 	@GetMapping("/meta-info")
 	public Mono<Map<String, Object>> getMetaInfo() throws Exception {
 		Map<String, Object> metaInfo = new HashMap<>();
@@ -84,6 +90,7 @@ public class FileExplorerController {
 	/**
 	 * Get file tree structure for a directory
 	 */
+	@Operation(summary = "The folders and files under a folder, as a tree")
 	@GetMapping("/file-tree")
 	public Mono<FileTreeVO> getFileTree(@RequestParam String dir) throws Exception {
 		String decodedPath = URLDecoder.decode(dir, StandardCharsets.UTF_8.toString());
@@ -95,6 +102,7 @@ public class FileExplorerController {
 	/**
 	 * View file content
 	 */
+	@Operation(summary = "A file's content, as an HTML page")
 	@GetMapping(value = "/file-viewer", produces = MediaType.TEXT_HTML_VALUE)
 	public Mono<ResponseEntity<String>> viewFile(@RequestParam String file) throws Exception {
 		String decodedPath = URLDecoder.decode(file, StandardCharsets.UTF_8.toString());
@@ -183,6 +191,7 @@ public class FileExplorerController {
 	/**
 	 * Download a file
 	 */
+	@Operation(summary = "Downloads a file")
 	@GetMapping("/file-downloader")
 	public Mono<ResponseEntity<FileSystemResource>> downloadFile(@RequestParam String file) throws Exception {
 		String decodedPath = URLDecoder.decode(file, StandardCharsets.UTF_8.toString());
@@ -208,6 +217,7 @@ public class FileExplorerController {
 	/**
 	 * Upload a file
 	 */
+	@Operation(summary = "Uploads a file into a folder")
 	@PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	public Mono<Boolean> upload(@RequestPart("file") FilePart filePart, @RequestParam String dir) throws Exception {
 		String decodedDir = URLDecoder.decode(dir, StandardCharsets.UTF_8.toString());

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.ErrorAnswer;
 import com.flowkraft.iam.dashboards.DashboardGrants;
 import com.flowkraft.iam.reports.ReportGrants;
@@ -37,6 +38,9 @@ import com.flowkraft.iam.model.Tenant;
 
 import jakarta.validation.Valid;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * User and tenant administration — {@code ADMIN} only, enforced at the method level so the rule
  * sits next to the code it protects rather than in a path pattern that can drift.
@@ -48,6 +52,7 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping(value = "/api/iam", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('ADMIN')")
+@Tag(name = ApiAreas.USERS_AND_GROUPS)
 public class UsersController {
 
 	@Autowired
@@ -70,6 +75,7 @@ public class UsersController {
 	 * Every user, each with the groups they are in and the limits that actually apply to them — so the
 	 * admin sees what the server will do, not what the group settings suggest it might.
 	 */
+	@Operation(summary = "The users, with their groups and the limits that apply to them")
 	@GetMapping("/users")
 	public List<TenantUserDto> listUsers(@RequestParam(required = false) String tenantCode) {
 		return iamService.usersInTenant(resolveTenantCode(tenantCode)).stream().map(this::withGroups).toList();
@@ -100,6 +106,7 @@ public class UsersController {
 	 * <p>204 and not 200: there is nothing to return that the caller does not already have, and the
 	 * Groups column is refreshed from the list endpoint.
 	 */
+	@Operation(summary = "Sets a user's groups")
 	@PutMapping("/users/{username}/groups")
 	public ResponseEntity<?> setUserGroups(@PathVariable String username, @RequestBody UserGroupsRequest body) {
 		try {
@@ -129,6 +136,7 @@ public class UsersController {
 	 * <p>Answers 409 on a duplicate username rather than 500, so provisioning scripts and e2e setup are
 	 * safe to re-run — the second run is a no-op the caller can recognise.
 	 */
+	@Operation(summary = "Creates a user")
 	@PostMapping("/users")
 	public ResponseEntity<?> createUser(@Valid @RequestBody CreateUserRequestDto request) {
 		try {
@@ -156,6 +164,7 @@ public class UsersController {
 		}
 	}
 
+	@Operation(summary = "Sets a user's role")
 	@PutMapping("/users/{username}/role")
 	public ResponseEntity<?> setRole(@PathVariable String username, @RequestBody RoleRequest body) {
 		try {
@@ -169,6 +178,7 @@ public class UsersController {
 	/**
 	 * A person's time zone and language tag. Blank clears the value, which means "ask the tenant".
 	 */
+	@Operation(summary = "Sets a user's time zone and language")
 	@PutMapping("/users/{username}/preferences")
 	public ResponseEntity<?> setUserPreferences(@PathVariable String username, @RequestBody PreferencesRequest body) {
 		try {
@@ -179,6 +189,7 @@ public class UsersController {
 		}
 	}
 
+	@Operation(summary = "Sets a user's password")
 	@PutMapping("/users/{username}/password")
 	public ResponseEntity<?> changePassword(@PathVariable String username, @RequestBody PasswordRequest body) {
 		try {
@@ -189,6 +200,7 @@ public class UsersController {
 		}
 	}
 
+	@Operation(summary = "Disables a user's account")
 	@PostMapping("/users/{username}/disable")
 	public ResponseEntity<?> disableUser(@PathVariable String username) {
 		try {
@@ -200,6 +212,7 @@ public class UsersController {
 	}
 
 	/** The other half of disable. Without it, shutting an account was only undoable by deleting it. */
+	@Operation(summary = "Enables a disabled account")
 	@PostMapping("/users/{username}/enable")
 	public ResponseEntity<?> enableUser(@PathVariable String username) {
 		try {
@@ -210,6 +223,7 @@ public class UsersController {
 		}
 	}
 
+	@Operation(summary = "Deletes a user")
 	@DeleteMapping("/users/{username}")
 	public ResponseEntity<?> deleteUser(@PathVariable String username) {
 		try {
@@ -224,11 +238,13 @@ public class UsersController {
 	// tenants
 	// ============================================================
 
+	@Operation(summary = "The tenants")
 	@GetMapping("/tenants")
 	public List<Tenant> listTenants() {
 		return iamService.allTenants();
 	}
 
+	@Operation(summary = "Creates a tenant")
 	@PostMapping("/tenants")
 	public ResponseEntity<?> createTenant(@RequestBody TenantRequest body) {
 		try {
@@ -251,6 +267,7 @@ public class UsersController {
 	 * screen yet, so this is an API-only endpoint today — the user form is where an admin sets a
 	 * person's own zone.
 	 */
+	@Operation(summary = "Sets a tenant's default time zone and language")
 	@PutMapping("/tenants/{tenantCode}/preferences")
 	public ResponseEntity<?> setTenantPreferences(@PathVariable String tenantCode,
 			@RequestBody PreferencesRequest body) {

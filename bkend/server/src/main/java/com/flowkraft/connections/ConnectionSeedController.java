@@ -16,6 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import reactor.core.publisher.Mono;
 
+import com.flowkraft.common.ApiAreas;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * REST endpoints for the Seed Data tab in the Connection Details modal.
  *
@@ -30,6 +35,7 @@ import reactor.core.publisher.Mono;
 @RestController
 @RequestMapping(produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('ADMIN')")
+@Tag(name = ApiAreas.CONNECTIONS)
 public class ConnectionSeedController {
 
     private static final Logger log = LoggerFactory.getLogger(ConnectionSeedController.class);
@@ -49,6 +55,7 @@ public class ConnectionSeedController {
      * when there is no script.
      */
     @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Runs a seed script on a database connection, as a job")
     @PostMapping(value = "/api/connections/{connectionId}/run-seed",
                  consumes = MediaType.APPLICATION_JSON_VALUE)
     public Mono<Map<String, Object>> runCustomSeed(
@@ -73,6 +80,7 @@ public class ConnectionSeedController {
      *
      * Response: { "hasSeedData": bool, "tables": [{ "name": string, "count": long }] }
      */
+    @Operation(summary = "Whether the connection holds the seed tables, and their row counts")
     @GetMapping(value = "/api/connections/{connectionId}/seed-status",
                 consumes = MediaType.ALL_VALUE)
     public Mono<Map<String, Object>> seedStatus(@PathVariable String connectionId) {
@@ -87,6 +95,7 @@ public class ConnectionSeedController {
      *
      * Response: [{ "id": string, "displayName": string, "description": string, "source": string }]
      */
+    @Operation(summary = "The seed scripts DataPallas ships")
     @GetMapping(value = "/api/connections/seed-templates", consumes = MediaType.ALL_VALUE)
     public Mono<List<Map<String, Object>>> listSeedTemplates() {
         return Mono.fromCallable(() -> {

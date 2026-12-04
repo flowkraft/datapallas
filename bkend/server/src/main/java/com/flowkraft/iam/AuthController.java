@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.iam.dtos.IdentityDto;
 import com.flowkraft.iam.federation.FederatedLoginCatalog;
 import com.flowkraft.iam.dtos.LoginRequestDto;
@@ -37,6 +38,9 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 /**
  * Login, logout, and "who am I".
  *
@@ -46,6 +50,7 @@ import jakarta.validation.Valid;
  */
 @RestController
 @RequestMapping(value = "/api/auth", produces = MediaType.APPLICATION_JSON_VALUE)
+@Tag(name = ApiAreas.SIGN_IN)
 public class AuthController {
 
 	private static final Logger log = LoggerFactory.getLogger(AuthController.class);
@@ -73,6 +78,7 @@ public class AuthController {
 	 * which of the three it was only helps them enumerate accounts, and Spring's
 	 * {@code DaoAuthenticationProvider} keeps the timings equal too.
 	 */
+	@Operation(summary = "Signs in with a username and password and starts a session")
 	@PostMapping("/login")
 	public ResponseEntity<?> login(@Valid @RequestBody LoginRequestDto request, HttpServletRequest httpRequest,
 			HttpServletResponse httpResponse) {
@@ -124,6 +130,7 @@ public class AuthController {
 	 * answers true, the credentials it names are the documented defaults that anyone could try anyway;
 	 * the moment the password changes it answers false and names nothing.
 	 */
+	@Operation(summary = "Whether the shipped default account is still in use")
 	@GetMapping("/first-run")
 	public ResponseEntity<Map<String, Object>> defaultCredentialsStatus() {
 
@@ -143,11 +150,13 @@ public class AuthController {
 	 * password and shows nothing else until someone configures an identity provider, at which point the
 	 * button appears without any further change here or in the frontend.
 	 */
+	@Operation(summary = "The identity providers to show as Sign in with buttons")
 	@GetMapping("/providers")
 	public ResponseEntity<List<FederatedLoginCatalog.FederatedLogin>> federatedLogins() {
 		return ResponseEntity.ok(federatedLoginCatalog.getLogins());
 	}
 
+	@Operation(summary = "Signs out")
 	@PostMapping("/logout")
 	public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
 		HttpSession session = httpRequest.getSession(false);
@@ -173,6 +182,7 @@ public class AuthController {
 	 * authentication UI at all. Nothing is authenticated for free: a caller with no credential gets
 	 * the anonymous answer.
 	 */
+	@Operation(summary = "The signed-in user, their roles and the server's mode; answers everybody")
 	@GetMapping("/me")
 	public ResponseEntity<IdentityDto> me() {
 

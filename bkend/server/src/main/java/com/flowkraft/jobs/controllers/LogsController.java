@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.jobs.models.FileInfo;
 import com.flowkraft.jobs.models.TailCommandInfo;
 import com.flowkraft.jobs.services.LogTailingService;
@@ -23,9 +24,13 @@ import com.flowkraft.jobs.services.LogsService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping(value = "/api/jobs", produces = MediaType.APPLICATION_JSON_VALUE, consumes = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("hasRole('JOB_OPERATOR')")
+@Tag(name = ApiAreas.JOBS)
 public class LogsController {
 
 	private static final Logger log = LoggerFactory.getLogger(LogsController.class);
@@ -36,6 +41,7 @@ public class LogsController {
 	@Autowired
 	LogTailingService logTailingService;
 
+	@Operation(summary = "The log files")
 	@GetMapping("/logs")
 	public Flux<FileInfo> logs() throws Exception {
 
@@ -43,6 +49,7 @@ public class LogsController {
 
 	}
 
+	@Operation(summary = "Starts or stops following a log file")
 	@PostMapping("/logs/tailer")
 	public Mono<ResponseEntity<Void>> tail(@RequestBody TailCommandInfo tailCommandInfo) {
 
@@ -58,6 +65,7 @@ public class LogsController {
 		return Mono.just(new ResponseEntity<Void>(HttpStatus.OK));
 	}
 
+	@Operation(summary = "Empties a log file")
 	@DeleteMapping(value = "/logs/{logFileName}", consumes = MediaType.ALL_VALUE)
 	public Mono<ResponseEntity<Void>> clearLogs(@PathVariable String logFileName) throws Exception {
 

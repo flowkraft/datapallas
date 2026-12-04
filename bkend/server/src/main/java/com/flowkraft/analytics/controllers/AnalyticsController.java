@@ -1,5 +1,6 @@
 package com.flowkraft.analytics.controllers;
 
+import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.embed.LockedParams;
 import com.flowkraft.embed.UserVariables;
@@ -31,6 +32,9 @@ import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * The analytics engines' endpoints: the server-side pivot (DuckDB or ClickHouse) of a report, a
@@ -217,6 +221,8 @@ public class AnalyticsController {
      * so a pivot gives the same rows whichever engine runs it. {@code params} are the filters the
      * reader set, which a report of script data runs its script with.
      */
+    @Operation(summary = "The pivot of a report's rows, aggregated on the server")
+    @Tag(name = ApiAreas.REPORT_DATA)
     @PostMapping("/reports/{reportId}/pivot")
     public ResponseEntity<?> pivotOfReport(@PathVariable String reportId, @RequestBody PivotRequest request,
             HttpServletRequest httpRequest) throws Exception {
@@ -228,6 +234,8 @@ public class AnalyticsController {
      * The server-side pivot of a table, the author's: {@code POST /api/queries/pivot} with
      * {@code connectionId} and {@code tableName} (and {@code engine}, or the connection's).
      */
+    @Operation(summary = "The pivot of a table on a connection, aggregated on the server")
+    @Tag(name = ApiAreas.QUERIES)
     @PostMapping("/queries/pivot")
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<?> pivotOfTable(@RequestBody PivotRequest request, HttpServletRequest httpRequest)
@@ -355,6 +363,8 @@ public class AnalyticsController {
      * @param engine Optional engine parameter (duckdb or clickhouse)
      * @return List of aggregator names
      */
+    @Operation(summary = "The pivot's aggregators on an engine")
+    @Tag(name = ApiAreas.QUERIES)
     @GetMapping("/queries/pivot/aggregators")
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<List<String>> getSupportedAggregators(
@@ -369,6 +379,8 @@ public class AnalyticsController {
     }
 
     /** The aggregators' display names: GET /api/queries/pivot/aggregators/display-names. */
+    @Operation(summary = "The display names of the pivot's aggregators")
+    @Tag(name = ApiAreas.QUERIES)
     @GetMapping("/queries/pivot/aggregators/display-names")
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<Map<String, String>> getAggregatorDisplayNames() {
@@ -395,6 +407,8 @@ public class AnalyticsController {
      * @param request The file query configuration
      * @return Query results
      */
+    @Operation(summary = "Runs SQL on a CSV, Parquet or JSON file")
+    @Tag(name = ApiAreas.QUERIES)
     @PostMapping("/queries/query-file")
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<?> queryFile(@RequestBody Map<String, Object> request) throws Exception {
@@ -464,6 +478,8 @@ public class AnalyticsController {
      * @param request The file schema request
      * @return File schema
      */
+    @Operation(summary = "The columns of a CSV, Parquet or JSON file")
+    @Tag(name = ApiAreas.QUERIES)
     @PostMapping("/queries/file-schema")
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<?> getFileSchema(@RequestBody Map<String, Object> request) throws Exception {
@@ -524,6 +540,8 @@ public class AnalyticsController {
      * @param request The file sample request
      * @return Sample data
      */
+    @Operation(summary = "The first rows of a CSV, Parquet or JSON file")
+    @Tag(name = ApiAreas.QUERIES)
     @PostMapping("/queries/file-sample")
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<?> getFileSample(@RequestBody Map<String, Object> request) throws Exception {

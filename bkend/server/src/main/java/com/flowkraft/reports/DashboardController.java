@@ -24,6 +24,8 @@ import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSett
 import jakarta.servlet.http.HttpServletRequest;
 import reactor.core.publisher.Mono;
 
+import io.swagger.v3.oas.annotations.Hidden;
+
 /**
  * Serves a published dashboard as a standalone page.
  *
@@ -95,6 +97,7 @@ public class DashboardController {
 	/** What a daisyUI theme name looks like, and the only thing allowed onto the page. */
 	private static final Pattern THEME_NAME = Pattern.compile("[a-z][a-z0-9-]{0,31}");
 
+	@Hidden
 	@GetMapping(value = "/dashboard/{reportId}", produces = MediaType.TEXT_HTML_VALUE)
 	public Mono<ResponseEntity<String>> viewDashboard(@PathVariable String reportId,
 			@RequestParam(required = false) String token, HttpServletRequest httpRequest) {
