@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:30:50Z, tmux kraft-dp-api-contracts): RUNNING — TODO 13 ticked (WebSocket, IPC and skills contracts green), committing; TODO 14 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:45:18Z, tmux kraft-dp-api-contracts): RUNNING — TODO 14 ticked (glossary.json and the rules for web components, Java and DSLs, 82 departures listed); TODO 15 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -896,6 +896,13 @@ CLI and REST:
   `open-html-in-browser`, the eight `jetpack.*` the renderer does itself) and sends 4 no renderer listens to
   (`backend-ready`, `splash-progress`, `renderer.init.retry`, `open-html-in-browser-error`); all in
   `known-departures.json`. The WebSocket endpoint and topics match on both sides.
+- Seen by TODO 14 (2026-12-04): the rules find 82 departures (`known-departures.json`): web components 35 (six types
+  given their own way, e.g. `data` typed `any` in rb-chart; 27 base attributes, events or `reload(params)` lacking on
+  the data widgets, rb-report and rb-parameters most; `rows` in rb-drill-rows, `lockedParameters` in rb-parameters),
+  Java 38 (bare `{id}` in five controllers, `connectionCode` 9 times, `rowCount` 4 times, `reportData`,
+  `executionTimeMillis`, `reportParams`, `filterValues`, `reportCode`, `configPath`, `lockedParameters`, `attrs`), the
+  cube DSL 9 (`sql_table`, `sql_alias`, `access_filter`, `drill_members`, `title` for `label`, and four trailing
+  underscores: `extends_`, `public_`, `case_`, `else_`). The other DSLs' keywords are camelCase already.
 
 REST naming and shapes:
 
@@ -1153,15 +1160,16 @@ question 10).
 | widget in a report | `componentId` | `.../cube/{componentId}/...` | - | `component-id` | - |
 | connection | `connectionId` | `/connections/{connectionId}` | `--connection-id` | `connection-id` | `connectionCode`, CLI `--id` |
 | cube definition | `cubeId` | `/cubes/{cubeId}` | - | `cube-id` | - |
+| canvas | `canvasId` | `/canvases/{canvasId}` | - | - | `exploration`, `/explorations` |
 | job | `jobId` | `/jobs/{jobId}` | `--job-id` | - | `id` |
 | filter values | `params` | query string on GET, `params` in bodies | `-p name=value` | `report-params` | `reportParams`, `filterValues` |
 | locked values | `lockedParams` | - | - | - | `lockedParameters` |
 | caller attributes | `attributes` | - | - | - | `attrs` |
-| rows in an answer | `data`, `totalRows`, `executionTimeMs`, `truncated` | - | `--json` prints `data` | `dataFetched` detail | `rows`, `reportData`, `rowCount`, `executionTimeMillis` |
+| rows in an answer | `data`, `totalRows`, `executionTimeMs`, `truncated` | - | `--json` prints the rows | `dataFetched` detail | `rows`, `reportData`, `rowCount`, `executionTimeMillis` |
 | error | HTTP status + `{error, message}` | never HTTP 200 for a failure | exit code + `--json` `{status:"error", message}` | `fetchError {message}` | HTTP 200 `{error}`, `{status, details}` |
 
-Open in the glossary (TODO 14 decides, simplest option): canvas (UI, Agora, skill `explore-data-canvases`) vs
-exploration (`/api/explorations`).
+Decided in the glossary (TODO 14, the simplest option): **canvas**, the word people see in the UI, the Agora and the
+skill `explore-data-canvases`; `/api/explorations` is the one place that says exploration, and Phase 3 renames it.
 
 **Sign-in: three kinds of caller, one model on every surface.**
 
@@ -1871,7 +1879,7 @@ Phase 1, the safety net:
   - Choice: canvases.py runs create, list, get, update and cube-sql against the started server; cube-sql asks a cube
     that does not exist (the installation lists none), which still checks its URL. The canvas made is deleted.
   - Choice: the renderer's side is every `ipcRenderer` call in `frend/reporting/src`; `splash.html` has none.
-- [ ] 14. The glossary and the coherence rules. Turn "Conventions" into `common/glossary.json` (concept, name per
+- [x] 14. The glossary and the coherence rules. Turn "Conventions" into `common/glossary.json` (concept, name per
   layer, today's other names to replace) and decide the open glossary points with the simplest option. Add the rules
   as tests, each in its API's folder and the cross-API ones in `common/`: web components (same name, same type
   everywhere; the base attributes on every data widget; `dataFetched`, `fetchError`, `renderError`, `reload(params)`;
@@ -1880,6 +1888,17 @@ Phase 1, the safety net:
   departures go into `known-departures.json`, each with file, line, the glossary name and a one-line reason. Done
   when: the rule tests pass on today's code, every departure has a reason, and "Conventions" in this README matches
   the glossary.
+  Ticked 2026-12-04: `common/glossary.json` (concepts with the name per layer and otherNames per layer; `decided`;
+  the glossary's `exceptions` per layer; `dslKeywords`, which TODO 28 completes); `common/glossary.test.ts` holds it
+  equal to the Conventions table, and checks one id per concept in every layer's style and no name both new and old.
+  The rules: `web-components/conventions.test.ts`, `rest/GlossaryNamesSpec`, `dsl/KeywordRulesSpec`; departures in
+  `known-departures.json` (web components 35, Java 38, DSL 9), each item `<file>:<line> <name>`, each reason naming
+  the glossary's name and the TODO that aligns it. All green, with eslint and tsc clean; throwaways (an old name
+  added to a Java DTO and to a web component) fail. Choices: canvas over exploration (the simplest option, the UI's
+  word); the Java rule reads `@PathVariable`/`@RequestParam`, the fields of `*Request`/`*Response`/`*Dto`/`*Result`
+  and the `"word"` keys in controllers, and a bare `id` only as a parameter; the data widgets are the ones with a
+  data-widget test (`rb-*.test.ts`); "one options object per wrapped library" and pivottable.js's `rows`, `cols`,
+  `vals` are the glossary's exceptions; a bare `{id}` of a share link or an AI prompt is listed (TODOs 19, 20 name it).
 - [ ] 15. The areas of the REST API and the CLI (the owner, 18:12 to 18:22; Conventions, "Areas"). Decide them; Phase
   3 moves the endpoints and commands. First read how people use DataPallas: the website's docs pages (Context:
   bursting, generation and distribution, dashboards and the web components, OLAP, the semantic layer, the canvas,
