@@ -118,11 +118,13 @@ export class FluentTesterAgora extends FluentTesterBase {
   // ── Asking the agents ────────────────────────────────────────────────────────────────────────────────────────────
 
   /** Asks on the open chat page and waits until the answer has ended (done, error or stopped). */
-  public askOnChatPage(text: string): FluentTesterAgora {
+  /** Asks on an agent's chat page (without `text`: sends what is in the box) and waits until the answer has finished. */
+  public askOnChatPage(text?: string): FluentTesterAgora {
     return this.step(async () => {
       const answers = this.window.locator('[data-testid="chat-message"][data-role="assistant"]');
       const before = await answers.count();
-      await this.window.locator('#chat-input-textarea').fill(text);
+      if (text !== undefined) await this.window.locator('#chat-input-textarea').fill(text);
+      else await expect(this.window.locator('#chat-input-textarea')).not.toHaveValue('', { timeout: UI_TIMEOUT });
       await this.window.locator('#chat-input-textarea').press('Enter');
       await expect(answers).toHaveCount(before + 1, { timeout: ANSWER_TIMEOUT });
       await expect(answers.last()).toHaveAttribute('data-status', /^(done|error|stopped)$/, { timeout: ANSWER_TIMEOUT });
@@ -266,6 +268,25 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
+  /** The chat page's SQL panel: its editor's text becomes `sql`, typed as a user replaces it. */
+  public typeInSqlPanel(sql: string): FluentTesterAgora {
+    return this.step(async () => {
+      const editor = this.window.locator('#sql-panel-editor .cm-content');
+      await editor.click({ timeout: UI_TIMEOUT });
+      await this.window.keyboard.press('ControlOrMeta+A');
+      await this.window.keyboard.insertText(sql);
+      await expect(editor).toHaveText(sql, { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** Pastes what a Copy button put on the clipboard into the chat page's box. */
+  public pasteInChatInput(): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.locator('#chat-input-textarea').click({ timeout: UI_TIMEOUT });
+      await this.window.keyboard.press('ControlOrMeta+V');
+    });
+  }
+
   public noOutsideCallsSoFar(): FluentTesterAgora {
     return this.step(async () => {
       expect(this.outside?.refused ?? [], 'the browser asked hosts outside the Agora').toEqual([]);
@@ -336,10 +357,11 @@ export class AgoraStart {
   static async start(firstPage: Page, book: ScriptBook | string): Promise<AgoraRun> {
     await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
     await ScriptedAiProvider.start(book);
-    // a fake microphone (a tone), allowed: the screens that record (Speech to Text's Try them) and the calls need one
+    // a fake microphone (a tone), allowed: the screens that record (Speech to Text's Try them) and the calls need one;
+    // the clipboard, for the Copy buttons a user pastes from
     const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT }, {
       args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
-      permissions: ['microphone'],
+      permissions: ['microphone', 'clipboard-read', 'clipboard-write'],
     });
     try {
       const outside = await OutsideCalls.install(context);
