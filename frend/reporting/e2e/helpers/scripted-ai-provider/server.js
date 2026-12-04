@@ -17,12 +17,15 @@
 //     "default": <turn>?,             not given: { "text": "OK." }
 //     "models": ["id", ...]?,
 //     "rejectKeys": ["key", ...]? }   these keys get 401, as a provider refuses a wrong key
-//   <turn> = { "text": "..." | ["line", "line"]?, "thinking": "..."?, "tools": [ { "name": "Bash", "arguments": { ... } } ]?,
+//   <turn> = { "text": "..." | ["line", "line"]?, "thinking": "..."?,
+//              "tools": [ { "name": "Bash", "arguments": { ... } } | { "shell": "command", "description": "..."? } ]?,
 //              "error": { "status": 500, "message": "..." }?, "pieces": n?, "delayMs": n?, "waitMs": n? }
 // A script matches a request when a user message contains every `when` (case ignored; the user's words arrive wrapped in
 // chat2db's prompt and Letta Code's reminders) and the system messages contain its `system`, if given. The newest user message
 // that matches decides; the assistant messages after it say which turn comes next (none yet: the first). No script matches, or
 // its turns are used up, or a turn calls a tool the request does not offer: the default answer (compaction included).
+// A { shell } call runs the command with the shell tool the request offers (Letta Code's toolset decides which: Bash for most
+// models), its arguments as that tool takes them.
 // A turn: its thinking, its text and its tool calls (finish_reason tool_calls; Letta Code runs them and asks again), or an error.
 // Streamed in `pieces` chunks [the words], `delayMs` apart [10], after `waitMs` [0].
 'use strict';
@@ -43,7 +46,7 @@ function checkBook(book) {
   const turn = (t, where) => {
     if (!t || typeof t !== 'object') throw new Error(`${where}: a turn is an object`);
     if (t.text === undefined && t.tools === undefined && t.error === undefined && t.thinking === undefined) throw new Error(`${where}: a turn has text, thinking, tools or error`);
-    for (const c of asList(t.tools)) if (!c || typeof c.name !== 'string') throw new Error(`${where}: each tool call has a name`);
+    for (const c of asList(t.tools)) if (!c || (typeof c.name !== 'string' && typeof c.shell !== 'string')) throw new Error(`${where}: each tool call has a name or a shell command`);
   };
   for (const [i, s] of asList(book.scripts).entries()) {
     const where = `scripts[${i}]${s && s.name ? ` (${s.name})` : ''}`;
@@ -53,6 +56,19 @@ function checkBook(book) {
   }
   if (book.default !== undefined) turn(book.default, 'default');
   return book;
+}
+
+/** The shell tools of Letta Code's toolsets, the first offered one runs a { shell } call. */
+const SHELL_TOOLS = ['Bash', 'shell_command', 'ShellCommand', 'exec_command', 'shell', 'Shell'];
+
+/** A tool call as the request's tools take it: a { shell, description? } call becomes the offered shell tool's call. */
+function callFor(c, offered) {
+  if (typeof c.shell !== 'string') return c;
+  const name = SHELL_TOOLS.find((t) => offered.has(t)) || 'Bash', command = c.shell;
+  if (name === 'exec_command') return { name, arguments: { cmd: command } };
+  if (name === 'shell' || name === 'Shell') return { name, arguments: { command: ['bash', '-lc', command] } };
+  if (name === 'Bash') return { name, arguments: { command, description: c.description || 'Run a command' } };
+  return { name, arguments: { command } };
 }
 
 /** Which turn answers a request: { script, turn, index } or { turn: default, why }. */
@@ -70,7 +86,8 @@ function pick(book, body) {
     if (!script) continue;
     const index = messages.slice(i + 1).filter((x) => x && x.role === 'assistant').length;
     if (index >= script.turns.length) return fallback(`${script.name || script.when}: its ${script.turns.length} turn(s) are used up`);
-    const turn = script.turns[index];
+    const turn = script.turns[index].tools === undefined ? script.turns[index]
+      : { ...script.turns[index], tools: asList(script.turns[index].tools).map((c) => callFor(c, offered)) };
     const missing = asList(turn.tools).map((c) => c.name).filter((n) => !offered.has(n));
     if (missing.length) return fallback(`${script.name || script.when}: turn ${index + 1} calls ${missing.join(', ')}, not offered`);
     return { script, turn, index };

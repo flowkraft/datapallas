@@ -4,7 +4,7 @@ import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { ScriptedAiProvider } from '../../helpers/scripted-ai-provider';
 import { AgoraRun, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
-import { ASK, CHAT_BOX_SCRIPTS, FREIGHT_WIDGET_ID, dashboardScript, shellToolOf } from './apps-ai-hub-chat-box.scripts';
+import { ASK, CHAT_BOX_SCRIPTS, FREIGHT_WIDGET_ID, dashboardScript } from './apps-ai-hub-chat-box.scripts';
 
 /**
  * The chat box (the chat widget at the bottom right, Alt+2): a user asks an agent from any page of the Agora, switches
@@ -131,9 +131,8 @@ test.describe('Agora: the chat box', () => {
       .dropDownSelectOptionHavingValue('#selectConnection', DB_CODE);
     if (!run) throw new Error('The Agora did not start (see beforeAll).');
     const canvasId = decodeURIComponent(new URL(run.page.url()).pathname.split('/').pop() ?? '');
-    // her turn calls her canvas script through the shell tool Letta Code gives the model (seen in the earlier requests)
-    const shell = shellToolOf(ScriptedAiProvider.log().flatMap((r) => r.offered));
-    ScriptedAiProvider.useScripts({ ...CHAT_BOX_SCRIPTS, scripts: [...CHAT_BOX_SCRIPTS.scripts, dashboardScript(canvasId, DB_CODE, shell)] });
+    // her turn calls her canvas script on this canvas, made now
+    ScriptedAiProvider.useScripts({ ...CHAT_BOX_SCRIPTS, scripts: [...CHAT_BOX_SCRIPTS.scripts, dashboardScript(canvasId, DB_CODE)] });
     await agora()
       .click('[data-testid="hub-athena-bubble"]')
       .elementAttributeShouldHaveValue(BOX, 'data-agent', 'athena')

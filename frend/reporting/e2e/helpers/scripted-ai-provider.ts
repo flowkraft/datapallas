@@ -19,7 +19,8 @@ import * as path from 'path';
 export type ScriptedTurn = {
   text?: string | string[];
   thinking?: string;
-  tools?: { name: string; arguments?: Record<string, unknown> | string }[];
+  /** A { shell } call: the command, run with the shell tool the request offers (Bash for most models). */
+  tools?: ({ name: string; arguments?: Record<string, unknown> | string } | { shell: string; description?: string })[];
   error?: { status?: number; message?: string };
   pieces?: number;
   delayMs?: number;

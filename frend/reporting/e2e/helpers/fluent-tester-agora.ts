@@ -47,6 +47,10 @@ const DIAGRAM_SVG =
   '<rect width="160" height="48" fill="#eef"/><text x="10" y="29" font-size="13">scripted diagram</text></svg>';
 const MERMAID_LOCAL = path.join(__dirname, '..', '..', 'node_modules', 'mermaid', 'dist', 'mermaid.min.js');
 
+/** A file below the Agora's agents-headquarter on this machine (the agents see it at /agents-hq). */
+export const agentsHqFile = (...parts: string[]): string =>
+  path.join(process.env.PORTABLE_EXECUTABLE_DIR as string, '_apps', 'flowkraft', '_ai-hub', 'agents-headquarter', ...parts);
+
 /** An element named by its id or its data-testid (each Agora file keeps its own choice). */
 export const named = (name: string): string => `[id="${name}"], [data-testid="${name}"]`;
 
@@ -198,6 +202,31 @@ export class FluentTesterAgora extends FluentTesterBase {
       const last = this.window.locator('[data-testid="hub-chat-line"][data-role="assistant"]').last();
       await expect(last).toHaveAttribute('data-status', 'done', { timeout: UI_TIMEOUT });
       await expect(last).toContainText(text, { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** Shows the chat box (Alt+2) unless it is shown already. */
+  public showChatBox(): FluentTesterAgora {
+    return this.step(async () => {
+      const box = this.window.locator('[data-testid="hub-chat-box"]');
+      if (!(await box.isVisible())) await this.window.keyboard.press('Alt+2');
+      await expect(box).toBeVisible({ timeout: UI_TIMEOUT });
+    });
+  }
+
+  /**
+   * In the Agora window: ↻ (read the board, or the plans, again now) until the element shows, as a user does after an
+   * agent wrote its files (the window reads the boards each minute; the Agora reads the plans' folders at most every 15 s).
+   */
+  public readWindowAgainUntilVisible(selector: string): FluentTesterAgora {
+    return this.step(async () => {
+      const until = Date.now() + 90_000;
+      const it = this.window.locator(selector).first();
+      while (!(await it.isVisible())) {
+        if (Date.now() > until) throw new Error(`${selector} did not show in the Agora window, read again for 90 s.`);
+        await this.window.locator('[data-testid="hub-window-refresh"]').click({ timeout: UI_TIMEOUT });
+        await it.waitFor({ state: 'visible', timeout: 5_000 }).catch(() => {});
+      }
     });
   }
 

@@ -150,6 +150,24 @@ test('no match, a tool not offered, a compaction call without tools: the default
   });
 });
 
+test('a { shell } call runs with the shell tool offered: Bash (its description), exec_command (cmd), shell (a list)', async () => {
+  const book = checkBook({ scripts: [{ name: 'tick', when: 'tick it', turns: [{ tools: [{ shell: 'sed -i s/a/b/ plan.md', description: 'Tick the TODO' }] }] }] });
+  const offering = (names) => names.map((name) => ({ type: 'function', function: { name, parameters: { type: 'object', properties: {} } } }));
+  await withServer(book, async (base, log) => {
+    const ask = [{ role: 'user', content: 'Please tick it' }];
+    const bash = await readStream(await post(base, lettaRequest(ask)));
+    assert.strictEqual(bash.calls[0].name, 'Bash');
+    assert.deepStrictEqual(JSON.parse(bash.calls[0].arguments), { command: 'sed -i s/a/b/ plan.md', description: 'Tick the TODO' });
+    const exec = await readStream(await post(base, lettaRequest(ask, { tools: offering(['exec_command', 'apply_patch']) })));
+    assert.deepStrictEqual([exec.calls[0].name, JSON.parse(exec.calls[0].arguments)], ['exec_command', { cmd: 'sed -i s/a/b/ plan.md' }]);
+    const shell = await readStream(await post(base, lettaRequest(ask, { tools: offering(['shell']) })));
+    assert.deepStrictEqual(JSON.parse(shell.calls[0].arguments), { command: ['bash', '-lc', 'sed -i s/a/b/ plan.md'] });
+    const none = await readStream(await post(base, lettaRequest(ask, { tools: offering(['Read']) })));
+    assert.strictEqual(none.text, 'OK.', 'no shell tool offered: the default answer');
+    assert.deepStrictEqual(log.map((e) => e.tools), [['Bash'], ['exec_command'], ['shell'], []]);
+  });
+});
+
 test('without stream: one chat.completion with the message, its tool calls and the usage', async () => {
   await withServer(BOOK, async (base) => {
     const r = await post(base, lettaRequest([{ role: 'user', content: wrapped('the ER diagram') }], { stream: false }));

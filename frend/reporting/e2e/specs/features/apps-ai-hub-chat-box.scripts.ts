@@ -54,30 +54,15 @@ const canvasChange = (connectionId: string) => ({
 /** Her canvas script, where Letta Code sees the DataPallas installation. */
 const CANVASES_PY = '/datapallas/_apps/flowkraft/_ai-hub/.skills/explore-data-canvases/scripts/canvases.py';
 
-/**
- * Letta Code's shell tool for the model (its toolset decides: Bash for most models; the others named in its catalogue),
- * from the tools it offered the provider; and the call with this command.
- */
-const SHELL_TOOLS = ['Bash', 'shell_command', 'ShellCommand', 'exec_command', 'shell', 'Shell'];
-export function shellToolOf(offered: string[]): string {
-  return SHELL_TOOLS.find((t) => offered.includes(t)) ?? 'Bash';
-}
-function shellCall(tool: string, command: string) {
-  if (tool === 'exec_command') return { name: tool, arguments: { cmd: command } };
-  if (tool === 'shell' || tool === 'Shell') return { name: tool, arguments: { command: ['bash', '-lc', command] } };
-  if (tool === 'Bash') return { name: tool, arguments: { command, description: 'Put the chart on the canvas' } };
-  return { name: tool, arguments: { command } };
-}
-
-/** Athena's dashboard turn on this canvas: her script writes the widget (turn 0), then she says so (turn 1). */
-export function dashboardScript(canvasId: string, connectionId: string, shellTool: string): ScriptedScript {
+/** Athena's dashboard turn on this canvas: her script writes the widget with the shell tool Letta Code gives her (turn 1), then she says so (turn 2). */
+export function dashboardScript(canvasId: string, connectionId: string): ScriptedScript {
   const file = `/tmp/e2e-canvas-${canvasId}.json`;
   const command = `cat > ${file} <<'CANVAS'\n${JSON.stringify(canvasChange(connectionId), null, 2)}\nCANVAS\npython3 ${CANVASES_PY} update ${canvasId} --from ${file}`;
   return {
     name: 'athena-dashboard',
     when: 'freight by ship country',
     turns: [
-      { text: 'I put a chart of the freight by ship country on your canvas.', tools: [shellCall(shellTool, command)] },
+      { text: 'I put a chart of the freight by ship country on your canvas.', tools: [{ shell: command, description: 'Put the chart on the canvas' }] },
       { text: 'Done: the canvas has a chart of the freight summed per ship country. Publish it when you like it.' },
     ],
   };
