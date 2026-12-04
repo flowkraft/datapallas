@@ -3,11 +3,11 @@
  * Ported from react-pivottable/TableRenderers.jsx and PlotlyRenderers.jsx
  */
 
-import { PivotData, aggregationLabel, pivotCellFormat } from './pivot-data';
-import type { ChartJSData, ChartJSDataset, HeatmapMode, PivotDataProps } from './pivot-types';
-import { paintedCellStyle } from '../../shared/readable-text';
-import { dateLabelWriter } from '../../shared/chart-axes';
-import { readerTitle } from '../../shared/column-titles';
+import { PivotData, aggregationLabel, pivotCellFormat } from './pivot-data.ts';
+import type { ChartJSData, ChartJSDataset, HeatmapMode, PivotDataProps } from './pivot-types.ts';
+import { paintedCellStyle } from '../../shared/readable-text.ts';
+import { dateLabelWriter } from '../../shared/chart-axes.ts';
+import { readerTitle } from '../../shared/column-titles.ts';
 
 // ============================================================================
 // Table Helper Functions
@@ -115,8 +115,12 @@ export function renderPivotTableHTML(
   // Symmetrically: when rows=[] the col-total row is the only data row.
   const effectiveShowColTotals = showColTotals || rowKeys.length === 0;
   const grandTotalAggregator = pivotData.getAggregator([], []);
+  // The cells the table writes its numbers in: with no column keys a row's total is its only cell,
+  // with no row keys a column's total is, with neither the grand total is the one cell.
   const cellValues: unknown[] = [];
-  rowKeys.forEach((r) => colKeys.forEach((c) => cellValues.push(pivotData.getAggregator(r, c).value())));
+  const cellRowKeys = rowKeys.length > 0 ? rowKeys : [[]];
+  const cellColKeys = colKeys.length > 0 ? colKeys : [[]];
+  cellRowKeys.forEach((r) => cellColKeys.forEach((c) => cellValues.push(pivotData.getAggregator(r, c).value())));
   /** Every cell and total of the pivot written alike (`pivotCellFormat`), a share as a share. */
   const valueField = (pivotData.props.values || [])[0];
   const write = (agg: { format: (x: any) => string }, v: any) => pivotCellFormat(agg.format, cellValues, valueField)(v);

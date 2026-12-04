@@ -7,8 +7,11 @@
  * The name is read word by word (`total_amount_sum` is total / amount / sum), not with the table's
  * `\b` rule, which no snake_case name past its first word ever matched. A share is a share of
  * whatever it counts (`pct_of_orders`); else a name with a counting word (`payment_count`,
- * `closed_deals`) is a count, whatever money it names. A share is a fraction when
- * every value of it is between -1 and 1 (0.34 is 34%), else it is already in points (34.2 is 34.2%).
+ * `closed_deals`) is a count, whatever money it names. A series whose own label says it is a share
+ * (`Profit Margin (%)`, `Win rate pct`) is one, whatever its column's name says: `ProfitMargin` and
+ * `gross_margin` both name money, and only the label tells the points from the dollars. A share is a
+ * fraction when every value of it is between -1 and 1 (0.34 is 34%), else it is already in points
+ * (34.2 is 34.2%).
  * The series on one axis have to say the same, or that axis is left as it is: a chart of orders on
  * its left axis and revenue on its right (`yAxisID`) writes only the right one as money. A value
  * axis of shares starts at 0 unless the configuration names where it starts: auto-ranged, a rate
@@ -56,10 +59,21 @@ export interface NamedWriter {
 
 const numberOf = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** The writer for a chart of these series fields and values, or null when the names do not agree. */
-export function namedWriter(fields: string[], values: unknown[]): NamedWriter | null {
+/** A series label that says its numbers are a share: `Profit Margin (%)`, `Late %`, `Win rate pct`. */
+const SHARE_LABEL = /%|\b(pct|percent|percentage)\b/i;
+
+/** What a series is: a share when its own label says so, else what its column's name says. */
+export function seriesKindOf(field: string, label?: unknown): NamedKind {
+  return typeof label === 'string' && SHARE_LABEL.test(label) ? 'share' : namedKindOf(field);
+}
+
+/**
+ * The writer for a chart of these series fields and values, or null when the names do not agree.
+ * @param labels each series' own label, beside its field (none for a chart split by a column)
+ */
+export function namedWriter(fields: string[], values: unknown[], labels: unknown[] = []): NamedWriter | null {
   if (fields.length === 0) return null;
-  const kinds = new Set(fields.map(namedKindOf));
+  const kinds = new Set(fields.map((f, i) => seriesKindOf(f, labels[i])));
   if (kinds.size !== 1) return null;
   const kind = [...kinds][0];
   if (kind === 'currency') {
@@ -102,12 +116,14 @@ export function applyNamedFormat(config: any, fields: string[]): void {
   // The axis each series is drawn on, and the writer of each axis: one per axis whose series agree.
   const axisOf = (ds: any): string => (pie ? '' : String((horizontal ? ds?.xAxisID : ds?.yAxisID) ?? valueAxis));
   const writers = new Map<string, NamedWriter | null>();
+  // Each series' own label beside its field; a chart split by a column names its series by that column's values.
+  const labels = fields.length === datasets.length ? datasets.map((ds) => ds?.label) : [];
   if (fields.length === 1 || pie || fields.length !== datasets.length) {
-    writers.set('*', namedWriter(fields, datasets.flatMap(valuesOf)));
+    writers.set('*', namedWriter(fields, datasets.flatMap(valuesOf), labels));
   } else {
     for (const axis of new Set(datasets.map(axisOf))) {
-      const on = datasets.map((ds, i) => [ds, fields[i]] as const).filter(([ds]) => axisOf(ds) === axis);
-      writers.set(axis, namedWriter(on.map(([, f]) => f), on.flatMap(([ds]) => valuesOf(ds))));
+      const on = datasets.map((ds, i) => [ds, fields[i], labels[i]] as const).filter(([ds]) => axisOf(ds) === axis);
+      writers.set(axis, namedWriter(on.map(([, f]) => f), on.flatMap(([ds]) => valuesOf(ds)), on.map(([, , l]) => l)));
     }
   }
   const writerOf = (ds: any): NamedWriter | null => (writers.has('*') ? writers.get('*')! : writers.get(axisOf(ds)) ?? null);

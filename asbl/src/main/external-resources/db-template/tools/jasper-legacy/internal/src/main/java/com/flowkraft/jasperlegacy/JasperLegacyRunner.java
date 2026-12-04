@@ -7,7 +7,7 @@ import java.util.Map;
 /**
  * Command-line face of {@link JasperLegacyEngine}.
  *
- * Mirrors the option surface of DataPallas's own `datapallas.bat jasper`, so a
+ * Mirrors the option surface of DataPallas's own `datapallas.bat job jasper`, so a
  * report moves between the JasperReports 7 engine and this one by changing the
  * command name and nothing else. Paths arriving here are already container
  * paths — jr.bat / jr.sh do the translation.
@@ -29,7 +29,7 @@ public class JasperLegacyRunner {
 			"  --jdbc-url     JDBC connection URL",
 			"  --jdbc-user    JDBC username",
 			"  --jdbc-pass    JDBC password",
-			"  -p, --params   Report parameter as key=value (repeatable)");
+			"  -p, --param    Report parameter as key=value (repeatable)");
 
 	public static void main(String[] args) {
 		try {
@@ -48,8 +48,8 @@ public class JasperLegacyRunner {
 
 	private static int run(String[] args) throws Exception {
 		Map<String, String> options = new LinkedHashMap<>();
-		Map<String, String> reportParams = new LinkedHashMap<>();
-		parse(args, options, reportParams);
+		Map<String, String> params = new LinkedHashMap<>();
+		parse(args, options, params);
 
 		JasperLegacyEngine engine = new JasperLegacyEngine(m -> System.out.println("INFO - " + m));
 
@@ -61,22 +61,22 @@ public class JasperLegacyRunner {
 				options.get("jdbc-url"),
 				options.get("jdbc-user"),
 				options.getOrDefault("jdbc-pass", ""),
-				reportParams);
+				params);
 
 		return 0;
 	}
 
-	private static void parse(String[] args, Map<String, String> options, Map<String, String> reportParams) {
+	private static void parse(String[] args, Map<String, String> options, Map<String, String> params) {
 		for (int i = 0; i < args.length; i++) {
 			String arg = args[i];
 
-			if ("-p".equals(arg) || "--params".equals(arg)) {
+			if ("-p".equals(arg) || "--param".equals(arg)) {
 				if (i + 1 >= args.length) {
 					throw new InvalidCommandLineException("Missing value after " + arg);
 				}
-				putKeyValue(reportParams, args[++i]);
-			} else if (arg.startsWith("--params=")) {
-				putKeyValue(reportParams, arg.substring("--params=".length()));
+				putKeyValue(params, args[++i]);
+			} else if (arg.startsWith("--param=")) {
+				putKeyValue(params, arg.substring("--param=".length()));
 			} else if (arg.startsWith("--")) {
 				String name;
 				String value;
@@ -104,7 +104,7 @@ public class JasperLegacyRunner {
 			// The same message the main CLI gives, because the same thing causes it:
 			// cmd.exe splits an unquoted key=value into two arguments.
 			throw new InvalidCommandLineException(
-					"Value for option '--params' should be in KEY=VALUE format but was " + raw);
+					"Value for option '--param' should be in KEY=VALUE format but was " + raw);
 		}
 		target.put(raw.substring(0, eq), raw.substring(eq + 1));
 	}

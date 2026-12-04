@@ -134,6 +134,45 @@ describe('names that say money, and charts of two axes', () => {
     assert.equal(money.options.scales.y.beginAtZero, undefined);
   });
 
+  test('a margin whose label says % is a share on its own axis; the money beside it stays money', () => {
+    // given the charts-examples sample: revenue on the left axis, a profit margin in points on the right
+    const config: any = {
+      type: 'bar',
+      data: { labels: ['Q1', 'Q2'], datasets: [
+        { label: 'Revenue ($)', data: [152000, 178000], yAxisID: 'y' },
+        { label: 'Profit Margin (%)', type: 'line', data: [32, 35], yAxisID: 'y1' },
+      ] },
+      options: { scales: { y: {}, y1: { position: 'right' } } },
+    };
+    // when its numbers are written by its series
+    applyNamedFormat(config, ['Revenue', 'ProfitMargin']);
+    // then the margin's axis and tooltip write points, and the revenue's write dollars
+    assert.equal(config.options.scales.y1.ticks.callback(30), '30%');
+    assert.equal(config.options.scales.y.ticks.callback(150000), '$150,000');
+    const label = config.options.plugins.tooltip.callbacks.label;
+    assert.equal(label({ dataset: config.data.datasets[1], parsed: { x: 0, y: 35 } }), 'Profit Margin (%): 35%');
+  });
+
+  test('a margin labelled as money, or with no label, is money as its name says', () => {
+    // given the product-performance sample's gross margin, a sum of amounts less costs
+    for (const label of ['Gross margin', undefined]) {
+      const config: any = { type: 'bar', data: { labels: ['a'], datasets: [{ label, data: [1250.5] }] }, options: {} };
+      // when its numbers are written by its name
+      applyNamedFormat(config, ['gross_margin']);
+      // then they are dollars
+      assert.equal(config.options.scales.y.ticks.callback(1250.5), '$1,251');
+    }
+  });
+
+  test('a chart split by a column does not read its series names as labels', () => {
+    // given one revenue field split into series named by a column's values, one of them with a %
+    const config: any = { type: 'bar', data: { labels: ['a'], datasets: [{ label: '50% off', data: [10] }, { label: 'full price', data: [20] }] }, options: {} };
+    // when its numbers are written by its field
+    applyNamedFormat(config, ['revenue']);
+    // then the axis is money
+    assert.equal(config.options.scales.y.ticks.callback(20), '$20');
+  });
+
   test('a pie of stored values names its slices for a reader', () => {
     const pie: any = { type: 'pie', data: { labels: ['web', 'sales_rep'], datasets: [{ data: [10, 20] }] }, options: {} };
     applyNamedFormat(pie, ['revenue']);

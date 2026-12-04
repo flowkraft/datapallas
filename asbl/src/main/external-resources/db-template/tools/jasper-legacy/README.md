@@ -105,7 +105,7 @@ a connected machine and move it across with `docker save` / `docker load`.
 
 ## Use it
 
-The options are identical to `datapallas.bat jasper`, so a report moves between
+The options are identical to `datapallas.bat job jasper`, so a report moves between
 the two engines by changing the command name and nothing else.
 
 ```bash
@@ -123,7 +123,7 @@ jr.bat --report-dir <dir> --jrxml <file> --format <fmt> --out <file>
 | `--jdbc-url <url>` | JDBC connection URL |
 | `--jdbc-user <user>` | JDBC username |
 | `--jdbc-pass <password>` | JDBC password |
-| `-p, --params <key=value>` | Report parameter, repeatable |
+| `-p, --param <key=value>` | Report parameter, repeatable |
 
 Exit codes match the rest of the CLI: `0` success, `1` the job failed, `2` the
 command line was invalid. Output is echoed and appended to `logs/jr.bat.log`
@@ -154,7 +154,7 @@ On Linux and in the Docker Server image use `./jr.sh` with the same options.
 
 > **Quote your parameters.** `-p Who=World` is split by `cmd.exe` into two
 > arguments before the CLI ever sees it. `-p "Who=World"` works. This is the
-> same behaviour as `datapallas.bat jasper`.
+> same behaviour as `datapallas.bat job jasper`.
 
 ## Connecting to databases
 

@@ -3,7 +3,7 @@
 #  jr.sh — the JasperReports Legacy command.
 #
 #  Render a classic .jrxml through the JasperReports 6 container, using the same
-#  options as `datapallas.sh jasper` — so a report moves between the two engines
+#  options as `datapallas.sh job jasper` — so a report moves between the two engines
 #  by changing the command name and nothing else:
 #
 #    ./jr.sh --report-dir <dir> --jrxml <file> --format <fmt> --out <file> \
@@ -113,7 +113,7 @@ while [ $# -gt 0 ]; do
 		--report-dir) REPORT_DIR="${2-}"; shift 2 || fail2 "Missing value after --report-dir" ;;
 		--out)        OUT_FILE="${2-}";   shift 2 || fail2 "Missing value after --out" ;;
 		--jdbc-url)   JDBC_URL="${2-}";   shift 2 || fail2 "Missing value after --jdbc-url" ;;
-		-p|--params)  ARGS+=("-p" "${2-}"); shift 2 || fail2 "Missing value after -p" ;;
+		-p|--param)   ARGS+=("-p" "${2-}"); shift 2 || fail2 "Missing value after -p" ;;
 		*)            ARGS+=("$1"); shift ;;
 	esac
 done

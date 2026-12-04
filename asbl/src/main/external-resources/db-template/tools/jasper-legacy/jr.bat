@@ -5,7 +5,7 @@ rem ---------------------------------------------------------------------------
 rem  jr.bat — the JasperReports Legacy command.
 rem
 rem  Render a classic .jrxml through the JasperReports 6 container, using the
-rem  same options as `datapallas.bat jasper` — so a report moves between the two
+rem  same options as `datapallas.bat job jasper` — so a report moves between the two
 rem  engines by changing the command name and nothing else:
 rem
 rem    jr.bat --report-dir <dir> --jrxml <file> --format <fmt> --out <file>
@@ -56,7 +56,7 @@ if /i "%~1"=="-p" (
     set "ARGS=!ARGS! -p "%~2""
     shift & shift & goto parse
 )
-if /i "%~1"=="--params" (
+if /i "%~1"=="--param" (
     set "ARGS=!ARGS! -p "%~2""
     shift & shift & goto parse
 )
