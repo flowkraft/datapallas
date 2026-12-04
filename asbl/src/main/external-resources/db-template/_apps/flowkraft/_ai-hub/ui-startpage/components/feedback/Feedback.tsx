@@ -90,7 +90,7 @@ export function FeedbackBar({ scope, members, nameOf, text, who, whisper, onEdit
       {junk && <span className="badge badge-ghost badge-sm" data-testid={`${testId}-junk-badge`} title="Speech-to-text noise: the agents ignore this message">🗑 WhisperJunk{mark?.junk?.by && mark.junk.by !== "user" ? ` · ${name(mark.junk.by)}` : ""}</span>}
       {edit && <span className="badge badge-ghost badge-sm" data-testid={`${testId}-edited`} title={`Was: ${edit.from}`}>✎ edited</span>}
       {[...groups].map(([e, by]) => (
-        <span key={e} className="badge badge-outline badge-sm" title={by.map(name).join(", ")}>{e} {by.length === 1 ? name(by[0]) : by.length}</span>
+        <span key={e} className="badge badge-outline badge-sm" data-testid={`${testId}-mark`} data-emoji={e} title={by.map(name).join(", ")}>{e} {by.length === 1 ? name(by[0]) : by.length}</span>
       ))}
       <button type="button" className="btn btn-ghost btn-xs px-1 min-h-0 h-5 opacity-60 hover:opacity-100" data-testid={`${testId}-open`} aria-expanded={open}
         title="React, or mark this message" onClick={() => { setOpen((o) => !o); setEditing(null); }}>☺</button>
@@ -108,11 +108,11 @@ export function FeedbackBar({ scope, members, nameOf, text, who, whisper, onEdit
         </span>
       )}
       {editing !== null && (
-        <span className="flex w-full items-center gap-1 mt-1">
+        <span className="flex w-full items-center gap-1 mt-1" data-testid={`${testId}-edit-row`}>
           <input className="input input-bordered input-xs flex-1 min-w-0 text-base-content" data-testid={`${testId}-edit-text`} value={editing} autoFocus
             onChange={(e) => setEditing(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void save(); if (e.key === "Escape") setEditing(null); }} />
           <button type="button" className="btn btn-primary btn-xs" data-testid={`${testId}-edit-save`} onClick={() => void save()}>Save</button>
-          <button type="button" className="btn btn-ghost btn-xs" onClick={() => setEditing(null)}>Cancel</button>
+          <button type="button" className="btn btn-ghost btn-xs" data-testid={`${testId}-edit-cancel`} onClick={() => setEditing(null)}>Cancel</button>
         </span>
       )}
       {err && <span className="text-error" data-testid={`${testId}-error`}>{err}</span>}

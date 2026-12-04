@@ -42,7 +42,7 @@ export function PlantUmlDiagram({ source }: { source: string }) {
 
   // Keep showing the last good SVG while a newer source is being fetched.
   if (svgHtml) {
-    return <div dangerouslySetInnerHTML={{ __html: svgHtml }} className="max-w-full [&>svg]:max-w-full" />;
+    return <div dangerouslySetInnerHTML={{ __html: svgHtml }} className="max-w-full [&>svg]:max-w-full" data-testid="plantuml-diagram" data-state="drawn" />;
   }
 
   if (failed) {
@@ -50,7 +50,7 @@ export function PlantUmlDiagram({ source }: { source: string }) {
       ? Prism.highlight(source, Prism.languages.plantuml, "plantuml")
       : source;
     return (
-      <div>
+      <div data-testid="plantuml-diagram" data-state="failed">
         <div className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning mb-2">
           Kroki.io failed to render this diagram — showing source code
         </div>
@@ -61,5 +61,5 @@ export function PlantUmlDiagram({ source }: { source: string }) {
     );
   }
 
-  return <div className="text-sm text-base-content/60 p-4">Rendering diagram...</div>;
+  return <div className="text-sm text-base-content/60 p-4" data-testid="plantuml-diagram" data-state="loading">Rendering diagram...</div>;
 }

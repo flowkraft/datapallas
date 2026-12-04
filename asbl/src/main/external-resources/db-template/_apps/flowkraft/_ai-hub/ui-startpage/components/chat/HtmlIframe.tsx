@@ -14,11 +14,14 @@ export function HtmlIframe({
   label,
   onFullScreen,
   fullScreenButtonId,
+  kind = "html",
 }: {
   content: string;
   label: string;
   onFullScreen: () => void;
   fullScreenButtonId?: string;
+  /** What it shows (html, svg), as `data-kind` for the specs. */
+  kind?: string;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const settled = useDebouncedValue(content, 450);
@@ -34,11 +37,12 @@ export function HtmlIframe({
   }, []);
 
   return (
-    <div className="overflow-hidden rounded-xl border">
+    <div className="overflow-hidden rounded-xl border" data-testid="md-html-frame" data-kind={kind}>
       <div className="flex justify-between items-center px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
         <span>{label}</span>
         <button
           id={fullScreenButtonId}
+          data-testid="md-html-frame-fullscreen"
           onClick={onFullScreen}
           className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs transition-colors hover:bg-base-200"
         >
@@ -47,6 +51,7 @@ export function HtmlIframe({
       </div>
       <iframe
         ref={iframeRef}
+        data-testid="md-html-frame-iframe"
         srcDoc={withAutoResize(settled)}
         sandbox="allow-scripts"
         className="w-full border-0 bg-white"

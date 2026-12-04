@@ -81,9 +81,9 @@ export function Modal({ title, children, footer, onClose, busy = false, wide = f
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" role="dialog" aria-modal="true" data-testid={testId} onClick={() => { if (!busy) onClose(); }}>
       <div className={`bg-base-100 rounded-box shadow-xl w-full ${wide ? "max-w-6xl" : "max-w-2xl"} max-h-[92vh] flex flex-col`} onClick={(e) => e.stopPropagation()}>
-        <div className="px-5 py-3 border-b border-base-300 font-semibold flex items-center gap-2">{title}<button type="button" className="btn btn-sm btn-ghost btn-circle ml-auto" aria-label="Close" disabled={busy} onClick={onClose}>✕</button></div>
+        <div className="px-5 py-3 border-b border-base-300 font-semibold flex items-center gap-2">{title}<button type="button" className="btn btn-sm btn-ghost btn-circle ml-auto" aria-label="Close" disabled={busy} data-testid={testId ? `${testId}-close` : undefined} onClick={onClose}>✕</button></div>
         <div className="px-5 py-4 overflow-y-auto text-sm">{children}</div>
-        {footer && <div className="px-5 py-3 border-t border-base-300 flex justify-end gap-2">{footer}</div>}
+        {footer && <div className="px-5 py-3 border-t border-base-300 flex justify-end gap-2" data-testid={testId ? `${testId}-footer` : undefined}>{footer}</div>}
       </div>
     </div>
   );
@@ -105,10 +105,10 @@ export function CopyBlock({ label, text, children }: { label: string; text: stri
   const [done, setDone] = useState<null | boolean>(null);
   const copy = async () => { try { await navigator.clipboard.writeText(text); setDone(true); } catch { setDone(false); } setTimeout(() => setDone(null), 1800); };
   return (
-    <div className="mb-3">
+    <div className="mb-3" data-testid="copy-block" data-label={label}>
       <div className="flex items-center mb-1">
         <span className="text-xs font-semibold uppercase tracking-wider text-base-content/60">{label}</span>
-        <button type="button" className="btn btn-xs btn-ghost ml-auto" disabled={!text} onClick={copy}>{done === null ? "Copy" : done ? "✓ Copied" : "Could not copy"}</button>
+        <button type="button" className="btn btn-xs btn-ghost ml-auto" data-testid="copy-block-copy" disabled={!text} onClick={copy}>{done === null ? "Copy" : done ? "✓ Copied" : "Could not copy"}</button>
       </div>
       {children ?? <pre className="bg-base-200 rounded p-2 text-xs whitespace-pre-wrap break-words max-h-96 overflow-auto">{text || "(empty)"}</pre>}
     </div>

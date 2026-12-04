@@ -14,7 +14,7 @@ import { HtmlIframe } from "./HtmlIframe";
  * and brightens on hover. Pass `highlightedHtml` for a Prism-highlighted block, or omit
  * it for a plain block — either way the raw `code` is what gets copied.
  */
-function CodeBlock({ code, highlightedHtml }: { code: string; highlightedHtml?: string }) {
+function CodeBlock({ code, highlightedHtml, lang = "" }: { code: string; highlightedHtml?: string; lang?: string }) {
   const [copied, setCopied] = React.useState(false);
   const onCopy = () => {
     navigator.clipboard.writeText(code).then(() => {
@@ -23,8 +23,9 @@ function CodeBlock({ code, highlightedHtml }: { code: string; highlightedHtml?: 
     });
   };
   return (
-    <div className="group relative my-2">
+    <div className="group relative my-2" data-testid="md-code-block" data-lang={lang}>
       <button
+        data-testid="md-code-copy"
         onClick={onCopy}
         title="Copy code"
         aria-label={copied ? "Copied" : "Copy code"}
@@ -67,10 +68,11 @@ export function MarkdownCode({ className, children, ...props }: React.HTMLAttrib
 
   if (lang === "plantuml") {
     return (
-      <div className="my-2 overflow-hidden rounded-xl border">
+      <div className="my-2 overflow-hidden rounded-xl border" data-testid="md-plantuml">
         <div className="flex items-center justify-between border-b bg-base-200/50 px-3 py-1.5 text-xs text-base-content/60">
           <span>PlantUML Diagram</span>
           <button
+            data-testid="md-plantuml-fullscreen"
             onClick={() => window.open(krokiUrl("plantuml", code), "_blank")}
             className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs transition-colors hover:bg-base-200"
           >
@@ -86,24 +88,24 @@ export function MarkdownCode({ className, children, ...props }: React.HTMLAttrib
 
   // Self-contained ```html page (Mermaid / Chart.js / D3 / mockups) → sandboxed iframe.
   if (lang === "html") {
-    return <HtmlIframe content={code} label="Diagram / HTML" onFullScreen={() => openHtmlInBrowser(code)} />;
+    return <HtmlIframe content={code} label="Diagram / HTML" kind="html" onFullScreen={() => openHtmlInBrowser(code)} />;
   }
 
   // Ad-hoc ```svg → render INLINE as an image (not code) inside the sandboxed iframe, so SMIL/CSS/JS
   // animations play and any script is contained. Lets an agent sketch or animate a concept on the fly.
   if (lang === "svg") {
     const doc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:8px;display:flex;justify-content:center;background:#fff}svg{max-width:100%;height:auto}</style></head><body>${code}</body></html>`;
-    return <HtmlIframe content={doc} label="SVG" onFullScreen={() => openHtmlInBrowser(doc)} />;
+    return <HtmlIframe content={doc} label="SVG" kind="svg" onFullScreen={() => openHtmlInBrowser(doc)} />;
   }
 
   if (lang && Prism.languages[lang]) {
     const highlighted = Prism.highlight(code, Prism.languages[lang], lang);
-    return <CodeBlock code={code} highlightedHtml={highlighted} />;
+    return <CodeBlock code={code} highlightedHtml={highlighted} lang={lang} />;
   }
 
   // Fenced block without recognized language — dark code block, no highlighting.
   if (className?.startsWith("language-")) {
-    return <CodeBlock code={code} />;
+    return <CodeBlock code={code} lang={lang} />;
   }
 
   // Inline code.
@@ -113,7 +115,7 @@ export function MarkdownCode({ className, children, ...props }: React.HTMLAttrib
 /** Shared markdown components — links open in a new tab; code via the shared renderer;
  *  `pre` is a passthrough so the block components above aren't double-wrapped. */
 export const markdownComponents = {
-  a: (props: any) => <a {...props} target="_blank" rel="noopener noreferrer" className="text-primary underline" />,
+  a: (props: React.AnchorHTMLAttributes<HTMLAnchorElement>) => <a {...props} target="_blank" rel="noopener noreferrer" className="text-primary underline" data-testid="md-link" />,
   code: MarkdownCode,
   pre: ({ children }: React.HTMLAttributes<HTMLPreElement>) => <>{children}</>,
 };
