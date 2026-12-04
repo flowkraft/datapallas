@@ -326,7 +326,7 @@ class OperatorAndViewerJourneyTest {
 
 		// Door 4 - the server-side pivot a pivot widget uses instead of aggregating in the browser.
 		door(closed, "the server-side pivot of the report", () -> {
-			JsonNode pivot = json(viewer.postJson("/api/analytics/pivot?reportId=" + GRANTED_DASHBOARD,
+			JsonNode pivot = json(viewer.postJson("/api/reports/" + GRANTED_DASHBOARD + "/pivot",
 					pivotBody()));
 			assertTrue(cellCount(pivot) > 0, "a pivot with no cells is not a pivot: " + pivot);
 		});
@@ -350,7 +350,7 @@ class OperatorAndViewerJourneyTest {
 		refusesAndSaysNothing(leaked, "the report data",
 				viewer.get("/api/reports/" + UNGRANTED_DASHBOARD + "/data"), aCompanyInTheDatabase);
 		refusesAndSaysNothing(leaked, "the server-side pivot of the report",
-				viewer.postJson("/api/analytics/pivot?reportId=" + UNGRANTED_DASHBOARD, pivotBody()),
+				viewer.postJson("/api/reports/" + UNGRANTED_DASHBOARD + "/pivot", pivotBody()),
 				aCompanyInTheDatabase);
 
 		assertTrue(leaked.isEmpty(), "an ungranted dashboard must refuse at every door and leak nothing:\n"

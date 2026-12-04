@@ -505,7 +505,7 @@ export async function clickShowMe(frame: Frame, cubeId: string, askId: string): 
   // is not the hint's.
   const limit = Number((request.postDataJSON() ?? {}).limit) || 0;
   if (limit > 0 && body.truncated) {
-    expect((body.rows ?? []).length, `${cubeId}/${askId}: the answer is the ${limit} rows the story asked for`)
+    expect((body.data ?? []).length, `${cubeId}/${askId}: the answer is the ${limit} rows the story asked for`)
       .toBe(limit);
   } else {
     expect(body.truncated, `${cubeId}/${askId}: a cut answer is not the hint's answer`).toBeFalsy();
@@ -515,9 +515,9 @@ export async function clickShowMe(frame: Frame, cubeId: string, askId: string): 
   // two answers draws none for a moment, which is "not yet" too.
   await expect
     .poll(async () => (await drawnRows(frame, cubeId).catch(() => null))?.length ?? -1, { timeout: 60_000 })
-    .toBe((body.rows ?? []).length);
+    .toBe((body.data ?? []).length);
 
-  return body.rows ?? [];
+  return body.data ?? [];
 }
 
 /**

@@ -17,7 +17,7 @@ type WidgetLike = {
   dataSource?: { mode?: string; visualQuery?: { kind?: string; table?: string; tableSchema?: string; cubeId?: string } } | null;
 };
 /** A widget's query answer as the canvas store keeps it (queryResults): what the widget shows now; `ms`, how long the answer took. */
-export type ResultLike = { result: { data: Record<string, unknown>[]; rowCount?: number } | null; error: string | null; loading: boolean; ms?: number };
+export type ResultLike = { result: { data: Record<string, unknown>[]; totalRows?: number } | null; error: string | null; loading: boolean; ms?: number };
 export type CanvasView = {
   id: string; name: string; connectionId: string | null; widgets: WidgetLike[]; selectedWidgetId: string | null;
   /** Each widget's query answer (none: the widget has not asked yet). */
@@ -89,7 +89,7 @@ const shownBy = (w: WidgetLike, r?: ResultLike) => {
   const t = took(r.ms);
   if (r.error) return `error${t ? ` after ${t}` : ""}: ${clip(r.error.replace(/\s+/g, " ").trim(), MAX_ERROR)}`;
   if (!r.result) return "";
-  return `${plural(r.result.rowCount ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${missingOf(w, r)}`;
+  return `${plural(r.result.totalRows ?? r.result.data?.length ?? 0, "row")}${t ? ` in ${t}` : ""}${missingOf(w, r)}`;
 };
 /** The filters as the bar holds them now, without their values: at the saved default, changed on screen, or empty. */
 const filtersSaid = (c: CanvasView) => (c.filters ?? []).map((p) => {

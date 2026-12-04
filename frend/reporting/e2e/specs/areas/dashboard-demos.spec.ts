@@ -133,7 +133,7 @@ async function shownOnCard(demo: Demo): Promise<Demo> {
       + encodeURIComponent(shipped[i].componentId) + (query ? `&${query}` : ''));
     expect(answer.status, `${demo.id}/${shipped[i].key} answers its own data call`).toBe(200);
     const body = await answer.json();
-    const rows = (body.data ?? body.rows ?? []) as Array<Record<string, unknown>>;
+    const rows = (body.data ?? []) as Array<Record<string, unknown>>;
     if (rows.length === 0) throw new Error(`${demo.id}/${shipped[i].key} answers no row, so its columns are unknown`);
     widget.columns = Object.keys(rows[0]);
   }
@@ -601,7 +601,7 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
         .toBe(asked.status());
       // The same answer, apart from how long the server took to give it.
       const answerOf = async (response: APIResponse): Promise<Record<string, unknown>> => {
-        const { executionTimeMillis: _took, ...answer } = await response.json();
+        const { executionTimeMs: _took, ...answer } = await response.json();
         return answer;
       };
       expect(await answerOf(louder), 'and the answer is the same one').toEqual(await answerOf(asked));

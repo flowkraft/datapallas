@@ -4078,7 +4078,7 @@ pivotTable {
     this.reportDataResult = {
       data: detail.data,
       reportColumnNames: detail.reportColumnNames,
-      executionTimeMillis: detail.executionTimeMillis,
+      executionTimeMs: detail.executionTimeMs,
       totalRows: detail.totalRows,
       truncated: detail.truncated,
     };

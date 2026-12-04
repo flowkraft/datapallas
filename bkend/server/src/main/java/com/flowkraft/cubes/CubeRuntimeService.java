@@ -458,7 +458,7 @@ public class CubeRuntimeService {
 		Map<String, Object> answer = rows(loaded.cube(), widget.connectionId(), request, userVariables,
 				false, declaredFor(reportId, loaded.cube()), widget.paramBindings());
 		log.debug("Live cube '{}' of report '{}' answered {} rows{}", componentId, reportId,
-				((List<?>) answer.get("rows")).size(),
+				answer.get("totalRows"),
 				Boolean.TRUE.equals(answer.get("truncated")) ? " (cut)" : "");
 		return answer;
 	}
@@ -527,13 +527,11 @@ public class CubeRuntimeService {
 		CubeQuery query = CubeVariableBinding.bound(
 				generated(cube, asked, database.vendorOf(connectionId)), userVariables,
 				parameters, DashboardParameters.types(declared));
+		long started = System.currentTimeMillis();
 		List<Map<String, Object>> rows = database.read(connectionId, query.getSql(), query.getParams(),
 				limit + 1);
 
-		boolean truncated = rows.size() > limit;
-		Map<String, Object> answer = new LinkedHashMap<>();
-		answer.put("rows", new ArrayList<>(truncated ? rows.subList(0, limit) : rows));
-		answer.put("truncated", truncated);
+		Map<String, Object> answer = rowsOf(rows, limit, started);
 		if (withSql) {
 			answer.put("sql", query.getSql());
 		}
@@ -717,12 +715,25 @@ public class CubeRuntimeService {
 		CubeQuery query = CubeVariableBinding.bound(
 				generated(cube, request, database.vendorOf(connectionId)), userVariables,
 				parameters, DashboardParameters.types(declared));
+		long started = System.currentTimeMillis();
 		List<Map<String, Object>> rows = database.read(connectionId, query.getSql(), query.getParams(),
 				CubeDrill.LIMIT + 1);
 
-		boolean truncated = rows.size() > CubeDrill.LIMIT;
+		return rowsOf(rows, CubeDrill.LIMIT, started);
+	}
+
+	/**
+	 * The rows shape every answer with rows has: {@code data}, {@code totalRows} (the rows in it),
+	 * {@code executionTimeMs} and {@code truncated}. The rows were read with one more than the limit:
+	 * that extra row is how a cut answer is told from a whole one, and it is not in the answer.
+	 */
+	static Map<String, Object> rowsOf(List<Map<String, Object>> rows, int limit, long started) {
+		boolean truncated = rows.size() > limit;
+		List<Map<String, Object>> kept = new ArrayList<>(truncated ? rows.subList(0, limit) : rows);
 		Map<String, Object> answer = new LinkedHashMap<>();
-		answer.put("rows", new ArrayList<>(truncated ? rows.subList(0, CubeDrill.LIMIT) : rows));
+		answer.put("data", kept);
+		answer.put("totalRows", kept.size());
+		answer.put("executionTimeMs", System.currentTimeMillis() - started);
 		answer.put("truncated", truncated);
 		return answer;
 	}

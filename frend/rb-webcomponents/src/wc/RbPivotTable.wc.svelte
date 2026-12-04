@@ -278,7 +278,7 @@
       // Server resolves connectionId + tableName from reportId internally
       const engineToUse = engine as 'duckdb' | 'clickhouse' | undefined;
 
-      const request = buildServerPivotRequest(reportId, {
+      const request = buildServerPivotRequest({
         rows,
         cols,
         vals,
@@ -288,18 +288,18 @@
         colOrder,
       }, engineToUse, componentId || undefined, Object.fromEntries(reportQuery(reportParams)));
 
-      // Derive analytics API URL from apiBaseUrl; use origin so we don't depend on its exact path.
+      // Derive the API root from apiBaseUrl; use origin so we don't depend on its exact path.
       if (apiBaseUrl) {
         try {
           const origin = new URL(apiBaseUrl, window.location.href).origin;
-          pivotApi.baseUrl = `${origin}/api/analytics`;
+          pivotApi.baseUrl = `${origin}/api`;
         } catch (e) {
-          console.warn('[rb-pivot-table] Could not derive analytics URL from apiBaseUrl:', apiBaseUrl, e);
+          console.warn('[rb-pivot-table] Could not derive the API root from apiBaseUrl:', apiBaseUrl, e);
         }
       }
 
       // console.log('[rb-pivot-table] Executing server-side pivot:', request);
-      const response = await pivotApi.executePivot(request, `pivot-${reportId}`, embedToken);
+      const response = await pivotApi.executePivot(reportId, request, `pivot-${reportId}`, embedToken);
 
       // Check if backend returned 'browser' engine (non-OLAP connection)
       if ((response as any).engine === 'browser') {
@@ -310,7 +310,7 @@
       }
 
       // console.log('[rb-pivot-table] Server response received:', {
-      //   rowCount: response.metadata.rowCount,
+      //   totalRows: response.metadata.totalRows,
       //   executionTimeMs: response.metadata.executionTimeMs,
       //   aggregator: response.metadata.aggregatorUsed,
       // });
@@ -466,7 +466,7 @@
 
         // Decide whether to fetch full data from /data endpoint:
         // - Browser mode: always fetch all rows (client-side aggregation)
-        // - DuckDB/ClickHouse: skip fetch, server-side aggregation via /api/analytics/pivot
+        // - DuckDB/ClickHouse: skip fetch, server-side aggregation via /api/reports/{reportId}/pivot
         const needsDataFetch = engine === 'browser' || !shouldUseServerProcessing();
         if (needsDataFetch) {
           // console.log('[rb-pivot-table]', engine, 'mode: fetching dataset from /data endpoint...');
@@ -495,7 +495,7 @@
 
           dispatch('dataFetched', {
             data,
-            executionTimeMillis: dataResult?.executionTimeMillis || 0,
+            executionTimeMs: dataResult?.executionTimeMs || 0,
             totalRows: dataResult?.totalRows || data.length,
             truncated: dataResult?.truncated || false,
             reportColumnNames: dataResult?.reportColumnNames || [],
@@ -1038,7 +1038,7 @@
       materializeInput(data);
       dispatch('dataFetched', {
         data,
-        executionTimeMillis: dataResult?.executionTimeMillis || 0,
+        executionTimeMs: dataResult?.executionTimeMs || 0,
         totalRows: dataResult?.totalRows || data.length,
         truncated: dataResult?.truncated || false,
         reportColumnNames: dataResult?.reportColumnNames || [],
@@ -1072,7 +1072,7 @@
 {/if}
 {#if serverMetadata && (engine === 'duckdb' || engine === 'clickhouse') && !onPublishedDashboard}
   <div class="rb-server-info">
-    ⚡ Server-side processing ({engine}): {serverMetadata.rowCount} rows in {serverMetadata.executionTimeMs}ms
+    ⚡ Server-side processing ({engine}): {serverMetadata.totalRows} rows in {serverMetadata.executionTimeMs}ms
   </div>
 {/if}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

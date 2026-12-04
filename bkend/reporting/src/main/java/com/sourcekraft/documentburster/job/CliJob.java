@@ -519,13 +519,13 @@ public class CliJob {
 
 			// Prepare and return the result
 
-			result.reportData = burster.getCtx().reportData;
+			result.data = burster.getCtx().reportData;
 			result.reportColumnNames = burster.getCtx().reportColumnNames;
-			result.executionTimeMillis = endTime - startTime;
-			result.totalRows = (result.reportData != null) ? result.reportData.size() : 0;
+			result.executionTimeMs = endTime - startTime;
+			result.totalRows = (result.data != null) ? result.data.size() : 0;
 
 			// System.out.println("doFetchData: reportData size = "
-			// + (result.reportData != null ? result.reportData.size() : "null"));
+			// + (result.data != null ? result.data.size() : "null"));
 			// System.out.println("doFetchData: reportColumnNames = "
 			// + (result.reportColumnNames != null ? result.reportColumnNames.toString() :
 			// "null"));
@@ -551,9 +551,9 @@ public class CliJob {
 			// Otherwise, we are invoked from the server (REST preview) — return a safe error payload
             LinkedHashMap<String, Object> row = new LinkedHashMap<>();
             row.put("ERROR_MESSAGE", msg);
-            result.reportData = Arrays.asList(row);
+            result.data = Arrays.asList(row);
             result.reportColumnNames = Arrays.asList("ERROR_MESSAGE");
-            result.executionTimeMillis = 0L;
+            result.executionTimeMs = 0L;
             result.totalRows = 0;
 
             // If we were invoked from CLI (DocumentBurster/MainProgram set global)

@@ -2322,7 +2322,7 @@
       });
       const answer = await runtimeAnswer(response, 'This question could not be answered');
       if (!queryQueued) {
-        runtimeRows = Array.isArray(answer?.rows) ? answer.rows : [];
+        runtimeRows = Array.isArray(answer?.data) ? answer.data : [];
         runtimeTruncated = !!answer?.truncated;
         runtimeTotals = answer?.totals ?? null;
         runtimeError = '';
@@ -2635,7 +2635,7 @@
         headers: askHeaders(),
         body: JSON.stringify(withDashboardParams(body)),
       }), 'The rows behind this number could not be read');
-      drillRows = Array.isArray(answer?.rows) ? answer.rows : [];
+      drillRows = Array.isArray(answer?.data) ? answer.data : [];
       drillTruncated = !!answer?.truncated;
       const members = drillMembersOf(measure);
       drillColumns = columnsOf(members.filter((name) => !measureByName(name)),

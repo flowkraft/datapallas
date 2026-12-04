@@ -28,8 +28,8 @@ DELETE /api/reports/{reportId} | path: reportId | params: - | body: - | answer: 
 DELETE /api/reports/{reportId}/cube/{componentId}/my-view | path: reportId, componentId | params: - | body: - | answer: ResponseEntity<Void>
 DELETE /api/system/fs | path: - | params: path | body: - | answer: Mono<Boolean>
 GET / | path: - | params: - | body: - | answer: String
-GET /api/analytics/aggregators | path: - | params: engine? | body: - | answer: ResponseEntity<List<String>>
-GET /api/analytics/aggregators/display-names | path: - | params: - | body: - | answer: ResponseEntity<Map<String, String>>
+GET /api/queries/pivot/aggregators | path: - | params: engine? | body: - | answer: ResponseEntity<List<String>>
+GET /api/queries/pivot/aggregators/display-names | path: - | params: - | body: - | answer: ResponseEntity<Map<String, String>>
 GET /api/system/analytics/cache/stats | path: - | params: engine? | body: - | answer: ResponseEntity<Map<String, Object>>
 GET /api/system/analytics/health | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
 GET /api/auth/first-run | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
@@ -111,10 +111,11 @@ GET /v3/api-docs | path: - | params: apiDocsUrl? | body: - | answer: byte[]
 GET /v3/api-docs.yaml | path: - | params: apiDocsUrl? | body: - | answer: byte[]
 GET /v3/api-docs/swagger-config | path: - | params: - | body: - | answer: Map<String, Object>
 PATCH /api/jobs/{jobId} | path: jobId | params: - | body: JobActionRequest {action} | answer: ResponseEntity<Map<String, Object>>
-POST /api/analytics/file-sample | path: - | params: - | body: Map | answer: ResponseEntity<?>
-POST /api/analytics/file-schema | path: - | params: - | body: Map | answer: ResponseEntity<?>
-POST /api/analytics/pivot | path: - | params: reportId? | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, includeSubtotals, limit, orderByColumn, partitionByColumn, periodComparison, reportId, reportParams, rowOrder, rows, tableName, timeAggregation, vals, valueFilter, windowFunction} | answer: ResponseEntity<?>
-POST /api/analytics/query-file | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/queries/file-sample | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/queries/file-schema | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/queries/pivot | path: - | params: - | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, includeSubtotals, limit, orderByColumn, params, partitionByColumn, periodComparison, reportId, rowOrder, rows, tableName, timeAggregation, vals, valueFilter, windowFunction} | answer: ResponseEntity<?>
+POST /api/reports/{reportId}/pivot | path: reportId | params: - | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, includeSubtotals, limit, orderByColumn, params, partitionByColumn, periodComparison, reportId, rowOrder, rows, tableName, timeAggregation, vals, valueFilter, windowFunction} | answer: ResponseEntity<?>
+POST /api/queries/query-file | path: - | params: - | body: Map | answer: ResponseEntity<?>
 POST /api/auth/login | path: - | params: - | body: LoginRequestDto {password, username} | answer: ResponseEntity<?>
 POST /api/auth/logout | path: - | params: - | body: - | answer: ResponseEntity<Void>
 POST /api/connections/{connectionId}/run-seed | path: connectionId | params: - | body: Map | answer: Mono<Map<String, Object>>
@@ -150,8 +151,8 @@ POST /api/jobs/resume | path: - | params: - | body: JobResumeRequest {cleanupPat
 POST /api/jobs/upload-and-burst | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
 POST /api/jobs/upload-and-burst-many | path: - | params: files (part) | body: - | answer: Flux<FileInfo>
 POST /api/jobs/upload-and-qa | path: - | params: file (part) | body: - | answer: Flux<FileInfo>
-POST /api/queries/run-script | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
-POST /api/queries/run-sql | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
+POST /api/queries/run-script | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
+POST /api/queries/run-sql | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/reports | path: - | params: - | body: Map | answer: Mono<ResponseEntity<ConfigurationFileInfo>>
 POST /api/reports/{reportId}/cube/{componentId}/drill | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
 POST /api/reports/{reportId}/cube/{componentId}/filter-options | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>

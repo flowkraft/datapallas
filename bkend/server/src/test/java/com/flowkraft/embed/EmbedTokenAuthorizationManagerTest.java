@@ -172,12 +172,10 @@ class EmbedTokenAuthorizationManagerTest {
 		return request;
 	}
 
-	private MockHttpServletRequest pivot(String reportIdParam, String embedToken) {
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/analytics/pivot");
-		if (reportIdParam != null) {
-			request.setQueryString("reportId=" + reportIdParam);
-			request.addParameter("reportId", reportIdParam);
-		}
+	/** A report's pivot, or with no report the author's pivot of a table ({@code /api/queries/pivot}). */
+	private MockHttpServletRequest pivot(String reportId, String embedToken) {
+		MockHttpServletRequest request = new MockHttpServletRequest("POST",
+				reportId != null ? "/api/reports/" + reportId + "/pivot" : "/api/queries/pivot");
 		if (embedToken != null)
 			request.addHeader("X-Embed-Token", embedToken);
 		return request;
@@ -205,7 +203,7 @@ class EmbedTokenAuthorizationManagerTest {
 
 	@Test
 	void aTokenCannotPivotWithoutNamingItsReport() {
-		// The any-connection, any-table form of the pivot: never opened by a token.
+		// The author's pivot of any connection's table: never opened by a token.
 		MockHttpServletRequest request = pivot(null, embedTokenService.mint("sales-summary", 600));
 
 		assertFalse(granted(request));
@@ -237,8 +235,8 @@ class EmbedTokenAuthorizationManagerTest {
 	}
 
 	@Test
-	void aTokenOpensNoOtherAnalyticsEndpoint() {
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/analytics/file-schema");
+	void aTokenOpensNoAuthorQuery() {
+		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/queries/file-schema");
 		request.addParameter("reportId", "sales-summary");
 		request.addHeader("X-Embed-Token", embedTokenService.mint("sales-summary", 600));
 

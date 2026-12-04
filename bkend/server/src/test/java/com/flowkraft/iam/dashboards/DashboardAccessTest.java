@@ -216,7 +216,7 @@ class DashboardAccessTest {
 		ReflectionTestUtils.setField(controller, "dashboardAccess", dashboardAccess);
 
 		assertThrows(DashboardNotGrantedException.class, () -> as(viewer,
-				() -> controller.executePivot(new PivotRequest(), PIVOT.id(), new MockHttpServletRequest())));
+				() -> controller.pivotOfReport(PIVOT.id(), new PivotRequest(), new MockHttpServletRequest())));
 	}
 
 	// ============================================================

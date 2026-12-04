@@ -1278,7 +1278,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
   isViewDataLoading = false;
   showViewDataTabulator = false;
   viewDataParams: { [key: string]: string } = {};
-  viewDataResult: { executionTimeMillis: number; totalRows: number } | null = null;
+  viewDataResult: { executionTimeMs: number; totalRows: number } | null = null;
 
   onReportParamsValidChange(event: Event) {
     // Web component emits CustomEvent with data in .detail
@@ -1760,7 +1760,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     this.isViewDataLoading = false;
     const detail = event.detail || event;
     this.viewDataResult = {
-      executionTimeMillis: detail.executionTimeMillis || 0,
+      executionTimeMs: detail.executionTimeMs || 0,
       totalRows: detail.totalRows || detail.data?.length || 0,
     };
     this.messagesService.showSuccess('SQL query executed successfully');

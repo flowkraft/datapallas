@@ -7,14 +7,13 @@ import type { PivotEngine } from './pivot-types';
 import { withCsrfHeader } from '../../shared/session-request';
 
 // Server-side request/response types matching Java DTOs
+// The report is in the URL (POST /api/reports/{reportId}/pivot): the server reads its connection and table there.
 export interface ServerPivotRequest {
-  /** Server resolves connectionId + tableName from the reportId. */
-  reportId: string;
   /** The pivot widget inside the report: a dashboard's script answers each widget by its id, so a
    *  pivot of script data reads this widget's rows and not the first widget's. */
   componentId?: string;
   /** The filters the reader set, as /data gets them: the script that answers the pivot runs with them. */
-  reportParams?: Record<string, string>;
+  params?: Record<string, string>;
   /** Backend engine (if omitted, backend auto-detects from connection type). */
   engine?: 'duckdb' | 'clickhouse';
   rows?: string[];
@@ -34,22 +33,11 @@ export interface ServerPivotResponse {
   aggregatedData?: Record<string, any>;
   metadata: {
     executionTimeMs: number;
-    rowCount: number;
+    totalRows: number;
     aggregatorUsed: string;
     cached: boolean;
     availableColumns?: string[];
   };
-}
-
-export interface AggregatorInfo {
-  name: string;
-  displayName: string;
-}
-
-export interface HealthStatus {
-  status: string;
-  service: string;
-  supportedAggregators: number;
 }
 
 export interface ErrorResponse {
@@ -58,13 +46,13 @@ export interface ErrorResponse {
 }
 
 /**
- * Client for /api/analytics endpoints
+ * Client for a report's server pivot, POST /api/reports/{reportId}/pivot
  */
 export class PivotApiClient {
   public baseUrl: string;
   private abortControllers: Map<string, AbortController>;
 
-  constructor(baseUrl: string = '/api/analytics') {
+  constructor(baseUrl: string = '/api') {
     this.baseUrl = baseUrl;
     this.abortControllers = new Map();
   }
@@ -72,20 +60,19 @@ export class PivotApiClient {
   /**
    * Execute a pivot table query on the server.
    *
+   * @param reportId The report whose rows are pivoted
    * @param request The pivot configuration
    * @param requestId Optional ID for request cancellation
    * @param embedToken Optional embed token of the host page, for a DataPallas Server
    * @returns Promise<ServerPivotResponse>
    */
   async executePivot(
+    reportId: string,
     request: ServerPivotRequest,
     requestId?: string,
     embedToken?: string
   ): Promise<ServerPivotResponse> {
-    // The report also rides in the URL: that is where the server checks an embed token against it.
-    const url = request.reportId
-      ? `${this.baseUrl}/pivot?reportId=${encodeURIComponent(request.reportId)}`
-      : `${this.baseUrl}/pivot`;
+    const url = `${this.baseUrl}/reports/${encodeURIComponent(reportId)}/pivot`;
 
     // Create abort controller for this request
     const abortController = new AbortController();
@@ -134,54 +121,6 @@ export class PivotApiClient {
   }
 
   /**
-   * Get list of supported aggregators.
-   *
-   * @returns Promise<string[]>
-   */
-  async getSupportedAggregators(): Promise<string[]> {
-    const url = `${this.baseUrl}/aggregators`;
-
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    return response.json();
-  }
-
-  /**
-   * Get aggregator display names for UI.
-   *
-   * @returns Promise<Record<string, string>>
-   */
-  async getAggregatorDisplayNames(): Promise<Record<string, string>> {
-    const url = `${this.baseUrl}/aggregators/display-names`;
-
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    return response.json();
-  }
-
-  /**
-   * Health check for analytics service.
-   *
-   * @returns Promise<HealthStatus>
-   */
-  async health(): Promise<HealthStatus> {
-    const url = `${this.baseUrl}/health`;
-
-    const response = await fetch(url);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    return response.json();
-  }
-
-  /**
    * Cancel an ongoing request by ID.
    *
    * @param requestId The request ID to cancel
@@ -210,10 +149,8 @@ export const pivotApi = new PivotApiClient();
 
 /**
  * Helper to build ServerPivotRequest from PivotTable state.
- * Uses reportId so the server resolves connectionId + tableName internally.
  */
 export function buildServerPivotRequest(
-  reportId: string,
   state: {
     rows?: string[];
     cols?: string[];
@@ -225,12 +162,11 @@ export function buildServerPivotRequest(
   },
   engine?: 'duckdb' | 'clickhouse',
   componentId?: string,
-  reportParams?: Record<string, string>,
+  params?: Record<string, string>,
 ): ServerPivotRequest {
   return {
-    reportId,
     ...(componentId ? { componentId } : {}),
-    ...(reportParams && Object.keys(reportParams).length > 0 ? { reportParams } : {}),
+    ...(params && Object.keys(params).length > 0 ? { params } : {}),
     engine,
     rows: state.rows || [],
     cols: state.cols || [],

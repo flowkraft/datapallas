@@ -354,8 +354,8 @@ class UnlimitedCallersJourneyTest {
 		// 3 — reading the data itself, in each of the shapes the product offers.
 		JsonNode rows = json(caller.postJson("/api/queries/run-sql",
 				Map.of("connectionId", IN_NO_GROUP, "sql", QUERY)), who);
-		assertEquals(countCustomers(), rows.path("rowCount").asInt(),
-				who + " got every row the database holds: " + rows.path("rowCount").asInt());
+		assertEquals(countCustomers(), rows.path("totalRows").asInt(),
+				who + " got every row the database holds: " + rows.path("totalRows").asInt());
 
 		JsonNode chart = json(caller.postJson("/api/dsl/chart/parse",
 				Map.of("dslCode", CHART_DSL, "connectionId", IN_NO_GROUP)), who);
@@ -366,24 +366,24 @@ class UnlimitedCallersJourneyTest {
 		assertEquals("Customers", cube.path("title").asText(),
 				who + " got the cube the DSL describes: " + cube);
 
-		JsonNode pivotOfATable = json(caller.postJson("/api/analytics/pivot", pivotBody()), who);
+		JsonNode pivotOfATable = json(caller.postJson("/api/queries/pivot", pivotBody()), who);
 		assertTrue(cellCount(pivotOfATable) > 0, who + " got cells, not an empty pivot: " + pivotOfATable);
 
 		// 4 — the three endpoints that read a file through the DuckDB session a connection supplies.
 		String csvPath = root.resolve(SAMPLE_CSV).toString();
 
 
-		JsonNode fileSchema = json(caller.postJson("/api/analytics/file-schema",
+		JsonNode fileSchema = json(caller.postJson("/api/queries/file-schema",
 				Map.of("connectionId", FILES_CONNECTION, "filePath", csvPath, "format", "CSV")), who);
 		assertTrue(fileSchema.toString().contains("city"),
 				who + " read the file's own columns: " + fileSchema);
 
-		JsonNode fileSample = json(caller.postJson("/api/analytics/file-sample",
+		JsonNode fileSample = json(caller.postJson("/api/queries/file-sample",
 				Map.of("connectionId", FILES_CONNECTION, "filePath", csvPath, "format", "CSV", "limit", 10)), who);
 		assertTrue(fileSample.toString().contains("Lisbon"),
 				who + " read the file's own rows: " + fileSample);
 
-		JsonNode fileQuery = json(caller.postJson("/api/analytics/query-file",
+		JsonNode fileQuery = json(caller.postJson("/api/queries/query-file",
 				Map.of("connectionId", FILES_CONNECTION, "filePath", csvPath, "format", "CSV",
 						"query", "SELECT city FROM data ORDER BY id")), who);
 		assertTrue(fileQuery.toString().contains("Berlin"),
@@ -419,7 +419,7 @@ class UnlimitedCallersJourneyTest {
 
 		JsonNode ranScript = json(caller.postJson("/api/queries/run-script",
 				Map.of("connectionId", IN_NO_GROUP, "script", "return [[one: 1]]")), who);
-		assertEquals(1, ranScript.path("rowCount").asInt(),
+		assertEquals(1, ranScript.path("totalRows").asInt(),
 				who + " really ran the script: " + ranScript);
 
 		// 7 — running the report, its data, and a pivot of it.
@@ -441,7 +441,7 @@ class UnlimitedCallersJourneyTest {
 				who + " reads real values, not empty cells: " + data.path("data").path(0));
 
 		JsonNode pivotOfTheReport = json(
-				caller.postJson("/api/analytics/pivot?reportId=" + reportId, pivotBody()), who);
+				caller.postJson("/api/reports/" + reportId + "/pivot", pivotBody()), who);
 		assertTrue(cellCount(pivotOfTheReport) > 0,
 				who + " pivots the report they just built: " + pivotOfTheReport);
 

@@ -155,7 +155,7 @@ test.describe('Cube Stories — the cube demo page', () => {
       { timeout: 60_000 });
     await inCard(frame, deals.id, '#chk-dim-LeadSource').check();
     await expect(inCard(frame, deals.id, '#chk-dim-LeadSource')).toBeChecked();
-    const tickRows = ((await (await tickAnswered).json()).rows ?? []).length;
+    const tickRows = ((await (await tickAnswered).json()).data ?? []).length;
     await expect
       .poll(async () => (await drawnRows(frame, deals.id)).length, { timeout: 60_000 })
       .toBe(tickRows);

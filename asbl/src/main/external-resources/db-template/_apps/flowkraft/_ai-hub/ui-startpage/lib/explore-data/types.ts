@@ -66,5 +66,6 @@ export interface ConnectionInfo {
 
 export interface QueryResult {
   data: Record<string, unknown>[];
-  rowCount: number;
+  totalRows: number;
+  executionTimeMs?: number;
 }

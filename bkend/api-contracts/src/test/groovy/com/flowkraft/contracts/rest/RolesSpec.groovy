@@ -87,27 +87,6 @@ class RolesSpec extends StartedServerSpec {
 		[door, required, endpoint] << decidedDoors()
 	}
 
-	def "the conditional pivot door admits #who with the reportId #reportId: #admitted"() {
-		given: "the one endpoint whose rule is not a plain role: an author always, anybody else only for a report"
-		RegisteredEndpoint pivot = endpoints.find { RegisteredEndpoint endpoint ->
-			DoorKeeper.expressionOf(endpoint)?.contains('#reportId')
-		}
-		assert pivot != null: 'the conditional /pivot door is gone; if that was meant, delete this test'
-
-		when: "the authorization manager is asked with reportId in its real parameter slot"
-		boolean opened = DoorKeeper.admits(pivot, who, DoorKeeper.withReportId(pivot, reportId))
-
-		then:
-		opened == admitted
-
-		where:
-		who                   | reportId      || admitted
-		Role.REPORT_AUTHOR    | null          || true  // an author authors a pivot over nothing
-		Role.DASHBOARD_VIEWER | null          || false // a viewer without a report is authoring
-		Role.DASHBOARD_VIEWER | 'some-report' || true  // a viewer with a report is reading a dashboard
-		Role.DASHBOARD_VIEWER | '   '         || false // a blank reportId is not a report (isBlank())
-	}
-
 	// the paths SecurityConfig decides before method security
 
 	def "the paths SecurityConfig opens to everybody are the ones decided"() {
@@ -142,7 +121,7 @@ class RolesSpec extends StartedServerSpec {
 
 		then: "they are the paths a web component on somebody else's page needs, and no others"
 		assert tokenPaths == ['"/api/reports/*/config", "/api/reports/*/data", "/dashboard/*", '
-				+ '"/api/analytics/pivot", "/api/reports/*/cube/*/meta", "/api/reports/*/cube/*/query", '
+				+ '"/api/reports/*/pivot", "/api/reports/*/cube/*/meta", "/api/reports/*/cube/*/query", '
 				+ '"/api/reports/*/cube/*/filter-options", "/api/reports/*/cube/*/drill", "/api/reports/*/cube/*/sql", '
 				+ '"/api/reports/*/parameter-options"'],
 				('The token-authorised paths changed. Each was decided because a web component on somebody else\'s '

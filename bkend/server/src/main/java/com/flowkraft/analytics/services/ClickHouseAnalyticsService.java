@@ -80,12 +80,12 @@ public class ClickHouseAnalyticsService {
         // Set metadata
         PivotResponse.PivotMetadata metadata = response.getMetadata();
         metadata.setExecutionTimeMs(System.currentTimeMillis() - startTime);
-        metadata.setRowCount(results.size());
+        metadata.setTotalRows(results.size());
         metadata.setAggregatorUsed(request.getAggregatorName());
         metadata.setCached(false);
 
         log.info("ClickHouse pivot query completed in {}ms, returned {} rows",
-                metadata.getExecutionTimeMs(), metadata.getRowCount());
+                metadata.getExecutionTimeMs(), metadata.getTotalRows());
 
         // Cache the result
         queryCache.put(cacheKey, response);

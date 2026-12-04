@@ -88,7 +88,7 @@ data data[].unit_price | number
 data data[].year | number
 data data[].year_quarter | string
 data entityCode | null
-data executionTimeMillis | number
+data executionTimeMs | number
 data last_page | number
 data renderedHtml | null
 data reportColumnNames | array

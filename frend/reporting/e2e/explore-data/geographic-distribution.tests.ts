@@ -30,7 +30,7 @@ import { canonicalize } from "./helpers/canonicalize";
 describe("Marketing analyst asks 'which countries bring in the most freight?'", () => {
   const palette = groupWidgetsBySensibility(salesByCountryColumns, {
     isAggregated: true,
-    rowCount: salesByCountryResult.rowCount,
+    rowCount: salesByCountryResult.totalRows,
   });
 
   // | 46 | Sales by country | G1: 1 geo dim + 1 measure, aggregated |

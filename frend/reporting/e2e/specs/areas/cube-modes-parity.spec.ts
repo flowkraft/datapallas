@@ -292,7 +292,7 @@ test.describe('Cube widgets — the two publishing modes', () => {
       // A cut answer is not an answer to compare: it would say less for a reason
       // that has nothing to do with the two modes.
       expect(liveAnswer.truncated).toBe(false);
-      const mode2 = asRows(liveAnswer.rows);
+      const mode2 = asRows(liveAnswer.data);
 
       // ── The whole point: the same rows, both ways ──────────────────────────
       expect(mode2).toEqual(mode1);
@@ -308,8 +308,8 @@ test.describe('Cube widgets — the two publishing modes', () => {
         throw new Error(`live query failed: ${askedWithoutTheChip.status} `
           + JSON.stringify(askedWithoutTheChip.body));
       const everywhere = askedWithoutTheChip.body;
-      expect(asRows(everywhere.rows)).not.toEqual(mode1);
-      expect(totalOf(everywhere.rows, 'Revenue'))
+      expect(asRows(everywhere.data)).not.toEqual(mode1);
+      expect(totalOf(everywhere.data, 'Revenue'))
         .toBeGreaterThan(totalOf(frozenAnswer.data, 'Revenue'));
     } finally {
       await deleteCanvasViaUI(page, canvasName);

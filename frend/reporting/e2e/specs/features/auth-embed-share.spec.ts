@@ -341,7 +341,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
       },
       {
         what: 'the server-side pivot',
-        path: `/api/analytics/pivot?reportId=${REPORT}`,
+        path: `/api/reports/${REPORT}/pivot`,
         init: {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -413,7 +413,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
 
       // The pivot table is the one widget that asks a different question; how far it gets depends on
       // the engine the deployment has, so only the door is asserted.
-      const pivot = await fetch(`${BASE_URL}/api/analytics/pivot?reportId=${REPORT}`, {
+      const pivot = await fetch(`${BASE_URL}/api/reports/${REPORT}/pivot`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...credential },
         body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], vals: [] }),
@@ -810,7 +810,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
     // returns. Running it for a locked view would hand back exactly the rows the lock exists to
     // hide, so there is nothing to narrow and nothing to do but refuse.
     const pivot = (token: string) =>
-      fetch(`${BASE_URL}/api/analytics/pivot?reportId=${REPORT}`, {
+      fetch(`${BASE_URL}/api/reports/${REPORT}/pivot`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Embed-Token': token },
         body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], vals: [] }),

@@ -42,8 +42,8 @@ DELETE /api/system/fs -> REPORT_AUTHOR
 # The root URL: FrontendController hands the browser the Angular application, a static page that
 # signs nobody in. SecurityConfig opens "/" with the other static files.
 GET / -> (none)
-GET /api/analytics/aggregators -> REPORT_AUTHOR
-GET /api/analytics/aggregators/display-names -> REPORT_AUTHOR
+GET /api/queries/pivot/aggregators -> REPORT_AUTHOR
+GET /api/queries/pivot/aggregators/display-names -> REPORT_AUTHOR
 GET /api/system/analytics/cache/stats -> REPORT_AUTHOR
 GET /api/system/analytics/health -> REPORT_AUTHOR
 # Public in SecurityConfig: on a fresh server there is nobody who could sign in, and this is the question that asks whether that is the case.
@@ -159,16 +159,15 @@ GET /dashboard/{reportId} -> (none)
 PATCH /api/jobs/{jobId} -> JOB_OPERATOR
 # and then by data: limitsService.assertConnectionAllowed.
 # and then by data: limitsService.assertConnectionAllowed.
-POST /api/analytics/file-sample -> REPORT_AUTHOR
+POST /api/queries/file-sample -> REPORT_AUTHOR
 # and then by data: limitsService.assertConnectionAllowed.
-POST /api/analytics/file-schema -> REPORT_AUTHOR
-# The one door whose expression is not a plain role: an author always, anybody else only with a
-# reportId - a pivot over a saved report is a dashboard being read, a pivot over nothing is
-# authoring. And then by data: dashboardAccess.check plus reportAccess.assertReportReadable when
-# a report is named, limitsService.assertConnectionAllowed when a connection is.
-POST /api/analytics/pivot -> REPORT_AUTHOR (or the condition)
+POST /api/queries/file-schema -> REPORT_AUTHOR
+# A pivot of any table on a connection is authoring; and then by data: limitsService.assertConnectionAllowed.
+POST /api/queries/pivot -> REPORT_AUTHOR
+# Not a role but a report: pivoting a report is reading it, like its data. Opened either by an embed token for this one report (SecurityConfig) or by a signed-in caller, and then narrowed in the handler by dashboardAccess.check plus reportAccess.assertReportReadable.
+POST /api/reports/{reportId}/pivot -> (none)
 # and then by data: limitsService.assertConnectionAllowed.
-POST /api/analytics/query-file -> REPORT_AUTHOR
+POST /api/queries/query-file -> REPORT_AUTHOR
 # Public in SecurityConfig: this is where a caller stops being anonymous. Requiring a role to sign in would close the only way to get one.
 POST /api/auth/login -> (none)
 # No role because every role may end its own session, and it is already behind SecurityConfig's catch-all: a caller with no session has nothing to log out of.

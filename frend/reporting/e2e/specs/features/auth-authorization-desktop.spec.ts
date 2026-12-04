@@ -436,7 +436,7 @@ test.describe('Auth — Installation directory is the trust boundary', () => {
   });
 
   test("(boundary) a filter value named ctx is refused, so a script's database access cannot be swapped out", async () => {
-    // filterValues used to be able to overwrite ctx/log, which let a caller
+    // A filter value named ctx or log would overwrite the script's own, which would let a caller
     // replace the narrow DbSqlProxy with anything it liked.
     const res = await adminFetch(`${BASE_URL}/api/queries/run-script`, {
       method: 'POST',
@@ -444,11 +444,12 @@ test.describe('Auth — Installation directory is the trust boundary', () => {
       body: JSON.stringify({
         connectionId: 'db-sample-northwind-sqlite',
         script: 'return []',
-        filterValues: { ctx: 'hijacked' },
+        params: { ctx: 'hijacked' },
       }),
     });
 
-    // The controller reports script failures as {error} with HTTP 200 by design.
+    // A script that fails answers 400, with the reason.
+    expect(res.status).toBe(400);
     const body = await res.json();
     expect(JSON.stringify(body).toLowerCase()).toContain('reserved');
   });

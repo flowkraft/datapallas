@@ -53,7 +53,7 @@ public class PivotResponse {
      */
     public static class PivotMetadata {
         private long executionTimeMs;
-        private int rowCount;
+        private int totalRows;
         private String aggregatorUsed;
         private boolean cached = false;
         private List<String> availableColumns;
@@ -66,12 +66,12 @@ public class PivotResponse {
             this.executionTimeMs = executionTimeMs;
         }
 
-        public int getRowCount() {
-            return rowCount;
+        public int getTotalRows() {
+            return totalRows;
         }
 
-        public void setRowCount(int rowCount) {
-            this.rowCount = rowCount;
+        public void setTotalRows(int totalRows) {
+            this.totalRows = totalRows;
         }
 
         public String getAggregatorUsed() {
@@ -102,7 +102,7 @@ public class PivotResponse {
         public String toString() {
             return "PivotMetadata{" +
                     "executionTimeMs=" + executionTimeMs +
-                    ", rowCount=" + rowCount +
+                    ", totalRows=" + totalRows +
                     ", aggregatorUsed='" + aggregatorUsed + '\'' +
                     ", cached=" + cached +
                     '}';

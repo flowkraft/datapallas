@@ -18,14 +18,14 @@ const canvas = (more: Partial<CanvasView> = {}): CanvasView => ({
     { id: 'w4', type: 'text', gridPosition: { x: 0, y: 8 }, dataSource: null },
   ],
   results: {
-    w1: { result: { data: rows(12), rowCount: 12 }, error: null, loading: false },
+    w1: { result: { data: rows(12), totalRows: 12 }, error: null, loading: false },
     w2: { result: null, error: 'ERROR: column "custid"\n  does not exist', loading: false },
     w3: { result: null, error: null, loading: true },
   },
   ...more,
 });
 const line = (block: string, id: string) => block.split('\n').find((l) => l.startsWith(`- ${id} `)) ?? '';
-const answered = (data: Record<string, unknown>[], ms?: number) => ({ result: { data, rowCount: data.length }, error: null, loading: false, ms });
+const answered = (data: Record<string, unknown>[], ms?: number) => ({ result: { data, totalRows: data.length }, error: null, loading: false, ms });
 
 test('names the canvas, then each widget top to bottom with what it shows now', () => {
   expect(canvasAbout(canvas()).split('\n')).toEqual([

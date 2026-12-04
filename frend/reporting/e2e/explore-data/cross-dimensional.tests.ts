@@ -36,7 +36,7 @@ import { canonicalize } from "./helpers/canonicalize";
 describe("Regional mgr: 'sales by country × month' — 2 dims + 1 measure (one is date)", () => {
   const palette = groupWidgetsBySensibility(salesByCountryAndMonthColumns, {
     isAggregated: true,
-    rowCount: salesByCountryAndMonthResult.rowCount,
+    rowCount: salesByCountryAndMonthResult.totalRows,
   });
 
   // | 84 | Country × month × freight | D2a: 2 dims (1 date) + measure + geo |
@@ -60,7 +60,7 @@ describe("Regional mgr: 'sales by country × month' — 2 dims + 1 measure (one 
 describe("BI analyst: Customer → Product flow (2 low-card cat dims + measure)", () => {
   const palette = groupWidgetsBySensibility(customerProductFlowColumns, {
     isAggregated: true,
-    rowCount: customerProductFlowResult.rowCount,
+    rowCount: customerProductFlowResult.totalRows,
     cardinality: customerProductFlowCardinality,
   });
 
@@ -92,7 +92,7 @@ describe("BI analyst: Customer → Product flow (2 low-card cat dims + measure)"
 describe("2 cat dims + measure where one dim is geo (no date)", () => {
   const palette = groupWidgetsBySensibility(customerCountryFlowColumns, {
     isAggregated: true,
-    rowCount: customerCountryFlowResult.rowCount,
+    rowCount: customerCountryFlowResult.totalRows,
     cardinality: customerCountryFlowCardinality,
   });
 
@@ -206,7 +206,7 @@ describe("autoPivotLayout", () => {
 describe("Sales director: 'employee × month' performance view", () => {
   const palette = groupWidgetsBySensibility(employeePerformanceByMonthColumns, {
     isAggregated: true,
-    rowCount: employeePerformanceByMonthResult.rowCount,
+    rowCount: employeePerformanceByMonthResult.totalRows,
   });
 
   // | 92 | Employee × month × freight | D2b: 2 dims (1 date) + measure, no geo |

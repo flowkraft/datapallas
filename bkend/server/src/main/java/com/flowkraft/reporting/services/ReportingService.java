@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -740,8 +741,12 @@ public class ReportingService {
 	 * 
 	 * When entityCode is present, it's expected that the SQL query or Groovy script
 	 * uses :entityCode as a parameter binding, guaranteeing a single row result.
+	 *
+	 * @param componentId the widget whose rows are asked for, or null for the whole report's rows; the data
+	 *                    script reads it as the variable {@code componentId}
 	 */
-	public ReportDataResult fetchReportData(String reportCode, Map<String, String> parameters, boolean testMode) throws Exception {
+	public ReportDataResult fetchReportData(String reportCode, Map<String, String> parameters,
+			@Nullable String componentId, boolean testMode) throws Exception {
 		log.debug("fetchReportData - START, reportCode=" + reportCode + ", parameters=" + parameters);
 		
 		// Build config file path
@@ -778,15 +783,18 @@ public class ReportingService {
 		log.debug("fetchReportData - about to call fetchData with cfgFilePath=" + cfgFilePath);
 		// One widget's own data (a dashboard asks per component) is held to what a widget may show;
 		// a whole report's rows, read for a viewer or a job, are not a widget's answer.
-		boolean widget = parameters != null && parameters.get("componentId") != null;
-		ReportDataResult result = fetchData(cfgFilePath, parameters, testMode,
+		boolean widget = componentId != null;
+		Map<String, String> scriptVariables = new LinkedHashMap<>(parameters != null ? parameters : Map.of());
+		if (widget)
+			scriptVariables.put("componentId", componentId);
+		ReportDataResult result = fetchData(cfgFilePath, scriptVariables, testMode,
 				widget ? widgetLimits.timeoutSeconds() : 0);
-		if (widget && widgetLimits.over(result.reportData)) {
-			result.reportData = widgetLimits.overRow();
+		if (widget && widgetLimits.over(result.data)) {
+			result.data = widgetLimits.overRow();
 			result.reportColumnNames = new java.util.ArrayList<>(List.of("ERROR_MESSAGE"));
 			result.totalRows = 0;
 		}
-		log.debug("fetchReportData - fetchData returned, reportData size=" + (result.reportData != null ? result.reportData.size() : "null"));
+		log.debug("fetchReportData - fetchData returned, reportData size=" + (result.data != null ? result.data.size() : "null"));
 		
 		// Check if entityCode was provided for single-entity HTML rendering
 		String entityCode = parameters != null ? parameters.get("entityCode") : null;
@@ -819,8 +827,8 @@ public class ReportingService {
 					if (Files.exists(absoluteTemplatePath)) {
 						// When entityCode is used, the SQL/Script is expected to return exactly one row
 						// via :entityCode parameter binding (e.g., WHERE customer_id = :entityCode)
-						if (result.reportData != null && !result.reportData.isEmpty()) {
-							LinkedHashMap<String, Object> entityRow = result.reportData.get(0);
+						if (result.data != null && !result.data.isEmpty()) {
+							LinkedHashMap<String, Object> entityRow = result.data.get(0);
 							log.debug("fetchReportData - entityRow keys=" + entityRow.keySet());
 							
 							// Build user variables from the entity row
@@ -868,9 +876,9 @@ public class ReportingService {
 	 */
 	public ReportDataResult applyServerSideOperations(ReportDataResult result,
 			Integer page, Integer size, String sortJson, String filterJson) throws Exception {
-		if (result.reportData == null) return result;
+		if (result.data == null) return result;
 
-		List<LinkedHashMap<String, Object>> rows = result.reportData;
+		List<LinkedHashMap<String, Object>> rows = result.data;
 		ObjectMapper mapper = new ObjectMapper();
 
 		// 1. Apply filters
@@ -943,7 +951,7 @@ public class ReportingService {
 			result.lastPage = 1;
 		}
 
-		result.reportData = new ArrayList<>(rows);
+		result.data = new ArrayList<>(rows);
 		return result;
 	}
 

@@ -248,7 +248,7 @@ export function QueryBuilder({ widgetId, dataSource, onChange, connectionId }: Q
           {/* Result count */}
           {queryResult && (
             <div id="queryRowCount" className={`text-xs font-medium transition-colors duration-300 ${justRan ? "text-green-600" : "text-base-content/60"}`}>
-              ✓ {queryResult.rowCount} row{queryResult.rowCount !== 1 ? "s" : ""} returned
+              ✓ {queryResult.totalRows} row{queryResult.totalRows !== 1 ? "s" : ""} returned
             </div>
           )}
         </>

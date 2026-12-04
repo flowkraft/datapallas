@@ -91,12 +91,9 @@ public class EmbedTokenAuthorizationManager implements AuthorizationManager<Requ
 
 	/**
 	 * A server-side pivot (DuckDB, ClickHouse) of a report is one more way of reading that report, only
-	 * already aggregated. Its body cannot be read at this point, so the report it pivots rides in the
-	 * query string, and the controller pivots exactly that report's configured source.
+	 * already aggregated, and the controller pivots exactly that report's configured source.
 	 */
-	private static final Pattern PIVOT = Pattern.compile("^/api/analytics/pivot/?$");
-
-	private static final String PIVOT_REPORT_PARAM = "reportId";
+	private static final Pattern PIVOT = Pattern.compile("^/api/reports/([^/]+)/pivot/?$");
 
 	private final EmbedTokenService embedTokenService;
 	private final ShareTokenService shareTokenService;
@@ -343,11 +340,9 @@ public class EmbedTokenAuthorizationManager implements AuthorizationManager<Requ
 		if (dashboard.matches())
 			return Optional.of(decode(dashboard.group(1)));
 
-		if (PIVOT.matcher(path).matches()) {
-			String reportId = request.getParameter(PIVOT_REPORT_PARAM);
-			if (reportId != null && !reportId.isBlank())
-				return Optional.of(reportId);
-		}
+		Matcher pivot = PIVOT.matcher(path);
+		if (pivot.matches())
+			return Optional.of(decode(pivot.group(1)));
 
 		return Optional.empty();
 	}

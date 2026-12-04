@@ -5,7 +5,7 @@ import { ConfigurationRepository } from './configuration-repository.service';
 export interface ReportDataResult {
   data: Array<Record<string, any>>;
   reportColumnNames: string[];
-  executionTimeMillis: number;
+  executionTimeMs: number;
   totalRows: number;
   truncated: boolean;
 }

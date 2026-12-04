@@ -197,36 +197,36 @@ export async function executeQuery(
     body: JSON.stringify(body),
   });
   console.log('[executeQuery] FETCH-DONE status=' + res.status);
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "Query failed");
-  }
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data;
+  if (!res.ok) throw new Error(await refusedOrFailed(res, "Query failed"));
+  return res.json();
 }
 
 export async function executeScript(
   connectionId: string,
   script: string,
-  filterValues?: Record<string, string>,
+  params?: Record<string, string>,
   paramTypes?: Record<string, string>,
 ): Promise<QueryResult> {
   const body: Record<string, unknown> = { connectionId, script };
-  if (filterValues && Object.keys(filterValues).length > 0) body.filterValues = filterValues;
+  if (params && Object.keys(params).length > 0) body.params = params;
   if (paramTypes && Object.keys(paramTypes).length > 0) body.paramTypes = paramTypes;
   const res = await fetch(`${RB_BASE}/queries/run-script`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || "Script failed");
-  }
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data;
+  if (!res.ok) throw new Error(await refusedOrFailed(res, "Script failed"));
+  return res.json();
+}
+
+/**
+ * Why run-sql or run-script did not answer rows: a failed query or script answers 400 with the
+ * error shape, whose message is the database's or the script's own words; a refusal (the role, the
+ * connection the plan allows) answers 401 or 403 and is said as one.
+ */
+async function refusedOrFailed(res: Response, fallback: string): Promise<string> {
+  const said = await errorOf(res, fallback);
+  return res.status === 401 || res.status === 403 ? `Not allowed: ${said}` : said;
 }
 
 // --- Cubes ---
@@ -314,7 +314,7 @@ async function askCubeSql(
       cubeName: cubeName || null,
     }),
   });
-  if (!res.ok) throw new Error(await cubeErrorOf(res, "Failed to generate SQL"));
+  if (!res.ok) throw new Error(await errorOf(res, "Failed to generate SQL"));
   const data = await res.json();
   return data.sql || "";
 }
@@ -338,21 +338,21 @@ export async function fetchCubeFilterOptions(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ dimension, connectionId, search, cubeName: cubeName || null }),
   });
-  if (!res.ok) throw new Error(await cubeErrorOf(res, "Failed to load filter values"));
+  if (!res.ok) throw new Error(await errorOf(res, "Failed to load filter values"));
   return res.json();
 }
 
 /**
- * What a refused `/api/cubes/*` call said. The controller answers a bad cube with
- * `{"error": "…"}` — a sentence naming the member and what is wrong with it — and that sentence is
- * the whole answer, so it is what the screen shows instead of "server error".
+ * What a refused or failed call said, instead of "server error": the error shape's `message`
+ * (`{error, message}`, where `error` is only the status's name), or the `error` sentence a bad cube
+ * is answered with (`{"error": "…"}`, naming the member and what is wrong with it).
  */
-async function cubeErrorOf(res: Response, fallback: string): Promise<string> {
+async function errorOf(res: Response, fallback: string): Promise<string> {
   const text = await res.text();
   try {
     const body = JSON.parse(text);
-    if (body && typeof body.error === "string" && body.error.trim()) return body.error;
     if (body && typeof body.message === "string" && body.message.trim()) return body.message;
+    if (body && typeof body.error === "string" && body.error.trim()) return body.error;
   } catch {
     // Not JSON: whatever the server wrote is still better than nothing.
   }

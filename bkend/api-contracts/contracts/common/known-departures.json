@@ -85,17 +85,7 @@
     "frend/rb-webcomponents/src/wc/RbDrillRows.wc.svelte:19 rb-drill-rows rows": "glossary: data (rows in an answer); rows is its old name. TODO 26 renames it",
     "frend/rb-webcomponents/src/wc/RbParameters.wc.svelte:61 rb-parameters lockedParameters": "glossary: lockedParams (locked values); lockedParameters is its old name. TODO 26 renames it"
   },
-  "rest/GlossaryNamesSpec": {
-    "bkend/common/src/main/java/com/sourcekraft/documentburster/common/db/ReportDataResult.java:11 reportData": "glossary: data, totalRows, executionTimeMs (rows in an answer); reportData is an old name. TODO 22 gives every answer with rows one shape",
-    "bkend/common/src/main/java/com/sourcekraft/documentburster/common/db/ReportDataResult.java:13 executionTimeMillis": "glossary: data, totalRows, executionTimeMs (rows in an answer); executionTimeMillis is an old name. TODO 22 gives every answer with rows one shape",
-    "bkend/server/src/main/java/com/flowkraft/analytics/engine/dto/PivotRequest.java:31 reportParams": "glossary: params (filter values); reportParams is its old name. TODO 22 renames it",
-    "bkend/server/src/main/java/com/flowkraft/analytics/engine/dto/PivotResponse.java:56 rowCount": "glossary: data, totalRows, executionTimeMs (rows in an answer); rowCount is an old name. TODO 22 gives every answer with rows one shape",
-    "bkend/server/src/main/java/com/flowkraft/queries/controllers/QueriesController.java:101 filterValues": "glossary: params (filter values); filterValues is its old name. TODO 22 renames it",
-    "bkend/server/src/main/java/com/flowkraft/queries/controllers/QueriesController.java:111 rowCount": "glossary: data, totalRows, executionTimeMs (rows in an answer); rowCount is an old name. TODO 22 gives every answer with rows one shape",
-    "bkend/server/src/main/java/com/flowkraft/queries/controllers/QueriesController.java:63 rowCount": "glossary: data, totalRows, executionTimeMs (rows in an answer); rowCount is an old name. TODO 22 gives every answer with rows one shape",
-    "bkend/server/src/main/java/com/flowkraft/analytics/controllers/AnalyticsController.java:446 rowCount": "glossary: data, totalRows, executionTimeMs (rows in an answer); rowCount is an old name. TODO 22 gives every answer with rows one shape",
-    "bkend/server/src/main/java/com/flowkraft/analytics/controllers/AnalyticsController.java:565 rowCount": "glossary: data, totalRows, executionTimeMs (rows in an answer); rowCount is an old name. TODO 22 gives every answer with rows one shape"
-  },
+  "rest/GlossaryNamesSpec": {},
   "dsl/KeywordRulesSpec": {
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:102 cube sql_table": "glossary: camelCase sqlTable, not sql_table. TODO 32 renames it",
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:104 cube sql_alias": "glossary: camelCase sqlAlias, not sql_alias. TODO 32 renames it",
@@ -109,12 +99,6 @@
   },
   "common/areas.test.ts": {
     "cli jasper": "common/areas.txt: moves to the area jobs (TODO 24): `job jasper` does the same; each operation lives once, in the group it belongs to",
-    "cli system test-sms": "common/areas.txt: moves to the area connections (TODO 24): `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested",
-    "rest GET /api/analytics/aggregators": "common/areas.txt: moves to the area report-data (TODO 22): the pivot's aggregator names belong next to the pivot that uses them",
-    "rest GET /api/analytics/aggregators/display-names": "common/areas.txt: moves to the area report-data (TODO 22): the same: their display names",
-    "rest POST /api/analytics/file-sample": "common/areas.txt: moves to the area queries (TODO 22): querying a file is a query, like ad-hoc SQL; one area for the author's queries",
-    "rest POST /api/analytics/file-schema": "common/areas.txt: moves to the area queries (TODO 22): the same: a file's columns before querying it",
-    "rest POST /api/analytics/pivot": "common/areas.txt: moves to the area report-data (TODO 22): a viewer's pivot reads one report: `POST /reports/{reportId}/pivot` sits with the report's other data, not under the engine's name with the report in a query parameter",
-    "rest POST /api/analytics/query-file": "common/areas.txt: moves to the area queries (TODO 22): the same: querying a file"
+    "cli system test-sms": "common/areas.txt: moves to the area connections (TODO 24): `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested"
   }
 }

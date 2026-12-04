@@ -120,7 +120,7 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
     try {
       const result = await executeQuery(connectionCode, statement.sql);
       if (lastRunId.current !== id) return; // a newer run took over
-      setRun({ state: "done", id, sql: statement.sql, label, rows: result.data, rowCount: result.rowCount, ms: performance.now() - started });
+      setRun({ state: "done", id, sql: statement.sql, label, rows: result.data, rowCount: result.totalRows, ms: performance.now() - started });
     } catch (e) {
       if (lastRunId.current !== id) return;
       setRun({ state: "failed", id, sql: statement.sql, label, error: failureText((e as Error)?.message ?? String(e)) });

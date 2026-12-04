@@ -224,7 +224,7 @@ export const employeesCardinality: Record<string, number> = {
 // ── "The CFO asks: what did we spend on shipping this year?"
 //    SELECT SUM(Freight) AS total_freight FROM Orders
 export const totalFreightKpiResult: QueryResult = {
-  rowCount: 1,
+  totalRows: 1,
   data: [{ total_freight: 4237.82 }],
 };
 export const totalFreightKpiColumns: ColumnSchema[] = [
@@ -234,7 +234,7 @@ export const totalFreightKpiColumns: ColumnSchema[] = [
 // ── "How many orders did we process?"
 //    SELECT COUNT(*) AS order_count FROM Orders
 export const orderCountKpiResult: QueryResult = {
-  rowCount: 1,
+  totalRows: 1,
   data: [{ order_count: 79 }],
 };
 export const orderCountKpiColumns: ColumnSchema[] = [
@@ -244,7 +244,7 @@ export const orderCountKpiColumns: ColumnSchema[] = [
 // ── "What's our total revenue?"
 //    SELECT SUM(UnitPrice*Quantity) AS total_revenue FROM "Order Details"
 export const totalRevenueKpiResult: QueryResult = {
-  rowCount: 1,
+  totalRows: 1,
   data: [{ total_revenue: 28942.15 }],
 };
 export const totalRevenueKpiColumns: ColumnSchema[] = [
@@ -255,7 +255,7 @@ export const totalRevenueKpiColumns: ColumnSchema[] = [
 //    SELECT MONTH(OrderDate), SUM(Freight) FROM Orders GROUP BY 1 ORDER BY 1
 //    ~18 months of generated data.
 export const salesByMonthResult: QueryResult = {
-  rowCount: 18,
+  totalRows: 18,
   data: [
     { order_month: "2023-01", total_freight: 185.42 },
     { order_month: "2023-02", total_freight: 212.10 },
@@ -285,7 +285,7 @@ export const salesByMonthColumns: ColumnSchema[] = [
 // ── "Sales by country" (choropleth map territory)
 //    SELECT ShipCountry, SUM(Freight) FROM Orders GROUP BY 1 ORDER BY 2 DESC
 export const salesByCountryResult: QueryResult = {
-  rowCount: 10,
+  totalRows: 10,
   data: [
     { ShipCountry: "Germany",   total_freight: 1845.22 },
     { ShipCountry: "USA",        total_freight:  612.44 },
@@ -308,7 +308,7 @@ export const salesByCountryColumns: ColumnSchema[] = [
 //    SELECT p.ProductName, SUM(od.UnitPrice*od.Quantity) FROM "Order Details" od
 //    JOIN Products p USING(ProductID) GROUP BY p.ProductName ORDER BY 2 DESC LIMIT 10
 export const top10ProductsByRevenueResult: QueryResult = {
-  rowCount: 10,
+  totalRows: 10,
   data: [
     { ProductName: "Thuringer Rostbratwurst",        revenue: 3890.15 },
     { ProductName: "Mishi Kobe Niku",                revenue: 2910.00 },
@@ -330,7 +330,7 @@ export const top10ProductsByRevenueColumns: ColumnSchema[] = [
 // ── "Products per category" (low-cardinality pie territory)
 //    SELECT c.CategoryName, COUNT(*) FROM Products p JOIN Categories c USING(CategoryID) GROUP BY c.CategoryName
 export const productsPerCategoryResult: QueryResult = {
-  rowCount: 8,
+  totalRows: 8,
   data: [
     { CategoryName: "Beverages",     product_count: 3 },
     { CategoryName: "Condiments",    product_count: 3 },
@@ -349,7 +349,7 @@ export const productsPerCategoryColumns: ColumnSchema[] = [
 
 // ── "Orders by shipper" (3-slice pie — Speedy vs United vs Federal)
 export const ordersByShipperResult: QueryResult = {
-  rowCount: 3,
+  totalRows: 3,
   data: [
     { CompanyName: "Speedy Express",   order_count: 28 },
     { CompanyName: "United Package",    order_count: 31 },
@@ -365,7 +365,7 @@ export const ordersByShipperColumns: ColumnSchema[] = [
 //    SELECT ShipCountry, MONTH(OrderDate), SUM(Freight) FROM Orders GROUP BY 1,2
 //    ~100 rows of country × month combinations.
 export const salesByCountryAndMonthResult: QueryResult = {
-  rowCount: 120,
+  totalRows: 120,
   data: [
     { ShipCountry: "Germany", order_month: "2024-01", total_freight: 320.15 },
     { ShipCountry: "Germany", order_month: "2024-02", total_freight: 285.40 },
@@ -384,7 +384,7 @@ export const salesByCountryAndMonthColumns: ColumnSchema[] = [
 // ── "Customer → Product flow" (Sankey territory)
 //    SELECT CustomerID, ProductName, SUM(Quantity) FROM ...
 export const customerProductFlowResult: QueryResult = {
-  rowCount: 150,
+  totalRows: 150,
   data: [
     { CustomerID: "ALFKI", ProductName: "Chai",            total_quantity: 12 },
     { CustomerID: "ALFKI", ProductName: "Chang",           total_quantity: 10 },
@@ -408,7 +408,7 @@ export const customerProductFlowCardinality: Record<string, number> = {
 //    SELECT CustomerID, ShipCountry, SUM(Freight) FROM Orders GROUP BY ...
 // Pins: dims>=2 takes priority over single-geo choropleth.
 export const customerCountryFlowResult: QueryResult = {
-  rowCount: 120,
+  totalRows: 120,
   data: [
     { CustomerID: "ALFKI", ShipCountry: "Germany", total_freight: 234.50 },
     { CustomerID: "ANATR", ShipCountry: "Mexico",  total_freight: 156.20 },
@@ -545,7 +545,7 @@ export const REFERENCE_SHAPE_EMPTY = ["table"];
 // ── "Employee performance by month" (date + cat dim + measure)
 //    SELECT LastName, MONTH(OrderDate), SUM(Freight) FROM Orders JOIN Employees
 export const employeePerformanceByMonthResult: QueryResult = {
-  rowCount: 54,
+  totalRows: 54,
   data: [
     { LastName: "Davolio",   order_month: "2024-01", total_freight: 145.30 },
     { LastName: "Fuller",    order_month: "2024-01", total_freight: 98.50  },
@@ -562,7 +562,7 @@ export const employeePerformanceByMonthColumns: ColumnSchema[] = [
 // ── "Orders by day-of-week" (extraction, not truncation — categorical!)
 //    Bar should beat line here because DOW is not a true timeline.
 export const ordersByDayOfWeekResult: QueryResult = {
-  rowCount: 7,
+  totalRows: 7,
   data: [
     { day_of_week: "Monday",    order_count: 12 },
     { day_of_week: "Tuesday",   order_count: 14 },
@@ -580,7 +580,7 @@ export const ordersByDayOfWeekColumns: ColumnSchema[] = [
 
 // ── "Top 15 customers by order count" — high-card dim, pie should be demoted
 export const topCustomersByOrderCountResult: QueryResult = {
-  rowCount: 15,
+  totalRows: 15,
   data: [
     { CompanyName: "Alfreds Futterkiste", order_count: 6 },
     { CompanyName: "QUICK-Stop",          order_count: 5 },

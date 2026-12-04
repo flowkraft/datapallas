@@ -357,7 +357,7 @@ async function dashboardReadStatuses(
     // A count over no field: the one pivot that means the same on either sample (g-dashboard's rows
     // have `country`, g-pivottable's `vw_sales_detail` has `customer_country`, and naming a column the
     // other lacks answers 500, which is not a statement about who may read).
-    pivot: await statusAs(cookie, 'POST', `/api/analytics/pivot?reportId=${reportId}`, {
+    pivot: await statusAs(cookie, 'POST', `/api/reports/${reportId}/pivot`, {
       rows: [],
       cols: [],
       vals: [],
@@ -2319,7 +2319,7 @@ async function createSqliteConnection(admin: string, name: string, code: string)
   expect(status, `creating the connection ${code}`).toBe(200);
 }
 
-/** Ad-hoc SQL as a given person: the whole answer, because a refusal is in the body. */
+/** Ad-hoc SQL as a given person: the whole answer, because a failed query says why in the body. */
 async function runSql(cookie: string, connectionId: string, sql: string) {
   const res = await fetch(`${BASE_URL}/api/queries/run-sql`, {
     method: 'POST',
@@ -2410,7 +2410,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
       expect(status, `run-sql answers ${who.username}`).toBe(200);
       expect(body.error, 'and answers with rows, not with a refusal').toBeUndefined();
-      expect(body.rowCount).toBe(3);
+      expect(body.totalRows).toBe(3);
       expect(Object.keys(body.data[0]), 'the columns asked for are the columns returned').toContain(
         'ShipCountry',
       );
@@ -2424,7 +2424,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
       'WITH c AS (SELECT ShipCountry FROM Orders) SELECT COUNT(*) AS n FROM c',
     );
     expect(body.error, 'a common table expression is still a read').toBeUndefined();
-    expect(body.rowCount).toBe(1);
+    expect(body.totalRows).toBe(1);
   });
 
   test('(run-sql) even an ADMIN cannot change data through run-sql', async () => {
@@ -2444,10 +2444,10 @@ test.describe('Auth — Server: run-sql and author limits', () => {
     for (const sql of writes) {
       const { status, body } = await runSql(admin, ALLOWED_CONNECTION, sql);
 
-      expect(status, `${sql} is refused in the body, the shape the SQL editor already renders`).toBe(200);
-      expect(body.error, `${sql} is refused`).toBeTruthy();
+      expect(status, `${sql} is refused as a failed query, an HTTP error`).toBe(400);
+      expect(body.error, `${sql} is refused`).toBe('Bad Request');
       expect(
-        body.error,
+        body.message,
         'and the refusal says where it came from, so the author is not left guessing',
       ).toContain('allowed in run-sql');
       expect(body.data, 'a refused statement returns nothing at all').toBeUndefined();
@@ -2691,7 +2691,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
       // 3 — the three ways an author interrogates a database before writing anything.
       const rows = await runSql(author, ALLOWED_CONNECTION, query);
       expect(rows.body.error, 'run-sql is theirs to use').toBeUndefined();
-      expect(rows.body.rowCount, 'and it comes back with rows, not an empty shell').toBeGreaterThan(0);
+      expect(rows.body.totalRows, 'and it comes back with rows, not an empty shell').toBeGreaterThan(0);
       expect(Object.keys(rows.body.data[0]), 'carrying the columns asked for').toContain('CompanyName');
 
       const chart = await answerAs(author, 'POST', '/api/dsl/chart/parse', {
@@ -2701,7 +2701,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
       expect(chart.status).toBe(200);
       expect(chart.json?.options?.type, 'the DSL parsed into the chart it describes').toBe('bar');
 
-      const pivotOfATable = await answerAs(author, 'POST', '/api/analytics/pivot', {
+      const pivotOfATable = await answerAs(author, 'POST', '/api/queries/pivot', {
         connectionId: ALLOWED_CONNECTION,
         tableName: 'Customers',
         rows: ['Country'],
@@ -2766,7 +2766,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         'the rows carry real values, not empty cells',
       ).not.toBe('');
 
-      const pivotOfTheReport = await answerAs(author, 'POST', `/api/analytics/pivot?reportId=${reportId}`, {
+      const pivotOfTheReport = await answerAs(author, 'POST', `/api/reports/${reportId}/pivot`, {
         rows: ['Country'],
         vals: ['CustomerID'],
         aggregatorName: 'Count',
@@ -2832,7 +2832,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
           dslCode: CHART_DSL,
           connectionId: BLOCKED_CONNECTION,
         })],
-        ['a pivot by table', () => answerAs(author, 'POST', '/api/analytics/pivot', {
+        ['a pivot by table', () => answerAs(author, 'POST', '/api/queries/pivot', {
           connectionId: BLOCKED_CONNECTION,
           tableName: 'Customers',
           rows: ['Country'],
@@ -2921,7 +2921,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
         const rows = await runSql(admin, code, query);
         expect(rows.body.error, `run-sql on ${code}`).toBeUndefined();
-        expect(rows.body.rowCount, 'came back with rows').toBeGreaterThan(0);
+        expect(rows.body.totalRows, 'came back with rows').toBeGreaterThan(0);
 
         const chart = await answerAs(admin, 'POST', '/api/dsl/chart/parse', {
           dslCode: CHART_DSL,
@@ -2930,7 +2930,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         expect(chart.status, `the DSL parser on ${code}`).toBe(200);
         expect(chart.json?.options?.type).toBe('bar');
 
-        const pivot = await answerAs(admin, 'POST', '/api/analytics/pivot', {
+        const pivot = await answerAs(admin, 'POST', '/api/queries/pivot', {
           connectionId: code,
           tableName: 'Customers',
           rows: ['Country'],
@@ -2993,7 +2993,7 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         script: 'return [[one: 1]]',
       });
       expect(ranScript.status, `running it on ${BLOCKED_CONNECTION}`).toBe(200);
-      expect(ranScript.json?.rowCount, 'and it really ran, returning its row').toBe(1);
+      expect(ranScript.json?.totalRows, 'and it really ran, returning its row').toBe(1);
 
       const submitted = await submitJob(admin, { type: 'generate', reportId });
       expect([200, 202], `running it: ${submitted.text}`).toContain(submitted.status);
@@ -3052,9 +3052,9 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
         const rows = await runSql(author, BLOCKED_CONNECTION, 'SELECT CustomerID FROM Customers');
         expect(rows.body.error, `${who.username} runs SQL on it`).toBeUndefined();
-        expect(rows.body.rowCount).toBeGreaterThan(0);
+        expect(rows.body.totalRows).toBeGreaterThan(0);
 
-        const pivot = await answerAs(author, 'POST', '/api/analytics/pivot', {
+        const pivot = await answerAs(author, 'POST', '/api/queries/pivot', {
           connectionId: BLOCKED_CONNECTION,
           tableName: 'Customers',
           rows: ['Country'],
@@ -4104,7 +4104,7 @@ test.describe('Auth — Server: the dashboard viewer', () => {
     // revenueByCategory), one <rb-tabulator component-id="topCustomers"> and one
     // <rb-pivot-table component-id="orderExplorer">. Between them those components call three
     // endpoints — /dashboard/{id}, /api/reports/{id}/config and /api/reports/{id}/data per
-    // component — plus /api/analytics/pivot when the pivot aggregates server-side.
+    // component — plus /api/reports/{reportId}/pivot when the pivot aggregates server-side.
     //
     // All of it in ONE test on purpose: a dashboard that renders half is what this is about, and a
     // test per door would go green on the doors that work.
@@ -4162,7 +4162,7 @@ test.describe('Auth — Server: the dashboard viewer', () => {
     }
 
     await door('the server-side pivot the pivot widget can ask for', async () => {
-      const pivot = await answerAs(viewer, 'POST', `/api/analytics/pivot?reportId=${SAMPLE_DASHBOARD}`, {
+      const pivot = await answerAs(viewer, 'POST', `/api/reports/${SAMPLE_DASHBOARD}/pivot`, {
         rows: ['country'],
         cols: [],
         vals: ['revenue'],
@@ -4215,7 +4215,7 @@ test.describe('Auth — Server: the dashboard viewer', () => {
       saysNothing(`the rows of the ${componentId} widget`, data.status, data.text);
     }
 
-    const pivot = await answerAs(viewer, 'POST', `/api/analytics/pivot?reportId=${PIVOT_DASHBOARD}`, {
+    const pivot = await answerAs(viewer, 'POST', `/api/reports/${PIVOT_DASHBOARD}/pivot`, {
       rows: ['country'],
       cols: [],
       vals: ['revenue'],
@@ -5396,7 +5396,7 @@ test.describe('Auth — Server: handing a dashboard to somebody without an accou
       'no rows',
     ).toBe(401);
     expect(
-      await statusAs(csrf, 'POST', `/api/analytics/pivot?reportId=${SAMPLE_DASHBOARD}`, pivotBody),
+      await statusAs(csrf, 'POST', `/api/reports/${SAMPLE_DASHBOARD}/pivot`, pivotBody),
       'no pivot — the one endpoint whose rule turns on the report id',
     ).toBe(401);
 
@@ -5422,7 +5422,7 @@ test.describe('Auth — Server: handing a dashboard to somebody without an accou
       await statusAs(
         csrf,
         'POST',
-        `/api/analytics/pivot?reportId=${SAMPLE_DASHBOARD}&token=${bogus}`,
+        `/api/reports/${SAMPLE_DASHBOARD}/pivot?token=${bogus}`,
         pivotBody,
       ),
       'nor a pivot',
@@ -5601,7 +5601,7 @@ test.describe("Auth — Server: story 31, who sees which tickets", () => {
       },
     );
     if (res.status !== 200) return { status: res.status, rows: [] };
-    return { status: res.status, rows: (await res.json()).rows ?? [] };
+    return { status: res.status, rows: (await res.json()).data ?? [] };
   }
 
   /** The tickets one team's row carries, or 0 when the answer has no such row. */

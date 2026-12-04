@@ -58,7 +58,7 @@ export const CAPABILITY_DOORS: Record<string, CapabilityDoor | NoDoor> = {
   },
   manageSystem: {
     method: 'DELETE',
-    path: '/api/analytics/cache?engine=duckdb',
+    path: '/api/system/analytics/cache?engine=duckdb',
     because:
       'system maintenance the product exposes to administrators only; a cache that clears is' +
       ' rebuilt on the next query, which the install, uninstall and update endpoints on the same' +

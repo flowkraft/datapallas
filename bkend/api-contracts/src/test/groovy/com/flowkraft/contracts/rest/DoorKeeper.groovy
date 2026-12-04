@@ -2,7 +2,6 @@ package com.flowkraft.contracts.rest
 
 import java.lang.reflect.AccessibleObject
 import java.lang.reflect.Method
-import java.lang.reflect.Parameter
 
 import org.aopalliance.intercept.MethodInvocation
 import org.springframework.core.annotation.AnnotatedElementUtils
@@ -12,7 +11,6 @@ import org.springframework.security.authorization.AuthorizationResult
 import org.springframework.security.authorization.method.PreAuthorizeAuthorizationManager
 import org.springframework.security.core.Authentication
 import org.springframework.security.core.authority.SimpleGrantedAuthority
-import org.springframework.security.core.parameters.P
 
 import com.flowkraft.iam.Role
 
@@ -64,9 +62,6 @@ final class DoorKeeper {
 		if (plain != null) {
 			return plain.name()
 		}
-		if (expression.startsWith("hasRole('REPORT_AUTHOR') or ")) {
-			return 'REPORT_AUTHOR (or the condition)'
-		}
 		throw new AssertionError("unrecognised @PreAuthorize on ${endpoint.method()}: $expression; "
 				+ 'teach DoorKeeper.roleOf what it means first')
 	}
@@ -86,24 +81,6 @@ final class DoorKeeper {
 	/** The sign-in roles a door admits, strongest first. */
 	static List<Role> admittedTo(RegisteredEndpoint endpoint) {
 		SIGN_IN_ROLES.findAll { Role who -> admits(endpoint, who) }
-	}
-
-	/**
-	 * The arguments for a door with {@code reportId} in the slot it really occupies: SpEL finds {@code #reportId} by
-	 * position, so it is found by its {@code @P} name; if it is gone this fails rather than passing nothing.
-	 */
-	static Object[] withReportId(RegisteredEndpoint endpoint, String reportId) {
-		Parameter[] parameters = endpoint.method().parameters
-		Object[] arguments = new Object[parameters.length]
-		int slot = parameters.findIndexOf { Parameter parameter ->
-			parameter.getAnnotation(P)?.value() == 'reportId' || parameter.name == 'reportId'
-		}
-		if (slot < 0) {
-			throw new AssertionError(
-					"${endpoint.key()} has no reportId parameter to bind, so #reportId would mean nothing")
-		}
-		arguments[slot] = reportId
-		arguments
 	}
 
 	/** The role names a person holding {@code role} has: their own and every weaker one. */

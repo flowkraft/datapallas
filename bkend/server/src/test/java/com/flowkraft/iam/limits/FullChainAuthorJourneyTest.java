@@ -237,8 +237,8 @@ class FullChainAuthorJourneyTest {
 		// 3 — the three ways an author interrogates a database before writing a report.
 		JsonNode rows = json(author.postJson("/api/queries/run-sql",
 				Map.of("connectionId", CONNECTION_A, "sql", QUERY)));
-		assertEquals(countCustomers(), rows.path("rowCount").asInt(),
-				"run-sql returned every row the database holds: " + rows.path("rowCount").asInt());
+		assertEquals(countCustomers(), rows.path("totalRows").asInt(),
+				"run-sql returned every row the database holds: " + rows.path("totalRows").asInt());
 		assertEquals("CompanyName", firstRowFieldName(rows, 1), "the rows carry the columns asked for");
 
 		JsonNode chart = json(author.postJson("/api/dsl/chart/parse",
@@ -246,7 +246,7 @@ class FullChainAuthorJourneyTest {
 		assertEquals("bar", chart.path("options").path("type").asText(),
 				"the DSL parsed into the chart it describes: " + chart);
 
-		JsonNode pivotOfATable = json(author.postJson("/api/analytics/pivot", pivotBody()));
+		JsonNode pivotOfATable = json(author.postJson("/api/queries/pivot", pivotBody()));
 		assertTrue(cellCount(pivotOfATable) > 0, "a pivot with no cells is not a pivot: " + pivotOfATable);
 
 		// 4 — the report itself, pointed at the connection they are allowed to use.
@@ -276,7 +276,7 @@ class FullChainAuthorJourneyTest {
 
 		JsonNode ranScript = json(author.postJson("/api/queries/run-script",
 				Map.of("connectionId", CONNECTION_A, "script", "return [[one: 1]]")));
-		assertEquals(1, ranScript.path("rowCount").asInt(),
+		assertEquals(1, ranScript.path("totalRows").asInt(),
 				"the script really ran on their own connection, and returned its row: " + ranScript);
 
 		// 6 — running it, reading its data, and pivoting what it returned.
@@ -296,7 +296,7 @@ class FullChainAuthorJourneyTest {
 				"the rows carry real values, not empty cells: " + data.path("data").path(0));
 
 		JsonNode pivotOfTheReport = json(author.postJson(
-				"/api/analytics/pivot?reportId=" + NEW_REPORT, pivotBody()));
+				"/api/reports/" + NEW_REPORT + "/pivot", pivotBody()));
 		assertTrue(cellCount(pivotOfTheReport) > 0,
 				"pivoting the report they just built returned cells: " + pivotOfTheReport);
 	}
@@ -323,7 +323,7 @@ class FullChainAuthorJourneyTest {
 				Map.of("connectionId", CONNECTION_C, "sql", QUERY)), "run-sql");
 		refused(author.postJson("/api/dsl/chart/parse",
 				Map.of("dslCode", CHART_DSL, "connectionId", CONNECTION_C)), "the DSL parser");
-		refused(author.postJson("/api/analytics/pivot", pivotBodyOn(CONNECTION_C)), "a pivot by table");
+		refused(author.postJson("/api/queries/pivot", pivotBodyOn(CONNECTION_C)), "a pivot by table");
 		refused(author.postJson("/api/queries/run-script",
 				Map.of("connectionId", CONNECTION_C, "script", "return [[one: 1]]")), "run-script");
 		refused(author.putJson("/api/reports/" + NEW_REPORT + "/datasource",

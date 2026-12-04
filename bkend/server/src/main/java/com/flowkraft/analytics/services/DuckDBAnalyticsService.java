@@ -93,12 +93,12 @@ public class DuckDBAnalyticsService {
         // Set metadata
         PivotResponse.PivotMetadata metadata = response.getMetadata();
         metadata.setExecutionTimeMs(System.currentTimeMillis() - startTime);
-        metadata.setRowCount(results.size());
+        metadata.setTotalRows(results.size());
         metadata.setAggregatorUsed(request.getAggregatorName());
         metadata.setCached(false);
 
         log.info("Pivot query completed in {}ms, returned {} rows",
-                metadata.getExecutionTimeMs(), metadata.getRowCount());
+                metadata.getExecutionTimeMs(), metadata.getTotalRows());
 
         // Cache the result
         queryCache.put(cacheKey, response);
@@ -223,7 +223,7 @@ public class DuckDBAnalyticsService {
                 // Execute Groovy script to get in-memory data
                 log.debug("Fetching script data for report: {}", reportCode);
                 ReportDataResult scriptResult = fetchReportData(reportCode, request);
-                List<LinkedHashMap<String, Object>> data = scriptResult.reportData;
+                List<LinkedHashMap<String, Object>> data = scriptResult.data;
 
                 if (data == null || data.isEmpty()) {
                     log.warn("Script returned no data for report: {}", reportCode);
@@ -252,7 +252,7 @@ public class DuckDBAnalyticsService {
 
             PivotResponse.PivotMetadata metadata = response.getMetadata();
             metadata.setExecutionTimeMs(System.currentTimeMillis() - startTime);
-            metadata.setRowCount(results.size());
+            metadata.setTotalRows(results.size());
             metadata.setAggregatorUsed(request.getAggregatorName());
             metadata.setCached(false);
 
@@ -306,7 +306,7 @@ public class DuckDBAnalyticsService {
         // The script runs as /data runs it: with the filters the reader set and, when the pivot names
         // its widget, for that widget - a dashboard's script answers its first widget otherwise, and a
         // pivot of that has none of the pivot's own columns.
-        Map<String, String> parameters = new HashMap<>(request.getReportParams());
+        Map<String, String> parameters = new HashMap<>(request.getParams());
         if (request.getComponentId() != null && !request.getComponentId().isBlank())
             parameters.put("componentId", request.getComponentId());
         return cliJob.doFetchData(parameters, false);
@@ -504,7 +504,7 @@ public class DuckDBAnalyticsService {
         PivotResponse response = new PivotResponse();
         response.setData(new ArrayList<>());
         PivotResponse.PivotMetadata metadata = response.getMetadata();
-        metadata.setRowCount(0);
+        metadata.setTotalRows(0);
         metadata.setExecutionTimeMs(0);
         return response;
     }
@@ -545,7 +545,7 @@ public class DuckDBAnalyticsService {
     /**
      * Get aggregator display names for UI.
      */
-    public Map<String, String> getAggregatorDisplayNames() {
+    public static Map<String, String> getAggregatorDisplayNames() {
         Map<String, String> displayNames = new HashMap<>();
         for (AggregatorType type : AggregatorType.values()) {
             displayNames.put(type.name(), type.getDisplayName());

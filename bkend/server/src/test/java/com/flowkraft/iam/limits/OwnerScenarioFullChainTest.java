@@ -324,15 +324,15 @@ class OwnerScenarioFullChainTest {
 		// And the rows themselves, through the real engine, from the real database. Asserted against
 		// a count this test takes itself, so "it returned something" cannot pass for "it returned the
 		// data": an empty result, a truncated result or somebody else's table all fail here.
-		ReportDataResult data = reports.fetchReportData(REPORT_ON_A, null, null, false, null,
+		ReportDataResult answer = reports.fetchReportData(REPORT_ON_A, null, null, false, null,
 				new java.util.HashMap<>(), new MockHttpServletRequest()).block();
 
-		assertNotNull(data, "the data door answered");
-		assertEquals(List.of("CustomerID", "CompanyName", "Country"), data.reportColumnNames);
-		assertEquals(countCustomers(), data.totalRows, "every row the database holds came back");
-		assertTrue(data.totalRows > 0, "a fixture with no rows would make every assertion here vacuous");
+		assertNotNull(answer, "the data door answered");
+		assertEquals(List.of("CustomerID", "CompanyName", "Country"), answer.reportColumnNames);
+		assertEquals(countCustomers(), answer.totalRows, "every row the database holds came back");
+		assertTrue(answer.totalRows > 0, "a fixture with no rows would make every assertion here vacuous");
 
-		for (LinkedHashMap<String, Object> row : data.reportData) {
+		for (LinkedHashMap<String, Object> row : answer.data) {
 			assertNotNull(row.get("CustomerID"), row.toString());
 			assertNotNull(row.get("CompanyName"), row.toString());
 		}

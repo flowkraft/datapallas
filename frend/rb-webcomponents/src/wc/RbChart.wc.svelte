@@ -892,7 +892,7 @@
         dispatch('configLoaded', { configDsl, config });
         dispatch('dataFetched', {
           data: reportData,
-          executionTimeMillis: dataResult?.executionTimeMillis || 0,
+          executionTimeMs: dataResult?.executionTimeMs || 0,
           totalRows: dataResult?.totalRows || reportData.length,
           truncated: dataResult?.truncated || false,
           reportColumnNames: dataResult?.reportColumnNames || [],
@@ -1035,7 +1035,7 @@
       
       dispatch('dataFetched', {
         data: reportData,
-        executionTimeMillis: dataResult?.executionTimeMillis || 0,
+        executionTimeMs: dataResult?.executionTimeMs || 0,
         totalRows: dataResult?.totalRows || reportData.length,
         truncated: dataResult?.truncated || false,
         reportColumnNames: dataResult?.reportColumnNames || [],

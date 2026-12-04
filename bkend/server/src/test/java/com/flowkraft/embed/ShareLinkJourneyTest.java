@@ -213,7 +213,7 @@ class ShareLinkJourneyTest {
 		// 5 - the server-side pivot the pivot widget uses instead of aggregating in the browser.
 		door(closed, "the server-side pivot of the report", () -> {
 			JsonNode pivot = json(withEmbedToken(HttpMethod.POST,
-					"/api/analytics/pivot?reportId=" + SHARED_DASHBOARD, pivotBody(), embedToken));
+					"/api/reports/" + SHARED_DASHBOARD + "/pivot", pivotBody(), embedToken));
 			assertTrue(cellCount(pivot) > 0, "a pivot with no cells is not a pivot: " + pivot);
 		});
 
@@ -241,7 +241,7 @@ class ShareLinkJourneyTest {
 				anonymous(HttpMethod.GET, "/api/reports/" + SHARED_DASHBOARD + "/data", null, null),
 				aCompanyInTheDatabase);
 		refusesAndSaysNothing(leaked, "the server-side pivot of the report",
-				anonymous(HttpMethod.POST, "/api/analytics/pivot?reportId=" + SHARED_DASHBOARD, pivotBody(), null),
+				anonymous(HttpMethod.POST, "/api/reports/" + SHARED_DASHBOARD + "/pivot", pivotBody(), null),
 				aCompanyInTheDatabase);
 
 		assertTrue(leaked.isEmpty(),
@@ -275,7 +275,7 @@ class ShareLinkJourneyTest {
 				withEmbedToken(HttpMethod.GET, "/api/reports/" + SHARED_DASHBOARD + "/data", null, otherEmbedToken),
 				aCompanyInTheDatabase);
 		refusesAndSaysNothing(leaked, "the pivot, with the other dashboard's embed token",
-				withEmbedToken(HttpMethod.POST, "/api/analytics/pivot?reportId=" + SHARED_DASHBOARD, pivotBody(),
+				withEmbedToken(HttpMethod.POST, "/api/reports/" + SHARED_DASHBOARD + "/pivot", pivotBody(),
 						otherEmbedToken),
 				aCompanyInTheDatabase);
 

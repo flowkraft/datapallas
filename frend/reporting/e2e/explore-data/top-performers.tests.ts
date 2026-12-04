@@ -28,7 +28,7 @@ import { canonicalize } from "./helpers/canonicalize";
 describe("Sales director asks 'top 10 products by revenue?'", () => {
   const palette = groupWidgetsBySensibility(top10ProductsByRevenueColumns, {
     isAggregated: true,
-    rowCount: top10ProductsByRevenueResult.rowCount,
+    rowCount: top10ProductsByRevenueResult.totalRows,
   });
 
   // | 62 | Top 10 products | 1 cat dim + 1 measure |
@@ -142,7 +142,7 @@ describe("Chart subtype sensibility — pie needs at least 1 dim + 1 measure", (
 describe("Janet opens 'Top 15 customers by order count'", () => {
   const palette = groupWidgetsBySensibility(topCustomersByOrderCountColumns, {
     isAggregated: true,
-    rowCount: topCustomersByOrderCountResult.rowCount,
+    rowCount: topCustomersByOrderCountResult.totalRows,
   });
 
   // | 72 | Top 15 customers | same cat-measure shape |

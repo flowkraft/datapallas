@@ -12,9 +12,9 @@ import java.util.Map;
 public class PivotRequest {
 
     /**
-     * Report code (e.g., "piv-northwind-warehouse-duckdb").
-     * When provided, the backend resolves connectionId + tableName from reporting.xml.
-     * This is the ONLY field clients should send.
+     * The report pivoted (e.g. "piv-northwind-warehouse-duckdb"), taken from the path of
+     * {@code POST /api/reports/{reportId}/pivot}; the server reads connectionId and tableName from its
+     * settings. Never sent in the body.
      */
     private String reportId;
 
@@ -25,21 +25,18 @@ public class PivotRequest {
     private String componentId;
 
     /**
-     * The report parameters a pivot of script data runs the script with: the filters the reader set,
+     * The filter values a pivot of script data runs the script with: the filters the reader set,
      * as /data receives them, and then (written by the controller) who is asking.
      */
-    private Map<String, String> reportParams = new HashMap<>();
+    private Map<String, String> params = new HashMap<>();
 
     /**
-     * INTERNAL: Connection code - resolved from reportId by the backend.
-     * Do NOT send this from the client.
+     * The connection: read from the report's settings for a report's pivot, sent by the author for
+     * {@code POST /api/queries/pivot}.
      */
     private String connectionId;
 
-    /**
-     * INTERNAL: Table name - resolved from reportId by the backend.
-     * Do NOT send this from the client.
-     */
+    /** The table: read from the report's settings, or sent by the author, as connectionId. */
     private String tableName;
 
     private String engine = "duckdb";  // Backend engine: "duckdb" or "clickhouse" (default: duckdb)
@@ -90,12 +87,12 @@ public class PivotRequest {
         this.componentId = componentId;
     }
 
-    public Map<String, String> getReportParams() {
-        return reportParams;
+    public Map<String, String> getParams() {
+        return params;
     }
 
-    public void setReportParams(Map<String, String> reportParams) {
-        this.reportParams = reportParams == null ? new HashMap<>() : new HashMap<>(reportParams);
+    public void setParams(Map<String, String> params) {
+        this.params = params == null ? new HashMap<>() : new HashMap<>(params);
     }
 
     public String getConnectionId() {

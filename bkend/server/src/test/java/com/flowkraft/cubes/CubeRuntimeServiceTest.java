@@ -677,13 +677,16 @@ class CubeRuntimeServiceTest {
 		database.rows = rows(11);
 		Map<String, Object> cut = runtime.query("sales-board", "cube1",
 				Map.of("dimensions", List.of("ShipCountry"), "limit", 10));
-		assertEquals(10, ((List<?>) cut.get("rows")).size(), "The answer carries the limit, not the probe");
+		assertEquals(10, ((List<?>) cut.get("data")).size(), "The answer carries the limit, not the probe");
 		assertEquals(Boolean.TRUE, cut.get("truncated"));
+		assertEquals(List.of("data", "totalRows", "executionTimeMs", "truncated"), List.copyOf(cut.keySet()),
+				"the rows shape every answer with rows has");
+		assertEquals(10, cut.get("totalRows"), "totalRows counts the rows in the answer");
 
 		database.rows = rows(10);
 		Map<String, Object> whole = runtime.query("sales-board", "cube1",
 				Map.of("dimensions", List.of("ShipCountry"), "limit", 10));
-		assertEquals(10, ((List<?>) whole.get("rows")).size());
+		assertEquals(10, ((List<?>) whole.get("data")).size());
 		assertEquals(Boolean.FALSE, whole.get("truncated"));
 	}
 
@@ -761,7 +764,7 @@ class CubeRuntimeServiceTest {
 		database.rows = rows(3);
 		Map<String, Object> answer = runtime.query("sales-board", "cube1", request);
 
-		assertEquals(3, ((List<?>) answer.get("rows")).size());
+		assertEquals(3, ((List<?>) answer.get("data")).size());
 		assertEquals(Boolean.FALSE, answer.get("truncated"));
 		assertEquals(26, database.readAtMost);
 		assertTrue(database.sql.toUpperCase().startsWith("SELECT"), database.sql);
@@ -858,7 +861,7 @@ class CubeRuntimeServiceTest {
 		database.rows = rows(4);
 		Map<String, Object> answer = runtime.drill("sales-board", "cube1", body);
 
-		assertEquals(4, ((List<?>) answer.get("rows")).size());
+		assertEquals(4, ((List<?>) answer.get("data")).size());
 		assertEquals(Boolean.FALSE, answer.get("truncated"));
 		assertEquals(THE_FILES_CONNECTION, database.readOn, "On the dashboard's own connection");
 		assertEquals(CubeDrill.LIMIT + 1, database.readAtMost, "The cap, plus the probe");
@@ -886,7 +889,7 @@ class CubeRuntimeServiceTest {
 		Map<String, Object> cut = runtime.drill("sales-board", "cube1",
 				Map.of("measure", "Revenue", "cell", Map.of("ShipCountry", "Germany")));
 
-		assertEquals(CubeDrill.LIMIT, ((List<?>) cut.get("rows")).size());
+		assertEquals(CubeDrill.LIMIT, ((List<?>) cut.get("data")).size());
 		assertEquals(Boolean.TRUE, cut.get("truncated"));
 	}
 

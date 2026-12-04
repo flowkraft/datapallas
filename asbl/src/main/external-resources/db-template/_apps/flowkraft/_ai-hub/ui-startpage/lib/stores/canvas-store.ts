@@ -686,7 +686,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       // console.log(
       //   '[SQL-TRACE setWidgetQueryResult] widgetId=' + widgetId +
       //   ' resultRows=' + (result.data?.length ?? 0) +
-      //   ' resultRowCount=' + result.rowCount +
+      //   ' resultRowCount=' + result.totalRows +
       //   ' cols=[' + colTypes + ']' +
       //   ' dims=[' + dimKinds + ']' +
       //   ' measures=[' + measureNames + ']',
@@ -711,7 +711,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
       const isAggregated = vq
         ? (vq.kind === "cube" || (vq.summarize?.length ?? 0) > 0 || (vq.groupBy?.length ?? 0) > 0)
         : undefined;
-      const auto = resolveAutoWidget(computed.shape, result.rowCount, isAggregated);
+      const auto = resolveAutoWidget(computed.shape, result.totalRows, isAggregated);
       if (isAtDropDefault || auto.type !== widget.type) {
         // Layer the two seeds: the type-specific helper (pickMapDefaults,
         // pickTrendFields, etc.) first, then pickWidget's per-rule

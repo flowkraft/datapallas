@@ -606,22 +606,18 @@ test.describe('REST — Reports', () => {
 
 test.describe('REST — Queries', () => {
 
-  test('POST /api/queries/run-sql with bogus connection returns error in body', async () => {
+  test('POST /api/queries/run-sql with bogus connection answers 400 with the reason', async () => {
     const response = await fetchWithApiKey(`${BASE_URL}/api/queries/run-sql`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ connectionId: 'db-does-not-exist-zzz', sql: 'SELECT 1' }),
     });
-    expect(response.status).not.toEqual(404);
-    const body = await response.json().catch(() => null);
-    expect(body).toBeTruthy();
-    // executeQuery returns Mono<Map<String, Object>> — a bogus connection
-    // must surface as an error/exception field, not as rows.
-    const indicatesError =
-      body.error || body.errorMessage || body.message || body.exception ||
-      body.status === 'error' || body.success === false ||
-      response.status >= 400;
-    expect(indicatesError).toBeTruthy();
+    // A query that fails is an HTTP error, {error, message}, never rows.
+    expect(response.status).toEqual(400);
+    const body = await response.json();
+    expect(body.error).toEqual('Bad Request');
+    expect(body.message).toBeTruthy();
+    expect(body.data).toBeUndefined();
   });
 
   test('GET /api/connections/{missing}/schema returns error (4xx or 5xx)', async () => {
@@ -847,10 +843,10 @@ test.describe('REST — Cubes', () => {
     expect(response.ok).toBeTruthy();
     const body = await response.json();
 
-    expect(Array.isArray(body.rows)).toBeTruthy();
-    expect(body.rows.length).toBeGreaterThan(1);
+    expect(Array.isArray(body.data)).toBeTruthy();
+    expect(body.data.length).toBeGreaterThan(1);
     expect(body.truncated).toEqual(false);
-    for (const row of body.rows) {
+    for (const row of body.data) {
       expect(typeof row.CategoryName).toEqual('string');
       expect(Number(row.Revenue)).toBeGreaterThan(0);
     }
@@ -859,11 +855,11 @@ test.describe('REST — Cubes', () => {
     // adds up, so it is the half that would pass either way; the distinct count is the half that
     // cannot: every category counts the same customer again, so adding the rows up overcounts.
     expect(body.totals).toBeTruthy();
-    const revenueOfTheRows = body.rows.reduce(
+    const revenueOfTheRows = body.data.reduce(
       (sum: number, row: Record<string, unknown>) => sum + Number(row.Revenue), 0);
     expect(Number(body.totals.Revenue)).toBeCloseTo(revenueOfTheRows, 2);
 
-    const customersAddedUp = body.rows.reduce(
+    const customersAddedUp = body.data.reduce(
       (sum: number, row: Record<string, unknown>) => sum + Number(row.UniqueCustomers), 0);
     expect(Number(body.totals.UniqueCustomers)).toBeGreaterThan(0);
     expect(Number(body.totals.UniqueCustomers)).toBeLessThan(customersAddedUp);
@@ -892,7 +888,7 @@ test.describe('REST — Cubes', () => {
       body: JSON.stringify({ dimensions: ['ShipCountry'], measures: ['Revenue'] }),
     });
     expect(byCountry.ok).toBeTruthy();
-    const countries = (await byCountry.json()).rows;
+    const countries = (await byCountry.json()).data;
     const germany = countries.find(
       (row: Record<string, unknown>) => row.ShipCountry === 'Germany');
     expect(germany).toBeTruthy();
@@ -910,16 +906,16 @@ test.describe('REST — Cubes', () => {
     const body = await response.json();
 
     // The measure's own drill_members, in the order the cube declares them.
-    expect(body.rows.length).toBeGreaterThan(1);
+    expect(body.data.length).toBeGreaterThan(1);
     expect(body.truncated).toEqual(false);
-    for (const row of body.rows) {
+    for (const row of body.data) {
       expect(row.OrderID).toBeDefined();
       expect(row.OrderDate).toBeDefined();
       expect(typeof row.CustomerCompanyName).toEqual('string');
     }
 
     // The promise of a drill: these rows ARE that number, and they are only that cell's.
-    const addedUp = body.rows.reduce(
+    const addedUp = body.data.reduce(
       (sum: number, row: Record<string, unknown>) => sum + Number(row.OrderValue), 0);
     expect(addedUp).toBeCloseTo(Number(germany.Revenue), 2);
 
@@ -933,8 +929,8 @@ test.describe('REST — Cubes', () => {
 
 test.describe('REST — Analytics', () => {
 
-  test('GET /api/analytics/health returns status UP with engines info', async () => {
-    const response = await fetchWithApiKey(`${BASE_URL}/api/analytics/health`, {
+  test('GET /api/system/analytics/health returns status UP with engines info', async () => {
+    const response = await fetchWithApiKey(`${BASE_URL}/api/system/analytics/health`, {
       headers: { Accept: 'application/json' },
     });
     expect(response.ok).toBeTruthy();
@@ -947,8 +943,8 @@ test.describe('REST — Analytics', () => {
     expect(typeof body.engines.duckdb.supportedAggregators).toEqual('number');
   });
 
-  test('GET /api/analytics/aggregators returns list containing count and sum', async () => {
-    const response = await fetchWithApiKey(`${BASE_URL}/api/analytics/aggregators`, {
+  test('GET /api/queries/pivot/aggregators returns list containing count and sum', async () => {
+    const response = await fetchWithApiKey(`${BASE_URL}/api/queries/pivot/aggregators`, {
       headers: { Accept: 'application/json' },
     });
     expect(response.ok).toBeTruthy();

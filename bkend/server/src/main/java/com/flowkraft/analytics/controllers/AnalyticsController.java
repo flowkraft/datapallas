@@ -12,6 +12,8 @@ import com.flowkraft.reporting.services.ReportingService;
 import com.flowkraft.analytics.engine.dto.PivotRequest;
 import com.flowkraft.analytics.engine.dto.PivotResponse;
 import com.flowkraft.analytics.engine.duckdb.DuckDBFileHandler;
+import com.flowkraft.analytics.engine.duckdb.DuckDBPivotProcessor;
+import com.flowkraft.analytics.engine.clickhouse.ClickHousePivotProcessor;
 import com.flowkraft.queries.ConnectionFactory;
 import com.sourcekraft.documentburster.common.db.DatabaseConnectionManager;
 import com.sourcekraft.documentburster.common.settings.model.ServerDatabaseSettings;
@@ -21,7 +23,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.parameters.P;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,8 +33,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * REST API Controller for OLAP analytics operations.
- * Provides endpoints for server-side pivot table processing using DuckDB or ClickHouse.
+ * The analytics engines' endpoints: the server-side pivot (DuckDB or ClickHouse) of a report, a
+ * viewer's read ({@code POST /api/reports/{reportId}/pivot}), and the author's queries the engines
+ * answer: a pivot of a table, the pivot's aggregators, and querying a file ({@code /api/queries/...}).
+ * Each author endpoint answers to {@code REPORT_AUTHOR}; the report's pivot to whoever may read the
+ * report, as its data does.
  * 
  * Engine routing:
  * - engine="duckdb": Uses DuckDB for OLAP processing
@@ -44,8 +48,7 @@ import java.util.Map;
  *   - other connections → browser (client-side processing)
  */
 @RestController
-@RequestMapping("/api/analytics")
-@PreAuthorize("hasRole('REPORT_AUTHOR')")
+@RequestMapping("/api")
 public class AnalyticsController {
 
     private static final Logger log = LoggerFactory.getLogger(AnalyticsController.class);
@@ -196,51 +199,46 @@ public class AnalyticsController {
     }
 
     /**
-     * Execute a pivot table query.
+     * The server-side pivot of a report: {@code POST /api/reports/{reportId}/pivot}, the report's
+     * configured source aggregated by its engine. Pivoting a report is reading it, so it answers to
+     * whoever may read the report, like its config and data, and to an embed token for it.
      *
-     * POST /api/analytics/pivot
-     *
-     * Request body example (Option 1 - recommended):
+     * Request body example:
      * {
-     *   "reportId": "piv-northwind-warehouse-duckdb",
      *   "rows": ["country", "city"],
      *   "cols": ["product_category"],
      *   "vals": ["revenue"],
      *   "aggregatorName": "Sum",
-     *   "valueFilter": {
-     *     "year": { "2022": true }
-     *   }
-     * }
-     *
-     * Request body example (Option 2 - legacy):
-     * {
-     *   "connectionId": "my-connection",
-     *   "tableName": "orders",
-     *   "engine": "duckdb",
-     *   "rows": ["country", "city"],
-     *   "cols": ["product_category"],
-     *   "vals": ["revenue"],
-     *   "aggregatorName": "Sum"
+     *   "valueFilter": { "year": { "2022": true } },
+     *   "params": { "region": "EU" }
      * }
      *
      * {@code valueFilter} is the browser engine's: each attribute's values left out ({@code true}),
-     * so a pivot gives the same rows whichever engine runs it.
-     *
-     * A report named in the query string ({@code ?reportId=}) wins over the body. That is the form
-     * rb-pivot-table sends, and the only one an embed token opens: the token was checked against that
-     * report, and the pivot runs on that report's configured source — never on a connection or table
-     * from the body. Pivoting a report is reading it, so it answers to whoever may read the report,
-     * like its config and data. Option 2 (any connection and table) stays with report authors.
-     *
-     * @param request The pivot configuration
-     * @param reportId The report to pivot, from the query string
-     * @return PivotResponse with aggregated data
+     * so a pivot gives the same rows whichever engine runs it. {@code params} are the filters the
+     * reader set, which a report of script data runs its script with.
      */
-    @PostMapping("/pivot")
-    @PreAuthorize("hasRole('REPORT_AUTHOR') or (#reportId != null and !#reportId.isBlank())")
-    public ResponseEntity<?> executePivot(@RequestBody PivotRequest request,
-            @P("reportId") @RequestParam(value = "reportId", required = false) String reportId,
+    @PostMapping("/reports/{reportId}/pivot")
+    public ResponseEntity<?> pivotOfReport(@PathVariable String reportId, @RequestBody PivotRequest request,
             HttpServletRequest httpRequest) throws Exception {
+        request.setReportId(reportId);
+        return pivot(request, httpRequest);
+    }
+
+    /**
+     * The server-side pivot of a table, the author's: {@code POST /api/queries/pivot} with
+     * {@code connectionId} and {@code tableName} (and {@code engine}, or the connection's).
+     */
+    @PostMapping("/queries/pivot")
+    @PreAuthorize("hasRole('REPORT_AUTHOR')")
+    public ResponseEntity<?> pivotOfTable(@RequestBody PivotRequest request, HttpServletRequest httpRequest)
+            throws Exception {
+        if (request.getReportId() != null && !request.getReportId().isBlank())
+            return ResponseEntity.badRequest().body(createErrorResponse(
+                    "A report is pivoted by POST /api/reports/{reportId}/pivot"));
+        return pivot(request, httpRequest);
+    }
+
+    private ResponseEntity<?> pivot(PivotRequest request, HttpServletRequest httpRequest) throws Exception {
 
         // A server-side pivot reads the report's source table and aggregates it; it never goes through
         // the report's query, so the report parameters — and therefore the locks — play no part in what
@@ -250,9 +248,6 @@ public class AnalyticsController {
         if (!LockedParams.of(httpRequest).isEmpty())
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(createErrorResponse("This shared view does not support server-side pivoting"));
-
-        if (reportId != null && !reportId.isBlank())
-            request.setReportId(reportId);
 
         // Pivoting a report is reading it, so a dashboard viewer may only pivot a dashboard their
         // groups grant. Pivoting a table by name is report-author work and never reaches this with a
@@ -268,7 +263,7 @@ public class AnalyticsController {
             // A pivot of script data runs the report's script, so it runs it as /data does: with the
             // reader's filters, and with what the session says about every dp_ name written over them,
             // last, so a reader asking for ?dp_user_id=boss still gets their own rows.
-            request.getReportParams().putAll(userVariables.of(httpRequest));
+            request.getParams().putAll(userVariables.of(httpRequest));
         }
 
         // A pivot named by table reads that table out of the connection the caller chose, so it
@@ -288,8 +283,8 @@ public class AnalyticsController {
                 resolveConnectionFromReportCode(request, cm);
                 // The report's script reads these values: a required filter the request left empty is its
                 // default, and a relative date - a link's or a default's - is a day.
-                request.setReportParams(reportingService.withRequiredValues(request.getReportId(), request.getReportParams()));
-                request.setReportParams(reportingService.withRelativeDays(request.getReportParams(), request.getConnectionId()));
+                request.setParams(reportingService.withRequiredValues(request.getReportId(), request.getParams()));
+                request.setParams(reportingService.withRelativeDays(request.getParams(), request.getConnectionId()));
             } else {
                 log.info("Received pivot request for table: {}, engine: {}",
                         request.getTableName(), request.getEngine());
@@ -297,11 +292,11 @@ public class AnalyticsController {
 
             if (request.getConnectionId() == null || request.getConnectionId().isEmpty()) {
                 return ResponseEntity.badRequest()
-                        .body(createErrorResponse("connectionId is required (or provide reportCode)"));
+                        .body(createErrorResponse("connectionId is required"));
             }
             if (request.getTableName() == null || request.getTableName().isEmpty()) {
                 return ResponseEntity.badRequest()
-                        .body(createErrorResponse("tableName is required (or provide reportCode)"));
+                        .body(createErrorResponse("tableName is required"));
             }
 
             String engine;
@@ -352,35 +347,38 @@ public class AnalyticsController {
     }
 
     /**
-     * Get list of supported aggregators.
+     * The pivot's aggregators on an engine, next to the author's pivot of a table.
      *
-     * GET /api/analytics/aggregators
-     * GET /api/analytics/aggregators?engine=clickhouse
+     * GET /api/queries/pivot/aggregators
+     * GET /api/queries/pivot/aggregators?engine=clickhouse
      *
      * @param engine Optional engine parameter (duckdb or clickhouse)
      * @return List of aggregator names
      */
-    @GetMapping("/aggregators")
+    @GetMapping("/queries/pivot/aggregators")
+    @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<List<String>> getSupportedAggregators(
             @RequestParam(defaultValue = "duckdb") String engine) {
         List<String> aggregators;
         if ("clickhouse".equalsIgnoreCase(engine)) {
-            aggregators = new ClickHouseAnalyticsService(null).getSupportedAggregators();
+            aggregators = new ClickHousePivotProcessor().getSupportedAggregators();
         } else {
-            aggregators = new DuckDBAnalyticsService(null).getSupportedAggregators();
+            aggregators = new DuckDBPivotProcessor().getSupportedAggregators();
         }
         return ResponseEntity.ok(aggregators);
     }
 
-    @GetMapping("/aggregators/display-names")
+    /** The aggregators' display names: GET /api/queries/pivot/aggregators/display-names. */
+    @GetMapping("/queries/pivot/aggregators/display-names")
+    @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<Map<String, String>> getAggregatorDisplayNames() {
-        return ResponseEntity.ok(new DuckDBAnalyticsService(null).getAggregatorDisplayNames());
+        return ResponseEntity.ok(DuckDBAnalyticsService.getAggregatorDisplayNames());
     }
 
     /**
      * Query a file directly (CSV, Parquet, JSON).
      *
-     * POST /api/analytics/query-file
+     * POST /api/queries/query-file
      *
      * Request body example:
      * {
@@ -397,7 +395,8 @@ public class AnalyticsController {
      * @param request The file query configuration
      * @return Query results
      */
-    @PostMapping("/query-file")
+    @PostMapping("/queries/query-file")
+    @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<?> queryFile(@RequestBody Map<String, Object> request) throws Exception {
         log.info("Received file query request");
 
@@ -443,7 +442,7 @@ public class AnalyticsController {
             List<Map<String, Object>> results = new DuckDBAnalyticsService(cm).queryFile(connectionId, config, query);
             Map<String, Object> response = new HashMap<>();
             response.put("data", results);
-            response.put("rowCount", results.size());
+            response.put("totalRows", results.size());
             response.put("filePath", filePath);
             response.put("format", fileFormat.name());
             return ResponseEntity.ok(response);
@@ -453,7 +452,7 @@ public class AnalyticsController {
     /**
      * Get schema information from a file.
      *
-     * POST /api/analytics/file-schema
+     * POST /api/queries/file-schema
      *
      * Request body example:
      * {
@@ -465,7 +464,8 @@ public class AnalyticsController {
      * @param request The file schema request
      * @return File schema
      */
-    @PostMapping("/file-schema")
+    @PostMapping("/queries/file-schema")
+    @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<?> getFileSchema(@RequestBody Map<String, Object> request) throws Exception {
         log.info("Received file schema request");
 
@@ -511,7 +511,7 @@ public class AnalyticsController {
     /**
      * Get sample data from a file.
      *
-     * POST /api/analytics/file-sample
+     * POST /api/queries/file-sample
      *
      * Request body example:
      * {
@@ -524,7 +524,8 @@ public class AnalyticsController {
      * @param request The file sample request
      * @return Sample data
      */
-    @PostMapping("/file-sample")
+    @PostMapping("/queries/file-sample")
+    @PreAuthorize("hasRole('REPORT_AUTHOR')")
     public ResponseEntity<?> getFileSample(@RequestBody Map<String, Object> request) throws Exception {
         log.info("Received file sample request");
 
@@ -562,7 +563,7 @@ public class AnalyticsController {
             List<Map<String, Object>> sample = new DuckDBAnalyticsService(cm).getFileSample(connectionId, config, limit);
             Map<String, Object> response = new HashMap<>();
             response.put("data", sample);
-            response.put("rowCount", sample.size());
+            response.put("totalRows", sample.size());
             response.put("filePath", filePath);
             response.put("format", fileFormat.name());
             return ResponseEntity.ok(response);

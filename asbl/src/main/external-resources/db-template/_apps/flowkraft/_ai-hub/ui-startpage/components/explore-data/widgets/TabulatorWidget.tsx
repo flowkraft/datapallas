@@ -189,7 +189,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
 
   const vq = widget?.dataSource?.visualQuery;
   const limit = vq?.limit ?? 500;
-  const atLimit = result.rowCount >= limit;
+  const atLimit = result.totalRows >= limit;
   const tabulatorTheme = (dslMap.theme as string | undefined) ?? "";
   const tabulatorLayout = (dslMap.layout as string | undefined) ?? "fitDataStretch";
   const tabulatorPagination = dslMap.pagination !== false;

@@ -270,7 +270,7 @@ test.describe('', async () => {
         const askedAgain = await page.request.post(liveCubeDrawn.url,
           { headers: withoutLength(liveCubeDrawn.headers), data: liveCubeDrawn.body });
         expect(askedAgain.ok(), 'the same question, asked directly').toBe(true);
-        expect((await askedAgain.json()).rows, 'gives the rows the card drew').toEqual(liveCubeDrawn.answer.rows);
+        expect((await askedAgain.json()).data, 'gives the rows the card drew').toEqual(liveCubeDrawn.answer.data);
         const theOtherWay = await page.request.post(liveCubeDrawn.url, {
           headers: withoutLength(liveCubeDrawn.headers),
           data: {
@@ -279,7 +279,7 @@ test.describe('', async () => {
           },
         });
         expect(theOtherWay.ok(), 'and the question the other way round').toBe(true);
-        expect((await theOtherWay.json()).rows, 'is another set of orders').not.toEqual(liveCubeDrawn.answer.rows);
+        expect((await theOtherWay.json()).data, 'is another set of orders').not.toEqual(liveCubeDrawn.answer.data);
 
         // The cube says what it is, once, where the reader looks for it (D6).
         await expect(page.locator('#cubeAbout'))
@@ -390,7 +390,7 @@ test.describe('', async () => {
           )).body;
 
         const netSalesOf = (answer: any): number =>
-          (answer.rows as Record<string, unknown>[]).reduce(
+          (answer.data as Record<string, unknown>[]).reduce(
             (sum, row) => sum + Number(row.NetSales),
             0,
           );
@@ -399,7 +399,7 @@ test.describe('', async () => {
         // tile are one dashboard and not two.
         const germanyLive = await askCube({ country: 'Germany' }, ['Channel']);
         expect(netSalesOf(germanyLive), "the live cube is on Germany too").toBeCloseTo(859422.88, 1);
-        expect((germanyLive.rows as unknown[]).length, "Germany's four channels").toBe(4);
+        expect((germanyLive.data as unknown[]).length, "Germany's four channels").toBe(4);
 
         // The viewer's own filter is ANDed with the dashboard's, never instead of it: Germany's
         // Displays, and not every country's 1,092,301.89.
@@ -444,7 +444,7 @@ test.describe('', async () => {
         // What the cube answers for that tick, taken from the cube itself rather than written
         // here: whatever the shop's channels are called, one of them has to be on the screen.
         const everyChannel = await askCube({ country: '*' }, ['Channel']);
-        const aChannel = String((everyChannel.rows as Record<string, unknown>[])[0].Channel);
+        const aChannel = String((everyChannel.data as Record<string, unknown>[])[0].Channel);
 
         await page.check('#chk-dim-Channel');
         await expect(page.locator('#cubeRuntimeResult'), 'the live tile answers a signed-in viewer')

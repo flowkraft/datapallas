@@ -413,7 +413,7 @@ export async function askData(
   });
   expect(answer.status(), `${demo.id}/${widget.key} answers its own data call`).toBe(200);
   const body = await answer.json();
-  return (body.data ?? body.rows ?? []) as Array<Record<string, unknown>>;
+  return (body.data ?? []) as Array<Record<string, unknown>>;
 }
 
 /**

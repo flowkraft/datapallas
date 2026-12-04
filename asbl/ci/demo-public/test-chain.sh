@@ -112,7 +112,7 @@ check "the origin asked directly (not the edge)" 403 "$(docker run --rm --networ
 check "a dashboard with the right link"         200 "$(code "$D/dashboard/g-cube-country-sales?token=$T_COUNTRY")"
 WRONG=$(code "$D/dashboard/g-cube-country-sales?token=not-a-link")
 [ "$WRONG" != 200 ] && say "ok    a dashboard with a wrong link -> $WRONG (the application's answer, not 200)" || { say "FAIL  a wrong link opens the dashboard"; fail=1; }
-check "a POST from another site's origin"        403 "$(code -X POST -H 'Origin: https://evil.example' -H 'Content-Type: application/json' -d '{}' "$D/api/analytics/pivot")"
+check "a POST from another site's origin"        403 "$(code -X POST -H 'Origin: https://evil.example' -H 'Content-Type: application/json' -d '{}' "$D/api/reports/g-cube-country-sales/pivot")"
 
 # 3. headers and the rate limit
 HEADERS=$(curlc -D - -o /dev/null "$D/dashboard/g-cube-country-sales?token=$T_COUNTRY" | tr -d '\r')

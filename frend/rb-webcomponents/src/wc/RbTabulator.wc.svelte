@@ -571,7 +571,7 @@
           data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
           dispatch('dataFetched', {
             data,
-            executionTimeMillis: dataResult?.executionTimeMillis || 0,
+            executionTimeMs: dataResult?.executionTimeMs || 0,
             totalRows: dataResult?.totalRows || data.length,
             truncated: dataResult?.truncated || false,
             reportColumnNames: dataResult?.reportColumnNames || [],
@@ -862,7 +862,7 @@
 
       dispatch('dataFetched', {
         data,
-        executionTimeMillis: dataResult?.executionTimeMillis || 0,
+        executionTimeMs: dataResult?.executionTimeMs || 0,
         totalRows: dataResult?.totalRows || data.length,
         truncated: dataResult?.truncated || false,
         reportColumnNames: dataResult?.reportColumnNames || [],

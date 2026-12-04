@@ -69,18 +69,18 @@ public class DatabaseHelper {
 	 * (parameters.containsKey(param)) { query.bind(param, parameters.get(param)); }
 	 * }
 	 * 
-	 * // Execute query with streaming result.reportData = query.map((rs, ctx) -> {
+	 * // Execute query with streaming result.data = query.map((rs, ctx) -> {
 	 * ResultSetMetaData meta = rs.getMetaData(); LinkedHashMap<String, Object> row
 	 * = new LinkedHashMap<>(); for (int i = 1; i <= meta.getColumnCount(); i++) {
 	 * row.put(meta.getColumnLabel(i), rs.getObject(i)); } return row;
 	 * }).stream().collect(Collectors.toList());
 	 * 
-	 * System.out.println("Rows fetched: " + result.reportData.size());
+	 * System.out.println("Rows fetched: " + result.data.size());
 	 * 
-	 * // Set result metadata if (!result.reportData.isEmpty()) {
+	 * // Set result metadata if (!result.data.isEmpty()) {
 	 * result.reportColumnNames = new
-	 * ArrayList<>(result.reportData.get(0).keySet()); } result.isPreview = true;
-	 * result.executionTimeMillis = System.currentTimeMillis() - startTime; }
+	 * ArrayList<>(result.data.get(0).keySet()); } result.isPreview = true;
+	 * result.executionTimeMs = System.currentTimeMillis() - startTime; }
 	 * 
 	 * return result; }
 	 * 

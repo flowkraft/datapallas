@@ -28,7 +28,7 @@ import { canonicalize } from "./helpers/canonicalize";
 describe("Marketing asks 'how many products per category?' — 8 categories", () => {
   const palette = groupWidgetsBySensibility(productsPerCategoryColumns, {
     isAggregated: true,
-    rowCount: productsPerCategoryResult.rowCount,
+    rowCount: productsPerCategoryResult.totalRows,
   });
 
   // | 73 | Products per category | 1 cat dim + 1 measure, 8 rows |
@@ -66,7 +66,7 @@ describe("Marketing asks 'how many products per category?' — 8 categories", ()
 describe("Ops asks 'which shipper handles most orders?' — 3 slices (Speedy/United/Federal)", () => {
   const palette = groupWidgetsBySensibility(ordersByShipperColumns, {
     isAggregated: true,
-    rowCount: ordersByShipperResult.rowCount,
+    rowCount: ordersByShipperResult.totalRows,
   });
 
   // | 75 | Orders by shipper | 1 cat dim + 1 measure, 3 rows |

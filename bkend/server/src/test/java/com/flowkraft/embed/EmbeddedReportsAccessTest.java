@@ -433,7 +433,7 @@ class EmbeddedReportsAccessTest {
 		// A reportId in the query string is not a credential: the pivot door reads the report from
 		// there, and the credential still decides.
 		refuses(admitted, "the pivot of another report, named in the query",
-				withEmbedToken(POST, "/api/analytics/pivot?reportId=" + OUTSIDE_DASHBOARD, pivotBody(), embedToken));
+				withEmbedToken(POST, "/api/reports/" + OUTSIDE_DASHBOARD + "/pivot", pivotBody(), embedToken));
 
 		// The relation does not run backwards, and it does not run sideways: a link for one of the
 		// embedded dashboards opens that dashboard, and neither the page nor its sibling.

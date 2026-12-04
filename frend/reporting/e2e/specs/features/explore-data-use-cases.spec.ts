@@ -263,8 +263,8 @@ async function geoLocationsCount(): Promise<number | null> {
     headers: { 'Content-Type': 'application/json', ...Helpers.apiKeyHeader() },
     body: JSON.stringify({ connectionId: connectionCode, sql: 'SELECT COUNT(*) AS n FROM geo_locations' }),
   });
+  if (!answer.ok) return null;
   const payload = await answer.json();
-  if (payload.error) return null;
   return Number((payload.data as Record<string, unknown>[])[0].n);
 }
 
@@ -3378,7 +3378,7 @@ return ctx.dbSql.rows(sql)`,
       }, { rid: d25ReportId, cid: d25ComponentId });
       // The eight Northwind categories, out of the connection the file names.
       expect(d25Honest.status).toBe(200);
-      expect(d25Honest.body.rows.length).toBe(8);
+      expect(d25Honest.body.data.length).toBe(8);
     } finally {
       // The canvas only: the sample connection and the shipped `northwind-sales`
       // cube are not test-provisioned and must survive the run (as in D23).
@@ -3518,10 +3518,10 @@ return ctx.dbSql.rows(sql)`,
       }, { rid: d26ReportId, cid: d26ComponentId });
 
       // The eight Northwind categories, as D23 reads them out of the same database.
-      expect(d26Query.rows.length).toBe(8);
+      expect(d26Query.data.length).toBe(8);
       expect(Number(d26Query.totals.Revenue)).toBeGreaterThan(0);
       expect(Number(d26Query.totals.RevenueShare)).toBe(1);
-      const d26Share = d26Query.rows.reduce(
+      const d26Share = d26Query.data.reduce(
         (sum: number, row: { RevenueShare: number }) => sum + Number(row.RevenueShare), 0);
       expect(d26Share).toBeCloseTo(1, 3);
 
@@ -3541,10 +3541,10 @@ return ctx.dbSql.rows(sql)`,
         return r.json();
       }, { rid: d26ReportId, cid: d26ComponentId });
 
-      expect(d26Drill.rows.length).toBeGreaterThan(0);
+      expect(d26Drill.data.length).toBeGreaterThan(0);
       // Its columns are the measure's own drill_members.
-      expect(Number(d26Drill.rows[0].OrderID)).toBeGreaterThan(0);
-      expect(Number(d26Drill.rows[0].OrderValue)).toBeGreaterThan(0);
+      expect(Number(d26Drill.data[0].OrderID)).toBeGreaterThan(0);
+      expect(Number(d26Drill.data[0].OrderValue)).toBeGreaterThan(0);
     } finally {
       // The canvas only: the sample connection and the shipped `northwind-sales`
       // cube are not test-provisioned and must survive the run (as in D23).
@@ -5851,7 +5851,7 @@ return ctx.dbSql.rows(sql)`,
       const askCube = async (body: Record<string, unknown>): Promise<number> => {
         const answer = await askRaw(body);
         expect(answer.status, `the live cube answers ${JSON.stringify(body)}: ${answer.body}`).toBe(200);
-        return (JSON.parse(answer.body).rows as Record<string, unknown>[])
+        return (JSON.parse(answer.body).data as Record<string, unknown>[])
           .reduce((sum, row) => sum + Number(row.Tickets), 0);
       };
 

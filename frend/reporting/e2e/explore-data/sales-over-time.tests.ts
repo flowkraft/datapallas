@@ -30,7 +30,7 @@ import { canonicalize } from "./helpers/canonicalize";
 describe("Janet opens 'monthly sales' — 18 months of SUM(Freight) GROUP BY MONTH(OrderDate)", () => {
   const palette = groupWidgetsBySensibility(salesByMonthColumns, {
     isAggregated: true,
-    rowCount: salesByMonthResult.rowCount,
+    rowCount: salesByMonthResult.totalRows,
   });
 
   // | 31 | Monthly sales | D1: 1 temporal dim + 1 measure |
@@ -142,7 +142,7 @@ describe("Bucket auto-selection", () => {
 describe("Marketing analyst asks 'which day of the week has most orders?' — DOW is EXTRACTION", () => {
   const palette = groupWidgetsBySensibility(ordersByDayOfWeekColumns, {
     isAggregated: true,
-    rowCount: ordersByDayOfWeekResult.rowCount,
+    rowCount: ordersByDayOfWeekResult.totalRows,
   });
 
   // | 42 | Orders by DOW | 1 categorical dim + 1 measure |

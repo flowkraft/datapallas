@@ -348,9 +348,11 @@ public class ReportsController {
 		// The data door. Reading C's rows here is the same act as running the report that reads C.
 		reportAccess.assertReportReadable(reportId, httpRequest);
 
+		// The report's parameters only: the keys that steer this request are its own arguments.
 		parameters.remove("page");
 		parameters.remove("size");
 		parameters.remove("testMode");
+		parameters.remove("componentId");
 
 		// A share link or embed token that locks parameters wins over whatever the viewer put in the
 		// query string — the value is read from the signed token, not from the request, so editing the
@@ -369,7 +371,7 @@ public class ReportsController {
 
 		String sort = extractBracketParams(parameters, "sort");
 		String filter = extractBracketParams(parameters, "filter");
-		ReportDataResult result = reportingService.fetchReportData(reportId, parameters, testMode);
+		ReportDataResult result = reportingService.fetchReportData(reportId, parameters, componentId, testMode);
 		result = reportingService.applyServerSideOperations(result, page, size, sort, filter);
 		return Mono.just(result);
 	}

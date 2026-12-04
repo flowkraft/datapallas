@@ -324,7 +324,7 @@
 
         dispatch('dataFetched', {
           totalRows: allValues.length,
-          executionTimeMillis: dataResult?.executionTimeMillis || 0,
+          executionTimeMs: dataResult?.executionTimeMs || 0,
           field,
           componentId,
         });

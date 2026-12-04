@@ -438,7 +438,7 @@ class ConnectionLimitsEnforcementTest {
 	@Test
 	void pivotingATableOnABlockedConnectionIsRefused() {
 		assertThrows(ConnectionNotAllowedException.class,
-				() -> analyticsController().executePivot(pivotOfATable(BLOCKED), null, null));
+				() -> analyticsController().pivotOfTable(pivotOfATable(BLOCKED), null));
 	}
 
 	@Test
@@ -461,13 +461,12 @@ class ConnectionLimitsEnforcementTest {
 	@Test
 	void pivotingAReportIsNotRefusedByTheConnectionLimit() {
 		PivotRequest byReport = pivotOfATable(BLOCKED);
-		byReport.setReportId("sales-report");
 
 		// Opening and running a report somebody already authored stays allowed for a limited author,
 		// here as everywhere else in the plan. It fails for its own reasons in a unit test — there is
 		// no report on disk and no settings file to build a connection manager from — but the one
 		// thing it must never fail with is the connection refusal.
-		assertNotRefused(() -> analyticsController().executePivot(byReport, null, null));
+		assertNotRefused(() -> analyticsController().pivotOfReport("sales-report", byReport, null));
 	}
 
 	@Test
@@ -475,7 +474,7 @@ class ConnectionLimitsEnforcementTest {
 		signInAs("free", Role.REPORT_AUTHOR);
 
 		assertNotRefused(() -> analyticsController().queryFile(fileRequest(BLOCKED)));
-		assertNotRefused(() -> analyticsController().executePivot(pivotOfATable(BLOCKED), null, null));
+		assertNotRefused(() -> analyticsController().pivotOfTable(pivotOfATable(BLOCKED), null));
 	}
 
 	// ============================================================

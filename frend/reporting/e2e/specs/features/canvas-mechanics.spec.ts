@@ -237,7 +237,7 @@ async function bData(
   );
   expect(answer.status(), `${reportId}/${componentId} answers its data call`).toBe(200);
   const body = await answer.json();
-  return (body.data ?? body.rows ?? []) as Array<Record<string, unknown>>;
+  return (body.data ?? []) as Array<Record<string, unknown>>;
 }
 
 /** The one number a one-row, one-column answer holds. */

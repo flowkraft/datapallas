@@ -313,7 +313,7 @@ export const tabGenerateReportsTemplate = `<ng-template
             @if (viewDataResult) {
               <div>
                 <br/>
-                <p>Execution Time: {{ viewDataResult.executionTimeMillis }}ms</p>
+                <p>Execution Time: {{ viewDataResult.executionTimeMs }}ms</p>
                 <p>Total Rows: {{ viewDataResult.totalRows || 0 }}</p>
               </div>
             }

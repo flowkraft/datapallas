@@ -364,7 +364,7 @@
             {
               "name": "dataFetched",
               "type": {
-                "text": "CustomEvent<{ data, executionTimeMillis, reportColumnNames, totalRows, truncated }>"
+                "text": "CustomEvent<{ data, executionTimeMs, reportColumnNames, totalRows, truncated }>"
               }
             },
             {
@@ -2539,7 +2539,7 @@
             {
               "name": "dataFetched",
               "type": {
-                "text": "CustomEvent<{ data, executionTimeMillis, reportColumnNames, totalRows, truncated }>"
+                "text": "CustomEvent<{ data, executionTimeMs, reportColumnNames, totalRows, truncated }>"
               }
             },
             {
@@ -3545,7 +3545,7 @@
             {
               "name": "dataFetched",
               "type": {
-                "text": "CustomEvent<{ componentId, executionTimeMillis, field, totalRows }>"
+                "text": "CustomEvent<{ componentId, executionTimeMs, field, totalRows }>"
               }
             },
             {
@@ -3870,7 +3870,7 @@
             {
               "name": "dataFetched",
               "type": {
-                "text": "CustomEvent<{ data, executionTimeMillis, reportColumnNames, totalRows, truncated }>"
+                "text": "CustomEvent<{ data, executionTimeMs, reportColumnNames, totalRows, truncated }>"
               }
             },
             {

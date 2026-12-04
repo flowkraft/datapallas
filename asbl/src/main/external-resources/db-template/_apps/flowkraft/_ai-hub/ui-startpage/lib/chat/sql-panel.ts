@@ -151,9 +151,9 @@ export function resultTable(rows: Record<string, unknown>[]): {
 }
 
 /**
- * The words a failed run is shown with. run-sql answers a refused or failed query with {error}, which
- * arrives here as the message itself; a refusal of the connection or the role arrives as the server's
- * error page, JSON or text, and is said plainly.
+ * The words a failed run is shown with. `executeQuery` throws a failed query's message as it is (run-sql
+ * answers 400 with the error shape) and a refusal as "Not allowed: …"; an error page that still arrives
+ * whole, JSON or text, is said plainly.
  */
 export function failureText(message: string): string {
   const text = (message ?? "").trim();

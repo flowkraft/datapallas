@@ -1,5 +1,6 @@
 package com.flowkraft.queries.controllers;
 
+import com.flowkraft.common.ErrorAnswer;
 import com.flowkraft.iam.limits.ConnectionNotAllowedException;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.queries.services.QueriesService;
@@ -7,19 +8,23 @@ import com.flowkraft.scripts.ScriptsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * REST controller for ad-hoc SQL and script execution.
  *
- * <p>All endpoints deliberately catch and return {@code {error: "..."}} with
- * HTTP 200 — exploration errors are expected and the UI renders them inline.
+ * <p>A query or a script that fails answers 400 with the error shape {@code {error, message}}; the
+ * message is the database's or the script's own, which the UI shows beside the SQL. A refusal (the
+ * connection, the plan) answers 403.
  *
  * <p>{@code REPORT_AUTHOR} for the whole controller: running arbitrary SQL through someone else's
  * stored connection is an authoring capability whichever endpoint it arrives at, and a
@@ -43,7 +48,7 @@ public class QueriesController {
 
     /** POST /api/queries/run-sql — execute an ad-hoc SQL query. */
     @PostMapping("/run-sql")
-    public Mono<Map<String, Object>> executeQuery(@RequestBody Map<String, Object> request) {
+    public Mono<ResponseEntity<Map<String, Object>>> executeQuery(@RequestBody Map<String, Object> request) {
         String connectionId = (String) request.get("connectionId");
         String sql = (String) request.get("sql");
 
@@ -58,16 +63,16 @@ public class QueriesController {
         log.info("Executing ad-hoc query on connection '{}': {}", connectionId,
                 sql != null && sql.length() > 100 ? sql.substring(0, 100) + "..." : sql);
 
+        long started = System.currentTimeMillis();
         try {
             List<Map<String, Object>> rows = queriesService.executeAdHocQuery(connectionId, sql, params, paramTypes);
-            return Mono.just(Map.of("data", rows, "rowCount", rows.size()));
+            return Mono.just(ResponseEntity.ok(rowsOf(rows, started)));
         } catch (ConnectionNotAllowedException refused) {
-            // Not an exploration error: a refusal must reach the caller as 403, not as a 200 with an
-            // {error} the UI renders inline beside the SQL like a typo.
+            // A refusal is not a failed query: it reaches the caller as 403.
             throw refused;
         } catch (Exception e) {
             log.debug("Ad-hoc query failed on '{}': {}", connectionId, e.getMessage());
-            return Mono.just(Map.of("error", e.getMessage() != null ? e.getMessage() : e.toString()));
+            return Mono.just(failed(e));
         }
     }
 
@@ -93,25 +98,44 @@ public class QueriesController {
      */
     @PreAuthorize("hasRole('REPORT_AUTHOR')")
     @PostMapping("/run-script")
-    public Mono<Map<String, Object>> executeScript(@RequestBody Map<String, Object> request) {
+    public Mono<ResponseEntity<Map<String, Object>>> executeScript(@RequestBody Map<String, Object> request) {
         String connectionId = (String) request.get("connectionId");
         String script = (String) request.get("script");
 
         @SuppressWarnings("unchecked")
-        Map<String, Object> filterValues = (Map<String, Object>) request.get("filterValues");
+        Map<String, Object> params = (Map<String, Object>) request.get("params");
 
         log.info("Executing inline script on connection '{}'", connectionId);
 
-        // Outside the try, so the refusals leave as 403 rather than as a 200 with an {error}.
+        // Outside the try, so the refusals leave as 403 rather than as a failed script.
         limitsService.assertConnectionAllowed(connectionId);
         limitsService.assertScriptsAllowed("run a script");
 
+        long started = System.currentTimeMillis();
         try {
-            List<Map<String, Object>> rows = scriptsService.executeScript(connectionId, script, filterValues);
-            return Mono.just(Map.of("data", rows, "rowCount", rows.size()));
+            List<Map<String, Object>> rows = scriptsService.executeScript(connectionId, script, params);
+            return Mono.just(ResponseEntity.ok(rowsOf(rows, started)));
         } catch (Exception e) {
             log.debug("Inline script failed on '{}': {}", connectionId, e.getMessage());
-            return Mono.just(Map.of("error", e.getMessage() != null ? e.getMessage() : e.toString()));
+            return Mono.just(failed(e));
         }
+    }
+
+    /**
+     * The rows shape: {@code data}, {@code totalRows}, {@code executionTimeMs} and {@code truncated}, which is
+     * false here: an ad-hoc query or script answers every row it returns.
+     */
+    private static Map<String, Object> rowsOf(List<Map<String, Object>> rows, long started) {
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("data", rows);
+        answer.put("totalRows", rows.size());
+        answer.put("executionTimeMs", System.currentTimeMillis() - started);
+        answer.put("truncated", false);
+        return answer;
+    }
+
+    /** A query or script that failed: 400, with the database's or the script's own words. */
+    private static ResponseEntity<Map<String, Object>> failed(Exception e) {
+        return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage() != null ? e.getMessage() : e.toString());
     }
 }

@@ -83,7 +83,15 @@ describe("The Agora's DataPallas client, through its /api/dp proxy, against the 
 
     // then
     assert.deepEqual(result.data, [{ CustomerID: 'ALFKI' }, { CustomerID: 'ANATR' }, { CustomerID: 'ANTON' }]);
-    assert.equal(result.rowCount, 3);
+    assert.equal(result.totalRows, 3);
+  });
+
+  it('answers a query that fails with an HTTP error, which the client throws with the reason', async () => {
+    // when
+    const failing = client.executeQuery(SAMPLE_CONNECTION, 'SELECT no_such_column FROM Customers');
+
+    // then
+    await assert.rejects(failing, /no_such_column/i);
   });
 
   it('lists the cubes as the server answers them', async () => {

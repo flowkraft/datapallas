@@ -225,7 +225,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
         //   ' lastRowCount=' + res.rowCount +
         //   ' dataLen=' + res.data.length,
         // );
-        setLastRowCount(res.rowCount);
+        setLastRowCount(res.totalRows);
       })
       .catch(() => { /* ignore — schema columns from main effect remain as fallback */ });
     return () => { cancelled = true; };
@@ -395,7 +395,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
     const result = widgetQR?.result;
     if (!result || !result.data || result.data.length === 0) return;
     setSampleData(result.data.slice(0, 5));
-    setLastRowCount(result.rowCount);
+    setLastRowCount(result.totalRows);
     setDetectError(null);
   }, [widgetQR, selectedWidget?.dataSource?.mode]);
 

@@ -250,7 +250,7 @@ class CubeRuntimeCsrfJourneyTest {
 	/** What the answer says each country spent. */
 	private Map<String, Double> revenueByCountry(String body) throws Exception {
 
-		JsonNode rows = JSON.readTree(body).path("rows");
+		JsonNode rows = JSON.readTree(body).path("data");
 		assertTrue(rows.isArray() && rows.size() > 0, "the answer carries rows: " + body);
 
 		Map<String, Double> revenue = new LinkedHashMap<>();

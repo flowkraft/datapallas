@@ -82,7 +82,7 @@ export async function reseedDashDemoData(adminFetch: AdminFetch, baseUrl: string
       );
       if (answer.status !== 200) return false;
       const body = await answer.json();
-      const rows = (body.data ?? body.rows ?? []) as Array<Record<string, unknown>>;
+      const rows = (body.data ?? []) as Array<Record<string, unknown>>;
       return shows(kpi.value, reading(widget, rows, kpi));
     } catch (theSeedIsStillRunning) {
       return false;

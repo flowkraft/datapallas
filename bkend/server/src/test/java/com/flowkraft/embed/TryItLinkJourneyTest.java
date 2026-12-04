@@ -193,7 +193,7 @@ class TryItLinkJourneyTest {
 				"/api/reports/" + DASHBOARD + "/cube/" + CUBE_COMPONENT + "/query",
 				"{\"dimensions\":[\"Country\"],\"measures\":[\"Revenue\"]}", pageToken));
 		double germany = 0;
-		for (JsonNode row : cube.path("rows"))
+		for (JsonNode row : cube.path("data"))
 			if (GERMANY.equals(row.path("Country").asText()))
 				germany = row.path("Revenue").asDouble();
 		assertEquals(GERMAN_REVENUE, germany, 0.001, "the live cube answers the page's token: " + cube);

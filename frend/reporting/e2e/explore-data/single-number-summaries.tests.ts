@@ -27,7 +27,7 @@ import { canonicalize } from "./helpers/canonicalize";
 describe("Andrew (VP Sales) asks 'what did we spend on freight this year?' — SUM(Freight)", () => {
   const palette = groupWidgetsBySensibility(totalFreightKpiColumns, {
     isAggregated: true,
-    rowCount: totalFreightKpiResult.rowCount,
+    rowCount: totalFreightKpiResult.totalRows,
   });
 
   // | 20 | Total Freight KPI | 1 row × 1 measure |
@@ -109,7 +109,7 @@ describe("Progress widget auto-derives a 'nice round' goal", () => {
 describe("Andrew asks 'how many orders did we process this year?' — COUNT(*) = 79", () => {
   const palette = groupWidgetsBySensibility(orderCountKpiColumns, {
     isAggregated: true,
-    rowCount: orderCountKpiResult.rowCount,
+    rowCount: orderCountKpiResult.totalRows,
   });
 
   // | 29 | Order Count KPI | 1 row × 1 measure |
@@ -124,7 +124,7 @@ describe("Andrew asks 'how many orders did we process this year?' — COUNT(*) =
 describe("The CFO asks 'what's our total revenue?' — SUM(UnitPrice*Quantity) on Order Details", () => {
   const palette = groupWidgetsBySensibility(totalRevenueKpiColumns, {
     isAggregated: true,
-    rowCount: totalRevenueKpiResult.rowCount,
+    rowCount: totalRevenueKpiResult.totalRows,
   });
 
   // | 30 | Total Revenue KPI | 1 row × 1 measure |

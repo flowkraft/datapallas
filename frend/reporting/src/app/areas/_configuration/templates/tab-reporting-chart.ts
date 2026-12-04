@@ -90,7 +90,7 @@ export const tabReportingChartTemplate = `<ng-template
                   @if (reportDataResult) {
                     <div>
                       <br/>
-                      <p>Execution Time: {{ reportDataResult.executionTimeMillis }}ms</p>
+                      <p>Execution Time: {{ reportDataResult.executionTimeMs }}ms</p>
                       <p>Total Rows: {{ reportDataResult.data?.length || 0 }}</p>
                     </div>
                   }

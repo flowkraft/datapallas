@@ -88,7 +88,7 @@ data data[].YtdDeductions | number
 data data[].YtdGross | number
 data data[].YtdNet | number
 data entityCode | null
-data executionTimeMillis | number
+data executionTimeMs | number
 data last_page | number
 data renderedHtml | null
 data reportColumnNames | array
