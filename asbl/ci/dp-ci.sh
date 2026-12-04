@@ -1564,9 +1564,10 @@ win_prereq() {
 # A build killed at its cap (win_run_stop only ends the step's process tree) leaves the app stacks its tests
 # started running, and Docker Desktop's bind mounts keep their files open: after the killed run-all C #29,
 # nine flowkraft-ai-hub-* containers held testground\e2e\_apps\...\synapse\homeserver.log, and #30's
-# clean-testground retried for 20+ minutes until they were stopped by hand. Linux unlinks open files, and
-# its docker-server lane takes its stacks down itself. Only compose projects whose working directory is
-# inside this checkout's testground are touched, and without -v.
+# clean-testground retried for 20+ minutes until they were stopped by hand. Linux unlinks open files (its web
+# and electron lanes take leftovers down for another reason: e2e_stacks_down), and its docker-server lane
+# takes its stacks down itself. Only compose projects whose working directory is inside this checkout's
+# testground are touched, and without -v.
 # win_stacks_down server   also takes down, with -v, what the Docker server started through docker.sock: compose
 # records the working dir the server passed, which is the container's own /app or the bundle's folder in
 # whatever form Docker Desktop shows it to the container (the same rule as docker_server_down on Linux).
@@ -1593,6 +1594,30 @@ foreach (\$project in \$projects.Keys) {
   "WIN_E2E_LEFTOVER_STACK=\$project taken down"
 }
 PS
+}
+
+# e2e_stacks_down: the app containers an earlier run left up in this checkout's testground, stopped and removed before
+# the web and electron lanes reset it (clean-testground). A killed run leaves them, and so does a spec whose stop never
+# reaches the server after a failed start. Their bind mounts point into folders the reset deletes, and compose, finding
+# their config unchanged, keeps them as they are: in the Agora's e2e (2026-12-04) code-server stayed unhealthy
+# ("current working directory is outside of container mount namespace root") and the Agora never started.
+# The Linux side of win_stacks_down, but container by container, not by compose project: this engine also runs other
+# checkouts' stacks (an agent's own dev box), whose project names can be the same. Only containers whose compose
+# working directory is inside this checkout's testground are touched; their volumes and networks stay.
+e2e_stacks_down() {
+  local tg="$REPO/frend/reporting/testground/" left
+  left=$(docker ps -a --format '{{.ID}}|{{.Label "com.docker.compose.project"}}|{{.Label "com.docker.compose.project.working_dir"}}|{{.Names}}' |
+    awk -F'|' -v tg="$tg" '$2 != "" && index($3, tg) == 1') || { echo "!!! apps: could not list the containers left in $tg"; return 1; }
+  [ -n "$left" ] || return 0
+  # shellcheck disable=SC2046  # container ids, one word each
+  docker stop $(cut -d'|' -f1 <<< "$left") >/dev/null 2>&1
+  # shellcheck disable=SC2046
+  docker rm $(cut -d'|' -f1 <<< "$left") >/dev/null 2>&1
+  # judged by what is still there: one that went away meanwhile is fine
+  if docker ps -a --format '{{.ID}}' | grep -qxF -f <(cut -d'|' -f1 <<< "$left"); then
+    echo "!!! apps: could not take down the containers left in $tg: $(cut -d'|' -f4 <<< "$left" | tr '\n' ' ')"; return 1
+  fi
+  awk -F'|' '{ names[$2] = names[$2] " " $4 } END { for (p in names) print "E2E_LEFTOVER_STACK=" p " taken down:" names[p] }' <<< "$left" | sort
 }
 
 # Playwright workers that are killed leave their playwright-artifacts-* folders in %TEMP% behind: on 2026-10-20
@@ -3788,6 +3813,7 @@ print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v an
       # The product's startTestEmailServer.sh runs MailHog as a container named "mailhog" by default. On this
       # host another stack may use that name, so the e2e runs use their own container.
       export DATAPALLAS_TEST_EMAIL_SERVER_CONTAINER="${DATAPALLAS_TEST_EMAIL_SERVER_CONTAINER:-dp-e2e-mailhog}"
+      e2e_stacks_down || return 1
       (cd frend/reporting && npm run custom:clean-testground) || return 1
       # The loop lane serves the start page from the sources (`aihub_from_sources` above). E2E_PACKAGE
       # is what tells the two lanes apart: the task dispatch at the bottom sets it on the loop lane and
