@@ -54,7 +54,7 @@ public class ClickHouseAnalyticsService {
      */
     public PivotResponse executePivot(PivotRequest request) throws Exception {
         log.info("Executing ClickHouse pivot query for table: {}, aggregator: {}",
-                request.getTableName(), request.getAggregatorName());
+                request.getTable(), request.getAggregation());
 
         long startTime = System.currentTimeMillis();
 
@@ -81,7 +81,7 @@ public class ClickHouseAnalyticsService {
         PivotResponse.PivotMetadata metadata = response.getMetadata();
         metadata.setExecutionTimeMs(System.currentTimeMillis() - startTime);
         metadata.setTotalRows(results.size());
-        metadata.setAggregatorUsed(request.getAggregatorName());
+        metadata.setAggregatorUsed(request.getAggregation());
         metadata.setCached(false);
 
         log.info("ClickHouse pivot query completed in {}ms, returned {} rows",
@@ -147,8 +147,8 @@ public class ClickHouseAnalyticsService {
     /**
      * Check if an aggregator is supported.
      */
-    public boolean supportsAggregator(String aggregatorName) {
-        return sqlGenerator.supportsAggregator(aggregatorName);
+    public boolean supportsAggregator(String aggregation) {
+        return sqlGenerator.supportsAggregator(aggregation);
     }
 
     /**
@@ -157,7 +157,7 @@ public class ClickHouseAnalyticsService {
     public Map<String, String> getAggregatorDisplayNames() {
         Map<String, String> displayNames = new HashMap<>();
         for (AggregatorType type : AggregatorType.values()) {
-            displayNames.put(type.name(), type.getDisplayName());
+            displayNames.put(type.getWord(), type.getDisplayName());
         }
         return displayNames;
     }

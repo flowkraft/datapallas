@@ -51,11 +51,11 @@ public class ScriptDataPivotTypesTest {
 			service.createTableFromData(conn, "e2e_orders", data, Arrays.asList("status", "channel", "total_amount"));
 
 			PivotRequest request = new PivotRequest();
-			request.setTableName("e2e_orders");
+			request.setTable("e2e_orders");
 			request.setRows(Arrays.asList("status"));
 			request.setCols(Arrays.asList("channel"));
-			request.setVals(Arrays.asList("total_amount"));
-			request.setAggregatorName("Sum");
+			request.setValues(Arrays.asList("total_amount"));
+			request.setAggregation("sum");
 			String sql = new DuckDBPivotProcessor().generateSQL(request);
 
 			Map<String, Double> cells = new HashMap<>();
@@ -106,11 +106,11 @@ public class ScriptDataPivotTypesTest {
 			}
 
 			PivotRequest request = new PivotRequest();
-			request.setTableName("e2e_orders");
+			request.setTable("e2e_orders");
 			request.setRows(Arrays.asList("status"));
 			request.setCols(Arrays.asList("channel"));
-			request.setVals(Arrays.asList("total_amount"));
-			request.setAggregatorName("Sum");
+			request.setValues(Arrays.asList("total_amount"));
+			request.setAggregation("sum");
 			String sql = new DuckDBPivotProcessor().generateSQL(request);
 
 			Map<String, Double> cells = new HashMap<>();

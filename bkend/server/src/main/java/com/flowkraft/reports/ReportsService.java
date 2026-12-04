@@ -629,14 +629,8 @@ public class ReportsService {
 					if (chartOptions.getOptions() != null && !chartOptions.getOptions().isEmpty()) {
 						configDetails.chartOptions.put("options", chartOptions.getOptions());
 					}
-					if (chartOptions.getLabels() != null && !chartOptions.getLabels().isEmpty()) {
-						configDetails.chartOptions.put("labels", chartOptions.getLabels());
-					}
 					if (chartOptions.getDatasets() != null && !chartOptions.getDatasets().isEmpty()) {
 						configDetails.chartOptions.put("datasets", chartOptions.getDatasets());
-					}
-					if (chartOptions.getData() != null && !chartOptions.getData().isEmpty()) {
-						configDetails.chartOptions.put("data", chartOptions.getData());
 					}
 				}
 			} catch (Exception e) {
@@ -652,43 +646,7 @@ public class ReportsService {
 			try {
 				var pivotOptions = PivotTableOptionsParser.parseGroovyPivotTableDslCode(Files.readString(pivotConfigPath));
 				if (pivotOptions != null) {
-					configDetails.pivotTableOptions = new HashMap<>();
-					if (pivotOptions.getRows() != null && !pivotOptions.getRows().isEmpty()) {
-						configDetails.pivotTableOptions.put("rows", pivotOptions.getRows());
-					}
-					if (pivotOptions.getCols() != null && !pivotOptions.getCols().isEmpty()) {
-						configDetails.pivotTableOptions.put("cols", pivotOptions.getCols());
-					}
-					if (pivotOptions.getVals() != null && !pivotOptions.getVals().isEmpty()) {
-						configDetails.pivotTableOptions.put("vals", pivotOptions.getVals());
-					}
-					if (pivotOptions.getAggregatorName() != null) {
-						configDetails.pivotTableOptions.put("aggregatorName", pivotOptions.getAggregatorName());
-					}
-					if (pivotOptions.getRendererName() != null) {
-						configDetails.pivotTableOptions.put("rendererName", pivotOptions.getRendererName());
-					}
-					if (pivotOptions.getRowOrder() != null) {
-						configDetails.pivotTableOptions.put("rowOrder", pivotOptions.getRowOrder());
-					}
-					if (pivotOptions.getColOrder() != null) {
-						configDetails.pivotTableOptions.put("colOrder", pivotOptions.getColOrder());
-					}
-					if (pivotOptions.getRowTotals() != null) {
-						configDetails.pivotTableOptions.put("rowTotals", pivotOptions.getRowTotals());
-					}
-					if (pivotOptions.getColTotals() != null) {
-						configDetails.pivotTableOptions.put("colTotals", pivotOptions.getColTotals());
-					}
-					if (pivotOptions.getValueFilter() != null && !pivotOptions.getValueFilter().isEmpty()) {
-						configDetails.pivotTableOptions.put("valueFilter", pivotOptions.getValueFilter());
-					}
-					if (pivotOptions.getOptions() != null && !pivotOptions.getOptions().isEmpty()) {
-						configDetails.pivotTableOptions.put("options", pivotOptions.getOptions());
-					}
-					if (pivotOptions.getData() != null && !pivotOptions.getData().isEmpty()) {
-						configDetails.pivotTableOptions.put("data", pivotOptions.getData());
-					}
+					configDetails.pivotTableOptions = new HashMap<>(pivotOptions.toConfigMap());
 				}
 			} catch (Exception e) {
 				log.error("Failed to parse Pivot Table DSL for {}: {}", folderName, e.getMessage(), e);
@@ -922,14 +880,8 @@ public class ReportsService {
 								if (chartOptions.getOptions() != null && !chartOptions.getOptions().isEmpty()) {
 									configFile.chartOptions.put("options", chartOptions.getOptions());
 								}
-								if (chartOptions.getLabels() != null && !chartOptions.getLabels().isEmpty()) {
-									configFile.chartOptions.put("labels", chartOptions.getLabels());
-								}
 								if (chartOptions.getDatasets() != null && !chartOptions.getDatasets().isEmpty()) {
 									configFile.chartOptions.put("datasets", chartOptions.getDatasets());
-								}
-								if (chartOptions.getData() != null && !chartOptions.getData().isEmpty()) {
-									configFile.chartOptions.put("data", chartOptions.getData());
 								}
 							}
 						} catch (Exception e) {
@@ -945,43 +897,7 @@ public class ReportsService {
 						try {
 							var pivotOptions = PivotTableOptionsParser.parseGroovyPivotTableDslCode(Files.readString(pivotConfigPath));
 							if (pivotOptions != null) {
-								configFile.pivotTableOptions = new HashMap<>();
-								if (pivotOptions.getRows() != null && !pivotOptions.getRows().isEmpty()) {
-									configFile.pivotTableOptions.put("rows", pivotOptions.getRows());
-								}
-								if (pivotOptions.getCols() != null && !pivotOptions.getCols().isEmpty()) {
-									configFile.pivotTableOptions.put("cols", pivotOptions.getCols());
-								}
-								if (pivotOptions.getVals() != null && !pivotOptions.getVals().isEmpty()) {
-									configFile.pivotTableOptions.put("vals", pivotOptions.getVals());
-								}
-								if (pivotOptions.getAggregatorName() != null) {
-									configFile.pivotTableOptions.put("aggregatorName", pivotOptions.getAggregatorName());
-								}
-								if (pivotOptions.getRendererName() != null) {
-									configFile.pivotTableOptions.put("rendererName", pivotOptions.getRendererName());
-								}
-								if (pivotOptions.getRowOrder() != null) {
-									configFile.pivotTableOptions.put("rowOrder", pivotOptions.getRowOrder());
-								}
-								if (pivotOptions.getColOrder() != null) {
-									configFile.pivotTableOptions.put("colOrder", pivotOptions.getColOrder());
-								}
-								if (pivotOptions.getRowTotals() != null) {
-									configFile.pivotTableOptions.put("rowTotals", pivotOptions.getRowTotals());
-								}
-								if (pivotOptions.getColTotals() != null) {
-									configFile.pivotTableOptions.put("colTotals", pivotOptions.getColTotals());
-								}
-								if (pivotOptions.getValueFilter() != null && !pivotOptions.getValueFilter().isEmpty()) {
-									configFile.pivotTableOptions.put("valueFilter", pivotOptions.getValueFilter());
-								}
-								if (pivotOptions.getOptions() != null && !pivotOptions.getOptions().isEmpty()) {
-									configFile.pivotTableOptions.put("options", pivotOptions.getOptions());
-								}
-								if (pivotOptions.getData() != null && !pivotOptions.getData().isEmpty()) {
-									configFile.pivotTableOptions.put("data", pivotOptions.getData());
-								}
+								configFile.pivotTableOptions = new HashMap<>(pivotOptions.toConfigMap());
 							}
 						} catch (Exception e) {
 							log.error("Failed to parse Pivot Table DSL for {}: {}", configFile.folderName, e.getMessage(), e);

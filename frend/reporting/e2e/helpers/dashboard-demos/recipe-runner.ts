@@ -516,7 +516,7 @@ async function chooseWritten(page: Page, selector: string, value: string): Promi
   await select.selectOption(value);
 }
 
-/** Drag a field chip into a pivot zone (`rows`, `cols`, `vals`) with the mouse, as a person does. */
+/** Drag a field chip into a pivot zone (`rows`, `cols`, `vals` = Values) with the mouse, as a person does. */
 async function dragPivotField(page: Page, field: string, zone: 'rows' | 'cols' | 'vals'): Promise<void> {
   await dragPivotChip(page, field, zone);
   await page.locator(`[id="btnDragPivotField-${field}"]`).waitFor({ state: 'visible', timeout: 10_000 });
@@ -564,12 +564,12 @@ export async function dragPivotChip(page: Page, field: string, zone: 'rows' | 'c
 
 /**
  * A pivot said by its panel, with no DSL pasted: every field back to the available list, then
- * dragged into its zone in order, then the aggregation, the renderer, both totals and both axis
+ * dragged into its zone in order, then the aggregation, the type, both totals and both axis
  * orders, each written down as the shipped one says it.
  */
 async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void> {
   const dsl = (config.dslConfig ?? {}) as {
-    rows?: string[]; cols?: string[]; vals?: string[]; aggregatorName?: string; rendererName?: string;
+    rows?: string[]; cols?: string[]; values?: string[]; aggregation?: string; type?: string;
     rowOrder?: string; colOrder?: string; rowTotals?: boolean; colTotals?: boolean;
   };
   await page.locator('#btnDisplayTab').click();
@@ -580,11 +580,12 @@ async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void
     await assigned.first().click();
     await page.waitForTimeout(300);
   }
-  for (const zone of ['rows', 'cols', 'vals'] as const) {
-    for (const field of dsl[zone] ?? []) await dragPivotField(page, field, zone);
+  // The Values zone is `pivotZone-vals`.
+  for (const [key, zone] of [['rows', 'rows'], ['cols', 'cols'], ['values', 'vals']] as const) {
+    for (const field of dsl[key] ?? []) await dragPivotField(page, field, zone);
   }
-  if (dsl.aggregatorName) await chooseWritten(page, '#selectPivotAggregation', dsl.aggregatorName);
-  if (dsl.rendererName) await chooseWritten(page, '#selectPivotRenderer', dsl.rendererName);
+  if (dsl.aggregation) await chooseWritten(page, '#selectPivotAggregation', dsl.aggregation);
+  if (dsl.type) await chooseWritten(page, '#selectPivotRenderer', dsl.type);
   for (const [key, id] of [['rowTotals', '#chkPivotRowTotals'], ['colTotals', '#chkPivotColTotals']] as const) {
     const want = dsl[key];
     if (want === undefined) continue;
@@ -605,16 +606,19 @@ async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void
 /** A Tabulator: layout, pagination, rows per page, theme, hidden columns, column titles. */
 async function doTabulator(page: Page, config: DisplayConfig, current: Current): Promise<void> {
   const dsl = (config.dslConfig ?? {}) as {
-    layout?: string; pagination?: boolean; paginationSize?: number; theme?: string;
-    autoColumnsDefinitions?: Array<{ field: string; visible?: boolean }>;
+    options?: {
+      layout?: string; pagination?: boolean; paginationSize?: number; theme?: string;
+      autoColumnsDefinitions?: Array<{ field: string; visible?: boolean }>;
+    };
   };
+  const options = dsl.options ?? {};
   await setTabulatorOptions(page, {
-    layout: dsl.layout,
-    pagination: dsl.pagination,
-    pageSize: dsl.pagination === false ? undefined : dsl.paginationSize,
-    theme: dsl.theme,
+    layout: options.layout,
+    pagination: options.pagination,
+    pageSize: options.pagination === false ? undefined : options.paginationSize,
+    theme: options.theme,
   });
-  const hidden = (dsl.autoColumnsDefinitions ?? []).filter((d) => d.visible === false).map((d) => d.field);
+  const hidden = (options.autoColumnsDefinitions ?? []).filter((d) => d.visible === false).map((d) => d.field);
   if (hidden.length > 0) await hideTabulatorColumns(page, hidden);
   await doColumnTitles(page, config, (field) => `btnColumnSettings-${current.widgetId}-${field}`);
 }

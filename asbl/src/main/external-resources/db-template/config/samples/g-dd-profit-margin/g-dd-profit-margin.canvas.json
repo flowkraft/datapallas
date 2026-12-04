@@ -348,11 +348,11 @@
             "cols": [
               "OrderedAt"
             ],
-            "vals": [
+            "values": [
               "MarginPct"
             ],
-            "aggregatorName": "Average",
-            "rendererName": "Table Heatmap",
+            "aggregation": "average",
+            "type": "heatmap",
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z",
             "rowTotals": false,

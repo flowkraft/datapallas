@@ -950,10 +950,10 @@ test.describe('REST — Analytics', () => {
     expect(response.ok).toBeTruthy();
     const body = await response.json();
     expect(Array.isArray(body)).toBeTruthy();
-    // Actual list (uppercase): SUM, COUNT, COUNT_UNIQUE, AVERAGE, MAX, MIN,
-    // MEDIAN, MODE, STDDEV, VARIANCE, … — assert the two foundational ones.
-    expect(body).toContain('COUNT');
-    expect(body).toContain('SUM');
+    // The list is the aggregation words: sum, count, countUnique, average, maximum, minimum,
+    // median, mode, standardDeviation, variance, … — assert the two foundational ones.
+    expect(body).toContain('count');
+    expect(body).toContain('sum');
     expect(body.length).toBeGreaterThanOrEqual(4);
   });
 });

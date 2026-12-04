@@ -41,25 +41,24 @@ pivotTable {
   // ─────────────────────────────────────────────────────────────────────────────
   // VALUE FIELDS - which columns to aggregate
   // ─────────────────────────────────────────────────────────────────────────────
-  vals 'revenue'
+  values 'revenue'
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // AGGREGATOR - how to combine values
+  // AGGREGATION - how to combine the values
   // ─────────────────────────────────────────────────────────────────────────────
-  // Available aggregators:
-  // Count, Count Unique Values, List Unique Values, Sum, Integer Sum, Average, Median,
-  // Sample Variance, Sample Standard Deviation, Minimum, Maximum, First, Last,
-  // Sum over Sum, Sum as Fraction of Total, Sum as Fraction of Rows, Sum as Fraction of Columns,
-  // Count as Fraction of Total, Count as Fraction of Rows, Count as Fraction of Columns
-  aggregatorName 'Sum'
+  // One of: count, countUnique, listUnique, sum, integerSum, average, median,
+  // sampleVariance, sampleStandardDeviation, minimum, maximum, first, last,
+  // sumOverSum, sumAsFractionOfTotal, sumAsFractionOfRows, sumAsFractionOfColumns,
+  // countAsFractionOfTotal, countAsFractionOfRows, countAsFractionOfColumns
+  aggregation 'sum'
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // RENDERER - how to display the pivot table
+  // TYPE - how to display the pivot
   // ─────────────────────────────────────────────────────────────────────────────
-  // Available renderers:
-  // Table, Table Heatmap, Table Col Heatmap, Table Row Heatmap, Exportable TSV
-  // (Plotly renderers if available: Grouped Column Chart, Stacked Column Chart, etc.)
-  rendererName 'Table'
+  // One of: table, heatmap, columnHeatmap, rowHeatmap, groupedColumnChart,
+  // stackedColumnChart, groupedBarChart, stackedBarChart, lineChart, dotChart,
+  // areaChart, scatterChart, pieChart, doughnutChart
+  type 'table'
 
   // ─────────────────────────────────────────────────────────────────────────────
   // SORTING - row and column sort order
@@ -69,44 +68,37 @@ pivotTable {
   colOrder 'key_a_to_z'
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // VALUE FILTER - exclude specific values from the pivot
+  // EXCLUDE - values left out of the pivot: the field, then its values
   // ─────────────────────────────────────────────────────────────────────────────
-  valueFilter {
-    // Exclude specific values from a column
-    // filter 'status', exclude: ['Inactive', 'Pending']
-    // filter 'region', exclude: ['Unknown']
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // DERIVED ATTRIBUTES - compute new fields from existing data
-  // ─────────────────────────────────────────────────────────────────────────────
-  // derivedAttributes {
-  //   'Fiscal Quarter' 'dateFormat(orderDate, "%Y-Q%q")'   // 2024-Q3
-  //   'Year'           'dateFormat(orderDate, "%Y")'        // 2024
-  //   'Month'          'dateFormat(orderDate, "%Y-%m")'     // 2024-07
+  // exclude {
+  //   status 'Inactive', 'Pending'
+  //   region 'Unknown'
   // }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // CUSTOM SORTERS - control the display order of dimension values
-  // ─────────────────────────────────────────────────────────────────────────────
-  // sorters {
-  //   sorter 'priority', order: ['Critical', 'High', 'Medium', 'Low']
-  //   sorter 'region',   order: ['West', 'Central', 'East']
-  // }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // FIELD VISIBILITY - control which fields appear in the UI
-  // ─────────────────────────────────────────────────────────────────────────────
-  // hiddenAttributes 'id', 'internal_code'          // hide from everywhere
-  // hiddenFromAggregators 'name', 'description'     // hide from value dropdown
-  // hiddenFromDragDrop 'total'                      // hide from drag areas
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // OPTIONS - additional pivot table options
+  // OPTIONS - tuning of the pivot's own controls
   // ─────────────────────────────────────────────────────────────────────────────
   options {
     menuLimit 500                // max values to show in filter dropdowns
     // unusedOrientationCutoff 85  // layout threshold: horizontal if fewer chars
+
+    // Field visibility in the pivot's controls
+    // hiddenAttributes 'id', 'internal_code'          // hide from everywhere
+    // hiddenFromAggregators 'name', 'description'     // hide from the value dropdown
+    // hiddenFromDragDrop 'total'                      // hide from the drag areas
+
+    // Display order of a field's values
+    // sorters {
+    //   priority 'Critical', 'High', 'Medium', 'Low'
+    //   region 'West', 'Central', 'East'
+    // }
+
+    // New fields computed from existing ones
+    // derivedAttributes {
+    //   fiscalQuarter 'dateFormat(orderDate, "%Y-Q%q")'   // 2024-Q3
+    //   year          'dateFormat(orderDate, "%Y")'        // 2024
+    //   month         'dateFormat(orderDate, "%Y-%m")'     // 2024-07
+    // }
   }
 }
 </EXAMPLE_DSL>
@@ -115,8 +107,8 @@ Generate a Pivot Table DSL configuration script based on the requirement above. 
 
 IMPORTANT — be minimalistic:
 - The pivot table's default configuration is already good. Your job is to add ONLY the minimum extra configuration needed to match the user's specific requirement — nothing more.
-- Do not set options that repeat the default behavior (e.g. do not set rowOrder, colOrder, rendererName, etc. unless the user specifically asked for non-default values).
-- Only specify rows, cols, vals, and aggregator that the user explicitly needs.
+- Do not set options that repeat the default behavior (e.g. do not set rowOrder, colOrder, type, etc. unless the user specifically asked for non-default values).
+- Only specify the rows, cols, values and aggregation that the user explicitly needs.
 - Do not add options "just in case" or for completeness.
 
 For more details and examples read: https://datapallas.com/docs/bi-analytics/web-components/pivottables

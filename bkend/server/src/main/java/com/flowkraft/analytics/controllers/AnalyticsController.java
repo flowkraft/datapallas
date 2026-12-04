@@ -140,28 +140,28 @@ public class AnalyticsController {
             throw new RuntimeException("No connection code found in reporting.xml for report: " + reportCode);
         }
 
-        // Load optional tableName from pivot DSL — let parse errors propagate (malformed DSL = bug to fix)
+        // Load the optional table from the pivot DSL — let parse errors propagate (malformed DSL = bug to fix)
         String tableName = null;
         java.nio.file.Path pivotConfigPath = reportDir.resolve(reportCode + "-pivot-config.groovy");
         if (java.nio.file.Files.exists(pivotConfigPath)) {
             String pivotDsl = java.nio.file.Files.readString(pivotConfigPath);
             com.flowkraft.reporting.dsl.pivottable.PivotTableOptions pivotOpts =
                 com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser.parseGroovyPivotTableDslCode(pivotDsl);
-            tableName = pivotOpts.getTableName();
+            tableName = pivotOpts.getTable();
             if (tableName != null && !tableName.isEmpty()) {
-                log.info("Using explicit tableName from pivot DSL: '{}'", tableName);
+                log.info("Using the table the pivot DSL names: '{}'", tableName);
             }
         }
 
-        // If no explicit tableName, use auto-plumbing sentinel
+        // If the DSL names no table, use the auto-plumbing sentinel
         if (tableName == null || tableName.isEmpty()) {
             tableName = "__SCRIPT_DATA__";
-            log.info("No explicit tableName in pivot DSL - will auto-plumb script data for report '{}'", reportCode);
+            log.info("The pivot DSL names no table - will auto-plumb script data for report '{}'", reportCode);
         }
 
         // Populate the request
         request.setConnectionId(connectionId);
-        request.setTableName(tableName);
+        request.setTable(tableName);
 
         // Smart auto-substitution: if client explicitly requests DuckDB but report has non-DuckDB connection,
         // auto-configure virtual DuckDB connection (only if not already DuckDB)
@@ -211,13 +211,13 @@ public class AnalyticsController {
      * {
      *   "rows": ["country", "city"],
      *   "cols": ["product_category"],
-     *   "vals": ["revenue"],
-     *   "aggregatorName": "Sum",
-     *   "valueFilter": { "year": { "2022": true } },
+     *   "values": ["revenue"],
+     *   "aggregation": "sum",
+     *   "exclude": { "year": ["2022"] },
      *   "params": { "region": "EU" }
      * }
      *
-     * {@code valueFilter} is the browser engine's: each attribute's values left out ({@code true}),
+     * {@code exclude} names each field's values left out, as the browser engine leaves them out,
      * so a pivot gives the same rows whichever engine runs it. {@code params} are the filters the
      * reader set, which a report of script data runs its script with.
      */
@@ -232,7 +232,7 @@ public class AnalyticsController {
 
     /**
      * The server-side pivot of a table, the author's: {@code POST /api/queries/pivot} with
-     * {@code connectionId} and {@code tableName} (and {@code engine}, or the connection's).
+     * {@code connectionId} and {@code table} (and {@code engine}, or the connection's).
      */
     @Operation(summary = "The pivot of a table on a connection, aggregated on the server")
     @Tag(name = ApiAreas.QUERIES)
@@ -295,14 +295,14 @@ public class AnalyticsController {
                 request.setParams(reportingService.withRelativeDays(request.getParams(), request.getConnectionId()));
             } else {
                 log.info("Received pivot request for table: {}, engine: {}",
-                        request.getTableName(), request.getEngine());
+                        request.getTable(), request.getEngine());
             }
 
             if (request.getConnectionId() == null || request.getConnectionId().isEmpty()) {
                 return ResponseEntity.badRequest()
                         .body(createErrorResponse("connectionId is required"));
             }
-            if (request.getTableName() == null || request.getTableName().isEmpty()) {
+            if (request.getTable() == null || request.getTable().isEmpty()) {
                 return ResponseEntity.badRequest()
                         .body(createErrorResponse("tableName is required"));
             }
@@ -343,8 +343,8 @@ public class AnalyticsController {
             if (response.getMetadata().getAvailableColumns() == null
                     || response.getMetadata().getAvailableColumns().isEmpty()) {
                 java.util.List<String> availableColumns = "clickhouse".equals(engine)
-                        ? clickHouseService.getTableColumns(request.getConnectionId(), request.getTableName())
-                        : duckDBService.getTableColumns(request.getConnectionId(), request.getTableName());
+                        ? clickHouseService.getTableColumns(request.getConnectionId(), request.getTable())
+                        : duckDBService.getTableColumns(request.getConnectionId(), request.getTable());
                 if (availableColumns != null) {
                     response.getMetadata().setAvailableColumns(availableColumns);
                 }

@@ -466,17 +466,11 @@ ORDER BY cohort, m.month`,
       widget: 'pivot',
       config: { widgetTitle: 'Subscribers still active, by cohort, %' },
       dsl: `pivotTable {
-  rows([
-    'cohort'
-  ])
-  cols([
-    'month'
-  ])
-  vals([
-    'retained_pct'
-  ])
-  aggregatorName 'Average'
-  rendererName 'Table Heatmap'
+  rows 'cohort'
+  cols 'month'
+  values 'retained_pct'
+  aggregation 'average'
+  type 'heatmap'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
   rowTotals false

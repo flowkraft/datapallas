@@ -17,9 +17,7 @@ public class ChartOptions {
 	private String labelField; // Which column to use for X-axis labels
 	private String seriesField; // Optional pivot column — frontend splits rows into one dataset per distinct value
 	private Map<String, Object> options = new LinkedHashMap<>();
-	private List<String> labels = new ArrayList<>(); // Explicit labels override
 	private List<Map<String,Object>> datasets = new ArrayList<>(); // Series/dataset configurations
-	private List<Map<String,Object>> data = new ArrayList<>(); // Optional data override
 	/**
 	 * Whether a click on a bar of this chart selects the value its label stands for, the way a
 	 * slicer pick does ({@code clicksFilter} in the chart's DSL). Null means the author never
@@ -63,14 +61,8 @@ public class ChartOptions {
 	public Map<String, Object> getOptions() { return options; }
 	public void setOptions(Map<String, Object> options) { this.options = options; }
 
-	public List<String> getLabels() { return labels; }
-	public void setLabels(List<String> labels) { this.labels = labels; }
-
 	public List<Map<String, Object>> getDatasets() { return datasets; }
 	public void setDatasets(List<Map<String, Object>> datasets) { this.datasets = datasets; }
-
-	public List<Map<String, Object>> getData() { return data; }
-	public void setData(List<Map<String, Object>> data) { this.data = data; }
 
 	public Boolean getClicksFilter() { return clicksFilter; }
 	public void setClicksFilter(Boolean clicksFilter) { this.clicksFilter = clicksFilter; }

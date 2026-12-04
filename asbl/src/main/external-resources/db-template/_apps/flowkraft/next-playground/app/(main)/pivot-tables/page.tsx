@@ -31,9 +31,9 @@ const pivotCategories: PivotCategory[] = [
   {
     name: "Filtering & Sorting",
     examples: [
-      { id: "filteredByStatus", title: "Value Filter", desc: "valueFilter removes specific dimension values before any calculation runs. Here Inactive and Pending records are excluded — only Active revenue shown." },
+      { id: "filteredByStatus", title: "Value Filter", desc: "exclude removes specific dimension values before any calculation runs. Here Inactive and Pending records are excluded — only Active revenue shown." },
       { id: "sortedRevenue", title: "Sorted by Value Descending", desc: "rowOrder value_z_to_a ranks rows by aggregated total (highest revenue first), colOrder key_a_to_z keeps years chronological. Standard executive summary layout." },
-      { id: "customSorters", title: "Custom Sort Order", desc: "sorters overrides alphabetical ordering with a business-specific sequence: West → Central → East → International, matching sales org structure." },
+      { id: "customSorters", title: "Custom Sort Order", desc: "sorters (inside options) overrides alphabetical ordering with a business-specific sequence: West → Central → East → International, matching sales org structure." },
     ],
   },
   {
@@ -55,8 +55,8 @@ const pivotCategories: PivotCategory[] = [
   {
     name: "Advanced",
     examples: [
-      { id: "derivedAttributes", title: "Derived Attributes (Year from Date)", desc: "derivedAttributes creates new dimensions from existing fields at render time — year and quarter extracted from raw orderDate timestamps." },
-      { id: "fieldVisibility", title: "Field Visibility Controls", desc: "Three levels: hiddenAttributes removes fields entirely (IDs), hiddenFromAggregators prevents sum/avg (names), hiddenFromDragDrop locks fields in place." },
+      { id: "derivedAttributes", title: "Derived Attributes (Year from Date)", desc: "derivedAttributes (inside options) creates new dimensions from existing fields at render time — year and quarter extracted from raw orderDate timestamps." },
+      { id: "fieldVisibility", title: "Field Visibility Controls", desc: "Three levels, all inside options: hiddenAttributes removes fields entirely (IDs), hiddenFromAggregators prevents sum/avg (names), hiddenFromDragDrop locks fields in place." },
     ],
   },
 ]

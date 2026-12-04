@@ -13,7 +13,7 @@ public class PivotRequest {
 
     /**
      * The report pivoted (e.g. "piv-northwind-warehouse-duckdb"), taken from the path of
-     * {@code POST /api/reports/{reportId}/pivot}; the server reads connectionId and tableName from its
+     * {@code POST /api/reports/{reportId}/pivot}; the server reads connectionId and table from its
      * settings. Never sent in the body.
      */
     private String reportId;
@@ -37,16 +37,16 @@ public class PivotRequest {
     private String connectionId;
 
     /** The table: read from the report's settings, or sent by the author, as connectionId. */
-    private String tableName;
+    private String table;
 
     private String engine = "duckdb";  // Backend engine: "duckdb" or "clickhouse" (default: duckdb)
     private List<String> rows = new ArrayList<>();
     private List<String> cols = new ArrayList<>();
-    private List<String> vals = new ArrayList<>();
-    private String aggregatorName = "Count";
-    // The values left out, per attribute, as the browser engine reads them:
-    // { "region": { "North": true } } leaves North out and keeps every other region.
-    private Map<String, Map<String, Boolean>> valueFilter = new HashMap<>();
+    private List<String> values = new ArrayList<>();
+    // How the cells are computed, as a word: "count", "sum", "countUnique", ...
+    private String aggregation = "count";
+    // The values left out, per field: { "region": ["North"] } keeps every other region.
+    private Map<String, List<String>> exclude = new HashMap<>();
     private String rowOrder = "key_a_to_z";
     private String colOrder = "key_a_to_z";
     private boolean includeSubtotals = false;
@@ -65,9 +65,9 @@ public class PivotRequest {
     public PivotRequest() {
     }
 
-    public PivotRequest(String connectionId, String tableName) {
+    public PivotRequest(String connectionId, String table) {
         this.connectionId = connectionId;
-        this.tableName = tableName;
+        this.table = table;
     }
 
     // Getters and Setters
@@ -103,12 +103,12 @@ public class PivotRequest {
         this.connectionId = connectionId;
     }
 
-    public String getTableName() {
-        return tableName;
+    public String getTable() {
+        return table;
     }
 
-    public void setTableName(String tableName) {
-        this.tableName = tableName;
+    public void setTable(String table) {
+        this.table = table;
     }
 
     public String getEngine() {
@@ -135,28 +135,28 @@ public class PivotRequest {
         this.cols = cols;
     }
 
-    public List<String> getVals() {
-        return vals;
+    public List<String> getValues() {
+        return values;
     }
 
-    public void setVals(List<String> vals) {
-        this.vals = vals;
+    public void setValues(List<String> values) {
+        this.values = values;
     }
 
-    public String getAggregatorName() {
-        return aggregatorName;
+    public String getAggregation() {
+        return aggregation;
     }
 
-    public void setAggregatorName(String aggregatorName) {
-        this.aggregatorName = aggregatorName;
+    public void setAggregation(String aggregation) {
+        this.aggregation = aggregation;
     }
 
-    public Map<String, Map<String, Boolean>> getValueFilter() {
-        return valueFilter;
+    public Map<String, List<String>> getExclude() {
+        return exclude;
     }
 
-    public void setValueFilter(Map<String, Map<String, Boolean>> valueFilter) {
-        this.valueFilter = valueFilter;
+    public void setExclude(Map<String, List<String>> exclude) {
+        this.exclude = exclude;
     }
 
     public String getRowOrder() {
@@ -251,13 +251,13 @@ public class PivotRequest {
     public String toString() {
         return "PivotRequest{" +
                 "connectionId='" + connectionId + '\'' +
-                ", tableName='" + tableName + '\'' +
+                ", table='" + table + '\'' +
                 ", engine='" + engine + '\'' +
                 ", rows=" + rows +
                 ", cols=" + cols +
-                ", vals=" + vals +
-                ", aggregatorName='" + aggregatorName + '\'' +
-                ", valueFilter=" + valueFilter +
+                ", values=" + values +
+                ", aggregation='" + aggregation + '\'' +
+                ", exclude=" + exclude +
                 ", rowOrder='" + rowOrder + '\'' +
                 ", colOrder='" + colOrder + '\'' +
                 ", includeSubtotals=" + includeSubtotals +

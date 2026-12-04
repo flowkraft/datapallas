@@ -528,15 +528,15 @@
         "displayConfig": {
           "widgetTitle": "Subscribers still active, by cohort, %",
           "dslConfig": {
-            "aggregatorName": "Average",
-            "rendererName": "Table Heatmap",
+            "aggregation": "average",
+            "type": "heatmap",
             "rows": [
               "cohort"
             ],
             "cols": [
               "month"
             ],
-            "vals": [
+            "values": [
               "retained_pct"
             ],
             "rowTotals": false,

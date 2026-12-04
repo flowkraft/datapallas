@@ -538,11 +538,13 @@ ORDER BY days_overdue DESC`,
       config: {
         widgetTitle: 'Overdue invoices',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 12,
-          theme: 'midnight',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 12,
+            theme: 'midnight',
+          },
         },
         columnSettings: {
           invoice_no: { columnTitle: 'Invoice' },

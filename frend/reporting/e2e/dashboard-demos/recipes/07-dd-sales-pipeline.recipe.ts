@@ -414,7 +414,7 @@ ORDER BY win_rate_pct DESC`,
     {
       kind: 'displayConfig',
       widget: 'tabulator',
-      config: { widgetTitle: 'Open deals closing in the window', dslConfig: { layout: 'fitColumns', autoColumns: true, theme: 'modern' } },
+      config: { widgetTitle: 'Open deals closing in the window', dslConfig: { options: { layout: 'fitColumns', autoColumns: true, theme: 'modern' } } },
       shot: {
         title: 'Set up open deals',
         caption: 'On the **Display** tab, set the table\'s layout, page size and columns.',

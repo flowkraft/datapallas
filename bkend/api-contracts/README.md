@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T06:30:31Z, tmux kraft-dp-api-contracts): RUNNING — TODO 28 ticked (DSL conventions settled in README, glossary, DSLPrinciplesReadme); committing, then TODO 29
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T07:23:52Z, tmux kraft-dp-api-contracts): RUNNING — TODO 29: server, contract and parser checks green; a last lane rerun after aligning rb-chart type
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1082,12 +1082,15 @@ Groovy DSLs and data scripts (re-check each; counts from the shipped files):
   `CubeSqlGenerator.java:80,361`, the four cube AI prompts; other comments do too (`LimitsService.java:32`,
   `EmbedTokenService.java:39`, `CallerAttributes.java:25`, `explore-data-visualizations.spec.ts:1293-1297`). A join
   names its table with `name` (`join { name 'cube_demo.crm_accounts'; sql '...' }`).
-- `pivotTable` takes pivottable.js's option names, library internals included: `aggregatorName 'Sum'`, `rendererName
+- ~~`pivotTable` takes pivottable.js's option names, library internals included: `aggregatorName 'Sum'`, `rendererName
   'Table'` (a display name as a value), `hiddenFromDragDrop`, `unusedOrientationCutoff`, `menuLimit`, next to `rows`,
-  `cols`, `vals`.
+  `cols`, `vals`.~~ (fixed, TODO 29: `values`, `aggregation 'sum'`, `type 'heatmap'` as words, `exclude { field
+  'a', 'b' }`, `table`; the tuning lives in `options { }`; the server's pivot request and rb-pivot-table take the
+  same names.)
 - The same concept under several keywords: the column a thing reads (`field` in tabulator columns, slicers and chart
-  datasets; `labelField`, `seriesField`; pivot's `vals`), the name a person sees (`label` in chart datasets, slicers
-  and parameters; `title` in tabulator columns).
+  datasets; `labelField`, `seriesField`; ~~pivot's `vals`~~), the name a person sees (`label` in chart datasets, slicers
+  and parameters; ~~`title` in tabulator columns~~). (TODO 29: pivot's `values`, a tabulator column's `label`; the
+  cube's `title` is TODO 32's.)
 - The data scripts carry Java ceremony and copied protocol (53 shipped `*-script.groovy`): 41 begin with imports; 41
   read the parameters through `ctx.variables.getUserVariables(ctx.token ?: '')` and convert them themselves
   (`LocalDate.parse` with a `DateTimeFormatter`, `ParameterTypes.typed` inside a copied closure, comma lists split by
@@ -1316,7 +1319,7 @@ endpoints with no command are their areas' own, listed by area on the contracts 
    | Dependent filter options (cube dimension) | `POST cube/{componentId}/filter-options` | `POST /cubes/{cubeId}/filter-options` | verb, `dimension` and `search`, the answer `{values, truncated}`; the author adds where to ask (`cubeName`, `connectionId`), the viewer the dashboard's `params` |
    | Dependent filter options (report parameter) | `POST parameter-options` | - | viewer only: a report's parameters exist once it is a report |
    | The SQL behind a widget (cube) | `POST cube/{componentId}/sql` | `POST /cubes/{cubeId}/sql` (`POST /cubes/sql` for DSL not saved yet) | verb, the structured request (`dimensions`, `measures`, `segments`, `granularities`, `filters`, `order`, `limit`), `{sql, dialect}`; the author's answer adds `params`, the viewer's `exportSql` when the cube has parameters |
-   | The pivot | `POST pivot` | `POST /queries/pivot` with `connectionId` and `tableName` | one `PivotRequest` for the server engines and the browser engine: `valueFilter` `{attribute: {value: true}}` = the values left out |
+   | The pivot | `POST pivot` | `POST /queries/pivot` with `connectionId` and `table` | one `PivotRequest` for the server engines and the browser engine: `values`, `aggregation` as a word, `exclude` `{field: [values left out]}` |
 
 The helper areas stay catch-all where they are (Areas above). Swagger groups the endpoints by area (OpenAPI tags),
 each with a one-line summary.
@@ -1334,7 +1337,7 @@ groups and verbs a CLI user expects, never a URL's shape; REST keeps its nouns a
 `embed-token`, `component-id`, `report-params`, `test-mode`), sends `dataFetched` with the rows shape, `fetchError`
 when a request fails and `renderError` when drawing fails, and has `reload(params)`. Interaction events name what
 happened (`rowClick`, `crossFilterSelect`). Widgets that wrap a library take its settings as one `options` object.
-Names borrowed from a library the users know stay (rb-pivot-table's `rows`, `cols`, `vals` from pivottable.js) and are
+Names borrowed from a library the users know stay (rb-pivot-table's `rows`, `cols` from pivottable.js) and are
 listed as exceptions.
 
 **Groovy DSLs and data scripts** (settled by TODO 28; `DSLPrinciplesReadme.java` carries the same rules). A DSL is
@@ -2295,7 +2298,7 @@ TODOs 31-32 (cube): the named-item form (`dimension('country') { ... }`, `measur
 TODO 33 (data scripts): bindings `params`, `component('id') { }`, `query(sql)`, the common imports implicit; `ctx` unchanged.
 TODO 34 (JSON-only): `field` for the column a widget reads (trend's and sankey's `valueField`, map's `metric`), `<role>Field` for a second one (map `regionField`/`latitudeField`/`longitudeField` for `dimension`/`latField`/`lonField`, sankey `sourceField`/`targetField`), `label`, `format` (value's `decimals` folds in), one name for the value widget (value).
 Tests: server build green; glossary.test 3/3; KeywordRulesSpec, KeywordsSpec, GlossaryNamesSpec green with the four entries listed. UI specs touched: none.
-- [ ] 29. The widget DSLs: `chart`, `tabulator`, `pivotTable`, `slicer`. Apply TODO 28's list to each: keywords
+- [x] 29. The widget DSLs: `chart`, `tabulator`, `pivotTable`, `slicer`. Apply TODO 28's list to each: keywords
   renamed to what they mean, needless ones removed or merged, library tuning an author rarely needs left to the
   library's own `options` block, one named-item form, one keyword per shared concept. Each change moves in the same
   run with everything that writes or reads it: the `*Script` class and parser, `BlockFormRules` and the emitter, the
@@ -2305,6 +2308,11 @@ Tests: server build green; glossary.test 3/3; KeywordRulesSpec, KeywordsSpec, Gl
   `SlicerOptionsParserTest`, `DslFullRoundTripTest`; run one class at a time, TESTS). Done when: `dsl/keywords.txt`
   shows the intended changes, the DSL rule tests pass with the fixed entries removed from `known-departures.json`,
   TODO 6's test parses every shipped file, and the parser tests pass.
+Ticked 2026-12-04. pivotTable: `rows`/`cols`/`values` (varargs), `aggregation` and `type` as words, `rowOrder`, `colOrder`, `rowTotals`, `colTotals`, `exclude { status 'Inactive', 'Pending' }`, `table`, and the pivot's tuning (hidden fields, menuLimit, unusedOrientationCutoff, sorters, derivedAttributes) in `options { }`; the List forms, `data(List)`, `vals`, `aggregatorName`, `rendererName`, `tableName`, `valueFilter` are gone. tabulator: `height`, `clicksFilter` (a keyword now), `options { every Tabulator setting + theme }`, `columns { column { label ...; any Tabulator column setting } }`; `column(Map)`, `data(List)`, column `title` and every top-level setting are gone, an unknown top-level keyword is an error. chart: `labels(List)`, `data(List)`, `dataset(Map)`, a `dataset { }` straight in `data { }`, the top-level `labelField`/`seriesField`/`datasets` and `options(Map)` are gone. slicer unchanged.
+Moved with them: `/config` pivotTableOptions = the DSL's words (`PivotTableOptions.toConfigMap`), chart `labels`/`data` no longer copied; the pivot request (`PivotRequest`: `values`, `aggregation`, `exclude {field: [values]}`, `table`; `AggregatorType` matched by word, `/pivot/aggregators` answers words); `BlockFormEmitter`'s root-inline mode removed (the roots are explicit methods now); `DashboardFileGenerator` (table seed `{options:{layout, autoColumns}}`, column `label`, autoColumnsDefinitions inside options keep Tabulator's `title`); rb-pivot-table props `values`, `aggregation`, `type`, `exclude`, `options`, methods `changeAggregation(word)`/`changeType(word)` (dropdowns still show the labels, button ids still built from them); rb-tabulator and rb-report turn a server config into Tabulator settings (`shared/tabulator-config.ts`, 3 units); rb-chart's `type` is `string` (empty = the config's), one type for `type` across widgets; the Agora's pivot/tabulator mappers, panels, widgets, defaults; Angular's dsl.service and the two preview tabs; 5 AI prompts, 2 skills, rb-webcomponents README; 16 pivot and 26 tabulator shipped configs and 29 canvases; keywords.txt; 4 KeywordRulesSpec entries removed from known-departures.json; endpoints.txt, 3 pivot answers files, custom-elements.json, glossary (the rb-pivot-table `vals` exception goes).
+Decided: a one-item list inside `options { }` comes back as a plain value and the readers take both; the Agora's pivot zone keeps the id `pivotZone-vals` (e2e); PivotWidget's too-large message still sets `el.options = {message}` (as before, no effect); the emitter writes `exclude { }`/`options { }` as blocks.
+Checks: PivotTableOptionsParserTest, TabulatorOptionsParserTest, ChartOptionsParserTest, ChartDslUnknownKeysTest, SlicerOptionsParserTest, DslFullRoundTripTest, Duck/ClickHousePivotProcessorTest, ScriptDataPivotTypesTest, CubeCountrySalesDashboardTest, CubeWidgetExportTest, WidgetHeadingExportTest, DashboardSettingsExport/DemosExportParity/DemosGallery/DemosDensityTest, ReportingServiceOptionsUsesTest, the 5 embed/iam journey tests, ConnectionLimitsEnforcementTest, DashboardAccessTest green (one class at a time); KeywordsSpec 200, KeywordRulesSpec 2, ShippedDslFilesSpec 149, GlossaryNamesSpec, EndpointsSpec 368, CallerUrlsSpec 153, AnswersSpec 3169 green; TS lane 88/88; wc units 363/363; svelte-check 9 (baseline), Agora and Angular tsc clean, e2e tsc 1 (baseline). Lint closed: unused import in ReportsController and pivot-data.ts, `(options as any)` in RbTabulator, the `@SuppressWarnings` casts the pivot test needed.
+UI specs touched (read only, not run), would they have failed without the update: dashboard-demos recipes (28) yes; recipe-runner.ts yes; canvas-parity.ts yes; self-service-portals-test-helper.ts yes; analytics-olap yes; canvas-mechanics yes; explore-data-use-cases yes; explore-data-visualizations yes (E-3); reporting-dashboards yes; reporting.screens yes; interface-client-rest yes; auth-authorization-server yes (the two /queries/pivot bodies with a table), the others no; auth-embed-share no; apps-grails-nextjs-pivot no; explore-data unit files (auto-pick-helpers, cross-dimensional, canvas-looking-at) yes.
 - [ ] 30. The `reportParameters` DSL in the same shape as the others, one block per parameter, e.g.
   `parameter('startDate') { type 'date'; label 'Start date'; defaultValue '2024-01-01'; required false; min
   '2020-01-01'; max endDate; control 'date'; format 'yyyy-MM-dd' }` (a hint; TODO 28 decides whether `constraints` and

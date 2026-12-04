@@ -9,9 +9,9 @@
  *
  *   pivotTable {            <- no name, no quotes, no parentheses
  *     rows 'region'
- *     vals 'revenue'
- *     aggregatorName 'Sum'
- *     rendererName 'Table'
+ *     values 'revenue'
+ *     aggregation 'sum'
+ *     type 'table'
  *   }
  *
  * And in the data script: ctx.reportData(rows)  <- no name argument
@@ -27,48 +27,48 @@
 // Revenue by Region — Sum Pivot Table
 pivotTable('salesByRegionSum') {
   rows 'region'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
 }
 
 // Order Count by Product x Quarter — Cross-Tab Pivot
 pivotTable('orderCountByProductQuarter') {
   rows 'product'
   cols 'quarter'
-  aggregatorName 'Count'
-  rendererName 'Table'
+  aggregation 'count'
+  type 'table'
 }
 
 // Revenue by Region + Country, Product Line — Multi-Dimension Pivot
 pivotTable('revenueMultiDimension') {
   rows 'region', 'country'
   cols 'productLine'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
 }
 
 // Average Order Value by Sales Channel — Average Aggregator
 pivotTable('avgOrderValueByChannel') {
   rows 'salesChannel'
-  vals 'orderValue'
-  aggregatorName 'Average'
-  rendererName 'Table'
+  values 'orderValue'
+  aggregation 'average'
+  type 'table'
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Filtering & Sorting
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// Revenue by Category with Status Filter — ValueFilter Pivot
+// Revenue by Category with Status Filter — Values Left Out
 pivotTable('filteredByStatus') {
   rows 'category'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
-  valueFilter {
-    status exclude: ['Inactive', 'Pending']
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
+  exclude {
+    status 'Inactive', 'Pending'
   }
 }
 
@@ -76,9 +76,9 @@ pivotTable('filteredByStatus') {
 pivotTable('sortedRevenue') {
   rows 'region'
   cols 'year'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
   rowOrder 'value_z_to_a'
   colOrder 'key_a_to_z'
 }
@@ -86,72 +86,76 @@ pivotTable('sortedRevenue') {
 // Custom Sort Order for Regions — sorters
 pivotTable('customSorters') {
   rows 'region'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
-  sorters region: ['West', 'Central', 'East', 'International']
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
+  options {
+    sorters {
+      region 'West', 'Central', 'East', 'International'
+    }
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Renderers
+// Types
 // ═══════════════════════════════════════════════════════════════════════════════
 
-// Pipeline Value Heatmap — Table Heatmap Renderer (full)
+// Pipeline Value Heatmap — Heatmap Type
 pivotTable('pipelineHeatmap') {
   rows 'dealStage'
   cols 'salesRep'
-  vals 'dealValue'
-  aggregatorName 'Sum'
-  rendererName 'Table Heatmap'
+  values 'dealValue'
+  aggregation 'sum'
+  type 'heatmap'
 }
 
 // Pipeline Grouped Bar Chart — side-by-side bars per rep
 pivotTable('pipelineGroupedBar') {
   rows 'dealStage'
   cols 'salesRep'
-  vals 'dealValue'
-  aggregatorName 'Sum'
-  rendererName 'Grouped Bar Chart'
+  values 'dealValue'
+  aggregation 'sum'
+  type 'groupedBarChart'
 }
 
 // Pipeline Line Chart — lines per rep across deal stages
 pivotTable('pipelineLineChart') {
   rows 'dealStage'
   cols 'salesRep'
-  vals 'dealValue'
-  aggregatorName 'Sum'
-  rendererName 'Line Chart'
+  values 'dealValue'
+  aggregation 'sum'
+  type 'lineChart'
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// Aggregators
+// Aggregations
 // ═══════════════════════════════════════════════════════════════════════════════
 
 // Revenue per Unit — Sum over Sum Ratio
 pivotTable('revenuePerUnit') {
   rows 'product'
   cols 'quarter'
-  vals 'revenue', 'quantity'
-  aggregatorName 'Sum over Sum'
-  rendererName 'Table'
+  values 'revenue', 'quantity'
+  aggregation 'sumOverSum'
+  type 'table'
 }
 
 // Revenue as Percentage of Grand Total — Sum as Fraction of Total
 pivotTable('fractionOfTotal') {
   rows 'region'
   cols 'productLine'
-  vals 'revenue'
-  aggregatorName 'Sum as Fraction of Total'
-  rendererName 'Table'
+  values 'revenue'
+  aggregation 'sumAsFractionOfTotal'
+  type 'table'
 }
 
 // Unique Product Count per Region/Quarter — Count Unique Values
 pivotTable('countUniqueValues') {
   rows 'region'
   cols 'quarter'
-  vals 'product'
-  aggregatorName 'Count Unique Values'
-  rendererName 'Table'
+  values 'product'
+  aggregation 'countUnique'
+  type 'table'
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -162,21 +166,28 @@ pivotTable('countUniqueValues') {
 pivotTable('derivedAttributes') {
   rows 'region'
   cols 'year'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
-  derivedAttributes year: 'dateFormat(orderDate, "%y")', quarter: 'dateFormat(orderDate, "Q%q")'
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
+  options {
+    derivedAttributes {
+      year 'dateFormat(orderDate, "%y")'
+      quarter 'dateFormat(orderDate, "Q%q")'
+    }
+  }
 }
 
 // Field Visibility Controls — all three restriction levels
 pivotTable('fieldVisibility') {
   rows 'department'
-  vals 'salary'
-  aggregatorName 'Average'
-  rendererName 'Table'
-  hiddenAttributes 'employee_id', 'manager_id', 'created_at'
-  hiddenFromAggregators 'employeeName', 'notes'
-  hiddenFromDragDrop 'department'
+  values 'salary'
+  aggregation 'average'
+  type 'table'
+  options {
+    hiddenAttributes 'employee_id', 'manager_id', 'created_at'
+    hiddenFromAggregators 'employeeName', 'notes'
+    hiddenFromDragDrop 'department'
+  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -187,9 +198,9 @@ pivotTable('fieldVisibility') {
 pivotTable('salesOverview') {
   rows 'Region', 'Product'
   cols 'Quarter'
-  vals 'Revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
+  values 'Revenue'
+  aggregation 'sum'
+  type 'table'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
 }

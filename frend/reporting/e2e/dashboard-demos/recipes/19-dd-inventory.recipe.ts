@@ -384,11 +384,13 @@ ORDER BY suggested_order DESC, pr.sku`,
       config: {
         widgetTitle: 'Stock by SKU',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 10,
-          theme: 'bootstrap5',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 10,
+            theme: 'bootstrap5',
+          },
         },
         columnSettings: {
           sku: { columnTitle: 'SKU' },

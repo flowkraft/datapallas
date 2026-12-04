@@ -6,21 +6,20 @@
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
   import { rbClient } from '../shared/rb-client';
-  import { PivotData, aggregators as defaultAggregators, getSort, sortAs, naturalSort } from './services/pivot-data';
+  import { PivotData, aggregators as defaultAggregators, aggregationLabel, getSort, sortAs, naturalSort } from './services/pivot-data';
   import { 
     renderPivotTableHTML, 
     renderPivotTableTSV,
     getChartConfigForRenderer,
     renderers,
-    rendererNames,
-    tableRendererNames,
-    chartRendererNames,
+    pivotTypes,
     type RendererInfo
   } from './services/pivot-renderers';
   import type {
     PivotTableProps,
     PivotTableState,
-    ValueFilter,
+    PivotOptions,
+    ExcludedValues,
     SortOrder,
     AggregatorFactory,
     PivotEngine
@@ -103,23 +102,22 @@
   export let data: Record<string, any>[] = [];
   export let rows: string[] = [];
   export let cols: string[] = [];
-  export let vals: string[] = [];
-  export let aggregatorName: string = 'Count';
-  export let rendererName: string = 'Table';
+  /** The fields in the cells. */
+  export let values: string[] = [];
+  /** How the cells are computed, as a word: `count`, `sum`, `average`, ... */
+  export let aggregation: string = 'count';
+  /** How the pivot is shown, as a word: `table`, `heatmap`, `groupedColumnChart`, ... */
+  export let type: string = 'table';
   /** Show the rightmost per-row "Totals" column (default on). */
   export let rowTotals: boolean = true;
   /** Show the grand-totals row at the bottom (default on). */
   export let colTotals: boolean = true;
-  export let valueFilter: ValueFilter = {};
-  export let sorters: any = {};
-  export let derivedAttributes: Record<string, (record: Record<string, any>) => any> = {};
+  /** The values left out, per field: `{ status: ['Inactive', 'Pending'] }`. */
+  export let exclude: ExcludedValues = {};
   export let rowOrder: SortOrder = 'key_a_to_z';
   export let colOrder: SortOrder = 'key_a_to_z';
-  export let hiddenAttributes: string[] = [];
-  export let hiddenFromAggregators: string[] = [];
-  export let hiddenFromDragDrop: string[] = [];
-  export let unusedOrientationCutoff: number = 85;
-  export let menuLimit: number = 500;
+  /** The pivot's own tuning: hidden fields, menu limit, sort orders, derived fields. */
+  export let options: PivotOptions = {};
   // New props for extensibility
   export let aggregators: Record<string, AggregatorFactory> = {};
 
@@ -188,6 +186,17 @@
   
   // Merge default aggregators with custom ones (custom overrides default)
   $: mergedAggregators = { ...defaultAggregators, ...aggregators };
+
+  // The pivot's own tuning, read from `options` (a one-item list may come as a plain value).
+  const listOf = (value: string[] | string | undefined): string[] =>
+    Array.isArray(value) ? value : value == null ? [] : [value];
+  $: hiddenAttributes = listOf(options.hiddenAttributes);
+  $: hiddenFromAggregators = listOf(options.hiddenFromAggregators);
+  $: hiddenFromDragDrop = listOf(options.hiddenFromDragDrop);
+  $: unusedOrientationCutoff = options.unusedOrientationCutoff ?? 85;
+  $: menuLimit = options.menuLimit ?? 500;
+  $: sorters = parseSortersFromConfig(options.sorters ?? {});
+  $: derivedAttributes = parseDerivedAttributeExpressions(options.derivedAttributes ?? {});
   
   $: allAttrs = Object.keys(attrValues);
   
@@ -203,11 +212,11 @@
   
   $: aggregatorOptions = Object.keys(mergedAggregators);
   
-  $: numValsAllowed = mergedAggregators[aggregatorName]?.([])?.()?.numInputs || 0;
+  $: numValsAllowed = mergedAggregators[aggregation]?.([])?.()?.numInputs || 0;
   
   $: valOptions = allAttrs.filter(e => !hiddenAttributes.includes(e) && !hiddenFromAggregators.includes(e));
   
-  $: rendererInfo = renderers[rendererName] || renderers['Table'];
+  $: rendererInfo = renderers[type] || renderers.table;
   $: isTableRenderer = rendererInfo.type === 'table';
   $: isChartRenderer = rendererInfo.type === 'chart';
 
@@ -227,18 +236,18 @@
   // count in `aggregated_value` (or in the value column when there is one). Counting those rows
   // again would make every cell 1, so a count is the sum of the numbers the server counted.
   $: serverCounted = engine !== 'browser' && !!reportId && serverMetadata !== null
-    && (aggregatorName === 'Count' || aggregatorName === 'Count Unique Values');
-  $: pivotAggregatorName = serverCounted ? 'Integer Sum' : aggregatorName;
-  $: pivotVals = serverCounted ? [vals[0] ?? 'aggregated_value'] : vals;
+    && (aggregation === 'count' || aggregation === 'countUnique');
+  $: pivotAggregation = serverCounted ? 'integerSum' : aggregation;
+  $: pivotValues = serverCounted ? [values[0] ?? 'aggregated_value'] : values;
 
   $: pivotData = new PivotData({
     data: materializedInput,
     aggregators: mergedAggregators,
-    aggregatorName: pivotAggregatorName,
+    aggregation: pivotAggregation,
     cols,
     rows,
-    vals: pivotVals,
-    valueFilter,
+    values: pivotValues,
+    exclude,
     sorters,
     derivedAttributes,
     rowOrder,
@@ -260,7 +269,7 @@
   // Re-fires on any pivot parameter change so server re-aggregates.
   // Debounced to avoid rapid cancellations during config loading.
   let _serverPivotTimer: any = null;
-  $: if (engine !== 'browser' && reportId && rows && cols && vals && aggregatorName && rowOrder && colOrder) {
+  $: if (engine !== 'browser' && reportId && rows && cols && values && aggregation && exclude && rowOrder && colOrder) {
     clearTimeout(_serverPivotTimer);
     _serverPivotTimer = setTimeout(() => executePivotOnServer(), 150);
   }
@@ -286,9 +295,9 @@
       const request = buildServerPivotRequest({
         rows,
         cols,
-        vals,
-        aggregatorName,
-        valueFilter,
+        values,
+        aggregation,
+        exclude,
         rowOrder,
         colOrder,
       }, engineToUse, componentId || undefined, Object.fromEntries(reportQuery(reportParams)));
@@ -402,21 +411,15 @@
           const opts = pivotOpts;
           if (opts.rows) rows = opts.rows;
           if (opts.cols) cols = opts.cols;
-          if (opts.vals) vals = opts.vals;
-          if (opts.aggregatorName) aggregatorName = opts.aggregatorName;
-          if (opts.rendererName) rendererName = opts.rendererName;
-          if (opts.valueFilter) valueFilter = opts.valueFilter;
+          if (opts.values) values = opts.values;
+          if (opts.aggregation) aggregation = opts.aggregation;
+          if (opts.type) type = opts.type;
+          if (opts.exclude) exclude = opts.exclude;
           if (opts.rowOrder) rowOrder = opts.rowOrder;
           if (opts.colOrder) colOrder = opts.colOrder;
           if (opts.rowTotals != null) rowTotals = opts.rowTotals;
           if (opts.colTotals != null) colTotals = opts.colTotals;
-          if (opts.hiddenAttributes) hiddenAttributes = opts.hiddenAttributes;
-          if (opts.hiddenFromAggregators) hiddenFromAggregators = opts.hiddenFromAggregators;
-          if (opts.hiddenFromDragDrop) hiddenFromDragDrop = opts.hiddenFromDragDrop;
-          if (opts.unusedOrientationCutoff != null) unusedOrientationCutoff = opts.unusedOrientationCutoff;
-          if (opts.menuLimit != null) menuLimit = opts.menuLimit;
-          if (opts.derivedAttributes) derivedAttributes = parseDerivedAttributeExpressions(opts.derivedAttributes);
-          if (opts.sorters) sorters = parseSortersFromConfig(opts.sorters);
+          if (opts.options) options = opts.options;
         }
 
         // Apply engine mode from backend auto-detection
@@ -563,7 +566,7 @@
       if (!chartCanvas) return;
     }
 
-    const config = getChartConfigForRenderer(rendererName, pivotData);
+    const config = getChartConfigForRenderer(type, pivotData);
     
     try {
       const mod = await import('chart.js/auto');
@@ -604,30 +607,30 @@
     const state: PivotTableState = {
       rows,
       cols,
-      vals,
-      aggregatorName,
-      rendererName,
-      valueFilter,
+      values,
+      aggregation,
+      type,
+      exclude,
       rowOrder,
       colOrder,
     };
     dispatch('change', state);
   }
 
-  function setRenderer(name: string) {
-    rendererName = name;
+  function setType(word: string) {
+    type = word;
     openDropdown = false;
     emitChange();
   }
 
-  function setAggregator(name: string) {
-    aggregatorName = name;
+  function setAggregation(word: string) {
+    aggregation = word;
     openDropdown = false;
     emitChange();
   }
 
   function setVal(index: number, value: string) {
-    vals = [...vals.slice(0, index), value, ...vals.slice(index + 1)];
+    values = [...values.slice(0, index), value, ...values.slice(index + 1)];
     openDropdown = false;
     emitChange();
   }
@@ -665,65 +668,42 @@
     return x.toLowerCase().trim().includes(filterText.toLowerCase().trim());
   }
 
+  /** `exclude` with this field's values left out; a field with none left out is not named. */
+  function withExcluded(attr: string, valuesLeftOut: string[]): ExcludedValues {
+    const next: ExcludedValues = { ...exclude };
+    delete next[attr];
+    if (valuesLeftOut.length > 0) next[attr] = valuesLeftOut;
+    return next;
+  }
+
   function toggleValue(attr: string, value: string) {
-    const newFilter = { ...valueFilter };
-    if (!newFilter[attr]) newFilter[attr] = {};
-    
-    if (value in newFilter[attr]) {
-      delete newFilter[attr][value];
-      if (Object.keys(newFilter[attr]).length === 0) {
-        delete newFilter[attr];
-      }
-    } else {
-      newFilter[attr][value] = true;
-    }
-    
-    valueFilter = newFilter;
+    const leftOut = exclude[attr] ?? [];
+    exclude = withExcluded(attr, leftOut.includes(value) ? leftOut.filter((v) => v !== value) : [...leftOut, value]);
     emitChange();
   }
 
   function selectOnly(attr: string, value: string) {
-    const allValues = Object.keys(attrValues[attr] || {});
-    const newFilter = { ...valueFilter };
-    newFilter[attr] = {};
-    
-    for (const v of allValues) {
-      if (v !== value) {
-        newFilter[attr][v] = true;
-      }
-    }
-    
-    valueFilter = newFilter;
+    exclude = withExcluded(attr, Object.keys(attrValues[attr] || {}).filter((v) => v !== value));
     emitChange();
   }
 
   function selectAllFiltered(attr: string) {
-    const allValues = Object.keys(attrValues[attr] || {}).filter(matchesFilter);
-    const newFilter = { ...valueFilter };
-    delete newFilter[attr];
-    valueFilter = newFilter;
+    exclude = withExcluded(attr, []);
     emitChange();
   }
 
   function deselectAllFiltered(attr: string) {
-    const allValues = Object.keys(attrValues[attr] || {}).filter(matchesFilter);
-    const newFilter = { ...valueFilter };
-    if (!newFilter[attr]) newFilter[attr] = {};
-    
-    for (const v of allValues) {
-      newFilter[attr][v] = true;
-    }
-    
-    valueFilter = newFilter;
+    const shown = Object.keys(attrValues[attr] || {}).filter(matchesFilter);
+    exclude = withExcluded(attr, [...new Set([...(exclude[attr] ?? []), ...shown])]);
     emitChange();
   }
 
   function isValueFiltered(attr: string, value: string): boolean {
-    return !!valueFilter[attr]?.[value];
+    return (exclude[attr] ?? []).includes(value);
   }
 
   function hasActiveFilter(attr: string): boolean {
-    return Object.keys(valueFilter[attr] || {}).length > 0;
+    return (exclude[attr] ?? []).length > 0;
   }
 
   // ============================================================================
@@ -829,26 +809,26 @@
     // Find the index of the first value slot (usually 0 for single-value pivots)
     const index = 0;
     // Call the internal setVal function
-    vals = [...vals.slice(0, index), valueName, ...vals.slice(index + 1)];
+    values = [...values.slice(0, index), valueName, ...values.slice(index + 1)];
     openDropdown = false;
     emitChange();
   }
 
   /**
-   * Change the aggregator programmatically.
-   * @param newAggregator - Name of the aggregator (e.g., 'Sum', 'Average', 'Count')
+   * Change how the cells are computed.
+   * @param word - The aggregation word (e.g. 'sum', 'average', 'count')
    */
-  export function changeAggregator(newAggregator: string): void {
-    aggregatorName = newAggregator;
+  export function changeAggregation(word: string): void {
+    aggregation = word;
     emitChange();
   }
 
   /**
-   * Change the renderer programmatically.
-   * @param newRenderer - Name of the renderer (e.g., 'Table', 'Grouped Column Chart')
+   * Change how the pivot is shown.
+   * @param word - The type word (e.g. 'table', 'groupedColumnChart')
    */
-  export function changeRenderer(newRenderer: string): void {
-    rendererName = newRenderer;
+  export function changeType(word: string): void {
+    type = word;
     openDropdown = false;
     emitChange();
   }
@@ -860,20 +840,7 @@
    * @param valuesToExclude - Array of values to exclude/hide from the pivot table
    */
   export function setFilter(dimensionName: string, valuesToExclude: string[]): void {
-    const newFilter = { ...valueFilter };
-
-    if (valuesToExclude.length === 0) {
-      // No values to exclude = clear the filter for this dimension
-      delete newFilter[dimensionName];
-    } else {
-      // Create filter object with excluded values
-      newFilter[dimensionName] = {};
-      for (const value of valuesToExclude) {
-        newFilter[dimensionName][value] = true;
-      }
-    }
-
-    valueFilter = newFilter;
+    exclude = withExcluded(dimensionName, valuesToExclude);
     emitChange();
   }
 
@@ -903,7 +870,7 @@
   }
 
   export function getState(): PivotTableState {
-    return { rows, cols, vals, aggregatorName, rendererName, valueFilter, rowOrder, colOrder };
+    return { rows, cols, values, aggregation, type, exclude, rowOrder, colOrder };
   }
 
   // Public method to fetch data with parameters (for use after initial load)
@@ -928,21 +895,15 @@
         const opts = pivotOpts;
         if (opts.rows) rows = opts.rows;
         if (opts.cols) cols = opts.cols;
-        if (opts.vals) vals = opts.vals;
-        if (opts.aggregatorName) aggregatorName = opts.aggregatorName;
-        if (opts.rendererName) rendererName = opts.rendererName;
-        if (opts.valueFilter) valueFilter = opts.valueFilter;
+        if (opts.values) values = opts.values;
+        if (opts.aggregation) aggregation = opts.aggregation;
+        if (opts.type) type = opts.type;
+        if (opts.exclude) exclude = opts.exclude;
         if (opts.rowOrder) rowOrder = opts.rowOrder;
         if (opts.colOrder) colOrder = opts.colOrder;
         if (opts.rowTotals != null) rowTotals = opts.rowTotals;
         if (opts.colTotals != null) colTotals = opts.colTotals;
-        if (opts.hiddenAttributes) hiddenAttributes = opts.hiddenAttributes;
-        if (opts.hiddenFromAggregators) hiddenFromAggregators = opts.hiddenFromAggregators;
-        if (opts.hiddenFromDragDrop) hiddenFromDragDrop = opts.hiddenFromDragDrop;
-        if (opts.unusedOrientationCutoff != null) unusedOrientationCutoff = opts.unusedOrientationCutoff;
-        if (opts.menuLimit != null) menuLimit = opts.menuLimit;
-        if (opts.derivedAttributes) derivedAttributes = parseDerivedAttributeExpressions(opts.derivedAttributes);
-        if (opts.sorters) sorters = opts.sorters;
+        if (opts.options) options = opts.options;
       }
 
       // Update raw DSL for Configuration tab
@@ -1034,18 +995,18 @@
                 on:click|stopPropagation={() => openDropdown = openDropdown === 'renderer' ? false : 'renderer'}
               >
                 <span class="pvtDropdownIcon">{openDropdown === 'renderer' ? '×' : '▾'}</span>
-                {rendererName}
+                {rendererInfo.name}
               </button>
               {#if openDropdown === 'renderer'}
                 <div class="pvtDropdownMenu">
-                  {#each rendererNames as name}
+                  {#each pivotTypes as word}
                     <button 
                       type="button"
-                      class="pvtDropdownValue {name === rendererName ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotRenderer-${pvtIdToken(name)}`)}
-                      on:click|stopPropagation={() => setRenderer(name)}
+                      class="pvtDropdownValue {word === type ? 'pvtDropdownActiveValue' : ''}"
+                      id={pvtId(`btnPivotRenderer-${pvtIdToken(renderers[word].name)}`)}
+                      on:click|stopPropagation={() => setType(word)}
                     >
-                      {name}
+                      {renderers[word].name}
                     </button>
                   {/each}
                 </div>
@@ -1131,18 +1092,18 @@
                 on:click|stopPropagation={() => openDropdown = openDropdown === 'aggregator' ? false : 'aggregator'}
               >
                 <span class="pvtDropdownIcon">{openDropdown === 'aggregator' ? '×' : '▾'}</span>
-                {aggregatorName}
+                {aggregationLabel(aggregation)}
               </button>
               {#if openDropdown === 'aggregator'}
                 <div class="pvtDropdownMenu">
-                  {#each aggregatorOptions as name}
+                  {#each aggregatorOptions as word}
                     <button 
                       type="button"
-                      class="pvtDropdownValue {name === aggregatorName ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotAggregator-${pvtIdToken(name)}`)}
-                      on:click|stopPropagation={() => setAggregator(name)}
+                      class="pvtDropdownValue {word === aggregation ? 'pvtDropdownActiveValue' : ''}"
+                      id={pvtId(`btnPivotAggregator-${pvtIdToken(aggregationLabel(word))}`)}
+                      on:click|stopPropagation={() => setAggregation(word)}
                     >
-                      {name}
+                      {aggregationLabel(word)}
                     </button>
                   {/each}
                 </div>
@@ -1165,14 +1126,14 @@
                     on:click|stopPropagation={() => openDropdown = openDropdown === `val${i}` ? false : `val${i}`}
                   >
                     <span class="pvtDropdownIcon">{openDropdown === `val${i}` ? '×' : '▾'}</span>
-                    {vals[i] || '(select)'}
+                    {values[i] || '(select)'}
                   </button>
                   {#if openDropdown === `val${i}`}
                     <div class="pvtDropdownMenu">
                       {#each valOptions as opt}
                         <button 
                           type="button"
-                          class="pvtDropdownValue {opt === vals[i] ? 'pvtDropdownActiveValue' : ''}"
+                          class="pvtDropdownValue {opt === values[i] ? 'pvtDropdownActiveValue' : ''}"
                           id={pvtId(`btnPivotVal-${i}-${pvtIdToken(opt)}`)}
                           on:click|stopPropagation={() => setVal(i, opt)}
                         >
@@ -1330,18 +1291,18 @@
                 on:click|stopPropagation={() => openDropdown = openDropdown === 'renderer' ? false : 'renderer'}
               >
                 <span class="pvtDropdownIcon">{openDropdown === 'renderer' ? '×' : '▾'}</span>
-                {rendererName}
+                {rendererInfo.name}
               </button>
               {#if openDropdown === 'renderer'}
                 <div class="pvtDropdownMenu">
-                  {#each rendererNames as name}
+                  {#each pivotTypes as word}
                     <button 
                       type="button"
-                      class="pvtDropdownValue {name === rendererName ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotRenderer-${pvtIdToken(name)}`)}
-                      on:click|stopPropagation={() => setRenderer(name)}
+                      class="pvtDropdownValue {word === type ? 'pvtDropdownActiveValue' : ''}"
+                      id={pvtId(`btnPivotRenderer-${pvtIdToken(renderers[word].name)}`)}
+                      on:click|stopPropagation={() => setType(word)}
                     >
-                      {name}
+                      {renderers[word].name}
                     </button>
                   {/each}
                 </div>
@@ -1358,18 +1319,18 @@
                 on:click|stopPropagation={() => openDropdown = openDropdown === 'aggregator' ? false : 'aggregator'}
               >
                 <span class="pvtDropdownIcon">{openDropdown === 'aggregator' ? '×' : '▾'}</span>
-                {aggregatorName}
+                {aggregationLabel(aggregation)}
               </button>
               {#if openDropdown === 'aggregator'}
                 <div class="pvtDropdownMenu">
-                  {#each aggregatorOptions as name}
+                  {#each aggregatorOptions as word}
                     <button 
                       type="button"
-                      class="pvtDropdownValue {name === aggregatorName ? 'pvtDropdownActiveValue' : ''}"
-                      id={pvtId(`btnPivotAggregator-${pvtIdToken(name)}`)}
-                      on:click|stopPropagation={() => setAggregator(name)}
+                      class="pvtDropdownValue {word === aggregation ? 'pvtDropdownActiveValue' : ''}"
+                      id={pvtId(`btnPivotAggregator-${pvtIdToken(aggregationLabel(word))}`)}
+                      on:click|stopPropagation={() => setAggregation(word)}
                     >
-                      {name}
+                      {aggregationLabel(word)}
                     </button>
                   {/each}
                 </div>
@@ -1388,14 +1349,14 @@
                     on:click|stopPropagation={() => openDropdown = openDropdown === `val${i}` ? false : `val${i}`}
                   >
                     <span class="pvtDropdownIcon">{openDropdown === `val${i}` ? '×' : '▾'}</span>
-                    {vals[i] || '(select)'}
+                    {values[i] || '(select)'}
                   </button>
                   {#if openDropdown === `val${i}`}
                     <div class="pvtDropdownMenu">
                       {#each valOptions as opt}
                         <button
                           type="button"
-                          class="pvtDropdownValue {opt === vals[i] ? 'pvtDropdownActiveValue' : ''}"
+                          class="pvtDropdownValue {opt === values[i] ? 'pvtDropdownActiveValue' : ''}"
                           id={pvtId(`btnPivotVal-${i}-${pvtIdToken(opt)}`)}
                           on:click|stopPropagation={() => setVal(i, opt)}
                         >

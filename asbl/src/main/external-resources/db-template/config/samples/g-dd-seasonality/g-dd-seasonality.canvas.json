@@ -48,11 +48,11 @@
             "cols": [
               "hour_of_day"
             ],
-            "vals": [
+            "values": [
               "orders"
             ],
-            "aggregatorName": "Sum",
-            "rendererName": "Table Heatmap",
+            "aggregation": "sum",
+            "type": "heatmap",
             "rowOrder": "value_z_to_a",
             "colOrder": "key_a_to_z",
             "rowTotals": false,

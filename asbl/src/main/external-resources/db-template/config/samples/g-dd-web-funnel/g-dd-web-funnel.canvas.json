@@ -319,11 +319,11 @@
             "cols": [
               "hour_of_day"
             ],
-            "vals": [
+            "values": [
               "sessions"
             ],
-            "aggregatorName": "Sum",
-            "rendererName": "Table Heatmap",
+            "aggregation": "sum",
+            "type": "heatmap",
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z",
             "rowTotals": true,

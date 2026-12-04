@@ -256,19 +256,23 @@ If your dashboard includes `<rb-tabulator>` components, provide the Groovy DSL c
 
 ```groovy
 /*
- Tabulator Groovy DSL — minimal wrapper over tabulator.info API
+ Tabulator Groovy DSL
+ options { } and column { } take tabulator.info's settings, as tabulator.info names them.
  Docs: https://tabulator.info/docs/6.3
 */
 
 tabulator {
-  layout "fitColumns"
   height "400px"
-  renderVertical "virtual"
+
+  options {
+    layout "fitColumns"
+    renderVertical "virtual"
+  }
 
   columns {
-    column { title "Name"; field "name"; sorter "string"; headerFilter "input" }
-    column { title "Age"; field "age"; hozAlign "right"; sorter "number" }
-    column { title "Amount"; field "amount"; formatter "money"; width 120 }
+    column { field "name"; label "Name"; sorter "string"; headerFilter "input" }
+    column { field "age"; label "Age"; hozAlign "right"; sorter "number" }
+    column { field "amount"; label "Amount"; formatter "money"; width 120 }
   }
 }
 ```
@@ -324,9 +328,9 @@ If your dashboard includes `<rb-pivot-table>` components, provide the Groovy DSL
 pivotTable {
   rows 'region', 'country'
   cols 'year'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
 }
 ```
 

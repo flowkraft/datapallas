@@ -3,7 +3,7 @@
  * Ported from react-pivottable/TableRenderers.jsx and PlotlyRenderers.jsx
  */
 
-import { PivotData, pivotCellFormat } from './pivot-data';
+import { PivotData, aggregationLabel, pivotCellFormat } from './pivot-data';
 import type { ChartJSData, ChartJSDataset, HeatmapMode, PivotDataProps } from './pivot-types';
 import { paintedCellStyle } from '../../shared/readable-text';
 import { dateLabelWriter } from '../../shared/chart-axes';
@@ -118,7 +118,7 @@ export function renderPivotTableHTML(
   const cellValues: unknown[] = [];
   rowKeys.forEach((r) => colKeys.forEach((c) => cellValues.push(pivotData.getAggregator(r, c).value())));
   /** Every cell and total of the pivot written alike (`pivotCellFormat`), a share as a share. */
-  const valueField = (pivotData.props.vals || [])[0];
+  const valueField = (pivotData.props.values || [])[0];
   const write = (agg: { format: (x: any) => string }, v: any) => pivotCellFormat(agg.format, cellValues, valueField)(v);
 
   // Prepare heatmap color functions
@@ -295,12 +295,12 @@ export function renderPivotTableTSV(pivotData: PivotData): string {
   if (colKeys.length === 0) colKeys.push([]);
 
   const rows = pivotData.props.rows || [];
-  const aggregatorName = pivotData.props.aggregatorName || 'Count';
+  const aggregation = aggregationLabel(pivotData.props.aggregation || 'count');
   
   // Header row
   const headerRow = [...rows];
   if (colKeys.length === 1 && colKeys[0].length === 0) {
-    headerRow.push(aggregatorName);
+    headerRow.push(aggregation);
   } else {
     colKeys.forEach((c) => headerRow.push(c.join('-')));
   }
@@ -344,8 +344,8 @@ export function transformPivotDataToChartJS(
   
   const rowKeys = pivotData.getRowKeys();
   const colKeys = pivotData.getColKeys();
-  const vals = pivotData.props.vals || [];
-  const aggregatorName = pivotData.props.aggregatorName || 'Count';
+  const values = pivotData.props.values || [];
+  const aggregation = aggregationLabel(pivotData.props.aggregation || 'count');
   
   // Determine trace keys and datum keys based on transpose
   let traceKeys = transpose ? colKeys : rowKeys;
@@ -355,10 +355,10 @@ export function transformPivotDataToChartJS(
   if (datumKeys.length === 0) datumKeys = [[]];
 
   // Build full aggregator name
-  let fullAggName = aggregatorName;
+  let fullAggName = aggregation;
   const numInputs = pivotData.aggregator()?.numInputs || 0;
-  if (numInputs !== 0 && vals.length > 0) {
-    fullAggName += ` of ${vals.slice(0, numInputs).join(', ')}`;
+  if (numInputs !== 0 && values.length > 0) {
+    fullAggName += ` of ${values.slice(0, numInputs).join(', ')}`;
   }
 
   // Labels for X-axis
@@ -386,27 +386,26 @@ export function transformPivotDataToChartJS(
 }
 
 /**
- * Get Chart.js config for different chart types
- * Maps Plotly renderer names to Chart.js configurations
+ * The Chart.js config of a pivot shown as a chart, by its `type` word.
  */
 export function getChartConfigForRenderer(
-  rendererName: string,
+  type: string,
   pivotData: PivotData
 ): { type: string; data: ChartJSData; options: any } {
   const rendererConfigs: Record<string, ChartRenderOptions & { chartType: string; chartOptions?: any }> = {
-    'Grouped Column Chart': { chartType: 'bar', transpose: false },
-    'Stacked Column Chart': { chartType: 'bar', transpose: false, stacked: true },
-    'Grouped Bar Chart': { chartType: 'bar', transpose: true, horizontal: true },
-    'Stacked Bar Chart': { chartType: 'bar', transpose: true, horizontal: true, stacked: true },
-    'Line Chart': { chartType: 'line', transpose: false },
-    'Dot Chart': { chartType: 'scatter', transpose: true, chartOptions: { pointOnly: true } },
-    'Area Chart': { chartType: 'line', transpose: false, chartOptions: { fill: true } },
-    'Scatter Chart': { chartType: 'scatter', transpose: false },
-    'Pie Chart': { chartType: 'pie', transpose: true },
-    'Doughnut Chart': { chartType: 'doughnut', transpose: true },
+    groupedColumnChart: { chartType: 'bar', transpose: false },
+    stackedColumnChart: { chartType: 'bar', transpose: false, stacked: true },
+    groupedBarChart: { chartType: 'bar', transpose: true, horizontal: true },
+    stackedBarChart: { chartType: 'bar', transpose: true, horizontal: true, stacked: true },
+    lineChart: { chartType: 'line', transpose: false },
+    dotChart: { chartType: 'scatter', transpose: true, chartOptions: { pointOnly: true } },
+    areaChart: { chartType: 'line', transpose: false, chartOptions: { fill: true } },
+    scatterChart: { chartType: 'scatter', transpose: false },
+    pieChart: { chartType: 'pie', transpose: true },
+    doughnutChart: { chartType: 'doughnut', transpose: true },
   };
 
-  const config = rendererConfigs[rendererName] || { chartType: 'bar', transpose: false };
+  const config = rendererConfigs[type] || { chartType: 'bar', transpose: false };
   const chartData = transformPivotDataToChartJS(pivotData, { transpose: config.transpose });
 
   // Build Chart.js options
@@ -455,26 +454,25 @@ export interface RendererInfo {
   heatmapMode?: HeatmapMode;
 }
 
+/** The pivot's types, by the word its `type` names them with; `name` is what its dropdown shows. */
 export const renderers: Record<string, RendererInfo> = {
-  'Table': { name: 'Table', type: 'table' },
-  'Table Heatmap': { name: 'Table Heatmap', type: 'table', heatmapMode: 'full' },
-  'Table Col Heatmap': { name: 'Table Col Heatmap', type: 'table', heatmapMode: 'col' },
-  'Table Row Heatmap': { name: 'Table Row Heatmap', type: 'table', heatmapMode: 'row' },
-  'Grouped Column Chart': { name: 'Grouped Column Chart', type: 'chart' },
-  'Stacked Column Chart': { name: 'Stacked Column Chart', type: 'chart' },
-  'Grouped Bar Chart': { name: 'Grouped Bar Chart', type: 'chart' },
-  'Stacked Bar Chart': { name: 'Stacked Bar Chart', type: 'chart' },
-  'Line Chart': { name: 'Line Chart', type: 'chart' },
-  'Dot Chart': { name: 'Dot Chart', type: 'chart' },
-  'Area Chart': { name: 'Area Chart', type: 'chart' },
-  'Scatter Chart': { name: 'Scatter Chart', type: 'chart' },
-  'Pie Chart': { name: 'Pie Chart', type: 'chart' },
-  'Doughnut Chart': { name: 'Doughnut Chart', type: 'chart' },
+  table: { name: 'Table', type: 'table' },
+  heatmap: { name: 'Table Heatmap', type: 'table', heatmapMode: 'full' },
+  columnHeatmap: { name: 'Table Col Heatmap', type: 'table', heatmapMode: 'col' },
+  rowHeatmap: { name: 'Table Row Heatmap', type: 'table', heatmapMode: 'row' },
+  groupedColumnChart: { name: 'Grouped Column Chart', type: 'chart' },
+  stackedColumnChart: { name: 'Stacked Column Chart', type: 'chart' },
+  groupedBarChart: { name: 'Grouped Bar Chart', type: 'chart' },
+  stackedBarChart: { name: 'Stacked Bar Chart', type: 'chart' },
+  lineChart: { name: 'Line Chart', type: 'chart' },
+  dotChart: { name: 'Dot Chart', type: 'chart' },
+  areaChart: { name: 'Area Chart', type: 'chart' },
+  scatterChart: { name: 'Scatter Chart', type: 'chart' },
+  pieChart: { name: 'Pie Chart', type: 'chart' },
+  doughnutChart: { name: 'Doughnut Chart', type: 'chart' },
 };
 
-export const rendererNames = Object.keys(renderers);
-export const tableRendererNames = rendererNames.filter((n) => renderers[n].type === 'table');
-export const chartRendererNames = rendererNames.filter((n) => renderers[n].type === 'chart');
+export const pivotTypes = Object.keys(renderers);
 
 // ============================================================================
 // Utility Functions

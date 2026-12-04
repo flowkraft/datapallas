@@ -214,11 +214,11 @@
             "cols": [
               "hour_of_day"
             ],
-            "vals": [
+            "values": [
               "tickets"
             ],
-            "aggregatorName": "Sum",
-            "rendererName": "Table Heatmap",
+            "aggregation": "sum",
+            "type": "heatmap",
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z",
             "rowTotals": true,
@@ -333,11 +333,13 @@
         "displayConfig": {
           "widgetTitle": "Open urgent and high tickets",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true,
-            "pagination": true,
-            "paginationSize": 10,
-            "theme": "bootstrap5"
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true,
+              "pagination": true,
+              "paginationSize": 10,
+              "theme": "bootstrap5"
+            }
           },
           "columnSettings": {
             "ticket_id": {

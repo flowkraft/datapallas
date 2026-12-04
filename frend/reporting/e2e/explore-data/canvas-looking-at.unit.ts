@@ -92,7 +92,7 @@ test('a widget set to show a column its result does not have says so, by the nam
       { id: 'c1', type: 'chart', gridPosition: { x: 0, y: 2 }, dataSource: sql,
         displayConfig: { dslConfig: { data: { labelField: 'month', datasets: [{ field: 'orders' }, { field: 'revenue' }] } } } },
       { id: 't1', type: 'trend', gridPosition: { x: 0, y: 3 }, displayConfig: { dateField: 'day', valueField: 'amount' }, dataSource: sql },
-      { id: 'p1', type: 'pivot', gridPosition: { x: 0, y: 4 }, displayConfig: { dslConfig: { rows: ['region'], cols: ['year'], vals: ['sales'] } }, dataSource: sql },
+      { id: 'p1', type: 'pivot', gridPosition: { x: 0, y: 4 }, displayConfig: { dslConfig: { rows: ['region'], cols: ['year'], values: ['sales'] } }, dataSource: sql },
       { id: 'e1', type: 'number', gridPosition: { x: 0, y: 5 }, displayConfig: { numberField: 'total' }, dataSource: sql },
       { id: 'g1', type: 'tabulator', gridPosition: { x: 0, y: 6 }, displayConfig: { numberField: 'nothing' }, dataSource: sql },
     ],

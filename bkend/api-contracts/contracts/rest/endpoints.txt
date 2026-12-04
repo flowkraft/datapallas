@@ -113,8 +113,8 @@ GET /v3/api-docs/swagger-config | path: - | params: - | body: - | answer: Map<St
 PATCH /api/jobs/{jobId} | path: jobId | params: - | body: JobActionRequest {action} | answer: ResponseEntity<Map<String, Object>>
 POST /api/queries/file-sample | path: - | params: - | body: Map | answer: ResponseEntity<?>
 POST /api/queries/file-schema | path: - | params: - | body: Map | answer: ResponseEntity<?>
-POST /api/queries/pivot | path: - | params: - | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, includeSubtotals, limit, orderByColumn, params, partitionByColumn, periodComparison, reportId, rowOrder, rows, tableName, timeAggregation, vals, valueFilter, windowFunction} | answer: ResponseEntity<?>
-POST /api/reports/{reportId}/pivot | path: reportId | params: - | body: PivotRequest {aggregatorName, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, includeSubtotals, limit, orderByColumn, params, partitionByColumn, periodComparison, reportId, rowOrder, rows, tableName, timeAggregation, vals, valueFilter, windowFunction} | answer: ResponseEntity<?>
+POST /api/queries/pivot | path: - | params: - | body: PivotRequest {aggregation, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, exclude, includeSubtotals, limit, orderByColumn, params, partitionByColumn, periodComparison, reportId, rowOrder, rows, table, timeAggregation, values, windowFunction} | answer: ResponseEntity<?>
+POST /api/reports/{reportId}/pivot | path: reportId | params: - | body: PivotRequest {aggregation, colOrder, cols, componentId, connectionId, dateBin, dateColumn, engine, exclude, includeSubtotals, limit, orderByColumn, params, partitionByColumn, periodComparison, reportId, rowOrder, rows, table, timeAggregation, values, windowFunction} | answer: ResponseEntity<?>
 POST /api/queries/query-file | path: - | params: - | body: Map | answer: ResponseEntity<?>
 POST /api/auth/login | path: - | params: - | body: LoginRequestDto {password, username} | answer: ResponseEntity<?>
 POST /api/auth/logout | path: - | params: - | body: - | answer: ResponseEntity<Void>

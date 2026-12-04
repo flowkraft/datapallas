@@ -252,17 +252,11 @@ ORDER BY 1, 2`,
       widget: 'pivot',
       config: { widgetTitle: 'Tickets by weekday and hour' },
       dsl: `pivotTable {
-  rows([
-    'weekday'
-  ])
-  cols([
-    'hour_of_day'
-  ])
-  vals([
-    'tickets'
-  ])
-  aggregatorName 'Sum'
-  rendererName 'Table Heatmap'
+  rows 'weekday'
+  cols 'hour_of_day'
+  values 'tickets'
+  aggregation 'sum'
+  type 'heatmap'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
   rowTotals true
@@ -502,11 +496,13 @@ ORDER BY days_waiting DESC, t.ticket_id`,
       config: {
         widgetTitle: 'Open urgent and high tickets',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 10,
-          theme: 'bootstrap5',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 10,
+            theme: 'bootstrap5',
+          },
         },
         columnSettings: {
           ticket_id: { columnTitle: 'Ticket' },

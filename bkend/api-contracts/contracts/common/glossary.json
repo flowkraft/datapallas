@@ -111,7 +111,6 @@
       "* options": "each widget that wraps a library takes its settings as one options object, typed for that widget (the README's Conventions, Web components)",
       "rb-pivot-table rows": "pivottable.js's word, which its users know (the README's Conventions, Web components)",
       "rb-pivot-table cols": "pivottable.js's word, which its users know (the README's Conventions, Web components)",
-      "rb-pivot-table vals": "pivottable.js's word, which its users know (the README's Conventions, Web components)",
       "rb-chart data": "Chart.js's own data object ({ labels, datasets }), which its users know; the rows come with dataFetched",
       "rb-tabulator columns": "Tabulator's column definitions, which its users know",
       "rb-parameters component-id": "the form shows the parameters of the whole report, not of one component",

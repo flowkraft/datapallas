@@ -20,6 +20,7 @@
            CROSS_FILTER_EVENT, DATA_WIDGET_TAGS,
            type SlicerSelection } from '../shared/slicer-selections';
   import { rbClient } from '../shared/rb-client';
+  import { tabulatorSettingsOf } from '../shared/tabulator-config';
 
   // ============================================================================
   // Minimal Interface - Only 3 required props!
@@ -426,11 +427,9 @@
     // Update Tabulator
     if (tabulatorEl && config?.hasTabulator) {
       tabulatorEl.data = reportData;
-      if (config.tabulatorOptions?.columns) {
-        tabulatorEl.columns = config.tabulatorOptions.columns;
-      }
-      // tabulatorOptions is now a flat map matching tabulator.info API directly
-      tabulatorEl.options = config.tabulatorOptions || {};
+      // The table's config (height, options, columns headed by their label) as Tabulator's settings.
+      tabulatorEl.options = tabulatorSettingsOf(config.tabulatorOptions || {});
+      if (config.tabulatorOptions?.clicksFilter === true) tabulatorEl.clicksFilter = true;
     }
     
     // Update Chart
@@ -455,9 +454,11 @@
       const pivotOpts = config.pivotTableOptions || {};
       if (pivotOpts.rows) pivotEl.rows = pivotOpts.rows;
       if (pivotOpts.cols) pivotEl.cols = pivotOpts.cols;
-      if (pivotOpts.vals) pivotEl.vals = pivotOpts.vals;
-      if (pivotOpts.aggregatorName) pivotEl.aggregatorName = pivotOpts.aggregatorName;
-      if (pivotOpts.rendererName) pivotEl.rendererName = pivotOpts.rendererName;
+      if (pivotOpts.values) pivotEl.values = pivotOpts.values;
+      if (pivotOpts.aggregation) pivotEl.aggregation = pivotOpts.aggregation;
+      if (pivotOpts.type) pivotEl.type = pivotOpts.type;
+      if (pivotOpts.exclude) pivotEl.exclude = pivotOpts.exclude;
+      if (pivotOpts.options) pivotEl.options = pivotOpts.options;
     }
   }
   

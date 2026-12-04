@@ -744,17 +744,17 @@ public class ChartOptionsParserTest {
 	// ═════════════════════════════════════════════════════════════════════════════
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #12 Quick Ad-Hoc Report — Compact Map-Style Dataset Shorthand
+	// #12 Quick Ad-Hoc Report — one dataset per line
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testCompactMapStyleDatasetShorthand() throws Exception {
+	public void testCompactOneLineDatasets() throws Exception {
 		String dsl = "chart {\n" +
 			"  type 'bar'\n" +
 			"  data {\n" +
 			"    labelField 'Product'\n" +
 			"    datasets {\n" +
-			"      dataset field: 'UnitsSold', label: 'Units Sold', backgroundColor: '#4e79a7'\n" +
-			"      dataset field: 'Revenue', label: 'Revenue ($)', backgroundColor: '#e15759', type: 'line'\n" +
+			"      dataset { field 'UnitsSold'; label 'Units Sold'; backgroundColor '#4e79a7' }\n" +
+			"      dataset { field 'Revenue'; label 'Revenue ($)'; backgroundColor '#e15759'; type 'line' }\n" +
 			"    }\n" +
 			"  }\n" +
 			"}";

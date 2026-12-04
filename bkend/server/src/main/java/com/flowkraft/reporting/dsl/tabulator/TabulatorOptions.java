@@ -4,9 +4,8 @@ import java.util.Map;
 import java.util.LinkedHashMap;
 
 /**
- * Parsed Tabulator DSL result — flat structure matching tabulator.info constructor options.
- * All table-level options (layout, height, pagination, paginationMode, etc.) plus
- * columns and data are stored in a single flat options map.
+ * Parsed Tabulator DSL result: per table, {@code { height, clicksFilter, options, columns }} —
+ * {@code options} being Tabulator's own table settings and each column headed by its {@code label}.
  */
 public class TabulatorOptions {
     private Map<String, Object> options = new LinkedHashMap<>();

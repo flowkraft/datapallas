@@ -84,13 +84,15 @@ public class DslFullRoundTripTest {
      *  Inlined so this test has no filesystem dependency. */
     private static final String G_DASHBOARD_TABULATOR_DSL =
         "tabulator('topCustomers') {\n" +
-        "  layout \"fitColumns\"\n" +
+        "  options {\n" +
+        "    layout \"fitColumns\"\n" +
+        "  }\n" +
         "  columns {\n" +
-        "    column { title \"Company\"; field \"company\"; headerFilter \"input\"; widthGrow 2 }\n" +
-        "    column { title \"Country\"; field \"country\"; headerFilter \"list\" }\n" +
-        "    column { title \"Contact\"; field \"contact\" }\n" +
-        "    column { title \"Orders\"; field \"orders\"; hozAlign \"right\"; sorter \"number\" }\n" +
-        "    column { title \"Revenue\"; field \"revenue\"; hozAlign \"right\"; sorter \"number\"; formatter \"money\"; formatterParams([thousand: ',', symbol: '$', precision: 2]) }\n" +
+        "    column { label \"Company\"; field \"company\"; headerFilter \"input\"; widthGrow 2 }\n" +
+        "    column { label \"Country\"; field \"country\"; headerFilter \"list\" }\n" +
+        "    column { label \"Contact\"; field \"contact\" }\n" +
+        "    column { label \"Orders\"; field \"orders\"; hozAlign \"right\"; sorter \"number\" }\n" +
+        "    column { label \"Revenue\"; field \"revenue\"; hozAlign \"right\"; sorter \"number\"; formatter \"money\"; formatterParams([thousand: ',', symbol: '$', precision: 2]) }\n" +
         "  }\n" +
         "}";
 
@@ -115,7 +117,7 @@ public class DslFullRoundTripTest {
         assertNotNull(opts, "namedOptions must contain 'topCustomers'");
 
         String emitted = BlockFormEmitter.emitNamed("tabulator", "topCustomers", opts,
-                                                     BlockFormRules.TABULATOR, true);
+                                                     BlockFormRules.TABULATOR);
 
         TabulatorOptions parsed2 = TabulatorOptionsParser.parseGroovyTabulatorDslCode(emitted);
         @SuppressWarnings("unchecked")
@@ -152,7 +154,7 @@ public class DslFullRoundTripTest {
     public void roundTrip_allTabExamples(String name, Map<String, Object> opts) throws Exception {
 
         String emitted = BlockFormEmitter.emitNamed("tabulator", name, opts,
-                                                     BlockFormRules.TABULATOR, true);
+                                                     BlockFormRules.TABULATOR);
 
         TabulatorOptions reparsed = TabulatorOptionsParser.parseGroovyTabulatorDslCode(emitted);
         Map<String, Object> opts2 = reparsed.getNamedOptions().get(name);
@@ -269,9 +271,8 @@ public class DslFullRoundTripTest {
      * Display tab has to hand it back unchanged - otherwise a dashboard stops cross-filtering the
      * moment its author opens the editor and saves.
      *
-     * <p>A chart's options are read key by key, so {@code clicksFilter} has an explicit setter
-     * there; a table's whole map passes through, so it only has to be emitted and re-parsed. A
-     * map's configuration is JSON and has no DSL text to lose it in.
+     * <p>A chart and a table both have {@code clicksFilter} as a keyword of their own. A map's
+     * configuration is JSON and has no DSL text to lose it in.
      */
     @Test
     public void roundTrip_clicksFilter() throws Exception {
@@ -291,12 +292,12 @@ public class DslFullRoundTripTest {
         Map<String, Object> table = TabulatorOptionsParser.parseGroovyTabulatorDslCode(
             "tabulator('orders') {\n" +
             "  clicksFilter true\n" +
-            "  columns { column { field 'channel'; title 'Channel' } }\n" +
+            "  columns { column { field 'channel'; label 'Channel' } }\n" +
             "}").getNamedOptions().get("orders");
         assertEquals(Boolean.TRUE, table.get("clicksFilter"), "the table's tick is parsed");
 
         String emittedTable = BlockFormEmitter.emitNamed("tabulator", "orders", table,
-                                                          BlockFormRules.TABULATOR, true);
+                                                          BlockFormRules.TABULATOR);
         assertEquals(table, TabulatorOptionsParser.parseGroovyTabulatorDslCode(emittedTable)
                 .getNamedOptions().get("orders"),
             "a table's `clicksFilter` survives the round trip");
@@ -332,15 +333,16 @@ public class DslFullRoundTripTest {
     @Test
     public void roundTrip_tableTotalsSearchAndHighlights() throws Exception {
         // The Map the Canvas's Display tab writes, as it hands it to the emitter.
-        Map<String, Object> table = new java.util.LinkedHashMap<>();
-        table.put("rbTotals", true);
-        table.put("movableColumns", true);
-        table.put("columnDefaults", Map.of("headerFilter", "input"));
-        table.put("rbHighlights", List.of(Map.of("field", "total", "kind", "bars"),
-                                          Map.of("field", "n", "kind", "above", "value", 100, "color", "green")));
-        table.put("autoColumns", true);
+        Map<String, Object> settings = new java.util.LinkedHashMap<>();
+        settings.put("rbTotals", true);
+        settings.put("movableColumns", true);
+        settings.put("columnDefaults", Map.of("headerFilter", "input"));
+        settings.put("rbHighlights", List.of(Map.of("field", "total", "kind", "bars"),
+                                             Map.of("field", "n", "kind", "above", "value", 100, "color", "green")));
+        settings.put("autoColumns", true);
+        Map<String, Object> table = Map.of("options", settings);
 
-        String emitted = BlockFormEmitter.emitNamed("tabulator", "orders", table, BlockFormRules.TABULATOR, true);
+        String emitted = BlockFormEmitter.emitNamed("tabulator", "orders", table, BlockFormRules.TABULATOR);
         Map<String, Object> back = TabulatorOptionsParser.parseGroovyTabulatorDslCode(emitted).getNamedOptions().get("orders");
         assertEquals(table, back, "the table's own keys survive the round trip:\n" + emitted);
         assertDoesNotThrow(() -> new ObjectMapper().writeValueAsString(back));
@@ -374,8 +376,8 @@ public class DslFullRoundTripTest {
     /**
      * D21 pivot simulation — the {@code orderExplorer} pivot from the g-dashboard sample.
      *
-     * <p>Exercises: multi-row {@code rows}, single {@code cols}/{@code vals}, named aggregator and
-     * renderer, row ordering. Simple but real — the exact config shipped with DataPallas.
+     * <p>Exercises: {@code rows}, {@code cols}, {@code values}, the aggregation and type words,
+     * row ordering. Simple but real — the exact config shipped with DataPallas.
      */
     @Test
     public void roundTrip_gDashboardPivot() throws Exception {
@@ -388,7 +390,7 @@ public class DslFullRoundTripTest {
             Map<String, Object> opts = e.getValue();
 
             String emitted = BlockFormEmitter.emitNamed("pivotTable", name, opts,
-                                                         BlockFormRules.PIVOT, true);
+                                                         BlockFormRules.PIVOT);
             Map<String, Map<String, Object>> reparsed = parsePivotRawNamed(emitted);
             Map<String, Object> opts2 = reparsed.get(name);
             assertNotNull(opts2, "Re-parsed pivot must contain '" + name + "'");
@@ -403,21 +405,18 @@ public class DslFullRoundTripTest {
     /**
      * Parameterized round-trip over every named block in the canonical pivot showcase file.
      *
-     * <p>The showcase covers the full react-pivottable API: multi-dimension rows/cols,
-     * all aggregator types (Sum, Average, Count Unique Values, Sum over Sum, etc.),
-     * all renderer types (Table, Heatmap, Grouped Bar, Line Chart, etc.),
-     * value filters, custom sorters, derived attributes, and hidden field controls.
-     * All pivot properties use explicit setters — the showcase verifies that the emitter
-     * produces parseable DSL for every combination, including the Map-valued
-     * {@code sorters}, {@code derivedAttributes}, and {@code valueFilter} properties
-     * that require inline literal emission ({@code rootInlineMaps=true}).
+     * <p>The showcase covers every pivot keyword: multi-dimension rows/cols, the aggregations
+     * ({@code sum}, {@code average}, {@code countUnique}, {@code sumOverSum}, ...), the types
+     * ({@code table}, {@code heatmap}, {@code groupedBarChart}, {@code lineChart}, ...),
+     * {@code exclude}, and the {@code options} block with sorters, derived attributes and
+     * hidden fields — the emitter writes {@code exclude { }} and {@code options { }} as blocks.
      */
     @ParameterizedTest(name = "pivot — {0}")
     @MethodSource("allPivotExamples")
     public void roundTrip_allPivotExamples(String name, Map<String, Object> opts) throws Exception {
 
         String emitted = BlockFormEmitter.emitNamed("pivotTable", name, opts,
-                                                     BlockFormRules.PIVOT, true);
+                                                     BlockFormRules.PIVOT);
         Map<String, Map<String, Object>> reparsed = parsePivotRawNamed(emitted);
         Map<String, Object> opts2 = reparsed.get(name);
         assertNotNull(opts2, "Re-parsed pivot must contain '" + name + "'");

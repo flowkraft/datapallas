@@ -45,12 +45,13 @@ export const tabReportingPivotTableTemplate = `<ng-template
                       [data]="reportDataResult?.data"
                       [rows]="activePivotTableConfigOptions?.rows || []"
                       [cols]="activePivotTableConfigOptions?.cols || []"
-                      [vals]="activePivotTableConfigOptions?.vals || []"
-                      [aggregatorName]="activePivotTableConfigOptions?.aggregatorName || 'Count'"
-                      [rendererName]="activePivotTableConfigOptions?.rendererName || 'Table'"
+                      [values]="activePivotTableConfigOptions?.values || []"
+                      [aggregation]="activePivotTableConfigOptions?.aggregation || 'count'"
+                      [type]="activePivotTableConfigOptions?.type || 'table'"
                       [rowOrder]="activePivotTableConfigOptions?.rowOrder || 'key_a_to_z'"
                       [colOrder]="activePivotTableConfigOptions?.colOrder || 'key_a_to_z'"
-                      [valueFilter]="activePivotTableConfigOptions?.valueFilter || {}"
+                      [exclude]="activePivotTableConfigOptions?.exclude || {}"
+                      [options]="activePivotTableConfigOptions?.options || {}"
                     ></rb-pivot-table>
                   }
 

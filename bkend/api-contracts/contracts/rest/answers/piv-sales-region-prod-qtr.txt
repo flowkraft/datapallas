@@ -48,13 +48,13 @@ config parametersDsl | null
 config pivotEngineMode | string
 config pivotTableDsl | string
 config pivotTableOptions | object
-config pivotTableOptions.aggregatorName | string
+config pivotTableOptions.aggregation | string
 config pivotTableOptions.colOrder | string
 config pivotTableOptions.cols | array
-config pivotTableOptions.rendererName | string
 config pivotTableOptions.rowOrder | string
 config pivotTableOptions.rows | array
-config pivotTableOptions.vals | array
+config pivotTableOptions.type | string
+config pivotTableOptions.values | array
 config progressConfigJson | null
 config progressOptions | null
 config reportId | string

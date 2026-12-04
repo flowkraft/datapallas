@@ -272,9 +272,9 @@
               "kind": "field",
               "name": "type",
               "type": {
-                "text": "string | undefined"
+                "text": "string"
               },
-              "default": "undefined"
+              "default": "''"
             },
             {
               "kind": "method",
@@ -1896,8 +1896,8 @@
           "description": "A report's rows as a pivot table or pivot chart, aggregated in the browser or on the server.",
           "attributes": [
             {
-              "name": "aggregatorname",
-              "fieldName": "aggregatorName"
+              "name": "aggregation",
+              "fieldName": "aggregation"
             },
             {
               "name": "aggregators",
@@ -1936,10 +1936,6 @@
               "fieldName": "data"
             },
             {
-              "name": "derivedattributes",
-              "fieldName": "derivedAttributes"
-            },
-            {
               "name": "embed-token",
               "fieldName": "embedToken"
             },
@@ -1952,24 +1948,12 @@
               "fieldName": "engine"
             },
             {
-              "name": "hiddenattributes",
-              "fieldName": "hiddenAttributes"
+              "name": "exclude",
+              "fieldName": "exclude"
             },
             {
-              "name": "hiddenfromaggregators",
-              "fieldName": "hiddenFromAggregators"
-            },
-            {
-              "name": "hiddenfromdragdrop",
-              "fieldName": "hiddenFromDragDrop"
-            },
-            {
-              "name": "menulimit",
-              "fieldName": "menuLimit"
-            },
-            {
-              "name": "renderername",
-              "fieldName": "rendererName"
+              "name": "options",
+              "fieldName": "options"
             },
             {
               "name": "report-id",
@@ -2000,10 +1984,6 @@
               "fieldName": "rowTotals"
             },
             {
-              "name": "sorters",
-              "fieldName": "sorters"
-            },
-            {
               "name": "test-mode",
               "fieldName": "testMode"
             },
@@ -2012,26 +1992,22 @@
               "fieldName": "testMode"
             },
             {
-              "name": "unusedorientationcutoff",
-              "fieldName": "unusedOrientationCutoff"
+              "name": "type",
+              "fieldName": "type"
             },
             {
-              "name": "vals",
-              "fieldName": "vals"
-            },
-            {
-              "name": "valuefilter",
-              "fieldName": "valueFilter"
+              "name": "values",
+              "fieldName": "values"
             }
           ],
           "members": [
             {
               "kind": "field",
-              "name": "aggregatorName",
+              "name": "aggregation",
               "type": {
                 "text": "string"
               },
-              "default": "'Count'"
+              "default": "'count'"
             },
             {
               "kind": "field",
@@ -2051,10 +2027,10 @@
             },
             {
               "kind": "method",
-              "name": "changeAggregator",
+              "name": "changeAggregation",
               "parameters": [
                 {
-                  "name": "newAggregator",
+                  "name": "word",
                   "type": {
                     "text": "string"
                   }
@@ -2068,10 +2044,10 @@
             },
             {
               "kind": "method",
-              "name": "changeRenderer",
+              "name": "changeType",
               "parameters": [
                 {
-                  "name": "newRenderer",
+                  "name": "word",
                   "type": {
                     "text": "string"
                   }
@@ -2142,14 +2118,6 @@
             },
             {
               "kind": "field",
-              "name": "derivedAttributes",
-              "type": {
-                "text": "Record<string, (record: Record<string, any>) => any>"
-              },
-              "default": "{}"
-            },
-            {
-              "kind": "field",
               "name": "embedToken",
               "type": {
                 "text": "string"
@@ -2163,6 +2131,14 @@
                 "text": "PivotEngine"
               },
               "default": "'browser'"
+            },
+            {
+              "kind": "field",
+              "name": "exclude",
+              "type": {
+                "text": "ExcludedValues"
+              },
+              "default": "{}"
             },
             {
               "kind": "method",
@@ -2195,38 +2171,6 @@
               }
             },
             {
-              "kind": "field",
-              "name": "hiddenAttributes",
-              "type": {
-                "text": "string[]"
-              },
-              "default": "[]"
-            },
-            {
-              "kind": "field",
-              "name": "hiddenFromAggregators",
-              "type": {
-                "text": "string[]"
-              },
-              "default": "[]"
-            },
-            {
-              "kind": "field",
-              "name": "hiddenFromDragDrop",
-              "type": {
-                "text": "string[]"
-              },
-              "default": "[]"
-            },
-            {
-              "kind": "field",
-              "name": "menuLimit",
-              "type": {
-                "text": "number"
-              },
-              "default": "500"
-            },
-            {
               "kind": "method",
               "name": "moveDimension",
               "parameters": [
@@ -2250,6 +2194,14 @@
               }
             },
             {
+              "kind": "field",
+              "name": "options",
+              "type": {
+                "text": "PivotOptions"
+              },
+              "default": "{}"
+            },
+            {
               "kind": "method",
               "name": "reload",
               "parameters": [
@@ -2261,14 +2213,6 @@
                   "default": "{}"
                 }
               ]
-            },
-            {
-              "kind": "field",
-              "name": "rendererName",
-              "type": {
-                "text": "string"
-              },
-              "default": "'Table'"
             },
             {
               "kind": "field",
@@ -2335,14 +2279,6 @@
             },
             {
               "kind": "field",
-              "name": "sorters",
-              "type": {
-                "text": "any"
-              },
-              "default": "{}"
-            },
-            {
-              "kind": "field",
               "name": "testMode",
               "type": {
                 "text": "boolean"
@@ -2351,27 +2287,19 @@
             },
             {
               "kind": "field",
-              "name": "unusedOrientationCutoff",
+              "name": "type",
               "type": {
-                "text": "number"
+                "text": "string"
               },
-              "default": "85"
+              "default": "'table'"
             },
             {
               "kind": "field",
-              "name": "vals",
+              "name": "values",
               "type": {
                 "text": "string[]"
               },
               "default": "[]"
-            },
-            {
-              "kind": "field",
-              "name": "valueFilter",
-              "type": {
-                "text": "ValueFilter"
-              },
-              "default": "{}"
             }
           ],
           "events": [

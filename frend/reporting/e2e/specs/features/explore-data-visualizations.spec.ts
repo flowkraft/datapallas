@@ -1150,7 +1150,7 @@ test.describe('Data Canvas Visualizations', () => {
 
   test('E-3: pivot — DSL content + auto-save persist (navigate away/back)', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    console.log('[E-3] START — pivot DSL: assert aggregatorName key, flip Sum→Count, navigate away/back, assert aggregator persists');
+    console.log('[E-3] START — pivot DSL: assert aggregation key, flip sum→count, navigate away/back, assert aggregation persists');
     await createFreshCanvas(page, DATA_CANVAS_URL, 'E3 — Pivot | DSL persist');
     await selectConnection(page, connectionName, DB_VENDOR);
     await addTableToCanvas(page, 'Orders');
@@ -1164,18 +1164,18 @@ test.describe('Data Canvas Visualizations', () => {
     await expect(page.locator('#configPanel-pivot')).toBeVisible({ timeout: 5_000 });
     await openDslEditor(page);
 
-    // Pivot DSL must contain the canonical seeded aggregator — `aggregatorName 'Sum'`.
+    // Pivot DSL must contain the canonical seeded aggregation — `aggregation 'sum'`.
     // Line-by-line read preserves newlines for the paste-back round-trip; see E-1.
     const dslBeforeLines = await editorLines(page, 'dslEditorInput');
     const dslBefore = dslBeforeLines.join('\n');
     expect(dslBefore).toMatch(/pivotTable/);
-    expect(dslBefore).toMatch(/aggregatorName\s+'Sum'/);
+    expect(dslBefore).toMatch(/aggregation\s+'sum'/);
 
     await expect(page.locator('#btnAiHelpDsl')).toBeVisible({ timeout: 3_000 });
 
-    // Flip aggregator Sum → Count. Both are valid react-pivottable aggregators
+    // Flip the aggregation sum → count. Both are aggregation words
     // (see PivotTableOptionsScript javadoc). Round-trips through parse → Map → emit.
-    const newDsl = dslBefore.replace(/aggregatorName\s+'Sum'/, "aggregatorName 'Count'");
+    const newDsl = dslBefore.replace(/aggregation\s+'sum'/, "aggregation 'count'");
     await page.evaluate(async (text) => { await navigator.clipboard.writeText(text); }, newDsl);
     await page.locator('#dslEditorInput').click();
     await page.keyboard.press('Control+A');
@@ -1199,9 +1199,9 @@ test.describe('Data Canvas Visualizations', () => {
     await openDslEditor(page);
 
     const dslAfter = await page.locator('#dslEditorInput').textContent() ?? '';
-    expect(dslAfter).toMatch(/aggregatorName\s+'Count'/);
-    expect(dslAfter).not.toMatch(/aggregatorName\s+'Sum'/);
-    console.log('[E-3] DONE — pivot DSL aggregatorName=Count persisted through navigation');
+    expect(dslAfter).toMatch(/aggregation\s+'count'/);
+    expect(dslAfter).not.toMatch(/aggregation\s+'sum'/);
+    console.log('[E-3] DONE — pivot DSL aggregation=count persisted through navigation');
   });
 
   test('E-4: parameters — filter-bar DSL persist (navigate away/back)', async () => {

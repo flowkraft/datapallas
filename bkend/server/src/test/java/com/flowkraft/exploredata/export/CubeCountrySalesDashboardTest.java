@@ -164,7 +164,7 @@ class CubeCountrySalesDashboardTest {
 						0, 3, 6, 4),
 				widget("w-net-category", "tabulator",
 						selection(List.of("Category"), List.of("NetSales"), bound),
-						ordered("dslConfig", ordered("layout", "fitColumns", "autoColumns", true),
+						ordered("dslConfig", ordered("options", ordered("layout", "fitColumns", "autoColumns", true)),
 								"columnSettings", settledAsMoney()),
 						6, 3, 6, 4));
 	}
@@ -241,7 +241,7 @@ class CubeCountrySalesDashboardTest {
 			selection.put("filters", filters);
 		}
 		Map<String, Object> widget = widget("w-live-shop", "tabulator", selection,
-				ordered("dslConfig", ordered("layout", "fitColumns", "autoColumns", true),
+				ordered("dslConfig", ordered("options", ordered("layout", "fitColumns", "autoColumns", true)),
 						"columnSettings", settledAsMoney()),
 				0, 7, 12, 6);
 		@SuppressWarnings("unchecked")

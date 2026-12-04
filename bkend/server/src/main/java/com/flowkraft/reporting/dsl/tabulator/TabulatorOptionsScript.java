@@ -6,43 +6,39 @@ import groovy.lang.Closure;
 import java.util.*;
 
 /**
- * Groovy DSL base for parsing Tabulator options.
- *
- * DESIGN PRINCIPLES:
- * 1. This DSL is the MINIMUM POSSIBLE wrapper over the EXACT SAME tabulator.info API.
- *    Every keyword (layout, height, pagination, paginationSize, paginationMode, filterMode,
- *    sortMode, headerFilter, sorter, formatter, etc.) maps 1:1 to tabulator.info — no
- *    invented concepts, no renamed properties, no wrapper objects.
- * 2. Only where provably necessary (e.g. Groovy syntax requires closures for nested
- *    structures like columns) do we deviate from tabulator.info's JSON structure, and
- *    such deviations are kept to the absolute minimum.
- * 3. Both table-level and column-level use methodMissing catch-alls so that ANY current
- *    or future tabulator.info property works automatically without code changes here.
- * 4. The output of getOptions() is a flat Map that matches Tabulator's constructor
- *    options object directly — no intermediate wrappers.
- *
- * Usage: tabulator { layout "fitColumns"; height 400; pagination true; columns { column { title "Name"; field "name" } } }
- */
-/**
  * <h2>TabulatorOptionsScript — tabulator DSL parser, block form only.</h2>
  *
- * <p>See {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
- * for full DSL principles + tabulator-specific GOOD/BAD examples. Static init
- * below compile-pins this class to that readme.
+ * <pre>
+ * tabulator('orders') {
+ *   height '400px'
+ *   clicksFilter true
+ *   options {
+ *     layout 'fitColumns'
+ *     pagination true
+ *     paginationSize 10
+ *   }
+ *   columns {
+ *     column { field 'name'; label 'Name' }
+ *     column { field 'revenue'; label 'Revenue'; formatter 'money'; hozAlign 'right' }
+ *   }
+ * }
+ * </pre>
  *
- * <p><b>Note:</b> {@code methodMissing} on {@code ColumnDelegate} is intentional
- * openness (tabulator.info has ~80 column properties: sorter, formatter,
- * hozAlign, ...) — NOT drift.
+ * <p>{@code options} holds Tabulator's own table settings (tabulator.info), verbatim, plus
+ * {@code theme}, the table's look. A column is headed by its {@code label}; every other column
+ * setting is Tabulator's own (sorter, formatter, hozAlign, ...), taken as it is written. The
+ * output of {@link #getOptions()} is {@code { height, clicksFilter, options, columns }}.
+ *
+ * <p>See {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
+ * for the DSL principles and tabulator GOOD/BAD examples. The static init below compile-pins
+ * this class to that readme.
  */
 public abstract class TabulatorOptionsScript extends Script {
 
     static { com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme.iAmImportantReadme(); }
 
-	// ── Single source of truth for parsing tabulator DSL ──
-	// Both the unnamed `tabulator { ... }` and named `tabulator('id') { ... }` forms
-	// dispatch their closure body to a NamedTabulatorDelegate — the ONE class that
-	// owns tableOptions, columns, dataRows, column()/data() overloads, and methodMissing.
-	// Per DSLPrinciplesReadme Principle 2 (DRY): no parallel parser surfaces.
+	// Both `tabulator { ... }` and `tabulator('id') { ... }` hand their body to one
+	// NamedTabulatorDelegate, the one class that knows the table's keywords.
 
 	/** Captures the unnamed default {@code tabulator { ... }} block, if present. */
 	private NamedTabulatorDelegate unnamedDelegate;
@@ -53,18 +49,14 @@ public abstract class TabulatorOptionsScript extends Script {
 	// DSL root — unnamed (default)
 	public void tabulator(Closure<?> body) {
 		NamedTabulatorDelegate delegate = new NamedTabulatorDelegate();
-		body.setDelegate(delegate);
-		body.setResolveStrategy(Closure.DELEGATE_FIRST);
-		body.call();
+		runWith(body, delegate);
 		this.unnamedDelegate = delegate;
 	}
 
-	// DSL root — named block for aggregator reports
+	// DSL root — named block, one per table of a report with several components
 	public void tabulator(String id, Closure<?> body) {
 		NamedTabulatorDelegate delegate = new NamedTabulatorDelegate();
-		body.setDelegate(delegate);
-		body.setResolveStrategy(Closure.DELEGATE_FIRST);
-		body.call();
+		runWith(body, delegate);
 		namedOptions.put(id, delegate.getOptions());
 	}
 
@@ -73,7 +65,7 @@ public abstract class TabulatorOptionsScript extends Script {
 		return unnamedDelegate != null ? unnamedDelegate.getOptions() : new LinkedHashMap<>();
 	}
 
-	/** Return named options map (id → options) for aggregator reports */
+	/** Return named options map (id → options), one per named table */
 	public Map<String, Map<String, Object>> getNamedOptions() {
 		return namedOptions;
 	}
@@ -83,76 +75,81 @@ public abstract class TabulatorOptionsScript extends Script {
 		return null;
 	}
 
+	private static void runWith(Closure<?> body, Object delegate) {
+		body.setDelegate(delegate);
+		body.setResolveStrategy(Closure.DELEGATE_FIRST);
+		body.call();
+	}
+
+	/** One value, or the values of a varargs call as a list ({@code paginationSizeSelector 10, 25, 50}). */
+	private static Object valueOf(Object[] args) {
+		return args.length == 1 ? args[0] : new ArrayList<>(Arrays.asList(args));
+	}
+
 	// ═══════════════════════════════════════════════════════════════════════════
 	// Inner classes
 	// ═══════════════════════════════════════════════════════════════════════════
 
-	// Column delegate to capture column-level methods
-	// Aligned with Tabulator.info column definition API
+	/** One column: its {@code label}, and any Tabulator column setting under its own name. */
 	private static class ColumnDelegate {
 		private final Map<String, Object> map;
 		ColumnDelegate(Map<String, Object> map) { this.map = map; }
 
-		// Catch-all for any Tabulator column property
 		public void methodMissing(String name, Object args) {
-			if (args instanceof Object[] && ((Object[]) args).length > 0) {
-				map.put(name, ((Object[]) args)[0]);
-			} else {
-				map.put(name, args);
-			}
+			Object[] arr = (Object[]) args;
+			if (arr.length > 0) map.put(name, valueOf(arr));
 		}
 	}
 
-	/**
-	 * Delegate for tabulator blocks (both unnamed and named) — single
-	 * parse-state owner per DSLPrinciplesReadme Principle 2 (DRY).
-	 */
-	private static class NamedTabulatorDelegate {
-		private final Map<String, Object> tableOptions = new LinkedHashMap<>();
-		private final List<Map<String, Object>> columns = new ArrayList<>();
-		private final List<Map<String, Object>> dataRows = new ArrayList<>();
+	/** {@code columns { column { ... } column { ... } }}. */
+	private static class ColumnsDelegate {
+		private final List<Map<String, Object>> columns;
+		ColumnsDelegate(List<Map<String, Object>> columns) { this.columns = columns; }
 
-		public void columns(Closure<?> body) {
-			body.setDelegate(this);
-			body.setResolveStrategy(Closure.DELEGATE_FIRST);
-			body.call();
+		public void column(Closure<?> body) {
+			Map<String, Object> column = new LinkedHashMap<>();
+			runWith(body, new ColumnDelegate(column));
+			columns.add(column);
 		}
+	}
 
-		public void column(Map<String, Object> args) { column(args, null); }
-		public void column(Closure<?> body) { column(new LinkedHashMap<>(), body); }
-		public void column(Map<String, Object> args, Closure<?> body) {
-			Map<String, Object> c = new LinkedHashMap<>(args);
-			this.columns.add(c);
-			if (body != null) {
-				ColumnDelegate d = new ColumnDelegate(c);
-				body.setDelegate(d);
-				body.setResolveStrategy(Closure.DELEGATE_FIRST);
-				body.call();
-			}
-		}
+	/** {@code options { ... }}: any Tabulator setting — a value, a list of values or a nested block. */
+	private static class NestedMapDelegate {
+		private final Map<String, Object> map;
 
-		public void data(List<Map<String, Object>> rows) {
-			if (rows != null) {
-				for (Map<String, Object> r : rows) {
-					this.dataRows.add(new LinkedHashMap<>(r));
-				}
-			}
-		}
+		NestedMapDelegate(Map<String, Object> map) { this.map = map; }
 
-		// Catch-all for any Tabulator table-level option (layout, height, pagination, paginationSize, etc.)
 		public Object methodMissing(String name, Object args) {
-			if (args instanceof Object[] && ((Object[]) args).length > 0) {
-				tableOptions.put(name, ((Object[]) args)[0]);
-			} else {
-				tableOptions.put(name, args);
+			Object[] arr = (Object[]) args;
+			if (arr.length == 1 && arr[0] instanceof Closure<?> body) {
+				Map<String, Object> subMap = new LinkedHashMap<>();
+				runWith(body, new NestedMapDelegate(subMap));
+				map.put(name, subMap);
+			} else if (arr.length > 0) {
+				map.put(name, valueOf(arr));
 			}
 			return null;
 		}
+	}
+
+	/** The keywords of one tabulator block, named or not. */
+	private static class NamedTabulatorDelegate {
+		private Object height = null;
+		private Boolean clicksFilter = null;
+		private final Map<String, Object> options = new LinkedHashMap<>();
+		private final List<Map<String, Object>> columns = new ArrayList<>();
+
+		public void height(Object height) { this.height = height; }
+		public void clicksFilter(boolean on) { this.clicksFilter = on; }
+		public void options(Closure<?> body) { runWith(body, new NestedMapDelegate(options)); }
+		public void columns(Closure<?> body) { runWith(body, new ColumnsDelegate(columns)); }
 
 		public Map<String, Object> getOptions() {
-			Map<String, Object> out = new LinkedHashMap<>(tableOptions);
+			Map<String, Object> out = new LinkedHashMap<>();
+			if (height != null) out.put("height", height);
+			if (clicksFilter != null) out.put("clicksFilter", clicksFilter);
+			if (!options.isEmpty()) out.put("options", new LinkedHashMap<>(options));
 			if (!columns.isEmpty()) out.put("columns", new ArrayList<>(columns));
-			if (!dataRows.isEmpty()) out.put("data", new ArrayList<>(dataRows));
 			return out;
 		}
 	}

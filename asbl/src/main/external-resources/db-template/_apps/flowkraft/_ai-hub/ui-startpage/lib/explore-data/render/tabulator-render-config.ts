@@ -1,4 +1,4 @@
-import type { TabulatorDslOptions } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
+import type { DslColumn, TabulatorDslOptions } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 
 /**
  * ============================================================================
@@ -27,9 +27,10 @@ export interface TabulatorRenderConfig {
 /**
  * Translate the canonical DSL Map into <rb-tabulator>'s consumed shape.
  *
- * Tabulator 6.4 native config keys pass through verbatim — `layout`,
- * `pagination`, `paginationSize`, `theme`, `autoColumns`, `autoColumnsDefinitions`,
- * and any user-written extras (the methodMissing parser captures them).
+ * The Map's `options` are Tabulator 6.4's own settings and pass through verbatim —
+ * `layout`, `pagination`, `paginationSize`, `theme`, `autoColumns`,
+ * `autoColumnsDefinitions`, and anything else the author wrote there. The Map's
+ * `height` is Tabulator's `height`; its columns' `label` is Tabulator's `title`.
  *
  * Per Principle 4 (DSLPrinciplesReadme), this function is called by:
  *   • The canvas widget — on the Map produced by useDslConfig
@@ -42,16 +43,12 @@ export function mapToTabulatorRenderConfig(
 ): TabulatorRenderConfig {
   const safe = map ?? {};
 
-  // Top-level options: everything except `columns` and `autoColumnsDefinitions`
-  // becomes a Tabulator option. autoColumnsDefinitions also goes to options
-  // (Tabulator reads it from the options object).
   const options: Record<string, unknown> = {};
-  const skipKeys = new Set(["columns"]);
-  for (const [key, value] of Object.entries(safe)) {
-    if (skipKeys.has(key)) continue;
+  for (const [key, value] of Object.entries(safe.options ?? {})) {
     if (value === undefined) continue;
     options[key] = value;
   }
+  if (safe.height !== undefined) options.height = safe.height;
 
   // Sensible defaults (overridden by anything in the Map):
   if (options.layout === undefined) options.layout = "fitColumns";
@@ -62,10 +59,23 @@ export function mapToTabulatorRenderConfig(
   // array needed.
   //
   // If the user wrote DSL with an explicit `columns: [...]` array, pass it
-  // through as-is. Tabulator will show only those columns.
+  // through in Tabulator's words. Tabulator will show only those columns.
   const result: TabulatorRenderConfig = { data, options };
   if (Array.isArray(safe.columns) && safe.columns.length > 0) {
-    result.columns = safe.columns as Record<string, unknown>[];
+    result.columns = safe.columns.map(tabulatorColumn);
   }
   return result;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A DSL column as Tabulator takes it: its `label` is Tabulator's `title`, in a group's columns too. */
+export function tabulatorColumn(column: DslColumn | Record<string, unknown>): Record<string, unknown> {
+  const { label, columns, ...rest } = column;
+  const out: Record<string, unknown> = { ...rest };
+  if (label !== undefined) out.title = label;
+  if (Array.isArray(columns)) out.columns = columns.map((inner: unknown) => (isRecord(inner) ? tabulatorColumn(inner) : inner));
+  return out;
 }

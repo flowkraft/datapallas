@@ -216,7 +216,7 @@ test.describe('Pivot Table Gallery Tests', () => {
           await expect(page.locator('#soConfigCode')).not.toContainText('Loading configuration...', { timeout: 10000 });
           const soConfigText = await page.locator('#soConfigCode').textContent();
           expect(soConfigText?.length).toBeGreaterThan(50);
-          expect(soConfigText?.toLowerCase()).toMatch(/pivot|rows|cols|aggregator|vals/i);
+          expect(soConfigText?.toLowerCase()).toMatch(/pivot|rows|cols|aggregation|values/i);
           console.log('  #so-config-tab Configuration tab: DSL loaded (length > 50, contains pivot keywords) PASSED');
 
           // Usage tab — HTML snippet valid
@@ -239,7 +239,7 @@ test.describe('Pivot Table Gallery Tests', () => {
           await expect(page.locator('#configCode')).not.toContainText('Loading configuration...', { timeout: 10000 });
           const configText = await page.locator('#configCode').textContent();
           expect(configText?.length).toBeGreaterThan(50);
-          expect(configText?.toLowerCase()).toMatch(/pivot|rows|cols|aggregator|vals/i);
+          expect(configText?.toLowerCase()).toMatch(/pivot|rows|cols|aggregation|values/i);
           console.log('  #config-tab Configuration tab: DSL loaded (length > 50, contains pivot keywords) PASSED');
 
           // Usage tab

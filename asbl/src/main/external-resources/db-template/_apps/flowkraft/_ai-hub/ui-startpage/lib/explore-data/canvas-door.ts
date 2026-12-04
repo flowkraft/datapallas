@@ -68,7 +68,7 @@ const setToShow = (w: WidgetLike): string[] => {
       const sets = dig(dsl, "data", "datasets");
       return strings([dig(dsl, "data", "labelField"), dig(dsl, "data", "seriesField"), ...(Array.isArray(sets) ? sets.map((x) => dig(x, "field")) : [])]);
     }
-    case "pivot": return strings([...strings(dig(dsl, "rows")), ...strings(dig(dsl, "cols")), ...strings(dig(dsl, "vals"))]);
+    case "pivot": return strings([...strings(dig(dsl, "rows")), ...strings(dig(dsl, "cols")), ...strings(dig(dsl, "values"))]);
     default: return [];
   }
 };

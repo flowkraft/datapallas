@@ -183,26 +183,29 @@ If your dashboard includes `<rb-tabulator>` components, provide the Groovy DSL c
 
 ```groovy
 /*
- Tabulator Groovy DSL — minimal wrapper over tabulator.info API
- All options map 1:1 to tabulator.info — no invented concepts.
+ Tabulator Groovy DSL
+ options { } and column { } take tabulator.info's settings, as tabulator.info names them.
  Docs: https://tabulator.info/docs/6.3
  Data comes from ctx.reportData by default — no need to specify it.
 */
 
 tabulator {
-  layout "fitColumns"
   height "400px"
-  renderVertical "virtual"
+
+  options {
+    layout "fitColumns"
+    renderVertical "virtual"
+  }
 
   columns {
     column {
-      title "Name"; field "name"
+      field "name"; label "Name"
       hozAlign "left"; sorter "string"
       headerFilter "input"
     }
-    column { title "Age"; field "age"; hozAlign "right"; sorter "number" }
-    column { title "Status"; field "status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
-    column { title "Amount"; field "amount"; formatter "money"; width 120 }
+    column { field "age"; label "Age"; hozAlign "right"; sorter "number" }
+    column { field "status"; label "Status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
+    column { field "amount"; label "Amount"; formatter "money"; width 120 }
   }
 }
 ```
@@ -211,7 +214,7 @@ tabulator {
             + AiPromptConstants.MULTI_COMPONENT_NOTE
             + """
 
-**Key options:** All options are flat at the top level of `tabulator('componentId') { }` (no nested `options {}` block). columns (field, title, sorter, formatter, headerFilter), pagination, paginationSize, layout (fitColumns/fitData/fitDataFill), height, movableRows, selectableRows, groupBy, frozenRows, responsiveLayout.
+**Key settings:** at the top level of `tabulator('componentId') { }`: height, clicksFilter, `options { }` and `columns { }`. In `options { }`, any Tabulator table setting: pagination, paginationSize, layout (fitColumns/fitData/fitDataFill), theme, movableRows, selectableRows, groupBy, frozenRows, responsiveLayout. In each `column { }`: field, label (the heading), and any Tabulator column setting (sorter, formatter, headerFilter).
 
 For full details: https://datapallas.com/docs/bi-analytics/web-components/datatables
 
@@ -235,7 +238,7 @@ chart {
     labelField 'region'
     datasets {
       dataset { field 'revenue'; label 'Revenue'; backgroundColor 'rgba(78, 121, 167, 0.5)'; borderColor '#4e79a7' }
-      dataset { field 'profit'; label 'Profit'; backgroundColor: '#e15759'; type 'line'; tension 0.4 }
+      dataset { field 'profit'; label 'Profit'; backgroundColor '#e15759'; type 'line'; tension 0.4 }
     }
   }
 
@@ -277,9 +280,9 @@ If your dashboard includes `<rb-pivot-table>` components, provide the Groovy DSL
 pivotTable {
   rows 'region', 'country'
   cols 'year', 'quarter'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table'
+  values 'revenue'
+  aggregation 'sum'
+  type 'table'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
 
@@ -293,8 +296,8 @@ pivotTable {
             + AiPromptConstants.MULTI_COMPONENT_NOTE
             + """
 
-**Aggregators:** Sum, Count, Average, Minimum, Maximum, Count Unique Values, List Unique Values, Integer Sum, Sum over Sum.
-**Renderers:** Table, Table Heatmap, Table Col Heatmap, Table Row Heatmap, Exportable TSV.
+**Aggregations:** sum, count, average, minimum, maximum, countUnique, listUnique, integerSum, sumOverSum.
+**Types:** table, heatmap, columnHeatmap, rowHeatmap, groupedColumnChart, stackedColumnChart, groupedBarChart, stackedBarChart, lineChart, areaChart, pieChart.
 
 For full details: https://datapallas.com/docs/bi-analytics/web-components/pivottables
 

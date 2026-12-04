@@ -410,8 +410,8 @@ class FullChainAuthorJourneyTest {
 	}
 
 	private Map<String, Object> pivotBodyOn(String connectionCode) {
-		return Map.of("connectionId", connectionCode, "tableName", TABLE,
-				"rows", List.of("Country"), "vals", List.of("CustomerID"), "aggregatorName", "Count");
+		return Map.of("connectionId", connectionCode, "table", TABLE,
+				"rows", List.of("Country"), "values", List.of("CustomerID"), "aggregation", "count");
 	}
 
 	/** How many cells a pivot answered with, whichever of its shapes it used. */

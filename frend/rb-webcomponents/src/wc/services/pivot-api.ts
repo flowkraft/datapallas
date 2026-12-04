@@ -17,10 +17,11 @@ export interface ServerPivotRequest {
   engine?: 'duckdb' | 'clickhouse';
   rows?: string[];
   cols?: string[];
-  vals?: string[];
-  aggregatorName?: string;
-  /** The browser engine's valueFilter, as it is: each attribute's values left out (`true`). */
-  valueFilter?: Record<string, Record<string, boolean>>;
+  values?: string[];
+  /** How the cells are computed, as a word: `count`, `sum`, ... */
+  aggregation?: string;
+  /** The values left out, per field, as the browser engine leaves them out. */
+  exclude?: Record<string, string[]>;
   rowOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
   colOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
   includeSubtotals?: boolean;
@@ -46,9 +47,9 @@ export function buildServerPivotRequest(
   state: {
     rows?: string[];
     cols?: string[];
-    vals?: string[];
-    aggregatorName?: string;
-    valueFilter?: Record<string, Record<string, boolean>>;
+    values?: string[];
+    aggregation?: string;
+    exclude?: Record<string, string[]>;
     rowOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
     colOrder?: 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
   },
@@ -62,9 +63,9 @@ export function buildServerPivotRequest(
     engine,
     rows: state.rows || [],
     cols: state.cols || [],
-    vals: state.vals || [],
-    aggregatorName: state.aggregatorName || 'Count',
-    ...(state.valueFilter && Object.keys(state.valueFilter).length > 0 ? { valueFilter: state.valueFilter } : {}),
+    values: state.values || [],
+    aggregation: state.aggregation || 'count',
+    ...(state.exclude && Object.keys(state.exclude).length > 0 ? { exclude: state.exclude } : {}),
     rowOrder: state.rowOrder || 'key_a_to_z',
     colOrder: state.colOrder || 'key_a_to_z',
     includeSubtotals: false,

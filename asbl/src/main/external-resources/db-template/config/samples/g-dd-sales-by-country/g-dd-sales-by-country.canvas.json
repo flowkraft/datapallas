@@ -127,11 +127,13 @@
         "displayConfig": {
           "widgetTitle": "Growth by country",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true,
-            "pagination": true,
-            "paginationSize": 10,
-            "theme": "modern"
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true,
+              "pagination": true,
+              "paginationSize": 10,
+              "theme": "modern"
+            }
           }
         },
         "columns": null,

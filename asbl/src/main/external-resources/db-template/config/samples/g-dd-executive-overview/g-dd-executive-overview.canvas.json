@@ -294,9 +294,11 @@
         "displayConfig": {
           "widgetTitle": "KPIs against their targets",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true,
-            "theme": "modern"
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true,
+              "theme": "modern"
+            }
           }
         },
         "columns": null,

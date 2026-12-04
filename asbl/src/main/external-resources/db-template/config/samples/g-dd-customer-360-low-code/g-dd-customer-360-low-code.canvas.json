@@ -678,8 +678,10 @@
         "displayConfig": {
           "widgetTitle": "Last 20 orders",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "userPicked": true,
           "columnSettings": {
@@ -810,8 +812,10 @@
         "displayConfig": {
           "widgetTitle": "Support tickets",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "userPicked": true,
           "columnSettings": {

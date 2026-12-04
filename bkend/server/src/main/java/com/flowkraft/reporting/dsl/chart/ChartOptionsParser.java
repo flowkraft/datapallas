@@ -68,12 +68,10 @@ public class ChartOptionsParser {
 	/**
 	 * Populate a ChartOptions DTO from the canonical Map shape produced by
 	 * {@link ChartOptionsScript#getOptions()}:
-	 * {@code { type, options, data: { labelField, seriesField, labels, datasets } }}.
+	 * {@code { type, options, data: { labelField, seriesField, datasets } }}.
 	 *
-	 * <p>{@code labelField}/{@code seriesField}/{@code labels}/{@code datasets}
-	 * live INSIDE the nested {@code data} block (Chart.js shape). The legacy
-	 * inline data-rows override keeps {@code data} as a {@code List<Map>} at
-	 * the top level and is preserved for backwards compatibility.
+	 * <p>{@code labelField}/{@code seriesField}/{@code datasets} live inside the
+	 * nested {@code data} block (Chart.js shape).
 	 */
 	@SuppressWarnings("unchecked")
 	private static void populateChartOptions(ChartOptions out, Map<String, Object> map) {
@@ -87,11 +85,7 @@ public class ChartOptionsParser {
 			Map<String, Object> dataBlock = (Map<String, Object>) dataValue;
 			if (dataBlock.containsKey("labelField")) out.setLabelField(String.valueOf(dataBlock.get("labelField")));
 			if (dataBlock.containsKey("seriesField")) out.setSeriesField(String.valueOf(dataBlock.get("seriesField")));
-			if (dataBlock.containsKey("labels")) out.setLabels((java.util.List<String>) dataBlock.get("labels"));
 			if (dataBlock.containsKey("datasets")) out.setDatasets((java.util.List<java.util.Map<String,Object>>) dataBlock.get("datasets"));
-		} else if (dataValue instanceof java.util.List) {
-			// Legacy inline data-rows override: chart { data([[row1],[row2]]) }
-			out.setData((java.util.List<java.util.Map<String,Object>>) dataValue);
 		}
 	}
 }

@@ -264,11 +264,13 @@ ORDER BY c.ordinal_position""", [tableName])`,
       config: {
         widgetTitle: 'Column profile',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 10,
-          theme: 'modern',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 10,
+            theme: 'modern',
+          },
         },
         columnSettings: {
           column_name: { columnTitle: 'Column' },

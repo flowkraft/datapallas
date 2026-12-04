@@ -487,7 +487,7 @@ async function performComprehensiveDemoPivotActions(page: Page, baseUrl: string)
 
   // --- STEP 5: Change aggregator (Sum → Average) ---
   console.log('[BROWSER] Step 5: Change aggregator to Average');
-  await SelfServicePortalsTestHelper.changeAggregator(page, 'demoPivot', 'Average');
+  await SelfServicePortalsTestHelper.changeAggregation(page, 'demoPivot', 'average');
   // Wait for aggregator change to update the grand total
   const avgValue = await SelfServicePortalsTestHelper.getPivotGrandTotal(page, 'demoPivot', profitTotal);
   expect(avgValue).toBeLessThan(profitTotal);
@@ -495,7 +495,7 @@ async function performComprehensiveDemoPivotActions(page: Page, baseUrl: string)
   console.log(`[BROWSER] ✓ Average aggregation: $${avgValue.toLocaleString()} (less than sum)`);
 
   // Reset to Sum + Revenue for subsequent steps
-  await SelfServicePortalsTestHelper.changeAggregator(page, 'demoPivot', 'Sum');
+  await SelfServicePortalsTestHelper.changeAggregation(page, 'demoPivot', 'sum');
   await SelfServicePortalsTestHelper.changeValueField(page, 'demoPivot', 'Revenue');
 
   // --- STEP 6: Rearrange dimensions (Quarter from cols → rows) ---
@@ -558,13 +558,13 @@ async function performComprehensiveDemoPivotActions(page: Page, baseUrl: string)
 
   // --- STEP 10: Visualize as chart ---
   console.log('[BROWSER] Step 10: Switch renderer to Grouped Column Chart');
-  await SelfServicePortalsTestHelper.changeRenderer(page, 'demoPivot', 'Grouped Column Chart');
+  await SelfServicePortalsTestHelper.changeType(page, 'demoPivot', 'groupedColumnChart');
   const chartElement = await page.locator('#demoPivot svg, #demoPivot canvas').first();
   await expect(chartElement).toBeVisible({ timeout: 5000 });
   console.log('[BROWSER] ✓ Chart rendered (SVG/Canvas element visible)');
 
   // Switch back to Table
-  await SelfServicePortalsTestHelper.changeRenderer(page, 'demoPivot', 'Table');
+  await SelfServicePortalsTestHelper.changeType(page, 'demoPivot', 'table');
 
   // --- STEP 11: Reset and verify grand total preserved ---
   console.log('[BROWSER] Step 11: Reset and verify grand total integrity');
@@ -656,12 +656,12 @@ async function performWarehousePivotActions(page: Page, baseUrl: string): Promis
 
   const sumTotal = await SelfServicePortalsTestHelper.getPivotGrandTotal(page, 'warehousePivotBrowser');
 
-  await SelfServicePortalsTestHelper.changeAggregator(page, 'warehousePivotBrowser', 'Average');
+  await SelfServicePortalsTestHelper.changeAggregation(page, 'warehousePivotBrowser', 'average');
   const avgTotal = await SelfServicePortalsTestHelper.getPivotGrandTotal(page, 'warehousePivotBrowser', sumTotal);
   expect(avgTotal).toBeGreaterThan(0);
   expect(avgTotal).toBeLessThan(sumTotal);
 
-  await SelfServicePortalsTestHelper.changeAggregator(page, 'warehousePivotBrowser', 'Count');
+  await SelfServicePortalsTestHelper.changeAggregation(page, 'warehousePivotBrowser', 'count');
   const countTotal = await SelfServicePortalsTestHelper.getPivotGrandTotal(page, 'warehousePivotBrowser', avgTotal);
   expect(countTotal).toBeGreaterThan(7500);  // ~8,000 rows with variance
   expect(countTotal).toBeLessThan(8500);     // Seasonal/market fluctuations
@@ -874,13 +874,13 @@ async function performWarehouseOlapGuideSteps(
   // Guide says: "Average per transaction, not totals"
   console.log(`[${engineLabel}] Guide Step 8: Average vs Sum`);
   const sumGrandTotal = await H.getPivotGrandTotal(page, pivotId);
-  await H.changeAggregator(page, pivotId, 'Average');
+  await H.changeAggregation(page, pivotId, 'average');
   const avgGrandTotal = await H.getPivotGrandTotal(page, pivotId, sumGrandTotal);
   expect(avgGrandTotal).toBeGreaterThan(0);
   expect(avgGrandTotal).toBeLessThan(sumGrandTotal);
   console.log(`[${engineLabel}] ✓ Sum=$${sumGrandTotal.toLocaleString()}, Avg=$${avgGrandTotal.toLocaleString()}`);
   // Restore
-  await H.changeAggregator(page, pivotId, 'Sum');
+  await H.changeAggregation(page, pivotId, 'sum');
 
   // ──── GROUP D: Destructive — drag continent to rows (reload after) ────
 
@@ -957,7 +957,7 @@ async function performWarehouseOlapGuideSteps(
   // GUIDE STEP 10: Visualize It
   // Guide says: "Grouped Column Chart — countries become colored bars, quarters become groups"
   console.log(`[${engineLabel}] Guide Step 10: Chart visualization`);
-  await H.changeRenderer(page, pivotId, 'Grouped Column Chart');
+  await H.changeType(page, pivotId, 'groupedColumnChart');
   const chartElement = page.locator(`#${pivotId} svg, #${pivotId} canvas`).first();
   await expect(chartElement).toBeVisible({ timeout: 5000 });
   console.log(`[${engineLabel}] ✓ Grouped Column Chart rendered (SVG/Canvas visible)`);
@@ -996,13 +996,13 @@ async function performWarehouseOlapDiverseCombinations(
   console.log(`[${engineLabel}] Diverse 1: Count aggregator (transaction count)`);
   const isServerEngine = engineLabel === 'DUCKDB' || engineLabel === 'CLICKHOUSE';
   const preCountTotal = await H.getPivotGrandTotal(page, pivotId);
-  await H.changeAggregator(page, pivotId, 'Count');
+  await H.changeAggregation(page, pivotId, 'count');
   const countTotal = await H.getPivotGrandTotal(page, pivotId, preCountTotal);
   expect(countTotal).toBeGreaterThan(7000);
   expect(countTotal).toBeLessThan(10000);
   console.log(`[${engineLabel}] ✓ Transaction count: ${countTotal}`);
   // Restore
-  await H.changeAggregator(page, pivotId, 'Sum');
+  await H.changeAggregation(page, pivotId, 'sum');
 
   // DIVERSE 2: Quantity metric (not revenue)
   // Generator: quantity per row = 5 + rand(46), so 5-50, mean ~27.5
@@ -1023,12 +1023,12 @@ async function performWarehouseOlapDiverseCombinations(
 
   // DIVERSE 3: Heatmap renderer
   console.log(`[${engineLabel}] Diverse 3: Heatmap renderer`);
-  await H.changeRenderer(page, pivotId, 'Heatmap');
+  await H.changeType(page, pivotId, 'heatmap');
   const heatmapTable = page.locator(`#${pivotId} .pvtTable, #${pivotId} table`).first();
   await expect(heatmapTable).toBeVisible({ timeout: 5000 });
   console.log(`[${engineLabel}] ✓ Heatmap rendered`);
   // Restore
-  await H.changeRenderer(page, pivotId, 'Table');
+  await H.changeType(page, pivotId, 'table');
 
   // ──── GROUP I: Destructive — Product-level analysis (reload after) ────
 
@@ -1234,7 +1234,7 @@ async function performWarehouseOlapDiverseCombinations(
   // DIVERSE 9: Table Heatmap — Full heatmap (all cells colored)
   // Verify RGB gradient is applied: min values → red-ish, max values → green-ish
   console.log(`[${engineLabel}] Diverse 9: Table Heatmap (full gradient verification)`);
-  await H.changeRenderer(page, pivotId, 'Table Heatmap');
+  await H.changeType(page, pivotId, 'heatmap');
 
   // Extract cell colors and values
   const heatmapData = await page.evaluate(({ id }) => {
@@ -1270,20 +1270,20 @@ async function performWarehouseOlapDiverseCombinations(
 
   // DIVERSE 10: Table Col Heatmap — Column-wise gradient
   console.log(`[${engineLabel}] Diverse 10: Table Col Heatmap (column-wise gradient)`);
-  await H.changeRenderer(page, pivotId, 'Table Col Heatmap');
+  await H.changeType(page, pivotId, 'columnHeatmap');
   const colHeatmapCells = await page.locator(`#${pivotId} .pvtTable td`).count();
   expect(colHeatmapCells).toBeGreaterThan(10);
   console.log(`[${engineLabel}] ✓ Table Col Heatmap rendered (${colHeatmapCells} data cells)`);
 
   // DIVERSE 11: Table Row Heatmap — Row-wise gradient
   console.log(`[${engineLabel}] Diverse 11: Table Row Heatmap (row-wise gradient)`);
-  await H.changeRenderer(page, pivotId, 'Table Row Heatmap');
+  await H.changeType(page, pivotId, 'rowHeatmap');
   const rowHeatmapCells = await page.locator(`#${pivotId} .pvtTable td`).count();
   expect(rowHeatmapCells).toBeGreaterThan(10);
   console.log(`[${engineLabel}] ✓ Table Row Heatmap rendered (${rowHeatmapCells} data cells)`);
 
   // Restore to Table
-  await H.changeRenderer(page, pivotId, 'Table');
+  await H.changeType(page, pivotId, 'table');
 
   // ──── GROUP R: Reversible — Statistical Aggregators (4 types) ────
 
@@ -1292,7 +1292,7 @@ async function performWarehouseOlapDiverseCombinations(
   // Server-side: Median of ~640 pre-aggregated group sums (much higher values)
   console.log(`[${engineLabel}] Diverse 12: Median aggregator (middle value)`);
   const preMedianTotal = await H.getPivotGrandTotal(page, pivotId);
-  await H.changeAggregator(page, pivotId, 'Median');
+  await H.changeAggregation(page, pivotId, 'median');
   const medianTotal = await H.getPivotGrandTotal(page, pivotId, preMedianTotal);
   if (isServerEngine) {
     // Median of group sums — each group sums ~12 transactions, so median ≈ $3,000-$15,000
@@ -1308,7 +1308,7 @@ async function performWarehouseOlapDiverseCombinations(
   // Browser: Smallest individual transaction (~$21)
   // Server-side: Smallest group sum (smallest country×category×quarter combo)
   console.log(`[${engineLabel}] Diverse 13: Minimum aggregator (smallest value)`);
-  await H.changeAggregator(page, pivotId, 'Minimum');
+  await H.changeAggregation(page, pivotId, 'minimum');
   const minTotal = await H.getPivotGrandTotal(page, pivotId, medianTotal);
   expect(minTotal).toBeGreaterThan(0);
   if (isServerEngine) {
@@ -1322,7 +1322,7 @@ async function performWarehouseOlapDiverseCombinations(
   // Browser: Largest individual transaction (~$2,475)
   // Server-side: Largest group sum (USA×category×Q4 combo could be $30,000+)
   console.log(`[${engineLabel}] Diverse 14: Maximum aggregator (largest value)`);
-  await H.changeAggregator(page, pivotId, 'Maximum');
+  await H.changeAggregation(page, pivotId, 'maximum');
   const maxTotal = await H.getPivotGrandTotal(page, pivotId, minTotal);
   if (isServerEngine) {
     expect(maxTotal).toBeGreaterThan(1000);
@@ -1336,7 +1336,7 @@ async function performWarehouseOlapDiverseCombinations(
   // DIVERSE 15: Sample Standard Deviation
   // Server-side: StdDev of group sums has higher variance
   console.log(`[${engineLabel}] Diverse 15: Sample Standard Deviation (volatility measure)`);
-  await H.changeAggregator(page, pivotId, 'Sample Standard Deviation');
+  await H.changeAggregation(page, pivotId, 'sampleStandardDeviation');
   const stdDevTotal = await H.getPivotGrandTotal(page, pivotId, maxTotal);
   expect(stdDevTotal).toBeGreaterThan(0); // StdDev must be positive
   if (isServerEngine) {
@@ -1347,13 +1347,13 @@ async function performWarehouseOlapDiverseCombinations(
   console.log(`[${engineLabel}] ✓ Sample StdDev: $${stdDevTotal.toLocaleString()} (revenue volatility)`);
 
   // Restore to Sum
-  await H.changeAggregator(page, pivotId, 'Sum');
+  await H.changeAggregation(page, pivotId, 'sum');
 
   // ──── GROUP S: Reversible — Chart Variants (3 smoke tests) ────
 
   // DIVERSE 16: Stacked Column Chart (smoke test)
   console.log(`[${engineLabel}] Diverse 16: Stacked Column Chart (smoke test)`);
-  await H.changeRenderer(page, pivotId, 'Stacked Column Chart');
+  await H.changeType(page, pivotId, 'stackedColumnChart');
   const stackedChartElement = page.locator(`#${pivotId} canvas`).first();
   await expect(stackedChartElement).toBeVisible({ timeout: 5000 });
   // Verify no error messages
@@ -1363,7 +1363,7 @@ async function performWarehouseOlapDiverseCombinations(
 
   // DIVERSE 17: Line Chart (smoke test for temporal trends)
   console.log(`[${engineLabel}] Diverse 17: Line Chart (temporal trend visualization)`);
-  await H.changeRenderer(page, pivotId, 'Line Chart');
+  await H.changeType(page, pivotId, 'lineChart');
   const lineChartElement = page.locator(`#${pivotId} canvas`).first();
   await expect(lineChartElement).toBeVisible({ timeout: 5000 });
   const lineErrorCount = await page.locator(`#${pivotId} .pvtError`).count();
@@ -1372,7 +1372,7 @@ async function performWarehouseOlapDiverseCombinations(
 
   // DIVERSE 18: Pie Chart (smoke test for proportions)
   console.log(`[${engineLabel}] Diverse 18: Pie Chart (proportion visualization)`);
-  await H.changeRenderer(page, pivotId, 'Pie Chart');
+  await H.changeType(page, pivotId, 'pieChart');
   const pieChartElement = page.locator(`#${pivotId} canvas`).first();
   await expect(pieChartElement).toBeVisible({ timeout: 5000 });
   const pieErrorCount = await page.locator(`#${pivotId} .pvtError`).count();
@@ -1380,13 +1380,13 @@ async function performWarehouseOlapDiverseCombinations(
   console.log(`[${engineLabel}] ✓ Pie Chart rendered (shows country revenue distribution)`);
 
   // Restore to Table
-  await H.changeRenderer(page, pivotId, 'Table');
+  await H.changeType(page, pivotId, 'table');
 
   // ──── GROUP T: Reversible — Fraction Aggregators (percentage verification) ────
 
   // DIVERSE 19: Sum as Fraction of Total (all cells should sum to ~100%)
   console.log(`[${engineLabel}] Diverse 19: Sum as Fraction of Total (% verification)`);
-  await H.changeAggregator(page, pivotId, 'Sum as Fraction of Total');
+  await H.changeAggregation(page, pivotId, 'sumAsFractionOfTotal');
 
   // Read all country percentages
   const countriesForPct = ['USA', 'Germany', 'France', 'UK', 'Italy', 'Sweden', 'Canada', 'Mexico', 'Brazil', 'Argentina'];
@@ -1414,7 +1414,7 @@ async function performWarehouseOlapDiverseCombinations(
   // (each with different denominators), giving ~800% instead of ~100%.
   // Use leaf-level 'Beverages' (first category under first country alphabetically).
   console.log(`[${engineLabel}] Diverse 20: Sum as Fraction of Rows (row percentages)`);
-  await H.changeAggregator(page, pivotId, 'Sum as Fraction of Rows');
+  await H.changeAggregation(page, pivotId, 'sumAsFractionOfRows');
 
   // Read leaf row (Beverages) percentages across all quarters (should sum to ~100%)
   const quarters = ['2023-Q1', '2023-Q2', '2023-Q3', '2023-Q4', '2024-Q1', '2024-Q2', '2024-Q3', '2024-Q4'];
@@ -1432,7 +1432,7 @@ async function performWarehouseOlapDiverseCombinations(
   // DIVERSE 21: Sum as Fraction of Columns (each column should sum to ~100%)
   // For default config, each quarter column should sum to 100%
   console.log(`[${engineLabel}] Diverse 21: Sum as Fraction of Columns (column percentages)`);
-  await H.changeAggregator(page, pivotId, 'Sum as Fraction of Columns');
+  await H.changeAggregation(page, pivotId, 'sumAsFractionOfColumns');
 
   // Read Q4-2024 column percentages across all countries (should sum to ~100%)
   let q4ColPct = 0;
@@ -1447,7 +1447,7 @@ async function performWarehouseOlapDiverseCombinations(
   console.log(`[${engineLabel}] ✓ Fraction of Columns: 2024-Q4 column countries sum to ${q4ColPct.toFixed(2)}% (each country is % of Q4 total)`);
 
   // Restore to Sum
-  await H.changeAggregator(page, pivotId, 'Sum');
+  await H.changeAggregation(page, pivotId, 'sum');
 
   // ──── GROUP T: Destructive — Drag to unused (reload after) ────
 

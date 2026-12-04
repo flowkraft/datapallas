@@ -521,15 +521,17 @@ public class DashboardFileGenerator {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> opts = (Map<String, Object>) map;
                 return BlockFormEmitter.emitNamed("tabulator", id, withColumnFormats(opts, cfg),
-                    BlockFormRules.TABULATOR, true);
+                    BlockFormRules.TABULATOR);
             }
             // Empty fallback — widget never opened in canvas, so no Map yet.
             // Render an empty auto-columns table so it at least shows data.
+            Map<String, Object> tabulatorSettings = new LinkedHashMap<>();
+            tabulatorSettings.put("layout", "fitColumns");
+            tabulatorSettings.put("autoColumns", true);
             Map<String, Object> opts = new LinkedHashMap<>();
-            opts.put("layout", "fitColumns");
-            opts.put("autoColumns", true);
+            opts.put("options", tabulatorSettings);
             return BlockFormEmitter.emitNamed("tabulator", id, withColumnFormats(opts, cfg),
-                BlockFormRules.TABULATOR, true);
+                BlockFormRules.TABULATOR);
         }).collect(Collectors.joining("\n\n"));
     }
 
@@ -559,36 +561,42 @@ public class DashboardFileGenerator {
         Map<String, Object> out = new LinkedHashMap<>(dslConfig);
 
         // A column list the author wrote is their own choice of what the table shows, so the
-        // formats go onto the columns they listed and no column is added to it.
+        // formats go onto the columns they listed (headed by their `label`) and no column is added.
         if (out.get("columns") instanceof List<?> columns && !columns.isEmpty()) {
             out.put("columns", formatted(columns, settled, false));
             return out;
         }
 
         // With no list, Tabulator makes the columns from the data and reads the per-field
-        // definitions beside it - which it takes keyed by field as well as listed.
-        Object definitions = out.get("autoColumnsDefinitions");
+        // definitions in its options - which it takes keyed by field as well as listed, each in
+        // Tabulator's own words (headed by `title`).
+        Map<String, Object> tabulatorSettings = new LinkedHashMap<>(asMap(out.get("options")));
+        out.put("options", tabulatorSettings);
+        Object definitions = tabulatorSettings.get("autoColumnsDefinitions");
         if (definitions instanceof Map<?, ?> byField) {
             Map<String, Object> merged = new LinkedHashMap<>();
             asMap(byField).forEach((field, definition) ->
-                merged.put(field, withFormat(asMap(definition), settled.get(field))));
+                merged.put(field, withFormat(asMap(definition), settled.get(field), "title")));
             settled.forEach((field, settings) -> {
                 if (merged.containsKey(field)) return;
                 Map<String, Object> settledDefinition = settledDefinition(settings);
                 if (settledDefinition != null) merged.put(field, settledDefinition);
             });
-            out.put("autoColumnsDefinitions", merged);
+            tabulatorSettings.put("autoColumnsDefinitions", merged);
             return out;
         }
         List<?> listed = definitions instanceof List<?> l ? l : List.of();
         List<Object> withFormats = formatted(listed, settled, true);
-        if (!withFormats.isEmpty()) out.put("autoColumnsDefinitions", withFormats);
+        if (!withFormats.isEmpty()) tabulatorSettings.put("autoColumnsDefinitions", withFormats);
+        if (tabulatorSettings.isEmpty()) out.remove("options");
         return out;
     }
 
     /**
      * The definitions, each with the format of the column it is for - and, when {@code addMissing}
-     * is set, one more for every settled column none of them names yet.
+     * is set, one more for every settled column none of them names yet. The DSL's own columns are
+     * headed by {@code label}; Tabulator's auto-column definitions ({@code addMissing}) by its
+     * {@code title}.
      */
     private static List<Object> formatted(List<?> definitions,
             Map<String, Map<String, Object>> settled, boolean addMissing) {
@@ -599,7 +607,7 @@ public class DashboardFileGenerator {
             Map<String, Object> entry = asMap(definition);
             String field = Objects.toString(entry.get("field"), "");
             named.add(field);
-            out.add(withFormat(entry, settled.get(field)));
+            out.add(withFormat(entry, settled.get(field), addMissing ? "title" : "label"));
         }
         if (!addMissing) return out;
         for (Map.Entry<String, Map<String, Object>> column : settled.entrySet()) {
@@ -620,7 +628,7 @@ public class DashboardFileGenerator {
      * shows over the title of the Display tab, so it is the one the published table shows.
      */
     private static Map<String, Object> withFormat(Map<String, Object> definition,
-            Map<String, Object> settings) {
+            Map<String, Object> settings, String titleKey) {
 
         if (settings == null) return definition;
         Map<String, Object> format = definition.containsKey("formatter") ? null : tabulatorFormat(settings);
@@ -628,7 +636,7 @@ public class DashboardFileGenerator {
         if (format == null && title == null) return definition;
         Map<String, Object> out = new LinkedHashMap<>(definition);
         if (format != null) format.forEach(out::putIfAbsent);
-        if (title != null) out.put("title", title);
+        if (title != null) out.put(titleKey, title);
         return out;
     }
 
@@ -730,12 +738,12 @@ public class DashboardFileGenerator {
             if (dslConfig instanceof Map<?, ?> map) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> opts = (Map<String, Object>) map;
-                return BlockFormEmitter.emitNamed("pivotTable", id, opts, BlockFormRules.PIVOT, true);
+                return BlockFormEmitter.emitNamed("pivotTable", id, opts, BlockFormRules.PIVOT);
             }
             Map<String, Object> opts = new LinkedHashMap<>();
-            opts.put("aggregatorName", "Count");
-            opts.put("rendererName", "Table");
-            return BlockFormEmitter.emitNamed("pivotTable", id, opts, BlockFormRules.PIVOT, true);
+            opts.put("aggregation", "count");
+            opts.put("type", "table");
+            return BlockFormEmitter.emitNamed("pivotTable", id, opts, BlockFormRules.PIVOT);
         }).collect(Collectors.joining("\n\n"));
     }
 

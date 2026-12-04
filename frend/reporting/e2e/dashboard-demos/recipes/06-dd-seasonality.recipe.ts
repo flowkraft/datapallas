@@ -67,17 +67,11 @@ GROUP BY 1, 2`,
       widget: 'pivot',
       config: { widgetTitle: 'Orders by weekday and hour' },
       dsl: `pivotTable {
-  rows([
-    'weekday'
-  ])
-  cols([
-    'hour_of_day'
-  ])
-  vals([
-    'orders'
-  ])
-  aggregatorName 'Sum'
-  rendererName 'Table Heatmap'
+  rows 'weekday'
+  cols 'hour_of_day'
+  values 'orders'
+  aggregation 'sum'
+  type 'heatmap'
   rowOrder 'value_z_to_a'
   colOrder 'key_a_to_z'
   rowTotals false

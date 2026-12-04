@@ -110,6 +110,9 @@ import {
 import {
   DslService,
   ReportDataResult,
+  TabulatorOptionsDto,
+  TabulatorProperties,
+  tabulatorProperties,
 } from '../../providers/dsl.service';
 import { ApiService } from '../../providers/api.service';
 import { ReportsService } from '../../providers/reports.service';
@@ -1254,7 +1257,7 @@ export class ConfigurationComponent implements OnInit {
   private applyPreloadedDslOptions() {
     const configTemplate = this.settingsService.currentConfigurationTemplate;
     if (configTemplate?.tabulatorOptions) {
-      this.activeTabulatorConfigOptions = configTemplate.tabulatorOptions;
+      this.setActiveTabulatorConfig(configTemplate.tabulatorOptions);
     }
     if (configTemplate?.chartOptions) {
       this.activeChartConfigOptions = configTemplate.chartOptions;
@@ -1839,7 +1842,9 @@ export class ConfigurationComponent implements OnInit {
   activeTransformScriptGroovy: string = '';
   // Tabulator configuration script (Groovy DSL)
   activeTabulatorConfigScriptGroovy: string = '';
-  activeTabulatorConfigOptions: any = null; // flat map matching tabulator.info options
+  activeTabulatorConfigOptions: TabulatorOptionsDto | null = null; // the parsed tabulator DSL
+  // What rb-tabulator's own properties take, from the parsed DSL: Tabulator's settings and columns.
+  activeTabulatorProperties: TabulatorProperties | null = null;
   private tabulatorTableInstance: any = null;
   tabulatorHasActiveFilters = false;
 
@@ -1863,12 +1868,12 @@ export class ConfigurationComponent implements OnInit {
 
   // Chart configuration script (Groovy DSL)
   activeChartConfigScriptGroovy: string = '';
-  activeChartConfigOptions: any = null; // { type, labelField, options, labels, datasets }
+  activeChartConfigOptions: any = null; // { type, labelField, seriesField, options, datasets }
   private chartInstance: any = null;
 
   // Pivot Table configuration script (Groovy DSL)
   activePivotTableConfigScriptGroovy: string = '';
-  activePivotTableConfigOptions: any = null; // { rows, cols, vals, aggregatorName, rendererName, etc. }
+  activePivotTableConfigOptions: any = null; // { rows, cols, values, aggregation, type, exclude, options, etc. }
 
   // Helper methods for aggregator report previews (named component IDs)
   getNamedTabulatorIds(): string[] {
@@ -2903,43 +2908,45 @@ if (reportParametersProvided) {
 `;
 
   exampleTabulatorConfigScript = `/*
- Tabulator Groovy DSL — minimal wrapper over tabulator.info API
- All options map 1:1 to tabulator.info — no invented concepts.
+ Tabulator Groovy DSL — a thin layer over tabulator.info
+ The table's settings and each column's settings are tabulator.info's own words.
  Docs: https://tabulator.info/docs/6.3
  Data comes from ctx.reportData by default — no need to specify it.
 */
 
 tabulator {
-  // ─────────────────────────────────────────────────────────────────────────────
-  // TABLE-LEVEL OPTIONS — flat, exactly as in tabulator.info
-  // Any tabulator.info option works here: layout, height, pagination, etc.
-  // ─────────────────────────────────────────────────────────────────────────────
-  layout "fitColumns"       // fitData|fitDataFill|fitDataStretch|fitDataTable|fitColumns
   height "400px"            // table height (px, %, or number)
-  width "100%"              // table width
-  autoColumns false         // true = auto-generate columns from data
-  renderVertical "virtual"  // virtual|basic - virtual DOM rendering
-  renderHorizontal "basic"  // virtual|basic - horizontal rendering
-  layoutColumnsOnNewData true  // recalc column widths on new data
-
-  // Pagination (all tabulator.info pagination options supported)
-  // pagination true
-  // paginationSize 20
-  // paginationMode "local"  // "local" (default) or "remote" for server-side
-
-  // Server-side options (when working with large datasets)
-  // filterMode "local"      // "local" (default) or "remote" for server-side filtering
-  // sortMode "local"        // "local" (default) or "remote" for server-side sorting
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // COLUMN DEFINITIONS — mirrors tabulator.info column definition API
-  // Any tabulator.info column property works here.
+  // OPTIONS — the table's tabulator.info settings, exactly as tabulator.info names them
+  // Any tabulator.info table setting works here: layout, pagination, etc.
+  // ─────────────────────────────────────────────────────────────────────────────
+  options {
+    layout "fitColumns"       // fitData|fitDataFill|fitDataStretch|fitDataTable|fitColumns
+    width "100%"              // table width
+    autoColumns false         // true = auto-generate columns from data
+    renderVertical "virtual"  // virtual|basic - virtual DOM rendering
+    renderHorizontal "basic"  // virtual|basic - horizontal rendering
+    layoutColumnsOnNewData true  // recalc column widths on new data
+
+    // Pagination (all tabulator.info pagination settings supported)
+    // pagination true
+    // paginationSize 20
+    // paginationMode "local"  // "local" (default) or "remote" for server-side
+
+    // Server-side settings (when working with large datasets)
+    // filterMode "local"      // "local" (default) or "remote" for server-side filtering
+    // sortMode "local"        // "local" (default) or "remote" for server-side sorting
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // COLUMNS — label is the heading; every other setting is tabulator.info's column setting
   // ─────────────────────────────────────────────────────────────────────────────
   columns {
     // Full-featured column example
     column {
       // Required
-      title "Name"
+      label "Name"
       field "name"
 
       // Alignment: hozAlign (left|center|right), vertAlign (top|middle|bottom)
@@ -2988,19 +2995,10 @@ tabulator {
     }
 
     // Compact shorthand examples
-    column { title "Age"; field "age"; hozAlign "right"; sorter "number"; formatter "number" }
-    column { title "Status"; field "status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
-    column { title "Amount"; field "amount"; formatter "money"; width 120 }
+    column { label "Age"; field "age"; hozAlign "right"; sorter "number"; formatter "number" }
+    column { label "Status"; field "status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
+    column { label "Amount"; field "amount"; formatter "money"; width 120 }
   }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // OPTIONAL: Data override (90% of the time you don't need this)
-  // By default, data comes from ctx.reportData. Uncomment to use custom data:
-  // ─────────────────────────────────────────────────────────────────────────────
-  // data ctx.reportData                                    // explicit default
-  // data ctx.reportData.findAll { it.status == 'Active' }  // filtered
-  // data ctx.reportData.take(100)                          // first 100 rows
-  // data ctx.reportData.collect { it + [computed: it.a + it.b] }  // with computed column
 }
 `;
   // Example Chart configuration Groovy DSL
@@ -3055,9 +3053,9 @@ chart {
       }
 
       // Compact shorthand examples (all properties are native Chart.js)
-      dataset field: 'sales', label: 'Sales', backgroundColor: '#4e79a7', borderColor: '#4e79a7'
-      dataset field: 'profit', label: 'Profit', backgroundColor: '#e15759', borderColor: '#e15759', type: 'line'
-      dataset field: 'cost', label: 'Cost', backgroundColor: '#59a14f', borderColor: '#59a14f', fill: true, tension: 0.3
+      dataset { field 'sales'; label 'Sales'; backgroundColor '#4e79a7'; borderColor '#4e79a7' }
+      dataset { field 'profit'; label 'Profit'; backgroundColor '#e15759'; borderColor '#e15759'; type 'line' }
+      dataset { field 'cost'; label 'Cost'; backgroundColor '#59a14f'; borderColor '#59a14f'; fill true; tension 0.3 }
     }
   }
 
@@ -3113,25 +3111,26 @@ pivotTable {
   // ─────────────────────────────────────────────────────────────────────────────
   // VALUE FIELDS - which columns to aggregate
   // ─────────────────────────────────────────────────────────────────────────────
-  vals 'revenue'
+  values 'revenue'
   
   // ─────────────────────────────────────────────────────────────────────────────
-  // AGGREGATOR - how to combine values
+  // AGGREGATION - how to combine values
   // ─────────────────────────────────────────────────────────────────────────────
-  // Available aggregators:
-  // Count, Count Unique Values, List Unique Values, Sum, Integer Sum, Average, Median,
-  // Sample Variance, Sample Standard Deviation, Minimum, Maximum, First, Last,
-  // Sum over Sum, Sum as Fraction of Total, Sum as Fraction of Rows, Sum as Fraction of Columns,
-  // Count as Fraction of Total, Count as Fraction of Rows, Count as Fraction of Columns
-  aggregatorName 'Sum'
+  // Available aggregations:
+  // count, countUnique, listUnique, sum, integerSum, average, median,
+  // sampleVariance, sampleStandardDeviation, minimum, maximum, first, last,
+  // sumOverSum, sumAsFractionOfTotal, sumAsFractionOfRows, sumAsFractionOfColumns,
+  // countAsFractionOfTotal, countAsFractionOfRows, countAsFractionOfColumns
+  aggregation 'sum'
   
   // ─────────────────────────────────────────────────────────────────────────────
-  // RENDERER - how to display the pivot table
+  // TYPE - how to display the pivot table
   // ─────────────────────────────────────────────────────────────────────────────
-  // Available renderers:
-  // Table, Table Heatmap, Table Col Heatmap, Table Row Heatmap, Exportable TSV
-  // (Plotly renderers if available: Grouped Column Chart, Stacked Column Chart, etc.)
-  rendererName 'Table'
+  // Available types:
+  // table, heatmap, columnHeatmap, rowHeatmap,
+  // groupedColumnChart, stackedColumnChart, groupedBarChart, stackedBarChart,
+  // lineChart, dotChart, areaChart, scatterChart, pieChart, doughnutChart
+  type 'table'
   
   // ─────────────────────────────────────────────────────────────────────────────
   // SORTING - row and column sort order
@@ -3141,53 +3140,38 @@ pivotTable {
   colOrder 'key_a_to_z'
   
   // ─────────────────────────────────────────────────────────────────────────────
-  // VALUE FILTER - exclude specific values from the pivot
+  // EXCLUDE - the values left out of the pivot, per field
   // ─────────────────────────────────────────────────────────────────────────────
-  valueFilter {
-    // Exclude specific values from a column
-    // filter 'status', exclude: ['Inactive', 'Pending']
-    // filter 'region', exclude: ['Unknown']
-  }
-  
-  // ─────────────────────────────────────────────────────────────────────────────
-  // DERIVED ATTRIBUTES - compute new fields from existing data
-  // ─────────────────────────────────────────────────────────────────────────────
-  // derivedAttributes {
-  //   'Fiscal Quarter' 'dateFormat(orderDate, "%Y-Q%q")'   // 2024-Q3
-  //   'Year'           'dateFormat(orderDate, "%Y")'        // 2024
-  //   'Month'          'dateFormat(orderDate, "%Y-%m")'     // 2024-07
+  // exclude {
+  //   status 'Inactive', 'Pending'
+  //   region 'Unknown'
   // }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // CUSTOM SORTERS - control the display order of dimension values
-  // ─────────────────────────────────────────────────────────────────────────────
-  // sorters {
-  //   sorter 'priority', order: ['Critical', 'High', 'Medium', 'Low']
-  //   sorter 'region',   order: ['West', 'Central', 'East']
-  // }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // FIELD VISIBILITY - control which fields appear in the UI
-  // ─────────────────────────────────────────────────────────────────────────────
-  // hiddenAttributes 'id', 'internal_code'          // hide from everywhere
-  // hiddenFromAggregators 'name', 'description'     // hide from value dropdown
-  // hiddenFromDragDrop 'total'                      // hide from drag areas
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // OPTIONS - additional pivot table options
+  // OPTIONS - the pivot library's own tuning
   // ─────────────────────────────────────────────────────────────────────────────
   options {
     menuLimit 500                // max values to show in filter dropdowns
     // unusedOrientationCutoff 85  // layout threshold: horizontal if fewer chars
-  }
 
-  // ─────────────────────────────────────────────────────────────────────────────
-  // OPTIONAL: Data override (90% of the time you don't need this)
-  // By default, data comes from ctx.reportData. Uncomment to use custom data:
-  // ─────────────────────────────────────────────────────────────────────────────
-  // data ctx.reportData                                    // explicit default
-  // data ctx.reportData.findAll { it.status == 'Active' }  // filtered
-  // data ctx.reportData.take(100)                          // first 100 rows
+    // Field visibility - which fields appear in the UI
+    // hiddenAttributes 'id', 'internal_code'          // hide from everywhere
+    // hiddenFromAggregators 'name', 'description'     // hide from value dropdown
+    // hiddenFromDragDrop 'total'                      // hide from drag areas
+
+    // Custom sorters - the display order of a field's values
+    // sorters {
+    //   priority 'Critical', 'High', 'Medium', 'Low'
+    //   region 'West', 'Central', 'East'
+    // }
+
+    // Derived attributes - new fields computed from existing data
+    // derivedAttributes {
+    //   fiscalQuarter 'dateFormat(orderDate, "%Y-Q%q")'   // 2024-Q3
+    //   year          'dateFormat(orderDate, "%Y")'        // 2024
+    //   month         'dateFormat(orderDate, "%Y-%m")'     // 2024-07
+    // }
+  }
 }
 `;
 
@@ -3567,22 +3551,22 @@ pivotTable {
     if (content && content.trim().length > 0) {
       try {
         const parsed = await this.dslService.parseTabulator(content);
-        // /parse-tabulator returns { options: {...}, namedOptions: {} }
-        // Extract the flat options map; attach namedOptions for getNamedTabulatorIds()
-        const opts = parsed?.options || parsed;
-        if (parsed?.namedOptions && Object.keys(parsed.namedOptions).length > 0) {
-            opts.namedOptions = parsed.namedOptions;
-        }
-        this.activeTabulatorConfigOptions = opts;
+        this.setActiveTabulatorConfig(parsed);
         this.changeDetectorRef.detectChanges();
       } catch (err) {
         console.warn('Tabulator DSL parse error', err);
-        this.activeTabulatorConfigOptions = null;
+        this.setActiveTabulatorConfig(null);
       }
     } else {
       // Clear parsed options when content is empty
-      this.activeTabulatorConfigOptions = null;
+      this.setActiveTabulatorConfig(null);
     }
+  }
+
+  /** The parsed tabulator DSL, and rb-tabulator's properties made from it once (not per change detection). */
+  private setActiveTabulatorConfig(parsed: TabulatorOptionsDto | null) {
+    this.activeTabulatorConfigOptions = parsed;
+    this.activeTabulatorProperties = parsed ? tabulatorProperties(parsed) : null;
   }
 
   async onChartConfigChanged(event: string) {
@@ -3644,7 +3628,7 @@ pivotTable {
 
   onRbRowClick(ev: any) {
     try {
-      const cb = this.activeTabulatorConfigOptions?.callbacks?.rowClick;
+      const cb = this.activeTabulatorConfigOptions?.options?.callbacks?.rowClick;
       const handlerName = typeof cb === 'string' ? cb : (cb?.handler || cb);
       const params = typeof cb === 'object' ? cb?.params : undefined;
       if (handlerName && this.tabulatorHandlerRegistry[handlerName]) {
@@ -3657,7 +3641,7 @@ pivotTable {
 
   onRbDataLoaded(ev: any) {
     try {
-      const cb = this.activeTabulatorConfigOptions?.callbacks?.dataLoaded;
+      const cb = this.activeTabulatorConfigOptions?.options?.callbacks?.dataLoaded;
       const handlerName = typeof cb === 'string' ? cb : (cb?.handler || cb);
       const params = typeof cb === 'object' ? cb?.params : undefined;
       if (handlerName && this.tabulatorHandlerRegistry[handlerName]) {

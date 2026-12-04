@@ -431,11 +431,13 @@ ORDER BY days_late DESC, o.delivered_ts DESC`,
       config: {
         widgetTitle: 'Late orders',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 10,
-          theme: 'modern',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 10,
+            theme: 'modern',
+          },
         },
         columnSettings: {
           order_id: { columnTitle: 'Order' },

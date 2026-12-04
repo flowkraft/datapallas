@@ -48,17 +48,17 @@ export function PivotWidget({ widgetId }: PivotWidgetProps) {
 
   const savedRows = (dslMap.rows as string[] | undefined) ?? [];
   const savedCols = (dslMap.cols as string[] | undefined) ?? [];
-  const savedVals = (dslMap.vals as string[] | undefined) ?? [];
+  const savedValues = (dslMap.values as string[] | undefined) ?? [];
   const { validateFields } = useEffectiveField(result);
   const configRows = validateFields(savedRows);
   const configCols = validateFields(savedCols);
-  const configVals = validateFields(savedVals);
-  const noLayout = configRows.length === 0 && configCols.length === 0 && configVals.length === 0;
+  const configValues = validateFields(savedValues);
+  const noLayout = configRows.length === 0 && configCols.length === 0 && configValues.length === 0;
 
   const showAutoLayoutPrompt = isVisualMode && hasTablePick && noLayout;
 
   const totalDimCount = configRows.length + configCols.length;
-  const showChartNudge = !showAutoLayoutPrompt && totalDimCount === 1 && configVals.length === 1;
+  const showChartNudge = !showAutoLayoutPrompt && totalDimCount === 1 && configValues.length === 1;
 
   const handleAutoLayout = async () => {
     if (!widget || !connectionId || !vq?.table) return;
@@ -80,8 +80,8 @@ export function PivotWidget({ widgetId }: PivotWidgetProps) {
         ...dslMap,
         rows: layout.rows,
         cols: layout.cols,
-        vals: layout.vals,
-        aggregatorName: layout.aggregator,
+        values: layout.values,
+        aggregation: layout.aggregation,
       });
     } catch (e) {
       setAutoErr(e instanceof Error ? e.message : "Auto-layout failed");
@@ -113,8 +113,8 @@ export function PivotWidget({ widgetId }: PivotWidgetProps) {
 
     const pivotRows = configRows;
     const pivotCols = configCols;
-    const pivotVals = configVals.filter((v) => !isIdColumn(v));
-    const pivotAggregator = (dslMap.aggregatorName as string | undefined) ?? "Count";
+    const pivotValues = configValues.filter((v) => !isIdColumn(v));
+    const pivotAggregation = (dslMap.aggregation as string | undefined) ?? "count";
 
     const dimCols = [...pivotRows, ...pivotCols];
     const filteredData = dimCols.length === 0
@@ -139,9 +139,8 @@ export function PivotWidget({ widgetId }: PivotWidgetProps) {
       }
     }
 
-    // The renderer the author picked (#5, "Show as"), else a plain table, as published. An
-    // automatic "Heatmap" stood here, but no renderer has that name, so it always drew a table.
-    const rendererName = (dslMap.rendererName as string | undefined) ?? "Table";
+    // The type the author picked (#5, "Show as"), else a plain table, as published.
+    const pivotType = (dslMap.type as string | undefined) ?? "table";
 
     const rowOrder = (dslMap.rowOrder as string | undefined) ?? "value_z_to_a";
     const colOrder = dslMap.colOrder as string | undefined;
@@ -150,9 +149,9 @@ export function PivotWidget({ widgetId }: PivotWidgetProps) {
       data?: unknown;
       rows?: string[];
       cols?: string[];
-      vals?: string[];
-      aggregatorName?: string;
-      rendererName?: string;
+      values?: string[];
+      aggregation?: string;
+      type?: string;
       rowOrder?: string;
       colOrder?: string;
       rowTotals?: boolean;
@@ -162,16 +161,16 @@ export function PivotWidget({ widgetId }: PivotWidgetProps) {
     el.data = filteredData;
     el.rows = pivotRows;
     el.cols = pivotCols;
-    el.vals = pivotVals;
-    el.aggregatorName = pivotAggregator;
-    el.rendererName = rendererName;
+    el.values = pivotValues;
+    el.aggregation = pivotAggregation;
+    el.type = pivotType;
     el.rowOrder = rowOrder;
     if (colOrder) el.colOrder = colOrder;
     // Unset, both totals show, as `<rb-pivot-table>` and so the published dashboard draw them
     // (#5): the Canvas hid them, and published they appeared.
     el.rowTotals = (dslMap.rowTotals as boolean | undefined) ?? true;
     el.colTotals = (dslMap.colTotals as boolean | undefined) ?? true;
-  }, [ready, result, dslMap, configRows, configCols, configVals, showAutoLayoutPrompt]);
+  }, [ready, result, dslMap, configRows, configCols, configValues, showAutoLayoutPrompt]);
 
   if (showAutoLayoutPrompt) {
     return (

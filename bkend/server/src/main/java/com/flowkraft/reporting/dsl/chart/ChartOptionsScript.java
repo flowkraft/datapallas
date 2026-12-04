@@ -23,8 +23,8 @@ import java.util.*;
  * 3. Both chart-level and dataset-level use methodMissing catch-alls so that ANY current
  *    or future Chart.js property works automatically without code changes here.
  * 4. The output of getOptions() is a Map shaped 1:1 like Chart.js's constructor
- *    config object — {@code { type, data: { labelField, seriesField, labels,
- *    datasets }, options }}. Single source of truth: see
+ *    config object — {@code { type, data: { labelField, seriesField, datasets },
+ *    options }}. Single source of truth: see
  *    {@link #buildOptionsMap}.
  *
  * Usage:
@@ -47,8 +47,7 @@ import java.util.*;
  * Static init below compile-pins this class to that readme.
  *
  * <p><b>Important:</b> {@code labelField}, {@code seriesField}, and
- * {@code datasets} live ONLY inside the {@code data { }} block — top-level
- * setters were removed in the unification refactor. Do not re-add them.
+ * {@code datasets { dataset { ... } }} live only inside the {@code data { }} block.
  *
  * <h2>Unknown chart-level keys are kept, and said out loud</h2>
  *
@@ -132,16 +131,13 @@ public abstract class ChartOptionsScript extends Script {
 	 * emitted shape cannot drift.
 	 *
 	 * <p>Canonical shape per the README (Chart section):
-	 * {@code { type, options, data: { labelField, seriesField, labels, datasets } }}.
-	 * labelField/seriesField/labels/datasets are NEVER emitted at the top
-	 * level — they live inside the nested {@code data { }} block (Chart.js
-	 * shape). Top-level emission caused the byte-stable round-trip bug where
-	 * the Map ended up with BOTH flat keys AND a nested {@code data} block.
+	 * {@code { type, options, data: { labelField, seriesField, datasets } }}.
+	 * labelField/seriesField/datasets live inside the nested {@code data { }}
+	 * block (Chart.js shape), never at the top level.
 	 */
 	private static Map<String, Object> buildOptionsMap(
 			String type, String labelField, String seriesField,
-			Map<String, Object> options, List<String> labels,
-			List<Map<String, Object>> datasets, List<Map<String, Object>> dataRows,
+			Map<String, Object> options, List<Map<String, Object>> datasets,
 			Boolean clicksFilter, String palette) {
 		Map<String, Object> out = new LinkedHashMap<>();
 		if (type != null) out.put("type", type);
@@ -153,14 +149,10 @@ public abstract class ChartOptionsScript extends Script {
 		// clicksFilter, and not one of Chart.js's own.
 		if (palette != null && !palette.isEmpty()) out.put("palette", palette);
 		if (!options.isEmpty()) out.put("options", new LinkedHashMap<>(options));
-		if (!dataRows.isEmpty()) {
-			// Legacy override form: chart { data([[row1],[row2]]) } — preserve.
-			out.put("data", new ArrayList<>(dataRows));
-		} else if (labelField != null || seriesField != null || !labels.isEmpty() || !datasets.isEmpty()) {
+		if (labelField != null || seriesField != null || !datasets.isEmpty()) {
 			Map<String, Object> data = new LinkedHashMap<>();
 			if (labelField != null) data.put("labelField", labelField);
 			if (seriesField != null) data.put("seriesField", seriesField);
-			if (!labels.isEmpty()) data.put("labels", new ArrayList<>(labels));
 			if (!datasets.isEmpty()) data.put("datasets", new ArrayList<>(datasets));
 			out.put("data", data);
 		}
@@ -210,19 +202,16 @@ public abstract class ChartOptionsScript extends Script {
 	// ═══════════════════════════════════════════════════════════════════════════
 
 	/**
-	 * Chart.js data { } block delegate.
-	 * Captures labelField/labels and datasets, then pushes to parent.
+	 * Chart.js data { } block delegate: the column the labels come from, the column that splits
+	 * rows into series, and the datasets.
 	 */
 	private static class DataDelegate {
 		String labelField;
 		String seriesField;
-		final List<String> labels = new ArrayList<>();
 		final List<Map<String, Object>> datasets = new ArrayList<>();
 
 		public void labelField(String f) { this.labelField = f; }
 		public void seriesField(String f) { this.seriesField = f; }
-
-		public void labels(List<String> vals) { if (vals != null) labels.addAll(vals); }
 
 		public void datasets(Closure<?> body) {
 			DatasetsContainer dc = new DatasetsContainer();
@@ -230,19 +219,6 @@ public abstract class ChartOptionsScript extends Script {
 			body.setResolveStrategy(Closure.DELEGATE_FIRST);
 			body.call();
 			datasets.addAll(dc.getDatasets());
-		}
-
-		public void dataset(Map<String, Object> args) {
-			if (args != null) datasets.add(new LinkedHashMap<>(args));
-		}
-
-		public void dataset(Closure<?> body) {
-			Map<String, Object> ds = new LinkedHashMap<>();
-			DatasetDelegate d = new DatasetDelegate(ds);
-			body.setDelegate(d);
-			body.setResolveStrategy(Closure.DELEGATE_FIRST);
-			body.call();
-			datasets.add(ds);
 		}
 	}
 
@@ -261,10 +237,6 @@ public abstract class ChartOptionsScript extends Script {
 			body.setResolveStrategy(Closure.DELEGATE_FIRST);
 			body.call();
 			datasets.add(ds);
-		}
-
-		public void dataset(Map<String, Object> args) {
-			if (args != null) datasets.add(new LinkedHashMap<>(args));
 		}
 
 		List<Map<String, Object>> getDatasets() { return datasets; }
@@ -338,29 +310,12 @@ public abstract class ChartOptionsScript extends Script {
 		private Boolean clicksFilter = null;
 		private String palette = null;
 		private Map<String, Object> options = new LinkedHashMap<>();
-		private final List<String> labels = new ArrayList<>();
 		private final List<Map<String, Object>> datasets = new ArrayList<>();
-		private final List<Map<String, Object>> dataRows = new ArrayList<>();
 
 		public void type(String t) { this.type = t; }
 
-		// Explicit flat-form setters — mirror the root-class setters above.
-		// The emitter promotes these fields to flat root level; these setters handle re-parse.
-		public void labelField(String f) { this.labelField = f; }
-		public void seriesField(String f) { this.seriesField = f; }
 		public void clicksFilter(boolean on) { this.clicksFilter = on; }
 		public void palette(String id) { this.palette = id; }
-		public void datasets(Closure<?> body) {
-			DatasetsContainer dc = new DatasetsContainer();
-			body.setDelegate(dc);
-			body.setResolveStrategy(Closure.DELEGATE_FIRST);
-			body.call();
-			datasets.addAll(dc.getDatasets());
-		}
-
-		public void options(Map<String, Object> args) {
-			if (args != null) options.putAll(args);
-		}
 
 		public void options(Closure<?> body) {
 			NestedMapDelegate d = new NestedMapDelegate(options);
@@ -369,11 +324,7 @@ public abstract class ChartOptionsScript extends Script {
 			body.call();
 		}
 
-		public void labels(List<String> vals) {
-			if (vals != null) labels.addAll(vals);
-		}
-
-		// data block - closure form (Chart.js aligned)
+		// data block (Chart.js aligned)
 		public void data(Closure<?> body) {
 			DataDelegate dd = new DataDelegate();
 			body.setDelegate(dd);
@@ -381,17 +332,7 @@ public abstract class ChartOptionsScript extends Script {
 			body.call();
 			if (dd.labelField != null) this.labelField = dd.labelField;
 			if (dd.seriesField != null) this.seriesField = dd.seriesField;
-			if (!dd.labels.isEmpty()) this.labels.addAll(dd.labels);
 			this.datasets.addAll(dd.datasets);
-		}
-
-		// data override - list form
-		public void data(List<Map<String, Object>> rows) {
-			if (rows != null) {
-				for (Map<String, Object> r : rows) {
-					this.dataRows.add(new LinkedHashMap<>(r));
-				}
-			}
 		}
 
 		public Object methodMissing(String name, Object args) {
@@ -425,8 +366,7 @@ public abstract class ChartOptionsScript extends Script {
 		public Map<String, Object> getOptions() {
 			// Routes through the same canonical-shape builder as the top-level
 			// `chart { ... }` form — see ChartOptionsScript.buildOptionsMap.
-			return buildOptionsMap(type, labelField, seriesField, options, labels, datasets, dataRows,
-					clicksFilter, palette);
+			return buildOptionsMap(type, labelField, seriesField, options, datasets, clicksFilter, palette);
 		}
 	}
 }

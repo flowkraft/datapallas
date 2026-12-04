@@ -6,54 +6,46 @@ import groovy.lang.Closure;
 import java.util.*;
 
 /**
- * Groovy DSL base class for Pivot Table configuration.
- * Aligned with react-pivottable API.
- *
- * Minimal DSL:
- * pivotTable {
- *   rows 'region', 'country'
- *   cols 'year', 'quarter'
- *   vals 'revenue'
- *
- *   aggregatorName 'Sum'
- *   rendererName 'Table'
- *
- *   rowOrder 'key_a_to_z'
- *   colOrder 'key_a_to_z'
- *
- *   rowTotals false
- *   colTotals false
- *
- *   valueFilter {
- *     filter 'status', exclude: ['Inactive', 'Pending']
- *   }
- *
- *   options {
- *     menuLimit 500
- *   }
- * }
- */
-/**
  * <h2>PivotTableOptionsScript — pivot DSL parser, block form only.</h2>
  *
- * <p>See {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
- * for full DSL principles + pivot-specific GOOD/BAD examples. Static init below
- * compile-pins this class to that readme.
+ * <pre>
+ * pivotTable('salesByRegion') {
+ *   rows 'region', 'country'
+ *   cols 'year'
+ *   values 'revenue'
+ *   aggregation 'sum'
+ *   type 'heatmap'
+ *   rowOrder 'key_a_to_z'
+ *   colOrder 'key_a_to_z'
+ *   rowTotals false
+ *   colTotals false
+ *   exclude {
+ *     status 'Inactive', 'Pending'
+ *   }
+ *   table 'sales_view'
+ *   options {
+ *     hiddenAttributes 'internal_id'
+ *     menuLimit 500
+ *     sorters { quarter 'Q1', 'Q2', 'Q3', 'Q4' }
+ *   }
+ * }
+ * </pre>
  *
- * <p><b>Note:</b> {@code data(List&lt;Map&gt;)} accepts inline data rows for
- * tests — that's data, not configuration. The only legitimate list-of-maps
- * literal in this DSL.
+ * <p>{@code aggregation} and {@code type} take words ({@code 'sum'}, {@code 'countUnique'};
+ * {@code 'table'}, {@code 'heatmap'}, {@code 'groupedColumnChart'}). {@code exclude} names, per
+ * field, the values left out. {@code options} holds the pivot's own tuning (hidden fields, menu limit,
+ * sort orders, derived fields).
+ *
+ * <p>See {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
+ * for the DSL principles and pivot GOOD/BAD examples. The static init below compile-pins this
+ * class to that readme.
  */
 public abstract class PivotTableOptionsScript extends Script {
 
     static { com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme.iAmImportantReadme(); }
 
-	// ── Single source of truth for parsing pivotTable DSL ──
-	// Both the unnamed `pivotTable { ... }` and named `pivotTable('id') { ... }` forms
-	// dispatch their closure body to a NamedPivotTableDelegate — the ONE class that
-	// owns all 17 fields, setters (incl. varargs+list overloads), valueFilter, options{},
-	// data() override, and getOptions().
-	// Per DSLPrinciplesReadme Principle 2 (DRY): no parallel parser surfaces.
+	// Both `pivotTable { ... }` and `pivotTable('id') { ... }` hand their body to one
+	// NamedPivotTableDelegate, the one class that knows the pivot's keywords.
 
 	/** Captures the unnamed default {@code pivotTable { ... }} block, if present. */
 	private NamedPivotTableDelegate unnamedDelegate;
@@ -64,18 +56,14 @@ public abstract class PivotTableOptionsScript extends Script {
 	// DSL root — unnamed (default)
 	public void pivotTable(Closure<?> body) {
 		NamedPivotTableDelegate delegate = new NamedPivotTableDelegate();
-		body.setDelegate(delegate);
-		body.setResolveStrategy(Closure.DELEGATE_FIRST);
-		body.call();
+		runWith(body, delegate);
 		this.unnamedDelegate = delegate;
 	}
 
-	// DSL root — named block for aggregator reports
+	// DSL root — named block, one per pivot of a report with several components
 	public void pivotTable(String id, Closure<?> body) {
 		NamedPivotTableDelegate delegate = new NamedPivotTableDelegate();
-		body.setDelegate(delegate);
-		body.setResolveStrategy(Closure.DELEGATE_FIRST);
-		body.call();
+		runWith(body, delegate);
 		namedOptions.put(id, delegate.getOptions());
 	}
 
@@ -84,7 +72,7 @@ public abstract class PivotTableOptionsScript extends Script {
 		return unnamedDelegate != null ? unnamedDelegate.getOptions() : new LinkedHashMap<>();
 	}
 
-	/** Return named options map (id → options) for aggregator reports */
+	/** Return named options map (id → options), one per named pivot */
 	public Map<String, Map<String, Object>> getNamedOptions() {
 		return namedOptions;
 	}
@@ -92,189 +80,104 @@ public abstract class PivotTableOptionsScript extends Script {
 	@Override
 	public Object run() { return null; }
 
+	private static void runWith(Closure<?> body, Object delegate) {
+		body.setDelegate(delegate);
+		body.setResolveStrategy(Closure.DELEGATE_FIRST);
+		body.call();
+	}
+
+	/** One value, or the values of a varargs call as a list ({@code sorters { q 'Q1', 'Q2' } }). */
+	private static Object valueOf(Object[] args) {
+		return args.length == 1 ? args[0] : new ArrayList<>(Arrays.asList(args));
+	}
+
 	// ═══════════════════════════════════════════════════════════════════════════
 	// Inner classes
 	// ═══════════════════════════════════════════════════════════════════════════
 
 	/**
-	 * Value filter delegate - handles filter definitions
-	 * filter 'column', exclude: ['val1', 'val2']
+	 * {@code exclude { status 'Inactive', 'Pending' }}: each line names a field, then the values
+	 * of it left out of the pivot.
 	 */
-	private static class ValueFilterDelegate {
-		private final Map<String, Map<String, Boolean>> filters;
+	private static class ExcludeDelegate {
+		private final Map<String, List<String>> exclude;
 
-		ValueFilterDelegate(Map<String, Map<String, Boolean>> filters) {
-			this.filters = filters;
-		}
+		ExcludeDelegate(Map<String, List<String>> exclude) { this.exclude = exclude; }
 
-		public void filter(String attribute, Map<String, Object> args) {
-			Map<String, Boolean> attrFilter = new LinkedHashMap<>();
-
-			// exclude: ['val1', 'val2'] - these values are filtered OUT (set to true)
-			Object excludeObj = args.get("exclude");
-			if (excludeObj instanceof List) {
-				for (Object val : (List<?>) excludeObj) {
-					attrFilter.put(String.valueOf(val), true);
-				}
-			}
-
-			// include can be handled inversely if needed
-			// For now, we follow react-pivottable's valueFilter semantics:
-			// values in the filter map with true are EXCLUDED
-
-			if (!attrFilter.isEmpty()) {
-				filters.put(attribute, attrFilter);
-			}
-		}
-
-		// Catch-all for simpler syntax
-		@SuppressWarnings("unchecked")
-		public Object methodMissing(String name, Object args) {
-			// Could be used for: status exclude: ['Inactive']
-			// where 'status' is called as a method
-			if (args instanceof Object[]) {
-				Object[] arr = (Object[]) args;
-				if (arr.length > 0 && arr[0] instanceof Map) {
-					filter(name, (Map<String, Object>) arr[0]);
+		public Object methodMissing(String field, Object args) {
+			List<String> values = exclude.computeIfAbsent(field, f -> new ArrayList<>());
+			for (Object arg : (Object[]) args) {
+				if (arg instanceof Collection<?> many) {
+					many.forEach(value -> values.add(String.valueOf(value)));
+				} else {
+					values.add(String.valueOf(arg));
 				}
 			}
 			return null;
 		}
 	}
 
-	/**
-	 * Nested map delegate for options block
-	 */
+	/** {@code options { ... }}: any name, a value, a list of values or a nested block. */
 	private static class NestedMapDelegate {
 		private final Map<String, Object> map;
 
 		NestedMapDelegate(Map<String, Object> map) { this.map = map; }
 
 		public Object methodMissing(String name, Object args) {
-			if (args instanceof Object[]) {
-				Object[] arr = (Object[]) args;
-				if (arr.length == 1 && arr[0] instanceof Closure) {
-					Map<String, Object> subMap = new LinkedHashMap<>();
-					Closure<?> c = (Closure<?>) arr[0];
-					NestedMapDelegate sub = new NestedMapDelegate(subMap);
-					c.setDelegate(sub);
-					c.setResolveStrategy(Closure.DELEGATE_FIRST);
-					c.call();
-					map.put(name, subMap);
-				} else if (arr.length > 0) {
-					map.put(name, arr[0]);
-				}
-			} else {
-				map.put(name, args);
+			Object[] arr = (Object[]) args;
+			if (arr.length == 1 && arr[0] instanceof Closure<?> body) {
+				Map<String, Object> subMap = new LinkedHashMap<>();
+				runWith(body, new NestedMapDelegate(subMap));
+				map.put(name, subMap);
+			} else if (arr.length > 0) {
+				map.put(name, valueOf(arr));
 			}
 			return null;
 		}
 	}
 
-	/**
-	 * Delegate for pivotTable blocks (both unnamed and named) — single
-	 * parse-state owner per DSLPrinciplesReadme Principle 2 (DRY).
-	 */
+	/** The keywords of one pivot block, named or not. */
 	private static class NamedPivotTableDelegate {
 		private final List<String> rows = new ArrayList<>();
 		private final List<String> cols = new ArrayList<>();
-		private final List<String> vals = new ArrayList<>();
-		private String aggregatorName = null;
-		private String rendererName = null;
+		private final List<String> values = new ArrayList<>();
+		private String aggregation = null;
+		private String type = null;
 		private String rowOrder = null;
 		private String colOrder = null;
 		private Boolean rowTotals = null;
 		private Boolean colTotals = null;
-		private final Map<String, Map<String, Boolean>> valueFilter = new LinkedHashMap<>();
+		private final Map<String, List<String>> exclude = new LinkedHashMap<>();
+		private String table = null;
 		private final Map<String, Object> options = new LinkedHashMap<>();
-		private final List<Map<String, Object>> dataRows = new ArrayList<>();
-		private final List<String> hiddenAttributes = new ArrayList<>();
-		private final List<String> hiddenFromAggregators = new ArrayList<>();
-		private final List<String> hiddenFromDragDrop = new ArrayList<>();
-		private Integer unusedOrientationCutoff = null;
-		private Integer menuLimit = null;
-		private String tableName = null;
-		private final Map<String, Object> sorters = new LinkedHashMap<>();
-		private final Map<String, String> derivedAttributes = new LinkedHashMap<>();
 
-		public void rows(String... fields) { if (fields != null) rows.addAll(Arrays.asList(fields)); }
-		public void rows(List<String> fields) { if (fields != null) rows.addAll(fields); }
-		public void cols(String... fields) { if (fields != null) cols.addAll(Arrays.asList(fields)); }
-		public void cols(List<String> fields) { if (fields != null) cols.addAll(fields); }
-		public void vals(String... fields) { if (fields != null) vals.addAll(Arrays.asList(fields)); }
-		public void vals(List<String> fields) { if (fields != null) vals.addAll(fields); }
-		public void aggregatorName(String name) { this.aggregatorName = name; }
-		public void rendererName(String name) { this.rendererName = name; }
+		public void rows(String... fields) { rows.addAll(Arrays.asList(fields)); }
+		public void cols(String... fields) { cols.addAll(Arrays.asList(fields)); }
+		public void values(String... fields) { values.addAll(Arrays.asList(fields)); }
+		public void aggregation(String word) { this.aggregation = word; }
+		public void type(String word) { this.type = word; }
 		public void rowOrder(String order) { this.rowOrder = order; }
 		public void colOrder(String order) { this.colOrder = order; }
 		public void rowTotals(boolean show) { this.rowTotals = show; }
 		public void colTotals(boolean show) { this.colTotals = show; }
-
-		public void valueFilter(Closure<?> body) {
-			ValueFilterDelegate d = new ValueFilterDelegate(valueFilter);
-			body.setDelegate(d);
-			body.setResolveStrategy(Closure.DELEGATE_FIRST);
-			body.call();
-		}
-
-		@SuppressWarnings("unchecked")
-		public void valueFilter(Map<String, ?> map) {
-			if (map == null) return;
-			for (Map.Entry<String, ?> e : map.entrySet()) {
-				if (e.getValue() instanceof Map) {
-					valueFilter.put(e.getKey(), (Map<String, Boolean>) e.getValue());
-				}
-			}
-		}
-
-		public void options(Map<String, Object> args) { if (args != null) options.putAll(args); }
-		public void options(Closure<?> body) {
-			NestedMapDelegate d = new NestedMapDelegate(options);
-			body.setDelegate(d);
-			body.setResolveStrategy(Closure.DELEGATE_FIRST);
-			body.call();
-		}
-
-		public void data(List<Map<String, Object>> rows) {
-			if (rows != null) {
-				for (Map<String, Object> r : rows) { this.dataRows.add(new LinkedHashMap<>(r)); }
-			}
-		}
-
-		public void hiddenAttributes(String... attrs) { if (attrs != null) hiddenAttributes.addAll(Arrays.asList(attrs)); }
-		public void hiddenAttributes(List<String> attrs) { if (attrs != null) hiddenAttributes.addAll(attrs); }
-		public void hiddenFromAggregators(String... attrs) { if (attrs != null) hiddenFromAggregators.addAll(Arrays.asList(attrs)); }
-		public void hiddenFromAggregators(List<String> attrs) { if (attrs != null) hiddenFromAggregators.addAll(attrs); }
-		public void hiddenFromDragDrop(String... attrs) { if (attrs != null) hiddenFromDragDrop.addAll(Arrays.asList(attrs)); }
-		public void hiddenFromDragDrop(List<String> attrs) { if (attrs != null) hiddenFromDragDrop.addAll(attrs); }
-		public void unusedOrientationCutoff(int value) { this.unusedOrientationCutoff = value; }
-		public void menuLimit(int value) { this.menuLimit = value; }
-		public void tableName(String name) { this.tableName = name; }
-		public void sorters(Map<String, Object> map) { if (map != null) sorters.putAll(map); }
-		public void derivedAttributes(Map<String, String> map) { if (map != null) derivedAttributes.putAll(map); }
+		public void exclude(Closure<?> body) { runWith(body, new ExcludeDelegate(exclude)); }
+		public void table(String name) { this.table = name; }
+		public void options(Closure<?> body) { runWith(body, new NestedMapDelegate(options)); }
 
 		public Map<String, Object> getOptions() {
 			Map<String, Object> out = new LinkedHashMap<>();
 			if (!rows.isEmpty()) out.put("rows", new ArrayList<>(rows));
 			if (!cols.isEmpty()) out.put("cols", new ArrayList<>(cols));
-			if (!vals.isEmpty()) out.put("vals", new ArrayList<>(vals));
-			if (aggregatorName != null) out.put("aggregatorName", aggregatorName);
-			if (rendererName != null) out.put("rendererName", rendererName);
+			if (!values.isEmpty()) out.put("values", new ArrayList<>(values));
+			if (aggregation != null) out.put("aggregation", aggregation);
+			if (type != null) out.put("type", type);
 			if (rowOrder != null) out.put("rowOrder", rowOrder);
 			if (colOrder != null) out.put("colOrder", colOrder);
 			if (rowTotals != null) out.put("rowTotals", rowTotals);
 			if (colTotals != null) out.put("colTotals", colTotals);
-			if (!valueFilter.isEmpty()) out.put("valueFilter", new LinkedHashMap<>(valueFilter));
+			if (!exclude.isEmpty()) out.put("exclude", new LinkedHashMap<>(exclude));
+			if (table != null) out.put("table", table);
 			if (!options.isEmpty()) out.put("options", new LinkedHashMap<>(options));
-			if (!dataRows.isEmpty()) out.put("data", new ArrayList<>(dataRows));
-			if (!hiddenAttributes.isEmpty()) out.put("hiddenAttributes", new ArrayList<>(hiddenAttributes));
-			if (!hiddenFromAggregators.isEmpty()) out.put("hiddenFromAggregators", new ArrayList<>(hiddenFromAggregators));
-			if (!hiddenFromDragDrop.isEmpty()) out.put("hiddenFromDragDrop", new ArrayList<>(hiddenFromDragDrop));
-			if (unusedOrientationCutoff != null) out.put("unusedOrientationCutoff", unusedOrientationCutoff);
-			if (menuLimit != null) out.put("menuLimit", menuLimit);
-			if (tableName != null) out.put("tableName", tableName);
-			if (!sorters.isEmpty()) out.put("sorters", new LinkedHashMap<>(sorters));
-			if (!derivedAttributes.isEmpty()) out.put("derivedAttributes", new LinkedHashMap<>(derivedAttributes));
 			return out;
 		}
 	}

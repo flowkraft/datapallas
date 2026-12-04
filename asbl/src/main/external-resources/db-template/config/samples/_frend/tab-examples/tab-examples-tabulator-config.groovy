@@ -1,8 +1,9 @@
 /*
  * Tabulator Examples Showcase
  *
- * This Groovy DSL is a thin pass-through wrapper over Tabulator (https://tabulator.info/).
- * Any configuration that Tabulator supports works here in the most direct/intuitive way possible.
+ * This Groovy DSL configures Tabulator (https://tabulator.info/): every Tabulator table setting
+ * goes in options { } as Tabulator names it, and every column setting in its column { }, with
+ * label for the heading the column shows.
  * Use these examples together with the Tabulator docs for the full picture.
  *
  * ⚠️  IMPORTANT — These examples use named blocks as a SHOWCASE CONVENIENCE only
@@ -15,10 +16,10 @@
  * Use the UNNAMED syntax — this is the default and correct starting point:
  *
  *   tabulator {           ← no name, no quotes, no parentheses
- *     layout "fitColumns"
+ *     options { layout "fitColumns" }
  *     columns {
- *       column { title "Name"; field "name" }
- *       column { title "Revenue"; field "revenue"; formatter "money" }
+ *       column { label "Name"; field "name" }
+ *       column { label "Revenue"; field "revenue"; formatter "money" }
  *     }
  *   }
  *
@@ -41,32 +42,32 @@ tabulator('virtualDomVertical') {
   height "311px"
   columns {
     column {
-      title "ID"
+      label "ID"
       field "id"
     }
     column {
-      title "Name"
+      label "Name"
       field "name"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
     }
@@ -81,8 +82,10 @@ tabulator('virtualDomVertical') {
 // The docs website mock uses explicit columns for proper horizontal virtual scrolling.
 tabulator('virtualDomHorizontal') {
   height "311px"
-  renderHorizontal "virtual"
-  autoColumns true
+  options {
+    renderHorizontal "virtual"
+    autoColumns true
+  }
 }
 
 // Fit To Data: Tables will automatically resize columns to fit the data.
@@ -90,36 +93,36 @@ tabulator('fitToData') {
   height "311px"
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
     }
@@ -131,29 +134,31 @@ tabulator('fitToData') {
 // full width.
 tabulator('fitToDataAndFill') {
   height "311px"
-  layout "fitDataFill"
+  options {
+    layout "fitDataFill"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
   }
@@ -164,29 +169,31 @@ tabulator('fitToDataAndFill') {
 // stretch the final column to fill remaining width.
 tabulator('fitToDataAndStretchLastColumn') {
   height "311px"
-  layout "fitDataStretch"
+  options {
+    layout "fitDataStretch"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
   }
@@ -196,20 +203,22 @@ tabulator('fitToDataAndStretchLastColumn') {
 // and columns to fit the data.
 tabulator('fitTableAndColumnsToData') {
   height "311px"
-  layout "fitDataTable"
+  options {
+    layout "fitDataTable"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
   }
@@ -219,43 +228,45 @@ tabulator('fitTableAndColumnsToData') {
 // resize columns so that they fit perfectly inside the width of the container.
 tabulator('fitToWidth') {
   height "311px"
-  layout "fitColumns"
+  options {
+    layout "fitColumns"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       widthGrow 2
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       widthGrow 3
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
       widthGrow 2
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
     }
@@ -267,47 +278,49 @@ tabulator('fitToWidth') {
 // width.
 tabulator('responsiveLayout') {
   height "311px"
-  responsiveLayout "hide"
+  options {
+    responsiveLayout "hide"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
       responsive 0
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       sorter "number"
       width 150
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 150
       responsive 2
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       width 150
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       width 150
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
       width 150
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       width 150
@@ -320,49 +333,51 @@ tabulator('responsiveLayout') {
 // the table into a list.
 tabulator('responsiveLayoutCollapsedList') {
   height "311px"
-  layout "fitDataFill"
-  responsiveLayout "collapse"
-  rowHeader([formatter: "responsiveCollapse", width: 30, minWidth: 30, hozAlign: "center", resizable: false, headerSort: false])
+  options {
+    layout "fitDataFill"
+    responsiveLayout "collapse"
+    rowHeader([formatter: "responsiveCollapse", width: 30, minWidth: 30, hozAlign: "center", resizable: false, headerSort: false])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
       responsive 0
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       sorter "number"
       width 150
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 150
       responsive 2
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       width 150
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       width 150
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
       width 150
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       width 150
@@ -374,39 +389,43 @@ tabulator('responsiveLayoutCollapsedList') {
 // Automatic Column Generation: Tabulator can automatically work out the columns
 // structure of simple tables by examining the data in the first row.
 tabulator('automaticColumnGeneration') {
-  autoColumns true
+  options {
+    autoColumns true
+  }
 }
 
 // Resizable Columns: By including the Resize Columns module in your table all
 // columns will automatically become resizable.
 tabulator('resizableColumns') {
   height "311px"
-  layout "fitColumns"
-  resizableColumnFit true
+  options {
+    layout "fitColumns"
+    resizableColumnFit true
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
       resizable true
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       resizable true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       resizable true
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       resizable true
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       resizable true
     }
@@ -417,30 +436,32 @@ tabulator('resizableColumns') {
 // a guide is shown that helps you see how big the element will be.
 tabulator('resizeGuides') {
   height "311px"
-  resizableRows true
-  resizableRowGuide true
-  resizableColumnGuide true
-  columnDefaults([resizable: true])
+  options {
+    resizableRows true
+    resizableRowGuide true
+    resizableColumnGuide true
+    columnDefaults([resizable: true])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
   }
@@ -449,20 +470,22 @@ tabulator('resizeGuides') {
 // Column Groups: By creating groups in the column definition array, you can
 // create multi line headers with groups of columns.
 tabulator('columnGroups') {
-  columnHeaderVertAlign "bottom"
+  options {
+    columnHeaderVertAlign "bottom"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 160
     }
     column {
-      title "Work Info"
-      columns([[title: "Progress", field: "progress", hozAlign: "right", sorter: "number", width: 100], [title: "Rating", field: "rating", hozAlign: "center", width: 80], [title: "Driver", field: "car", hozAlign: "center", width: 80]])
+      label "Work Info"
+      columns([[label: "Progress", field: "progress", hozAlign: "right", sorter: "number", width: 100], [label: "Rating", field: "rating", hozAlign: "center", width: 80], [label: "Driver", field: "car", hozAlign: "center", width: 80]])
     }
     column {
-      title "Personal Info"
-      columns([[title: "Gender", field: "gender", width: 90], [title: "Favourite Color", field: "col", width: 140], [title: "Date Of Birth", field: "dob", hozAlign: "center", sorter: "date", width: 130]])
+      label "Personal Info"
+      columns([[label: "Gender", field: "gender", width: 90], [label: "Favourite Color", field: "col", width: 140], [label: "Date Of Birth", field: "dob", hozAlign: "center", sorter: "date", width: 130]])
     }
   }
 }
@@ -474,13 +497,13 @@ tabulator('verticalColumnHeaders') {
   height "311px"
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       headerSort false
       headerVertical true
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -490,20 +513,20 @@ tabulator('verticalColumnHeaders') {
       headerVertical true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       headerSort false
       headerVertical true
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       headerSort false
       headerVertical true
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
@@ -511,7 +534,7 @@ tabulator('verticalColumnHeaders') {
       headerVertical true
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -525,15 +548,17 @@ tabulator('verticalColumnHeaders') {
 // headers to the table using the rowHeader option.
 tabulator('rowHeader') {
   height "311px"
-  rowHeader([formatter: "rownum", headerSort: false, hozAlign: "center", resizable: false, frozen: true])
+  options {
+    rowHeader([formatter: "rownum", headerSort: false, hozAlign: "center", resizable: false, frozen: true])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       headerSort false
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -542,25 +567,25 @@ tabulator('rowHeader') {
       headerSort false
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       headerSort false
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       headerSort false
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
       headerSort false
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -575,13 +600,13 @@ tabulator('frozenColumns') {
   height "311px"
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 250
       frozen true
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -590,25 +615,25 @@ tabulator('frozenColumns') {
       editable true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 150
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       hozAlign "center"
       width 200
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -621,15 +646,17 @@ tabulator('frozenColumns') {
 // specify the number of rows you want to freeze at the top.
 tabulator('frozenRows') {
   height "311px"
-  frozenRows 1
+  options {
+    frozenRows 1
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 250
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -638,25 +665,25 @@ tabulator('frozenRows') {
       editable true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 150
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       hozAlign "center"
       width 200
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -670,33 +697,35 @@ tabulator('frozenRows') {
 // the dataTree option to true in the table constructor.
 tabulator('nestedDataTrees') {
   height "311px"
-  dataTree true
-  dataTreeStartExpanded true
+  options {
+    dataTree true
+    dataTreeStartExpanded true
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
       responsive 0
     }
     column {
-      title "Location"
+      label "Location"
       field "location"
       width 150
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 150
       responsive 2
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       width 150
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
@@ -713,19 +742,21 @@ tabulator('nestedDataTrees') {
 // functions, cellClick, printIcon) — those cannot be expressed in DSL config.
 tabulator('formatters') {
   height "311px"
-  layout "fitColumns"
+  options {
+    layout "fitColumns"
+  }
   // JS-only: rowFormatter callback (highlights rows where col == "blue")
   // JS-only: first column uses formatter:rownum with hozAlign center, width 40
   // JS-only: second column uses a custom printIcon formatter function with cellClick callback
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 150
       // JS-only: inline formatter function that highlights names containing "o"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       formatter "progress"
       formatterParams([color: ["#00dd00", "orange", "rgb(255,0,0)"]])
@@ -733,7 +764,7 @@ tabulator('formatters') {
       width 100
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       formatterParams([stars: 6])
@@ -741,20 +772,20 @@ tabulator('formatters') {
       width 120
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
       width 50
     }
     column {
-      title "Col"
+      label "Col"
       field "col"
       formatter "color"
       width 50
     }
     column {
-      title "Line Wraping"
+      label "Line Wraping"
       field "lorem"
       formatter "textarea"
     }
@@ -768,41 +799,43 @@ tabulator('formatters') {
 // as they left it.
 tabulator('persistentConfiguration') {
   height "311px"
-  persistence([sort: true, filter: true, columns: true])
-  persistenceID "examplePerststance"
+  options {
+    persistence([sort: true, filter: true, columns: true])
+    persistenceID "examplePerststance"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       width 100
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       width 80
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -815,15 +848,17 @@ tabulator('persistentConfiguration') {
 // calculated values to the top or bottom of your table to display summary
 // information.
 tabulator('columnCalculations') {
-  movableColumns true
+  options {
+    movableColumns true
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       width 100
       sorter "number"
@@ -831,27 +866,27 @@ tabulator('columnCalculations') {
       bottomCalcParams([precision: 3])
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       width 80
       bottomCalc "avg"
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -865,15 +900,17 @@ tabulator('columnCalculations') {
 // the column headers and present the table as a simple list.
 tabulator('noColumnHeaders') {
   height "311px"
-  headerVisible false
+  options {
+    headerVisible false
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 250
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -882,25 +919,25 @@ tabulator('noColumnHeaders') {
       editable true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 150
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       hozAlign "center"
       width 200
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -913,15 +950,17 @@ tabulator('noColumnHeaders') {
 // Right' text directions.
 tabulator('rtlTextDirection') {
   height "311px"
-  textDirection "rtl"
+  options {
+    textDirection "rtl"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 250
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -930,25 +969,25 @@ tabulator('rtlTextDirection') {
       editable true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 150
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       hozAlign "center"
       width 200
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -967,20 +1006,20 @@ tabulator('editableData') {
   height "311px"
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 150
       editor "input"
     }
     column {
-      title "Location"
+      label "Location"
       field "location"
       width 130
       editor "list"
       editorParams([autocomplete: "true", allowEmpty: true, listOnEmpty: true, valuesLookup: true])
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -989,13 +1028,13 @@ tabulator('editableData') {
       editor true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       editor "list"
       editorParams([values: [male: "Male", female: "Female", unknown: "Unknown"]])
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       hozAlign "center"
@@ -1003,7 +1042,7 @@ tabulator('editableData') {
       editor true
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
@@ -1011,7 +1050,7 @@ tabulator('editableData') {
       // JS-only: editor is a custom dateEditor function using luxon for date parsing
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       editor true
@@ -1024,17 +1063,19 @@ tabulator('editableData') {
 // user input into your editable cells matches your requirements.
 tabulator('validateUserInput') {
   height "311px"
-  layout "fitColumns"
+  options {
+    layout "fitColumns"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 150
       editor "input"
       validator "required"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       sorter "number"
       hozAlign "left"
@@ -1042,13 +1083,13 @@ tabulator('validateUserInput') {
       validator(["min:0", "max:100", "numeric"])
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       editor "input"
       validator(["required", "in:male|female"])
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       editor "input"
       hozAlign "center"
@@ -1056,7 +1097,7 @@ tabulator('validateUserInput') {
       validator(["min:0", "max:5", "integer"])
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       editor "input"
       validator(["minLength:3", "maxLength:10", "string"])
@@ -1072,16 +1113,18 @@ tabulator('validateUserInput') {
 // represented in Groovy DSL config.
 tabulator('filterDataInHeader') {
   height "311px"
-  layout "fitColumns"
+  options {
+    layout "fitColumns"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 150
       headerFilter "input"
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       width 150
       formatter "progress"
@@ -1093,7 +1136,7 @@ tabulator('filterDataInHeader') {
       headerFilter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       editor "list"
       editorParams([values: [male: "Male", female: "Female"], clearable: true])
@@ -1101,7 +1144,7 @@ tabulator('filterDataInHeader') {
       headerFilterParams([values: [male: "Male", female: "Female", "": ""], clearable: true])
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       editor "star"
       hozAlign "center"
@@ -1111,21 +1154,21 @@ tabulator('filterDataInHeader') {
       headerFilterFunc ">="
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       editor "input"
       headerFilter "list"
       headerFilterParams([valuesLookup: true, clearable: true])
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
       headerFilter "input"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -1142,43 +1185,45 @@ tabulator('filterDataInHeader') {
 // applied to a column based on the data contained.
 tabulator('sorters') {
   height "311px"
-  layout "fitColumns"
+  options {
+    layout "fitColumns"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       hozAlign "right"
       headerSortTristate true
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       sorter "string"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       width 100
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
       // JS-only: sorter is a custom function using localeCompare
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       sorter "date"
       hozAlign "center"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       sorter "boolean"
@@ -1191,44 +1236,46 @@ tabulator('sorters') {
 // by a field, set this option to the name of the field.
 tabulator('groupingData') {
   height "311px"
-  layout "fitColumns"
-  movableRows true
-  groupBy "gender"
+  options {
+    layout "fitColumns"
+    movableRows true
+    groupBy "gender"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       formatter "progress"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       hozAlign "center"
       width 100
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -1240,47 +1287,49 @@ tabulator('groupingData') {
 // Pagination: Tabulator allows you to paginate your data. Simply set the
 // pagination property to true.
 tabulator('pagination') {
-  layout "fitColumns"
-  pagination "local"
-  paginationSize 6
-  paginationSizeSelector([3, 6, 8, 10])
-  movableColumns true
-  paginationCounter "rows"
+  options {
+    layout "fitColumns"
+    pagination "local"
+    paginationSize 6
+    paginationSizeSelector([3, 6, 8, 10])
+    movableColumns true
+    paginationCounter "rows"
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       formatter "progress"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       hozAlign "center"
       width 100
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -1296,43 +1345,45 @@ tabulator('pagination') {
 // select rows in the table via a number of different routes.
 tabulator('selectableRows') {
   height "311px"
-  selectableRows true
+  options {
+    selectableRows true
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       width 100
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 100
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       width 80
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       width 100
@@ -1345,43 +1396,45 @@ tabulator('selectableRows') {
 // JS-only: cellClick callback on rowHeader for toggleSelect.
 tabulator('selectableRowsWithTickbox') {
   height "311px"
-  rowHeader([headerSort: false, resizable: false, frozen: true, headerHozAlign: "center", hozAlign: "center", formatter: "rowSelection", titleFormatter: "rowSelection"])
+  options {
+    rowHeader([headerSort: false, resizable: false, frozen: true, headerHozAlign: "center", hozAlign: "center", formatter: "rowSelection", titleFormatter: "rowSelection"])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       width 100
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 100
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       width 80
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       width 100
@@ -1393,47 +1446,49 @@ tabulator('selectableRowsWithTickbox') {
 // to select a range of cells in the table.
 tabulator('selectableCellRange') {
   height "311px"
-  selectableRange true
-  selectableRangeColumns true
-  selectableRangeRows true
-  rowHeader([resizable: false, frozen: true, hozAlign: "center", formatter: "rownum", cssClass: "range-header-col"])
-  columnDefaults([headerSort: false, resizable: "header"])
+  options {
+    selectableRange true
+    selectableRangeColumns true
+    selectableRangeRows true
+    rowHeader([resizable: false, frozen: true, hozAlign: "center", formatter: "rownum", cssClass: "range-header-col"])
+    columnDefaults([headerSort: false, resizable: "header"])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       width 100
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 100
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       width 80
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       width 100
@@ -1446,55 +1501,57 @@ tabulator('selectableCellRange') {
 // for bulk copying and pasting.
 tabulator('selectableCellRangeWithClipboard') {
   height "311px"
-  selectableRange 1
-  selectableRangeColumns true
-  selectableRangeRows true
-  selectableRangeClearCells true
-  editTriggerEvent "dblclick"
-  clipboard true
-  clipboardCopyStyled false
-  clipboardCopyConfig([rowHeaders: false, columnHeaders: false])
-  clipboardCopyRowRange "range"
-  clipboardPasteParser "range"
-  clipboardPasteAction "range"
-  rowHeader([resizable: false, frozen: true, width: 40, hozAlign: "center", formatter: "rownum", cssClass: "range-header-col", editor: false])
-  columnDefaults([headerSort: false, headerHozAlign: "center", editor: "input", resizable: "header", width: 100])
+  options {
+    selectableRange 1
+    selectableRangeColumns true
+    selectableRangeRows true
+    selectableRangeClearCells true
+    editTriggerEvent "dblclick"
+    clipboard true
+    clipboardCopyStyled false
+    clipboardCopyConfig([rowHeaders: false, columnHeaders: false])
+    clipboardCopyRowRange "range"
+    clipboardPasteParser "range"
+    clipboardPasteAction "range"
+    rowHeader([resizable: false, frozen: true, width: 40, hozAlign: "center", formatter: "rownum", cssClass: "range-header-col", editor: false])
+    columnDefaults([headerSort: false, headerHozAlign: "center", editor: "input", resizable: "header", width: 100])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 200
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       width 100
       hozAlign "right"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
       width 100
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       hozAlign "center"
       width 80
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       width 100
@@ -1506,26 +1563,28 @@ tabulator('selectableCellRangeWithClipboard') {
 // rows around the table by clicking and dragging.
 tabulator('movableRows') {
   height "311px"
-  movableRows true
-  rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: "handle"])
+  options {
+    movableRows true
+    rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: "handle"])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 150
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       formatter "progress"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       formatterParams([stars: 6])
@@ -1533,17 +1592,17 @@ tabulator('movableRows') {
       width 120
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"
@@ -1556,28 +1615,30 @@ tabulator('movableRows') {
 // between groups.
 tabulator('movableRowsWithGroups') {
   height "311px"
-  movableRows true
-  rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: "handle"])
-  groupBy "col"
-  groupValues([["green", "blue", "purple"]])
+  options {
+    movableRows true
+    rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: "handle"])
+    groupBy "col"
+    groupValues([["green", "blue", "purple"]])
+  }
   columns {
     column {
-      title "Name"
+      label "Name"
       field "name"
       width 150
     }
     column {
-      title "Progress"
+      label "Progress"
       field "progress"
       formatter "progress"
       sorter "number"
     }
     column {
-      title "Gender"
+      label "Gender"
       field "gender"
     }
     column {
-      title "Rating"
+      label "Rating"
       field "rating"
       formatter "star"
       formatterParams([stars: 6])
@@ -1585,17 +1646,17 @@ tabulator('movableRowsWithGroups') {
       width 120
     }
     column {
-      title "Favourite Color"
+      label "Favourite Color"
       field "col"
     }
     column {
-      title "Date Of Birth"
+      label "Date Of Birth"
       field "dob"
       hozAlign "center"
       sorter "date"
     }
     column {
-      title "Driver"
+      label "Driver"
       field "car"
       hozAlign "center"
       formatter "tickCross"

@@ -360,8 +360,8 @@ async function dashboardReadStatuses(
     pivot: await statusAs(cookie, 'POST', `/api/reports/${reportId}/pivot`, {
       rows: [],
       cols: [],
-      vals: [],
-      aggregatorName: 'Count',
+      values: [],
+      aggregation: 'count',
     }),
   };
 }
@@ -2703,10 +2703,10 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
       const pivotOfATable = await answerAs(author, 'POST', '/api/queries/pivot', {
         connectionId: ALLOWED_CONNECTION,
-        tableName: 'Customers',
+        table: 'Customers',
         rows: ['Country'],
-        vals: ['CustomerID'],
-        aggregatorName: 'Count',
+        values: ['CustomerID'],
+        aggregation: 'count',
       });
       expect(pivotOfATable.status).toBe(200);
       expect(pivotCellCount(pivotOfATable.json), 'a pivot with no cells is not a pivot').toBeGreaterThan(0);
@@ -2768,8 +2768,8 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
       const pivotOfTheReport = await answerAs(author, 'POST', `/api/reports/${reportId}/pivot`, {
         rows: ['Country'],
-        vals: ['CustomerID'],
-        aggregatorName: 'Count',
+        values: ['CustomerID'],
+        aggregation: 'count',
       });
       expect(pivotOfTheReport.status).toBe(200);
       expect(
@@ -2834,10 +2834,10 @@ test.describe('Auth — Server: run-sql and author limits', () => {
         })],
         ['a pivot by table', () => answerAs(author, 'POST', '/api/queries/pivot', {
           connectionId: BLOCKED_CONNECTION,
-          tableName: 'Customers',
+          table: 'Customers',
           rows: ['Country'],
-          vals: ['CustomerID'],
-          aggregatorName: 'Count',
+          values: ['CustomerID'],
+          aggregation: 'count',
         })],
         [
           'the datasource save',
@@ -2932,10 +2932,10 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
         const pivot = await answerAs(admin, 'POST', '/api/queries/pivot', {
           connectionId: code,
-          tableName: 'Customers',
+          table: 'Customers',
           rows: ['Country'],
-          vals: ['CustomerID'],
-          aggregatorName: 'Count',
+          values: ['CustomerID'],
+          aggregation: 'count',
         });
         expect(pivot.status, `a pivot by table on ${code}`).toBe(200);
         expect(pivotCellCount(pivot.json), 'with cells in it').toBeGreaterThan(0);
@@ -3056,10 +3056,10 @@ test.describe('Auth — Server: run-sql and author limits', () => {
 
         const pivot = await answerAs(author, 'POST', '/api/queries/pivot', {
           connectionId: BLOCKED_CONNECTION,
-          tableName: 'Customers',
+          table: 'Customers',
           rows: ['Country'],
-          vals: ['CustomerID'],
-          aggregatorName: 'Count',
+          values: ['CustomerID'],
+          aggregation: 'count',
         });
         expect(pivot.status).toBe(200);
         expect(pivotCellCount(pivot.json)).toBeGreaterThan(0);
@@ -4165,8 +4165,8 @@ test.describe('Auth — Server: the dashboard viewer', () => {
       const pivot = await answerAs(viewer, 'POST', `/api/reports/${SAMPLE_DASHBOARD}/pivot`, {
         rows: ['country'],
         cols: [],
-        vals: ['revenue'],
-        aggregatorName: 'Sum',
+        values: ['revenue'],
+        aggregation: 'sum',
       });
       expect(pivot.status).toBe(200);
       expect(pivotCellCount(pivot.json)).toBeGreaterThan(0);
@@ -4218,8 +4218,8 @@ test.describe('Auth — Server: the dashboard viewer', () => {
     const pivot = await answerAs(viewer, 'POST', `/api/reports/${PIVOT_DASHBOARD}/pivot`, {
       rows: ['country'],
       cols: [],
-      vals: ['revenue'],
-      aggregatorName: 'Sum',
+      values: ['revenue'],
+      aggregation: 'sum',
     });
     saysNothing('the server-side pivot', pivot.status, pivot.text);
 
@@ -5380,7 +5380,7 @@ test.describe('Auth — Server: handing a dashboard to somebody without an accou
     // a stranger would actually want is behind the three calls its components make. Each must refuse
     // on its own, on a dashboard that really has data.
     const csrf = await newCsrfCookie();
-    const pivotBody = { rows: [], cols: [], vals: [], aggregatorName: 'Count' };
+    const pivotBody = { rows: [], cols: [], values: [], aggregation: 'count' };
 
     const page = await getDashboardAnonymously(SAMPLE_DASHBOARD);
     expect(page.status, 'the page sends a stranger to sign in').toBe(302);

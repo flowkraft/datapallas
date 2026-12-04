@@ -519,11 +519,13 @@ LIMIT 200`,
       config: {
         widgetTitle: 'Newest customers',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 10,
-          theme: 'modern',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 10,
+            theme: 'modern',
+          },
         },
       },
       shot: {

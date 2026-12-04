@@ -3,7 +3,7 @@ package com.flowkraft.analytics.engine;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Arrays;
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -59,10 +59,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testSumRevenueByRegion() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 
 		String sql = processor.generateSQL(request);
 
@@ -85,10 +85,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testCountByProductAndQuarter() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("orders");
+		request.setTable("orders");
 		request.setRows(Arrays.asList("product"));
 		request.setCols(Arrays.asList("quarter"));
-		request.setAggregatorName("Count");
+		request.setAggregation("count");
 
 		String sql = processor.generateSQL(request);
 
@@ -105,17 +105,14 @@ public class ClickHousePivotProcessorTest {
 	//     Used by: CRM, ERP — filtered analysis with special characters
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testValueFilterBackslashEscape() {
+	public void testExcludeBackslashEscape() {
 		// given: two names left out, each with a quote in it
 		PivotRequest request = new PivotRequest();
-		request.setTableName("customers");
+		request.setTable("customers");
 		request.setRows(Arrays.asList("country"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
-		Map<String, Boolean> name = new LinkedHashMap<>();
-		name.put("O'Brien", true);
-		name.put("McDonald's", true);
-		request.setValueFilter(Map.of("name", name));
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
+		request.setExclude(Map.of("name", List.of("O'Brien", "McDonald's")));
 
 		// when
 		String sql = processor.generateSQL(request);
@@ -125,29 +122,24 @@ public class ClickHousePivotProcessorTest {
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #4  The browser engine's valueFilter — same as DuckDB but with backtick quoting
-	//     true = left out; a value marked false stays.
-	//     Used by: Frontend — the pivot table sends its valueFilter as it is
+	// #4  The pivot's exclude — same as DuckDB but with backtick quoting
+	//     Used by: Frontend — the pivot table sends its exclude as it is
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testValueFilterLeavesTheTickedValuesOut() {
+	public void testExcludeLeavesTheUntickedValuesOut() {
 		// given
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("product"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
-		Map<String, Boolean> region = new LinkedHashMap<>();
-		region.put("North", true);
-		region.put("East", false);
-		request.setValueFilter(Map.of("region", region));
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
+		request.setExclude(Map.of("region", List.of("North")));
 
 		// when
 		String sql = processor.generateSQL(request);
 
 		// then
 		assertTrue(sql.contains(" WHERE (`region` IS NULL OR `region` NOT IN ('North'))"), sql);
-		assertFalse(sql.contains("'East'"), sql);
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
@@ -163,10 +155,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testMedianUsesQuantile() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("deals");
+		request.setTable("deals");
 		request.setRows(Arrays.asList("salesRep"));
-		request.setVals(Arrays.asList("dealSize"));
-		request.setAggregatorName("Median");
+		request.setValues(Arrays.asList("dealSize"));
+		request.setAggregation("median");
 
 		String sql = processor.generateSQL(request);
 
@@ -184,10 +176,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testCountUniqueUsesUniq() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("orders");
+		request.setTable("orders");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("customerId"));
-		request.setAggregatorName("Count Unique Values");
+		request.setValues(Arrays.asList("customerId"));
+		request.setAggregation("countUnique");
 
 		String sql = processor.generateSQL(request);
 
@@ -205,18 +197,18 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testFirstAndLastUseAnyFunctions() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("events");
+		request.setTable("events");
 		request.setRows(Arrays.asList("userId"));
-		request.setVals(Arrays.asList("eventType"));
+		request.setValues(Arrays.asList("eventType"));
 
 		// Test First
-		request.setAggregatorName("First");
+		request.setAggregation("first");
 		String sqlFirst = processor.generateSQL(request);
 		assertTrue(sqlFirst.contains("any(`eventType`)"));
 		assertFalse(sqlFirst.contains("FIRST("));
 
 		// Test Last
-		request.setAggregatorName("Last");
+		request.setAggregation("last");
 		String sqlLast = processor.generateSQL(request);
 		assertTrue(sqlLast.contains("anyLast(`eventType`)"));
 		assertFalse(sqlLast.contains("LAST("));
@@ -231,10 +223,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testListUniqueUsesGroupUniqArray() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("products");
+		request.setTable("products");
 		request.setRows(Arrays.asList("category"));
-		request.setVals(Arrays.asList("productName"));
-		request.setAggregatorName("List Unique Values");
+		request.setValues(Arrays.asList("productName"));
+		request.setAggregation("listUnique");
 
 		String sql = processor.generateSQL(request);
 
@@ -255,10 +247,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testValueBasedSortingDescending() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setRowOrder("value_z_to_a");
 
 		String sql = processor.generateSQL(request);
@@ -276,10 +268,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testLagWindowUsesLagInFrame() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("monthly_sales");
+		request.setTable("monthly_sales");
 		request.setRows(Arrays.asList("month"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setWindowFunction("LAG_1");
 		request.setOrderByColumn("month");
 
@@ -299,10 +291,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testMonthlyDateBinUsesToStartOfMonth() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("orders");
+		request.setTable("orders");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setDateBin("MONTH");
 		request.setDateColumn("orderDate");
 
@@ -323,10 +315,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testMonthOverMonthUsesLagInFrame() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("monthly_revenue");
+		request.setTable("monthly_revenue");
 		request.setRows(Arrays.asList("month"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setPeriodComparison("MONTH_OVER_MONTH");
 		request.setDateColumn("orderDate");
 
@@ -354,10 +346,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testSubtotalsWithRollupSyntax() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region", "country"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setIncludeSubtotals(true);
 
 		String sql = processor.generateSQL(request);
@@ -377,10 +369,10 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testFractionOfTotalUsesFloat64() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum as Fraction of Total");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sumAsFractionOfTotal");
 
 		String sql = processor.generateSQL(request);
 
@@ -408,9 +400,9 @@ public class ClickHousePivotProcessorTest {
 	@Test
 	public void testEmptyTableNameThrowsException() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("");
+		request.setTable("");
 		request.setRows(Arrays.asList("region"));
-		request.setAggregatorName("Count");
+		request.setAggregation("count");
 
 		assertThrows(IllegalArgumentException.class, () -> processor.generateSQL(request));
 	}

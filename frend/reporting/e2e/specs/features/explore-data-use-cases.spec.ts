@@ -2652,14 +2652,16 @@ return ctx.dbSql.rows(sql)`,
       // Custom DSL — faithful clone of g-dashboard-tabulator-config.groovy.
       await setCustomWidgetDsl(page,
 `tabulator {
-  layout 'fitColumns'
+  options {
+    layout 'fitColumns'
+  }
   columns {
-    column { title 'Company'; field 'company'; headerFilter 'input'; widthGrow 2 }
-    column { title 'Country'; field 'country'; headerFilter 'list' }
-    column { title 'Contact'; field 'contact' }
-    column { title 'Orders'; field 'orders'; hozAlign 'right'; sorter 'number' }
+    column { label 'Company'; field 'company'; headerFilter 'input'; widthGrow 2 }
+    column { label 'Country'; field 'country'; headerFilter 'list' }
+    column { label 'Contact'; field 'contact' }
+    column { label 'Orders'; field 'orders'; hozAlign 'right'; sorter 'number' }
     column {
-      title 'Revenue'
+      label 'Revenue'
       field 'revenue'
       hozAlign 'right'
       sorter 'number'
@@ -2692,9 +2694,9 @@ return ctx.dbSql.rows(sql)`,
 `pivotTable {
   rows 'country'
   cols 'year'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table Heatmap'
+  values 'revenue'
+  aggregation 'sum'
+  type 'heatmap'
   rowOrder 'value_z_to_a'
 }`);
 
@@ -2781,9 +2783,9 @@ return ctx.dbSql.rows(sql)`,
 `pivotTable {
   rows 'LastName'
   cols 'CategoryName'
-  vals 'revenue'
-  aggregatorName 'Sum'
-  rendererName 'Table Heatmap'
+  values 'revenue'
+  aggregation 'sum'
+  type 'heatmap'
   rowOrder 'value_z_to_a'
   colOrder 'key_a_to_z'
 }`);

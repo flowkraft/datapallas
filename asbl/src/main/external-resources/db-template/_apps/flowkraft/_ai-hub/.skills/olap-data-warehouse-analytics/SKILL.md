@@ -101,7 +101,7 @@ or a cluster, level 4 or 5.
 Whether the data is in the browser, in DuckDB or in ClickHouse, the same components and the same DSL work: the user
 scales the backend, not the page. The three samples `/datapallas/config/samples/_frend/piv-northwind-warehouse-browser/`,
 `-duckdb/` and `-clickhouse/` show it: one pivot, the same config; the DuckDB and ClickHouse ones only add
-`tableName 'vw_sales_detail'` (so the database aggregates). Each runs on its own sample connection (SQLite, DuckDB,
+`table 'vw_sales_detail'` (so the database aggregates). Each runs on its own sample connection (SQLite, DuckDB,
 ClickHouse: `<conncode>` in its `reporting.xml`). Both playgrounds' data-warehouse pages embed all three side by side.
 
 ### Where the warehouse is in the installation

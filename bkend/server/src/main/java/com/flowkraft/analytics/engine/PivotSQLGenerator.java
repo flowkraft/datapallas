@@ -20,10 +20,10 @@ public interface PivotSQLGenerator {
     /**
      * Check if this generator supports a given aggregator.
      *
-     * @param aggregatorName The aggregator name to check
+     * @param aggregation The aggregation word to check (e.g. "sum")
      * @return true if supported, false otherwise
      */
-    boolean supportsAggregator(String aggregatorName);
+    boolean supportsAggregator(String aggregation);
 
     /**
      * Get list of all supported aggregator names.

@@ -40,9 +40,9 @@ import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
  *       Named components need componentId-specific config that only the component knows.</li>
  * </ul>
  *
- * Both modes converge at {@code opts = Object.assign({}, options || {})} in
- * RbTabulator.wc.svelte where Tabulator is initialized with the same options
- * regardless of how data/config was obtained.
+ * In MODE 2 the config the server answers ({@code { height, clicksFilter, options, columns }})
+ * is turned into Tabulator's own settings in rb-tabulator: the {@code options} block plus the
+ * height, and the columns with their {@code label} as Tabulator's column title.
  *
  * <hr/>
  *
@@ -59,9 +59,8 @@ import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
  * Plus edge-case tests and named-block tests at the end.
  *
  * <p><b>📖 Tests are the regression net for the DSL syntax contract.</b>
- * Every test fixture uses canonical block form. Adding a test that uses the
- * legacy parens/list-of-maps form silently weakens the contract — refuse it
- * in review. See
+ * Every test fixture uses the block form: {@code height}, {@code clicksFilter},
+ * {@code options { every Tabulator table setting }} and {@code columns { column { label ... } }}. See
  * {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
  * for the full principles.
  */
@@ -83,32 +82,32 @@ public class TabulatorOptionsParserTest {
 			"  height \"311px\"\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"ID\"\n" +
+			"      label \"ID\"\n" +
 			"      field \"id\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
@@ -124,16 +123,16 @@ public class TabulatorOptionsParserTest {
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
 		assertEquals(7, cols.size());
 
-		assertEquals("ID", cols.get(0).get("title"));
+		assertEquals("ID", cols.get(0).get("label"));
 		assertEquals("id", cols.get(0).get("field"));
 
-		assertEquals("Name", cols.get(1).get("title"));
+		assertEquals("Name", cols.get(1).get("label"));
 		assertEquals("name", cols.get(1).get("field"));
 
-		assertEquals("Progress", cols.get(2).get("title"));
+		assertEquals("Progress", cols.get(2).get("label"));
 		assertEquals("number", cols.get(2).get("sorter"));
 
-		assertEquals("Date Of Birth", cols.get(6).get("title"));
+		assertEquals("Date Of Birth", cols.get(6).get("label"));
 		assertEquals("center", cols.get(6).get("hozAlign"));
 	}
 
@@ -144,16 +143,19 @@ public class TabulatorOptionsParserTest {
 	public void testVirtualDomHorizontal() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  renderHorizontal \"virtual\"\n" +
-			"  autoColumns true\n" +
+			"  options {\n" +
+			"    renderHorizontal \"virtual\"\n" +
+			"    autoColumns true\n" +
+			"  }\n" +
 			"}";
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
 		assertEquals("311px", opts.get("height"));
-		assertEquals("virtual", opts.get("renderHorizontal"));
-		assertEquals(true, opts.get("autoColumns"));
+		assertEquals("virtual", settings.get("renderHorizontal"));
+		assertEquals(true, settings.get("autoColumns"));
 		assertNull(opts.get("columns"), "columns should not be set when autoColumns is true");
 	}
 
@@ -164,36 +166,36 @@ public class TabulatorOptionsParserTest {
 			"  height \"311px\"\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
@@ -202,9 +204,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
 		assertEquals("311px", opts.get("height"));
-		assertNull(opts.get("layout"), "layout should not be set (fitData is the default)");
+		assertNull(settings.get("layout"), "layout should not be set (fitData is the default)");
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -223,29 +226,31 @@ public class TabulatorOptionsParserTest {
 	public void testFitToDataAndFill() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitDataFill\"\n" +
+			"  options {\n" +
+			"    layout \"fitDataFill\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"  }\n" +
@@ -253,14 +258,15 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitDataFill", opts.get("layout"));
+		assertEquals("fitDataFill", settings.get("layout"));
 		assertEquals("311px", opts.get("height"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
 		assertEquals(5, cols.size());
-		assertEquals("Name", cols.get(0).get("title"));
+		assertEquals("Name", cols.get(0).get("label"));
 		assertEquals("center", cols.get(3).get("hozAlign"));
 	}
 
@@ -271,29 +277,31 @@ public class TabulatorOptionsParserTest {
 	public void testFitToDataAndStretchLastColumn() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitDataStretch\"\n" +
+			"  options {\n" +
+			"    layout \"fitDataStretch\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"  }\n" +
@@ -301,8 +309,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitDataStretch", opts.get("layout"));
+		assertEquals("fitDataStretch", settings.get("layout"));
 		assertEquals("311px", opts.get("height"));
 
 		@SuppressWarnings("unchecked")
@@ -316,20 +325,22 @@ public class TabulatorOptionsParserTest {
 	public void testFitTableAndColumnsToData() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitDataTable\"\n" +
+			"  options {\n" +
+			"    layout \"fitDataTable\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"  }\n" +
@@ -337,8 +348,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitDataTable", opts.get("layout"));
+		assertEquals("fitDataTable", settings.get("layout"));
 		assertEquals("311px", opts.get("height"));
 
 		@SuppressWarnings("unchecked")
@@ -353,43 +365,45 @@ public class TabulatorOptionsParserTest {
 	public void testFitToWidth() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      widthGrow 2\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      widthGrow 3\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"      widthGrow 2\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
@@ -398,8 +412,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitColumns", opts.get("layout"));
+		assertEquals("fitColumns", settings.get("layout"));
 		assertEquals("311px", opts.get("height"));
 
 		@SuppressWarnings("unchecked")
@@ -418,47 +433,49 @@ public class TabulatorOptionsParserTest {
 	public void testResponsiveLayout() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  responsiveLayout \"hide\"\n" +
+			"  options {\n" +
+			"    responsiveLayout \"hide\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"      responsive 0\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 150\n" +
 			"      responsive 2\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 150\n" +
@@ -468,8 +485,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("hide", opts.get("responsiveLayout"));
+		assertEquals("hide", settings.get("responsiveLayout"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -487,49 +505,51 @@ public class TabulatorOptionsParserTest {
 	public void testResponsiveLayoutCollapsedList() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitDataFill\"\n" +
-			"  responsiveLayout \"collapse\"\n" +
-			"  rowHeader([formatter: \"responsiveCollapse\", width: 30, minWidth: 30, hozAlign: \"center\", resizable: false, headerSort: false])\n" +
+			"  options {\n" +
+			"    layout \"fitDataFill\"\n" +
+			"    responsiveLayout \"collapse\"\n" +
+			"    rowHeader([formatter: \"responsiveCollapse\", width: 30, minWidth: 30, hozAlign: \"center\", resizable: false, headerSort: false])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"      responsive 0\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 150\n" +
 			"      responsive 2\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 150\n" +
@@ -539,12 +559,13 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitDataFill", opts.get("layout"));
-		assertEquals("collapse", opts.get("responsiveLayout"));
+		assertEquals("fitDataFill", settings.get("layout"));
+		assertEquals("collapse", settings.get("responsiveLayout"));
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> rowHeader = (Map<String, Object>) opts.get("rowHeader");
+		Map<String, Object> rowHeader = (Map<String, Object>) settings.get("rowHeader");
 		assertNotNull(rowHeader, "rowHeader should be present for collapse toggle");
 		assertEquals("responsiveCollapse", rowHeader.get("formatter"));
 		assertEquals(30, rowHeader.get("width"));
@@ -564,13 +585,16 @@ public class TabulatorOptionsParserTest {
 	@Test
 	public void testAutomaticColumnGeneration() throws Exception {
 		String dsl = "tabulator {\n" +
-			"  autoColumns true\n" +
+			"  options {\n" +
+			"    autoColumns true\n" +
+			"  }\n" +
 			"}";
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("autoColumns"));
+		assertEquals(true, settings.get("autoColumns"));
 		assertNull(opts.get("columns"), "columns should not be set when autoColumns is true");
 	}
 
@@ -580,32 +604,34 @@ public class TabulatorOptionsParserTest {
 	public void testResizableColumns() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  resizableColumnFit true\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    resizableColumnFit true\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"      resizable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      resizable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      resizable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      resizable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      resizable true\n" +
 			"    }\n" +
@@ -614,9 +640,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitColumns", opts.get("layout"));
-		assertEquals(true, opts.get("resizableColumnFit"));
+		assertEquals("fitColumns", settings.get("layout"));
+		assertEquals(true, settings.get("resizableColumnFit"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -633,30 +660,32 @@ public class TabulatorOptionsParserTest {
 	public void testResizeGuides() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  resizableRows true\n" +
-			"  resizableRowGuide true\n" +
-			"  resizableColumnGuide true\n" +
-			"  columnDefaults([resizable: true])\n" +
+			"  options {\n" +
+			"    resizableRows true\n" +
+			"    resizableRowGuide true\n" +
+			"    resizableColumnGuide true\n" +
+			"    columnDefaults([resizable: true])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"  }\n" +
@@ -664,13 +693,14 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("resizableRows"));
-		assertEquals(true, opts.get("resizableRowGuide"));
-		assertEquals(true, opts.get("resizableColumnGuide"));
+		assertEquals(true, settings.get("resizableRows"));
+		assertEquals(true, settings.get("resizableRowGuide"));
+		assertEquals(true, settings.get("resizableColumnGuide"));
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> colDefaults = (Map<String, Object>) opts.get("columnDefaults");
+		Map<String, Object> colDefaults = (Map<String, Object>) settings.get("columnDefaults");
 		assertEquals(true, colDefaults.get("resizable"));
 
 		@SuppressWarnings("unchecked")
@@ -683,35 +713,38 @@ public class TabulatorOptionsParserTest {
 	@Test
 	public void testColumnGroups() throws Exception {
 		String dsl = "tabulator {\n" +
-			"  columnHeaderVertAlign \"bottom\"\n" +
+			"  options {\n" +
+			"    columnHeaderVertAlign \"bottom\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 160\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Work Info\"\n" +
-			"      columns([[title: \"Progress\", field: \"progress\", hozAlign: \"right\", sorter: \"number\", width: 100], [title: \"Rating\", field: \"rating\", hozAlign: \"center\", width: 80], [title: \"Driver\", field: \"car\", hozAlign: \"center\", width: 80]])\n" +
+			"      label \"Work Info\"\n" +
+			"      columns([[label: \"Progress\", field: \"progress\", hozAlign: \"right\", sorter: \"number\", width: 100], [label: \"Rating\", field: \"rating\", hozAlign: \"center\", width: 80], [label: \"Driver\", field: \"car\", hozAlign: \"center\", width: 80]])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Personal Info\"\n" +
-			"      columns([[title: \"Gender\", field: \"gender\", width: 90], [title: \"Favourite Color\", field: \"col\", width: 140], [title: \"Date Of Birth\", field: \"dob\", hozAlign: \"center\", sorter: \"date\", width: 130]])\n" +
+			"      label \"Personal Info\"\n" +
+			"      columns([[label: \"Gender\", field: \"gender\", width: 90], [label: \"Favourite Color\", field: \"col\", width: 140], [label: \"Date Of Birth\", field: \"dob\", hozAlign: \"center\", sorter: \"date\", width: 130]])\n" +
 			"    }\n" +
 			"  }\n" +
 			"}";
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("bottom", opts.get("columnHeaderVertAlign"));
+		assertEquals("bottom", settings.get("columnHeaderVertAlign"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
 		assertEquals(3, cols.size());
-		assertEquals("Name", cols.get(0).get("title"));
-		assertEquals("Work Info", cols.get(1).get("title"));
-		assertEquals("Personal Info", cols.get(2).get("title"));
+		assertEquals("Name", cols.get(0).get("label"));
+		assertEquals("Work Info", cols.get(1).get("label"));
+		assertEquals("Personal Info", cols.get(2).get("label"));
 	}
 
 	/** #14 Vertical Column Headers: If you are trying to fit a lot of narrow columns on
@@ -723,13 +756,13 @@ public class TabulatorOptionsParserTest {
 			"  height \"311px\"\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      headerSort false\n" +
 			"      headerVertical true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -739,20 +772,20 @@ public class TabulatorOptionsParserTest {
 			"      headerVertical true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      headerSort false\n" +
 			"      headerVertical true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      headerSort false\n" +
 			"      headerVertical true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
@@ -760,7 +793,7 @@ public class TabulatorOptionsParserTest {
 			"      headerVertical true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -788,15 +821,17 @@ public class TabulatorOptionsParserTest {
 	public void testRowHeader() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  rowHeader([formatter: \"rownum\", headerSort: false, hozAlign: \"center\", resizable: false, frozen: true])\n" +
+			"  options {\n" +
+			"    rowHeader([formatter: \"rownum\", headerSort: false, hozAlign: \"center\", resizable: false, frozen: true])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      headerSort false\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -805,25 +840,25 @@ public class TabulatorOptionsParserTest {
 			"      headerSort false\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      headerSort false\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      headerSort false\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"      headerSort false\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -834,9 +869,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> rowHeader = (Map<String, Object>) opts.get("rowHeader");
+		Map<String, Object> rowHeader = (Map<String, Object>) settings.get("rowHeader");
 		assertEquals("rownum", rowHeader.get("formatter"));
 		assertEquals(false, rowHeader.get("headerSort"));
 		assertEquals(true, rowHeader.get("frozen"));
@@ -854,13 +890,13 @@ public class TabulatorOptionsParserTest {
 			"  height \"311px\"\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 250\n" +
 			"      frozen true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -869,25 +905,25 @@ public class TabulatorOptionsParserTest {
 			"      editable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -912,15 +948,17 @@ public class TabulatorOptionsParserTest {
 	public void testFrozenRows() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  frozenRows 1\n" +
+			"  options {\n" +
+			"    frozenRows 1\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 250\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -929,25 +967,25 @@ public class TabulatorOptionsParserTest {
 			"      editable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -958,8 +996,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(1, opts.get("frozenRows"));
+		assertEquals(1, settings.get("frozenRows"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -972,33 +1011,35 @@ public class TabulatorOptionsParserTest {
 	public void testNestedDataTrees() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  dataTree true\n" +
-			"  dataTreeStartExpanded true\n" +
+			"  options {\n" +
+			"    dataTree true\n" +
+			"    dataTreeStartExpanded true\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"      responsive 0\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Location\"\n" +
+			"      label \"Location\"\n" +
 			"      field \"location\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 150\n" +
 			"      responsive 2\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
@@ -1009,9 +1050,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("dataTree"));
-		assertEquals(true, opts.get("dataTreeStartExpanded"));
+		assertEquals(true, settings.get("dataTree"));
+		assertEquals(true, settings.get("dataTreeStartExpanded"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1026,15 +1068,17 @@ public class TabulatorOptionsParserTest {
 	public void testFormatters() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      formatter \"progress\"\n" +
 			"      formatterParams([color: [\"#00dd00\", \"orange\", \"rgb(255,0,0)\"]])\n" +
@@ -1042,7 +1086,7 @@ public class TabulatorOptionsParserTest {
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      formatterParams([stars: 6])\n" +
@@ -1050,20 +1094,20 @@ public class TabulatorOptionsParserTest {
 			"      width 120\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
 			"      width 50\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Col\"\n" +
+			"      label \"Col\"\n" +
 			"      field \"col\"\n" +
 			"      formatter \"color\"\n" +
 			"      width 50\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Line Wraping\"\n" +
+			"      label \"Line Wraping\"\n" +
 			"      field \"lorem\"\n" +
 			"      formatter \"textarea\"\n" +
 			"    }\n" +
@@ -1072,8 +1116,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitColumns", opts.get("layout"));
+		assertEquals("fitColumns", settings.get("layout"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1092,41 +1137,43 @@ public class TabulatorOptionsParserTest {
 	public void testPersistentConfiguration() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  persistence([sort: true, filter: true, columns: true])\n" +
-			"  persistenceID \"examplePerststance\"\n" +
+			"  options {\n" +
+			"    persistence([sort: true, filter: true, columns: true])\n" +
+			"    persistenceID \"examplePerststance\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 100\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      width 80\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1136,11 +1183,12 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("examplePerststance", opts.get("persistenceID"));
+		assertEquals("examplePerststance", settings.get("persistenceID"));
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> persistence = (Map<String, Object>) opts.get("persistence");
+		Map<String, Object> persistence = (Map<String, Object>) settings.get("persistence");
 		assertEquals(true, persistence.get("sort"));
 		assertEquals(true, persistence.get("filter"));
 		assertEquals(true, persistence.get("columns"));
@@ -1157,15 +1205,17 @@ public class TabulatorOptionsParserTest {
 	public void testColumnCalculations() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  movableColumns true\n" +
+			"  options {\n" +
+			"    movableColumns true\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 100\n" +
 			"      sorter \"number\"\n" +
@@ -1173,27 +1223,27 @@ public class TabulatorOptionsParserTest {
 			"      bottomCalcParams([precision: 3])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      width 80\n" +
 			"      bottomCalc \"avg\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1204,8 +1254,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("movableColumns"));
+		assertEquals(true, settings.get("movableColumns"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1221,15 +1272,17 @@ public class TabulatorOptionsParserTest {
 	public void testNoColumnHeaders() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  headerVisible false\n" +
+			"  options {\n" +
+			"    headerVisible false\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 250\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -1238,25 +1291,25 @@ public class TabulatorOptionsParserTest {
 			"      editable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1267,8 +1320,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(false, opts.get("headerVisible"));
+		assertEquals(false, settings.get("headerVisible"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1281,15 +1335,17 @@ public class TabulatorOptionsParserTest {
 	public void testRtlTextDirection() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  textDirection \"rtl\"\n" +
+			"  options {\n" +
+			"    textDirection \"rtl\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 250\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -1298,25 +1354,25 @@ public class TabulatorOptionsParserTest {
 			"      editable true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1327,8 +1383,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("rtl", opts.get("textDirection"));
+		assertEquals("rtl", settings.get("textDirection"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1345,48 +1402,50 @@ public class TabulatorOptionsParserTest {
 	public void testAjaxProgressiveLoading() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  progressiveLoad \"scroll\"\n" +
-			"  paginationSize 20\n" +
-			"  placeholder \"No Data Set\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    progressiveLoad \"scroll\"\n" +
+			"    paginationSize 20\n" +
+			"    placeholder \"No Data Set\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      sorter \"string\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      formatter \"progress\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      sorter \"string\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      sorter \"string\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      sorter \"date\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1397,10 +1456,11 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("scroll", opts.get("progressiveLoad"));
-		assertEquals(20, opts.get("paginationSize"));
-		assertEquals("No Data Set", opts.get("placeholder"));
+		assertEquals("scroll", settings.get("progressiveLoad"));
+		assertEquals(20, settings.get("paginationSize"));
+		assertEquals("No Data Set", settings.get("placeholder"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1413,35 +1473,37 @@ public class TabulatorOptionsParserTest {
 	public void testDataReactivity() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  reactiveData true\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    reactiveData true\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      sorter \"string\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      formatter \"progress\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      sorter \"string\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      sorter \"string\"\n" +
 			"    }\n" +
@@ -1450,9 +1512,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("reactiveData"));
-		assertEquals("fitColumns", opts.get("layout"));
+		assertEquals(true, settings.get("reactiveData"));
+		assertEquals("fitColumns", settings.get("layout"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1467,20 +1530,20 @@ public class TabulatorOptionsParserTest {
 			"  height \"311px\"\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 150\n" +
 			"      editor \"input\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Location\"\n" +
+			"      label \"Location\"\n" +
 			"      field \"location\"\n" +
 			"      width 130\n" +
 			"      editor \"list\"\n" +
 			"      editorParams([autocomplete: \"true\", allowEmpty: true, listOnEmpty: true, valuesLookup: true])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -1489,13 +1552,13 @@ public class TabulatorOptionsParserTest {
 			"      editor true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      editor \"list\"\n" +
 			"      editorParams([values: [male: \"Male\", female: \"Female\", unknown: \"Unknown\"]])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
@@ -1503,14 +1566,14 @@ public class TabulatorOptionsParserTest {
 			"      editor true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"      width 140\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      editor true\n" +
@@ -1539,17 +1602,19 @@ public class TabulatorOptionsParserTest {
 	public void testValidateUserInput() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 150\n" +
 			"      editor \"input\"\n" +
 			"      validator \"required\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"      hozAlign \"left\"\n" +
@@ -1557,13 +1622,13 @@ public class TabulatorOptionsParserTest {
 			"      validator([\"min:0\", \"max:100\", \"numeric\"])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      editor \"input\"\n" +
 			"      validator([\"required\", \"in:male|female\"])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      editor \"input\"\n" +
 			"      hozAlign \"center\"\n" +
@@ -1571,7 +1636,7 @@ public class TabulatorOptionsParserTest {
 			"      validator([\"min:0\", \"max:5\", \"integer\"])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      editor \"input\"\n" +
 			"      validator([\"minLength:3\", \"maxLength:10\", \"string\"])\n" +
@@ -1581,8 +1646,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitColumns", opts.get("layout"));
+		assertEquals("fitColumns", settings.get("layout"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1597,16 +1663,18 @@ public class TabulatorOptionsParserTest {
 	public void testFilterDataInHeader() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 150\n" +
 			"      headerFilter \"input\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 150\n" +
 			"      formatter \"progress\"\n" +
@@ -1614,7 +1682,7 @@ public class TabulatorOptionsParserTest {
 			"      headerFilter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      editor \"list\"\n" +
 			"      editorParams([values: [male: \"Male\", female: \"Female\"], clearable: true])\n" +
@@ -1622,7 +1690,7 @@ public class TabulatorOptionsParserTest {
 			"      headerFilterParams([values: [male: \"Male\", female: \"Female\", \"\": \"\"], clearable: true])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      editor \"star\"\n" +
 			"      hozAlign \"center\"\n" +
@@ -1632,21 +1700,21 @@ public class TabulatorOptionsParserTest {
 			"      headerFilterFunc \">=\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"      editor \"input\"\n" +
 			"      headerFilter \"list\"\n" +
 			"      headerFilterParams([valuesLookup: true, clearable: true])\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"      headerFilter \"input\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1675,42 +1743,44 @@ public class TabulatorOptionsParserTest {
 	public void testSorters() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      headerSortTristate true\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      sorter \"string\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      sorter \"date\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"boolean\"\n" +
@@ -1736,44 +1806,46 @@ public class TabulatorOptionsParserTest {
 	public void testGroupingData() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  movableRows true\n" +
-			"  groupBy \"gender\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    movableRows true\n" +
+			"    groupBy \"gender\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      formatter \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1783,9 +1855,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("gender", opts.get("groupBy"));
-		assertEquals(true, opts.get("movableRows"));
+		assertEquals("gender", settings.get("groupBy"));
+		assertEquals(true, settings.get("movableRows"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1797,47 +1870,49 @@ public class TabulatorOptionsParserTest {
 	@Test
 	public void testPagination() throws Exception {
 		String dsl = "tabulator {\n" +
-			"  layout \"fitColumns\"\n" +
-			"  pagination \"local\"\n" +
-			"  paginationSize 6\n" +
-			"  paginationSizeSelector([3, 6, 8, 10])\n" +
-			"  movableColumns true\n" +
-			"  paginationCounter \"rows\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    pagination \"local\"\n" +
+			"    paginationSize 6\n" +
+			"    paginationSizeSelector([3, 6, 8, 10])\n" +
+			"    movableColumns true\n" +
+			"    paginationCounter \"rows\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      formatter \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -1847,14 +1922,15 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("local", opts.get("pagination"));
-		assertEquals(6, opts.get("paginationSize"));
-		assertEquals(true, opts.get("movableColumns"));
-		assertEquals("rows", opts.get("paginationCounter"));
+		assertEquals("local", settings.get("pagination"));
+		assertEquals(6, settings.get("paginationSize"));
+		assertEquals(true, settings.get("movableColumns"));
+		assertEquals("rows", settings.get("paginationCounter"));
 
 		@SuppressWarnings("unchecked")
-		List<Object> sizeSelector = (List<Object>) opts.get("paginationSizeSelector");
+		List<Object> sizeSelector = (List<Object>) settings.get("paginationSizeSelector");
 		assertEquals(4, sizeSelector.size());
 	}
 
@@ -1868,43 +1944,45 @@ public class TabulatorOptionsParserTest {
 	public void testSelectableRows() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  selectableRows true\n" +
+			"  options {\n" +
+			"    selectableRows true\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 100\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 80\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
@@ -1914,8 +1992,9 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("selectableRows"));
+		assertEquals(true, settings.get("selectableRows"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -1928,43 +2007,45 @@ public class TabulatorOptionsParserTest {
 	public void testSelectableRowsWithTickbox() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  rowHeader([headerSort: false, resizable: false, frozen: true, headerHozAlign: \"center\", hozAlign: \"center\", formatter: \"rowSelection\", titleFormatter: \"rowSelection\"])\n" +
+			"  options {\n" +
+			"    rowHeader([headerSort: false, resizable: false, frozen: true, headerHozAlign: \"center\", hozAlign: \"center\", formatter: \"rowSelection\", titleFormatter: \"rowSelection\"])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 100\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 80\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
@@ -1974,9 +2055,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> rowHeader = (Map<String, Object>) opts.get("rowHeader");
+		Map<String, Object> rowHeader = (Map<String, Object>) settings.get("rowHeader");
 		assertEquals("rowSelection", rowHeader.get("formatter"));
 		assertEquals("rowSelection", rowHeader.get("titleFormatter"));
 
@@ -1991,47 +2073,49 @@ public class TabulatorOptionsParserTest {
 	public void testSelectableCellRange() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  selectableRange true\n" +
-			"  selectableRangeColumns true\n" +
-			"  selectableRangeRows true\n" +
-			"  rowHeader([resizable: false, frozen: true, hozAlign: \"center\", formatter: \"rownum\", cssClass: \"range-header-col\"])\n" +
-			"  columnDefaults([headerSort: false, resizable: \"header\"])\n" +
+			"  options {\n" +
+			"    selectableRange true\n" +
+			"    selectableRangeColumns true\n" +
+			"    selectableRangeRows true\n" +
+			"    rowHeader([resizable: false, frozen: true, hozAlign: \"center\", formatter: \"rownum\", cssClass: \"range-header-col\"])\n" +
+			"    columnDefaults([headerSort: false, resizable: \"header\"])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 100\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 80\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
@@ -2041,13 +2125,14 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("selectableRange"));
-		assertEquals(true, opts.get("selectableRangeColumns"));
-		assertEquals(true, opts.get("selectableRangeRows"));
+		assertEquals(true, settings.get("selectableRange"));
+		assertEquals(true, settings.get("selectableRangeColumns"));
+		assertEquals(true, settings.get("selectableRangeRows"));
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> colDefaults = (Map<String, Object>) opts.get("columnDefaults");
+		Map<String, Object> colDefaults = (Map<String, Object>) settings.get("columnDefaults");
 		assertEquals(false, colDefaults.get("headerSort"));
 
 		@SuppressWarnings("unchecked")
@@ -2062,55 +2147,57 @@ public class TabulatorOptionsParserTest {
 	public void testSelectableCellRangeWithClipboard() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  selectableRange 1\n" +
-			"  selectableRangeColumns true\n" +
-			"  selectableRangeRows true\n" +
-			"  selectableRangeClearCells true\n" +
-			"  editTriggerEvent \"dblclick\"\n" +
-			"  clipboard true\n" +
-			"  clipboardCopyStyled false\n" +
-			"  clipboardCopyConfig([rowHeaders: false, columnHeaders: false])\n" +
-			"  clipboardCopyRowRange \"range\"\n" +
-			"  clipboardPasteParser \"range\"\n" +
-			"  clipboardPasteAction \"range\"\n" +
-			"  rowHeader([resizable: false, frozen: true, width: 40, hozAlign: \"center\", formatter: \"rownum\", cssClass: \"range-header-col\", editor: false])\n" +
-			"  columnDefaults([headerSort: false, headerHozAlign: \"center\", editor: \"input\", resizable: \"header\", width: 100])\n" +
+			"  options {\n" +
+			"    selectableRange 1\n" +
+			"    selectableRangeColumns true\n" +
+			"    selectableRangeRows true\n" +
+			"    selectableRangeClearCells true\n" +
+			"    editTriggerEvent \"dblclick\"\n" +
+			"    clipboard true\n" +
+			"    clipboardCopyStyled false\n" +
+			"    clipboardCopyConfig([rowHeaders: false, columnHeaders: false])\n" +
+			"    clipboardCopyRowRange \"range\"\n" +
+			"    clipboardPasteParser \"range\"\n" +
+			"    clipboardPasteAction \"range\"\n" +
+			"    rowHeader([resizable: false, frozen: true, width: 40, hozAlign: \"center\", formatter: \"rownum\", cssClass: \"range-header-col\", editor: false])\n" +
+			"    columnDefaults([headerSort: false, headerHozAlign: \"center\", editor: \"input\", resizable: \"header\", width: 100])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 100\n" +
 			"      hozAlign \"right\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 80\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
@@ -2120,11 +2207,12 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(1, opts.get("selectableRange"));
-		assertEquals(true, opts.get("clipboard"));
-		assertEquals("range", opts.get("clipboardPasteAction"));
-		assertEquals("dblclick", opts.get("editTriggerEvent"));
+		assertEquals(1, settings.get("selectableRange"));
+		assertEquals(true, settings.get("clipboard"));
+		assertEquals("range", settings.get("clipboardPasteAction"));
+		assertEquals("dblclick", settings.get("editTriggerEvent"));
 	}
 
 	/** #36 Spreadsheet: The spreadsheet module will create a standard grid of numbered
@@ -2133,22 +2221,25 @@ public class TabulatorOptionsParserTest {
 	public void testSpreadsheet() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  spreadsheet true\n" +
-			"  spreadsheetRows 10\n" +
-			"  spreadsheetColumns 10\n" +
-			"  spreadsheetColumnDefinition([editor: \"input\"])\n" +
-			"  rowHeader([field: \"_id\", hozAlign: \"center\", headerSort: false, frozen: true])\n" +
+			"  options {\n" +
+			"    spreadsheet true\n" +
+			"    spreadsheetRows 10\n" +
+			"    spreadsheetColumns 10\n" +
+			"    spreadsheetColumnDefinition([editor: \"input\"])\n" +
+			"    rowHeader([field: \"_id\", hozAlign: \"center\", headerSort: false, frozen: true])\n" +
+			"  }\n" +
 			"}";
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("spreadsheet"));
-		assertEquals(10, opts.get("spreadsheetRows"));
-		assertEquals(10, opts.get("spreadsheetColumns"));
+		assertEquals(true, settings.get("spreadsheet"));
+		assertEquals(10, settings.get("spreadsheetRows"));
+		assertEquals(10, settings.get("spreadsheetColumns"));
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> colDef = (Map<String, Object>) opts.get("spreadsheetColumnDefinition");
+		Map<String, Object> colDef = (Map<String, Object>) settings.get("spreadsheetColumnDefinition");
 		assertEquals("input", colDef.get("editor"));
 	}
 
@@ -2158,19 +2249,22 @@ public class TabulatorOptionsParserTest {
 	public void testMultisheetSpreadsheet() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  spreadsheet true\n" +
-			"  spreadsheetRows 10\n" +
-			"  spreadsheetColumns 10\n" +
-			"  spreadsheetColumnDefinition([editor: \"input\"])\n" +
-			"  spreadsheetSheetTabs true\n" +
-			"  rowHeader([field: \"_id\", hozAlign: \"center\", headerSort: false, frozen: true])\n" +
+			"  options {\n" +
+			"    spreadsheet true\n" +
+			"    spreadsheetRows 10\n" +
+			"    spreadsheetColumns 10\n" +
+			"    spreadsheetColumnDefinition([editor: \"input\"])\n" +
+			"    spreadsheetSheetTabs true\n" +
+			"    rowHeader([field: \"_id\", hozAlign: \"center\", headerSort: false, frozen: true])\n" +
+			"  }\n" +
 			"}";
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("spreadsheet"));
-		assertEquals(true, opts.get("spreadsheetSheetTabs"));
+		assertEquals(true, settings.get("spreadsheet"));
+		assertEquals(true, settings.get("spreadsheetSheetTabs"));
 	}
 
 	/** #38 Spreadsheet with Clipboard: By using the spreadsheet option, along with the
@@ -2179,33 +2273,36 @@ public class TabulatorOptionsParserTest {
 	public void testSpreadsheetWithClipboard() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  spreadsheet true\n" +
-			"  spreadsheetRows 50\n" +
-			"  spreadsheetColumns 50\n" +
-			"  spreadsheetColumnDefinition([editor: \"input\", resizable: \"header\"])\n" +
-			"  spreadsheetSheetTabs true\n" +
-			"  rowHeader([field: \"_id\", hozAlign: \"center\", headerSort: false, frozen: true])\n" +
-			"  editTriggerEvent \"dblclick\"\n" +
-			"  selectableRange 1\n" +
-			"  selectableRangeColumns true\n" +
-			"  selectableRangeRows true\n" +
-			"  selectableRangeClearCells true\n" +
-			"  clipboard true\n" +
-			"  clipboardCopyStyled false\n" +
-			"  clipboardCopyConfig([rowHeaders: false, columnHeaders: false])\n" +
-			"  clipboardCopyRowRange \"range\"\n" +
-			"  clipboardPasteParser \"range\"\n" +
-			"  clipboardPasteAction \"range\"\n" +
+			"  options {\n" +
+			"    spreadsheet true\n" +
+			"    spreadsheetRows 50\n" +
+			"    spreadsheetColumns 50\n" +
+			"    spreadsheetColumnDefinition([editor: \"input\", resizable: \"header\"])\n" +
+			"    spreadsheetSheetTabs true\n" +
+			"    rowHeader([field: \"_id\", hozAlign: \"center\", headerSort: false, frozen: true])\n" +
+			"    editTriggerEvent \"dblclick\"\n" +
+			"    selectableRange 1\n" +
+			"    selectableRangeColumns true\n" +
+			"    selectableRangeRows true\n" +
+			"    selectableRangeClearCells true\n" +
+			"    clipboard true\n" +
+			"    clipboardCopyStyled false\n" +
+			"    clipboardCopyConfig([rowHeaders: false, columnHeaders: false])\n" +
+			"    clipboardCopyRowRange \"range\"\n" +
+			"    clipboardPasteParser \"range\"\n" +
+			"    clipboardPasteAction \"range\"\n" +
+			"  }\n" +
 			"}";
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("spreadsheet"));
-		assertEquals(50, opts.get("spreadsheetRows"));
-		assertEquals(50, opts.get("spreadsheetColumns"));
-		assertEquals(true, opts.get("clipboard"));
-		assertEquals("range", opts.get("clipboardPasteAction"));
+		assertEquals(true, settings.get("spreadsheet"));
+		assertEquals(50, settings.get("spreadsheetRows"));
+		assertEquals(50, settings.get("spreadsheetColumns"));
+		assertEquals(true, settings.get("clipboard"));
+		assertEquals("range", settings.get("clipboardPasteAction"));
 	}
 
 	/** #39 Movable Rows: Using the movableRows property you can allow the user to move
@@ -2214,26 +2311,28 @@ public class TabulatorOptionsParserTest {
 	public void testMovableRows() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  movableRows true\n" +
-			"  rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: \"handle\"])\n" +
+			"  options {\n" +
+			"    movableRows true\n" +
+			"    rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: \"handle\"])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      formatter \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      formatterParams([stars: 6])\n" +
@@ -2241,17 +2340,17 @@ public class TabulatorOptionsParserTest {
 			"      width 120\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -2261,11 +2360,12 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("movableRows"));
+		assertEquals(true, settings.get("movableRows"));
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> rowHeader = (Map<String, Object>) opts.get("rowHeader");
+		Map<String, Object> rowHeader = (Map<String, Object>) settings.get("rowHeader");
 		assertEquals("handle", rowHeader.get("formatter"));
 		assertEquals(true, rowHeader.get("rowHandle"));
 
@@ -2281,28 +2381,30 @@ public class TabulatorOptionsParserTest {
 	public void testMovableRowsWithGroups() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  movableRows true\n" +
-			"  rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: \"handle\"])\n" +
-			"  groupBy \"col\"\n" +
-			"  groupValues([[\"green\", \"blue\", \"purple\"]])\n" +
+			"  options {\n" +
+			"    movableRows true\n" +
+			"    rowHeader([headerSort: false, resizable: false, minWidth: 30, width: 30, rowHandle: true, formatter: \"handle\"])\n" +
+			"    groupBy \"col\"\n" +
+			"    groupValues([[\"green\", \"blue\", \"purple\"]])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 150\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      formatter \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      formatter \"star\"\n" +
 			"      formatterParams([stars: 6])\n" +
@@ -2310,17 +2412,17 @@ public class TabulatorOptionsParserTest {
 			"      width 120\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -2330,10 +2432,11 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("col", opts.get("groupBy"));
-		assertEquals(true, opts.get("movableRows"));
-		assertNotNull(opts.get("groupValues"));
+		assertEquals("col", settings.get("groupBy"));
+		assertEquals(true, settings.get("movableRows"));
+		assertNotNull(settings.get("groupValues"));
 	}
 
 	/** #41 Movable Rows Between Tables: Using the movableRowsConnectedTables property
@@ -2342,15 +2445,17 @@ public class TabulatorOptionsParserTest {
 	public void testMovableRowsBetweenTables() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  movableRows true\n" +
-			"  movableRowsConnectedTables \"#example-table-receiver\"\n" +
-			"  movableRowsReceiver \"add\"\n" +
-			"  movableRowsSender \"delete\"\n" +
-			"  placeholder \"All Rows Moved\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    movableRows true\n" +
+			"    movableRowsConnectedTables \"#example-table-receiver\"\n" +
+			"    movableRowsReceiver \"add\"\n" +
+			"    movableRowsSender \"delete\"\n" +
+			"    placeholder \"All Rows Moved\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"  }\n" +
@@ -2358,11 +2463,12 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("#example-table-receiver", opts.get("movableRowsConnectedTables"));
-		assertEquals("add", opts.get("movableRowsReceiver"));
-		assertEquals("delete", opts.get("movableRowsSender"));
-		assertEquals("All Rows Moved", opts.get("placeholder"));
+		assertEquals("#example-table-receiver", settings.get("movableRowsConnectedTables"));
+		assertEquals("add", settings.get("movableRowsReceiver"));
+		assertEquals("delete", settings.get("movableRowsSender"));
+		assertEquals("All Rows Moved", settings.get("placeholder"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -2375,12 +2481,14 @@ public class TabulatorOptionsParserTest {
 	public void testMovableRowsBetweenElements() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  movableRows true\n" +
-			"  movableRowsConnectedElements \"#drop-element\"\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    movableRows true\n" +
+			"    movableRowsConnectedElements \"#drop-element\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"  }\n" +
@@ -2388,9 +2496,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("#drop-element", opts.get("movableRowsConnectedElements"));
-		assertEquals(true, opts.get("movableRows"));
+		assertEquals("#drop-element", settings.get("movableRowsConnectedElements"));
+		assertEquals(true, settings.get("movableRows"));
 	}
 
 	/** #43 Clipboard: Using the clipboard option, you can allow users to copy and paste
@@ -2399,41 +2508,43 @@ public class TabulatorOptionsParserTest {
 	public void testClipboard() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  clipboard true\n" +
-			"  clipboardPasteAction \"replace\"\n" +
+			"  options {\n" +
+			"    clipboard true\n" +
+			"    clipboardPasteAction \"replace\"\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      width 100\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      width 80\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"date\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      formatter \"tickCross\"\n" +
@@ -2443,9 +2554,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("clipboard"));
-		assertEquals("replace", opts.get("clipboardPasteAction"));
+		assertEquals(true, settings.get("clipboard"));
+		assertEquals("replace", settings.get("clipboardPasteAction"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -2458,44 +2570,46 @@ public class TabulatorOptionsParserTest {
 	public void testInteractionHistory() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  history true\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    history true\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"      width 200\n" +
 			"      editor \"input\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      hozAlign \"right\"\n" +
 			"      editor \"input\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"      editor \"input\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      width 100\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"      sorter \"date\"\n" +
 			"      hozAlign \"center\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Driver\"\n" +
+			"      label \"Driver\"\n" +
 			"      field \"car\"\n" +
 			"      hozAlign \"center\"\n" +
 			"      sorter \"boolean\"\n" +
@@ -2505,9 +2619,10 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals(true, opts.get("history"));
-		assertEquals("fitColumns", opts.get("layout"));
+		assertEquals(true, settings.get("history"));
+		assertEquals("fitColumns", settings.get("layout"));
 
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
@@ -2527,33 +2642,35 @@ public class TabulatorOptionsParserTest {
 	public void testLocalization() throws Exception {
 		String dsl = "tabulator {\n" +
 			"  height \"311px\"\n" +
-			"  layout \"fitColumns\"\n" +
-			"  pagination \"local\"\n" +
-			"  langs([\"fr-fr\": [columns: [name: \"Nom\", progress: \"Progression\", gender: \"Genre\", rating: \"\\u00C9valuation\", col: \"Couleur\", dob: \"Date de Naissance\"], pagination: [first: \"Premier\", first_title: \"Premi\\u00E8re Page\", last: \"Dernier\", last_title: \"Derni\\u00E8re Page\", prev: \"Pr\\u00E9c\\u00E9dent\", prev_title: \"Page Pr\\u00E9c\\u00E9dente\", next: \"Suivant\", next_title: \"Page Suivante\", all: \"Toute\"]], \"de-de\": [columns: [name: \"Name\", progress: \"Fortschritt\", gender: \"Genre\", rating: \"Geschlecht\", col: \"Farbe\", dob: \"Geburtsdatum\"], pagination: [first: \"Erste\", first_title: \"Erste Seite\", last: \"Letzte\", last_title: \"Letzte Seite\", prev: \"Vorige\", prev_title: \"Vorige Seite\", next: \"N\\u00E4chste\", next_title: \"N\\u00E4chste Seite\", all: \"Alle\"]]])\n" +
+			"  options {\n" +
+			"    layout \"fitColumns\"\n" +
+			"    pagination \"local\"\n" +
+			"    langs([\"fr-fr\": [columns: [name: \"Nom\", progress: \"Progression\", gender: \"Genre\", rating: \"\\u00C9valuation\", col: \"Couleur\", dob: \"Date de Naissance\"], pagination: [first: \"Premier\", first_title: \"Premi\\u00E8re Page\", last: \"Dernier\", last_title: \"Derni\\u00E8re Page\", prev: \"Pr\\u00E9c\\u00E9dent\", prev_title: \"Page Pr\\u00E9c\\u00E9dente\", next: \"Suivant\", next_title: \"Page Suivante\", all: \"Toute\"]], \"de-de\": [columns: [name: \"Name\", progress: \"Fortschritt\", gender: \"Genre\", rating: \"Geschlecht\", col: \"Farbe\", dob: \"Geburtsdatum\"], pagination: [first: \"Erste\", first_title: \"Erste Seite\", last: \"Letzte\", last_title: \"Letzte Seite\", prev: \"Vorige\", prev_title: \"Vorige Seite\", next: \"N\\u00E4chste\", next_title: \"N\\u00E4chste Seite\", all: \"Alle\"]]])\n" +
+			"  }\n" +
 			"  columns {\n" +
 			"    column {\n" +
-			"      title \"Name\"\n" +
+			"      label \"Name\"\n" +
 			"      field \"name\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Progress\"\n" +
+			"      label \"Progress\"\n" +
 			"      field \"progress\"\n" +
 			"      sorter \"number\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Gender\"\n" +
+			"      label \"Gender\"\n" +
 			"      field \"gender\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Rating\"\n" +
+			"      label \"Rating\"\n" +
 			"      field \"rating\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Favourite Color\"\n" +
+			"      label \"Favourite Color\"\n" +
 			"      field \"col\"\n" +
 			"    }\n" +
 			"    column {\n" +
-			"      title \"Date Of Birth\"\n" +
+			"      label \"Date Of Birth\"\n" +
 			"      field \"dob\"\n" +
 			"    }\n" +
 			"  }\n" +
@@ -2561,12 +2678,13 @@ public class TabulatorOptionsParserTest {
 
 		TabulatorOptions result = TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl);
 		Map<String, Object> opts = result.getOptions();
+		Map<?, ?> settings = settingsOf(opts);
 
-		assertEquals("fitColumns", opts.get("layout"));
-		assertEquals("local", opts.get("pagination"));
+		assertEquals("fitColumns", settings.get("layout"));
+		assertEquals("local", settings.get("pagination"));
 
 		@SuppressWarnings("unchecked")
-		Map<String, Object> langs = (Map<String, Object>) opts.get("langs");
+		Map<String, Object> langs = (Map<String, Object>) settings.get("langs");
 		assertNotNull(langs, "langs should be present");
 		assertTrue(langs.containsKey("fr-fr"), "Should contain fr-fr locale");
 		assertTrue(langs.containsKey("de-de"), "Should contain de-de locale");
@@ -2574,5 +2692,23 @@ public class TabulatorOptionsParserTest {
 		@SuppressWarnings("unchecked")
 		List<Map<String, Object>> cols = (List<Map<String, Object>>) opts.get("columns");
 		assertEquals(6, cols.size());
+	}
+
+	/** A Tabulator setting written outside {@code options { }} is refused, not dropped. */
+	@Test
+	public void testSettingOutsideOptionsIsRefused() {
+		// given: the layout at the block's top level
+		String dsl = "tabulator {\n" +
+			"  layout \"fitColumns\"\n" +
+			"}";
+
+		// when / then
+		assertThrows(groovy.lang.MissingMethodException.class,
+				() -> TabulatorOptionsParser.parseGroovyTabulatorDslCode(dsl));
+	}
+
+	/** The Tabulator table settings of a parsed block: what its {@code options { }} holds. */
+	private static Map<?, ?> settingsOf(Map<String, Object> opts) {
+		return opts.get("options") instanceof Map<?, ?> settings ? settings : Map.of();
 	}
 }

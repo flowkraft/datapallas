@@ -18,14 +18,14 @@
 //   A param's `control` / `widget`: the shipped files say `control`, the dialog writes `widget`;
 //     ShareDialog reads `control ?? widget`, so they are one setting.
 //   `required: false`, a `[]` default and a default compared as text: the same value written two ways.
-//   Tabulator `autoColumns: true` / `pagination: true`: the widget's defaults, written only once a
+//   Tabulator `options.autoColumns: true` / `options.pagination: true`: the widget's defaults, written only once a
 //     picker has touched them.
 //   `columnSettings`: only `columnTitle` is compared (a cube seeds number formats of its own).
 //   The widget's own bookkeeping, which no person chooses: `_auto_*` (what the auto-pick filled in),
 //     `userPicked`, `grouped`, `series`; and a Visual query's `kind: 'table'`, empty bucket maps,
 //     `executeVersion` and the `sql` it echoes next to `generatedSql`.
 //   What an earlier widget type left behind: a Number's `numberField` / `numberFormat` on a chart, a
-//     table's `{layout, autoColumns}` or a chart's DSL on a Number, Gauge, Progress, Trend or Sankey.
+//     table's `{options: {layout, autoColumns}}` or a chart's DSL on a Number, Gauge, Progress, Trend or Sankey.
 //   A gauge `min` of 0: the box shows 0, and typing 0 over 0 writes nothing.
 //   The panel's three default gauge bands, when the shipped gauge has none of its own.
 //   A cube dimension's grain: `OrderDate.month` and `OrderDate` + `granularities` say one thing.
@@ -171,7 +171,8 @@ function normalizeDataSource(ds: Json | null | undefined): Json | null {
 function isLeftoverDsl(dsl: Json | undefined): boolean {
   if (!dsl || typeof dsl !== 'object') return false;
   const keys = Object.keys(dsl).sort().join(',');
-  return keys === 'autoColumns,layout' || dsl.data !== undefined;
+  const optionKeys = Object.keys(dsl.options ?? {}).sort().join(',');
+  return (keys === 'options' && optionKeys === 'autoColumns,layout') || dsl.data !== undefined;
 }
 
 const upperDirection = (s: unknown) => (typeof s === 'string' ? s.replace(/\b(asc|desc)\b/gi, (m) => m.toUpperCase()) : s);
@@ -203,13 +204,16 @@ function normalizeDisplay(type: string, cfg: Json | null | undefined): Json {
   }
   const dsl = out.dslConfig;
   if ((type === 'tabulator' || type === 'detail') && dsl) {
-    // Turning a widget into a table seeds `{ layout: 'fitColumns', autoColumns: true }`
+    // Turning a widget into a table seeds `{ options: { layout: 'fitColumns', autoColumns: true } }`
     // (widget-defaults.ts), which is also what the export writes for a table with no DSL: those
     // defaults say nothing a shipped canvas without them does not.
     const d: Json = { ...dsl };
-    if (d.autoColumns === true) delete d.autoColumns;
-    if (d.pagination === true) delete d.pagination;
-    if (d.layout === 'fitColumns') delete d.layout;
+    const o: Json = { ...(d.options ?? {}) };
+    if (o.autoColumns === true) delete o.autoColumns;
+    if (o.pagination === true) delete o.pagination;
+    if (o.layout === 'fitColumns') delete o.layout;
+    if (Object.keys(o).length === 0) delete d.options;
+    else d.options = o;
     if (Object.keys(d).length === 0) delete out.dslConfig;
     else out.dslConfig = d;
   }

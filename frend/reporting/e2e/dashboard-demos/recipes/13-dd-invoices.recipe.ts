@@ -484,11 +484,13 @@ WHERE i.status = 'overdue'`,
       config: {
         widgetTitle: 'Invoices',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 12,
-          theme: 'simple',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 12,
+            theme: 'simple',
+          },
         },
         columnSettings: {
           invoice_no: { columnTitle: 'Invoice' },

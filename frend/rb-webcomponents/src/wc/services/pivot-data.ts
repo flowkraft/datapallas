@@ -12,7 +12,6 @@ import type {
   NumberFormatOptions,
   LocaleStrings,
   Locale,
-  ValueFilter,
   SortOrder,
 } from './pivot-types';
 import { namedKindOf } from '../../shared/chart-name-format.ts';
@@ -380,28 +379,58 @@ export const aggregatorTemplates = {
 // Default aggregators registry
 // ============================================================================
 
+/** The aggregations, by the word a pivot's `aggregation` names them with. */
 export const aggregators: Record<string, AggregatorFactory> = {
-  'Count': aggregatorTemplates.count(usFmtInt),
-  'Count Unique Values': aggregatorTemplates.countUnique(usFmtInt),
-  'List Unique Values': aggregatorTemplates.listUnique(', '),
-  'Sum': aggregatorTemplates.sum(usFmt),
-  'Integer Sum': aggregatorTemplates.sum(usFmtInt),
-  'Average': aggregatorTemplates.average(usFmt),
-  'Median': aggregatorTemplates.median(usFmt),
-  'Sample Variance': aggregatorTemplates.var(1, usFmt),
-  'Sample Standard Deviation': aggregatorTemplates.stdev(1, usFmt),
-  'Minimum': aggregatorTemplates.min(usFmt),
-  'Maximum': aggregatorTemplates.max(usFmt),
-  'First': aggregatorTemplates.first(usFmt),
-  'Last': aggregatorTemplates.last(usFmt),
-  'Sum over Sum': aggregatorTemplates.sumOverSum(usFmt),
-  'Sum as Fraction of Total': aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'total', usFmtPct),
-  'Sum as Fraction of Rows': aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'row', usFmtPct),
-  'Sum as Fraction of Columns': aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'col', usFmtPct),
-  'Count as Fraction of Total': aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'total', usFmtPct),
-  'Count as Fraction of Rows': aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'row', usFmtPct),
-  'Count as Fraction of Columns': aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'col', usFmtPct),
+  count: aggregatorTemplates.count(usFmtInt),
+  countUnique: aggregatorTemplates.countUnique(usFmtInt),
+  listUnique: aggregatorTemplates.listUnique(', '),
+  sum: aggregatorTemplates.sum(usFmt),
+  integerSum: aggregatorTemplates.sum(usFmtInt),
+  average: aggregatorTemplates.average(usFmt),
+  median: aggregatorTemplates.median(usFmt),
+  sampleVariance: aggregatorTemplates.var(1, usFmt),
+  sampleStandardDeviation: aggregatorTemplates.stdev(1, usFmt),
+  minimum: aggregatorTemplates.min(usFmt),
+  maximum: aggregatorTemplates.max(usFmt),
+  first: aggregatorTemplates.first(usFmt),
+  last: aggregatorTemplates.last(usFmt),
+  sumOverSum: aggregatorTemplates.sumOverSum(usFmt),
+  sumAsFractionOfTotal: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'total', usFmtPct),
+  sumAsFractionOfRows: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'row', usFmtPct),
+  sumAsFractionOfColumns: aggregatorTemplates.fractionOf(aggregatorTemplates.sum(), 'col', usFmtPct),
+  countAsFractionOfTotal: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'total', usFmtPct),
+  countAsFractionOfRows: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'row', usFmtPct),
+  countAsFractionOfColumns: aggregatorTemplates.fractionOf(aggregatorTemplates.count(), 'col', usFmtPct),
 };
+
+/** What the pivot's dropdown shows for each aggregation word. */
+export const aggregationLabels: Record<string, string> = {
+  count: 'Count',
+  countUnique: 'Count Unique Values',
+  listUnique: 'List Unique Values',
+  sum: 'Sum',
+  integerSum: 'Integer Sum',
+  average: 'Average',
+  median: 'Median',
+  sampleVariance: 'Sample Variance',
+  sampleStandardDeviation: 'Sample Standard Deviation',
+  minimum: 'Minimum',
+  maximum: 'Maximum',
+  first: 'First',
+  last: 'Last',
+  sumOverSum: 'Sum over Sum',
+  sumAsFractionOfTotal: 'Sum as Fraction of Total',
+  sumAsFractionOfRows: 'Sum as Fraction of Rows',
+  sumAsFractionOfColumns: 'Sum as Fraction of Columns',
+  countAsFractionOfTotal: 'Count as Fraction of Total',
+  countAsFractionOfRows: 'Count as Fraction of Rows',
+  countAsFractionOfColumns: 'Count as Fraction of Columns',
+};
+
+/** The label of an aggregation word; a word of the page's own aggregators is its own label. */
+export function aggregationLabel(word: string): string {
+  return aggregationLabels[word] ?? word;
+}
 
 // ============================================================================
 // Locales
@@ -488,10 +517,10 @@ export class PivotData {
     aggregators,
     cols: [],
     rows: [],
-    vals: [],
-    aggregatorName: 'Count',
+    values: [],
+    aggregation: 'count',
     sorters: {},
-    valueFilter: {},
+    exclude: {},
     rowOrder: 'key_a_to_z',
     colOrder: 'key_a_to_z',
     derivedAttributes: {},
@@ -500,8 +529,8 @@ export class PivotData {
   constructor(inputProps: PivotDataProps = {}) {
     this.props = { ...PivotData.defaultProps, ...inputProps };
     
-    const aggregatorFactory = this.props.aggregators[this.props.aggregatorName || 'Count'];
-    this.aggregator = aggregatorFactory(this.props.vals || []);
+    const aggregatorFactory = this.props.aggregators[this.props.aggregation || 'count'];
+    this.aggregator = aggregatorFactory(this.props.values || []);
     
     this.tree = {};
     this.rowKeys = [];
@@ -524,9 +553,9 @@ export class PivotData {
   }
 
   filter(record: Record<string, any>): boolean {
-    const valueFilter = this.props.valueFilter || {};
-    for (const k in valueFilter) {
-      if (record[k] in valueFilter[k]) {
+    const exclude = this.props.exclude || {};
+    for (const field in exclude) {
+      if (exclude[field].includes(String(record[field]))) {
         return false;
       }
     }

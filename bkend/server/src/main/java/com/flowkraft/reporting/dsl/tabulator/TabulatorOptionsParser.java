@@ -84,12 +84,16 @@ public class TabulatorOptionsParser {
 	}
 
 	/**
-	 * If paginationMode is set, ensure pagination:true is present.
+	 * If the table's Tabulator settings set paginationMode, ensure pagination:true is present.
 	 * Tabulator 6 requires both — paginationMode alone won't activate the Page module.
 	 */
-	private static void ensurePaginationConsistency(Map<String, Object> options) {
-		if (options.containsKey("paginationMode") && !options.containsKey("pagination")) {
-			options.put("pagination", true);
+	@SuppressWarnings("unchecked")
+	private static void ensurePaginationConsistency(Map<String, Object> table) {
+		if (table.get("options") instanceof Map<?, ?> settings) {
+			Map<String, Object> tabulatorSettings = (Map<String, Object>) settings;
+			if (tabulatorSettings.containsKey("paginationMode") && !tabulatorSettings.containsKey("pagination")) {
+				tabulatorSettings.put("pagination", true);
+			}
 		}
 	}
 }

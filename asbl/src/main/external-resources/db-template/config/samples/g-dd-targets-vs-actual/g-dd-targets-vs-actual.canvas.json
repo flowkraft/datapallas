@@ -211,11 +211,11 @@
             "cols": [
               "month"
             ],
-            "vals": [
+            "values": [
               "variance_pct"
             ],
-            "aggregatorName": "Sum",
-            "rendererName": "Table Heatmap",
+            "aggregation": "sum",
+            "type": "heatmap",
             "rowOrder": "value_z_to_a",
             "colOrder": "key_a_to_z",
             "rowTotals": false,

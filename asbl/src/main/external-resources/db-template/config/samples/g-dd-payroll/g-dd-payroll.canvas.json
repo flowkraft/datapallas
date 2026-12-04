@@ -231,10 +231,12 @@
         "displayConfig": {
           "widgetTitle": "Cost change by department",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true,
-            "pagination": false,
-            "theme": "midnight"
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true,
+              "pagination": false,
+              "theme": "midnight"
+            }
           },
           "columnSettings": {
             "department": {

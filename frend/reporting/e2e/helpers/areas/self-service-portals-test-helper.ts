@@ -844,7 +844,7 @@ export class SelfServicePortalsTestHelper {
     const configText = await page.locator('#configCode').textContent();
     expect(configText?.length).toBeGreaterThan(50);
     // Should contain pivot-specific config keywords
-    expect(configText?.toLowerCase()).toMatch(/pivot|rows|cols|aggregator|vals/i);
+    expect(configText?.toLowerCase()).toMatch(/pivot|rows|cols|aggregation|values/i);
     console.log('Pivot Tables: Config - pivot configuration loaded ✓');
 
     // ---- Usage Assertions ----
@@ -1429,33 +1429,33 @@ export class SelfServicePortalsTestHelper {
   }
 
   /**
-   * Change the aggregator (Sum, Average, Count, etc.).
+   * Change how the cells are computed (sum, average, count, etc.).
    * @param page - Playwright page object
    * @param componentId - ID of the rb-pivot-table element
-   * @param aggregatorName - Name of the aggregator (e.g., 'Average', 'Sum')
+   * @param aggregation - The aggregation word (e.g., 'average', 'sum')
    */
-  static async changeAggregator(page: Page, componentId: string, aggregatorName: string): Promise<void> {
-    console.log(`Changing aggregator to '${aggregatorName}'...`);
+  static async changeAggregation(page: Page, componentId: string, aggregation: string): Promise<void> {
+    console.log(`Changing aggregation to '${aggregation}'...`);
 
     // Call the component's public API
     await page.evaluate(
-      ({ id, aggregator }) => {
+      ({ id, word }) => {
         const component = document.getElementById(id) as any;
-        if (!component || !component.changeAggregator) {
-          console.error(`[changeAggregator] Component #${id} not found or API not available`);
+        if (!component || !component.changeAggregation) {
+          console.error(`[changeAggregation] Component #${id} not found or API not available`);
           return;
         }
 
         // Call the SAME function that the UI dropdown uses
-        component.changeAggregator(aggregator);
-        console.log(`[changeAggregator] Changed to '${aggregator}' ✓`);
+        component.changeAggregation(word);
+        console.log(`[changeAggregation] Changed to '${word}' ✓`);
       },
-      { id: componentId, aggregator: aggregatorName }
+      { id: componentId, word: aggregation }
     );
 
     // Wait for pivot table to re-render
     await SelfServicePortalsTestHelper.waitForPivotTableRender(page, componentId);
-    console.log(`Aggregator changed to '${aggregatorName}' ✓`);
+    console.log(`Aggregation changed to '${aggregation}' ✓`);
   }
 
   /**
@@ -1489,34 +1489,34 @@ export class SelfServicePortalsTestHelper {
   }
 
   /**
-   * Change the renderer (Table, Bar Chart, etc.).
+   * Change how the pivot is shown (table, heatmap, a chart, etc.).
    * @param page - Playwright page object
    * @param componentId - ID of the rb-pivot-table element
-   * @param rendererName - Name of the renderer (e.g., 'Table', 'Grouped Column Chart')
+   * @param type - The type word (e.g., 'table', 'groupedColumnChart')
    */
-  static async changeRenderer(page: Page, componentId: string, rendererName: string): Promise<void> {
-    console.log(`Changing renderer to '${rendererName}'...`);
+  static async changeType(page: Page, componentId: string, type: string): Promise<void> {
+    console.log(`Changing type to '${type}'...`);
 
     // Call the component's public API
     await page.evaluate(
-      ({ id, renderer }) => {
+      ({ id, word }) => {
         const component = document.getElementById(id) as any;
-        if (!component || !component.changeRenderer) {
-          console.error(`[changeRenderer] Component #${id} not found or API not available`);
+        if (!component || !component.changeType) {
+          console.error(`[changeType] Component #${id} not found or API not available`);
           return;
         }
 
         // Call the SAME function that the UI dropdown uses
-        component.changeRenderer(renderer);
-        console.log(`[changeRenderer] Changed to '${renderer}' ✓`);
+        component.changeType(word);
+        console.log(`[changeType] Changed to '${word}' ✓`);
       },
-      { id: componentId, renderer: rendererName }
+      { id: componentId, word: type }
     );
 
     // Wait for pivot table to re-render (charts take longer)
     await page.waitForTimeout(2000);
     await SelfServicePortalsTestHelper.waitForPivotTableRender(page, componentId);
-    console.log(`Renderer changed to '${rendererName}' ✓`);
+    console.log(`Type changed to '${type}' ✓`);
   }
 
   /**

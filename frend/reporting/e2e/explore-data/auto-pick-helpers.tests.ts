@@ -76,8 +76,8 @@ describe("autoPickMeasure — finds the first measure column for Number/Gauge/Pr
 // autoPivotLayout
 // ═══════════════════════════════════════════════════════════════════════════════
 
-describe("autoPivotLayout — builds default pivot rows/cols/vals from table schema", () => {
-  it("Employees (low-card dims, no non-ID measures) → dims to cols/rows, aggregator=Count", () => {
+describe("autoPivotLayout — builds default pivot rows/cols/values from table schema", () => {
+  it("Employees (low-card dims, no non-ID measures) → dims to cols/rows, aggregation=count", () => {
     // employeesCardinality: EmployeeID=3, Title=2, City=3, Country=1
     // classifyColumn with cardinality + table schema:
     //   EmployeeID → "id" (PK — primaryKeyColumns)
@@ -86,7 +86,7 @@ describe("autoPivotLayout — builds default pivot rows/cols/vals from table sch
     //   City       → cardinality=3 → "category-low"
     //   Country    → cardinality=1 → "category-low" (1 < CATEGORY_LOW_MAX=50)
     //   BirthDate/HireDate → "temporal"
-    // Employees has NO numeric non-ID columns → measures=[] → aggregator="Count".
+    // Employees has NO numeric non-ID columns → measures=[] → aggregation="count".
     // EmployeeID and ReportsTo look numeric but are both IDs (PK+FK) — they are
     // excluded from the measures pool by classifyColumn returning "id".
     // PK/FK columns are never aggregated as metrics.
@@ -94,26 +94,26 @@ describe("autoPivotLayout — builds default pivot rows/cols/vals from table sch
     // Low-card dims → cols (Country card=1 or Title card=2 goes first)
     expect(layout.cols.length).toBeGreaterThanOrEqual(1);
     // No non-ID numeric measures → Count, not Sum
-    expect(layout.aggregator).toBe("Count");
-    // No measures → empty vals
-    expect(layout.vals).toEqual([]);
+    expect(layout.aggregation).toBe("count");
+    // No measures → empty values
+    expect(layout.values).toEqual([]);
   });
 
-  it("Categories (1 dim + no numeric measures) → dim to rows, aggregator=Count", () => {
+  it("Categories (1 dim + no numeric measures) → dim to rows, aggregation=count", () => {
     // Categories: CategoryID (INTEGER, PK → "id"), CategoryName (VARCHAR), Description (CLOB → "text-free")
     // Only CategoryName is a valid dim candidate (non-ID, non-text-free)
     const layout = autoPivotLayout(categoriesSchema);
     expect(layout.rows.length).toBeGreaterThanOrEqual(1);
-    expect(layout.aggregator).toBe("Count");
+    expect(layout.aggregation).toBe("count");
   });
 
-  it("Customers (no numeric measures) → aggregator=Count, empty vals", () => {
+  it("Customers (no numeric measures) → aggregation=count, empty values", () => {
     const layout = autoPivotLayout(customersSchema);
-    expect(layout.aggregator).toBe("Count");
-    expect(layout.vals).toEqual([]);
+    expect(layout.aggregation).toBe("count");
+    expect(layout.values).toEqual([]);
   });
 
-  it("Products with cardinality → dims sorted by cardinality, measures to vals", () => {
+  it("Products with cardinality → dims sorted by cardinality, measures to values", () => {
     // productsCardinality: ProductID=20, ProductName=20, SupplierID=6, CategoryID=8, Discontinued=2
     // classifyColumn with cardinality:
     //   ProductID → "id" (PK)
@@ -125,8 +125,8 @@ describe("autoPivotLayout — builds default pivot rows/cols/vals from table sch
     const layout = autoPivotLayout(productsSchema, productsCardinality);
     // Discontinued(2) is boolean → valid dim, ProductName(20) is category-low → valid dim
     // Sorted by cardinality: Discontinued(2), ProductName(20)
-    expect(layout.aggregator).toBe("Sum");
-    expect(layout.vals.length).toBeGreaterThanOrEqual(1);
+    expect(layout.aggregation).toBe("sum");
+    expect(layout.values.length).toBeGreaterThanOrEqual(1);
   });
 });
 

@@ -420,14 +420,8 @@ public class ReportingService {
 				if (opts.getOptions() != null && !opts.getOptions().isEmpty()) {
 					config.chartOptions.put("options", opts.getOptions());
 				}
-				if (opts.getLabels() != null && !opts.getLabels().isEmpty()) {
-					config.chartOptions.put("labels", opts.getLabels());
-				}
 				if (opts.getDatasets() != null && !opts.getDatasets().isEmpty()) {
 					config.chartOptions.put("datasets", opts.getDatasets());
-				}
-				if (opts.getData() != null && !opts.getData().isEmpty()) {
-					config.chartOptions.put("data", opts.getData());
 				}
 				// Whether a click on a bar selects its label's value, the way a slicer pick does.
 				if (opts.getClicksFilter() != null) {
@@ -447,9 +441,7 @@ public class ReportingService {
 						if (co.getLabelField() != null) m.put("labelField", co.getLabelField());
 						if (co.getSeriesField() != null) m.put("seriesField", co.getSeriesField());
 						if (co.getOptions() != null && !co.getOptions().isEmpty()) m.put("options", co.getOptions());
-						if (co.getLabels() != null && !co.getLabels().isEmpty()) m.put("labels", co.getLabels());
 						if (co.getDatasets() != null && !co.getDatasets().isEmpty()) m.put("datasets", co.getDatasets());
-						if (co.getData() != null && !co.getData().isEmpty()) m.put("data", co.getData());
 						if (co.getClicksFilter() != null) m.put("clicksFilter", co.getClicksFilter());
 						if (co.getPalette() != null && !co.getPalette().isEmpty()) m.put("palette", co.getPalette());
 						config.namedChartOptions.put(entry.getKey(), m);
@@ -471,82 +463,12 @@ public class ReportingService {
 			var opts = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dslContent);
 			log.debug("Pivot DSL parsed successfully, opts=" + (opts != null ? "not null" : "null"));
 			if (opts != null) {
-				config.pivotTableOptions = new HashMap<>();
-				if (opts.getRows() != null && !opts.getRows().isEmpty()) {
-					config.pivotTableOptions.put("rows", opts.getRows());
-				}
-				if (opts.getCols() != null && !opts.getCols().isEmpty()) {
-					config.pivotTableOptions.put("cols", opts.getCols());
-				}
-				if (opts.getVals() != null && !opts.getVals().isEmpty()) {
-					config.pivotTableOptions.put("vals", opts.getVals());
-				}
-				if (opts.getAggregatorName() != null) {
-					config.pivotTableOptions.put("aggregatorName", opts.getAggregatorName());
-				}
-				if (opts.getRendererName() != null) {
-					config.pivotTableOptions.put("rendererName", opts.getRendererName());
-				}
-				if (opts.getRowOrder() != null) {
-					config.pivotTableOptions.put("rowOrder", opts.getRowOrder());
-				}
-				if (opts.getColOrder() != null) {
-					config.pivotTableOptions.put("colOrder", opts.getColOrder());
-				}
-				if (opts.getRowTotals() != null) {
-					config.pivotTableOptions.put("rowTotals", opts.getRowTotals());
-				}
-				if (opts.getColTotals() != null) {
-					config.pivotTableOptions.put("colTotals", opts.getColTotals());
-				}
-				if (opts.getValueFilter() != null && !opts.getValueFilter().isEmpty()) {
-					config.pivotTableOptions.put("valueFilter", opts.getValueFilter());
-				}
-				if (opts.getOptions() != null && !opts.getOptions().isEmpty()) {
-					config.pivotTableOptions.put("options", opts.getOptions());
-				}
-				if (opts.getHiddenAttributes() != null && !opts.getHiddenAttributes().isEmpty()) {
-					config.pivotTableOptions.put("hiddenAttributes", opts.getHiddenAttributes());
-				}
-				if (opts.getHiddenFromAggregators() != null && !opts.getHiddenFromAggregators().isEmpty()) {
-					config.pivotTableOptions.put("hiddenFromAggregators", opts.getHiddenFromAggregators());
-				}
-				if (opts.getHiddenFromDragDrop() != null && !opts.getHiddenFromDragDrop().isEmpty()) {
-					config.pivotTableOptions.put("hiddenFromDragDrop", opts.getHiddenFromDragDrop());
-				}
-				if (opts.getUnusedOrientationCutoff() != null) {
-					config.pivotTableOptions.put("unusedOrientationCutoff", opts.getUnusedOrientationCutoff());
-				}
-				if (opts.getMenuLimit() != null) {
-					config.pivotTableOptions.put("menuLimit", opts.getMenuLimit());
-				}
-				if (opts.getTableName() != null) {
-					config.pivotTableOptions.put("tableName", opts.getTableName());
-				}
-				// Extract named blocks for aggregator reports
+				config.pivotTableOptions = new HashMap<>(opts.toConfigMap());
+				// Named blocks: one per pivot of a report with several components
 				if (opts.getNamedOptions() != null && !opts.getNamedOptions().isEmpty()) {
 					config.namedPivotTableOptions = new HashMap<>();
 					for (Map.Entry<String, com.flowkraft.reporting.dsl.pivottable.PivotTableOptions> entry : opts.getNamedOptions().entrySet()) {
-						Map<String, Object> m = new HashMap<>();
-						com.flowkraft.reporting.dsl.pivottable.PivotTableOptions po = entry.getValue();
-						if (po.getRows() != null && !po.getRows().isEmpty()) m.put("rows", po.getRows());
-						if (po.getCols() != null && !po.getCols().isEmpty()) m.put("cols", po.getCols());
-						if (po.getVals() != null && !po.getVals().isEmpty()) m.put("vals", po.getVals());
-						if (po.getAggregatorName() != null) m.put("aggregatorName", po.getAggregatorName());
-						if (po.getRendererName() != null) m.put("rendererName", po.getRendererName());
-						if (po.getRowOrder() != null) m.put("rowOrder", po.getRowOrder());
-						if (po.getColOrder() != null) m.put("colOrder", po.getColOrder());
-						if (po.getRowTotals() != null) m.put("rowTotals", po.getRowTotals());
-						if (po.getColTotals() != null) m.put("colTotals", po.getColTotals());
-						if (po.getValueFilter() != null && !po.getValueFilter().isEmpty()) m.put("valueFilter", po.getValueFilter());
-						if (po.getOptions() != null && !po.getOptions().isEmpty()) m.put("options", po.getOptions());
-						if (po.getHiddenAttributes() != null && !po.getHiddenAttributes().isEmpty()) m.put("hiddenAttributes", po.getHiddenAttributes());
-						if (po.getHiddenFromAggregators() != null && !po.getHiddenFromAggregators().isEmpty()) m.put("hiddenFromAggregators", po.getHiddenFromAggregators());
-						if (po.getHiddenFromDragDrop() != null && !po.getHiddenFromDragDrop().isEmpty()) m.put("hiddenFromDragDrop", po.getHiddenFromDragDrop());
-						if (po.getUnusedOrientationCutoff() != null) m.put("unusedOrientationCutoff", po.getUnusedOrientationCutoff());
-						if (po.getMenuLimit() != null) m.put("menuLimit", po.getMenuLimit());
-						if (po.getTableName() != null) m.put("tableName", po.getTableName());
-						config.namedPivotTableOptions.put(entry.getKey(), m);
+						config.namedPivotTableOptions.put(entry.getKey(), entry.getValue().toConfigMap());
 					}
 				}
 				// hasPivotTable is true when unnamed options or named blocks exist

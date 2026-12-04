@@ -37,9 +37,9 @@ Users ask for things very close to what ships with DataPallas. The map of where 
 
 ## Tables, charts, pivots
 
-- The chart configuration passes straight through to [Chart.js](https://www.chartjs.org/) and the table
-  configuration to [Tabulator](https://tabulator.info/): what those libraries support works in the Groovy
-  configuration, written the obvious way. I read the sample together with the library's docs.
+- A chart's `options { }` passes straight through to [Chart.js](https://www.chartjs.org/), and a table's
+  `options { }` and each `column { }` to [Tabulator](https://tabulator.info/): what those libraries support works
+  there, written the obvious way. I read the sample together with the library's docs.
 - `charts-examples/`, `tab-examples/` and `piv-examples/` in `/datapallas/config/samples/_frend/` are catalogues, one
   example per need; `par-employee-hire-dates/` shows report parameters, `rep-employee-payslip/` a whole report as a web component.
 - For big data, the same pivot is there three ways: `piv-northwind-warehouse-browser/` (in the browser),

@@ -45,9 +45,9 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         }
 
         // Add aggregation columns — support multiple val columns + fraction aggregators
-        AggregatorType aggregator = AggregatorType.fromString(request.getAggregatorName());
+        AggregatorType aggregator = AggregatorType.fromString(request.getAggregation());
 
-        if (request.getVals().isEmpty()) {
+        if (request.getValues().isEmpty()) {
             if (aggregator != AggregatorType.COUNT && aggregator != AggregatorType.COUNT_FRACTION_TOTAL) {
                 throw new IllegalArgumentException("Aggregator " + aggregator.name() + " requires a specific column");
             }
@@ -59,7 +59,7 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
             sql.append(" AS aggregated_value");
         } else {
             List<String> aggColumns = new ArrayList<>();
-            for (String valCol : request.getVals()) {
+            for (String valCol : request.getValues()) {
                 String aggSql;
                 if (aggregator.requiresPostProcessing()) {
                     aggSql = generateFractionSQL(aggregator, valCol, request);
@@ -72,10 +72,10 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         }
 
         // FROM clause
-        sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
+        sql.append(" FROM ").append(quoteIdentifier(request.getTable()));
 
         // WHERE clause (filters)
-        String whereClause = generateWhereClause(request.getValueFilter());
+        String whereClause = generateWhereClause(request.getExclude());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }
@@ -103,9 +103,9 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
             List<String> orderParts = new ArrayList<>();
 
             // Aggregate alias for value-based sorting
-            String aggAlias = request.getVals().isEmpty()
+            String aggAlias = request.getValues().isEmpty()
                     ? "aggregated_value"
-                    : quoteIdentifier(request.getVals().get(0));
+                    : quoteIdentifier(request.getValues().get(0));
 
             // Row dimensions → use rowOrder
             if (isValueSort(request.getRowOrder()) && !request.getRows().isEmpty()) {
@@ -213,22 +213,21 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
     }
 
     /**
-     * The WHERE clause of a {@code valueFilter}: each attribute's values left out, as the browser
-     * engine leaves them out ({@code { "region": { "North": true } }} keeps every region but North).
-     * A row with no value for the attribute stays, as it does in the browser.
+     * The WHERE clause of a pivot's {@code exclude}: each field's values left out, as the browser
+     * engine leaves them out ({@code { "region": ["North"] }} keeps every region but North).
+     * A row with no value for the field stays, as it does in the browser.
      */
-    private String generateWhereClause(Map<String, Map<String, Boolean>> valueFilter) {
-        if (valueFilter == null || valueFilter.isEmpty()) {
+    private String generateWhereClause(Map<String, List<String>> exclude) {
+        if (exclude == null || exclude.isEmpty()) {
             return "";
         }
 
-        return valueFilter.entrySet().stream()
-                .filter(entry -> entry.getValue() != null && entry.getValue().containsValue(Boolean.TRUE))
+        return exclude.entrySet().stream()
+                .filter(entry -> entry.getValue() != null && !entry.getValue().isEmpty())
                 .map(entry -> {
                     String column = quoteIdentifier(entry.getKey());
-                    String values = entry.getValue().entrySet().stream()
-                            .filter(value -> Boolean.TRUE.equals(value.getValue()))
-                            .map(value -> escapeSQLString(value.getKey()))
+                    String values = entry.getValue().stream()
+                            .map(this::escapeSQLString)
                             .collect(Collectors.joining(", "));
                     return "(" + column + " IS NULL OR " + column + " NOT IN (" + values + "))";
                 })
@@ -244,21 +243,21 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         if (request == null) {
             throw new IllegalArgumentException("PivotRequest cannot be null");
         }
-        if (StringUtils.isBlank(request.getTableName())) {
+        if (StringUtils.isBlank(request.getTable())) {
             throw new IllegalArgumentException("Table name cannot be empty");
         }
         // Note: Empty rows/cols is valid - it means aggregate over entire table
     }
 
     @Override
-    public boolean supportsAggregator(String aggregatorName) {
-        return Arrays.stream(AggregatorType.values()).anyMatch(a -> a.name().equalsIgnoreCase(aggregatorName));
+    public boolean supportsAggregator(String aggregation) {
+        return Arrays.stream(AggregatorType.values()).anyMatch(a -> a.getWord().equals(aggregation));
     }
 
     @Override
     public List<String> getSupportedAggregators() {
         return Arrays.stream(AggregatorType.values())
-                .map(AggregatorType::name)
+                .map(AggregatorType::getWord)
                 .collect(Collectors.toList());
     }
 
@@ -296,7 +295,7 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         }
 
         // Add window function
-        String valuesColumn = request.getVals().isEmpty() ? "*" : quoteIdentifier(request.getVals().get(0));
+        String valuesColumn = request.getValues().isEmpty() ? "*" : quoteIdentifier(request.getValues().get(0));
         WindowFunction windowFunc = WindowFunction.fromString(request.getWindowFunction());
 
         String orderBy = request.getOrderByColumn() != null ? quoteIdentifier(request.getOrderByColumn()) : "";
@@ -306,10 +305,10 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         sql.append(windowSQL).append(" AS window_value");
 
         // FROM clause
-        sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
+        sql.append(" FROM ").append(quoteIdentifier(request.getTable()));
 
         // WHERE clause (filters)
-        String whereClause = generateWhereClause(request.getValueFilter());
+        String whereClause = generateWhereClause(request.getExclude());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }
@@ -362,16 +361,16 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         }
 
         // Add aggregation
-        String valuesColumn = request.getVals().isEmpty() ? "*" : request.getVals().get(0);
-        AggregatorType aggregator = AggregatorType.fromString(request.getAggregatorName());
+        String valuesColumn = request.getValues().isEmpty() ? "*" : request.getValues().get(0);
+        AggregatorType aggregator = AggregatorType.fromString(request.getAggregation());
         String aggregationSQL = generateAggregationSQL(aggregator, valuesColumn);
         sql.append(aggregationSQL).append(" AS aggregated_value");
 
         // FROM clause
-        sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
+        sql.append(" FROM ").append(quoteIdentifier(request.getTable()));
 
         // WHERE clause
-        String whereClause = generateWhereClause(request.getValueFilter());
+        String whereClause = generateWhereClause(request.getExclude());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }
@@ -410,7 +409,7 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         validateRequest(request);
 
         TimeSeries.PeriodComparison periodComp = TimeSeries.PeriodComparison.fromString(request.getPeriodComparison());
-        String valueColumn = request.getVals().isEmpty() ? "*" : quoteIdentifier(request.getVals().get(0));
+        String valueColumn = request.getValues().isEmpty() ? "*" : quoteIdentifier(request.getValues().get(0));
         String dateColumn = quoteIdentifier(request.getDateColumn());
         String partitionColumn = request.getPartitionByColumn() != null ? quoteIdentifier(request.getPartitionByColumn()) : null;
 
@@ -436,10 +435,10 @@ public class DuckDBPivotProcessor implements PivotSQLGenerator {
         sql.append(comparisonSQL).append(" AS previous_value");
 
         // FROM clause
-        sql.append(" FROM ").append(quoteIdentifier(request.getTableName()));
+        sql.append(" FROM ").append(quoteIdentifier(request.getTable()));
 
         // WHERE clause
-        String whereClause = generateWhereClause(request.getValueFilter());
+        String whereClause = generateWhereClause(request.getExclude());
         if (!whereClause.isEmpty()) {
             sql.append(" WHERE ").append(whereClause);
         }

@@ -356,11 +356,13 @@ ORDER BY tickets DESC, agent`,
       config: {
         widgetTitle: 'Agent leaderboard',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 10,
-          theme: 'bulma',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 10,
+            theme: 'bulma',
+          },
         },
         columnSettings: {
           agent: { columnTitle: 'Agent' },

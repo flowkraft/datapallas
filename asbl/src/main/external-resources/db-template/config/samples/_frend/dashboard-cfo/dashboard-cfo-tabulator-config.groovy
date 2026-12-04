@@ -4,16 +4,18 @@
  */
 
 tabulator('topCustomers') {
-  layout "fitColumns"
-  headerVisible true
+  options {
+    layout "fitColumns"
+    headerVisible true
+  }
   columns {
     column {
-      title "Customer"
+      label "Customer"
       field "name"
       widthGrow 3
     }
     column {
-      title "Revenue"
+      label "Revenue"
       field "revenue"
       formatter "money"
       formatterParams([thousand: ",", symbol: '$', precision: 0])
@@ -21,7 +23,7 @@ tabulator('topCustomers') {
       widthGrow 2
     }
     column {
-      title "% of Total"
+      label "% of Total"
       field "percentage"
       hozAlign "center"
       widthGrow 1

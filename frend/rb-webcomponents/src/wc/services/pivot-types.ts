@@ -30,37 +30,50 @@ export type Sorters = Record<string, Sorter> | SorterFactory;
 export type DerivedAttributeFn = (record: Record<string, any>) => any;
 
 // Value filter: { attrName: { value1: true, value2: true } }
-export type ValueFilter = Record<string, Record<string, boolean>>;
+/** The values left out of a pivot, per field: `{ status: ['Inactive', 'Pending'] }`. */
+export type ExcludedValues = Record<string, string[]>;
 
 // Sort order options
 export type SortOrder = 'key_a_to_z' | 'key_z_to_a' | 'value_a_to_z' | 'value_z_to_a';
 
 // Renderer names
-export type RendererName = 
-  | 'Table'
-  | 'Table Heatmap'
-  | 'Table Col Heatmap'
-  | 'Table Row Heatmap'
-  | 'Grouped Column Chart'
-  | 'Stacked Column Chart'
-  | 'Grouped Bar Chart'
-  | 'Stacked Bar Chart'
-  | 'Line Chart'
-  | 'Dot Chart'
-  | 'Area Chart'
-  | 'Scatter Chart'
-  | 'Pie Chart'
-  | 'Doughnut Chart';
+/** How a pivot is shown: its `type`. */
+export type PivotType =
+  | 'table'
+  | 'heatmap'
+  | 'columnHeatmap'
+  | 'rowHeatmap'
+  | 'groupedColumnChart'
+  | 'stackedColumnChart'
+  | 'groupedBarChart'
+  | 'stackedBarChart'
+  | 'lineChart'
+  | 'dotChart'
+  | 'areaChart'
+  | 'scatterChart'
+  | 'pieChart'
+  | 'doughnutChart';
+
+/** A pivot's own tuning, its config's `options` (a one-item list may come as a plain value). */
+export interface PivotOptions {
+  hiddenAttributes?: string[] | string;
+  hiddenFromAggregators?: string[] | string;
+  hiddenFromDragDrop?: string[] | string;
+  unusedOrientationCutoff?: number;
+  menuLimit?: number;
+  sorters?: Record<string, unknown>;
+  derivedAttributes?: Record<string, unknown>;
+}
 
 // PivotData constructor props
 export interface PivotDataProps {
   data?: Record<string, any>[] | any[][] | ((callback: (record: Record<string, any>) => void) => void);
   aggregators?: Record<string, AggregatorFactory>;
-  aggregatorName?: string;
+  aggregation?: string;
   cols?: string[];
   rows?: string[];
-  vals?: string[];
-  valueFilter?: ValueFilter;
+  values?: string[];
+  exclude?: ExcludedValues;
   sorters?: Sorters;
   derivedAttributes?: Record<string, DerivedAttributeFn>;
   rowOrder?: SortOrder;
@@ -76,27 +89,21 @@ export type PivotEngine = 'browser' | 'duckdb' | 'clickhouse';
 
 // PivotTableUI component props (extends PivotDataProps)
 export interface PivotTableProps extends PivotDataProps {
-  rendererName?: RendererName | string;
-  hiddenAttributes?: string[];
-  hiddenFromAggregators?: string[];
-  hiddenFromDragDrop?: string[];
-  unusedOrientationCutoff?: number;
-  menuLimit?: number;
+  type?: PivotType | string;
+  options?: PivotOptions;
   onChange?: (state: PivotTableState) => void;
   // Server-side processing options
   engine?: PivotEngine;      // Optional - if omitted, auto-detected from connection type
-  connectionId?: string;     // Required for server-side processing
-  tableName?: string;        // Required for server-side processing
 }
 
 // State object passed to onChange callback
 export interface PivotTableState {
   rows: string[];
   cols: string[];
-  vals: string[];
-  aggregatorName: string;
-  rendererName: string;
-  valueFilter: ValueFilter;
+  values: string[];
+  aggregation: string;
+  type: string;
+  exclude: ExcludedValues;
   rowOrder: SortOrder;
   colOrder: SortOrder;
 }

@@ -6,6 +6,7 @@
   import { TabulatorFull } from 'tabulator-tables';
   import { formatMeasure } from '../shared/cube-format';
   import { reportQuery } from '../shared/report-query';
+  import { tabulatorSettingsOf, type TabulatorConfig } from '../shared/tabulator-config';
   import { CROSS_FILTER_EVENT } from '../shared/slicer-selections';
 
   // One formatter of our own, beside Tabulator's own.
@@ -120,7 +121,14 @@
   // that column's value, the way a slicer pick does. A published table is told by its own config
   // file; the canvas sets the prop.
   export let clicksFilter: boolean = false;
-  $: if ((options as any)?.clicksFilter === true) clicksFilter = true;
+
+  /** This table's config from /config (its own when named), as Tabulator's settings. */
+  function applyConfig(config: { tabulatorOptions?: TabulatorConfig; namedTabulatorOptions?: Record<string, TabulatorConfig> }): void {
+    const tableConfig = (componentId && config.namedTabulatorOptions?.[componentId]) || config.tabulatorOptions;
+    if (!tableConfig) return;
+    options = tabulatorSettingsOf(tableConfig);
+    if (tableConfig.clicksFilter === true) clicksFilter = true;
+  }
 
   // ============================================================================
   // Mode 1 Props — traditional props-based usage (e.g., from Angular)
@@ -529,11 +537,7 @@
 
       try {
         const config = await client().config(reportId);
-        if (componentId && config.namedTabulatorOptions?.[componentId]) {
-          options = config.namedTabulatorOptions[componentId];
-        } else if (config.tabulatorOptions) {
-          options = config.tabulatorOptions;
-        }
+        applyConfig(config);
         if (config.tabulatorDsl) configDsl = config.tabulatorDsl;
         dispatch('configLoaded', { configDsl, config });
 
@@ -808,12 +812,7 @@
 
     try {
       const config = await client().config(reportId);
-
-      if (componentId && config.namedTabulatorOptions?.[componentId]) {
-        options = config.namedTabulatorOptions[componentId];
-      } else if (config.tabulatorOptions) {
-        options = config.tabulatorOptions;
-      }
+      applyConfig(config);
       // Update resolved columns from new config
       resolvedColumns = (columns && columns.length) ? columns :
         ((Array.isArray(options?.columns) && options.columns.length) ? options.columns : undefined);

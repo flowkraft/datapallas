@@ -144,8 +144,9 @@ const UNPROBED_DISTINCT = 20;
 export interface PivotLayout {
   rows: string[];
   cols: string[];
-  vals: string[];
-  aggregator: string;
+  values: string[];
+  /** The pivot DSL's word for how the values are summed up: 'sum', or 'count' with no measure. */
+  aggregation: string;
 }
 
 export function autoPivotLayout(
@@ -178,18 +179,17 @@ export function autoPivotLayout(
     });
 
   // Exclude columns already used as dims from the measures list so they don't
-  // appear in both roles (e.g. low-card "year" should be a pivot column, not a val).
+  // appear in both roles (e.g. low-card "year" should be a pivot column, not a value).
   const dimColNames = new Set(dims.map((d) => d.col.columnName));
   const measures = table.columns.filter(
     (c) => classifyColumn(c, table) === "measure" && !dimColNames.has(c.columnName),
   );
 
-  // pivottable.js registers aggregators as title-case ("Sum", "Count").
   const layout: PivotLayout = {
     rows: [],
     cols: [],
-    vals: [],
-    aggregator: measures.length > 0 ? "Sum" : "Count",
+    values: [],
+    aggregation: measures.length > 0 ? "sum" : "count",
   };
 
   const dimNames = dims.map((d) => d.col.columnName);
@@ -201,18 +201,18 @@ export function autoPivotLayout(
   if (dims.length >= 4) {
     layout.cols = [dimNames[0], dimNames[1]];
     layout.rows = dimNames.slice(2);
-    layout.vals = measures.length >= 1 ? [measures[0].columnName] : [];
+    layout.values = measures.length >= 1 ? [measures[0].columnName] : [];
   } else if (dims.length >= 2) {
     layout.cols = [dimNames[0]];
     layout.rows = dimNames.slice(1);
-    layout.vals = measures.length >= 1 ? [measures[0].columnName] : [];
+    layout.values = measures.length >= 1 ? [measures[0].columnName] : [];
   } else if (dims.length === 1) {
     layout.rows = [dimNames[0]];
-    layout.vals = measures.length >= 1
+    layout.values = measures.length >= 1
       ? measures.slice(0, 4).map((m) => m.columnName)
       : [];
   } else {
-    layout.vals = measures.length >= 1 ? [measures[0].columnName] : [];
+    layout.values = measures.length >= 1 ? [measures[0].columnName] : [];
   }
 
   // An auto-picked pivot has to be drawable: the cross-tab has one cell per row key times column

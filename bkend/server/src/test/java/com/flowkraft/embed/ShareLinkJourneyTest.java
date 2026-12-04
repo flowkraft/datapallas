@@ -430,8 +430,8 @@ class ShareLinkJourneyTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionId", CONNECTION, "tableName", TABLE, "rows", List.of("Country"),
-				"vals", List.of("CustomerID"), "aggregatorName", "Count");
+		return Map.of("connectionId", CONNECTION, "table", TABLE, "rows", List.of("Country"),
+				"values", List.of("CustomerID"), "aggregation", "count");
 	}
 
 	private int cellCount(JsonNode pivot) {

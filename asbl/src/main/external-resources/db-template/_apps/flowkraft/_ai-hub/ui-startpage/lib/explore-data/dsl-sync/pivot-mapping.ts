@@ -15,12 +15,20 @@
 export type PivotDslOptions = {
   rows?: string[];
   cols?: string[];
-  vals?: string[];
-  aggregatorName?: string;
-  rendererName?: string;
+  values?: string[];
+  /** How the values are summed up, as a word: 'sum', 'count', 'average', 'minimum', ... */
+  aggregation?: string;
+  /** How the pivot is drawn, as a word: 'table', 'heatmap', 'rowHeatmap', 'columnHeatmap', or a chart. */
+  type?: string;
   rowOrder?: string;
   colOrder?: string;
   rowTotals?: boolean;
   colTotals?: boolean;
+  /** Per field, the values left out. */
+  exclude?: Record<string, string[]>;
+  /** The table the server aggregates. */
+  table?: string;
+  /** The pivot library's own tuning (hiddenAttributes, menuLimit, sorters, ...). */
+  options?: Record<string, unknown>;
   [k: string]: unknown;
 };

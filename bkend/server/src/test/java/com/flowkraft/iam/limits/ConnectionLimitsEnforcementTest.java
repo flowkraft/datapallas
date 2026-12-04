@@ -672,9 +672,9 @@ class ConnectionLimitsEnforcementTest {
 	private static PivotRequest pivotOfATable(String conncode) {
 		PivotRequest request = new PivotRequest();
 		request.setConnectionId(conncode);
-		request.setTableName("employees");
+		request.setTable("employees");
 		request.setRows(List.of("department"));
-		request.setVals(List.of("salary"));
+		request.setValues(List.of("salary"));
 		return request;
 	}
 

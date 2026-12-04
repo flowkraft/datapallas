@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
-import type { TabulatorDslOptions } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
+import { tabulatorSettings, withTabulatorSettings, type TabulatorDslOptions, type TabulatorSettings } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 
 /**
@@ -49,14 +49,14 @@ const HIGHLIGHT_KINDS = [
 ] as const;
 const HIGHLIGHT_COLORS = ["red", "green", "amber", "blue"] as const;
 
-/** Set, change or take away one column's rule; the list goes when it is empty. */
-export function setHighlight(map: TabulatorDslOptions, field: string, rule: TableHighlight | null): TabulatorDslOptions {
-  const others = ((map.rbHighlights as TableHighlight[] | undefined) ?? []).filter((h) => h.field !== field);
+/** Set, change or take away one column's rule in the table's settings; the list goes when it is empty. */
+export function setHighlight(settings: TabulatorSettings, field: string, rule: TableHighlight | null): TabulatorSettings {
+  const others = ((settings.rbHighlights as TableHighlight[] | undefined) ?? []).filter((h) => h.field !== field);
   const list = rule ? [...others, rule] : others;
-  const next = { ...map } as Record<string, unknown>;
+  const next: TabulatorSettings = { ...settings };
   if (list.length) next.rbHighlights = list;
   else delete next.rbHighlights;
-  return next as TabulatorDslOptions;
+  return next;
 }
 
 interface TabulatorConfigProps {
@@ -82,21 +82,21 @@ function setDslMap(
 }
 
 /** Find the index of a field's autoColumnsDefinitions entry, or -1. */
-function findAcDefIdx(map: TabulatorDslOptions, field: string): number {
-  const defs = (map.autoColumnsDefinitions as Array<{ field?: string }> | undefined) ?? [];
+function findAcDefIdx(settings: TabulatorSettings, field: string): number {
+  const defs = (settings.autoColumnsDefinitions as Array<{ field?: string }> | undefined) ?? [];
   return defs.findIndex((d) => d?.field === field);
 }
 
 /** Set or remove a per-field property in autoColumnsDefinitions, returning the
- *  new Map immutably. If `value` is undefined and the entry would be empty
+ *  new settings immutably. If `value` is undefined and the entry would be empty
  *  (only `field`), the entry is removed entirely. */
 function setAutoColDef(
-  map: TabulatorDslOptions,
+  settings: TabulatorSettings,
   field: string,
   prop: string,
   value: unknown,
-): TabulatorDslOptions {
-  const defs = ((map.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? []).slice();
+): TabulatorSettings {
+  const defs = ((settings.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? []).slice();
   const idx = defs.findIndex((d) => d?.field === field);
   if (idx >= 0) {
     const entry = { ...defs[idx] };
@@ -120,72 +120,75 @@ function setAutoColDef(
   // see DSLPrinciplesReadme.java Principle 4.
   // Cast: every entry we add has `field: string` (so DslColumn-shaped); TS
   // can't see this through Record<string, unknown> in the helper signature.
-  return { ...map, autoColumns: true, autoColumnsDefinitions: defs as TabulatorDslOptions["autoColumnsDefinitions"] };
+  return { ...settings, autoColumns: true, autoColumnsDefinitions: defs as TabulatorSettings["autoColumnsDefinitions"] };
 }
 
 export function TabulatorConfig({ config, columns, onChange, rowCount }: TabulatorConfigProps) {
   const map = readDslMap(config);
+  // The table's Tabulator settings: the DSL's `options { }` block.
+  const settings = tabulatorSettings(map);
+  const writeSettings = (next: TabulatorSettings) => setDslMap(config, withTabulatorSettings(map, next), onChange);
 
-  const layout       = (map.layout as string)         || "fitDataStretch";
-  const pagination   = map.pagination !== false;
-  const pageSize     = (map.paginationSize as number) || 50;
-  const theme        = (map.theme as string)          ?? "";
+  const layout       = settings.layout || "fitDataStretch";
+  const pagination   = settings.pagination !== false;
+  const pageSize     = settings.paginationSize || 50;
+  const theme        = settings.theme ?? "";
   const hidePagination = rowCount === 1;
 
   const isHidden = (col: string): boolean => {
-    const idx = findAcDefIdx(map, col);
+    const idx = findAcDefIdx(settings, col);
     if (idx < 0) return false;
-    const defs = (map.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? [];
+    const defs = (settings.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? [];
     return defs[idx]?.visible === false;
   };
 
   const toggleColumn = (col: string) => {
     const next = isHidden(col)
-      ? setAutoColDef(map, col, "visible", undefined)  // un-hide → remove the override
-      : setAutoColDef(map, col, "visible", false);
-    setDslMap(config, next, onChange);
+      ? setAutoColDef(settings, col, "visible", undefined)  // un-hide → remove the override
+      : setAutoColDef(settings, col, "visible", false);
+    writeSettings(next);
   };
 
-  const setMapKey = (key: keyof TabulatorDslOptions, value: unknown) => {
-    setDslMap(config, { ...map, [key]: value }, onChange);
+  const setSetting = (key: keyof TabulatorSettings, value: unknown) => {
+    writeSettings({ ...settings, [key]: value });
   };
   // The clicks setting lives in the canonical Map beside every other display setting, so it
   // travels into the published config file with them (Principle 4). Unticked takes the key away
   // again, so a dashboard that never used it reads exactly as it did.
-  const clicksFilter = (map.clicksFilter as boolean | undefined) === true;
+  const clicksFilter = map.clicksFilter === true;
   const setClicksFilter = (on: boolean) => {
-    const next = { ...map } as Record<string, unknown>;
+    const next: TabulatorDslOptions = { ...map };
     if (on) next.clicksFilter = true;
     else delete next.clicksFilter;
-    setDslMap(config, next as typeof map, onChange);
+    setDslMap(config, next, onChange);
   };
 
-  // Totals, search and dragging columns (#28): one key each in the Map, gone when unticked, so a
-  // table that never used them reads exactly as it did. Search and dragging are Tabulator's own
-  // options; the totals are rb-tabulator's (`rbTotals`).
-  const totals = (map as Record<string, unknown>).rbTotals === true;
-  const columnDefaults = ((map as Record<string, unknown>).columnDefaults as Record<string, unknown> | undefined) ?? {};
+  // Totals, search and dragging columns (#28): one key each in the table's settings, gone when
+  // unticked, so a table that never used them reads exactly as it did. Search and dragging are
+  // Tabulator's own settings; the totals are rb-tabulator's (`rbTotals`).
+  const totals = settings.rbTotals === true;
+  const columnDefaults = (settings.columnDefaults as Record<string, unknown> | undefined) ?? {};
   const search = columnDefaults.headerFilter === "input";
-  const movable = (map as Record<string, unknown>).movableColumns === true;
+  const movable = settings.movableColumns === true;
   const setFlag = (key: string, on: boolean) => {
-    const next = { ...map } as Record<string, unknown>;
+    const next: TabulatorSettings = { ...settings };
     if (on) next[key] = true;
     else delete next[key];
-    setDslMap(config, next as typeof map, onChange);
+    writeSettings(next);
   };
   const setSearch = (on: boolean) => {
     const defaults = { ...columnDefaults };
     if (on) defaults.headerFilter = "input";
     else delete defaults.headerFilter;
-    const next = { ...map } as Record<string, unknown>;
+    const next: TabulatorSettings = { ...settings };
     if (Object.keys(defaults).length) next.columnDefaults = defaults;
     else delete next.columnDefaults;
-    setDslMap(config, next as typeof map, onChange);
+    writeSettings(next);
   };
 
   // Highlights (#28): one rule per column of numbers, picked here column by column.
   const numberColumns = columns.filter((c) => getFieldKind(c) === "measure").map((c) => c.columnName);
-  const highlights = ((map as Record<string, unknown>).rbHighlights as TableHighlight[] | undefined) ?? [];
+  const highlights = (settings.rbHighlights as TableHighlight[] | undefined) ?? [];
   const [highlightField, setHighlightField] = useState("");
   const field = numberColumns.includes(highlightField) ? highlightField : numberColumns[0] ?? "";
   const rule = highlights.find((h) => h.field === field);
@@ -195,7 +198,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
     // Only when another column is picked: what is typed afterwards is the draft.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [field]);
-  const writeRule = (next: TableHighlight | null) => setDslMap(config, setHighlight(map, field, next), onChange);
+  const writeRule = (next: TableHighlight | null) => writeSettings(setHighlight(settings, field, next));
   const setKind = (kind: string) => {
     if (!kind) return writeRule(null);
     const k = kind as TableHighlightKind;
@@ -221,7 +224,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
         <select
           id="selectTabulatorLayout"
           value={layout}
-          onChange={(e) => setMapKey("layout", e.target.value)}
+          onChange={(e) => setSetting("layout", e.target.value)}
           className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
         >
           {LAYOUTS.map((l) => (
@@ -239,7 +242,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
               <button
                 key={String(v)}
                 id={`btnTabulatorPagination-${v ? "on" : "off"}`}
-                onClick={() => setMapKey("pagination", v)}
+                onClick={() => setSetting("pagination", v)}
                 className={`flex-1 py-1.5 transition-colors ${
                   pagination === v
                     ? "bg-primary/10 text-primary font-medium"
@@ -260,7 +263,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
                 max={500}
                 step={5}
                 value={pageSize}
-                onChange={(e) => setMapKey("paginationSize", Number(e.target.value) || 50)}
+                onChange={(e) => setSetting("paginationSize", Number(e.target.value) || 50)}
                 className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
               />
             </div>
@@ -274,7 +277,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
         <select
           id="selectTabulatorTheme"
           value={theme}
-          onChange={(e) => setMapKey("theme", e.target.value)}
+          onChange={(e) => setSetting("theme", e.target.value)}
           className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
         >
           {THEMES.map((t) => (
@@ -379,7 +382,7 @@ export function TabulatorConfig({ config, columns, onChange, rowCount }: Tabulat
                   <button
                     id={`btnRemoveTableHighlight-${h.field}`}
                     type="button"
-                    onClick={() => setDslMap(config, setHighlight(map, h.field, null), onChange)}
+                    onClick={() => writeSettings(setHighlight(settings, h.field, null))}
                     className="text-base-content/60 hover:text-error"
                   >
                     ×

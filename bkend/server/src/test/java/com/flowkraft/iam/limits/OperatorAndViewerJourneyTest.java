@@ -410,8 +410,8 @@ class OperatorAndViewerJourneyTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionId", CONNECTION_A, "tableName", TABLE, "rows", List.of("Country"),
-				"vals", List.of("CustomerID"), "aggregatorName", "Count");
+		return Map.of("connectionId", CONNECTION_A, "table", TABLE, "rows", List.of("Country"),
+				"values", List.of("CustomerID"), "aggregation", "count");
 	}
 
 	private int cellCount(JsonNode pivot) {

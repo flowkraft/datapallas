@@ -382,7 +382,7 @@ async function cWaitChart(
 const cSame = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
 interface CPivotState {
-  state: { rows: string[]; cols: string[]; vals: string[]; aggregatorName: string; rendererName: string; rowOrder?: string; colOrder?: string };
+  state: { rows: string[]; cols: string[]; values: string[]; aggregation: string; type: string; rowOrder?: string; colOrder?: string };
   rowKeys: string[];
   colKeys: string[];
   /** `<row>::<col>` → the aggregated value of that cell. */
@@ -431,7 +431,7 @@ const cSumCells = (p: CPivotState) => Object.values(p.cells).reduce((a, b) => a 
 
 /**
  * Drag a field chip into a pivot zone with the mouse, as a person does (dnd-kit's pointer sensor
- * needs a real press, a few moves and a release). `zone` is `rows`, `cols`, `vals` or `available`.
+ * needs a real press, a few moves and a release). `zone` is `rows`, `cols`, `vals` (Values) or `available`.
  * The chip is found where it is: in "Available fields", or already in a zone.
  */
 async function cDragPivotField(page: Page, field: string, zone: 'rows' | 'cols' | 'vals' | 'available'): Promise<void> {
@@ -971,11 +971,10 @@ async function g5PublishPivot(
   await switchToWidget(page, 'pivot');
   await setWidgetDsl(page, [
     'pivotTable {',
-    "  rows(['status'])",
-    "  cols(['channel'])",
-    '  vals([])',
-    "  aggregatorName 'Count'",
-    "  rendererName 'Table'",
+    "  rows 'status'",
+    "  cols 'channel'",
+    "  aggregation 'count'",
+    "  type 'table'",
     '}',
     '',
   ].join('\n'));
@@ -1814,9 +1813,9 @@ test.describe('Canvas mechanics', () => {
       // + Rows = status, Values = total_amount, counted: the cells are the orders per status.
       await cDragPivotField(page, 'status', 'rows');
       await cDragPivotField(page, 'total_amount', 'vals');
-      await page.locator('#selectPivotAggregation').selectOption('Count');
+      await page.locator('#selectPivotAggregation').selectOption('count');
       let p = await cWaitPivot(pivot,
-        (x) => x.state.aggregatorName === 'Count' && x.rowKeys.length === Object.keys(C_TRUTHS.ORDERS_BY_STATUS).length,
+        (x) => x.state.aggregation === 'count' && x.rowKeys.length === Object.keys(C_TRUTHS.ORDERS_BY_STATUS).length,
         'one row per status, counted');
       for (const [status, n] of Object.entries(C_TRUTHS.ORDERS_BY_STATUS)) {
         expect(p.cells[`${status}::`], `${status} orders`).toBe(n);
@@ -1833,10 +1832,10 @@ test.describe('Canvas mechanics', () => {
 
       // + the aggregation: Average x Count = Sum, cell by cell.
       const counts = p.cells;
-      await page.locator('#selectPivotAggregation').selectOption('Sum');
-      const sums = (await cWaitPivot(pivot, (x) => x.state.aggregatorName === 'Sum', 'summed')).cells;
-      await page.locator('#selectPivotAggregation').selectOption('Average');
-      const averages = (await cWaitPivot(pivot, (x) => x.state.aggregatorName === 'Average', 'averaged')).cells;
+      await page.locator('#selectPivotAggregation').selectOption('sum');
+      const sums = (await cWaitPivot(pivot, (x) => x.state.aggregation === 'sum', 'summed')).cells;
+      await page.locator('#selectPivotAggregation').selectOption('average');
+      const averages = (await cWaitPivot(pivot, (x) => x.state.aggregation === 'average', 'averaged')).cells;
       for (const cell of Object.keys(counts)) {
         if (counts[cell] === 0) continue;
         expect(averages[cell] * counts[cell], `${cell}: average x count`).toBeCloseTo(sums[cell], 0);
@@ -1867,7 +1866,7 @@ test.describe('Canvas mechanics', () => {
       await switchToWidget(page, 'pivot');
       const autoId = await getLastWidgetId(page);
       const auto = await cWaitPivot(cViz(page, autoId),
-        (x) => (x.state.rows.length + x.state.cols.length) >= 1 && x.state.vals.length >= 1,
+        (x) => (x.state.rows.length + x.state.cols.length) >= 1 && x.state.values.length >= 1,
         'auto-pick fills rows/columns and values');
       expect(auto.rowKeys.length, 'and the pivot has cells').toBeGreaterThan(0);
     });
@@ -1991,11 +1990,13 @@ test.describe('Canvas mechanics', () => {
 
         const tabulatorDsl = [
           'tabulator {',
-          "  layout 'fitColumns'",
-          '  autoColumns true',
-          '  pagination true',
-          '  paginationSize 10',
-          "  initialSort([[column: 'list_price', dir: 'desc']])",
+          '  options {',
+          "    layout 'fitColumns'",
+          '    autoColumns true',
+          '    pagination true',
+          '    paginationSize 10',
+          "    initialSort([[column: 'list_price', dir: 'desc']])",
+          '  }',
           '}',
           '',
         ].join('\n');
@@ -2012,25 +2013,25 @@ test.describe('Canvas mechanics', () => {
           .poll(async () => cFirstRowCell(page, tabId, 'list_price'), { message: 'the Canvas draws the dearest product first', timeout: 20_000 })
           .toBeCloseTo(dearest, 2);
 
-        // ── A pivot written in DSL, with rendererName.
+        // ── A pivot written in DSL, with its type.
         await addTableToCanvas(page, 'dash_demo.orders');
         await runSqlQuery(page, 'SELECT status, channel, total_amount FROM dash_demo.orders');
         await switchToWidget(page, 'pivot');
         const pivotId = await getLastWidgetId(page);
         const pivotDsl = [
           'pivotTable {',
-          "  rows(['status'])",
-          "  cols(['channel'])",
-          "  vals(['total_amount'])",
-          "  aggregatorName 'Sum'",
-          "  rendererName 'Table Row Heatmap'",
+          "  rows 'status'",
+          "  cols 'channel'",
+          "  values 'total_amount'",
+          "  aggregation 'sum'",
+          "  type 'rowHeatmap'",
           '}',
           '',
         ].join('\n');
         await setWidgetDsl(page, pivotDsl);
         const canvasPivot = await cWaitPivot(cViz(page, pivotId),
-          (x) => x.state.rendererName === 'Table Row Heatmap' && cSame(x.colKeys, C_TRUTHS.CHANNELS),
-          'the Canvas renders the DSL pivot with its renderer');
+          (x) => x.state.type === 'rowHeatmap' && cSame(x.colKeys, C_TRUTHS.CHANNELS),
+          'the Canvas renders the DSL pivot with its type');
         expect(canvasPivot.state.rows).toEqual(['status']);
 
         // + the same two on the published page.
@@ -2045,8 +2046,8 @@ test.describe('Canvas mechanics', () => {
           .poll(async () => cFirstRowCell(page, pubTable, 'list_price'), { message: 'the published table sorts the same way', timeout: 60_000 })
           .toBeCloseTo(dearest, 2);
         await cWaitPivot(page.locator(`[id="widgetPivot-${pubIds.pivot[0]}"]`),
-          (x) => x.state.rendererName === 'Table Row Heatmap',
-          'the published pivot has the DSL renderer');
+          (x) => x.state.type === 'rowHeatmap',
+          'the published pivot has the DSL type');
 
         // ── The Filters dialog has its own example.
         await page.goBack();
@@ -3978,7 +3979,7 @@ test('(canvas mechanics) M53 Auto pivot layout', async () => {
   await withFreshCanvas(page, 'E2E mech M53 Auto pivot layout', async (canvasId) => {
     const placed = (w: Array<Record<string, any>>) => {
       const d = w[0]?.displayConfig?.dslConfig ?? {};
-      return (d.rows ?? []).length + (d.cols ?? []).length + (d.vals ?? []).length;
+      return (d.rows ?? []).length + (d.cols ?? []).length + (d.values ?? []).length;
     };
 
     // − a new pivot lays itself out, so no prompt is shown.
@@ -4019,35 +4020,35 @@ test('(canvas mechanics) M54 Published pivot: renderer, aggregator, value field 
       g5ExpectCells(p, counts, 'as published, orders per status and channel');
       expect(p.state.rowOrder ?? 'key_a_to_z', 'the default order is by key').toBe('key_a_to_z');
 
-      // + the renderer: Table → Table Row Heatmap (the name in the id is the name with its spaces made "_").
+      // + the type: Table → Table Row Heatmap (the label in the id is the label with its spaces made "_").
       await page.locator('[id$="btnPivotRenderer"]').click();
       const heatmap = g5Token('Table Row Heatmap');
       await page.locator(`[id$="btnPivotRenderer-${heatmap}"]`).click();
-      p = await cWaitPivot(pivot, (x) => x.state.rendererName === 'Table Row Heatmap', 'the reader changed the renderer');
-      // − a renderer only paints: the numbers do not move.
-      g5ExpectCells(p, counts, 'after the renderer change');
+      p = await cWaitPivot(pivot, (x) => x.state.type === 'rowHeatmap', 'the reader changed the type');
+      // − a type only paints: the numbers do not move.
+      g5ExpectCells(p, counts, 'after the type change');
       expect(cSame(p.rowKeys, g5Statuses)).toBe(true);
 
       // + the value field: Sum needs one. Choosing Sum alone has none yet…
       await page.locator('[id$="btnPivotAggregator"]').click();
       await page.locator(`[id$="btnPivotAggregator-${g5Token('Sum')}"]`).click();
-      p = await cWaitPivot(pivot, (x) => x.state.aggregatorName === 'Sum', 'the reader changed the aggregator to Sum');
+      p = await cWaitPivot(pivot, (x) => x.state.aggregation === 'sum', 'the reader changed the aggregation to sum');
       // − …so it sums nothing: no cell carries the order totals.
-      expect(p.state.vals, 'Sum has no value field until one is picked').toEqual([]);
+      expect(p.state.values, 'Sum has no value field until one is picked').toEqual([]);
       expect(Object.values(p.cells).some((v) => v > 0), 'and so nothing is summed').toBe(false);
       await expect(page.locator('[id$="btnPivotVal-0"]'), 'the picker shows it is empty').toContainText('(select)');
 
       // + picking total_amount sums it per cell: the seeded rows' sums.
       await page.locator('[id$="btnPivotVal-0"]').click();
       await page.locator(`[id$="btnPivotVal-0-${g5Token('total_amount')}"]`).click();
-      p = await cWaitPivot(pivot, (x) => x.state.vals.join() === 'total_amount' && g5CellsMatch(x, g5Sums()), 'the reader picked total_amount and the server summed it');
+      p = await cWaitPivot(pivot, (x) => x.state.values.join() === 'total_amount' && g5CellsMatch(x, g5Sums()), 'the reader picked total_amount and the server summed it');
       g5ExpectCells(p, g5Sums(), 'total_amount summed per status and channel');
       await expect(page.locator('[id$="btnPivotVal-0"]')).toContainText('total_amount');
 
       // + back to Count: the picker goes away (Count takes no field) and the counts are back.
       await page.locator('[id$="btnPivotAggregator"]').click();
       await page.locator(`[id$="btnPivotAggregator-${g5Token('Count')}"]`).click();
-      p = await cWaitPivot(pivot, (x) => x.state.aggregatorName === 'Count' && g5CellsMatch(x, counts), 'Count again and the server counted');
+      p = await cWaitPivot(pivot, (x) => x.state.aggregation === 'count' && g5CellsMatch(x, counts), 'Count again and the server counted');
       await expect(page.locator('[id$="btnPivotVal-0"]'), 'Count takes no value field').toHaveCount(0);
       g5ExpectCells(p, counts, 'counted again');
 
@@ -5375,18 +5376,18 @@ test('(canvas mechanics) M71 A pivot drawn as a heatmap, its totals switched off
       }
       await cDragPivotField(page, 'status', 'rows');
       await cDragPivotField(page, 'channel', 'cols');
-      await page.locator('#selectPivotAggregation').selectOption('Count');
+      await page.locator('#selectPivotAggregation').selectOption('count');
       await cWaitPivot(pivot, (x) => cSame(x.rowKeys, g5Statuses) && cSame(x.colKeys, g5Channels), 'orders per status and channel');
 
       // − nothing picked: a plain table with both totals, as `<rb-pivot-table>` draws it published.
-      await expect(page.locator('#selectPivotRenderer')).toHaveValue('Table');
+      await expect(page.locator('#selectPivotRenderer')).toHaveValue('table');
       await expect(page.locator('#chkPivotRowTotals')).toBeChecked();
       await expect(page.locator('#chkPivotColTotals')).toBeChecked();
       await m71WaitDrawn(pivot, { heat: false, totals: rowsN + colsN, grand: 1 }, 'a plain table with a totals column, a totals row and the grand total');
 
       // + Show as: Heatmap colours the cells; the numbers do not change.
-      await page.locator('#selectPivotRenderer').selectOption('Table Heatmap');
-      const p = await cWaitPivot(pivot, (x) => x.state.rendererName === 'Table Heatmap', 'the pivot is a heatmap');
+      await page.locator('#selectPivotRenderer').selectOption('heatmap');
+      const p = await cWaitPivot(pivot, (x) => x.state.type === 'heatmap', 'the pivot is a heatmap');
       g5ExpectCells(p, g5Counts(), 'a heatmap counts what the table counted');
       await m71WaitDrawn(pivot, { heat: true, totals: rowsN + colsN, grand: 1 }, 'the cells are coloured');
 
@@ -5405,7 +5406,7 @@ test('(canvas mechanics) M71 A pivot drawn as a heatmap, its totals switched off
       await openPublished(page, published.reportId);
       const shown = page.locator(`[id="widgetPivot-${cid}"]`);
       await expect(shown, 'the published pivot is on the page').toBeVisible({ timeout: 60_000 });
-      await cWaitPivot(shown, (x) => x.state.rendererName === 'Table Heatmap' && cSame(x.rowKeys, g5Statuses),
+      await cWaitPivot(shown, (x) => x.state.type === 'heatmap' && cSame(x.rowKeys, g5Statuses),
         'the published pivot is a heatmap of the same rows');
       await m71WaitDrawn(shown, { heat: true, totals: rowsN, grand: 0 }, 'published: coloured cells and the totals column only');
     });

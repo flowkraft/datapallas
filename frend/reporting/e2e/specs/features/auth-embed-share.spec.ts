@@ -345,7 +345,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
         init: {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], vals: [] }),
+          body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], values: [] }),
         },
       },
     ];
@@ -416,7 +416,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
       const pivot = await fetch(`${BASE_URL}/api/reports/${REPORT}/pivot`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...credential },
-        body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], vals: [] }),
+        body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], values: [] }),
       });
       expect(pivot.status, 'the pivot tile is not turned away at the door either').not.toBe(403);
       expect(pivot.status, 'nor asked to sign in').not.toBe(401);
@@ -813,7 +813,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
       fetch(`${BASE_URL}/api/reports/${REPORT}/pivot`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Embed-Token': token },
-        body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], vals: [] }),
+        body: JSON.stringify({ rows: [COUNTRY_COLUMN], cols: [], values: [] }),
       });
 
     const lockedToken = (await mintToken(REPORT, {

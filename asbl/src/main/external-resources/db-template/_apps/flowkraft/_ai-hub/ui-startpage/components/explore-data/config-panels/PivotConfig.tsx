@@ -32,15 +32,22 @@ import type { PivotDslOptions } from "@/lib/explore-data/dsl-sync/pivot-mapping"
  * ============================================================================
  */
 
-const AGGREGATORS = ["Sum", "Count", "Average", "Min", "Max"];
+/** How the values are summed up: the pivot DSL's `aggregation` words. */
+const AGGREGATIONS = [
+  { value: "sum", label: "Sum" },
+  { value: "count", label: "Count" },
+  { value: "average", label: "Average" },
+  { value: "minimum", label: "Min" },
+  { value: "maximum", label: "Max" },
+];
 
-/** How a pivot is drawn (#5): the table renderers of `<rb-pivot-table>`. Its chart renderers
+/** How a pivot is drawn (#5): the table types of `<rb-pivot-table>`. Its chart types
  *  stay the Chart widget's job. */
-const PIVOT_TABLE_RENDERERS = [
-  { value: "Table", label: "Table" },
-  { value: "Table Heatmap", label: "Heatmap" },
-  { value: "Table Row Heatmap", label: "Heatmap per row" },
-  { value: "Table Col Heatmap", label: "Heatmap per column" },
+const PIVOT_TABLE_TYPES = [
+  { value: "table", label: "Table" },
+  { value: "heatmap", label: "Heatmap" },
+  { value: "rowHeatmap", label: "Heatmap per row" },
+  { value: "columnHeatmap", label: "Heatmap per column" },
 ];
 
 type ZoneId = "rows" | "cols" | "vals" | "available";
@@ -80,13 +87,13 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
 
   const rows = (map.rows as string[] | undefined) ?? [];
   const cols = (map.cols as string[] | undefined) ?? [];
-  const vals = (map.vals as string[] | undefined) ?? [];
-  const aggregator = (map.aggregatorName as string | undefined) ?? "Sum";
+  const values = map.values ?? [];
+  const aggregation = map.aggregation ?? "sum";
   const rowOrderDir = axisDir(map.rowOrder);
   const colOrderDir = axisDir(map.colOrder);
   // Unset, a pivot is a plain table with both totals: what `<rb-pivot-table>` draws, and so what
   // the published dashboard shows. `PivotWidget` reads the same defaults.
-  const renderer = (map.rendererName as string | undefined) ?? "Table";
+  const pivotType = map.type ?? "table";
   const rowTotals = (map.rowTotals as boolean | undefined) ?? true;
   const colTotals = (map.colTotals as boolean | undefined) ?? true;
 
@@ -101,13 +108,13 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
     return out;
   }, [columns]);
 
-  const assigned = new Set([...rows, ...cols, ...vals]);
+  const assigned = new Set([...rows, ...cols, ...values]);
   const available = columns.filter((c) => !assigned.has(c.columnName));
 
   const zoneOf = (field: string): ZoneId => {
     if (rows.includes(field)) return "rows";
     if (cols.includes(field)) return "cols";
-    if (vals.includes(field)) return "vals";
+    if (values.includes(field)) return "vals";
     return "available";
   };
 
@@ -121,15 +128,15 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
   const moveTo = (field: string, target: ZoneId) => {
     const nextRows = rows.filter((f) => f !== field);
     const nextCols = cols.filter((f) => f !== field);
-    const nextVals = vals.filter((f) => f !== field);
+    const nextValues = values.filter((f) => f !== field);
     if (target === "rows") nextRows.push(field);
     else if (target === "cols") nextCols.push(field);
-    else if (target === "vals") nextVals.push(field);
+    else if (target === "vals") nextValues.push(field);
 
     const next: PivotDslOptions = { ...map };
     if (nextRows.length > 0) next.rows = nextRows; else delete next.rows;
     if (nextCols.length > 0) next.cols = nextCols; else delete next.cols;
-    if (nextVals.length > 0) next.vals = nextVals; else delete next.vals;
+    if (nextValues.length > 0) next.values = nextValues; else delete next.values;
     setDslMap(config, next, onChange);
   };
 
@@ -149,12 +156,12 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
     setDslMap(config, next, onChange);
   };
 
-  const setAggregator = (agg: string) => {
-    setDslMap(config, { ...map, aggregatorName: agg }, onChange);
+  const setAggregation = (word: string) => {
+    setDslMap(config, { ...map, aggregation: word }, onChange);
   };
 
-  const setRenderer = (name: string) => {
-    setDslMap(config, { ...map, rendererName: name }, onChange);
+  const setPivotType = (word: string) => {
+    setDslMap(config, { ...map, type: word }, onChange);
   };
 
   const setTotals = (key: "rowTotals" | "colTotals", on: boolean) => {
@@ -205,7 +212,7 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
           zoneId="vals"
           label="Values"
           accept="measure"
-          fields={vals}
+          fields={values}
           columnByName={columnByName}
           onRemove={(f) => moveTo(f, "available")}
           isDropForbidden={activeKind === "dimension"}
@@ -215,13 +222,17 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
           <span className="text-xs text-base-content/60">Aggregation</span>
           <select
             id="selectPivotAggregation"
-            value={aggregator}
-            onChange={(e) => setAggregator(e.target.value)}
+            value={aggregation}
+            onChange={(e) => setAggregation(e.target.value)}
             className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
           >
-            {AGGREGATORS.map((a) => (
-              <option key={a} value={a}>{a}</option>
+            {AGGREGATIONS.map((a) => (
+              <option key={a.value} value={a.value}>{a.label}</option>
             ))}
+            {/* An aggregation written in the DSL (e.g. median) is shown as it is, not lost. */}
+            {!AGGREGATIONS.some((a) => a.value === aggregation) && (
+              <option value={aggregation}>{aggregation}</option>
+            )}
           </select>
         </div>
 
@@ -229,16 +240,16 @@ export function PivotConfig({ config, columns, onChange }: PivotConfigProps) {
           <span className="text-xs text-base-content/60">Show as</span>
           <select
             id="selectPivotRenderer"
-            value={renderer}
-            onChange={(e) => setRenderer(e.target.value)}
+            value={pivotType}
+            onChange={(e) => setPivotType(e.target.value)}
             className="w-full mt-1 text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content"
           >
-            {PIVOT_TABLE_RENDERERS.map((r) => (
+            {PIVOT_TABLE_TYPES.map((r) => (
               <option key={r.value} value={r.value}>{r.label}</option>
             ))}
-            {/* A renderer written in the DSL (a chart) is shown as it is, not lost. */}
-            {!PIVOT_TABLE_RENDERERS.some((r) => r.value === renderer) && (
-              <option value={renderer}>{renderer}</option>
+            {/* A type written in the DSL (a chart) is shown as it is, not lost. */}
+            {!PIVOT_TABLE_TYPES.some((r) => r.value === pivotType) && (
+              <option value={pivotType}>{pivotType}</option>
             )}
           </select>
         </div>

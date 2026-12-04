@@ -15,6 +15,7 @@ import { ColumnSettingsDialog } from "../ColumnSettingsDialog";
 import { mergeColumnFormat, type ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { useDslConfig } from "@/lib/hooks/use-dsl-config";
 import { mapToTabulatorRenderConfig } from "@/lib/explore-data/render/tabulator-render-config";
+import { tabulatorSettings } from "@/lib/explore-data/dsl-sync/tabulator-mapping";
 
 /**
  * ============================================================================
@@ -84,6 +85,8 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   //    render-config helper applies sensible Tabulator defaults (autoColumns +
   //    fitColumns layout) so the widget renders all data columns by default.
   const { config: dslMap } = useDslConfig(widgetId, "tabulator");
+  // The table's Tabulator settings: the DSL's `options { }` block.
+  const settings = tabulatorSettings(dslMap);
   // What the columns of this widget were settled to be — today the cube's declared formats seed
   // them (W4.2), and the auto-picker decides every column nothing was said about.
   const columnSettings = (widget?.displayConfig.columnSettings as ColumnSettingsMap | undefined) ?? {};
@@ -91,7 +94,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   const groupByCols = new Set(widget?.dataSource?.visualQuery?.groupBy ?? []);
 
   // ── Per-column metadata (canvas-only: format detection, gear button)
-  //    layered ON TOP of the canonical Map. The Map controls visibility +
+  //    layered ON TOP of the canonical Map. The Map's settings control visibility +
   //    titles via autoColumnsDefinitions; canvas adds formatters and the
   //    settings-dialog gear button.
   const columnMeta = useMemo(() => {
@@ -130,11 +133,11 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
     if (!ready || !ref.current) return;
     if (!result || result.data.length === 0) return;
 
-    // Visibility per field comes from the Map's autoColumnsDefinitions (which
+    // Visibility per field comes from the settings' autoColumnsDefinitions (which
     // mapToTabulatorRenderConfig has already placed in renderConfig.options).
     // Canvas-only: derive title (Map override or field name), formatter,
     // gear-button header, alignment.
-    const acDefs = (dslMap.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? [];
+    const acDefs = (settings.autoColumnsDefinitions as Array<Record<string, unknown>> | undefined) ?? [];
     const acDefByField = new Map<string, Record<string, unknown>>();
     for (const def of acDefs) {
       if (typeof def?.field === "string") acDefByField.set(def.field, def);
@@ -177,7 +180,7 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
     el.options = Array.isArray(options?.initialSort)
       ? { ...options, initialSort: (options.initialSort as Record<string, unknown>[]).map((s) => ({ ...s })) }
       : renderConfig.options;
-    el.theme = (dslMap.theme as string | undefined) ?? "";
+    el.theme = settings.theme ?? "";
   }, [ready, columnMeta, dslMap, renderConfig, result]);
 
   const activeMeta = columnMeta.find((m) => m.field === activeField) ?? null;
@@ -190,13 +193,13 @@ export function TabulatorWidget({ widgetId }: TabulatorWidgetProps) {
   const vq = widget?.dataSource?.visualQuery;
   const limit = vq?.limit ?? 500;
   const atLimit = result.totalRows >= limit;
-  const tabulatorTheme = (dslMap.theme as string | undefined) ?? "";
-  const tabulatorLayout = (dslMap.layout as string | undefined) ?? "fitDataStretch";
-  const tabulatorPagination = dslMap.pagination !== false;
-  const tabulatorPageSize = (dslMap.paginationSize as number | undefined) ?? 50;
+  const tabulatorTheme = settings.theme ?? "";
+  const tabulatorLayout = settings.layout ?? "fitDataStretch";
+  const tabulatorPagination = settings.pagination !== false;
+  const tabulatorPageSize = settings.paginationSize ?? 50;
   // Totals, search, dragging columns and highlights (#28) are read when the table is built: a
   // change of them builds it anew.
-  const tabulatorExtras = JSON.stringify([dslMap.rbTotals, dslMap.rbHighlights, dslMap.movableColumns, dslMap.columnDefaults]);
+  const tabulatorExtras = JSON.stringify([settings.rbTotals, settings.rbHighlights, settings.movableColumns, settings.columnDefaults]);
 
   return (
     <div className="h-full flex flex-col relative">

@@ -279,11 +279,11 @@
             "cols": [
               "month"
             ],
-            "vals": [
+            "values": [
               "retained_pct"
             ],
-            "aggregatorName": "Average",
-            "rendererName": "Table Heatmap",
+            "aggregation": "average",
+            "type": "heatmap",
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z",
             "rowTotals": false,

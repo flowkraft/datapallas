@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -56,10 +57,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testSumRevenueByRegion() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 
 		String sql = processor.generateSQL(request);
 
@@ -81,10 +82,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testCountByProductAndQuarter() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("orders");
+		request.setTable("orders");
 		request.setRows(Arrays.asList("product"));
 		request.setCols(Arrays.asList("quarter"));
-		request.setAggregatorName("Count");
+		request.setAggregation("count");
 
 		String sql = processor.generateSQL(request);
 
@@ -97,21 +98,18 @@ public class DuckDBPivotProcessorTest {
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #3  Filtered pivot — the values the user unticked are left out
 	//     "Show revenue by product, without the North and South regions."
-	//     The request carries the browser engine's valueFilter: true = left out.
+	//     The request names, per field, the values left out (its exclude).
 	//     Used by: CRM, ERP — any filtered analysis
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testValueFilterLeavesTheTickedValuesOut() {
+	public void testExcludeLeavesTheUntickedValuesOut() {
 		// given: North and South unticked in the region filter
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("product"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
-		Map<String, Boolean> region = new LinkedHashMap<>();
-		region.put("North", true);
-		region.put("South", true);
-		request.setValueFilter(Map.of("region", region));
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
+		request.setExclude(Map.of("region", List.of("North", "South")));
 
 		// when
 		String sql = processor.generateSQL(request);
@@ -121,33 +119,28 @@ public class DuckDBPivotProcessorTest {
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #4  A value marked false is not left out; an attribute with none left out adds no condition
-	//     The browser engine treats only true as left out.
-	//     Used by: Frontend — the pivot table sends its valueFilter as it is
+	// #4  A field with no values left out adds no condition
+	//     Used by: Frontend — the pivot table sends its exclude as it is
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testValueFilterKeepsTheValuesMarkedFalse() {
+	public void testExcludeOfAFieldWithNoneLeftOutAddsNoCondition() {
 		// given
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("product"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
-		Map<String, Boolean> region = new LinkedHashMap<>();
-		region.put("North", true);
-		region.put("East", false);
-		Map<String, Map<String, Boolean>> valueFilter = new LinkedHashMap<>();
-		valueFilter.put("region", region);
-		valueFilter.put("product", Map.of("Widget", false));
-		request.setValueFilter(valueFilter);
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
+		Map<String, List<String>> exclude = new LinkedHashMap<>();
+		exclude.put("region", List.of("North"));
+		exclude.put("product", List.of());
+		request.setExclude(exclude);
 
 		// when
 		String sql = processor.generateSQL(request);
 
 		// then
-		assertTrue(sql.contains("NOT IN ('North')"), sql);
-		assertFalse(sql.contains("'East'"), sql);
-		assertFalse(sql.contains("'Widget'"), sql);
+		assertTrue(sql.contains(" WHERE (\"region\" IS NULL OR \"region\" NOT IN ('North'))"), sql);
+		assertFalse(sql.contains("\"product\" IS NULL"), sql);
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
@@ -162,10 +155,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testAverageAggregator() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("employees");
+		request.setTable("employees");
 		request.setRows(Arrays.asList("department"));
-		request.setVals(Arrays.asList("salary"));
-		request.setAggregatorName("Average");
+		request.setValues(Arrays.asList("salary"));
+		request.setAggregation("average");
 
 		String sql = processor.generateSQL(request);
 
@@ -181,10 +174,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testMedianAggregator() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("deals");
+		request.setTable("deals");
 		request.setRows(Arrays.asList("salesRep"));
-		request.setVals(Arrays.asList("dealSize"));
-		request.setAggregatorName("Median");
+		request.setValues(Arrays.asList("dealSize"));
+		request.setAggregation("median");
 
 		String sql = processor.generateSQL(request);
 
@@ -199,10 +192,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testCountUniqueAggregator() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("orders");
+		request.setTable("orders");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("customerId"));
-		request.setAggregatorName("Count Unique Values");
+		request.setValues(Arrays.asList("customerId"));
+		request.setAggregation("countUnique");
 
 		String sql = processor.generateSQL(request);
 
@@ -217,10 +210,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testListUniqueAggregator() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("products");
+		request.setTable("products");
 		request.setRows(Arrays.asList("category"));
-		request.setVals(Arrays.asList("productName"));
-		request.setAggregatorName("List Unique Values");
+		request.setValues(Arrays.asList("productName"));
+		request.setAggregation("listUnique");
 
 		String sql = processor.generateSQL(request);
 
@@ -241,10 +234,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testValueBasedSortingDescending() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setRowOrder("value_z_to_a");
 
 		String sql = processor.generateSQL(request);
@@ -261,10 +254,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testRunningSumWindowFunction() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("monthly_sales");
+		request.setTable("monthly_sales");
 		request.setRows(Arrays.asList("month"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setWindowFunction("RUNNING_SUM");
 		request.setOrderByColumn("month");
 
@@ -282,10 +275,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testMonthlyDateBinning() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("orders");
+		request.setTable("orders");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setDateBin("MONTH");
 		request.setDateColumn("orderDate");
 
@@ -304,10 +297,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testMonthOverMonthComparison() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("monthly_revenue");
+		request.setTable("monthly_revenue");
 		request.setRows(Arrays.asList("month"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setPeriodComparison("MONTH_OVER_MONTH");
 		request.setDateColumn("orderDate");
 
@@ -332,10 +325,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testSubtotalsWithRollup() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region", "country"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sum");
 		request.setIncludeSubtotals(true);
 
 		String sql = processor.generateSQL(request);
@@ -355,10 +348,10 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testFractionOfTotalAggregator() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("sales");
+		request.setTable("sales");
 		request.setRows(Arrays.asList("region"));
-		request.setVals(Arrays.asList("revenue"));
-		request.setAggregatorName("Sum as Fraction of Total");
+		request.setValues(Arrays.asList("revenue"));
+		request.setAggregation("sumAsFractionOfTotal");
 
 		String sql = processor.generateSQL(request);
 
@@ -384,9 +377,9 @@ public class DuckDBPivotProcessorTest {
 	@Test
 	public void testEmptyTableNameThrowsException() {
 		PivotRequest request = new PivotRequest();
-		request.setTableName("");
+		request.setTable("");
 		request.setRows(Arrays.asList("region"));
-		request.setAggregatorName("Count");
+		request.setAggregation("count");
 
 		assertThrows(IllegalArgumentException.class, () -> processor.generateSQL(request));
 	}

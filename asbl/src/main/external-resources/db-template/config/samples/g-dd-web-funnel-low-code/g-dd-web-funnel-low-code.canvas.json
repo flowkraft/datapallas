@@ -559,15 +559,15 @@
         "displayConfig": {
           "widgetTitle": "Sessions by weekday and hour",
           "dslConfig": {
-            "aggregatorName": "Sum",
-            "rendererName": "Table Heatmap",
+            "aggregation": "sum",
+            "type": "heatmap",
             "rows": [
               "weekday"
             ],
             "cols": [
               "hour_of_day"
             ],
-            "vals": [
+            "values": [
               "sessions"
             ],
             "rowTotals": true,

@@ -488,8 +488,8 @@ class UnlimitedCallersJourneyTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionId", IN_NO_GROUP, "tableName", TABLE,
-				"rows", List.of("Country"), "vals", List.of("CustomerID"), "aggregatorName", "Count");
+		return Map.of("connectionId", IN_NO_GROUP, "table", TABLE,
+				"rows", List.of("Country"), "values", List.of("CustomerID"), "aggregation", "count");
 	}
 
 	/** How many cells a pivot answered with, whichever of its shapes it used. */

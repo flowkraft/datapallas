@@ -153,8 +153,8 @@ describe("autoPivotLayout", () => {
     const layout = autoPivotLayout({ tableName: "test", tableType: "TABLE", primaryKeyColumns: [], columns: cols }, cardinality);
     expect(layout.cols).toEqual(["year"]);
     expect(layout.rows).toEqual(["country"]);
-    expect(layout.vals).toEqual(["revenue"]);
-    expect(layout.aggregator).toBe("Sum");
+    expect(layout.values).toEqual(["revenue"]);
+    expect(layout.aggregation).toBe("sum");
   });
 
   // | 90 | Pivot 4+ dims | 4 dims + measure | cols.length=2 |
@@ -172,7 +172,7 @@ describe("autoPivotLayout", () => {
     const layout = autoPivotLayout({ tableName: "test", tableType: "TABLE", primaryKeyColumns: [], columns: cols }, cardinality);
     expect(layout.cols).toEqual(["channel", "q"]);
     expect(layout.rows).toEqual(["region", "product"]);
-    expect(layout.vals).toEqual(["revenue"]);
+    expect(layout.values).toEqual(["revenue"]);
   });
 
   // | 90b | Pivot layout stays drawable | 4 dims, no distinct counts | rows dropped until the grid fits |
@@ -192,14 +192,14 @@ describe("autoPivotLayout", () => {
     expect(20 ** (layout.cols.length + layout.rows.length)).toBeLessThanOrEqual(MAX_PIVOT_CELLS);
   });
 
-  // | 91 | Pivot no measures → Count | 2 dim cols | aggregator === "Count" |
-  it("No measures → aggregator falls back to 'Count'", () => {
+  // | 91 | Pivot no measures → count | 2 dim cols | aggregation === "count" |
+  it("No measures → aggregation falls back to 'count'", () => {
     const cols: ColumnSchema[] = [
       { columnName: "category", typeName: "VARCHAR", isNullable: true },
       { columnName: "sub_cat",  typeName: "VARCHAR", isNullable: true },
     ];
     const layout = autoPivotLayout({ tableName: "test", tableType: "TABLE", primaryKeyColumns: [], columns: cols });
-    expect(layout.aggregator).toBe("Count");
+    expect(layout.aggregation).toBe("count");
   });
 });
 

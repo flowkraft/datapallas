@@ -9,7 +9,7 @@ import groovy.lang.Binding;
 import groovy.lang.GroovyShell;
 
 /**
- * Parses Pivot Table Groovy DSL and produces PivotTableOptions DTO.
+ * Parses the pivotTable DSL into PivotTableOptions.
  */
 public class PivotTableOptionsParser {
 
@@ -33,7 +33,7 @@ public class PivotTableOptionsParser {
 
 		PivotTableOptions opts = mapToPivotTableOptions(script.getOptions());
 
-		// Extract named blocks for aggregator reports
+		// Named blocks: one per pivot of a report with several components
 		Map<String, Map<String, Object>> namedRaw = script.getNamedOptions();
 		if (namedRaw != null && !namedRaw.isEmpty()) {
 			Map<String, PivotTableOptions> named = new java.util.LinkedHashMap<>();
@@ -52,24 +52,16 @@ public class PivotTableOptionsParser {
 		PivotTableOptions opts = new PivotTableOptions();
 		if (map.containsKey("rows")) opts.setRows((List<String>) map.get("rows"));
 		if (map.containsKey("cols")) opts.setCols((List<String>) map.get("cols"));
-		if (map.containsKey("vals")) opts.setVals((List<String>) map.get("vals"));
-		if (map.containsKey("aggregatorName")) opts.setAggregatorName(String.valueOf(map.get("aggregatorName")));
-		if (map.containsKey("rendererName")) opts.setRendererName(String.valueOf(map.get("rendererName")));
+		if (map.containsKey("values")) opts.setValues((List<String>) map.get("values"));
+		if (map.containsKey("aggregation")) opts.setAggregation(String.valueOf(map.get("aggregation")));
+		if (map.containsKey("type")) opts.setType(String.valueOf(map.get("type")));
 		if (map.containsKey("rowOrder")) opts.setRowOrder(String.valueOf(map.get("rowOrder")));
 		if (map.containsKey("colOrder")) opts.setColOrder(String.valueOf(map.get("colOrder")));
 		if (map.containsKey("rowTotals")) opts.setRowTotals((Boolean) map.get("rowTotals"));
 		if (map.containsKey("colTotals")) opts.setColTotals((Boolean) map.get("colTotals"));
-		if (map.containsKey("valueFilter")) opts.setValueFilter((Map<String, Map<String, Boolean>>) map.get("valueFilter"));
+		if (map.containsKey("exclude")) opts.setExclude((Map<String, List<String>>) map.get("exclude"));
+		if (map.containsKey("table")) opts.setTable(String.valueOf(map.get("table")));
 		if (map.containsKey("options")) opts.setOptions((Map<String, Object>) map.get("options"));
-		if (map.containsKey("data")) opts.setData((List<Map<String, Object>>) map.get("data"));
-		if (map.containsKey("hiddenAttributes")) opts.setHiddenAttributes((List<String>) map.get("hiddenAttributes"));
-		if (map.containsKey("hiddenFromAggregators")) opts.setHiddenFromAggregators((List<String>) map.get("hiddenFromAggregators"));
-		if (map.containsKey("hiddenFromDragDrop")) opts.setHiddenFromDragDrop((List<String>) map.get("hiddenFromDragDrop"));
-		if (map.containsKey("unusedOrientationCutoff")) opts.setUnusedOrientationCutoff((Integer) map.get("unusedOrientationCutoff"));
-		if (map.containsKey("menuLimit")) opts.setMenuLimit((Integer) map.get("menuLimit"));
-		if (map.containsKey("tableName")) opts.setTableName(String.valueOf(map.get("tableName")));
-		if (map.containsKey("sorters")) opts.setSorters((Map<String, Object>) map.get("sorters"));
-		if (map.containsKey("derivedAttributes")) opts.setDerivedAttributes((Map<String, String>) map.get("derivedAttributes"));
 		return opts;
 	}
 }

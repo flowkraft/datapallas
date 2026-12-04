@@ -58,7 +58,7 @@ public class ConfigurationFileInfo extends DumpToString {
 	// Parsed Chart DSL options (type, labelField, options, labels, datasets, data)
 	public Map<String, Object> chartOptions;
 	
-	// Parsed Pivot Table DSL options (rows, cols, vals, aggregatorName, rendererName, etc.)
+	// Parsed Pivot Table DSL options (rows, cols, values, aggregation, type, etc.)
 	public Map<String, Object> pivotTableOptions;
 
 }

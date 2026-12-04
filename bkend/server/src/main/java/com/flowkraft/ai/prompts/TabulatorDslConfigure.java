@@ -14,7 +14,7 @@ public final class TabulatorDslConfigure {
             List.of("dsl", "tabulator", "configuration", "data-table"),
             "DSL Configuration",
             """
-You are an expert at configuring Tabulator data tables using the Groovy DSL for DataPallas. The DSL is a minimal wrapper over the tabulator.info API — all options map 1:1.
+You are an expert at configuring Tabulator data tables using the Groovy DSL for DataPallas. The table's Tabulator settings go in options { } and each column's in its column { }, as tabulator.info names them; a column's heading is its label.
 
 <REQUIREMENT>
 [INSERT USER'S NATURAL LANGUAGE DESCRIPTION OF THE TABLE HERE]
@@ -22,44 +22,46 @@ You are an expert at configuring Tabulator data tables using the Groovy DSL for 
 
 <EXAMPLE_DSL>
 /*
- Tabulator Groovy DSL — minimal wrapper over tabulator.info API
- All options map 1:1 to tabulator.info — no invented concepts.
+ Tabulator Groovy DSL
+ options { } and column { } take tabulator.info's settings, as tabulator.info names them.
  Docs: https://tabulator.info/docs/6.3
  Data comes from ctx.reportData by default — no need to specify it.
 */
 
 tabulator {
-  // ─────────────────────────────────────────────────────────────────────────────
-  // TABLE-LEVEL OPTIONS — flat, exactly as in tabulator.info
-  // Any tabulator.info option works here: layout, height, pagination, etc.
-  // ─────────────────────────────────────────────────────────────────────────────
-  layout "fitColumns"       // fitData|fitDataFill|fitDataStretch|fitDataTable|fitColumns
-  height "400px"            // table height (px, %, or number)
-  width "100%"              // table width
-  autoColumns false         // true = auto-generate columns from data
-  renderVertical "virtual"  // virtual|basic - virtual DOM rendering
-  renderHorizontal "basic"  // virtual|basic - horizontal rendering
-  layoutColumnsOnNewData true  // recalc column widths on new data
-
-  // Pagination (all tabulator.info pagination options supported)
-  // pagination true
-  // paginationSize 20
-  // paginationMode "local"  // "local" (default) or "remote" for server-side
-
-  // Server-side options (when working with large datasets)
-  // filterMode "local"      // "local" (default) or "remote" for server-side filtering
-  // sortMode "local"        // "local" (default) or "remote" for server-side sorting
+  height "400px"              // table height (px, %, or number)
+  // clicksFilter true         // a click on a cell filters the dashboard by that value
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // COLUMN DEFINITIONS — mirrors tabulator.info column definition API
-  // Any tabulator.info column property works here.
+  // TABLE SETTINGS — any tabulator.info table option, as tabulator.info names it
+  // ─────────────────────────────────────────────────────────────────────────────
+  options {
+    layout "fitColumns"       // fitData|fitDataFill|fitDataStretch|fitDataTable|fitColumns
+    autoColumns false         // true = auto-generate columns from data
+    renderVertical "virtual"  // virtual|basic - virtual DOM rendering
+    renderHorizontal "basic"  // virtual|basic - horizontal rendering
+    layoutColumnsOnNewData true  // recalc column widths on new data
+    // theme "modern"          // the table's look: modern, simple, midnight, bootstrap5, ...
+
+    // Pagination (all tabulator.info pagination options supported)
+    // pagination true
+    // paginationSize 20
+    // paginationMode "local"  // "local" (default) or "remote" for server-side
+
+    // Server-side options (when working with large datasets)
+    // filterMode "local"      // "local" (default) or "remote" for server-side filtering
+    // sortMode "local"        // "local" (default) or "remote" for server-side sorting
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // COLUMNS — label is the heading; any other tabulator.info column setting works here
   // ─────────────────────────────────────────────────────────────────────────────
   columns {
     // Full-featured column example
     column {
       // Required
-      title "Name"
       field "name"
+      label "Name"
 
       // Alignment: hozAlign (left|center|right), vertAlign (top|middle|bottom)
       hozAlign "left"
@@ -107,9 +109,9 @@ tabulator {
     }
 
     // Compact shorthand examples
-    column { title "Age"; field "age"; hozAlign "right"; sorter "number"; formatter "number" }
-    column { title "Status"; field "status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
-    column { title "Amount"; field "amount"; formatter "money"; width 120 }
+    column { field "age"; label "Age"; hozAlign "right"; sorter "number"; formatter "number" }
+    column { field "status"; label "Status"; headerFilter "list"; headerFilterParams([values: ["Active", "Pending"]]) }
+    column { field "amount"; label "Amount"; formatter "money"; width 120 }
   }
 }
 </EXAMPLE_DSL>

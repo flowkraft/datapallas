@@ -264,11 +264,13 @@ parameters {
 
 ```groovy
 tabulator {
-    pagination true
-    paginationSize 20
+    options {
+        pagination true
+        paginationSize 20
+    }
     columns {
-        column(field: 'region', title: 'Region')
-        column(field: 'sales', title: 'Sales', formatter: 'money')
+        column { field 'region'; label 'Region' }
+        column { field 'sales'; label 'Sales'; formatter 'money' }
     }
 }
 ```
@@ -278,9 +280,26 @@ tabulator {
 ```groovy
 chart {
     type 'bar'
-    labelField 'region'
-    datasets {
-        dataset(field: 'sales', label: 'Total Sales', color: '#3b82f6')
+    data {
+        labelField 'region'
+        datasets {
+            dataset { field 'sales'; label 'Total Sales'; backgroundColor '#3b82f6' }
+        }
+    }
+}
+```
+
+### Example: Pivot Table DSL
+
+```groovy
+pivotTable {
+    rows 'region'
+    cols 'quarter'
+    values 'sales'
+    aggregation 'sum'
+    type 'heatmap'
+    exclude {
+        status 'Cancelled'
     }
 }
 ```

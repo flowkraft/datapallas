@@ -98,30 +98,12 @@ public final class BlockFormEmitter {
         return sb.toString();
     }
 
-    /** Emit a top-level DSL block with an id: {@code rootKeyword('id') { ... }}.
-     *  Backward-compat overload — {@code rootInlineMaps=false}, same as previous behaviour. */
+    /** Emit a top-level DSL block with an id: {@code rootKeyword('id') { ... }}. */
     public static String emitNamed(String rootKeyword, String id, Map<String, Object> options,
                                    Map<String, PluralRule> rules) {
-        return emitNamed(rootKeyword, id, options, rules, false);
-    }
-
-    /** Emit a top-level DSL block with an id: {@code rootKeyword('id') { ... }}.
-     *
-     *  <p>{@code rootInlineMaps}: when true, both Map-valued and List-valued entries at
-     *  the root level are emitted as inline literals rather than closure blocks or varargs.
-     *  Set this for widgets whose root-level parser uses {@code methodMissing} for property
-     *  storage (e.g. tabulator's {@code rowHeader}, {@code columnDefaults},
-     *  {@code paginationSizeSelector}, pivot's {@code sorters}).
-     *  Both flags are set from the same boolean because both stem from the same structural
-     *  property: {@code methodMissing} stores only {@code args[0]}, so varargs lists
-     *  ({@code key 'a', 'b'}) and closure blocks ({@code key { ... }}) both lose data.
-     *  Plural-rule keys (e.g. {@code columns}) are unaffected — their rule check
-     *  runs before the inline-literal branch. */
-    public static String emitNamed(String rootKeyword, String id, Map<String, Object> options,
-                                   Map<String, PluralRule> rules, boolean rootInlineMaps) {
         StringBuilder sb = new StringBuilder();
         sb.append(rootKeyword).append("('").append(escapeSingle(id)).append("') {\n");
-        emitBlock(sb, options, 1, rules, rootInlineMaps, rootInlineMaps);
+        emitBlock(sb, options, 1, rules, false, false);
         sb.append("}\n");
         return sb.toString();
     }
@@ -167,10 +149,8 @@ public final class BlockFormEmitter {
         if (value instanceof List<?> list) {
             if (list.isEmpty()) return; // Skip empty lists.
 
-            // Registered plural rules take priority over inlineLists — even inside pure-methodMissing
-            // blocks, the BuilderBlock rule defines the exact DSL form for that key (e.g. columns →
-            // column { ... }). Without this ordering, columns would be emitted as a literal list when
-            // rootInlineMaps=true, breaking the tabulator DSL.
+            // Registered plural rules take priority over inlineLists — the BuilderBlock rule defines
+            // the exact DSL form for that key (e.g. columns → column { ... }).
             PluralRule rule = rules == null ? null : rules.get(key);
             if (rule != null && list.stream().allMatch(it -> it instanceof Map<?, ?>)) {
                 if (rule instanceof BuilderBlock bb) {
@@ -183,14 +163,11 @@ public final class BlockFormEmitter {
                 }
             }
 
-            // When inlineLists=true: we're inside a pure-methodMissing block (e.g. column {})
-            // or at the root of a methodMissing-based widget (tabulator, pivot).
+            // When inlineLists=true: we're inside a pure-methodMissing block (e.g. column {}).
             // ALL remaining list values must be inline literals because:
             //   varargs (key 'a', 'b') → methodMissing stores only args[0]='a' (loses the rest)
             //   builder-block (key { item { ... } }) → methodMissing stores a Closure, not a List
             // Only key([...]) stores the full List as args[0]. ✅
-            // Real-world example: paginationSizeSelector=[3,6,8,10] at tabulator root — varargs
-            // form loses all but the first element since TabulatorOptionsScript uses methodMissing.
             if (inlineLists) {
                 sb.append(pad).append(key).append("(").append(emitListLiteral(list, indent)).append(")\n");
                 return;

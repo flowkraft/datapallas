@@ -61,10 +61,10 @@ public class DuckDBAnalyticsService {
      */
     public PivotResponse executePivot(PivotRequest request) throws Exception {
         log.info("Executing pivot query for table: {}, aggregator: {}",
-                request.getTableName(), request.getAggregatorName());
+                request.getTable(), request.getAggregation());
 
         // Check if this is script-based in-memory data (auto-plumb to DuckDB)
-        if ("__SCRIPT_DATA__".equals(request.getTableName())) {
+        if ("__SCRIPT_DATA__".equals(request.getTable())) {
             log.info("Detected script-based data - auto-plumbing DuckDB: script → CSV → CREATE TABLE AS → pivot");
             return executePivotWithScriptData(request);
         }
@@ -94,7 +94,7 @@ public class DuckDBAnalyticsService {
         PivotResponse.PivotMetadata metadata = response.getMetadata();
         metadata.setExecutionTimeMs(System.currentTimeMillis() - startTime);
         metadata.setTotalRows(results.size());
-        metadata.setAggregatorUsed(request.getAggregatorName());
+        metadata.setAggregatorUsed(request.getAggregation());
         metadata.setCached(false);
 
         log.info("Pivot query completed in {}ms, returned {} rows",
@@ -181,8 +181,8 @@ public class DuckDBAnalyticsService {
     /**
      * Check if an aggregator is supported.
      */
-    public boolean supportsAggregator(String aggregatorName) {
-        return sqlGenerator.supportsAggregator(aggregatorName);
+    public boolean supportsAggregator(String aggregation) {
+        return sqlGenerator.supportsAggregator(aggregation);
     }
 
     /**
@@ -240,7 +240,7 @@ public class DuckDBAnalyticsService {
             }
 
             // Step 2: Update request to use table and execute normal pivot
-            request.setTableName(tableName);
+            request.setTable(tableName);
             String pivotSql = sqlGenerator.generateSQL(request);
             log.debug("Generated pivot SQL: {}", pivotSql);
 
@@ -253,7 +253,7 @@ public class DuckDBAnalyticsService {
             PivotResponse.PivotMetadata metadata = response.getMetadata();
             metadata.setExecutionTimeMs(System.currentTimeMillis() - startTime);
             metadata.setTotalRows(results.size());
-            metadata.setAggregatorUsed(request.getAggregatorName());
+            metadata.setAggregatorUsed(request.getAggregation());
             metadata.setCached(false);
 
             // Populate availableColumns here while the in-memory scratch table still exists —
@@ -548,7 +548,7 @@ public class DuckDBAnalyticsService {
     public static Map<String, String> getAggregatorDisplayNames() {
         Map<String, String> displayNames = new HashMap<>();
         for (AggregatorType type : AggregatorType.values()) {
-            displayNames.put(type.name(), type.getDisplayName());
+            displayNames.put(type.getWord(), type.getDisplayName());
         }
         return displayNames;
     }

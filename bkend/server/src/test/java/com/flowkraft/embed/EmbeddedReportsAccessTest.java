@@ -625,8 +625,8 @@ class EmbeddedReportsAccessTest {
 	}
 
 	private Map<String, Object> pivotBody() {
-		return Map.of("connectionId", CONNECTION, "tableName", "Customers", "rows", List.of("Country"),
-				"vals", List.of("CustomerID"), "aggregatorName", "Count");
+		return Map.of("connectionId", CONNECTION, "table", "Customers", "rows", List.of("Country"),
+				"values", List.of("CustomerID"), "aggregation", "count");
 	}
 
 	private JsonNode json(ResponseEntity<String> answer) throws Exception {

@@ -39,7 +39,7 @@
   // ============================================================================
   export let data: any = { labels: [], datasets: [] };
   export let options: any = {};
-  export let type: string | undefined = undefined; // if undefined, datasets may specify own types
+  export let type: string = ''; // empty: the config's type, or each dataset's own
   export let loading: boolean = false;
   export let plugins: any[] = [];
   export let responsive: boolean = true;

@@ -424,11 +424,13 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       config: {
         widgetTitle: 'Invoices',
         dslConfig: {
-          layout: 'fitColumns',
-          autoColumns: true,
-          pagination: true,
-          paginationSize: 12,
-          theme: 'simple',
+          options: {
+            layout: 'fitColumns',
+            autoColumns: true,
+            pagination: true,
+            paginationSize: 12,
+            theme: 'simple',
+          },
         },
         columnSettings: {
           invoice_no: { columnTitle: 'Invoice' },

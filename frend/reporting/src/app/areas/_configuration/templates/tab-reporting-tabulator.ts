@@ -45,8 +45,8 @@ export const tabReportingTabulatorTemplate = `<ng-template
                   @if (reportDataResult && !reportDataResultIsError && reportDataResult?.data?.length > 0) {
                     <rb-tabulator #tabulator
                       [data]="reportDataResult?.data"
-                      [columns]="activeTabulatorConfigOptions?.columns || (reportDataResult?.reportColumnNames | tabulatorColumns)"
-                      [options]="activeTabulatorConfigOptions || {}"
+                      [columns]="activeTabulatorProperties?.columns || (reportDataResult?.reportColumnNames | tabulatorColumns)"
+                      [options]="activeTabulatorProperties?.options || {}"
                       [loading]="isReportDataLoading"
                       (ready)="onTabReady($event)"
                       (dataFiltered)="onTabulatorFiltered($any($event))"

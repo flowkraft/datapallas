@@ -248,9 +248,11 @@
         "displayConfig": {
           "widgetTitle": "Open deals closing in the window",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true,
-            "theme": "modern"
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true,
+              "theme": "modern"
+            }
           }
         },
         "columns": null,

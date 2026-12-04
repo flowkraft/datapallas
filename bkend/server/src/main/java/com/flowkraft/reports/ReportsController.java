@@ -64,7 +64,6 @@ import com.flowkraft.reporting.dtos.ReportFullConfigDto;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.flowkraft.reporting.dsl.slicer.SlicerOptionsParser;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser;
-import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
 import com.flowkraft.reporting.services.ReportingService;
 import com.flowkraft.exploredata.export.CanvasExportService;
 import com.flowkraft.system.services.IOUtilsService;

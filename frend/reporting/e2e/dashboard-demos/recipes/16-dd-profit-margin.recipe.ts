@@ -413,17 +413,11 @@ ORDER BY ord`,
       widget: 'pivot',
       config: { widgetTitle: 'Margin by category and quarter' },
       dsl: `pivotTable {
-  rows([
-    'Category'
-  ])
-  cols([
-    'OrderedAt'
-  ])
-  vals([
-    'MarginPct'
-  ])
-  aggregatorName 'Average'
-  rendererName 'Table Heatmap'
+  rows 'Category'
+  cols 'OrderedAt'
+  values 'MarginPct'
+  aggregation 'average'
+  type 'heatmap'
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
   rowTotals false

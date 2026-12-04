@@ -11,26 +11,24 @@ import com.flowkraft.reporting.dsl.pivottable.PivotTableOptions;
 import com.flowkraft.reporting.dsl.pivottable.PivotTableOptionsParser;
 
 /**
- * Business use-case tests for the Pivot Table Groovy DSL.
+ * Business use-case tests for the pivotTable DSL.
  *
  * Tests #1-#16 mirror the 16 pivot table examples in pivottables.mdx
  * (the ground truth documentation), in the exact same order:
  *   #1-#4   Fundamentals          — sum, cross-tab, multi-dimension, average
- *   #5-#7   Filtering & Sorting   — value filter, sorted descending, custom sorters
- *   #8-#10  Renderers             — heatmap, grouped bar chart, line chart
- *   #11-#13 Aggregators           — sum over sum, fraction of total, count unique
+ *   #5-#7   Filtering & Sorting   — exclude, sorted descending, custom sorters
+ *   #8-#10  Types                 — heatmap, grouped bar chart, line chart
+ *   #11-#13 Aggregations          — sum over sum, fraction of total, count unique
  *   #14-#15 Advanced              — derived attributes, field visibility
  *   #16     Putting It All Together — full 64-row sales overview
- *   #17+    Edge cases & utilities — inline data, empty/null, kitchen sink, named blocks
+ *   #17+    Edge cases & utilities — refused keywords, empty/null, kitchen sink, named blocks
  *
  * Each test contains the exact Groovy DSL a user would write in their
- * {reportCode}-pivot-config.groovy file. Every assertion validates that the
- * parsed output matches react-pivottable's API structure.
+ * {reportCode}-pivot-config.groovy file. Every assertion checks the parsed
+ * settings in the DSL's own words.
  *
  * <p><b>📖 Tests are the regression net for the DSL syntax contract.</b>
- * Every test fixture uses canonical block form. Adding a test that uses the
- * legacy parens/list-of-maps form silently weakens the contract — refuse it
- * in review. See
+ * Every test fixture uses the block form. See
  * {@link com.flowkraft.reporting.dsl.common.DSLPrinciplesReadme#iAmImportantReadme()}
  * for the full principles.
  */
@@ -45,7 +43,7 @@ public class PivotTableOptionsParserTest {
 
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #1  Basic Sum Pivot Table
-	//     One row dimension, one value field, Sum aggregation — the four properties
+	//     One row dimension, one value field, sum aggregation — the four settings
 	//     every pivot config needs. Groups revenue by region.
 	//     Mirrors: pivottables.mdx → salesByRegionSum
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -53,28 +51,28 @@ public class PivotTableOptionsParserTest {
 	public void testSalesByRegionSumPivot() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'region'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  tableName 'sales_data'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
+			"  table 'sales_data'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
 		assertEquals(1, result.getRows().size());
 		assertEquals("region", result.getRows().get(0));
-		assertEquals(1, result.getVals().size());
-		assertEquals("revenue", result.getVals().get(0));
-		assertEquals("Sum", result.getAggregatorName());
-		assertEquals("Table", result.getRendererName());
-		assertEquals("sales_data", result.getTableName());
+		assertEquals(1, result.getValues().size());
+		assertEquals("revenue", result.getValues().get(0));
+		assertEquals("sum", result.getAggregation());
+		assertEquals("table", result.getType());
+		assertEquals("sales_data", result.getTable());
 		assertTrue(result.getCols().isEmpty());
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #2  Cross-Tabulation
 	//     Adding cols turns a flat list into a matrix. Products form rows,
-	//     quarters form columns, Count aggregator tallies orders per cell.
+	//     quarters form columns, the count aggregation tallies orders per cell.
 	//     Mirrors: pivottables.mdx → orderCountByProductQuarter
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
@@ -82,9 +80,9 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'product'\n" +
 			"  cols 'quarter'\n" +
-			"  aggregatorName 'Count'\n" +
-			"  rendererName 'Table'\n" +
-			"  tableName 'orders'\n" +
+			"  aggregation 'count'\n" +
+			"  type 'table'\n" +
+			"  table 'orders'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
@@ -93,8 +91,8 @@ public class PivotTableOptionsParserTest {
 		assertEquals("product", result.getRows().get(0));
 		assertEquals(1, result.getCols().size());
 		assertEquals("quarter", result.getCols().get(0));
-		assertEquals("Count", result.getAggregatorName());
-		assertTrue(result.getVals().isEmpty());
+		assertEquals("count", result.getAggregation());
+		assertTrue(result.getValues().isEmpty());
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -108,10 +106,10 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'region', 'country'\n" +
 			"  cols 'productLine'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  tableName 'sales_warehouse'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
+			"  table 'sales_warehouse'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
@@ -121,13 +119,13 @@ public class PivotTableOptionsParserTest {
 		assertEquals("country", result.getRows().get(1));
 		assertEquals(1, result.getCols().size());
 		assertEquals("productLine", result.getCols().get(0));
-		assertEquals(1, result.getVals().size());
-		assertEquals("revenue", result.getVals().get(0));
+		assertEquals(1, result.getValues().size());
+		assertEquals("revenue", result.getValues().get(0));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #4  Average Aggregator
-	//     Average instead of Sum reveals that Enterprise orders are 10x the size
+	// #4  Average Aggregation
+	//     average instead of sum reveals that Enterprise orders are 10x the size
 	//     of Marketplace orders — information hidden when you only look at totals.
 	//     Mirrors: pivottables.mdx → avgOrderValueByChannel
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -135,17 +133,17 @@ public class PivotTableOptionsParserTest {
 	public void testAverageOrderValueByChannel() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'salesChannel'\n" +
-			"  vals 'orderValue'\n" +
-			"  aggregatorName 'Average'\n" +
-			"  rendererName 'Table'\n" +
-			"  tableName 'ecommerce_orders'\n" +
+			"  values 'orderValue'\n" +
+			"  aggregation 'average'\n" +
+			"  type 'table'\n" +
+			"  table 'ecommerce_orders'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals("Average", result.getAggregatorName());
+		assertEquals("average", result.getAggregation());
 		assertEquals("salesChannel", result.getRows().get(0));
-		assertEquals("orderValue", result.getVals().get(0));
+		assertEquals("orderValue", result.getValues().get(0));
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
@@ -153,8 +151,8 @@ public class PivotTableOptionsParserTest {
 	// ═════════════════════════════════════════════════════════════════════════════
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #5  Value Filter — Revenue Excluding Inactive/Pending
-	//     valueFilter removes specific dimension values before any calculation
+	// #5  Exclude — Revenue Leaving Out Inactive/Pending
+	//     exclude removes specific dimension values before any calculation
 	//     runs. Here Inactive and Pending records are excluded so the pivot shows
 	//     only Active revenue.
 	//     Mirrors: pivottables.mdx → filteredByStatus
@@ -163,24 +161,17 @@ public class PivotTableOptionsParserTest {
 	public void testFilteredPivotExcludingInactiveRecords() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'category'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  valueFilter {\n" +
-			"    status exclude: ['Inactive', 'Pending']\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
+			"  exclude {\n" +
+			"    status 'Inactive', 'Pending'\n" +
 			"  }\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		Map<String, Map<String, Boolean>> vf = result.getValueFilter();
-		assertNotNull(vf);
-		assertTrue(vf.containsKey("status"));
-
-		Map<String, Boolean> statusFilter = vf.get("status");
-		assertEquals(true, statusFilter.get("Inactive"));
-		assertEquals(true, statusFilter.get("Pending"));
-		assertEquals(2, statusFilter.size());
+		assertEquals(Map.of("status", List.of("Inactive", "Pending")), result.getExclude());
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -195,9 +186,9 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'region'\n" +
 			"  cols 'year'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
 			"  rowOrder 'value_z_to_a'\n" +
 			"  colOrder 'key_a_to_z'\n" +
 			"}";
@@ -210,7 +201,7 @@ public class PivotTableOptionsParserTest {
 
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #7  Custom Sort Order — sorters override alphabetical
-	//     sorters overrides alphabetical ordering with a business-specific
+	//     options { sorters } overrides alphabetical ordering with a business-specific
 	//     sequence: West → Central → East → International, matching how the
 	//     sales organization is structured.
 	//     Mirrors: pivottables.mdx → customSorters
@@ -219,57 +210,51 @@ public class PivotTableOptionsParserTest {
 	public void testCustomSortersForRegionalOrder() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'region'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  sorters region: ['West', 'Central', 'East', 'International']\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
+			"  options {\n" +
+			"    sorters { region 'West', 'Central', 'East', 'International' }\n" +
+			"  }\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		Map<String, Object> sorters = result.getSorters();
-		assertTrue(sorters.containsKey("region"));
-
-		@SuppressWarnings("unchecked")
-		List<String> regionOrder = (List<String>) sorters.get("region");
-		assertEquals(4, regionOrder.size());
-		assertEquals("West", regionOrder.get(0));
-		assertEquals("Central", regionOrder.get(1));
-		assertEquals("East", regionOrder.get(2));
-		assertEquals("International", regionOrder.get(3));
+		assertEquals(Map.of("region", List.of("West", "Central", "East", "International")),
+				result.getOptions().get("sorters"));
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
-	// RENDERERS
+	// TYPES
 	// ═════════════════════════════════════════════════════════════════════════════
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #8  Heatmap — Table Heatmap Renderer
-	//     Table Heatmap colors every cell relative to the global maximum.
+	// #8  Heatmap — the heatmap type
+	//     heatmap colors every cell relative to the global maximum.
 	//     In this CRM pipeline, Nora's Negotiation deals stand out as the peak.
 	//     Mirrors: pivottables.mdx → pipelineHeatmap
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testHeatmapRendererForPipelineAnalysis() throws Exception {
+	public void testHeatmapTypeForPipelineAnalysis() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'dealStage'\n" +
 			"  cols 'salesRep'\n" +
-			"  vals 'dealValue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table Heatmap'\n" +
+			"  values 'dealValue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'heatmap'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals("Table Heatmap", result.getRendererName());
+		assertEquals("heatmap", result.getType());
 		assertEquals("dealStage", result.getRows().get(0));
 		assertEquals("salesRep", result.getCols().get(0));
-		assertEquals("dealValue", result.getVals().get(0));
+		assertEquals("dealValue", result.getValues().get(0));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #9  Grouped Bar Chart — side-by-side bars per rep
-	//     Grouped Bar Chart places one bar per column value side by side for each
+	//     groupedBarChart places one bar per column value side by side for each
 	//     row. Nora dominates Negotiation, Priya leads Qualification, Marco
 	//     dominates Closed Won.
 	//     Mirrors: pivottables.mdx → pipelineGroupedBar
@@ -279,22 +264,22 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'dealStage'\n" +
 			"  cols 'salesRep'\n" +
-			"  vals 'dealValue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Grouped Bar Chart'\n" +
+			"  values 'dealValue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'groupedBarChart'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals("Grouped Bar Chart", result.getRendererName());
+		assertEquals("groupedBarChart", result.getType());
 		assertEquals("dealStage", result.getRows().get(0));
 		assertEquals("salesRep", result.getCols().get(0));
-		assertEquals("dealValue", result.getVals().get(0));
+		assertEquals("dealValue", result.getValues().get(0));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #10 Line Chart — pipeline trajectory per rep
-	//     Line Chart draws one line per sales rep across deal stages. All three
+	//     lineChart draws one line per sales rep across deal stages. All three
 	//     reps peak at Negotiation before dropping at Closed Won — the classic
 	//     pipeline funnel shape.
 	//     Mirrors: pivottables.mdx → pipelineLineChart
@@ -304,26 +289,26 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'dealStage'\n" +
 			"  cols 'salesRep'\n" +
-			"  vals 'dealValue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Line Chart'\n" +
+			"  values 'dealValue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'lineChart'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals("Line Chart", result.getRendererName());
+		assertEquals("lineChart", result.getType());
 		assertEquals("dealStage", result.getRows().get(0));
 		assertEquals("salesRep", result.getCols().get(0));
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
-	// AGGREGATORS
+	// AGGREGATIONS
 	// ═════════════════════════════════════════════════════════════════════════════
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #11 Revenue per Unit — Sum over Sum (ratio aggregator)
-	//     Sum over Sum divides the first val by the second — revenue / quantity —
-	//     producing price-per-unit. The only aggregator using TWO value fields.
+	// #11 Revenue per Unit — sumOverSum (ratio aggregation)
+	//     sumOverSum divides the first value by the second — revenue / quantity —
+	//     producing price-per-unit. The only aggregation using TWO value fields.
 	//     Mirrors: pivottables.mdx → revenuePerUnit
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
@@ -331,22 +316,22 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'product'\n" +
 			"  cols 'quarter'\n" +
-			"  vals 'revenue', 'quantity'\n" +
-			"  aggregatorName 'Sum over Sum'\n" +
-			"  rendererName 'Table'\n" +
+			"  values 'revenue', 'quantity'\n" +
+			"  aggregation 'sumOverSum'\n" +
+			"  type 'table'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals("Sum over Sum", result.getAggregatorName());
-		assertEquals(2, result.getVals().size());
-		assertEquals("revenue", result.getVals().get(0));
-		assertEquals("quantity", result.getVals().get(1));
+		assertEquals("sumOverSum", result.getAggregation());
+		assertEquals(2, result.getValues().size());
+		assertEquals("revenue", result.getValues().get(0));
+		assertEquals("quantity", result.getValues().get(1));
 		assertEquals("product", result.getRows().get(0));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #12 Percentage of Total — Sum as Fraction of Total
+	// #12 Percentage of Total — sumAsFractionOfTotal
 	//     Converts raw numbers into percentages of the grand total. North America
 	//     Software alone accounts for nearly a third of all revenue.
 	//     Mirrors: pivottables.mdx → fractionOfTotal
@@ -356,21 +341,21 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'region'\n" +
 			"  cols 'productLine'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum as Fraction of Total'\n" +
-			"  rendererName 'Table'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sumAsFractionOfTotal'\n" +
+			"  type 'table'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals("Sum as Fraction of Total", result.getAggregatorName());
+		assertEquals("sumAsFractionOfTotal", result.getAggregation());
 		assertEquals("region", result.getRows().get(0));
 		assertEquals("productLine", result.getCols().get(0));
-		assertEquals("revenue", result.getVals().get(0));
+		assertEquals("revenue", result.getValues().get(0));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #13 Count Distinct — Count Unique Values
+	// #13 Count Distinct — countUnique
 	//     Counts how many distinct values appear, not how many rows exist.
 	//     "How many different products were ordered per region per quarter?"
 	//     Mirrors: pivottables.mdx → countUniqueValues
@@ -380,17 +365,17 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'region'\n" +
 			"  cols 'quarter'\n" +
-			"  vals 'product'\n" +
-			"  aggregatorName 'Count Unique Values'\n" +
-			"  rendererName 'Table'\n" +
+			"  values 'product'\n" +
+			"  aggregation 'countUnique'\n" +
+			"  type 'table'\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals("Count Unique Values", result.getAggregatorName());
+		assertEquals("countUnique", result.getAggregation());
 		assertEquals("region", result.getRows().get(0));
 		assertEquals("quarter", result.getCols().get(0));
-		assertEquals("product", result.getVals().get(0));
+		assertEquals("product", result.getValues().get(0));
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
@@ -399,7 +384,7 @@ public class PivotTableOptionsParserTest {
 
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #14 Derived Attributes — Year/Quarter from Date
-	//     derivedAttributes creates new dimensions from existing fields at render
+	//     options { derivedAttributes } creates new dimensions from existing fields at render
 	//     time. year and quarter are extracted from raw orderDate timestamps.
 	//     Mirrors: pivottables.mdx → derivedAttributes
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -408,20 +393,21 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'region'\n" +
 			"  cols 'year'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  derivedAttributes year: 'dateFormat(orderDate, \"%y\")', quarter: 'dateFormat(orderDate, \"Q%q\")'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
+			"  options {\n" +
+			"    derivedAttributes {\n" +
+			"      year 'dateFormat(orderDate, \"%y\")'\n" +
+			"      quarter 'dateFormat(orderDate, \"Q%q\")'\n" +
+			"    }\n" +
+			"  }\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		Map<String, String> derived = result.getDerivedAttributes();
-		assertEquals(2, derived.size());
-		assertTrue(derived.containsKey("year"));
-		assertTrue(derived.containsKey("quarter"));
-		assertEquals("dateFormat(orderDate, \"%y\")", derived.get("year"));
-		assertEquals("dateFormat(orderDate, \"Q%q\")", derived.get("quarter"));
+		assertEquals(Map.of("year", "dateFormat(orderDate, \"%y\")", "quarter", "dateFormat(orderDate, \"Q%q\")"),
+				result.getOptions().get("derivedAttributes"));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -436,33 +422,25 @@ public class PivotTableOptionsParserTest {
 	public void testFieldVisibilityThreeLevels() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'department'\n" +
-			"  vals 'salary'\n" +
-			"  aggregatorName 'Average'\n" +
-			"  rendererName 'Table'\n" +
-			"  hiddenAttributes 'employee_id', 'manager_id', 'created_at'\n" +
-			"  hiddenFromAggregators 'employeeName', 'notes'\n" +
-			"  hiddenFromDragDrop 'department'\n" +
+			"  values 'salary'\n" +
+			"  aggregation 'average'\n" +
+			"  type 'table'\n" +
+			"  options {\n" +
+			"    hiddenAttributes 'employee_id', 'manager_id', 'created_at'\n" +
+			"    hiddenFromAggregators 'employeeName', 'notes'\n" +
+			"    hiddenFromDragDrop 'department'\n" +
+			"  }\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
+		Map<String, Object> options = result.getOptions();
 		// hiddenAttributes — completely removed from UI
-		List<String> hidden = result.getHiddenAttributes();
-		assertEquals(3, hidden.size());
-		assertEquals("employee_id", hidden.get(0));
-		assertEquals("manager_id", hidden.get(1));
-		assertEquals("created_at", hidden.get(2));
-
+		assertEquals(List.of("employee_id", "manager_id", "created_at"), options.get("hiddenAttributes"));
 		// hiddenFromAggregators — draggable but not summable
-		List<String> hiddenAgg = result.getHiddenFromAggregators();
-		assertEquals(2, hiddenAgg.size());
-		assertEquals("employeeName", hiddenAgg.get(0));
-		assertEquals("notes", hiddenAgg.get(1));
-
-		// hiddenFromDragDrop — locked in place
-		List<String> hiddenDrag = result.getHiddenFromDragDrop();
-		assertEquals(1, hiddenDrag.size());
-		assertEquals("department", hiddenDrag.get(0));
+		assertEquals(List.of("employeeName", "notes"), options.get("hiddenFromAggregators"));
+		// hiddenFromDragDrop — locked in place (one field comes back as a plain value)
+		assertEquals("department", options.get("hiddenFromDragDrop"));
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
@@ -480,9 +458,9 @@ public class PivotTableOptionsParserTest {
 		String dsl = "pivotTable {\n" +
 			"  rows 'Region', 'Product'\n" +
 			"  cols 'Quarter'\n" +
-			"  vals 'Revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
+			"  values 'Revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
 			"  rowOrder 'key_a_to_z'\n" +
 			"  colOrder 'key_a_to_z'\n" +
 			"}";
@@ -494,9 +472,9 @@ public class PivotTableOptionsParserTest {
 		assertEquals("Product", result.getRows().get(1));
 		assertEquals(1, result.getCols().size());
 		assertEquals("Quarter", result.getCols().get(0));
-		assertEquals("Revenue", result.getVals().get(0));
-		assertEquals("Sum", result.getAggregatorName());
-		assertEquals("Table", result.getRendererName());
+		assertEquals("Revenue", result.getValues().get(0));
+		assertEquals("sum", result.getAggregation());
+		assertEquals("table", result.getType());
 		assertEquals("key_a_to_z", result.getRowOrder());
 		assertEquals("key_a_to_z", result.getColOrder());
 	}
@@ -506,36 +484,27 @@ public class PivotTableOptionsParserTest {
 	// ═════════════════════════════════════════════════════════════════════════════
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #13 Inline Data for Prototyping — data override
-	//     During development or in demo modes, users provide inline data directly
-	//     in the DSL instead of querying a database. Useful for unit tests,
-	//     prototypes, and offline demos.
-	//     Used by: Any app type — development, testing, offline demos
+	// #13 A keyword the pivot does not know is refused
+	//     The pivot's data comes from the report's query; the pivot's tuning lives
+	//     in options { }. A word outside the pivot's keywords stops the parse
+	//     instead of being dropped without a word.
+	//     Used by: Any app type — a mistyped or misplaced keyword
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
-	public void testInlineDataOverride() throws Exception {
+	public void testUnknownKeywordIsRefused() {
+		// given: a menu limit written outside options { }
 		String dsl = "pivotTable {\n" +
-			"  rows 'color'\n" +
-			"  vals 'count'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  data([[color: 'Red', count: 10], [color: 'Blue', count: 20], [color: 'Red', count: 5]])\n" +
+			"  rows 'product'\n" +
+			"  menuLimit 500\n" +
 			"}";
 
-		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
-
-		List<Map<String, Object>> data = result.getData();
-		assertEquals(3, data.size());
-		assertEquals("Red", data.get(0).get("color"));
-		assertEquals(10, data.get(0).get("count"));
-		assertEquals("Blue", data.get(1).get("color"));
-		assertEquals(20, data.get(1).get("count"));
-		assertEquals("Red", data.get(2).get("color"));
-		assertEquals(5, data.get(2).get("count"));
+		// when / then
+		assertThrows(groovy.lang.MissingMethodException.class,
+				() -> PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
-	// #14 UI Performance Tuning — menuLimit + unusedOrientationCutoff
+	// #14 UI Performance Tuning — options { menuLimit, unusedOrientationCutoff }
 	//     For large datasets with 1000+ distinct values, the filter dropdown
 	//     menus become slow. menuLimit caps the values shown.
 	//     unusedOrientationCutoff controls when unused attributes switch from
@@ -546,35 +515,36 @@ public class PivotTableOptionsParserTest {
 	public void testMenuLimitAndOrientationCutoff() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'product'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  tableName 'large_catalog'\n" +
-			"  menuLimit 500\n" +
-			"  unusedOrientationCutoff 120\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
+			"  table 'large_catalog'\n" +
+			"  options {\n" +
+			"    menuLimit 500\n" +
+			"    unusedOrientationCutoff 120\n" +
+			"  }\n" +
 			"}";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
 
-		assertEquals(Integer.valueOf(500), result.getMenuLimit());
-		assertEquals(Integer.valueOf(120), result.getUnusedOrientationCutoff());
+		assertEquals(500, result.getOptions().get("menuLimit"));
+		assertEquals(120, result.getOptions().get("unusedOrientationCutoff"));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #15 Nested Options Block — options closure passthrough
-	//     The options block passes through arbitrary configuration to the
-	//     frontend. This is the escape hatch for any react-pivottable property
-	//     not explicitly modeled in the DSL.
+	//     The options block carries the pivot's own tuning to the frontend as
+	//     it is written, whatever its names.
 	//     Used by: Any app type — advanced frontend configuration
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
 	public void testOptionsNestedMapPassthrough() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'category'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  tableName 'products'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'table'\n" +
+			"  table 'products'\n" +
 			"  options {\n" +
 			"    menuLimit 250\n" +
 			"    customThreshold 0.05\n" +
@@ -586,36 +556,6 @@ public class PivotTableOptionsParserTest {
 		Map<String, Object> opts = result.getOptions();
 		assertEquals(250, opts.get("menuLimit"));
 		assertEquals(new java.math.BigDecimal("0.05"), opts.get("customThreshold"));
-	}
-
-	// ─────────────────────────────────────────────────────────────────────────────
-	// #16 List Syntax for Rows/Cols — alternative to varargs
-	//     The DSL supports both varargs (rows 'a', 'b') and list (rows ['a','b'])
-	//     syntax. Some users prefer the list form, especially when generating DSL
-	//     programmatically.
-	//     Used by: Any app type — programmatic DSL generation
-	// ─────────────────────────────────────────────────────────────────────────────
-	@Test
-	public void testRowsAndColsAsListSyntax() throws Exception {
-		String dsl = "pivotTable {\n" +
-			"  rows(['region', 'country'])\n" +
-			"  cols(['year', 'quarter'])\n" +
-			"  vals(['revenue'])\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table'\n" +
-			"  tableName 'sales'\n" +
-			"}";
-
-		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
-
-		assertEquals(2, result.getRows().size());
-		assertEquals("region", result.getRows().get(0));
-		assertEquals("country", result.getRows().get(1));
-		assertEquals(2, result.getCols().size());
-		assertEquals("year", result.getCols().get(0));
-		assertEquals("quarter", result.getCols().get(1));
-		assertEquals(1, result.getVals().size());
-		assertEquals("revenue", result.getVals().get(0));
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
@@ -633,15 +573,15 @@ public class PivotTableOptionsParserTest {
 		assertNotNull(resultEmpty);
 		assertTrue(resultEmpty.getRows().isEmpty());
 		assertTrue(resultEmpty.getCols().isEmpty());
-		assertTrue(resultEmpty.getVals().isEmpty());
-		assertEquals("Count", resultEmpty.getAggregatorName());
-		assertEquals("Table", resultEmpty.getRendererName());
+		assertTrue(resultEmpty.getValues().isEmpty());
+		assertEquals("count", resultEmpty.getAggregation());
+		assertEquals("table", resultEmpty.getType());
 
 		PivotTableOptions resultNull = PivotTableOptionsParser.parseGroovyPivotTableDslCode(null);
 		assertNotNull(resultNull);
 		assertTrue(resultNull.getRows().isEmpty());
-		assertEquals("Count", resultNull.getAggregatorName());
-		assertEquals("Table", resultNull.getRendererName());
+		assertEquals("count", resultNull.getAggregation());
+		assertEquals("table", resultNull.getType());
 	}
 
 	// rowTotals / colTotals: the Canvas writes them, the published pivot reads them back
@@ -673,34 +613,34 @@ public class PivotTableOptionsParserTest {
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #18 Kitchen Sink — every DSL feature combined in one config
 	//     Validates that all DSL features work together without interference:
-	//     rows, cols, vals, aggregatorName, rendererName, rowOrder, colOrder,
-	//     valueFilter, options, hiddenAttributes, hiddenFromAggregators,
-	//     hiddenFromDragDrop, unusedOrientationCutoff, menuLimit, tableName,
-	//     sorters, derivedAttributes.
-	//     Used by: Internal — regression safety net for all 17 DTO fields
+	//     rows, cols, values, aggregation, type, rowOrder, colOrder, exclude,
+	//     table, and options with hiddenAttributes, hiddenFromAggregators,
+	//     hiddenFromDragDrop, unusedOrientationCutoff, menuLimit, sorters,
+	//     derivedAttributes.
+	//     Used by: Internal — regression safety net for every keyword
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
 	public void testFullKitchenSinkConfiguration() throws Exception {
 		String dsl = "pivotTable {\n" +
 			"  rows 'customer_country', 'category_name'\n" +
 			"  cols 'year_quarter'\n" +
-			"  vals 'net_revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table Heatmap'\n" +
+			"  values 'net_revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'heatmap'\n" +
 			"  rowOrder 'value_z_to_a'\n" +
 			"  colOrder 'key_a_to_z'\n" +
-			"  tableName 'vw_sales_detail'\n" +
-			"  menuLimit 1000\n" +
-			"  unusedOrientationCutoff 85\n" +
-			"  hiddenAttributes 'sales_key'\n" +
-			"  hiddenFromAggregators 'customer_name', 'product_name'\n" +
-			"  hiddenFromDragDrop 'continent'\n" +
-			"  sorters customer_country: ['USA', 'UK', 'Germany']\n" +
-			"  derivedAttributes fiscal_year: 'extractYear(orderDate)'\n" +
-			"  valueFilter {\n" +
-			"    status exclude: ['Cancelled']\n" +
+			"  table 'vw_sales_detail'\n" +
+			"  exclude {\n" +
+			"    status 'Cancelled'\n" +
 			"  }\n" +
 			"  options {\n" +
+			"    menuLimit 1000\n" +
+			"    unusedOrientationCutoff 85\n" +
+			"    hiddenAttributes 'sales_key'\n" +
+			"    hiddenFromAggregators 'customer_name', 'product_name'\n" +
+			"    hiddenFromDragDrop 'continent'\n" +
+			"    sorters { customer_country 'USA', 'UK', 'Germany' }\n" +
+			"    derivedAttributes { fiscal_year 'extractYear(orderDate)' }\n" +
 			"    responsive true\n" +
 			"  }\n" +
 			"}";
@@ -713,44 +653,33 @@ public class PivotTableOptionsParserTest {
 		assertEquals("category_name", result.getRows().get(1));
 		assertEquals(1, result.getCols().size());
 		assertEquals("year_quarter", result.getCols().get(0));
-		assertEquals(1, result.getVals().size());
-		assertEquals("net_revenue", result.getVals().get(0));
+		assertEquals(1, result.getValues().size());
+		assertEquals("net_revenue", result.getValues().get(0));
 
-		// Aggregation & rendering
-		assertEquals("Sum", result.getAggregatorName());
-		assertEquals("Table Heatmap", result.getRendererName());
+		// Aggregation & type
+		assertEquals("sum", result.getAggregation());
+		assertEquals("heatmap", result.getType());
 
 		// Sorting
 		assertEquals("value_z_to_a", result.getRowOrder());
 		assertEquals("key_a_to_z", result.getColOrder());
 
 		// Server-side table
-		assertEquals("vw_sales_detail", result.getTableName());
+		assertEquals("vw_sales_detail", result.getTable());
 
-		// UI tuning
-		assertEquals(Integer.valueOf(1000), result.getMenuLimit());
-		assertEquals(Integer.valueOf(85), result.getUnusedOrientationCutoff());
+		// Values left out
+		assertEquals(Map.of("status", List.of("Cancelled")), result.getExclude());
 
-		// Hidden attributes
-		assertEquals(1, result.getHiddenAttributes().size());
-		assertEquals("sales_key", result.getHiddenAttributes().get(0));
-		assertEquals(2, result.getHiddenFromAggregators().size());
-		assertEquals(1, result.getHiddenFromDragDrop().size());
-		assertEquals("continent", result.getHiddenFromDragDrop().get(0));
-
-		// Sorters
-		assertTrue(result.getSorters().containsKey("customer_country"));
-
-		// Derived attributes
-		assertEquals("extractYear(orderDate)", result.getDerivedAttributes().get("fiscal_year"));
-
-		// Value filter
-		Map<String, Map<String, Boolean>> vf = result.getValueFilter();
-		assertTrue(vf.containsKey("status"));
-		assertEquals(true, vf.get("status").get("Cancelled"));
-
-		// Options passthrough
-		assertEquals(true, result.getOptions().get("responsive"));
+		// The pivot's own tuning
+		Map<String, Object> options = result.getOptions();
+		assertEquals(1000, options.get("menuLimit"));
+		assertEquals(85, options.get("unusedOrientationCutoff"));
+		assertEquals("sales_key", options.get("hiddenAttributes"));
+		assertEquals(List.of("customer_name", "product_name"), options.get("hiddenFromAggregators"));
+		assertEquals("continent", options.get("hiddenFromDragDrop"));
+		assertEquals(Map.of("customer_country", List.of("USA", "UK", "Germany")), options.get("sorters"));
+		assertEquals(Map.of("fiscal_year", "extractYear(orderDate)"), options.get("derivedAttributes"));
+		assertEquals(true, options.get("responsive"));
 	}
 
 	// ═════════════════════════════════════════════════════════════════════════════
@@ -772,18 +701,20 @@ public class PivotTableOptionsParserTest {
 		String dsl =
 			"pivotTable('regionPivot') {\n" +
 			"  rows 'region'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
-			"  rendererName 'Table Heatmap'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
+			"  type 'heatmap'\n" +
 			"}\n" +
 			"\n" +
 			"pivotTable('productPivot') {\n" +
 			"  rows 'product', 'category'\n" +
 			"  cols 'quarter'\n" +
-			"  vals 'quantity'\n" +
-			"  aggregatorName 'Average'\n" +
-			"  rendererName 'Table'\n" +
-			"  hiddenAttributes 'internal_id'\n" +
+			"  values 'quantity'\n" +
+			"  aggregation 'average'\n" +
+			"  type 'table'\n" +
+			"  options {\n" +
+			"    hiddenAttributes 'internal_id'\n" +
+			"  }\n" +
 			"}\n";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
@@ -800,8 +731,8 @@ public class PivotTableOptionsParserTest {
 		assertNotNull(region);
 		assertEquals(1, region.getRows().size());
 		assertEquals("region", region.getRows().get(0));
-		assertEquals("Sum", region.getAggregatorName());
-		assertEquals("Table Heatmap", region.getRendererName());
+		assertEquals("sum", region.getAggregation());
+		assertEquals("heatmap", region.getType());
 
 		// Verify productPivot
 		PivotTableOptions product = named.get("productPivot");
@@ -811,9 +742,8 @@ public class PivotTableOptionsParserTest {
 		assertEquals("category", product.getRows().get(1));
 		assertEquals(1, product.getCols().size());
 		assertEquals("quarter", product.getCols().get(0));
-		assertEquals("Average", product.getAggregatorName());
-		assertEquals(1, product.getHiddenAttributes().size());
-		assertEquals("internal_id", product.getHiddenAttributes().get(0));
+		assertEquals("average", product.getAggregation());
+		assertEquals("internal_id", product.getOptions().get("hiddenAttributes"));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -830,15 +760,15 @@ public class PivotTableOptionsParserTest {
 		String dsl =
 			"pivotTable {\n" +
 			"  rows 'region'\n" +
-			"  vals 'revenue'\n" +
-			"  aggregatorName 'Sum'\n" +
+			"  values 'revenue'\n" +
+			"  aggregation 'sum'\n" +
 			"}\n" +
 			"\n" +
 			"pivotTable('detailPivot') {\n" +
 			"  rows 'customer'\n" +
 			"  cols 'month'\n" +
-			"  vals 'amount'\n" +
-			"  aggregatorName 'Count'\n" +
+			"  values 'amount'\n" +
+			"  aggregation 'count'\n" +
 			"}\n";
 
 		PivotTableOptions result = PivotTableOptionsParser.parseGroovyPivotTableDslCode(dsl);
@@ -846,14 +776,14 @@ public class PivotTableOptionsParserTest {
 		// Unnamed block should be populated
 		assertEquals(1, result.getRows().size());
 		assertEquals("region", result.getRows().get(0));
-		assertEquals("Sum", result.getAggregatorName());
+		assertEquals("sum", result.getAggregation());
 
 		// Named block should also be populated
 		assertEquals(1, result.getNamedOptions().size());
 		PivotTableOptions detail = result.getNamedOptions().get("detailPivot");
 		assertNotNull(detail);
 		assertEquals("customer", detail.getRows().get(0));
-		assertEquals("Count", detail.getAggregatorName());
+		assertEquals("count", detail.getAggregation());
 		assertEquals(1, detail.getCols().size());
 		assertEquals("month", detail.getCols().get(0));
 	}

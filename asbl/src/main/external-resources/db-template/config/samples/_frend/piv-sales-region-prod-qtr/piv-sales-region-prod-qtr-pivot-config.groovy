@@ -10,13 +10,13 @@ pivotTable {
   cols 'Quarter'
   
   // Value to aggregate
-  vals 'Revenue'
+  values 'Revenue'
   
   // Aggregation method
-  aggregatorName 'Sum'
+  aggregation 'sum'
   
   // Display as table
-  rendererName 'Table'
+  type 'table'
   
   // Sort alphabetically
   rowOrder 'key_a_to_z'

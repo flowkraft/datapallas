@@ -184,7 +184,7 @@ export function seedDisplayConfigForType(
       // Carry forward only chart-canonical keys (type / data / options) from
       // any existing dslConfig. A blanket `{ ...existing }` would leak fields
       // from a prior widget-type era — e.g. tabulator's `layout`/`autoColumns`
-      // or pivot's `rows`/`cols`/`vals` — into the chart DSL output. Aligns
+      // or pivot's `rows`/`cols`/`values` — into the chart DSL output. Aligns
       // chart with how pivot/tabulator/slicer cases below already behave
       // (wholesale-replace) per DSLPrinciplesReadme Principle 4.
       const dslPatch: Record<string, unknown> = {};
@@ -292,7 +292,7 @@ export function seedDisplayConfigForType(
       // MissingMethodException on `.type('bar')` inside `pivotTable(...)`.
       const existing = (currentConfig.dslConfig ?? {}) as Record<string, unknown>;
       const hasCanonicalPivot =
-        Array.isArray(existing.rows) || Array.isArray(existing.cols) || Array.isArray(existing.vals);
+        Array.isArray(existing.rows) || Array.isArray(existing.cols) || Array.isArray(existing.values);
       if (!hasCanonicalPivot) {
         const stubTable: TableSchema = {
           tableName: "",
@@ -307,9 +307,9 @@ export function seedDisplayConfigForType(
         next.dslConfig = {
           rows: layout.rows,
           cols: layout.cols,
-          vals: layout.vals,
-          aggregatorName: layout.aggregator,
-          rendererName: "Table",
+          values: layout.values,
+          aggregation: layout.aggregation,
+          type: "table",
         };
         changed = true;
       }
@@ -320,17 +320,16 @@ export function seedDisplayConfigForType(
       // in DSLPrinciplesReadme). Same root cause as the pivot case above: the
       // chart case writes a chart-shape `dslConfig` that survives a switch to
       // tabulator via the Visualize-as palette; the publisher then emits
-      // `tabulator('id') { type 'bar'; data([labelField:..., datasets:[...]]) }`
-      // and the tabulator parser rejects the alien `type`/`data` methods.
-      // Mirrors the Java emitter's empty-fallback at DashboardFileGenerator.java
-      // line 357-358 — `{ layout: 'fitColumns', autoColumns: true }`.
+      // `tabulator('id') { type 'bar'; data { ... } }`
+      // and the tabulator parser rejects the alien `type`/`data` keywords.
+      // Mirrors the Java emitter's empty fallback in DashboardFileGenerator.java:
+      // `options { layout 'fitColumns'; autoColumns true }`.
       const existing = (currentConfig.dslConfig ?? {}) as Record<string, unknown>;
       const hasCanonicalTabulator =
-        typeof existing.layout === "string" || Array.isArray(existing.columns);
+        (typeof existing.options === "object" && existing.options !== null) || Array.isArray(existing.columns);
       if (!hasCanonicalTabulator) {
         next.dslConfig = {
-          layout: "fitColumns",
-          autoColumns: true,
+          options: { layout: "fitColumns", autoColumns: true },
         };
         changed = true;
       }

@@ -10,24 +10,26 @@ pivotTable {
   cols 'year_quarter'
 
   // Value to aggregate
-  vals 'net_revenue'
+  values 'net_revenue'
 
   // Aggregation method
-  aggregatorName 'Sum'
+  aggregation 'sum'
 
   // Display as table
-  rendererName 'Table'
+  type 'table'
 
   // Sort alphabetically
   rowOrder 'key_a_to_z'
   colOrder 'key_a_to_z'
 
   // Explicit table/view name in ClickHouse
-  tableName 'vw_sales_detail'
+  table 'vw_sales_detail'
 
-  // Hide internal key from the UI (not useful for OLAP analysis)
-  hiddenAttributes 'sales_key'
+  options {
+    // Hide internal key from the UI (not useful for OLAP analysis)
+    hiddenAttributes 'sales_key'
 
-  // Hide non-aggregatable text fields from the value dropdown
-  hiddenFromAggregators 'sales_key', 'customer_country', 'customer_name', 'continent', 'category_name', 'product_name', 'employee_name', 'month_name', 'year_quarter', 'year', 'quarter'
+    // Hide non-aggregatable text fields from the value dropdown
+    hiddenFromAggregators 'sales_key', 'customer_country', 'customer_name', 'continent', 'category_name', 'product_name', 'employee_name', 'month_name', 'year_quarter', 'year', 'quarter'
+  }
 }

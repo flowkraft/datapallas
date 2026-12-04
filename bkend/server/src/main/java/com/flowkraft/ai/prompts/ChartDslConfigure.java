@@ -71,10 +71,10 @@ chart {
         order 0                       // drawing order (lower = drawn first)
       }
 
-      // Compact shorthand examples (all properties are native Chart.js)
-      dataset field: 'sales', label: 'Sales', backgroundColor: '#4e79a7', borderColor: '#4e79a7'
-      dataset field: 'profit', label: 'Profit', backgroundColor: '#e15759', borderColor: '#e15759', type: 'line'
-      dataset field: 'cost', label: 'Cost', backgroundColor: '#59a14f', borderColor: '#59a14f', fill: true, tension: 0.3
+      // Compact one-line examples (all properties are native Chart.js)
+      dataset { field 'sales'; label 'Sales'; backgroundColor '#4e79a7'; borderColor '#4e79a7' }
+      dataset { field 'profit'; label 'Profit'; backgroundColor '#e15759'; borderColor '#e15759'; type 'line' }
+      dataset { field 'cost'; label 'Cost'; backgroundColor '#59a14f'; borderColor '#59a14f'; fill true; tension 0.3 }
     }
   }
 

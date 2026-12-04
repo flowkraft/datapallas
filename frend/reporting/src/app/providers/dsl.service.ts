@@ -10,44 +10,72 @@ export interface ReportDataResult {
   truncated: boolean;
 }
 
-// Flat map matching tabulator.info constructor options directly
+/** One column as the tabulator DSL writes it: `label` is its heading; its other settings are Tabulator's. */
+export interface TabulatorColumnDto {
+  field?: string;
+  label?: string;
+  columns?: TabulatorColumnDto[]; // a column group's columns
+  [k: string]: unknown;
+}
+
+/** The parsed tabulator DSL: its height, whether its clicks filter, its Tabulator settings verbatim, its columns. */
 export interface TabulatorOptionsDto {
-  columns?: Array<{ title?: string; field?: string; [k: string]: any }>;
-  data?: Array<Record<string, any>>;
-  namedOptions?: Record<string, Record<string, any>>; // componentId → options for aggregator reports
-  [k: string]: any; // all other tabulator.info options (layout, height, pagination, etc.)
+  height?: string | number;
+  clicksFilter?: boolean;
+  options?: Record<string, any>; // the table's tabulator.info settings (layout, pagination, etc.)
+  columns?: TabulatorColumnDto[];
+  namedOptions?: Record<string, TabulatorOptionsDto>; // componentId → options for aggregator reports
+}
+
+/** What rb-tabulator's own `options`, `columns` and `clicksFilter` properties take: Tabulator's words. */
+export interface TabulatorProperties {
+  options: Record<string, unknown>;
+  columns?: Record<string, unknown>[];
+  clicksFilter: boolean;
+}
+
+/** A DSL column as Tabulator takes it: its `label` is Tabulator's `title`, in a group's columns too. */
+function tabulatorColumn(column: TabulatorColumnDto): Record<string, unknown> {
+  const { label, columns, ...rest } = column;
+  const out: Record<string, unknown> = { ...rest };
+  if (label !== undefined) out['title'] = label;
+  if (columns) out['columns'] = columns.map(tabulatorColumn);
+  return out;
+}
+
+/** rb-tabulator's properties made from a parsed tabulator DSL: the settings with its height, the columns in Tabulator's words. */
+export function tabulatorProperties(parsed: TabulatorOptionsDto): TabulatorProperties {
+  const options: Record<string, unknown> = { ...(parsed.options ?? {}) };
+  if (parsed.height !== undefined) options['height'] = parsed.height;
+  const properties: TabulatorProperties = { options, clicksFilter: parsed.clicksFilter === true };
+  if (parsed.columns?.length) properties.columns = parsed.columns.map(tabulatorColumn);
+  return properties;
 }
 
 export interface ChartOptionsDto {
   type?: string;
   labelField?: string; // Which column from reportData to use for X-axis labels
+  seriesField?: string; // Optional column whose values become one dataset each
   options?: any; // Chart.js options passthrough
-  labels?: string[]; // Explicit labels override
   datasets?: Array<{ field?: string; label?: string; type?: string; [k: string]: any }>; // Series/dataset configurations
-  data?: Array<Record<string, any>>; // Optional data override (defaults to reportData)
   namedOptions?: Record<string, ChartOptionsDto>; // componentId → options for aggregator reports
 }
 
 export interface PivotTableOptionsDto {
   rows?: string[]; // Fields to use as row headers
   cols?: string[]; // Fields to use as column headers
-  vals?: string[]; // Fields to aggregate on
-  aggregatorName?: string; // e.g., 'Count', 'Sum', 'Average', etc.
-  rendererName?: string; // e.g., 'Table', 'Table Heatmap', etc.
+  values?: string[]; // Fields to aggregate on
+  aggregation?: string; // a word: 'count', 'sum', 'average', ...
+  type?: string; // a word: 'table', 'heatmap', 'rowHeatmap', 'columnHeatmap', or a chart
   rowOrder?: string; // 'key_a_to_z', 'value_a_to_z', 'value_z_to_a'
   colOrder?: string; // 'key_a_to_z', 'value_a_to_z', 'value_z_to_a'
-  valueFilter?: { [attr: string]: { [value: string]: boolean } }; // Filter out specific values
-  options?: any; // Additional options
-  data?: Array<Record<string, any>>; // Optional data override
-  // UI control attributes
-  hiddenAttributes?: string[]; // Attributes hidden entirely
-  hiddenFromAggregators?: string[]; // Hidden from aggregator dropdown
-  hiddenFromDragDrop?: string[]; // Hidden from drag-drop
-  unusedOrientationCutoff?: number; // Layout threshold (default 85)
-  menuLimit?: number; // Max values in filter menu (default 500)
-  // Custom sorters and derived columns
-  sorters?: { [attr: string]: any }; // Custom sort order per attribute
-  derivedAttributes?: { [name: string]: string }; // Computed columns
+  rowTotals?: boolean;
+  colTotals?: boolean;
+  exclude?: Record<string, string[]>; // per field, the values left out
+  table?: string; // the table the server aggregates
+  // The pivot library's own tuning: hiddenAttributes, hiddenFromAggregators, hiddenFromDragDrop,
+  // menuLimit, unusedOrientationCutoff, sorters, derivedAttributes
+  options?: Record<string, unknown>;
   namedOptions?: Record<string, PivotTableOptionsDto>; // componentId → options for aggregator reports
 }
 

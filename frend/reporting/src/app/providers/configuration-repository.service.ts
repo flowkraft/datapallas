@@ -159,40 +159,35 @@ export interface CfgTmplFileInfo {
 
   // Parsed Tabulator DSL options — flat map matching tabulator.info constructor options
   tabulatorOptions?: {
-    columns?: Array<{ title?: string; field?: string; [k: string]: any }>;
-    data?: Array<Record<string, any>>;
-    [k: string]: any; // all other tabulator.info options (layout, height, pagination, etc.)
+    height?: string | number;
+    clicksFilter?: boolean;
+    options?: Record<string, any>; // the table's tabulator.info settings (layout, pagination, etc.)
+    columns?: Array<{ field?: string; label?: string; [k: string]: unknown }>;
   };
 
-  // Parsed Chart DSL options (type, labelField, options, labels, datasets, data)
+  // Parsed Chart DSL options (type, labelField, seriesField, options, datasets)
   chartOptions?: {
     type?: string;
     labelField?: string;
+    seriesField?: string;
     options?: any;
-    labels?: string[];
     datasets?: Array<{ field?: string; label?: string; color?: string; type?: string; [k: string]: any }>;
-    data?: Array<Record<string, any>>;
   };
 
   // Parsed Pivot Table DSL options
   pivotTableOptions?: {
     rows?: string[];
     cols?: string[];
-    vals?: string[];
-    aggregatorName?: string;
-    rendererName?: string;
+    values?: string[];
+    aggregation?: string;
+    type?: string;
     rowOrder?: string;
     colOrder?: string;
-    valueFilter?: Record<string, any>;
-    options?: any;
-    data?: Array<Record<string, any>>;
-    hiddenAttributes?: string[];
-    hiddenFromAggregators?: string[];
-    hiddenFromDragDrop?: string[];
-    unusedOrientationCutoff?: number;
-    menuLimit?: number;
-    sorters?: Record<string, any>;
-    derivedAttributes?: Record<string, string>;
+    rowTotals?: boolean;
+    colTotals?: boolean;
+    exclude?: Record<string, string[]>;
+    table?: string;
+    options?: Record<string, unknown>; // the pivot library's own tuning
   };
 }
 

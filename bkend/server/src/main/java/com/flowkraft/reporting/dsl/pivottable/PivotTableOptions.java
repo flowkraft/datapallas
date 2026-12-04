@@ -6,72 +6,53 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Pivot Table options DTO - aligned with react-pivottable API.
- * Used for frontend preview rendering.
+ * A pivot's settings as its DSL writes them: the fields on rows, columns and in the cells, the
+ * aggregation and display type as words, the values left out, and the pivot's own tuning.
  */
 public class PivotTableOptions {
-	// Row/Column/Value field selections
 	private List<String> rows = new ArrayList<>();
 	private List<String> cols = new ArrayList<>();
-	private List<String> vals = new ArrayList<>();
-	
-	// Aggregation
-	private String aggregatorName = "Count";
-	
-	// Renderer selection
-	private String rendererName = "Table";
-	
-	// Sorting
+	private List<String> values = new ArrayList<>();
+
+	/** How the cells are computed: {@code count}, {@code sum}, {@code average}, ... */
+	private String aggregation = "count";
+
+	/** How the pivot is shown: {@code table}, {@code heatmap}, {@code groupedColumnChart}, ... */
+	private String type = "table";
+
 	private String rowOrder = "key_a_to_z";
 	private String colOrder = "key_a_to_z";
 
 	// Totals: null leaves the renderer's own default (shown)
 	private Boolean rowTotals = null;
 	private Boolean colTotals = null;
-	
-	// Value filtering: { attrName: { value: true, ... }, ... }
-	private Map<String, Map<String, Boolean>> valueFilter = new LinkedHashMap<>();
-	
-	// Additional options passthrough
+
+	/** The values left out, per field: {@code { status: [Inactive, Pending] }}. */
+	private Map<String, List<String>> exclude = new LinkedHashMap<>();
+
+	/** The table or view the server aggregates, for the server engines. */
+	private String table = null;
+
+	/** The pivot's own tuning: hidden fields, menu limit, sort orders, derived fields. */
 	private Map<String, Object> options = new LinkedHashMap<>();
-	
-	// Optional data override
-	private List<Map<String, Object>> data = new ArrayList<>();
 
-	// UI control attributes
-	private List<String> hiddenAttributes = new ArrayList<>();
-	private List<String> hiddenFromAggregators = new ArrayList<>();
-	private List<String> hiddenFromDragDrop = new ArrayList<>();
-	private Integer unusedOrientationCutoff = null;
-	private Integer menuLimit = null;
-
-	// Server-side table/view name for DuckDB/ClickHouse aggregation
-	private String tableName = null;
-
-	// Custom sorters: { attrName: ['val1', 'val2', ...] } for custom order
-	private Map<String, Object> sorters = new LinkedHashMap<>();
-	
-	// Derived attributes: { newColName: 'expression' }
-	private Map<String, String> derivedAttributes = new LinkedHashMap<>();
-
-	// Named blocks for aggregator reports
+	/** One block per pivot of a report with several components. */
 	private Map<String, PivotTableOptions> namedOptions = new LinkedHashMap<>();
 
-	// Getters and setters
 	public List<String> getRows() { return rows; }
 	public void setRows(List<String> rows) { this.rows = rows; }
 
 	public List<String> getCols() { return cols; }
 	public void setCols(List<String> cols) { this.cols = cols; }
 
-	public List<String> getVals() { return vals; }
-	public void setVals(List<String> vals) { this.vals = vals; }
+	public List<String> getValues() { return values; }
+	public void setValues(List<String> values) { this.values = values; }
 
-	public String getAggregatorName() { return aggregatorName; }
-	public void setAggregatorName(String aggregatorName) { this.aggregatorName = aggregatorName; }
+	public String getAggregation() { return aggregation; }
+	public void setAggregation(String aggregation) { this.aggregation = aggregation; }
 
-	public String getRendererName() { return rendererName; }
-	public void setRendererName(String rendererName) { this.rendererName = rendererName; }
+	public String getType() { return type; }
+	public void setType(String type) { this.type = type; }
 
 	public String getRowOrder() { return rowOrder; }
 	public void setRowOrder(String rowOrder) { this.rowOrder = rowOrder; }
@@ -85,38 +66,32 @@ public class PivotTableOptions {
 	public Boolean getColTotals() { return colTotals; }
 	public void setColTotals(Boolean colTotals) { this.colTotals = colTotals; }
 
-	public Map<String, Map<String, Boolean>> getValueFilter() { return valueFilter; }
-	public void setValueFilter(Map<String, Map<String, Boolean>> valueFilter) { this.valueFilter = valueFilter; }
+	public Map<String, List<String>> getExclude() { return exclude; }
+	public void setExclude(Map<String, List<String>> exclude) { this.exclude = exclude; }
+
+	public String getTable() { return table; }
+	public void setTable(String table) { this.table = table; }
 
 	public Map<String, Object> getOptions() { return options; }
 	public void setOptions(Map<String, Object> options) { this.options = options; }
 
-	public List<Map<String, Object>> getData() { return data; }
-	public void setData(List<Map<String, Object>> data) { this.data = data; }
-
-	public List<String> getHiddenAttributes() { return hiddenAttributes; }
-	public void setHiddenAttributes(List<String> hiddenAttributes) { this.hiddenAttributes = hiddenAttributes; }
-
-	public List<String> getHiddenFromAggregators() { return hiddenFromAggregators; }
-	public void setHiddenFromAggregators(List<String> hiddenFromAggregators) { this.hiddenFromAggregators = hiddenFromAggregators; }
-
-	public List<String> getHiddenFromDragDrop() { return hiddenFromDragDrop; }
-	public void setHiddenFromDragDrop(List<String> hiddenFromDragDrop) { this.hiddenFromDragDrop = hiddenFromDragDrop; }
-
-	public Integer getUnusedOrientationCutoff() { return unusedOrientationCutoff; }
-	public void setUnusedOrientationCutoff(Integer unusedOrientationCutoff) { this.unusedOrientationCutoff = unusedOrientationCutoff; }
-
-	public Integer getMenuLimit() { return menuLimit; }
-	public void setMenuLimit(Integer menuLimit) { this.menuLimit = menuLimit; }
-
-	public String getTableName() { return tableName; }
-	public void setTableName(String tableName) { this.tableName = tableName; }
-
-	public Map<String, Object> getSorters() { return sorters; }
-	public void setSorters(Map<String, Object> sorters) { this.sorters = sorters; }
-
-	public Map<String, String> getDerivedAttributes() { return derivedAttributes; }
-	public void setDerivedAttributes(Map<String, String> derivedAttributes) { this.derivedAttributes = derivedAttributes; }
+	/** These settings as {@code /config} answers them: what the DSL set, in the DSL's words. */
+	public Map<String, Object> toConfigMap() {
+		Map<String, Object> out = new LinkedHashMap<>();
+		if (rows != null && !rows.isEmpty()) out.put("rows", rows);
+		if (cols != null && !cols.isEmpty()) out.put("cols", cols);
+		if (values != null && !values.isEmpty()) out.put("values", values);
+		if (aggregation != null) out.put("aggregation", aggregation);
+		if (type != null) out.put("type", type);
+		if (rowOrder != null) out.put("rowOrder", rowOrder);
+		if (colOrder != null) out.put("colOrder", colOrder);
+		if (rowTotals != null) out.put("rowTotals", rowTotals);
+		if (colTotals != null) out.put("colTotals", colTotals);
+		if (exclude != null && !exclude.isEmpty()) out.put("exclude", exclude);
+		if (table != null) out.put("table", table);
+		if (options != null && !options.isEmpty()) out.put("options", options);
+		return out;
+	}
 
 	public Map<String, PivotTableOptions> getNamedOptions() { return namedOptions; }
 	public void setNamedOptions(Map<String, PivotTableOptions> namedOptions) { this.namedOptions = namedOptions; }
