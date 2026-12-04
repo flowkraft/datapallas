@@ -300,6 +300,41 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
+  /** The Agora's own answer to `route`, changed by `change` (a state a running Agora cannot be put in by hand); until unchangeAgoraApi. */
+  public changeAgoraApi(route: RegExp, change: (json: Record<string, unknown>) => unknown): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.context().route(route, async (r) => {
+        const real = await r.fetch();
+        const json = (await real.json()) as Record<string, unknown>;
+        return r.fulfill({ response: real, contentType: 'application/json', body: JSON.stringify(change(json)) });
+      });
+    });
+  }
+
+  /** The Agora answers `route` itself again (after fakeAgoraApi or changeAgoraApi). */
+  public unchangeAgoraApi(route: RegExp): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.context().unroute(route);
+    });
+  }
+
+  /** A link that opens in a new tab: the tab is at `urlPath` and shows `shown` with `text`; then it is closed. */
+  public clickOpensNewTab(selector: string, urlPath: string, shown: string, text: string): FluentTesterAgora {
+    return this.step(async () => {
+      const [tab] = await Promise.all([
+        this.window.context().waitForEvent('page', { timeout: UI_TIMEOUT }),
+        this.window.locator(selector).click({ timeout: UI_TIMEOUT }),
+      ]);
+      try {
+        await tab.waitForLoadState('domcontentloaded');
+        expect(new URL(tab.url()).pathname).toBe(urlPath);
+        await expect(tab.locator(shown)).toContainText(text, { timeout: UI_TIMEOUT });
+      } finally {
+        await tab.close();
+      }
+    });
+  }
+
   /** In AI Providers: connects an account (picked in the accounts not connected yet) with this key, and the address for Other. */
   public connectAccount(account: string, key: string, baseUrl?: string): FluentTesterAgora {
     return this.step(async () => {
