@@ -1,0 +1,317 @@
+import { Browser, BrowserContext, Page } from 'playwright';
+import { expect } from '@playwright/test';
+import * as fs from 'fs';
+import * as path from 'path';
+
+import { FluentTester } from './fluent-tester';
+import { Helpers } from '../utils/helpers';
+import { SelfServicePortalsTestHelper } from './areas/self-service-portals-test-helper';
+import { ScriptBook, ScriptedAiProvider } from './scripted-ai-provider';
+import {
+  AI_HUB_APP_ID,
+  AI_HUB_BASE_URL,
+  VIEWPORT,
+  configureAiProvider,
+  connectChat2db,
+  openSettingsDialog,
+  teardownAiHub,
+  waitForAgentsSetUp,
+} from './chat-capture-helper';
+
+/*
+ * The testing language of the Agora (the AI Hub's start page): the steps a user takes there, in the pattern of
+ * fluent-tester.ts (a public step queues an action, a private do* step waits with expect), and chainable with its steps
+ * in one chain. Agora steps live here only, never in fluent-tester.ts.
+ *
+ * The start, shared by the Agora spec files:
+ *
+ *   const run = await AgoraStart.start(firstPage, book);   // the Agora started the user's way, the scripted AI provider
+ *                                                           // connected as the Other account, the agents set up
+ *   await run.agora.openChatPage('db').askOnChatPage('Draw the ER diagram').chatPageAnswerShouldContain('Orders');
+ *   ...
+ *   await AgoraStart.stop(firstPage, run);                  // in finally: the browser, the provider, the Agora
+ *
+ * The browser may ask the Agora (localhost) only. kroki.io (diagram pictures) and Mermaid from cdn.jsdelivr.net are answered
+ * in the browser (a small SVG, the local copy of Mermaid); any other host is refused and named, and the spec fails at
+ * noOutsideCallsSoFar() and at stop. A spec fakes the hub's own routes that would call a fixed outside address (Speech to
+ * Text models, the GPU cards) with fakeAgoraApi(), named in the spec.
+ */
+
+const UI_TIMEOUT = 30_000;
+/** A scripted answer is quick, but the first turn of an agent waits for Letta Code. */
+const ANSWER_TIMEOUT = 180_000;
+const AGORA_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', new URL(AI_HUB_BASE_URL).hostname]);
+const DIAGRAM_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="48" data-e2e="scripted-diagram">' +
+  '<rect width="160" height="48" fill="#eef"/><text x="10" y="29" font-size="13">scripted diagram</text></svg>';
+const MERMAID_LOCAL = path.join(__dirname, '..', '..', 'node_modules', 'mermaid', 'dist', 'mermaid.min.js');
+
+/** An element named by its id or its data-testid (each Agora file keeps its own choice). */
+export const named = (name: string): string => `[id="${name}"], [data-testid="${name}"]`;
+
+/** Every FluentTester step typed to return the Agora tester, so both languages chain in one chain (the class is the same). */
+type Rechained<T, R> = { [K in keyof T]: T[K] extends (...a: infer A) => FluentTester ? (...a: A) => R : T[K] };
+// eslint-disable-next-line @typescript-eslint/no-empty-interface
+interface FluentTesterSteps extends Rechained<FluentTester, FluentTesterAgora> {}
+const FluentTesterBase = FluentTester as unknown as new (window: Page) => FluentTesterSteps;
+
+export class FluentTesterAgora extends FluentTesterBase {
+  constructor(window: Page, private readonly outside: OutsideCalls | null = null) {
+    super(window);
+  }
+
+  private step(action: () => Promise<void>): FluentTesterAgora {
+    this.actions.push(action);
+    return this;
+  }
+
+  // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** Opens a page of the Agora by its path ("/agents", "/workspaces", ...). */
+  public gotoAgora(urlPath = '/'): FluentTesterAgora {
+    return this.step(() => this.doGotoAgora(urlPath));
+  }
+
+  /** Chat2DB ("db", Athena) or Finding Mnemo ("mnemo", Mnemosyne). */
+  public openChatPage(which: 'db' | 'mnemo'): FluentTesterAgora {
+    return this.step(async () => {
+      await this.doGotoAgora(`/chat2${which}`);
+      await expect(this.window.locator('#chat-input-textarea')).toBeVisible({ timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** Chat2DB connected to a DataPallas database connection (its code; none: the one selected). */
+  public connectChat2db(connectionCode?: string): FluentTesterAgora {
+    return this.step(async () => {
+      await connectChat2db(this.window, connectionCode);
+      await expect(this.window.locator('#connection-status')).toHaveAttribute('data-state', 'connected', { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** AI Crew's tabs: The Team or Meetings. */
+  public openAgentsTab(tab: 'team' | 'meetings'): FluentTesterAgora {
+    return this.step(async () => {
+      if (!new URL(this.window.url()).pathname.startsWith('/agents')) await this.doGotoAgora('/agents');
+      await this.window.locator(named(`agents-tab-${tab}`)).click({ timeout: UI_TIMEOUT });
+      await expect(this.window.locator(named(`agents-tab-${tab}`))).toHaveAttribute('aria-selected', 'true', { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** An agent's page, on one of its tabs. */
+  public openAgentPage(agent: string, tab: 'board' | 'details' | 'debug' = 'details'): FluentTesterAgora {
+    return this.step(async () => {
+      await this.doGotoAgora(`/agents/${agent}`);
+      await this.window.locator(named(`agent-tab-${tab}`)).click({ timeout: UI_TIMEOUT });
+      await expect(this.window.locator(named(`agent-tab-${tab}`))).toHaveAttribute('aria-selected', 'true', { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** Agents Events & Debug, all the agents together. */
+  public openAgentsDebug(): FluentTesterAgora {
+    return this.step(async () => {
+      await this.doGotoAgora('/agents-debug');
+      await expect(this.window.locator(named('agents-debug-page'))).toBeVisible({ timeout: UI_TIMEOUT });
+    });
+  }
+
+  // ── Asking the agents ────────────────────────────────────────────────────────────────────────────────────────────
+
+  /** Asks on the open chat page and waits until the answer has ended (done, error or stopped). */
+  public askOnChatPage(text: string): FluentTesterAgora {
+    return this.step(async () => {
+      const answers = this.window.locator('[data-testid="chat-message"][data-role="assistant"]');
+      const before = await answers.count();
+      await this.window.locator('#chat-input-textarea').fill(text);
+      await this.window.locator('#chat-input-textarea').press('Enter');
+      await expect(answers).toHaveCount(before + 1, { timeout: ANSWER_TIMEOUT });
+      await expect(answers.last()).toHaveAttribute('data-status', /^(done|error|stopped)$/, { timeout: ANSWER_TIMEOUT });
+    });
+  }
+
+  public chatPageAnswerShouldContain(text: string): FluentTesterAgora {
+    return this.step(async () => {
+      const last = this.window.locator('[data-testid="chat-message"][data-role="assistant"]').last();
+      await expect(last).toHaveAttribute('data-status', 'done', { timeout: UI_TIMEOUT });
+      await expect(last).toContainText(text, { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** The chat box (the chat widget) with an agent, from AI Crew. */
+  public openChatBox(agent: string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.doGotoAgora(`/agents?chat=${encodeURIComponent(agent)}`);
+      await expect(this.window.locator('[data-testid="hub-chat-input"]')).toBeVisible({ timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** Types in the chat box, sends, and waits until the agent's line has ended. */
+  public askInChatBox(text: string): FluentTesterAgora {
+    return this.step(async () => {
+      const answers = this.window.locator('[data-testid="hub-chat-line"][data-role="assistant"]');
+      const before = await answers.count();
+      await this.window.locator('[data-testid="hub-chat-input"]').fill(text);
+      await this.window.locator('[data-testid="hub-chat-send"]').click({ timeout: UI_TIMEOUT });
+      await expect(answers).toHaveCount(before + 1, { timeout: ANSWER_TIMEOUT });
+      await expect(answers.last()).toHaveAttribute('data-status', /^(done|error|stopped)$/, { timeout: ANSWER_TIMEOUT });
+    });
+  }
+
+  public chatBoxAnswerShouldContain(text: string): FluentTesterAgora {
+    return this.step(async () => {
+      const last = this.window.locator('[data-testid="hub-chat-line"][data-role="assistant"]').last();
+      await expect(last).toHaveAttribute('data-status', 'done', { timeout: UI_TIMEOUT });
+      await expect(last).toContainText(text, { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** The Agora window (P), on one of its tabs (an agent's key, or "plans"). */
+  public openAgoraWindow(tab?: string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.locator('body').press('p');
+      await expect(this.window.locator('[data-testid="hub-window"]')).toBeVisible({ timeout: UI_TIMEOUT });
+      if (tab) {
+        await this.window.locator(`[data-testid="hub-tab-${tab}"]`).click({ timeout: UI_TIMEOUT });
+        await expect(this.window.locator(`[data-testid="hub-tab-${tab}"]`)).toHaveAttribute('aria-selected', 'true', { timeout: UI_TIMEOUT });
+      }
+    });
+  }
+
+  // ── Team & AI Settings, the models window ────────────────────────────────────────────────────────────────────────
+
+  /** Team & AI Settings from the navbar gear, on one of its five tabs. */
+  public openTeamSettings(tab: 'providers' | 'prompts' | 'team' | 'stt' | 'voices' = 'providers'): FluentTesterAgora {
+    return this.step(async () => {
+      if (!(await this.window.locator('[data-testid="team-settings-tab-providers"]').isVisible())) {
+        if (!(await openSettingsDialog(this.window))) throw new Error('Team & AI Settings did not open from the navbar gear.');
+      }
+      await this.window.locator(`[data-testid="team-settings-tab-${tab}"]`).click({ timeout: UI_TIMEOUT });
+      await expect(this.window.locator(`[data-testid="team-settings-panel-${tab}"]`)).toBeVisible({ timeout: UI_TIMEOUT });
+    });
+  }
+
+  public closeTeamSettings(): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.keyboard.press('Escape');
+      await expect(this.window.locator('[data-testid="team-settings-tab-providers"]')).toBeHidden({ timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** In the open models window: searches the model, then Use and Yes (the window closes when it is saved). */
+  public pickModelInWindow(model: string, account = 'other'): FluentTesterAgora {
+    return this.step(async () => {
+      const win = this.window.locator('[data-testid="model-picker"]');
+      await win.locator('[data-testid="model-search"]').fill(model);
+      const row = win.locator(`[data-testid="model-row"][data-account="${account}"][data-model="${model}"]`).first();
+      await expect(row).toBeVisible({ timeout: UI_TIMEOUT });
+      await row.locator('[data-testid="model-use"]').click({ timeout: UI_TIMEOUT });
+      await row.locator('[data-testid="sure-yes"]').click({ timeout: UI_TIMEOUT });
+      await expect(win).toBeHidden({ timeout: ANSWER_TIMEOUT });
+    });
+  }
+
+  // ── The scripted provider, the fakes, the outside calls ──────────────────────────────────────────────────────────
+
+  /** The provider answered with this script (its turn, if given). */
+  public scriptShouldHaveAnswered(script: string, turn?: number): FluentTesterAgora {
+    return this.step(async () => {
+      await expect
+        .poll(() => ScriptedAiProvider.log().some((r) => r.script === script && (turn === undefined || r.turn === turn)), {
+          timeout: UI_TIMEOUT,
+          message: `the scripted provider never answered with "${script}"${turn ? ` turn ${turn}` : ''}`,
+        })
+        .toBe(true);
+    });
+  }
+
+  /** Answers the browser's calls to one of the hub's own routes with this JSON (for the routes behind which the hub calls
+   *  a fixed outside address). */
+  public fakeAgoraApi(route: string | RegExp, json: unknown, status = 200): FluentTesterAgora {
+    return this.step(async () => {
+      const match = typeof route === 'string' ? `${AI_HUB_BASE_URL}${route}` : route;
+      await this.window.context().route(match, (r) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(json) }));
+    });
+  }
+
+  public noOutsideCallsSoFar(): FluentTesterAgora {
+    return this.step(async () => {
+      expect(this.outside?.refused ?? [], 'the browser asked hosts outside the Agora').toEqual([]);
+    });
+  }
+
+  private async doGotoAgora(urlPath: string): Promise<void> {
+    await this.window.goto(`${AI_HUB_BASE_URL}${urlPath}`, { waitUntil: 'domcontentloaded', timeout: UI_TIMEOUT });
+  }
+}
+
+/** The browser's calls outside the Agora: the diagram pictures and Mermaid answered here, every other host refused and named. */
+export class OutsideCalls {
+  readonly refused: string[] = [];
+
+  static async install(context: BrowserContext): Promise<OutsideCalls> {
+    const calls = new OutsideCalls();
+    await context.route(
+      (url) => !AGORA_HOSTS.has(url.hostname) && /^https?:$/.test(url.protocol),
+      async (route) => {
+        const url = new URL(route.request().url());
+        if (url.hostname === 'kroki.io') {
+          return route.fulfill({ status: 200, contentType: 'image/svg+xml', body: DIAGRAM_SVG });
+        }
+        if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('mermaid') && fs.existsSync(MERMAID_LOCAL)) {
+          return route.fulfill({ status: 200, contentType: 'application/javascript', path: MERMAID_LOCAL });
+        }
+        calls.refused.push(`${route.request().method()} ${url.origin}${url.pathname}`);
+        return route.abort('blockedbyclient');
+      },
+    );
+    return calls;
+  }
+}
+
+export type AgoraRun = { browser: Browser; context: BrowserContext; page: Page; agora: FluentTesterAgora; outside: OutsideCalls };
+
+/** The start shared by the Agora spec files, and the stop. */
+export class AgoraStart {
+  /** The model of the scripted provider that becomes the agents' main model. */
+  static readonly MODEL = 'scripted-model-01';
+
+  /**
+   * Starts the Agora from DataPallas' Apps screen, the scripted provider with these scripts, and a browser signed in to
+   * DataPallas; connects the provider as the Other account, makes MODEL the main model, and waits for the agents.
+   */
+  static async start(firstPage: Page, book: ScriptBook | string): Promise<AgoraRun> {
+    await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
+    await ScriptedAiProvider.start(book);
+    const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT });
+    try {
+      const outside = await OutsideCalls.install(context);
+      // the Agora reaches DataPallas with the user's own session (its /api/dp proxy): the browser signs in like a person
+      await Helpers.signInBrowserContext(context);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await page.goto(`${AI_HUB_BASE_URL}/agents`, { waitUntil: 'domcontentloaded' });
+      if (!(await openSettingsDialog(page))) throw new Error('Team & AI Settings did not open on /agents.');
+      await configureAiProvider(page, AgoraStart.MODEL, {
+        account: 'other',
+        key: ScriptedAiProvider.API_KEY,
+        baseUrl: ScriptedAiProvider.BASE_URL,
+      });
+      await page.keyboard.press('Escape');
+      await waitForAgentsSetUp(page);
+      return { browser, context, page, agora: new FluentTesterAgora(page, outside), outside };
+    } catch (e) {
+      await browser.close().catch(() => {});
+      throw e;
+    }
+  }
+
+  /** Closes the browser, stops the provider and the Agora; then fails if the browser asked a host outside the Agora. */
+  static async stop(firstPage: Page, run: AgoraRun | null): Promise<void> {
+    try {
+      await teardownAiHub(firstPage, run?.browser ?? null);
+    } finally {
+      ScriptedAiProvider.stop();
+    }
+    if (run?.outside.refused.length) {
+      throw new Error(`The browser asked hosts outside the Agora:\n  ${run.outside.refused.join('\n  ')}`);
+    }
+  }
+}

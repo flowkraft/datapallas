@@ -73,45 +73,55 @@ export async function openSettingsDialog(page: Page): Promise<boolean> {
     });
 }
 
+/** An AI Providers account to connect: its id, its key, and its address (Other only). */
+export type AiAccount = { account: string; key: string; baseUrl?: string };
+
 /**
- * With Settings open: save E2E_AI_API_KEY on the E2E_AI_ACCOUNT account, then make E2E_AI_MODEL the agents' main model. Throws on
- * any step that doesn't take when a real key is set. Leaves the dialog open.
+ * With Settings open: save the key (and the address, for Other) on the account, then make the model the agents' main model.
+ * By default the run's E2E_AI_ACCOUNT with E2E_AI_API_KEY and E2E_AI_MODEL; the Agora specs give the scripted provider.
+ * Throws on any step that doesn't take when a key is given. Leaves the dialog open.
  */
-export async function configureAiProvider(page: Page, model: string = E2E_AI_MODEL): Promise<void> {
-  const strict = !!E2E_AI_API_KEY;
+export async function configureAiProvider(
+  page: Page,
+  model: string = E2E_AI_MODEL,
+  ai: AiAccount = { account: E2E_AI_ACCOUNT, key: E2E_AI_API_KEY },
+): Promise<void> {
+  const { account: accountId, key, baseUrl } = ai;
+  const strict = !!key;
   const t0 = Date.now();
   const mark = (label: string) => console.log(`[cfg +${((Date.now() - t0) / 1000).toFixed(1)}s] ${label}`);
 
   // the accounts not connected yet are one dropdown: the account picked there shows its key form (connected already: no option, its line is there)
-  await page.locator('#ai-account-pick').selectOption(E2E_AI_ACCOUNT, { timeout: 6000 }).catch(() => {});
-  const account = page.locator(`#ai-account-${E2E_AI_ACCOUNT}`);
+  await page.locator('#ai-account-pick').selectOption(accountId, { timeout: 6000 }).catch(() => {});
+  const account = page.locator(`#ai-account-${accountId}`);
   await account.waitFor({ state: 'visible', timeout: 8000 });
   await account.scrollIntoViewIfNeeded().catch(() => {});
-  mark(`account ${E2E_AI_ACCOUNT} shown`);
+  mark(`account ${accountId} shown`);
 
   if (!strict) {
-    console.warn('[cfg] E2E_AI_API_KEY empty — skipping key/model.');
+    console.warn('[cfg] no key given (E2E_AI_API_KEY empty) — skipping key/model.');
     return;
   }
 
   if (!model) throw new Error('[cfg] E2E_AI_MODEL is not set: name one of the account\'s models (Settings > AI Providers lists them).');
-  const keyInput = page.locator(`#ai-account-key-${E2E_AI_ACCOUNT}`);
-  await keyInput.fill(E2E_AI_API_KEY);
+  if (baseUrl) await page.locator(`#ai-account-base-url-${accountId}`).fill(baseUrl);
+  const keyInput = page.locator(`#ai-account-key-${accountId}`);
+  await keyInput.fill(key);
   if (!(await keyInput.inputValue())) throw new Error('[cfg] API key field did not populate');
-  await page.locator(`#ai-account-save-${E2E_AI_ACCOUNT}`).click({ timeout: 6000 });
+  await page.locator(`#ai-account-save-${accountId}`).click({ timeout: 6000 });
   await page
-    .locator(`#ai-account-status-${E2E_AI_ACCOUNT}[data-connected="true"]`)
+    .locator(`#ai-account-status-${accountId}[data-connected="true"]`)
     .waitFor({ state: 'visible', timeout: 20_000 })
-    .catch(() => { throw new Error(`[cfg] the ${E2E_AI_ACCOUNT} account did not show "connected" after Save.`); });
+    .catch(() => { throw new Error(`[cfg] the ${accountId} account did not show "connected" after Save.`); });
   mark('key saved (kept by the key-proxy)');
 
   // Change opens the models window: the model searched, then Use and Yes make it the default at once (the window closes)
   await page.locator('#ai-main-model-change').click({ timeout: 6000 });
   const win = page.locator('[data-testid="model-picker"]');
   await win.locator('[data-testid="model-search"]').fill(model);
-  const row = win.locator(`[data-testid="model-row"][data-account="${E2E_AI_ACCOUNT}"][data-model="${model}"]`).first();
+  const row = win.locator(`[data-testid="model-row"][data-account="${accountId}"][data-model="${model}"]`).first();
   await row.waitFor({ state: 'visible', timeout: 30_000 })
-    .catch(() => { throw new Error(`[cfg] the models window does not list "${model}" for ${E2E_AI_ACCOUNT}.`); });
+    .catch(() => { throw new Error(`[cfg] the models window does not list "${model}" for ${accountId}.`); });
   if (await row.locator('[data-testid="model-current"]').count()) await win.locator('[data-testid="model-picker-close"]').click();
   else {
     await row.locator('[data-testid="model-use"]').click({ timeout: 6000 });
