@@ -3690,6 +3690,12 @@ if [ "${1:-}" = "--inside" ]; then
   #   - the dev image is built here and not left to the product's `compose up` (which builds only
   #     what is missing): it carries node_modules, and those have to match today's package.json.
   #     With the layer cache warm it takes seconds.
+  #   - it runs as the production image's user, uid 1001 (nextjs, nogroup): the key-proxy (uid 1001 too) reads
+  #     the files the hub writes with mode 600, and the hub's volumes, shared with dp-dev's Agora (one compose
+  #     project per host), keep one owner. As root (the dev stage's default) the hub wrote them root-owned, the
+  #     key-proxy could not read its config, and no agent's model call got through (the Agora e2e, 2026-12-04).
+  #     So next dev's output is the checkout's ui-startpage/.next (gitignored), given to that user, and not a
+  #     volume the image fills as root.
   # Docker creates the mount points of the nested mounts (config/_internal, workspace, data) inside
   # the bind-mounted folder, so a few empty untracked directories appear under ui-startpage.
   aihub_from_sources() {
@@ -3714,7 +3720,9 @@ s = open(f, newline='').read()
 i, j = s.index("\n  ai-hub-frend:\n"), s.index("\n  ai-hub-tools:\n")
 blk = s[i:j]
 # already pointed at the sources: dev --live starting again on the same testground (an e2e run starts from a fresh one)
-if "      target: devserver\n" in blk: sys.exit(0)
+if "      target: devserver\n" in blk:
+    sys.exit(0 if '    user: "1001:65533"\n' in blk else
+             "pointed at the sources by an older dp-ci.sh, without the hub's user: the next e2e run makes a fresh testground")
 def one(old, new):
     global blk
     assert blk.count(old) == 1, old
@@ -3722,16 +3730,20 @@ def one(old, new):
 # the dev stage of the app's own Dockerfile, built from the sources in this checkout
 one("      context: ./ui-startpage\n      dockerfile: Dockerfile\n",
     "      context: %s\n      dockerfile: Dockerfile\n      target: devserver\n" % u)
-# its own tag, so the production image of this app is never overwritten
+# its own tag, so the production image of this app is never overwritten; the production image's user and group
+# (nextjs, nogroup), so every file the hub writes is the one it writes in production
 one("    container_name: flowkraft-ai-hub-frend\n",
-    "    container_name: flowkraft-ai-hub-frend\n    image: ai-hub-ai-hub-frend:dev\n")
-# `next dev` compiles what is asked for; the modules and the build output stay in the container
-one("      - NODE_ENV=production\n", "      - NODE_ENV=development\n")
+    '    container_name: flowkraft-ai-hub-frend\n    image: ai-hub-ai-hub-frend:dev\n    user: "1001:65533"\n')
+# `next dev` compiles what is asked for; that uid has no home in the dev image, npm and next keep their few files there
+one("      - NODE_ENV=production\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
+# the modules stay in the container; next dev writes into the sources' .next, given to that user below
 one("    volumes:\n",
-    "    volumes:\n      - %s:/app\n      - /app/node_modules\n      - /app/.next\n" % u)
+    "    volumes:\n      - %s:/app\n      - /app/node_modules\n" % u)
 open(f, "w", newline='').write(s[:i] + blk + s[j:])
 AIHUBPY
-    echo "AI_HUB_FROM_SOURCES=$u (image ai-hub-ai-hub-frend:dev, stage devserver)"
+    mkdir -p "$u/.next" && chown -R 1001:65533 "$u/.next" ||
+      { echo "!!! ai-hub: could not give $u/.next to the hub's user"; return 1; }
+    echo "AI_HUB_FROM_SOURCES=$u (image ai-hub-ai-hub-frend:dev, stage devserver, user 1001)"
   }
 
   # app_image_current_in_runner <compose folder> <folder under _apps>: in a runner (E2E_RUNNER), the app's images are
@@ -4133,12 +4145,9 @@ HTML
   # its compose service mounts Letta Code's token, the key-proxy's files, Letta Code's data and the voice keys. (It was
   # `next dev` inside this container, which had none of them, so every agent showed "not on Letta Code yet".)
   # The route stays $DEV_CONTAINER:$AI_HUB_PORT: tcp_forward passes it on to the container.
-  # Two things differ from the e2e loop lane, because here the container keeps the app's real volumes:
-  #   - it runs as the hub's user, uid 1001, as the production image does: the key-proxy (uid 1001 too) reads the files
-  #     the hub writes with mode 600, and the hub's data has to stay writable for the production image;
-  #   - so next dev's output is the checkout's ui-startpage/.next (gitignored), given to that user, and not a volume
-  #     the image fills as root. node_modules comes from the image just built: the old container's anonymous volume
-  #     goes with it (compose rm -v), or it would outlive a package.json change.
+  # It runs as the hub's user, uid 1001, with next dev's output in the sources' .next, as the e2e loop lane does
+  # (aihub_from_sources). node_modules comes from the image just built: the old container's anonymous volume goes
+  # with it (compose rm -v), or it would outlive a package.json change.
   # The Agora's containers have fixed names, one set per host, and they belong to dp-dev: a private dev site
   # (DP_DEV_CONTAINER) keeps `next dev` in its own container (ai_hub_next_dev), as before.
   # Packaging still builds the hub the production way; this is only the dev lane. Never fatal: a dev server
@@ -4148,26 +4157,6 @@ HTML
     local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
     local t="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub"
     aihub_from_sources || { echo "ai-hub: not started"; return 0; }
-    python3 - "$t/docker-compose.yml" <<'AIHUBDEVPY' || { echo "ai-hub: could not give the container the hub's user, not started"; return 0; }
-import sys
-f = sys.argv[1]
-s = open(f, newline='').read()
-i, j = s.index("\n  ai-hub-frend:\n"), s.index("\n  ai-hub-tools:\n")
-blk = s[i:j]
-if '    user: "1001:65533"\n' in blk: sys.exit(0)
-def one(old, new):
-    global blk
-    assert blk.count(old) == 1, old
-    blk = blk.replace(old, new)
-# the production image's user and group (nextjs, nogroup), so every file the hub writes is the one it writes in production
-one("    image: ai-hub-ai-hub-frend:dev\n", '    image: ai-hub-ai-hub-frend:dev\n    user: "1001:65533"\n')
-# that uid has no home in the dev image; npm and next keep their few files there
-one("      - NODE_ENV=development\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
-# next dev writes into the sources' .next (given to that user below) instead of a root-owned volume
-one("      - /app/.next\n", "")
-open(f, "w", newline='').write(s[:i] + blk + s[j:])
-AIHUBDEVPY
-    mkdir -p "$u/.next" && chown -R 1001:65533 "$u/.next" || { echo "ai-hub: could not give $u/.next to the hub's user, not started"; return 0; }
     # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
     (cd "$t" && docker compose rm -sfv ai-hub-frend >/dev/null 2>&1; docker compose up -d ai-hub-frend) ||
       { echo "ai-hub: docker compose up ai-hub-frend failed, not started"; return 0; }
