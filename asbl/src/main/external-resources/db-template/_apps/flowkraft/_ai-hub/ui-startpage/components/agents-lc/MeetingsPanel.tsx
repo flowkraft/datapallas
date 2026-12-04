@@ -61,7 +61,7 @@ export function MeetingsPanel({ cards, talk, open, pad }: { cards: CardView[]; t
   return (
     <div className="flex flex-col gap-4" id="meetings-panel">
       {call?.kind === "meeting" && call.meeting ? <MeetingView call={call} m={call.meeting} pad={pad} />
-        : call?.kind === "meeting" && call.status !== "ended" ? <div className="flex items-center gap-2 text-sm py-6"><span className="loading loading-spinner loading-sm" />The meeting is starting…</div>
+        : call?.kind === "meeting" && call.status !== "ended" ? <div className="flex items-center gap-2 text-sm py-6" id="meetings-starting"><span className="loading loading-spinner loading-sm" />The meeting is starting…</div>
         : call?.kind === "call" ? (
           <>
             {pad && call.status !== "ended" && <PadBar room={call.room} padAt={call.padAt ?? 0} />}
@@ -136,7 +136,7 @@ function NewCall({ cards }: { cards: CardView[] }) {
         <button type="button" className="btn btn-primary" id="meetings-start" disabled={!picked.length || busy} onClick={() => void start()}>
           {busy && <span className="loading loading-spinner loading-xs" />}{meeting ? "Start the meeting" : "Start the call"}
         </button>
-        <span className="text-sm" aria-live="polite">{err ? <span className="text-error">{err}</span> : <span className="text-base-content/60">Not in a call</span>}</span>
+        <span className="text-sm" aria-live="polite" id="meetings-start-status" data-state={err ? "error" : "idle"}>{err ? <span className="text-error">{err}</span> : <span className="text-base-content/60">Not in a call</span>}</span>
       </div>
     </div>
   );
@@ -176,13 +176,13 @@ function MemberCard({ k, m, on, t, onPick, onChanged }: { k: string; m: MeetingV
   return (
     <div id={`meeting-tile-${k}`} data-current={current}
       className={`flex gap-3 items-start p-2 rounded-box border ${current ? "border-primary bg-primary/10" : "border-base-300"} ${m.picked === k ? "ring-2 ring-secondary" : ""} ${saying ? "shadow-lg" : ""}`}>
-      <button type="button" className="shrink-0 rounded-full" disabled={!on} aria-label={`Speak with ${nameOf(k)}`}
+      <button type="button" className="shrink-0 rounded-full" data-testid={`meeting-speak-with-${k}`} disabled={!on} aria-label={`Speak with ${nameOf(k)}`}
         title={current ? "You speak with this agent: a line that names nobody goes to it" : "Click: your next line that names nobody goes to this agent"} onClick={onPick}>
         <Face agent={k} size={56} />
       </button>
       <div className="flex flex-col gap-0.5 min-w-0 flex-1 text-xs">
         <div className="text-sm">
-          <span className="font-semibold">{nameOf(k)}</span>{m.facilitator === k ? " ★" : ""}
+          <span className="font-semibold" data-testid={`meeting-name-${k}`} data-chair={m.facilitator === k}>{nameOf(k)}</span>{m.facilitator === k ? " ★" : ""}
           {current && <span className="opacity-70"> (current)</span>}{m.observers.includes(k) && <span className="opacity-70"> observer</span>}
         </div>
         {ROLE[k] && <div className="opacity-70 truncate">{ROLE[k]}</div>}
@@ -236,14 +236,14 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
   };
   const lines = (
     <>
-      {!m.lines.length && <div className="text-sm opacity-60 py-4 text-center">{on ? `Speak or type. A line that names nobody goes to ${nameOf(m.talkingTo)}; "everyone" asks all; a name asks that agent.` : "Nothing was said."}</div>}
+      {!m.lines.length && <div className="text-sm opacity-60 py-4 text-center" id="meeting-transcript-none">{on ? `Speak or type. A line that names nobody goes to ${nameOf(m.talkingTo)}; "everyone" asks all; a name asks that agent.` : "Nothing was said."}</div>}
       {m.lines.map((l) => (
         <div key={l.id} className={`py-1 text-sm ${l.tag ? "opacity-70 italic text-xs" : ""}`} data-testid="meeting-line" data-who={l.who}>
-          {l.who !== "note" && <span className="font-semibold mr-1">{nameOf(l.who)}{l.via === "typed" ? " (typed)" : ""}:</span>}
-          <span className={`whitespace-pre-wrap ${l.who === "you" && lookOf(fb, l.text).junk ? "opacity-55 line-through" : ""}`}>{l.text}</span>
+          {l.who !== "note" && <span className="font-semibold mr-1" data-testid="meeting-line-who">{nameOf(l.who)}{l.via === "typed" ? " (typed)" : ""}:</span>}
+          <span data-testid="meeting-line-text" className={`whitespace-pre-wrap ${l.who === "you" && lookOf(fb, l.text).junk ? "opacity-55 line-through" : ""}`}>{l.text}</span>
           {l.status === "streaming" && !l.text && <span className="loading loading-dots loading-xs ml-1" />}
-          {l.status === "error" && <span className="text-error text-xs ml-2">{l.error}</span>}
-          {l.tag === "edited" && <span className="text-xs opacity-60 ml-1">(corrected)</span>}
+          {l.status === "error" && <span className="text-error text-xs ml-2" data-testid="meeting-line-error">{l.error}</span>}
+          {l.tag === "edited" && <span className="text-xs opacity-60 ml-1" data-testid="meeting-line-corrected">(corrected)</span>}
           {on && (!l.tag || l.tag === "edited") && l.who !== "note" && !!l.text.trim() && (l.who === "you" || l.status === "done") && (
             <FeedbackBar scope={`room:${m.room}`} members={members} nameOf={nameOf} text={l.text} who={l.who === "you" ? "user" : l.who} whisper={l.via === "spoken"} testId="meeting-feedback"
               onEditLine={l.who === "you" ? (to) => meetingAction("edit-line", { from: l.text, to }) : undefined} />
@@ -257,7 +257,7 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
     <div className="flex flex-col gap-3 border border-base-300 rounded-box p-3" id="meeting-live" data-room={m.room}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="font-semibold text-lg truncate" id="meeting-title">{m.title}</div>
-        <span className={`badge badge-sm ${on ? "badge-success" : "badge-ghost"}`}>{call.status === "connecting" ? "connecting" : on ? "on" : "over"}</span>
+        <span id="meeting-state" data-state={call.status === "connecting" ? "connecting" : on ? "on" : "over"} className={`badge badge-sm ${on ? "badge-success" : "badge-ghost"}`}>{call.status === "connecting" ? "connecting" : on ? "on" : "over"}</span>
         {on && <span className="text-xs opacity-70" id="meeting-mode">{call.mode} mode</span>}
         <span className="flex-1" />
         {call.todo && <StickyNote list={call.todo} onOpen={() => setTodoOpen(true)} />}
@@ -283,12 +283,12 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
                 <div key={`${k}-${q.id}`} className="flex items-center gap-2" data-testid="meeting-queued">
                   <span className="opacity-70">Waiting for {nameOf(k)}:</span>
                   {editing?.id === q.id
-                    ? <><input className="input input-bordered input-xs flex-1" value={editing.text} onChange={(e) => setEditing({ id: q.id, text: e.target.value })} />
-                      <button type="button" className="btn btn-xs btn-primary" onClick={() => { void act(meetingAction("edit", { id: q.id, text: editing.text })); setEditing(null); }}>Save</button>
-                      <button type="button" className="btn btn-xs btn-ghost" onClick={() => setEditing(null)}>Cancel</button></>
-                    : <><span className="truncate flex-1">{q.text}</span>
-                      {q.editable && <button type="button" className="btn btn-xs btn-ghost" title="Correct it before the agent reads it" onClick={() => setEditing({ id: q.id, text: q.text })}>✎</button>}
-                      {q.editable && <button type="button" className="btn btn-xs btn-ghost" title="Remove it: as never said" onClick={() => void act(meetingAction("drop", { id: q.id }))}>✕</button>}</>}
+                    ? <><input className="input input-bordered input-xs flex-1" data-testid="meeting-queued-edit-text" value={editing.text} onChange={(e) => setEditing({ id: q.id, text: e.target.value })} />
+                      <button type="button" className="btn btn-xs btn-primary" data-testid="meeting-queued-edit-save" onClick={() => { void act(meetingAction("edit", { id: q.id, text: editing.text })); setEditing(null); }}>Save</button>
+                      <button type="button" className="btn btn-xs btn-ghost" data-testid="meeting-queued-edit-cancel" onClick={() => setEditing(null)}>Cancel</button></>
+                    : <><span className="truncate flex-1" data-testid="meeting-queued-text">{q.text}</span>
+                      {q.editable && <button type="button" className="btn btn-xs btn-ghost" data-testid="meeting-queued-edit" title="Correct it before the agent reads it" onClick={() => setEditing({ id: q.id, text: q.text })}>✎</button>}
+                      {q.editable && <button type="button" className="btn btn-xs btn-ghost" data-testid="meeting-queued-drop" title="Remove it: as never said" onClick={() => void act(meetingAction("drop", { id: q.id }))}>✕</button>}</>}
                 </div>
               )))}
             </div>
@@ -296,8 +296,8 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
           {m.dym && on && (
             <div className="alert alert-info py-2 text-sm" role="dialog" aria-label="Did you mean?" data-testid="meeting-dym">
               <span>{nameOf(m.dym.agent)} heard “{m.dym.heard}”. Did you mean:</span>
-              {m.dym.options.map((o) => <button key={o} type="button" className="btn btn-xs" onClick={() => { closeDidYouMean(); void act(sendTyped(`I meant: ${o}`, block())); }}>{o}</button>)}
-              <button type="button" className="btn btn-xs btn-ghost" onClick={closeDidYouMean}>Close</button>
+              {m.dym.options.map((o) => <button key={o} type="button" className="btn btn-xs" data-testid="meeting-dym-option" onClick={() => { closeDidYouMean(); void act(sendTyped(`I meant: ${o}`, block())); }}>{o}</button>)}
+              <button type="button" className="btn btn-xs btn-ghost" data-testid="meeting-dym-close" onClick={closeDidYouMean}>Close</button>
             </div>
           )}
           {!on && m.minutes?.state === "writing" && <div className="text-xs opacity-70" id="meeting-minutes-writing"><span className="loading loading-spinner loading-xs mr-1" />{nameOf(m.minutes.writer)} is writing the minutes (the History has them when ready).</div>}
@@ -381,11 +381,11 @@ function History({ n, onOpen }: { n: number; onOpen: (room: string) => void }) {
     <div className="flex flex-col gap-2" id="meetings-history">
       <div className="flex items-center gap-2">
         <h3 className="font-semibold">History</h3>
-        <span className="text-xs opacity-60">{data ? `${data.total} call(s) and meeting(s)` : ""}</span>
+        <span className="text-xs opacity-60" id="meetings-history-total">{data ? `${data.total} call(s) and meeting(s)` : ""}</span>
         <input className="input input-bordered input-xs ml-auto w-48" id="meetings-history-search" placeholder="Search the transcripts" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
       </div>
-      {err && <div className="text-xs text-error">{err}</div>}
-      {data && !data.items.length && <div className="text-sm opacity-60">{q ? "Nothing found." : "No calls or meetings yet."}</div>}
+      {err && <div className="text-xs text-error" id="meetings-history-error">{err}</div>}
+      {data && !data.items.length && <div className="text-sm opacity-60" id="meetings-history-none">{q ? "Nothing found." : "No calls or meetings yet."}</div>}
       {data?.items.map((i) => (
         <div key={i.room} role="button" tabIndex={0} className="flex items-center gap-3 p-2 rounded-box border border-base-300 hover:bg-base-200 cursor-pointer" data-testid="history-row" data-room={i.room}
           onClick={() => onOpen(i.room)} onKeyDown={(e) => { if (e.key === "Enter") onOpen(i.room); }}>
@@ -393,7 +393,7 @@ function History({ n, onOpen }: { n: number; onOpen: (room: string) => void }) {
           <div className="flex -space-x-1">{i.agents.slice(0, 4).map((a) => <Face key={a} agent={a} size={20} />)}</div>
           <div className="flex-1 min-w-0">
             <div className="text-sm font-semibold truncate"><HistoryTitle room={i.room} title={titleOf(i)} onSaved={() => setK((x) => x + 1)} onError={setErr} /></div>
-            <div className="text-xs opacity-60 truncate">{when(i.startedAt)} · {i.messages} line(s){i.endedAt ? "" : " · on, or not ended"}{i.minutes?.state === "ok" ? " · minutes" : ""}{i.snippet ? ` · “${i.snippet}”` : ""}</div>
+            <div className="text-xs opacity-60 truncate" data-testid="history-row-info">{when(i.startedAt)} · {i.messages} line(s){i.endedAt ? "" : " · on, or not ended"}{i.minutes?.state === "ok" ? " · minutes" : ""}{i.snippet ? ` · “${i.snippet}”` : ""}</div>
           </div>
           {i.todo && <TodoChip count={i.todo} testid="history-todo" onOpen={(e) => { e.stopPropagation(); openTodo(i.room); }} />}
         </div>
@@ -401,9 +401,9 @@ function History({ n, onOpen }: { n: number; onOpen: (room: string) => void }) {
       {todo && <TodoListModal list={todo} nameOf={nameOf} onClose={() => setTodo(null)} />}
       {data && data.pages > 1 && (
         <div className="join self-center">
-          <button type="button" className="btn btn-xs join-item" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
-          <span className="btn btn-xs join-item btn-disabled">{data.page} / {data.pages}</span>
-          <button type="button" className="btn btn-xs join-item" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>›</button>
+          <button type="button" className="btn btn-xs join-item" id="meetings-history-prev" disabled={page <= 1} onClick={() => setPage(page - 1)}>‹</button>
+          <span className="btn btn-xs join-item btn-disabled" id="meetings-history-page">{data.page} / {data.pages}</span>
+          <button type="button" className="btn btn-xs join-item" id="meetings-history-next" disabled={page >= data.pages} onClick={() => setPage(page + 1)}>›</button>
         </div>
       )}
     </div>
@@ -450,10 +450,10 @@ function Details({ room, onClose, onChanged }: { room: string; onClose: () => vo
             <button type="button" className="btn btn-sm btn-primary" id="history-continue" disabled={busy || d.live} title={d.live ? "It is on now" : "The same call or meeting again; the agents get a recap"} onClick={() => setAsk("continue")}>Continue</button>
           </>}
       </>}>
-      {err && <div className="text-error text-xs mb-2">{err}</div>}
-      {!d ? (!err && <span className="loading loading-spinner loading-sm" />) : (
+      {err && <div className="text-error text-xs mb-2" id="history-error">{err}</div>}
+      {!d ? (!err && <span className="loading loading-spinner loading-sm" id="history-loading" />) : (
         <>
-          <div className="text-xs opacity-70 mb-2">{when(d.startedAt)}{d.endedAt ? ` – ${when(d.endedAt)}` : ""} · {d.mode === "text" ? "text" : "voice"} · {d.agents.map((a) => nameOf(a) + (a === d.facilitator ? " (facilitator)" : "") + (d.observers.includes(a) ? " (observer)" : "")).join(", ")}</div>
+          <div className="text-xs opacity-70 mb-2" id="history-info">{when(d.startedAt)}{d.endedAt ? ` – ${when(d.endedAt)}` : ""} · {d.mode === "text" ? "text" : "voice"} · {d.agents.map((a) => nameOf(a) + (a === d.facilitator ? " (facilitator)" : "") + (d.observers.includes(a) ? " (observer)" : "")).join(", ")}</div>
           {d.kind === "meeting" && (
             <div className="join mb-2">
               <button type="button" className={`btn btn-xs join-item ${tab === "transcript" ? "btn-active" : ""}`} id="history-tab-transcript" onClick={() => setTab("transcript")}>Transcript</button>
@@ -463,7 +463,7 @@ function Details({ room, onClose, onChanged }: { room: string; onClose: () => vo
           {tab === "minutes" && d.kind === "meeting" ? <MinutesTab key={d.room} room={d.room} empty={!said} nameOf={nameOf} /> : (
             <div className="flex flex-col gap-1" id="history-transcript">
               {d.lines.map((l, i) => (
-                <div key={i} className={`text-sm ${l.tag ? "text-xs italic opacity-70" : ""}`}>
+                <div key={i} className={`text-sm ${l.tag ? "text-xs italic opacity-70" : ""}`} data-testid="history-line" data-who={l.who}>
                   {l.tag === "continued" ? <div className="divider text-xs my-1">Continued {when(l.ts)}</div> : <><span className="font-semibold mr-1">{nameOf(l.who)}:</span><span className="whitespace-pre-wrap">{l.text}</span>{l.edited && <span className="text-xs opacity-60 ml-1">(corrected)</span>}</>}
                 </div>
               ))}
