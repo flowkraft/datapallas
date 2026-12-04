@@ -9,6 +9,9 @@
     "test:typescript": "node src/test/run-lane.mjs typescript",
     "test:python": "node src/test/run-lane.mjs python",
     "server": "mvn -q test-compile exec:exec",
+    "report:openapi": "tsx report/openapi.ts",
+    "report:routes": "tsx report/routes-openapi.ts",
+    "report:cli": "mvn -q test-compile exec:exec@cli-help",
     "lint": "eslint . && tsc --noEmit && node src/test/run-lane.mjs ruff src/test/python",
     "lint:ai-hub-python": "node src/test/run-lane.mjs ruff ../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/helpers/chat2db/py ../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/.skills"
   },

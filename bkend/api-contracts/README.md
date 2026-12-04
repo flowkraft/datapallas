@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:51:28Z, tmux kraft-dp-api-contracts): RUNNING — TODO 15 ticked (13 areas, 19 moves with their TODOs, the area rule test green); TODO 16 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:57:06Z, tmux kraft-dp-api-contracts): RUNNING — TODO 16 ticked (report:openapi, report:routes, report:cli run once, green); TODO 17 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1974,12 +1974,21 @@ Phase 1, the safety net:
 
 Phase 2, the report:
 
-- [ ] 16. The machine-readable specs the report embeds. `npm run report:openapi` (the report's scripts are in
+- [x] 16. The machine-readable specs the report embeds. `npm run report:openapi` (the report's scripts are in
   `report/`), a separate step that the test run never calls, starts the server the way the tests do (`npm run
   server`), signs in, saves springdoc's `/v3/api-docs` into `target/contracts-report/`; it is written and run once
   (TESTS; ports on 127.0.0.1 only). Next to it: an OpenAPI file for the Agora's routes, written from
   `agora/routes.txt` and `agents/routes.txt`; the CLI's help text per command, from picocli. Done when: the scripts
   exist, `package.json` names them, and the note says how the report behaves when no springdoc spec exists yet.
+  Ticked 2026-12-04: `npm run report:openapi` (`report/openapi.ts`) uses a running `npm run server` or starts one the
+  same way (127.0.0.1, a free port), signs in with the installation's API key, saves `/v3/api-docs` (OpenAPI 3.1.0,
+  151 paths) into `target/contracts-report/openapi/rest.json` and stops what it started; run once (113 s).
+  `npm run report:routes` writes `openapi/agora.json` (33 paths) and `agents.json` (30) from the routes files, Next.js
+  segments as path parameters, no bodies (the contracts hold none); `npm run report:cli` (`CliHelp`, a pom execution
+  `cli-help`) writes picocli's help of each of the 29 commands into `cli/`. eslint and tsc clean. With no springdoc
+  spec yet, the report (TODO 17) shows the REST API from `rest/endpoints.txt` alone, with a warning that names
+  `npm run report:openapi`; it never starts a server itself. Choices: the scripts are TypeScript run by tsx (tsc
+  checks them: `report/` is in tsconfig); the CLI help is picocli's usage text without colours, a file per command.
 - [ ] 17. The static HTML report (the owner, 20:41). `npm run report` (also run by the module's Maven `package` phase;
   never fails the build) writes `target/contracts-report/index.html`: a left menu, one entry per API, the public APIs
   first; a click shows in the right area what a reader expects of that API: what it is for, who calls it, its area,
