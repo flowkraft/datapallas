@@ -102,6 +102,11 @@ export class ScriptedAiProvider {
     ScriptedAiProvider.docker(['rm', '-f', ScriptedAiProvider.CONTAINER], 60_000, true);
   }
 
+  /** Whether its container runs and it answers (/health). */
+  static answers(): boolean {
+    return ScriptedAiProvider.ask('/health', true) !== null;
+  }
+
   /** GETs a path of it from inside its container (no host port); null when it does not answer and `quiet`. */
   private static ask(urlPath: string, quiet = false): string | null {
     const r = ScriptedAiProvider.docker(

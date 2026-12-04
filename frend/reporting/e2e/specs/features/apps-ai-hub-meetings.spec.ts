@@ -1,6 +1,5 @@
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { MEETINGS_SCRIPTS, MINUTES_DECISION, SAY, TODO_ITEMS, TOPIC } from './apps-ai-hub-meetings.scripts';
 
 /**
@@ -17,12 +16,8 @@ const NEW_NAME = 'Invoices page: the stack';
 
 test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  const theAgora = new AgoraFile(MEETINGS_SCRIPTS);
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** New call on the Meetings tab: these agents, a topic, a facilitator if given, typed from the start; it is on. */
   const startTyped = (agents: string[], topic: string, facilitator?: string) => {
     let steps = agora().gotoAgora('/agents').openAgentsTab('meetings').click('#meetings-tab-new');
@@ -45,13 +40,12 @@ test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, MEETINGS_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    await AgoraStart.stop(firstPage, run);
+    await theAgora.tearDown();
   });
 
   test('A user starts a typed call with Hermes from the Meetings tab, asks him, and ends it', async () => {

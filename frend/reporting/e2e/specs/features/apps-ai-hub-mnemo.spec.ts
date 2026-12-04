@@ -1,6 +1,5 @@
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { LEARNING_DB, LEARNING_DB_TINY, LEO, LESSON, MNEMO_SCRIPTS } from './apps-ai-hub-mnemo.scripts';
 
 /**
@@ -12,12 +11,8 @@ const AGORA_TEST_MS = 15 * 60_000;
 
 test.describe('Agora: Finding Mnemo (Mnemosyne)', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  const theAgora = new AgoraFile(MNEMO_SCRIPTS);
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** Her page, connected to the learning database, with the SQL panel open. */
   const atTheLesson = () =>
     agora()
@@ -36,13 +31,12 @@ test.describe('Agora: Finding Mnemo (Mnemosyne)', () => {
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, MNEMO_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    await AgoraStart.stop(firstPage, run);
+    await theAgora.tearDown();
   });
 
   test('Leo finds the learning databases first on her page and connects the Northwind Co one', async () => {

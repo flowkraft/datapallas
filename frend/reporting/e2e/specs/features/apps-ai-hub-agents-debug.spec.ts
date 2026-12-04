@@ -1,7 +1,6 @@
 import * as fs from 'fs';
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { ScriptedAiProvider } from '../../helpers/scripted-ai-provider';
 import { A2A_TEXT, AGENTS_DEBUG_SCRIPTS, ASK, FOLDERS_IN_HQ, HERMES_REPLY } from './apps-ai-hub-agents-debug.scripts';
 
@@ -18,12 +17,12 @@ const SKILL_FOR_HERMES = '[data-testid="skill-cell-hermes-datapallas-scripting"]
 
 test.describe('Agora: Agents Events & Debug', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  // the folders his journeys write, removed before the file's journeys and after them
+  const theAgora = new AgoraFile(AGENTS_DEBUG_SCRIPTS, {
+    setUp: () => fs.rmSync(agentsHqFile(FOLDERS_IN_HQ), { recursive: true, force: true }),
+    tearDown: () => fs.rmSync(agentsHqFile(FOLDERS_IN_HQ), { recursive: true, force: true }),
+  });
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** Asked from the agent's page Chat, in the chat box; the box minimized after the answer. */
   const ask = (steps: FluentTesterAgora, agent: string, text: string) =>
     steps
@@ -51,18 +50,12 @@ test.describe('Agora: Agents Events & Debug', () => {
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    fs.rmSync(agentsHqFile(FOLDERS_IN_HQ), { recursive: true, force: true });
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, AGENTS_DEBUG_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    try {
-      await AgoraStart.stop(firstPage, run);
-    } finally {
-      fs.rmSync(agentsHqFile(FOLDERS_IN_HQ), { recursive: true, force: true });
-    }
+    await theAgora.tearDown();
   });
 
   test('After a user works with Hephaestus and Athena, the page shows each one\'s latest at a glance and opens Athena\'s Debug tab', async () => {

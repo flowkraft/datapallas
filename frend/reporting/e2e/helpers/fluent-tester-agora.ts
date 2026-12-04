@@ -1,5 +1,6 @@
 import { Browser, BrowserContext, ElectronApplication, Page } from 'playwright';
-import { expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestType } from '@playwright/test';
+import { expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestInfo, TestType, test as playwrightTest } from '@playwright/test';
+import type { Suite, TestCase } from '@playwright/test/reporter';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -24,13 +25,14 @@ import {
  * fluent-tester.ts (a public step queues an action, a private do* step waits with expect), and chainable with its steps
  * in one chain. Agora steps live here only, never in fluent-tester.ts.
  *
- * The start, shared by the Agora spec files:
+ * The start, shared by the Agora spec files, once per file (AgoraFile, at the end of this file):
  *
- *   const run = await AgoraStart.start(firstPage, book);   // the Agora started the user's way, the scripted AI provider
- *                                                           // connected as the Other account, the agents set up
- *   await run.agora.openChatPage('db').askOnChatPage('Draw the ER diagram').chatPageAnswerShouldContain('Orders');
- *   ...
- *   await AgoraStart.stop(firstPage, run);                  // in finally: the browser, the provider, the Agora
+ *   const theAgora = new AgoraFile(book);                   // the scripted AI provider's scripts for the file
+ *   test.beforeAll(async ({ beforeAfterAll }) => { await theAgora.setUp(beforeAfterAll); });   // the Agora started
+ *                                       // the user's way, the provider connected as the Other account, the agents set up
+ *   test.afterAll(async () => { await theAgora.tearDown(); });   // after the file's last test: the browser, the
+ *                                                                // provider, the Agora
+ *   await theAgora.agora().openChatPage('db').askOnChatPage('Draw the ER diagram').chatPageAnswerShouldContain('Orders');
  *
  * The browser may ask the Agora (localhost) only. kroki.io (diagram pictures) and Mermaid from cdn.jsdelivr.net are answered
  * in the browser (a small SVG, the local copy of Mermaid); any other host is refused and named, and the spec fails at
@@ -483,25 +485,48 @@ export class AgoraStart {
   static readonly MODEL = 'scripted-model-01';
 
   /**
-   * The DataPallas window (Electron) or page (web) of the worker, in the clean state on its start screen: what the
-   * per-test fixture gives a test, for a spec file that starts the Agora once in beforeAll.
+   * The DataPallas window (Electron) or page (web) of the worker on its start screen. In the clean state when
+   * `cleanState` (what the per-test fixture gives a test), for a spec file that starts the Agora once in beforeAll. A
+   * worker that takes over the file's Agora keeps the state the file's run made (its database connection, the Agora
+   * running): the clean state empties DataPallas' config.
    */
-  static async dataPallasPage(worker: DataPallasWorker): Promise<Page> {
+  static async dataPallasPage(worker: DataPallasWorker, cleanState = true): Promise<Page> {
     const page = 'firstWindow' in worker
       ? await (Helpers.currentElectronApp ?? worker).firstWindow()
       : worker.context.pages()[0];
-    await Helpers.restoreDocumentBursterCleanState(false);
+    if (cleanState) await Helpers.restoreDocumentBursterCleanState(false);
     await new FluentTester(page).signInIfLoginFormIsShown().gotoStartScreen();
     return page;
   }
 
-  /**
-   * Starts the Agora from DataPallas' Apps screen, the scripted provider with these scripts, and a browser signed in to
-   * DataPallas; connects the provider as the Other account, makes MODEL the main model, and waits for the agents.
-   */
+  /** Starts the Agora from DataPallas' Apps screen and the scripted provider with these scripts, then connect(). */
   static async start(firstPage: Page, book: ScriptBook | string): Promise<AgoraRun> {
     await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
     await ScriptedAiProvider.start(book);
+    return AgoraStart.connect();
+  }
+
+  /**
+   * Takes over the Agora an earlier worker started for the same file: the file's scripts back in the provider (a
+   * journey may have swapped them), then connect() as at the start (a failed journey may have left another main model).
+   */
+  static async takeOver(book: ScriptBook | string): Promise<AgoraRun> {
+    ScriptedAiProvider.useScripts(book);
+    return AgoraStart.connect();
+  }
+
+  /** Whether the scripted provider and the Agora still answer. */
+  static async isUp(firstPage: Page): Promise<boolean> {
+    if (!ScriptedAiProvider.answers()) return false;
+    const r = await firstPage.request.get(AI_HUB_BASE_URL, { maxRedirects: 0, timeout: 10_000 }).catch(() => null);
+    return !!r && r.status() < 500;
+  }
+
+  /**
+   * A browser signed in to DataPallas, on the Agora: connects the provider as the Other account, makes MODEL the main
+   * model, and waits for the agents.
+   */
+  private static async connect(): Promise<AgoraRun> {
     // a fake microphone (a tone), allowed: the screens that record (Speech to Text's Try them) and the calls need one;
     // the clipboard, for the Copy buttons a user pastes from
     const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT }, {
@@ -542,5 +567,169 @@ export class AgoraStart {
     if (run?.outside.refused.length) {
       throw new Error(`The browser asked hosts outside the Agora:\n  ${run.outside.refused.join('\n  ')}`);
     }
+  }
+
+  /** Closes this worker's browser and leaves the Agora and the provider up, for the next worker; fails as stop does. */
+  static async leave(run: AgoraRun | null): Promise<void> {
+    if (!run) return;
+    await run.context.close().catch((e) => console.error('[CLEANUP] close browser:', e));
+    await run.browser.close().catch((e) => console.error('[CLEANUP] close browser:', e));
+    if (run.outside.refused.length) {
+      throw new Error(`The browser asked hosts outside the Agora:\n  ${run.outside.refused.join('\n  ')}`);
+    }
+  }
+}
+
+/** What AgoraFile keeps between the workers of a run: a file in the run's output folder, which Playwright empties when a run starts. */
+type AgoraFileState = {
+  /** The spec file whose Agora is up (one file, so one set of scripts). */
+  file: string;
+  /** The file's own setUp has run: its tearDown is due after the file's last test. */
+  ownSetUp?: boolean;
+  /** The Agora started for the file. */
+  up?: boolean;
+  /** The start's error: every test of the file reports it, and nobody starts the Agora again for the file in this run. */
+  error?: { message: string; stack?: string };
+};
+
+/**
+ * One spec file's Agora: started once for all the file's tests, and stopped after its last test. Every test runs and
+ * reports its own result: none is skipped because the start or another test failed (the owner, 2026-12-04 21:57Z), and
+ * the Agora is not started for each test (22:03Z).
+ *
+ * Playwright replaces the worker after a failed test: the old worker runs afterAll, the new one beforeAll again, and a
+ * beforeAll that throws skips the file's tests after it. So:
+ *   - setUp (beforeAll) never throws. It starts the Agora, or takes over the one an earlier worker started for this file
+ *     (a browser of its own, signed in, connected again). A start that failed keeps its error: agora() throws it in each
+ *     test of the file at once, and the start is not tried again;
+ *   - tearDown (afterAll) after a test that is not the file's last closes only this worker's browser, for the next
+ *     worker to take the Agora over. After the file's last test it stops the Agora and the provider and does the
+ *     file's own cleanup.
+ *
+ *   const theAgora = new AgoraFile(SCRIPTS, { setUp: (firstPage) => ..., tearDown: (firstPage) => ... });
+ *   const agora = () => theAgora.agora();
+ *   test.beforeAll(async ({ beforeAfterAll }) => { await theAgora.setUp(beforeAfterAll); });
+ *   test.afterAll(async () => { await theAgora.tearDown(); });
+ */
+export class AgoraFile {
+  private firstPage: Page | null = null;
+  private run: AgoraRun | null = null;
+  private failure: Error | null = null;
+
+  constructor(
+    private readonly book: ScriptBook | string,
+    /** The file's own setup and cleanup (its files, a database connection): once each, with the start and the stop. */
+    private readonly own: { setUp?: (firstPage: Page) => unknown; tearDown?: (firstPage: Page) => unknown } = {},
+  ) {}
+
+  /** The Agora steps, in this worker's browser; the start's error when the file's Agora did not start. */
+  agora(): FluentTesterAgora {
+    return this.started().agora;
+  }
+
+  /** This worker's page on the Agora. */
+  page(): Page {
+    return this.started().page;
+  }
+
+  /** The file's beforeAll. Never throws: see the class. */
+  async setUp(worker: DataPallasWorker): Promise<void> {
+    const file = playwrightTest.info().file;
+    const was = AgoraFile.readState();
+    const ours = was?.file === file ? was : null;
+    if (ours?.error) {
+      this.failure = new Error(`The Agora did not start for this file (an earlier worker started it): ${ours.error.message}`);
+      if (ours.error.stack) this.failure.stack = `${this.failure.message}\n${ours.error.stack.split('\n').slice(1).join('\n')}`;
+      // for the stop after the file's last test
+      this.firstPage = await AgoraStart.dataPallasPage(worker, false).catch(() => null);
+      return;
+    }
+    if (ours?.up) {
+      try {
+        this.firstPage = await AgoraStart.dataPallasPage(worker, false);
+        if (await AgoraStart.isUp(this.firstPage)) {
+          this.run = await AgoraStart.takeOver(this.book);
+          return;
+        }
+        console.warn('[agora] the Agora an earlier worker started for this file no longer answers: starting it again');
+      } catch (e) {
+        this.failure = e as Error; // this worker's: the next one takes the Agora over again
+        return;
+      }
+    }
+    if (was && !ours) console.warn(`[agora] ${path.basename(was.file)} left its Agora up (its last afterAll did not run): this start replaces it`);
+    const state: AgoraFileState = { file, ownSetUp: ours?.ownSetUp };
+    try {
+      AgoraFile.writeState(state);
+      if (!this.firstPage) this.firstPage = await AgoraStart.dataPallasPage(worker);
+      if (!state.ownSetUp) {
+        await this.own.setUp?.(this.firstPage);
+        state.ownSetUp = true;
+        AgoraFile.writeState(state);
+      }
+      this.run = await AgoraStart.start(this.firstPage, this.book);
+      AgoraFile.writeState({ ...state, up: true });
+    } catch (e) {
+      this.failure = e as Error;
+      AgoraFile.writeState({ ...state, error: { message: this.failure.message, stack: this.failure.stack } });
+    }
+  }
+
+  /** The file's afterAll: see the class. */
+  async tearDown(): Promise<void> {
+    if (!AgoraFile.isFilesLastTest()) {
+      await AgoraStart.leave(this.run);
+      return;
+    }
+    const state = AgoraFile.readState();
+    const ownSetUp = state?.file === playwrightTest.info().file && !!state.ownSetUp;
+    try {
+      if (this.firstPage) await AgoraStart.stop(this.firstPage, this.run);
+      else console.error('[CLEANUP] no DataPallas page in this worker: the Agora is left for the next start to stop');
+    } finally {
+      try {
+        if (ownSetUp && this.firstPage) await this.own.tearDown?.(this.firstPage);
+        else if (ownSetUp) console.error('[CLEANUP] no DataPallas page in this worker: the file\'s own cleanup is not done');
+      } finally {
+        fs.rmSync(AgoraFile.statePath(), { force: true });
+      }
+    }
+  }
+
+  private started(): AgoraRun {
+    if (this.run) return this.run;
+    throw this.failure ?? new Error('The Agora is not up: the file\'s beforeAll did not run.');
+  }
+
+  /**
+   * Whether the test that just ran is the last one this run has for its file. Playwright does not say it in public: its
+   * worker keeps the file's tests filtered to the ones it was given, the ones still to run (1.41: the test case is
+   * TestInfo._test). Without that (another Playwright), every afterAll counts as the file's last: the Agora stops after a
+   * failed test and the next worker starts it again.
+   */
+  private static isFilesLastTest(): boolean {
+    const info = playwrightTest.info() as TestInfo & { _test?: TestCase };
+    let suite: Suite | undefined = info._test?.parent;
+    if (!suite) return true;
+    while (suite.parent) suite = suite.parent;
+    const tests = suite.allTests();
+    return tests[tests.length - 1]?.id === info.testId;
+  }
+
+  private static statePath(): string {
+    return path.join(playwrightTest.info().project.outputDir, 'agora-file.json');
+  }
+
+  private static readState(): AgoraFileState | null {
+    try {
+      return JSON.parse(fs.readFileSync(AgoraFile.statePath(), 'utf-8')) as AgoraFileState;
+    } catch {
+      return null;
+    }
+  }
+
+  private static writeState(state: AgoraFileState): void {
+    fs.mkdirSync(path.dirname(AgoraFile.statePath()), { recursive: true });
+    fs.writeFileSync(AgoraFile.statePath(), JSON.stringify(state, null, 2));
   }
 }

@@ -1,9 +1,8 @@
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { ScriptedAiProvider } from '../../helpers/scripted-ai-provider';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { ASK, CHAT_BOX_SCRIPTS, FREIGHT_WIDGET_ID, HEADLINE, LONG_NOTES, dashboardScript } from './apps-ai-hub-chat-box.scripts';
 
 /**
@@ -23,29 +22,21 @@ const STEP = 60;
 
 test.describe('Agora: the chat box', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  let dbCreated = false;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  // the test database's connection in DataPallas, made before the file's journeys and deleted after them
+  const theAgora = new AgoraFile(CHAT_BOX_SCRIPTS, {
+    setUp: (firstPage) => ConnectionsTestHelper.createAndAssertNewDatabaseConnection(new FluentTester(firstPage), DB_NAME, 'sqlite'),
+    tearDown: (firstPage) => ConnectionsTestHelper.deleteAndAssertDatabaseConnection(new FluentTester(firstPage), DB_FILE, 'sqlite'),
+  });
+  const agora = (): FluentTesterAgora => theAgora.agora();
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(new FluentTester(firstPage), DB_NAME, 'sqlite');
-    dbCreated = true;
-    run = await AgoraStart.start(firstPage, CHAT_BOX_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    try {
-      await AgoraStart.stop(firstPage, run);
-    } finally {
-      if (dbCreated) await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(new FluentTester(firstPage), DB_FILE, 'sqlite');
-    }
+    await theAgora.tearDown();
   });
 
   test('On any page a user opens the chat box with Alt+2, asks Athena, minimizes it to its button and finds the answer again', async () => {
@@ -150,8 +141,7 @@ test.describe('Agora: the chat box', () => {
       .click('#btnNewCanvas')
       .waitOnElementToBecomeVisible('#selectConnection')
       .dropDownSelectOptionHavingValue('#selectConnection', DB_CODE);
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    const canvasId = decodeURIComponent(new URL(run.page.url()).pathname.split('/').pop() ?? '');
+    const canvasId = decodeURIComponent(new URL(theAgora.page().url()).pathname.split('/').pop() ?? '');
     // her turn calls her canvas script on this canvas, made now
     ScriptedAiProvider.useScripts({ ...CHAT_BOX_SCRIPTS, scripts: [...CHAT_BOX_SCRIPTS.scripts, dashboardScript(canvasId, DB_CODE)] });
     await agora()

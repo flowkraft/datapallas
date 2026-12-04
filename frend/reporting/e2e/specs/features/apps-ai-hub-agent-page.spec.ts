@@ -1,7 +1,6 @@
 import * as fs from 'fs';
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { AGENT_PAGE_SCRIPTS, ASK, BOARD_IN_HQ, CARDS, NOTE } from './apps-ai-hub-agent-page.scripts';
 
 /**
@@ -17,12 +16,12 @@ const HIS_NOTE = `#agent-memory-files [data-testid="agent-memory-file"][data-fil
 
 test.describe('Agora: an agent\'s page (Hermes)', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  // his board's file, removed before the file's journeys and after them
+  const theAgora = new AgoraFile(AGENT_PAGE_SCRIPTS, {
+    setUp: () => fs.rmSync(agentsHqFile(BOARD_IN_HQ), { force: true }),
+    tearDown: () => fs.rmSync(agentsHqFile(BOARD_IN_HQ), { force: true }),
+  });
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** His page, on one of its tabs. */
   const hisPage = (tab: 'board' | 'details' | 'debug') => agora().openAgentPage('hermes', tab);
   /** From his page's Chat, asked in his chat box; the box minimized after his answer (it covers the page's bottom right). */
@@ -39,18 +38,12 @@ test.describe('Agora: an agent\'s page (Hermes)', () => {
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    fs.rmSync(agentsHqFile(BOARD_IN_HQ), { force: true });
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, AGENT_PAGE_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    try {
-      await AgoraStart.stop(firstPage, run);
-    } finally {
-      fs.rmSync(agentsHqFile(BOARD_IN_HQ), { force: true });
-    }
+    await theAgora.tearDown();
   });
 
   test('On Hermes\' page a user sees he has no board yet, asks him from Chat to take a task, and finds it on his Board tab', async () => {

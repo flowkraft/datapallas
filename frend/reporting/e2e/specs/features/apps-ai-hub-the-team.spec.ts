@@ -1,7 +1,6 @@
 import * as fs from 'fs';
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { ASK, CARDS, COUNTRIES, PLANS_DIR_IN_HQ, TEAM_SCRIPTS, boardInHq, planPath } from './apps-ai-hub-the-team.scripts';
 
 /**
@@ -26,12 +25,12 @@ function removeTheirFiles(): void {
 
 test.describe('Agora: Data Greeks (AI Crew), The Team', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  // the plans and boards their journeys write, removed before the file's journeys and after them
+  const theAgora = new AgoraFile(TEAM_SCRIPTS, {
+    setUp: () => removeTheirFiles(),
+    tearDown: () => removeTheirFiles(),
+  });
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** The Team tab; Athena plans and Hephaestus takes the France load, each asked in the chat box its card's Chat opens. */
   const theyPlan = () =>
     agora()
@@ -59,18 +58,12 @@ test.describe('Agora: Data Greeks (AI Crew), The Team', () => {
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    removeTheirFiles();
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, TEAM_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    try {
-      await AgoraStart.stop(firstPage, run);
-    } finally {
-      removeTheirFiles();
-    }
+    await theAgora.tearDown();
   });
 
   test('A user meets the team on its cards, chats with Athena and Hephaestus from theirs, and sees their Kanban boards in short', async () => {

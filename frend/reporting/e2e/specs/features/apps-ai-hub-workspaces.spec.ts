@@ -1,7 +1,6 @@
 import * as fs from 'fs';
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import {
   ASK, DIAGRAM_FILE, HER_FOLDER, MOCKUP_FILE, MOCKUP_ROW, MOCKUP_TITLE, WORKSPACES_SCRIPTS, inHq,
 } from './apps-ai-hub-workspaces.scripts';
@@ -31,12 +30,12 @@ function removeHerFiles(): void {
 
 test.describe('Agora: The Agents\' Offices', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  // her two files, removed before the file's journeys and after them
+  const theAgora = new AgoraFile(WORKSPACES_SCRIPTS, {
+    setUp: () => removeHerFiles(),
+    tearDown: () => removeHerFiles(),
+  });
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** Athena draws the mockup, asked in her chat box on the Offices page; the page read again shows it. */
   const sheDraws = () =>
     agora()
@@ -53,18 +52,12 @@ test.describe('Agora: The Agents\' Offices', () => {
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    removeHerFiles();
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, WORKSPACES_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    try {
-      await AgoraStart.stop(firstPage, run);
-    } finally {
-      removeHerFiles();
-    }
+    await theAgora.tearDown();
   });
 
   test('A user asks Athena for a page mockup, finds it in her office, and reads its code beside the page it draws', async () => {

@@ -1,6 +1,5 @@
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { ScriptedAiProvider } from '../../helpers/scripted-ai-provider';
 import { SETTINGS_SCRIPTS, STT_MODELS, STT_TRY, gpuOffers } from './apps-ai-hub-settings.scripts';
 
@@ -15,22 +14,17 @@ const AGORA_TEST_MS = 15 * 60_000;
 
 test.describe('Agora: Team & AI Settings', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  const theAgora = new AgoraFile(SETTINGS_SCRIPTS);
+  const agora = (): FluentTesterAgora => theAgora.agora();
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, SETTINGS_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    await AgoraStart.stop(firstPage, run);
+    await theAgora.tearDown();
   });
 
   test('An admin tests the connected AI account and sees the models it offers', async () => {

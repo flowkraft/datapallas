@@ -1,8 +1,7 @@
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, FluentTesterAgora, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import { CHAT2DB_SCRIPTS, NORTHWIND, QUESTION, SQL } from './apps-ai-hub-chat2db.scripts';
 
 /**
@@ -19,31 +18,23 @@ const LAST_ANSWER = '#chat-assistant-last';
 
 test.describe('Agora: Chat2DB (Athena)', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  let dbCreated = false;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  // the test database's connection in DataPallas, made before the file's journeys and deleted after them
+  const theAgora = new AgoraFile(CHAT2DB_SCRIPTS, {
+    setUp: (firstPage) => ConnectionsTestHelper.createAndAssertNewDatabaseConnection(new FluentTester(firstPage), DB_NAME, 'sqlite'),
+    tearDown: (firstPage) => ConnectionsTestHelper.deleteAndAssertDatabaseConnection(new FluentTester(firstPage), DB_FILE, 'sqlite'),
+  });
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** Athena's page, connected to the test database, with Send Tables on. */
   const connected = () => agora().connectChat2db(DB_CODE);
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    await ConnectionsTestHelper.createAndAssertNewDatabaseConnection(new FluentTester(firstPage), DB_NAME, 'sqlite');
-    dbCreated = true;
-    run = await AgoraStart.start(firstPage, CHAT2DB_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    try {
-      await AgoraStart.stop(firstPage, run);
-    } finally {
-      if (dbCreated) await ConnectionsTestHelper.deleteAndAssertDatabaseConnection(new FluentTester(firstPage), DB_FILE, 'sqlite');
-    }
+    await theAgora.tearDown();
   });
 
   test('A user connects the database, asks who the best customers are, and reads the SQL, the table and its count', async () => {

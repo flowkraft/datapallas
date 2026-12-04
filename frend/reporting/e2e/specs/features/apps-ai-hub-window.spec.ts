@@ -1,7 +1,6 @@
 import * as fs from 'fs';
-import { Page } from '@playwright/test';
 import { Constants } from '../../utils/constants';
-import { AgoraRun, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
+import { AgoraFile, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
 import {
   ASK, BOARD_CARDS, BOARD_FILE_IN_HQ, COUNTRIES, PLANS_DIR_IN_HQ, TODOS, WINDOW_SCRIPTS, planFile, planPath,
 } from './apps-ai-hub-window.scripts';
@@ -30,12 +29,12 @@ function removeAthenasPlans(): void {
 
 test.describe('Agora: the Agora window, the board and the plans', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  let firstPage: Page;
-  let run: AgoraRun | null = null;
-  const agora = (): FluentTesterAgora => {
-    if (!run) throw new Error('The Agora did not start (see beforeAll).');
-    return run.agora;
-  };
+  // her plans and board, removed before the file's journeys and after them
+  const theAgora = new AgoraFile(WINDOW_SCRIPTS, {
+    setUp: () => removeAthenasPlans(),
+    tearDown: () => removeAthenasPlans(),
+  });
+  const agora = (): FluentTesterAgora => theAgora.agora();
   /** Athena plans the monthly sales report of each country, in her chat box. */
   const athenaPlans = () =>
     agora()
@@ -56,18 +55,12 @@ test.describe('Agora: the Agora window, the board and the plans', () => {
 
   test.beforeAll(async ({ beforeAfterAll }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    removeAthenasPlans();
-    firstPage = await AgoraStart.dataPallasPage(beforeAfterAll);
-    run = await AgoraStart.start(firstPage, WINDOW_SCRIPTS);
+    await theAgora.setUp(beforeAfterAll);
   });
 
   test.afterAll(async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    try {
-      await AgoraStart.stop(firstPage, run);
-    } finally {
-      removeAthenasPlans();
-    }
+    await theAgora.tearDown();
   });
 
   test('A user asks Athena to plan, goes through her Kanban board as slides, and opens the plan\'s TODO from a card', async () => {
