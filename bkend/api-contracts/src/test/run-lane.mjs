@@ -5,7 +5,7 @@
 // needs only a JDK, Node and Python 3 with venv. The TypeScript lane also builds the web components' bundle its widget
 // tests load, when it is missing or older than its sources: the package build (asbl) builds it only later.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,8 @@ const repoDir = join(moduleDir, '..', '..');
 const lane = process.argv[2];
 const componentsDir = join(repoDir, 'frend', 'rb-webcomponents');
 const bundle = join(componentsDir, 'dist', 'rb-webcomponents.umd.js');
+/** Where each lane writes its results per test, for the contracts report (report/build.ts). */
+const laneReports = join(moduleDir, 'target', 'lane-reports');
 
 /** The npm packages each lane imports: the module's own, the web components' and the Agora's. */
 const npmPackages = [
@@ -75,7 +77,11 @@ function typescriptLane() {
     .map((file) => join(testsDir, file))
     .sort();
   const tsx = createRequire(join(moduleDir, 'package.json')).resolve('tsx/cli');
-  return run(process.execPath, [tsx, '--test', ...tests]);
+  mkdirSync(laneReports, { recursive: true });
+  return run(process.execPath, [tsx, '--test', '--test-reporter=spec', '--test-reporter-destination=stdout',
+    // relative to the module folder, the lane's working folder: an absolute Windows path is no module specifier
+    '--test-reporter=./src/test/lane-results.mjs',
+    `--test-reporter-destination=${join(laneReports, 'typescript.json')}`, ...tests]);
 }
 
 /** The first Python 3 on this machine that has venv (on Windows `python3` may be the Store's placeholder). */
@@ -115,7 +121,9 @@ function venvPython() {
 }
 
 function pythonLane() {
-  return run(venvPython(), ['-m', 'pytest']);
+  const python = venvPython();
+  mkdirSync(laneReports, { recursive: true });
+  return run(python, ['-m', 'pytest', `--junitxml=${join(laneReports, 'python.xml')}`]);
 }
 
 /** Not a test lane: ruff over the folders given, from the same Python environment (`npm run lint`). */

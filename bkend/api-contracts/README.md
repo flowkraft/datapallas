@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T00:57:06Z, tmux kraft-dp-api-contracts): RUNNING — TODO 16 ticked (report:openapi, report:routes, report:cli run once, green); TODO 17 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T01:13:16Z, tmux kraft-dp-api-contracts): RUNNING — TODO 17 ticked (the static HTML report, offline, 196 warnings, its test green); TODO 18 next
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1386,7 +1386,9 @@ bkend/api-contracts/
                                           mocked; every URL it calls exists in rest/endpoints.txt or
                                           agents/routes.txt
 
-  report/                                 the report's scripts (Phase 2), output in target/contracts-report/
+  report/                                 the report's scripts (Phase 2), output in target/contracts-report/:
+                                          npm run report (and mvn package) writes index.html, which opens
+                                          offline; npm run report:openapi adds springdoc's spec first
 ```
 
 | API | What its tests check | Language |
@@ -1989,7 +1991,7 @@ Phase 2, the report:
   spec yet, the report (TODO 17) shows the REST API from `rest/endpoints.txt` alone, with a warning that names
   `npm run report:openapi`; it never starts a server itself. Choices: the scripts are TypeScript run by tsx (tsc
   checks them: `report/` is in tsconfig); the CLI help is picocli's usage text without colours, a file per command.
-- [ ] 17. The static HTML report (the owner, 20:41). `npm run report` (also run by the module's Maven `package` phase;
+- [x] 17. The static HTML report (the owner, 20:41). `npm run report` (also run by the module's Maven `package` phase;
   never fails the build) writes `target/contracts-report/index.html`: a left menu, one entry per API, the public APIs
   first; a click shows in the right area what a reader expects of that API: what it is for, who calls it, its area,
   its operations, commands or keywords with inputs, outputs and a shipped example, its sign-in, its warnings, its
@@ -2002,6 +2004,24 @@ Phase 2, the report:
   entry, old name and untyped body is a warning with a tooltip (what, why, file:line); a failing contract shows red;
   each contract shows its check level; a page says "What these tests do not prove". Done when: the report opens
   offline, the menu lists every API, each shows its area with the tool where one exists, and every warning shows.
+  Ticked 2026-12-04: `npm run report` (`report/report.ts`; the Maven package phase runs `cli-help`, then it, neither
+  failing the build) writes `target/contracts-report/index.html`: a left menu (Overview; the 7 public APIs first, then
+  the 6 internal ones; Areas with the CLI <-> REST mapping, Glossary, Warnings, What these tests do not prove); each
+  API's page says what it is for, who calls it, its area, its sign-in, shows it in its tool, its contracts with each
+  test's check level and last result (red when failing), its warnings and its contract files, and a shipped example.
+  Tools, pinned and copied into `vendor/`, data inlined in `views/`: Swagger UI 5.36.0 (springdoc's spec, else
+  `rest/endpoints.txt` as OpenAPI with a note naming `npm run report:openapi`; the Agora's and agents' routes),
+  the AsyncAPI viewer 3.2.3 (an AsyncAPI 3.0 document written from `websocket/topics.txt`), api-viewer's `<api-docs>`
+  1.0.0-pre.10 (the Custom Elements Manifest), picocli's help per command. 196 warnings, each with what, why and where
+  in its tooltip: the 145 departures, 39 untyped bodies, 12 CLI options with an old name. Opened offline in headless
+  Chromium (`--network none`, a throwaway): Swagger UI, AsyncAPI and api-docs render. `common/report.test.ts` checks
+  the menu against `contracts/`, every warning, red for failing, no network URL, the README's list; green, eslint and
+  tsc clean; `mvn package -DskipTests` writes it in 26 s. Choices: one `index.html` with every page inlined, the tools
+  in iframes; the lanes write their results per test (`target/lane-reports/`: a node:test reporter,
+  `src/test/lane-results.mjs`; pytest's JUnit XML) next to surefire's; Swagger UI and AsyncAPI from their standalone
+  bundles by `npm pack` (cached in `target/report-tools`; no install), `<api-docs>` bundled with esbuild 0.27.7, the
+  version tsx already uses (devDependencies `@api-viewer/docs`, `esbuild`); a tool that cannot be fetched leaves a
+  note and the contract files instead; the area logic moved to `common/areas.ts`, shared by its test and the report.
 
 Phase 3, align, one paradigm, component or kind of caller per TODO (each makes the area changes TODO 15 gave it in
 `common/areas.txt`, updates its contract files and the module's tests on purpose, with a contract test for every

@@ -9,6 +9,7 @@
     "test:typescript": "node src/test/run-lane.mjs typescript",
     "test:python": "node src/test/run-lane.mjs python",
     "server": "mvn -q test-compile exec:exec",
+    "report": "tsx report/report.ts",
     "report:openapi": "tsx report/openapi.ts",
     "report:routes": "tsx report/routes-openapi.ts",
     "report:cli": "mvn -q test-compile exec:exec@cli-help",
@@ -16,8 +17,10 @@
     "lint:ai-hub-python": "node src/test/run-lane.mjs ruff ../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/helpers/chat2db/py ../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/.skills"
   },
   "devDependencies": {
+    "@api-viewer/docs": "1.0.0-pre.10",
     "@eslint/js": "9.39.5",
     "@types/node": "20.19.43",
+    "esbuild": "0.27.7",
     "eslint": "9.39.5",
     "globals": "17.15.0",
     "happy-dom": "21.0.4",
