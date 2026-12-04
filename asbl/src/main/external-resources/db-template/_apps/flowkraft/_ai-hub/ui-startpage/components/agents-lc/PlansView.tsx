@@ -39,7 +39,7 @@ export function PlansView({ agents }: { agents: string[] }) {
           onChange={(e) => { setQ(e.target.value); setPage(0); }} />
         <span className="text-sm opacity-60" data-testid="team-plans-total">{rows ? `${hits.length} plan${hits.length === 1 ? "" : "s"}` : "Looking for the plans…"}</span>
       </div>
-      {err && <div className="alert alert-error text-sm" role="alert">Could not read the plans: {err}</div>}
+      {err && <div className="alert alert-error text-sm" role="alert" data-testid="team-plans-error">Could not read the plans: {err}</div>}
       {rows && !hits.length && <div className="text-sm opacity-60 py-4" data-testid="team-plans-none">{q.trim() ? "No plan matches." : "No plan yet: the agents write them in the shared lobby or in their office."}</div>}
       {slice.length > 0 && (
         <div className="overflow-x-auto">
@@ -51,10 +51,10 @@ export function PlansView({ agents }: { agents: string[] }) {
                 return (
                   <tr key={r.path} className={`hover cursor-pointer ${groupStarts && i ? "border-t-2 border-base-300" : ""}`} data-testid="team-plan" data-path={r.path}
                     title={`${r.shown}\nOpens it on the Agora window's Plans tab`} onClick={() => openPlan(r.path)}>
-                    <td><button type="button" className="link link-hover text-left font-medium" onClick={(e) => { e.stopPropagation(); openPlan(r.path); }}>{r.title}</button><div className="text-xs opacity-60 font-mono">{r.shown}</div></td>
-                    <td className="whitespace-nowrap">{groupName(r.group, nameOf)}</td>
-                    <td><span className="flex items-center gap-2 whitespace-nowrap">{Avatar && <Avatar size={22} />}{nameOf(r.writer)}</span></td>
-                    <td>{r.done}/{r.total}</td>
+                    <td><button type="button" className="link link-hover text-left font-medium" data-testid="team-plan-open" onClick={(e) => { e.stopPropagation(); openPlan(r.path); }}>{r.title}</button><div className="text-xs opacity-60 font-mono">{r.shown}</div></td>
+                    <td className="whitespace-nowrap" data-testid="team-plan-where">{groupName(r.group, nameOf)}</td>
+                    <td data-testid="team-plan-writer" data-agent={r.writer}><span className="flex items-center gap-2 whitespace-nowrap">{Avatar && <Avatar size={22} />}{nameOf(r.writer)}</span></td>
+                    <td data-testid="team-plan-done" data-done={r.done} data-total={r.total}>{r.done}/{r.total}</td>
                     <td className="whitespace-nowrap">{changedLabel(r.modified)}</td>
                   </tr>
                 );
@@ -65,9 +65,9 @@ export function PlansView({ agents }: { agents: string[] }) {
       )}
       {pages > 1 && (
         <div className="flex items-center gap-2" data-testid="team-plans-pages">
-          <button type="button" className="btn btn-outline btn-xs" disabled={at <= 0} onClick={() => setPage(at - 1)} aria-label="The page before">‹</button>
-          <span className="text-sm opacity-60">Page {at + 1} of {pages}</span>
-          <button type="button" className="btn btn-outline btn-xs" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} aria-label="The next page">›</button>
+          <button type="button" className="btn btn-outline btn-xs" data-testid="team-plans-prev" disabled={at <= 0} onClick={() => setPage(at - 1)} aria-label="The page before">‹</button>
+          <span className="text-sm opacity-60" data-testid="team-plans-page">Page {at + 1} of {pages}</span>
+          <button type="button" className="btn btn-outline btn-xs" data-testid="team-plans-next" disabled={at >= pages - 1} onClick={() => setPage(at + 1)} aria-label="The next page">›</button>
         </div>
       )}
     </div>

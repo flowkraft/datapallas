@@ -38,8 +38,8 @@ export function TeamChips({ cards, selected, onChange }: { cards: CardView[]; se
           {c.name}
         </button>
       ))}
-      <button type="button" className="ml-2 text-sm text-base-content/60 hover:text-base-content hover:underline" onClick={() => onChange(new Set(cards.map((c) => c.key)))}>Select all</button>
-      <button type="button" className="text-sm text-base-content/60 hover:text-base-content hover:underline" onClick={() => onChange(new Set())}>Deselect all</button>
+      <button type="button" id="team-chips-all" className="ml-2 text-sm text-base-content/60 hover:text-base-content hover:underline" onClick={() => onChange(new Set(cards.map((c) => c.key)))}>Select all</button>
+      <button type="button" id="team-chips-none" className="text-sm text-base-content/60 hover:text-base-content hover:underline" onClick={() => onChange(new Set())}>Deselect all</button>
     </div>
   );
 }
@@ -68,7 +68,7 @@ export function TeamViews({ view, onView, kanban }: { view: TeamView; onView: (v
  * (the Kanban boards are on): when the agent's board changed, and its board inside the card; Mnemosyne's card says she keeps none.
  */
 export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView[]; boards?: Boards | null; now?: number; onTalk?: (agent: string) => void }) {
-  if (!cards.length) return <div className="text-sm text-base-content/60 py-8 text-center">No agent selected.</div>;
+  if (!cards.length) return <div id="agent-cards-none" className="text-sm text-base-content/60 py-8 text-center">No agent selected.</div>;
   return (
     <div id="agent-cards" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {cards.map((c) => (
@@ -77,20 +77,20 @@ export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView
             <Head agent={c.key} />
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-semibold">{c.name}{c.role ? ` (${c.role})` : ""}</h3>
+                <h3 id={`agent-card-${c.key}-name`} className="text-lg font-semibold">{c.name}{c.role ? ` (${c.role})` : ""}</h3>
                 <div className="dropdown dropdown-end">
-                  <button type="button" tabIndex={0} className="btn btn-ghost btn-xs" aria-label={`More for ${c.name}`}>...</button>
+                  <button type="button" id={`agent-more-${c.key}`} tabIndex={0} className="btn btn-ghost btn-xs" aria-label={`More for ${c.name}`}>...</button>
                   <ul tabIndex={0} className="dropdown-content menu bg-base-100 border border-base-300 rounded-box z-10 w-44 p-1 shadow">
-                    <li><Link href={c.pageHref} target="_blank" rel="noopener noreferrer" title={`${c.name}'s page, in a new tab`}>{c.name}&apos;s page</Link></li>
+                    <li><Link id={`agent-page-link-${c.key}`} href={c.pageHref} target="_blank" rel="noopener noreferrer" title={`${c.name}'s page, in a new tab`}>{c.name}&apos;s page</Link></li>
                   </ul>
                 </div>
               </div>
-              {!c.created && <span className="inline-flex items-center gap-1.5 text-xs text-base-content/60"><span className="w-1.5 h-1.5 rounded-full bg-warning" />not created yet</span>}
+              {!c.created && <span id={`agent-card-${c.key}-not-created`} className="inline-flex items-center gap-1.5 text-xs text-base-content/60"><span className="w-1.5 h-1.5 rounded-full bg-warning" />not created yet</span>}
             </div>
           </div>
-          <p className="text-sm text-base-content/70 flex-1">{c.description}</p>
+          <p id={`agent-card-${c.key}-description`} className="text-sm text-base-content/70 flex-1">{c.description}</p>
           {boards && c.hasBoard && boards.boards[c.key] && <BoardUpdated b={boards.boards[c.key]} now={now} />}
-          {boards !== undefined && (c.hasBoard ? (boards && <div className="border-t border-base-300 pt-2"><BoardBody agent={c.key} b={boards.boards[c.key]} now={now} /></div>) : <NoBoard agent={c.key} compact />)}
+          {boards !== undefined && (c.hasBoard ? (boards && <div id={`agent-card-${c.key}-board`} className="border-t border-base-300 pt-2"><BoardBody agent={c.key} b={boards.boards[c.key]} now={now} /></div>) : <NoBoard agent={c.key} compact />)}
           <div className="flex gap-2">
             {/* Athena, Hephaestus, Hermes, Apollo: the Agora window on their tab (the address too, /agents?chat=<agent>); Mnemosyne: her page */}
             <Link id={`agent-chat-${c.key}`} href={c.chatHref} className="btn btn-sm btn-outline"

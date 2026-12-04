@@ -91,9 +91,9 @@ function ActionsModal({ onClose }: { onClose: () => void }) {
   }, [sentId]);
 
   const ids = Object.keys(data?.actions ?? {});
-  const all = <T,>(set: (s: Set<T>) => void, keys: T[]) => (
+  const all = <T,>(set: (s: Set<T>) => void, keys: T[], testId: string) => (
     <span className="text-xs font-normal">
-      <button type="button" className="link link-hover" onClick={() => set(new Set(keys))}>all</button> · <button type="button" className="link link-hover" onClick={() => set(new Set())}>none</button>
+      <button type="button" className="link link-hover" data-testid={`${testId}-all`} onClick={() => set(new Set(keys))}>all</button> · <button type="button" className="link link-hover" data-testid={`${testId}-none`} onClick={() => set(new Set())}>none</button>
     </span>
   );
   const flip = <T,>(set: (f: (s: Set<T>) => Set<T>) => void, k: T) => set((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
@@ -103,7 +103,7 @@ function ActionsModal({ onClose }: { onClose: () => void }) {
       {err && <div className="alert alert-error text-sm mb-3" role="alert" data-testid="actions-error">{err}</div>}
       {view === "edit" ? <ActionsEditor onDone={() => { setView("pick"); void load(false); }} /> : view === "sent" && batch ? (
         <div className="flex flex-col gap-3" data-testid="actions-sent">
-          <div className="text-sm opacity-70">Sent {timeOf(batch.at)}: {batch.actions.map((a) => a.title).join(" · ")}</div>
+          <div className="text-sm opacity-70" data-testid="actions-sent-what">Sent {timeOf(batch.at)}: {batch.actions.map((a) => a.title).join(" · ")}</div>
           <BatchRows batch={batch} nameOf={nameOf} lost={gaveUp} />
           <div className="flex flex-wrap justify-end gap-2 mt-2">
             <button type="button" className="btn btn-sm btn-outline" data-testid="actions-again" onClick={() => { setView("pick"); setBatch(null); void load(false); }}>Send other actions</button>
@@ -111,7 +111,7 @@ function ActionsModal({ onClose }: { onClose: () => void }) {
           </div>
         </div>
       ) : !data ? (
-        err ? null : <div className="py-6 text-center"><span className="loading loading-spinner" /></div>
+        err ? null : <div className="py-6 text-center" data-testid="actions-loading"><span className="loading loading-spinner" /></div>
       ) : (
         <div className="flex flex-col gap-4" data-testid="actions-pick">
           <p className="text-sm opacity-70 -mt-1">Each agent does the actions for it in one turn of its own, all agents at once, and answers in one short line.</p>
@@ -121,12 +121,12 @@ function ActionsModal({ onClose }: { onClose: () => void }) {
           </div>}
           <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
             <div>
-              <h3 className="font-semibold mb-2 flex items-baseline gap-3">Actions {ids.length > 0 && all(setActs, ids)}</h3>
-              {!ids.length && <div className="text-sm opacity-70">No actions yet: Edit actions adds them.</div>}
+              <h3 className="font-semibold mb-2 flex items-baseline gap-3">Actions {ids.length > 0 && all(setActs, ids, "actions-actions")}</h3>
+              {!ids.length && <div className="text-sm opacity-70" data-testid="actions-none">No actions yet: Edit actions adds them.</div>}
               <div className="flex flex-col gap-1">
                 {ids.map((id) => { const a = data.actions[id]; return (
                   <label key={id} className="flex items-start gap-2 rounded px-2 py-1 hover:bg-base-200 cursor-pointer" data-testid={`actions-action-${id}`}>
-                    <input type="checkbox" className="checkbox checkbox-sm mt-0.5" checked={acts.has(id)} onChange={() => flip(setActs, id)} />
+                    <input type="checkbox" className="checkbox checkbox-sm mt-0.5" data-testid={`actions-action-${id}-box`} checked={acts.has(id)} onChange={() => flip(setActs, id)} />
                     <span className="min-w-0">
                       <span className="font-medium">{a.title}</span>
                       {a.agents && <span className="text-xs opacity-60"> · for {a.agents.map(nameOf).join(", ")}</span>}
@@ -137,11 +137,11 @@ function ActionsModal({ onClose }: { onClose: () => void }) {
               </div>
             </div>
             <div>
-              <h3 className="font-semibold mb-2 flex items-baseline gap-3">Agents {all(setAgents, data.agents.map((a) => a.key))}</h3>
+              <h3 className="font-semibold mb-2 flex items-baseline gap-3">Agents {all(setAgents, data.agents.map((a) => a.key), "actions-agents")}</h3>
               <div className="flex flex-col gap-1">
                 {data.agents.map((a) => (
                   <label key={a.key} className="flex items-center gap-2 rounded px-2 py-1 hover:bg-base-200 cursor-pointer" data-testid={`actions-agent-${a.key}`}>
-                    <input type="checkbox" className="checkbox checkbox-sm" checked={agents.has(a.key)} onChange={() => flip(setAgents, a.key)} />
+                    <input type="checkbox" className="checkbox checkbox-sm" data-testid={`actions-agent-${a.key}-box`} checked={agents.has(a.key)} onChange={() => flip(setAgents, a.key)} />
                     {a.name}
                   </label>
                 ))}
@@ -155,7 +155,7 @@ function ActionsModal({ onClose }: { onClose: () => void }) {
               : <button type="button" className="btn btn-sm btn-primary" data-testid="actions-send" disabled={!acts.size || !agents.size} onClick={() => setSure(true)}>Send</button>}
           </div>
           {data.recent.length > 0 && <details data-testid="actions-recent">
-            <summary className="cursor-pointer text-sm opacity-80">Earlier sends ({data.recent.length})</summary>
+            <summary className="cursor-pointer text-sm opacity-80" data-testid="actions-recent-toggle">Earlier sends ({data.recent.length})</summary>
             <div className="flex flex-col mt-2">
               {data.recent.map((b) => (
                 <button key={b.id} type="button" className="text-left text-sm rounded px-2 py-1 hover:bg-base-200 flex gap-3" data-testid="actions-recent-item"
@@ -183,7 +183,7 @@ function BatchRows({ batch, nameOf, lost }: { batch: Batch; nameOf: (k: string) 
             {r.status === "sending" && <span className="opacity-70">{lost ? "no answer came" : "sending…"}</span>}
             {r.status === "queued" && <span className="opacity-70">{lost ? "no answer came" : "busy, waits its turn (the message stays queued if this window is closed)"}</span>}
             {r.status === "received" && <span className="text-info">✓ received · {lost ? "no answer came" : "answering…"}</span>}
-            {r.status === "replied" && <span>{r.reply}</span>}
+            {r.status === "replied" && <span data-testid={`actions-row-${r.agent}-reply`}>{r.reply}</span>}
             {r.status === "failed" && <span className="text-error">failed: {r.error}</span>}
             {r.status === "skipped" && <span className="opacity-60">skipped: none of the actions is for {nameOf(r.agent)}</span>}
           </span>

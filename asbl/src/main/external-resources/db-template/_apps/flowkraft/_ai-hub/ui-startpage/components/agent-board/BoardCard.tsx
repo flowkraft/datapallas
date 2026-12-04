@@ -107,10 +107,10 @@ function CardView({ c, b, col, color, now, agent }: { c: Card; b: BoardInfo; col
   return (
     <div className={`bg-base-100 rounded shadow-sm mb-2 relative ${blocked ? "ring-1 ring-error" : ""} ${done ? "opacity-85" : ""}`} style={{ borderLeft: `4px solid ${color}` }} data-testid="kb-card" data-blocked={blocked ? "true" : "false"} data-plans={c.plans?.length ?? 0}>
       {!!c.plans?.length && <span aria-hidden="true" data-testid="kb-planned" style={PLANNED} className="border-2 border-success rounded text-success bg-base-100/75 px-1.5 text-xs font-extrabold uppercase opacity-90">Planned</span>}
-      <button type="button" className="p-2 w-full text-left" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className="p-2 w-full text-left" data-testid="kb-card-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <div className="flex gap-1 items-start">
           {c.priority && !done && <span title={c.priority === "high" ? "High priority" : "Low priority"} className={`text-xs leading-5 ${c.priority === "high" ? "text-error" : "text-base-content/50"}`} data-testid="kb-priority">{c.priority === "high" ? "▲" : "▼"}</span>}
-          <span className="font-semibold flex-1 text-sm break-words">{done && <span className="text-success">✓ </span>}{c.title}</span>
+          <span className="font-semibold flex-1 text-sm break-words" data-testid="kb-card-title">{done && <span className="text-success">✓ </span>}{c.title}</span>
           {agent && <span title={nameOf(agent)} className="shrink-0" data-testid="kb-agent" data-agent={agent}><Face agent={agent} size={24} /></span>}
         </div>
         {blocked && <div className="rounded mt-1 px-2 py-1 bg-error/15 text-error text-xs break-words" title={BLOCKED_HINT} data-testid="kb-blocked">🚩 <b>Blocked:</b> {c.blockedBy}</div>}
@@ -123,7 +123,7 @@ function CardView({ c, b, col, color, now, agent }: { c: Card; b: BoardInfo; col
       <PlanChips c={c} />
       {open && more && (
         <div className="px-2 pb-2 text-sm" data-testid="kb-detail">
-          {c.reference && <div className="mb-1 break-words"><b>Reference:</b> {c.reference}</div>}
+          {c.reference && <div className="mb-1 break-words" data-testid="kb-detail-reference"><b>Reference:</b> {c.reference}</div>}
           {c.description.map((l, i) => <div key={i} className="text-base-content/70 break-words">{l}</div>)}
         </div>
       )}
@@ -160,7 +160,7 @@ export function KanbanBoard({ agent, b, now }: { agent: string; b?: BoardInfo; n
           return (
             <div key={col.key} className={`rounded p-2 bg-base-200 min-h-[120px] ${over ? "ring-2 ring-error" : ""}`} data-testid={`kb-col-${col.key}`}>
               <ColumnHead name={col.name} blocked={blockedIn(cards)} over={over} testId={`kb-count-${col.key}`} title={over ? `More cards than the limit of ${lim} (an expedite card does not count)` : `${cards.length} in the file`}>{countLabel(cards.length, over, lim)}</ColumnHead>
-              {cards.length === 0 ? <div className="text-base-content/50 text-sm text-center py-3">—</div> : cards.map((c, i) => <CardView key={i} c={c} b={b} col={col.key} color={color} now={now} />)}
+              {cards.length === 0 ? <div className="text-base-content/50 text-sm text-center py-3" data-testid="kb-col-empty">—</div> : cards.map((c, i) => <CardView key={i} c={c} b={b} col={col.key} color={color} now={now} />)}
             </div>
           );
         })}
@@ -202,7 +202,7 @@ export function TeamKanban({ boards, agents, now }: { boards: Record<string, Boa
           return (
             <div key={col.key} className={`rounded p-2 bg-base-200 min-h-[160px] ${over.length ? "ring-2 ring-error" : ""}`} data-testid={`kb-col-${col.key}`}>
               <ColumnHead name={col.name} blocked={blockedIn(items.map((t) => t.card))} over={over.length > 0} testId={`kb-count-${col.key}`} title={lim !== undefined ? `Task limit ${lim} per agent${over.length ? `: exceeded by ${over.join(", ")}` : ""}` : "No task limit"}>{items.length}</ColumnHead>
-              {items.length === 0 ? <div className="text-base-content/50 text-sm text-center py-3">—</div> : items.map((t, i) => <CardView key={`${t.agent}-${i}`} c={t.card} b={t.b} col={col.key} color={colorOf(t.agent)} agent={t.agent} now={now} />)}
+              {items.length === 0 ? <div className="text-base-content/50 text-sm text-center py-3" data-testid="kb-col-empty">—</div> : items.map((t, i) => <CardView key={`${t.agent}-${i}`} c={t.card} b={t.b} col={col.key} color={colorOf(t.agent)} agent={t.agent} now={now} />)}
             </div>
           );
         })}
@@ -236,7 +236,7 @@ export function BoardBody({ agent, b, now }: { agent: string; b?: BoardInfo; now
   return (
     <div className="text-sm" data-testid="board-body">
       <div className="flex flex-wrap gap-1" data-testid="board-counts">
-        {COLUMNS.map((c) => <span key={c.key} className={`badge badge-sm font-normal ${overLimit(b, c.key) ? "badge-error" : "badge-ghost"}`}>{c.name} {countLabel(b[c.key].length, overLimit(b, c.key), limitOf(c.key))}</span>)}
+        {COLUMNS.map((c) => <span key={c.key} data-testid="board-count" data-column={c.key} data-count={b[c.key].length} className={`badge badge-sm font-normal ${overLimit(b, c.key) ? "badge-error" : "badge-ghost"}`}>{c.name} {countLabel(b[c.key].length, overLimit(b, c.key), limitOf(c.key))}</span>)}
       </div>
       {COLUMNS.map((col) => {
         const cards = b[col.key];

@@ -113,7 +113,7 @@ export default function AgentsLcPage() {
           {SHOW_ACTIONS && <ActionsButton />}
         </div>
         {tab === 'team' && (
-          <p className="text-base-content/60 -mt-2">
+          <p id="agents-team-intro" className="text-base-content/60 -mt-2">
             Athena leads: DataPallas and data modelling, and the plans&apos; goals. Hephaestus, Hermes and Apollo build the apps
             from the plans; Mnemosyne teaches.
           </p>
@@ -122,7 +122,7 @@ export default function AgentsLcPage() {
         {!hasModel && (
           <div id="agents-no-ai-account" className="flex flex-wrap items-center gap-3 rounded-lg border border-base-300 border-l-4 border-l-info bg-base-200/60 px-4 py-3 text-sm">
             <span>The agents need an AI account to answer: in AI Providers, save the API key of an AI account, then choose the agents&apos; model.</span>
-            <button type="button" className="btn btn-sm btn-outline" onClick={() => openTeamSettings('providers')}>Configure AI Provider(s)</button>
+            <button type="button" id="agents-configure-ai" className="btn btn-sm btn-outline" onClick={() => openTeamSettings('providers')}>Configure AI Provider(s)</button>
           </div>
         )}
         <SyncStatus sync={sync} />
@@ -134,11 +134,11 @@ export default function AgentsLcPage() {
           <TeamChips cards={cards} selected={selected ?? new Set()} onChange={setSelected} />
           <TeamViews view={shownView} onView={setView} kanban={kanban} />
         </div>
-        {kanban && boards.error && <div className="alert alert-error text-sm" role="alert">Could not load the Kanban boards: {boards.error}</div>}
+        {kanban && boards.error && <div id="agents-boards-error" className="alert alert-error text-sm" role="alert">Could not load the Kanban boards: {boards.error}</div>}
         {shownView === 'plans' ? (
           <PlansView agents={shown.map((c) => c.key)} />
         ) : shownView === 'kanban' ? (
-          boards.data ? <TeamKanban boards={boards.data.boards} agents={shown.map((c) => c.key)} now={boards.at} /> : <div className="py-6 text-center"><span className="loading loading-spinner" /></div>
+          boards.data ? <TeamKanban boards={boards.data.boards} agents={shown.map((c) => c.key)} now={boards.at} /> : <div id="agents-boards-loading" className="py-6 text-center"><span className="loading loading-spinner" /></div>
         ) : (
           <AgentCards cards={shown} boards={kanban ? boards.data : undefined} now={boards.at} onTalk={talkTo} />
         )}
