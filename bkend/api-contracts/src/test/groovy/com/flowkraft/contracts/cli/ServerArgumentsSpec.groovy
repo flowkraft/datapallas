@@ -20,6 +20,7 @@ import com.flowkraft.jobs.services.JobsService
 import com.flowkraft.license.LicenseService
 import com.flowkraft.starterpacks.services.StarterPacksManagementService
 import com.flowkraft.system.controllers.SystemController
+import com.flowkraft.system.dtos.FeatureRequestDto
 
 /**
  * The CLI arguments the server builds where it runs the engine through the CLI, captured from the started server's
@@ -173,7 +174,7 @@ class ServerArgumentsSpec extends StartedServerSpec {
 
 		when: "it runs the request"
 		List<List<String>> built = CapturedExecution.during(system) { SystemController controller ->
-			controller.featureRequest([subject: 'A subject', message: 'A message']).block()
+			controller.featureRequest(new FeatureRequestDto('A subject', 'A message')).block()
 		}
 
 		then:

@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T02:35:11Z, tmux kraft-dp-api-contracts): RUNNING — TODO 19 ticked (canvases, connection schema, embed typed bodies); committing, then TODO 20
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T02:56:03Z, tmux kraft-dp-api-contracts): RUNNING — TODO 20 ticked (helper areas typed, error shape, analytics upkeep under system); committing, then TODO 21
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1242,9 +1242,6 @@ holds both tables, `common/areas.test.ts` checks them against the endpoints and 
 | rest `/api/analytics/file-sample` | queries | TODO 22 | querying a file is a query, like ad-hoc SQL; one area for the author's queries |
 | rest `/api/analytics/file-schema` | queries | TODO 22 | the same: a file's columns before querying it |
 | rest `/api/analytics/query-file` | queries | TODO 22 | the same: querying a file |
-| rest `/api/analytics/cache/**` | system | TODO 20 | an engine cache is a helper, not a use case |
-| rest `/api/analytics/cache` | system | TODO 20 | the same |
-| rest `/api/analytics/health` | system | TODO 20 | a health check is a helper, not a use case |
 | cli `jasper` | jobs | TODO 24 | `job jasper` does the same; each operation lives once, in the group it belongs to |
 | cli `system test-sms` | connections | TODO 24 | `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested |
 
@@ -2088,11 +2085,17 @@ Left: the connection list item's connectionCode (ConnectionFileInfo, a file name
 Tests: build, ConnectionLimitsEnforcement, EmbedControllerRevoke, EmbeddedReportsAccess, ShareLinkJourney, AttributeBagJourney, TryItLinkJourney, FullChainAuthorJourney, UnlimitedCallersJourney, OperatorAndViewerJourney, JobTracking, DashboardDemosStories green; specs (ServerArguments, Endpoints, Roles, CallerUrls, GlossaryNames, Answers) green; areas/glossary/report TS tests green; ng tsc and eslint green; e2e tsc only the known AI Hub chatSessions.ts error; wc tsc 7 errors, all in untouched tour/demo-ready files.
 NullAway closed: GlobalExceptionHandler originalFailure, OAuthEvent fields, EmbedController mint/share/refusal, ExploreDataController state, DslController connectionId (13 warnings).
 UI specs touched (by reading), each would have failed without the update: canvas-mechanics, canvas-dashboard.screens, explore-data-use-cases, explore-data-visualizations, interface-client-rest and their helpers (/api/explorations 404), cube-modes-parity and chat2db.screens (old schema path 404), auth-authorization-server (lockedParameters, connectionCode bodies, schema path), auth-embed-share (connectionId body, .message), page-problems.unit.ts (path list). Robot DataPallas-Server-Auth.robot: no change needed.
-- [ ] 20. The helper areas, a light touch (catch-all on purpose: Conventions, "Areas"). Files (`/api/system/fs`),
+- [x] 20. The helper areas, a light touch (catch-all on purpose: Conventions, "Areas"). Files (`/api/system/fs`),
   users and groups (`/api/iam`), licence, services, info, gallery, preferences, AI prompts, `/api/user-variables`,
   `/api/me`: glossary names, the error shape, typed DTOs where a body is a `Map` and it is cheap. Only clear faults;
   no redesign and no split of `system` or `fs` (their OpenAPI tags: TODO 23, one per area). Done when: the contract
   files show the intended changes and the module's tests pass.
+Ticked 2026-12-04. Light touch, clear faults only. The analytics engines' upkeep moved to the area system: /api/system/analytics/health, /cache/stats and DELETE /cache (new AnalyticsEnginesController, same roles; no client called the old paths). Glossary path names: /api/system/ai-prompts/{promptId}, /api/iam/tenants/{tenantCode}/preferences.
+Typed DTOs for every Map body of the helper areas: GroupRequest, UserGroupsRequest, RoleRequest, PreferencesRequest (user and tenant), PasswordRequest, TenantRequest, FeatureRequestDto, UpdateRequestDto; the JSON keys are unchanged. The iam controllers and the AI prompt 404 answer the error shape {error, message} (ErrorAnswer; a missing message reads the reason phrase).
+Decided: no split of system or fs, no other renames (users keep {username}, the tenant body keeps code: the tenant's own field). A body of the wrong type (dashboards as text) is now Jackson's 400 instead of the controller's own 400.
+Tests: build green; GroupsEndpointsTest (bodies through Jackson, error text read from message), DashboardsEndpointsTest, BuiltinVariablesJourneyTest, EmbeddedReportsAccessTest green; specs (ServerArguments with the typed feature request, Endpoints, Roles, CallerUrls, GlossaryNames re-lined, Answers) green; areas/glossary/report TS tests green. 4 departures and 3 move lines removed.
+NullAway: the new code adds none (IamRepository's nullable binds, preference and group-list parameters annotated where null was already handled); the warnings left in the moved upkeep methods (new XAnalyticsService(null)) were there before the move.
+UI specs: none touched; the e2e specs reach the iam endpoints by status only and send the same JSON keys, so none would fail. Robot: no change.
 - [ ] 21. One way per job in the data API (before TODO 22, which then aligns the names). For each data job pick one
   endpoint per root (viewer: `/reports/{reportId}/...`; author: `/cubes/{cubeId}/...`, `/queries/...`) with the same
   verb, request and answer shape on both: greyed-out slicer values, a widget's underlying rows, dependent filter

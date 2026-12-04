@@ -11,7 +11,7 @@
 
 ANY /error | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
 ANY /error | path: - | params: - | body: - | answer: ModelAndView
-DELETE /api/analytics/cache | path: - | params: engine? | body: - | answer: ResponseEntity<Map<String, Object>>
+DELETE /api/system/analytics/cache | path: - | params: engine? | body: - | answer: ResponseEntity<Map<String, Object>>
 DELETE /api/connections/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<ResponseEntity<Void>>
 DELETE /api/cubes/{cubeId} | path: cubeId | params: - | body: - | answer: Mono<Void>
 DELETE /api/embed/share-link/{linkId} | path: linkId | params: - | body: - | answer: ResponseEntity<?>
@@ -30,8 +30,8 @@ DELETE /api/system/fs | path: - | params: path | body: - | answer: Mono<Boolean>
 GET / | path: - | params: - | body: - | answer: String
 GET /api/analytics/aggregators | path: - | params: engine? | body: - | answer: ResponseEntity<List<String>>
 GET /api/analytics/aggregators/display-names | path: - | params: - | body: - | answer: ResponseEntity<Map<String, String>>
-GET /api/analytics/cache/stats | path: - | params: engine? | body: - | answer: ResponseEntity<Map<String, Object>>
-GET /api/analytics/health | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/system/analytics/cache/stats | path: - | params: engine? | body: - | answer: ResponseEntity<Map<String, Object>>
+GET /api/system/analytics/health | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
 GET /api/auth/first-run | path: - | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
 GET /api/auth/me | path: - | params: - | body: - | answer: ResponseEntity<IdentityDto>
 GET /api/auth/providers | path: - | params: - | body: - | answer: ResponseEntity<List<FederatedLogin>>
@@ -76,7 +76,7 @@ GET /api/reports/{reportId}/settings | path: reportId | params: - | body: - | an
 GET /api/reports/{reportId}/template | path: reportId | params: - | body: - | answer: Mono<String>
 GET /api/reports/{reportId}/template/{type} | path: reportId, type | params: - | body: - | answer: Mono<String>
 GET /api/system/ai-prompts | path: - | params: - | body: - | answer: Mono<List<Map<String, Object>>>
-GET /api/system/ai-prompts/{id} | path: id | params: - | body: - | answer: Mono<ResponseEntity<Map<String, Object>>>
+GET /api/system/ai-prompts/{promptId} | path: promptId | params: - | body: - | answer: Mono<ResponseEntity<Map<String, Object>>>
 GET /api/system/apps | path: - | params: - | body: - | answer: Mono<List<Map<String, Object>>>
 GET /api/system/fs/content | path: - | params: path | body: - | answer: Mono<String>
 GET /api/system/fs/exists | path: - | params: path | body: - | answer: Mono<String>
@@ -140,8 +140,8 @@ POST /api/embed/token | path: - | params: - | body: EmbedTokenRequest {attribute
 POST /api/canvases | path: - | params: - | body: CanvasRequest {connectionId, description, name, state} | answer: ResponseEntity<Map<String, Object>>
 POST /api/canvases/demos/{demoId} | path: demoId | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
 POST /api/canvases/{canvasId}/export | path: canvasId | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
-POST /api/iam/groups | path: - | params: - | body: Map | answer: ResponseEntity<?>
-POST /api/iam/tenants | path: - | params: - | body: Map | answer: ResponseEntity<?>
+POST /api/iam/groups | path: - | params: - | body: GroupRequest {dashboards, defaultDashboard, name, reports, settings, tenantCode} | answer: ResponseEntity<?>
+POST /api/iam/tenants | path: - | params: - | body: TenantRequest {code, displayName, homeDir} | answer: ResponseEntity<?>
 POST /api/iam/users | path: - | params: - | body: CreateUserRequestDto {email, groupIds, password, role, tenantCode, username} | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/disable | path: username | params: - | body: - | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/enable | path: username | params: - | body: - | answer: ResponseEntity<?>
@@ -161,7 +161,7 @@ POST /api/reports/{reportId}/cube/{componentId}/sql | path: reportId, componentI
 POST /api/reports/{reportId}/duplicate | path: reportId | params: - | body: Map | answer: Mono<ResponseEntity<ConfigurationFileInfo>>
 POST /api/reports/{reportId}/parameter-options | path: reportId | params: - | body: Map? | answer: Mono<Map<String, Object>>
 POST /api/reports/{reportId}/restore-defaults | path: reportId | params: - | body: - | answer: Mono<ResponseEntity<Void>>
-POST /api/system/feedback/feature-request | path: - | params: - | body: Map | answer: Mono<ProcessOutputResultDto>
+POST /api/system/feedback/feature-request | path: - | params: - | body: FeatureRequestDto {message, subject} | answer: Mono<ProcessOutputResultDto>
 POST /api/system/fs/copy | path: - | params: fromPath, toPath, overwrite?, matching?, ignoreCase? | body: - | answer: Mono<Void>
 POST /api/system/fs/dir | path: - | params: path | body: Optional {} | answer: Mono<Void>
 POST /api/system/fs/explorer/upload | path: - | params: file (part), dir | body: - | answer: Mono<Boolean>
@@ -174,17 +174,17 @@ POST /api/system/services/execute | path: - | params: - | body: ExecuteCommandRe
 POST /api/system/test-email-server/start | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
 POST /api/system/test-email-server/stop | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
 POST /api/system/uninstall/chocolatey | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
-POST /api/system/update/apply | path: - | params: - | body: Map | answer: Mono<ProcessOutputResultDto>
+POST /api/system/update/apply | path: - | params: - | body: UpdateRequestDto {jobFilePath} | answer: Mono<ProcessOutputResultDto>
 PUT /api/connections/{connectionId} | path: connectionId | params: - | body: Map | answer: Mono<ResponseEntity<Void>>
 PUT /api/connections/{connectionId}/metadata/{type} | path: connectionId, type | params: - | body: Map | answer: Mono<ResponseEntity<Void>>
 PUT /api/cubes/{cubeId} | path: cubeId | params: - | body: Map | answer: Mono<Void>
 PUT /api/canvases/{canvasId} | path: canvasId | params: - | body: CanvasRequest {connectionId, description, name, state} | answer: ResponseEntity<Map<String, Object>>
-PUT /api/iam/groups/{groupId} | path: groupId | params: - | body: Map | answer: ResponseEntity<?>
-PUT /api/iam/tenants/{code}/preferences | path: code | params: - | body: Map | answer: ResponseEntity<?>
-PUT /api/iam/users/{username}/groups | path: username | params: - | body: Map | answer: ResponseEntity<?>
-PUT /api/iam/users/{username}/password | path: username | params: - | body: Map | answer: ResponseEntity<?>
-PUT /api/iam/users/{username}/preferences | path: username | params: - | body: Map | answer: ResponseEntity<?>
-PUT /api/iam/users/{username}/role | path: username | params: - | body: Map | answer: ResponseEntity<?>
+PUT /api/iam/groups/{groupId} | path: groupId | params: - | body: GroupRequest {dashboards, defaultDashboard, name, reports, settings, tenantCode} | answer: ResponseEntity<?>
+PUT /api/iam/tenants/{tenantCode}/preferences | path: tenantCode | params: - | body: PreferencesRequest {locale, timezone} | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/groups | path: username | params: - | body: UserGroupsRequest {groupIds} | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/password | path: username | params: - | body: PasswordRequest {password} | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/preferences | path: username | params: - | body: PreferencesRequest {locale, timezone} | answer: ResponseEntity<?>
+PUT /api/iam/users/{username}/role | path: username | params: - | body: RoleRequest {role, tenantCode} | answer: ResponseEntity<?>
 PUT /api/reports/{reportId}/cube/{componentId}/my-view | path: reportId, componentId | params: - | body: Map? | answer: ResponseEntity<Map<String, Object>>
 PUT /api/reports/{reportId}/datasource | path: reportId | params: - | body: ReportingSettings {report} | answer: void
 PUT /api/reports/{reportId}/script/{scriptType} | path: reportId, scriptType | params: - | body: Optional {} | answer: Mono<ResponseEntity<Void>>

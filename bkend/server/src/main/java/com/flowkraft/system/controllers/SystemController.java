@@ -24,10 +24,12 @@ import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSett
 import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.iam.limits.FsLimitsGuard;
 import com.flowkraft.system.dtos.DirCriteriaDto;
+import com.flowkraft.system.dtos.FeatureRequestDto;
 import com.flowkraft.system.dtos.FileCriteriaDto;
 import com.flowkraft.system.dtos.FindCriteriaDto;
 import com.flowkraft.system.dtos.InspectResultDto;
 import com.flowkraft.system.dtos.ProcessOutputResultDto;
+import com.flowkraft.system.dtos.UpdateRequestDto;
 import com.flowkraft.jobs.models.FileInfo;
 import com.flowkraft.jobs.services.JobExecutionService;
 import com.flowkraft.system.models.SystemInfo;
@@ -215,9 +217,8 @@ public class SystemController {
 
 	@PreAuthorize("hasRole('ADMIN')")
 	@PostMapping("/update/apply")
-	public Mono<ProcessOutputResultDto> applyUpdate(@RequestBody Map<String, String> request) throws Exception {
-		String jobFilePath = request.get("jobFilePath");
-		String resolvedPath = Utils.resolvePathAgainstPortableDir(jobFilePath);
+	public Mono<ProcessOutputResultDto> applyUpdate(@RequestBody UpdateRequestDto request) throws Exception {
+		String resolvedPath = Utils.resolvePathAgainstPortableDir(request.jobFilePath());
 		return processService.spawn(
 			java.util.Arrays.asList("rb_rust_updater", "--job_file_path", resolvedPath, "2>&1"),
 			Optional.empty()
@@ -244,9 +245,8 @@ public class SystemController {
 	 */
 	@PreAuthorize("hasRole('JOB_OPERATOR')")
 	@PostMapping("/feedback/feature-request")
-	public Mono<ProcessOutputResultDto> featureRequest(@RequestBody Map<String, String> request) throws Exception {
-		String jobFilePath = systemService.writeFeatureRequestJobFile(
-				request.get("subject"), request.get("message"));
+	public Mono<ProcessOutputResultDto> featureRequest(@RequestBody FeatureRequestDto request) throws Exception {
+		String jobFilePath = systemService.writeFeatureRequestJobFile(request.subject(), request.message());
 
 		return Mono.fromCallable(() -> sendFeatureRequest(jobFilePath)).subscribeOn(Schedulers.boundedElastic());
 	}

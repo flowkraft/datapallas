@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.flowkraft.iam.IamRepository;
@@ -89,7 +90,7 @@ public class ReportGrants {
 	 *                                  granting a report that does not exist is a typo and never
 	 *                                  something the dialog sends
 	 */
-	public List<String> validated(List<String> reportIds) {
+	public List<String> validated(@Nullable List<String> reportIds) {
 
 		if (reportIds == null)
 			return List.of();

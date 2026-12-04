@@ -17,7 +17,7 @@
 # or narrowed by a data check inside the handler. Each of those carries, on the comment line
 # directly above it, the reason it is open; the spec refuses a "(none)" line without one.
 
-DELETE /api/analytics/cache -> ADMIN
+DELETE /api/system/analytics/cache -> ADMIN
 DELETE /api/connections/{connectionId} -> ADMIN
 DELETE /api/cubes/{cubeId} -> REPORT_AUTHOR
 DELETE /api/embed/share-link/{linkId} -> REPORT_AUTHOR
@@ -44,8 +44,8 @@ DELETE /api/system/fs -> REPORT_AUTHOR
 GET / -> (none)
 GET /api/analytics/aggregators -> REPORT_AUTHOR
 GET /api/analytics/aggregators/display-names -> REPORT_AUTHOR
-GET /api/analytics/cache/stats -> REPORT_AUTHOR
-GET /api/analytics/health -> REPORT_AUTHOR
+GET /api/system/analytics/cache/stats -> REPORT_AUTHOR
+GET /api/system/analytics/health -> REPORT_AUTHOR
 # Public in SecurityConfig: on a fresh server there is nobody who could sign in, and this is the question that asks whether that is the case.
 GET /api/auth/first-run -> (none)
 # Public in SecurityConfig: the identity probe the frontend calls before anybody is signed in. It answers signed in or not, and reveals nothing beyond the deployment mode until somebody is.
@@ -114,7 +114,7 @@ GET /api/reports/{reportId}/settings -> JOB_OPERATOR
 GET /api/reports/{reportId}/template -> REPORT_AUTHOR
 GET /api/reports/{reportId}/template/{type} -> REPORT_AUTHOR
 GET /api/system/ai-prompts -> REPORT_AUTHOR
-GET /api/system/ai-prompts/{id} -> REPORT_AUTHOR
+GET /api/system/ai-prompts/{promptId} -> REPORT_AUTHOR
 GET /api/system/apps -> REPORT_AUTHOR
 GET /api/system/fs/content -> REPORT_AUTHOR
 GET /api/system/fs/exists -> REPORT_AUTHOR
@@ -263,7 +263,7 @@ PUT /api/canvases/{canvasId} -> REPORT_AUTHOR
 PUT /api/iam/groups/{groupId} -> ADMIN
 # A tenant's default time zone and language, for everybody in it: an administrative decision,
 # like every other door under /api/iam.
-PUT /api/iam/tenants/{code}/preferences -> ADMIN
+PUT /api/iam/tenants/{tenantCode}/preferences -> ADMIN
 PUT /api/iam/users/{username}/groups -> ADMIN
 PUT /api/iam/users/{username}/password -> ADMIN
 # Somebody else's time zone and language, set from the user form. A person changing their own

@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Repository;
 
 import com.flowkraft.iam.model.AppUser;
@@ -54,7 +55,7 @@ public class IamRepository {
 		return count("SELECT COUNT(*) FROM tenant");
 	}
 
-	public Tenant insertTenant(String code, String displayName, String homeDir, String customerRef) {
+	public Tenant insertTenant(String code, String displayName, @Nullable String homeDir, String customerRef) {
 		long id = insert(
 				"INSERT INTO tenant (code, display_name, home_dir, customer_ref, status, created_at) "
 						+ "VALUES (?, ?, ?, ?, ?, datetime('now'))",
@@ -163,17 +164,17 @@ public class IamRepository {
 	 * Both columns are written together, blanks stored as {@code NULL}, so that clearing a person's
 	 * zone means "ask the tenant again" rather than "the empty zone".
 	 */
-	public void updateUserPreferences(long userId, String timezone, String locale) {
+	public void updateUserPreferences(long userId, @Nullable String timezone, @Nullable String locale) {
 		execute("UPDATE app_user SET timezone = ?, locale = ? WHERE id = ?", blankToNull(timezone),
 				blankToNull(locale), userId);
 	}
 
-	public void updateTenantPreferences(long tenantId, String timezone, String locale) {
+	public void updateTenantPreferences(long tenantId, @Nullable String timezone, @Nullable String locale) {
 		execute("UPDATE tenant SET timezone = ?, locale = ? WHERE id = ?", blankToNull(timezone),
 				blankToNull(locale), tenantId);
 	}
 
-	private String blankToNull(String value) {
+	private static @Nullable String blankToNull(@Nullable String value) {
 		return value == null || value.isBlank() ? null : value.trim();
 	}
 
@@ -494,7 +495,7 @@ public class IamRepository {
 		return queryOne(sql, rs -> rs.getInt(1), params).orElse(0);
 	}
 
-	private void execute(String sql, Object... params) {
+	private void execute(String sql, @Nullable Object... params) {
 		try (Connection conn = db.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
 			bind(ps, params);
 			ps.executeUpdate();
@@ -503,7 +504,7 @@ public class IamRepository {
 		}
 	}
 
-	private long insert(String sql, Object... params) {
+	private long insert(String sql, @Nullable Object... params) {
 		try (Connection conn = db.getConnection();
 				PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 			bind(ps, params);
@@ -518,7 +519,10 @@ public class IamRepository {
 		}
 	}
 
-	private void bind(PreparedStatement ps, Object... params) throws SQLException {
+	/** Binds the values in order; a value may be null (SQL NULL), and so, to the checker, may the array. */
+	private void bind(PreparedStatement ps, @Nullable Object... params) throws SQLException {
+		if (params == null)
+			return;
 		for (int i = 0; i < params.length; i++)
 			ps.setObject(i + 1, params[i]);
 	}

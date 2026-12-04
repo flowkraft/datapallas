@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -239,7 +240,7 @@ public class SystemService {
 	 *
 	 * <p>The name is generated here too, so no caller can choose or predict it.
 	 */
-	public String writeFeatureRequestJobFile(String subject, String message) throws Exception {
+	public String writeFeatureRequestJobFile(@Nullable String subject, @Nullable String message) throws Exception {
 
 		Path jobsDir = Paths.get(Utils.resolvePathAgainstPortableDir("temp"));
 		Files.createDirectories(jobsDir);
@@ -265,7 +266,7 @@ public class SystemService {
 	 * <p>Without this an ampersand in a message produces a file the CLI cannot parse, and a
 	 * {@code </featurerequest>} typed into the box would end the element early.
 	 */
-	private static String escapeXml(String value) {
+	private static String escapeXml(@Nullable String value) {
 		if (value == null)
 			return "";
 		return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

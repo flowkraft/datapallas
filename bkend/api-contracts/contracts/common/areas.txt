@@ -34,8 +34,5 @@ move rest /api/analytics/aggregators/** -> report-data | TODO 22 | the same: the
 move rest /api/analytics/file-sample -> queries | TODO 22 | querying a file is a query, like ad-hoc SQL; one area for the author's queries
 move rest /api/analytics/file-schema -> queries | TODO 22 | the same: a file's columns before querying it
 move rest /api/analytics/query-file -> queries | TODO 22 | the same: querying a file
-move rest /api/analytics/cache/** -> system | TODO 20 | an engine cache is a helper, not a use case
-move rest /api/analytics/cache -> system | TODO 20 | the same
-move rest /api/analytics/health -> system | TODO 20 | a health check is a helper, not a use case
 move cli jasper -> jobs | TODO 24 | `job jasper` does the same; each operation lives once, in the group it belongs to
 move cli system test-sms -> connections | TODO 24 | `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested

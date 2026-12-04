@@ -23,6 +23,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.iam.GroupsController;
 import com.flowkraft.iam.IamDatabase;
@@ -33,6 +34,7 @@ import com.flowkraft.iam.UsersController;
 import com.flowkraft.iam.dashboards.DashboardsController.MyDashboardsDto;
 import com.flowkraft.iam.dashboards.PublishedDashboardCatalog.PublishedDashboard;
 import com.flowkraft.iam.dtos.CreateUserRequestDto;
+import com.flowkraft.iam.dtos.GroupRequest;
 import com.flowkraft.iam.dtos.GroupDto;
 import com.flowkraft.iam.dtos.TenantUserDto;
 import com.flowkraft.iam.limits.LimitsService;
@@ -51,6 +53,8 @@ import com.flowkraft.license.model.LicenseDetails;
  * store.
  */
 class DashboardsEndpointsTest {
+
+	private static final ObjectMapper JSON = new ObjectMapper();
 
 	private static final String TEST_ROOT = "./target/test-output/dashboards-endpoints-test";
 
@@ -211,7 +215,7 @@ class DashboardsEndpointsTest {
 				? Map.of("name", groupName, "dashboards", dashboards)
 				: Map.of("name", groupName, "dashboards", dashboards, "defaultDashboard", defaultDashboard);
 
-		ResponseEntity<?> group = groupsController.createGroup(body);
+		ResponseEntity<?> group = groupsController.createGroup(group(body));
 		long groupId = ((GroupDto) group.getBody()).id();
 
 		usersController.createUser(new CreateUserRequestDto(username, null, "secret-1",
@@ -235,5 +239,10 @@ class DashboardsEndpointsTest {
 				authorities.add(new SimpleGrantedAuthority(weaker.authority()));
 		SecurityContextHolder.getContext()
 				.setAuthentication(new UsernamePasswordAuthenticationToken(username, null, authorities));
+	}
+
+	/** A group's body as the server reads it from JSON. */
+	private static GroupRequest group(Map<String, ?> body) {
+		return JSON.convertValue(body, GroupRequest.class);
 	}
 }

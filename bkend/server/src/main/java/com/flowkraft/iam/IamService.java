@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.lang.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -277,7 +278,7 @@ public class IamService {
 	 * <p>Both are checked before they are stored, because a dashboard reads them on every request and
 	 * a zone that is not a zone would silently become the server's.
 	 */
-	public void setUserPreferences(String username, String timezone, String locale) {
+	public void setUserPreferences(String username, @Nullable String timezone, @Nullable String locale) {
 		Preferences.assertValid(timezone, locale);
 		AppUser user = repository.findUserByUsername(username)
 				.orElseThrow(() -> new IllegalArgumentException("No such user: " + username));
@@ -285,14 +286,14 @@ public class IamService {
 	}
 
 	/** The same, for everybody in a tenant who has not said otherwise. */
-	public void setTenantPreferences(String tenantCode, String timezone, String locale) {
+	public void setTenantPreferences(String tenantCode, @Nullable String timezone, @Nullable String locale) {
 		Preferences.assertValid(timezone, locale);
 		Tenant tenant = repository.findTenantByCode(tenantCode)
 				.orElseThrow(() -> new IllegalArgumentException("No such tenant: " + tenantCode));
 		repository.updateTenantPreferences(tenant.id(), timezone, locale);
 	}
 
-	public void changePassword(String username, String newPassword) {
+	public void changePassword(String username, @Nullable String newPassword) {
 		if (StringUtils.isBlank(newPassword))
 			throw new IllegalArgumentException("Password is required");
 		AppUser user = repository.findUserByUsername(username)
@@ -331,7 +332,7 @@ public class IamService {
 	// tenants
 	// ============================================================
 
-	public Tenant createTenant(String code, String displayName, String homeDir) {
+	public Tenant createTenant(@Nullable String code, @Nullable String displayName, @Nullable String homeDir) {
 		String cleanCode = StringUtils.trimToEmpty(code);
 		if (StringUtils.isBlank(cleanCode))
 			throw new IllegalArgumentException("Tenant code is required");

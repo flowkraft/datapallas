@@ -3,6 +3,8 @@ package com.flowkraft.iam.limits;
 import java.util.Collections;
 import java.util.List;
 
+import org.springframework.lang.Nullable;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -87,7 +89,7 @@ public class LimitSettings {
 	 *
 	 * @throws IllegalArgumentException on a key this class does not know, or a value of the wrong type
 	 */
-	public static LimitSettings parseObject(Object raw) {
+	public static LimitSettings parseObject(@Nullable Object raw) {
 		if (raw == null)
 			return new LimitSettings();
 		if (raw instanceof LimitSettings settings)

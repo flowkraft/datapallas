@@ -8,6 +8,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.lang.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -83,7 +84,7 @@ public class DashboardGrants {
 	 *                                  because granting a report that is not a dashboard, or one that
 	 *                                  does not exist, is a typo and never something the dialog sends
 	 */
-	public List<String> validated(List<String> reportIds) {
+	public List<String> validated(@Nullable List<String> reportIds) {
 
 		if (reportIds == null)
 			return List.of();
@@ -102,7 +103,7 @@ public class DashboardGrants {
 	 *                                  grants — a group whose default it does not grant is a group
 	 *                                  whose viewers land on a 403
 	 */
-	public String validatedDefault(List<String> granted, String defaultDashboard) {
+	public String validatedDefault(List<String> granted, @Nullable String defaultDashboard) {
 
 		String clean = StringUtils.trimToNull(defaultDashboard);
 		if (clean == null)

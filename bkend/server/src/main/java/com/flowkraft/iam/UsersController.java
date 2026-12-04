@@ -1,12 +1,13 @@
 package com.flowkraft.iam;
 
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -19,11 +20,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.flowkraft.common.ErrorAnswer;
 import com.flowkraft.iam.dashboards.DashboardGrants;
 import com.flowkraft.iam.reports.ReportGrants;
 import com.flowkraft.iam.dtos.CreateUserRequestDto;
 import com.flowkraft.iam.dtos.GroupRefDto;
+import com.flowkraft.iam.dtos.PasswordRequest;
+import com.flowkraft.iam.dtos.PreferencesRequest;
+import com.flowkraft.iam.dtos.RoleRequest;
+import com.flowkraft.iam.dtos.TenantRequest;
 import com.flowkraft.iam.dtos.TenantUserDto;
+import com.flowkraft.iam.dtos.UserGroupsRequest;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.iam.model.AppUser;
 import com.flowkraft.iam.model.Tenant;
@@ -94,35 +101,25 @@ public class UsersController {
 	 * Groups column is refreshed from the list endpoint.
 	 */
 	@PutMapping("/users/{username}/groups")
-	public ResponseEntity<?> setUserGroups(@PathVariable String username, @RequestBody Map<String, Object> body) {
+	public ResponseEntity<?> setUserGroups(@PathVariable String username, @RequestBody UserGroupsRequest body) {
 		try {
-			limitsService.setUserGroups(username, groupIdsIn(body.get("groupIds")));
+			limitsService.setUserGroups(username, groupIdsIn(body.groupIds()));
 			return ResponseEntity.noContent().build();
 
 		} catch (LimitsService.UnknownUserException e) {
-			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.NOT_FOUND, e.getMessage());
 
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
-	/**
-	 * JSON numbers arrive as Integer or Long depending on their size, and the Angular client sends
-	 * them either way, so the ids are read through {@link Number} rather than cast.
-	 */
-	private List<Long> groupIdsIn(Object raw) {
-		if (raw == null)
+	/** The group ids sent; none means none, and a null id is no group. */
+	private static List<Long> groupIdsIn(@Nullable List<Long> groupIds) {
+		if (groupIds == null)
 			return List.of();
-		if (!(raw instanceof List<?> values))
-			throw new IllegalArgumentException("groupIds must be a list of group ids");
-
-		List<Long> groupIds = new java.util.ArrayList<>();
-		for (Object value : values) {
-			if (!(value instanceof Number id))
-				throw new IllegalArgumentException("No such group: " + value);
-			groupIds.add(id.longValue());
-		}
+		if (groupIds.stream().anyMatch(Objects::isNull))
+			throw new IllegalArgumentException("No such group: null");
 		return groupIds;
 	}
 
@@ -148,24 +145,24 @@ public class UsersController {
 			return ResponseEntity.status(HttpStatus.CREATED).body(created);
 
 		} catch (IamService.UsernameTakenException e) {
-			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.CONFLICT, e.getMessage());
 
 		} catch (IamService.LicenseLimitException e) {
 			// 402 rather than 403: the caller has the right, the license does not have the room.
-			return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.PAYMENT_REQUIRED, e.getMessage());
 
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
 	@PutMapping("/users/{username}/role")
-	public ResponseEntity<?> setRole(@PathVariable String username, @RequestBody Map<String, String> body) {
+	public ResponseEntity<?> setRole(@PathVariable String username, @RequestBody RoleRequest body) {
 		try {
-			iamService.setRole(username, parseRole(body.get("role")), resolveTenantCode(body.get("tenantCode")));
+			iamService.setRole(username, parseRole(body.role()), resolveTenantCode(body.tenantCode()));
 			return ResponseEntity.ok().build();
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
@@ -173,22 +170,22 @@ public class UsersController {
 	 * A person's time zone and language tag. Blank clears the value, which means "ask the tenant".
 	 */
 	@PutMapping("/users/{username}/preferences")
-	public ResponseEntity<?> setUserPreferences(@PathVariable String username, @RequestBody Map<String, String> body) {
+	public ResponseEntity<?> setUserPreferences(@PathVariable String username, @RequestBody PreferencesRequest body) {
 		try {
-			iamService.setUserPreferences(username, body.get("timezone"), body.get("locale"));
+			iamService.setUserPreferences(username, body.timezone(), body.locale());
 			return ResponseEntity.ok().build();
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
 	@PutMapping("/users/{username}/password")
-	public ResponseEntity<?> changePassword(@PathVariable String username, @RequestBody Map<String, String> body) {
+	public ResponseEntity<?> changePassword(@PathVariable String username, @RequestBody PasswordRequest body) {
 		try {
-			iamService.changePassword(username, body.get("password"));
+			iamService.changePassword(username, body.password());
 			return ResponseEntity.ok().build();
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
@@ -198,7 +195,7 @@ public class UsersController {
 			iamService.disableUser(username);
 			return ResponseEntity.ok().build();
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
@@ -209,7 +206,7 @@ public class UsersController {
 			iamService.enableUser(username);
 			return ResponseEntity.ok().build();
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
@@ -219,7 +216,7 @@ public class UsersController {
 			iamService.deleteUser(username);
 			return ResponseEntity.ok().build();
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
@@ -233,19 +230,19 @@ public class UsersController {
 	}
 
 	@PostMapping("/tenants")
-	public ResponseEntity<?> createTenant(@RequestBody Map<String, String> body) {
+	public ResponseEntity<?> createTenant(@RequestBody TenantRequest body) {
 		try {
-			return ResponseEntity.status(HttpStatus.CREATED).body(iamService.createTenant(body.get("code"),
-					body.get("displayName"), body.get("homeDir")));
+			return ResponseEntity.status(HttpStatus.CREATED)
+					.body(iamService.createTenant(body.code(), body.displayName(), body.homeDir()));
 
 		} catch (IamService.TenantCodeTakenException e) {
-			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.CONFLICT, e.getMessage());
 
 		} catch (IamService.LicenseLimitException e) {
-			return ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED).body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.PAYMENT_REQUIRED, e.getMessage());
 
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
@@ -254,13 +251,14 @@ public class UsersController {
 	 * screen yet, so this is an API-only endpoint today — the user form is where an admin sets a
 	 * person's own zone.
 	 */
-	@PutMapping("/tenants/{code}/preferences")
-	public ResponseEntity<?> setTenantPreferences(@PathVariable String code, @RequestBody Map<String, String> body) {
+	@PutMapping("/tenants/{tenantCode}/preferences")
+	public ResponseEntity<?> setTenantPreferences(@PathVariable String tenantCode,
+			@RequestBody PreferencesRequest body) {
 		try {
-			iamService.setTenantPreferences(code, body.get("timezone"), body.get("locale"));
+			iamService.setTenantPreferences(tenantCode, body.timezone(), body.locale());
 			return ResponseEntity.ok().build();
 		} catch (IllegalArgumentException e) {
-			return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+			return ErrorAnswer.of(HttpStatus.BAD_REQUEST, e.getMessage());
 		}
 	}
 
@@ -268,7 +266,7 @@ public class UsersController {
 	// helpers
 	// ============================================================
 
-	private Role parseRole(String raw) {
+	private Role parseRole(@Nullable String raw) {
 		if (raw == null)
 			throw new IllegalArgumentException("Role is required");
 		try {
@@ -285,7 +283,7 @@ public class UsersController {
 	}
 
 	/** Default to the caller's own tenant — all a single-tenant deployment ever needs. */
-	private String resolveTenantCode(String requested) {
+	private String resolveTenantCode(@Nullable String requested) {
 		if (requested != null && !requested.isBlank())
 			return requested;
 

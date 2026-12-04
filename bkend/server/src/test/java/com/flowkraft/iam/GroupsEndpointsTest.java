@@ -24,12 +24,15 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.iam.dashboards.DashboardGrants;
 import com.flowkraft.iam.dashboards.PublishedDashboardCatalog.PublishedDashboard;
 import com.flowkraft.iam.dtos.CreateUserRequestDto;
 import com.flowkraft.iam.dtos.GroupDto;
+import com.flowkraft.iam.dtos.GroupRequest;
 import com.flowkraft.iam.dtos.TenantUserDto;
+import com.flowkraft.iam.dtos.UserGroupsRequest;
 import com.flowkraft.iam.limits.LimitsService;
 import com.flowkraft.iam.model.Tenant;
 import com.flowkraft.iam.reports.ReportCatalog.CatalogReport;
@@ -49,6 +52,8 @@ import com.flowkraft.license.model.LicenseDetails;
  * Spring's to apply, and the end-to-end specs prove it is applied.
  */
 class GroupsEndpointsTest {
+
+	private static final ObjectMapper JSON = new ObjectMapper();
 
 	private static final String TEST_ROOT = "./target/test-output/groups-endpoints-test";
 
@@ -133,8 +138,8 @@ class GroupsEndpointsTest {
 
 	@Test
 	void createsAGroupAndListsIt() {
-		ResponseEntity<?> response = groupsController.createGroup(Map.of("name", "Sales", "settings",
-				Map.of("connections", List.of("sales-pg"), "scripts", false)));
+		ResponseEntity<?> response = groupsController.createGroup(group(Map.of("name", "Sales", "settings",
+				Map.of("connections", List.of("sales-pg"), "scripts", false))));
 
 		assertEquals(HttpStatus.CREATED, response.getStatusCode());
 		GroupDto created = (GroupDto) response.getBody();
@@ -150,7 +155,7 @@ class GroupsEndpointsTest {
 
 	@Test
 	void aGroupWithoutSettingsIsCreatedWithNoLimits() {
-		ResponseEntity<?> response = groupsController.createGroup(Map.of("name", "Everyone"));
+		ResponseEntity<?> response = groupsController.createGroup(group(Map.of("name", "Everyone")));
 
 		assertEquals(HttpStatus.CREATED, response.getStatusCode());
 		assertTrue(((GroupDto) response.getBody()).settings().setsNoLimits());
@@ -158,9 +163,9 @@ class GroupsEndpointsTest {
 
 	@Test
 	void aDuplicateNameIs409() {
-		groupsController.createGroup(Map.of("name", "Sales"));
+		groupsController.createGroup(group(Map.of("name", "Sales")));
 
-		ResponseEntity<?> response = groupsController.createGroup(Map.of("name", "sales"));
+		ResponseEntity<?> response = groupsController.createGroup(group(Map.of("name", "sales")));
 
 		assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
 		assertTrue(errorOf(response).contains("Sales") || errorOf(response).contains("sales"));
@@ -169,7 +174,7 @@ class GroupsEndpointsTest {
 	@Test
 	void anUnknownSettingIs400() {
 		ResponseEntity<?> response = groupsController
-				.createGroup(Map.of("name", "Sales", "settings", Map.of("maxRows", 1000)));
+				.createGroup(group(Map.of("name", "Sales", "settings", Map.of("maxRows", 1000))));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 		assertTrue(errorOf(response).contains("maxRows"), errorOf(response));
@@ -179,7 +184,7 @@ class GroupsEndpointsTest {
 	@Test
 	void anUnknownConnectionIs400() {
 		ResponseEntity<?> response = groupsController.createGroup(
-				Map.of("name", "Sales", "settings", Map.of("connections", List.of("sales-pgg"))));
+				group(Map.of("name", "Sales", "settings", Map.of("connections", List.of("sales-pgg")))));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 		assertTrue(errorOf(response).contains("sales-pgg"), errorOf(response));
@@ -188,7 +193,7 @@ class GroupsEndpointsTest {
 
 	@Test
 	void aMissingNameIs400() {
-		assertEquals(HttpStatus.BAD_REQUEST, groupsController.createGroup(Map.of("settings", Map.of())).getStatusCode());
+		assertEquals(HttpStatus.BAD_REQUEST, groupsController.createGroup(group(Map.of("settings", Map.of()))).getStatusCode());
 	}
 
 	@Test
@@ -196,7 +201,7 @@ class GroupsEndpointsTest {
 		long id = createdGroupId("Sales", Map.of("connections", List.of("sales-pg")));
 
 		ResponseEntity<?> response = groupsController.updateGroup(id,
-				Map.of("name", "Sales EMEA", "settings", Map.of("connections", List.of("hr-mysql"), "scripts", false)));
+				group(Map.of("name", "Sales EMEA", "settings", Map.of("connections", List.of("hr-mysql"), "scripts", false))));
 
 		assertEquals(HttpStatus.OK, response.getStatusCode());
 		GroupDto edited = (GroupDto) response.getBody();
@@ -207,7 +212,7 @@ class GroupsEndpointsTest {
 
 	@Test
 	void editingAnUnknownGroupIs404() {
-		assertEquals(HttpStatus.NOT_FOUND, groupsController.updateGroup(4242L, Map.of("name", "Sales")).getStatusCode());
+		assertEquals(HttpStatus.NOT_FOUND, groupsController.updateGroup(4242L, group(Map.of("name", "Sales"))).getStatusCode());
 	}
 
 	@Test
@@ -222,7 +227,7 @@ class GroupsEndpointsTest {
 	void deletingAGroupThatHasMembersIs409() {
 		long id = createdGroupId("Contractors", null);
 		newAuthor("dana");
-		usersController.setUserGroups("dana", Map.of("groupIds", List.of(id)));
+		usersController.setUserGroups("dana", userGroups(Map.of("groupIds", List.of(id))));
 
 		ResponseEntity<?> response = groupsController.deleteGroup(id);
 
@@ -246,7 +251,7 @@ class GroupsEndpointsTest {
 		newAuthor("dana");
 
 		assertEquals(HttpStatus.NO_CONTENT,
-				usersController.setUserGroups("dana", Map.of("groupIds", List.of(sales))).getStatusCode());
+				usersController.setUserGroups("dana", userGroups(Map.of("groupIds", List.of(sales)))).getStatusCode());
 
 		TenantUserDto dana = listedUser("dana");
 		assertEquals(List.of("Sales"), dana.groups().stream().map(g -> g.name()).toList());
@@ -261,9 +266,9 @@ class GroupsEndpointsTest {
 	void clearingAUsersGroupsLeavesThemUnlimited() {
 		long sales = createdGroupId("Sales", Map.of("connections", List.of("sales-pg")));
 		newAuthor("dana");
-		usersController.setUserGroups("dana", Map.of("groupIds", List.of(sales)));
+		usersController.setUserGroups("dana", userGroups(Map.of("groupIds", List.of(sales))));
 
-		usersController.setUserGroups("dana", Map.of("groupIds", List.of()));
+		usersController.setUserGroups("dana", userGroups(Map.of("groupIds", List.of())));
 
 		TenantUserDto dana = listedUser("dana");
 		assertEquals(List.of(), dana.groups());
@@ -273,14 +278,14 @@ class GroupsEndpointsTest {
 	@Test
 	void anUnknownUserIs404() {
 		assertEquals(HttpStatus.NOT_FOUND,
-				usersController.setUserGroups("nobody", Map.of("groupIds", List.of())).getStatusCode());
+				usersController.setUserGroups("nobody", userGroups(Map.of("groupIds", List.of()))).getStatusCode());
 	}
 
 	@Test
 	void anUnknownGroupIs400() {
 		newAuthor("dana");
 
-		ResponseEntity<?> response = usersController.setUserGroups("dana", Map.of("groupIds", List.of(4242)));
+		ResponseEntity<?> response = usersController.setUserGroups("dana", userGroups(Map.of("groupIds", List.of(4242))));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 		assertTrue(errorOf(response).contains("4242"), errorOf(response));
@@ -290,7 +295,7 @@ class GroupsEndpointsTest {
 	@Test
 	void anAdminInALimitingGroupShowsNoEffectiveLimits() {
 		long sales = createdGroupId("Sales", Map.of("connections", List.of("sales-pg")));
-		usersController.setUserGroups(IamService.DEFAULT_SERVER_USERNAME, Map.of("groupIds", List.of(sales)));
+		usersController.setUserGroups(IamService.DEFAULT_SERVER_USERNAME, userGroups(Map.of("groupIds", List.of(sales))));
 
 		TenantUserDto admin = listedUser(IamService.DEFAULT_SERVER_USERNAME);
 		assertEquals(List.of("Sales"), admin.groups().stream().map(g -> g.name()).toList());
@@ -339,8 +344,8 @@ class GroupsEndpointsTest {
 
 	@Test
 	void createsAGroupWithDashboards() {
-		ResponseEntity<?> response = groupsController.createGroup(Map.of("name", "Finance", "dashboards",
-				List.of("g-dashboard", "g-pivottable"), "defaultDashboard", "g-pivottable"));
+		ResponseEntity<?> response = groupsController.createGroup(group(Map.of("name", "Finance", "dashboards",
+				List.of("g-dashboard", "g-pivottable"), "defaultDashboard", "g-pivottable")));
 
 		assertEquals(HttpStatus.CREATED, response.getStatusCode());
 		GroupDto created = (GroupDto) response.getBody();
@@ -350,7 +355,7 @@ class GroupsEndpointsTest {
 
 	@Test
 	void aGroupThatGrantsNoDashboardSaysSo() {
-		ResponseEntity<?> response = groupsController.createGroup(Map.of("name", "Sales"));
+		ResponseEntity<?> response = groupsController.createGroup(group(Map.of("name", "Sales")));
 
 		GroupDto created = (GroupDto) response.getBody();
 		assertEquals(List.of(), created.dashboards());
@@ -360,7 +365,7 @@ class GroupsEndpointsTest {
 	@Test
 	void aReportThatIsNotADashboardCreatesNoGroup() {
 		ResponseEntity<?> response = groupsController
-				.createGroup(Map.of("name", "Finance", "dashboards", List.of("payroll-report")));
+				.createGroup(group(Map.of("name", "Finance", "dashboards", List.of("payroll-report"))));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 		assertTrue(errorOf(response).contains("payroll-report"), errorOf(response));
@@ -369,8 +374,8 @@ class GroupsEndpointsTest {
 
 	@Test
 	void aDefaultTheGroupDoesNotGrantCreatesNoGroup() {
-		ResponseEntity<?> response = groupsController.createGroup(Map.of("name", "Finance", "dashboards",
-				List.of("g-dashboard"), "defaultDashboard", "g-pivottable"));
+		ResponseEntity<?> response = groupsController.createGroup(group(Map.of("name", "Finance", "dashboards",
+				List.of("g-dashboard"), "defaultDashboard", "g-pivottable")));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 		assertTrue(limitsService.groupsInTenant(Tenant.DEFAULT_CODE).isEmpty(), "no group should have been created");
@@ -378,11 +383,11 @@ class GroupsEndpointsTest {
 
 	@Test
 	void updatingAGroupReplacesItsDashboards() {
-		long finance = ((GroupDto) groupsController.createGroup(Map.of("name", "Finance", "dashboards",
-				List.of("g-dashboard", "g-pivottable"), "defaultDashboard", "g-dashboard")).getBody()).id();
+		long finance = ((GroupDto) groupsController.createGroup(group(Map.of("name", "Finance", "dashboards",
+				List.of("g-dashboard", "g-pivottable"), "defaultDashboard", "g-dashboard"))).getBody()).id();
 
 		ResponseEntity<?> response = groupsController.updateGroup(finance,
-				Map.of("name", "Finance", "dashboards", List.of("g-pivottable")));
+				group(Map.of("name", "Finance", "dashboards", List.of("g-pivottable"))));
 
 		assertEquals(HttpStatus.OK, response.getStatusCode());
 		GroupDto updated = (GroupDto) response.getBody();
@@ -395,7 +400,7 @@ class GroupsEndpointsTest {
 	@Test
 	void aDashboardThatNoLongerExistsIsStillListedSoItCanBeUnticked() {
 		long finance = ((GroupDto) groupsController
-				.createGroup(Map.of("name", "Finance", "dashboards", List.of("g-dashboard", "g-pivottable")))
+				.createGroup(group(Map.of("name", "Finance", "dashboards", List.of("g-dashboard", "g-pivottable"))))
 				.getBody()).id();
 
 		publishedDashboards.removeIf(dashboard -> "g-pivottable".equals(dashboard.id()));
@@ -411,7 +416,7 @@ class GroupsEndpointsTest {
 
 	private long createdGroupId(String name, Map<String, Object> settings) {
 		Map<String, Object> body = settings == null ? Map.of("name", name) : Map.of("name", name, "settings", settings);
-		return ((GroupDto) groupsController.createGroup(body).getBody()).id();
+		return ((GroupDto) groupsController.createGroup(group(body)).getBody()).id();
 	}
 
 	private void newAuthor(String username) {
@@ -426,7 +431,17 @@ class GroupsEndpointsTest {
 
 	@SuppressWarnings("unchecked")
 	private String errorOf(ResponseEntity<?> response) {
-		return String.valueOf(((Map<String, Object>) response.getBody()).get("error"));
+		return String.valueOf(((Map<String, Object>) response.getBody()).get("message"));
+	}
+
+	/** A group's body as the server reads it from JSON. */
+	private static GroupRequest group(Map<String, ?> body) {
+		return JSON.convertValue(body, GroupRequest.class);
+	}
+
+	/** A user's groups' body as the server reads it from JSON. */
+	private static UserGroupsRequest userGroups(Map<String, ?> body) {
+		return JSON.convertValue(body, UserGroupsRequest.class);
 	}
 
 	// ============================================================
@@ -436,7 +451,7 @@ class GroupsEndpointsTest {
 	@Test
 	void aGroupIsCreatedWithTheReportsTheDialogTicked() {
 		ResponseEntity<?> response = groupsController.createGroup(
-				Map.of("name", "Sales", "settings", Map.of(), "reports", List.of("sales-monthly")));
+				group(Map.of("name", "Sales", "settings", Map.of(), "reports", List.of("sales-monthly"))));
 
 		assertEquals(HttpStatus.CREATED, response.getStatusCode());
 		assertEquals(List.of("sales-monthly"), ((GroupDto) response.getBody()).reports());
@@ -445,11 +460,11 @@ class GroupsEndpointsTest {
 	@Test
 	void aGroupSavedByAScreenThatKnowsNothingAboutReportGrantsKeepsGrantingNothing() {
 		GroupDto sales = (GroupDto) groupsController
-				.createGroup(Map.of("name", "Sales", "settings", Map.of())).getBody();
+				.createGroup(group(Map.of("name", "Sales", "settings", Map.of()))).getBody();
 
 		// No "reports" key at all — what every screen written before layer 2 sends. It must mean
 		// "this group names no report", which narrows nobody, and never "keep whatever was there".
-		groupsController.updateGroup(sales.id(), Map.of("name", "Sales", "settings", Map.of()));
+		groupsController.updateGroup(sales.id(), group(Map.of("name", "Sales", "settings", Map.of())));
 
 		assertEquals(List.of(), groupsController.listGroups(null).get(0).reports());
 	}
@@ -457,10 +472,10 @@ class GroupsEndpointsTest {
 	@Test
 	void grantingAReportThatDoesNotExistIsA400() {
 		GroupDto sales = (GroupDto) groupsController
-				.createGroup(Map.of("name", "Sales", "settings", Map.of())).getBody();
+				.createGroup(group(Map.of("name", "Sales", "settings", Map.of()))).getBody();
 
 		ResponseEntity<?> response = groupsController.updateGroup(sales.id(),
-				Map.of("name", "Sales", "settings", Map.of(), "reports", List.of("no-such-report")));
+				group(Map.of("name", "Sales", "settings", Map.of(), "reports", List.of("no-such-report"))));
 
 		assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
 		assertEquals(List.of(), groupsController.listGroups(null).get(0).reports());
@@ -469,7 +484,7 @@ class GroupsEndpointsTest {
 	@Test
 	void theUsersScreenShowsWhatTheirGroupsActuallyGiveThem() {
 		GroupDto sales = (GroupDto) groupsController
-				.createGroup(Map.of("name", "Sales", "settings", Map.of(), "reports", List.of("sales-monthly")))
+				.createGroup(group(Map.of("name", "Sales", "settings", Map.of(), "reports", List.of("sales-monthly"))))
 				.getBody();
 
 		usersController.createUser(new CreateUserRequestDto("otto", null, "secret-pass-1",

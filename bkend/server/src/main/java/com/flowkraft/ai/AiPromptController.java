@@ -30,6 +30,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.flowkraft.ai.prompts.AiPromptRegistry;
 import com.flowkraft.ai.prompts.PromptDefinition;
+import com.flowkraft.common.ErrorAnswer;
 import com.sourcekraft.documentburster.utils.Utils;
 
 import reactor.core.publisher.Mono;
@@ -175,14 +176,14 @@ public class AiPromptController {
         return Mono.just(list);
     }
 
-    /** GET /api/system/ai-prompts/{id} — get a single prompt including its text (an Agora prompt: "agent:id", read fresh) */
-    @GetMapping(value = "/{id}", consumes = MediaType.ALL_VALUE)
-    public Mono<ResponseEntity<Map<String, Object>>> getPrompt(@PathVariable String id) {
-        Map<String, Object> prompt = promptsById.get(id);
-        if (prompt == null && id.contains(":"))
-            prompt = hubPrompts().stream().filter((p) -> id.equals(p.get("id"))).findFirst().orElse(null);
+    /** GET /api/system/ai-prompts/{promptId} — get a single prompt including its text (an Agora prompt: "agent:id", read fresh) */
+    @GetMapping(value = "/{promptId}", consumes = MediaType.ALL_VALUE)
+    public Mono<ResponseEntity<Map<String, Object>>> getPrompt(@PathVariable String promptId) {
+        Map<String, Object> prompt = promptsById.get(promptId);
+        if (prompt == null && promptId.contains(":"))
+            prompt = hubPrompts().stream().filter((p) -> promptId.equals(p.get("id"))).findFirst().orElse(null);
         if (prompt == null) {
-            return Mono.just(ResponseEntity.status(HttpStatus.NOT_FOUND).<Map<String, Object>>build());
+            return Mono.just(ErrorAnswer.of(HttpStatus.NOT_FOUND, "No such prompt: " + promptId));
         }
         return Mono.just(ResponseEntity.ok(prompt));
     }
