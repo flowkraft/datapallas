@@ -303,6 +303,9 @@ export default function WorkspacesPage() {
       return (
         <div
           key={node.fullPath}
+          data-testid="workspaces-file"
+          data-path={node.file?.path}
+          data-selected={isSelected}
           className={`file-tree-row${isSelected ? ' selected' : ''}${isDragging ? ' dragging' : ''}`}
           onClick={() => { setSelectedFile(node.file!); setSelectedFolder(null); }}
           draggable
@@ -338,6 +341,9 @@ export default function WorkspacesPage() {
     return (
       <div key={node.fullPath}>
         <div
+          data-testid="workspaces-folder"
+          data-path={node.fullPath}
+          data-open={isExpanded}
           className={`file-tree-row${isDropping ? ' drop-target' : ''}`}
           onClick={() => selectFolder(node.fullPath)}
           onDragOver={(e) => {
@@ -362,6 +368,7 @@ export default function WorkspacesPage() {
         >
           {guides}
           <span
+            data-testid="workspaces-folder-toggle"
             className={`file-tree-chevron${isExpanded ? ' expanded' : ''}`}
             onClick={(e) => { e.stopPropagation(); toggleFolder(node.fullPath); }}
           >
@@ -383,7 +390,7 @@ export default function WorkspacesPage() {
 
   if (loading) {
     return (
-      <div className="w-full h-[calc(100vh-4rem)] flex items-center justify-center">
+      <div id="workspaces-loading" className="w-full h-[calc(100vh-4rem)] flex items-center justify-center">
         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-8 h-8 animate-spin text-primary"><path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
       </div>
     );
@@ -429,6 +436,7 @@ export default function WorkspacesPage() {
           {/* Mobile Panel Selector (the offices tab) */}
           <div className={`${pageTab === 'offices' ? 'flex' : 'hidden'} md:hidden gap-1`}>
             <Button
+              id="workspaces-mobile-files"
               variant={mobilePanel === 'files' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setMobilePanel('files')}
@@ -436,6 +444,7 @@ export default function WorkspacesPage() {
               Files
             </Button>
             <Button
+              id="workspaces-mobile-code"
               variant={mobilePanel === 'editor' ? 'default' : 'outline'}
               size="sm"
               onClick={() => setMobilePanel('editor')}
@@ -444,6 +453,7 @@ export default function WorkspacesPage() {
             </Button>
             {showPreview && (
               <Button
+                id="workspaces-mobile-preview"
                 variant={mobilePanel === 'preview' ? 'default' : 'outline'}
                 size="sm"
                 onClick={() => setMobilePanel('preview')}
@@ -468,6 +478,7 @@ export default function WorkspacesPage() {
           {isLeftPanelCollapsed ? (
             <div className="flex flex-col items-center py-4">
               <Button
+                id="btn-expand-file-explorer"
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsLeftPanelCollapsed(false)}
@@ -484,6 +495,7 @@ export default function WorkspacesPage() {
             <div className="relative h-full">
               <div className="absolute top-2 right-2 z-10">
                 <Button
+                  id="btn-collapse-file-explorer"
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsLeftPanelCollapsed(true)}
@@ -493,11 +505,11 @@ export default function WorkspacesPage() {
                   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" /></svg>
                 </Button>
               </div>
-              <div className="file-tree">
+              <div className="file-tree" id="workspaces-file-tree">
                 <div className="file-tree-header">OUTPUT ARTIFACTS</div>
 
                 {files.length === 0 && (
-                  <p className="text-xs text-base-content/60 px-3 mt-2">
+                  <p id="workspaces-no-files" className="text-xs text-base-content/60 px-3 mt-2">
                     No files yet. The agents&apos; offices and the shared lobby fill as the agents work.
                   </p>
                 )}
@@ -529,6 +541,7 @@ export default function WorkspacesPage() {
           {isCodeEditorCollapsed && showPreview ? (
             <div className="flex flex-col items-center py-4 h-full border-r border-base-300 bg-base-100">
               <Button
+                id="btn-show-code-editor"
                 variant="ghost"
                 size="sm"
                 onClick={() => setIsCodeEditorCollapsed(false)}
@@ -544,9 +557,10 @@ export default function WorkspacesPage() {
           ) : selectedFile ? (
             <div className="h-full flex flex-col">
               <div className="border-b border-base-300 px-4 py-2 bg-base-200/30 flex items-center justify-between">
-                <p className="text-sm font-medium text-base-content">{selectedFile.path}</p>
+                <p id="code-editor-file" className="text-sm font-medium text-base-content">{selectedFile.path}</p>
                 <div className="flex items-center gap-1">
                   <Button
+                    id="btn-copy-file"
                     variant="ghost"
                     size="sm"
                     onClick={handleCopyToClipboard}
@@ -557,6 +571,7 @@ export default function WorkspacesPage() {
                   </Button>
                   {showPreview && (
                     <Button
+                      id="btn-hide-code-editor"
                       variant="ghost"
                       size="sm"
                       onClick={() => setIsCodeEditorCollapsed(true)}
@@ -568,7 +583,7 @@ export default function WorkspacesPage() {
                   )}
                 </div>
               </div>
-              <div className="flex-1 overflow-auto">
+              <div className="flex-1 overflow-auto" id="code-editor-content">
                 <CodeEditor
                   code={selectedFile.content}
                   language={getLanguage(selectedFile.type)}
@@ -579,11 +594,11 @@ export default function WorkspacesPage() {
           ) : (
             <div className="h-full flex flex-col items-center justify-center text-base-content/60 gap-3 px-8">
               {selectedFolder && (
-                <div className="font-mono text-xs bg-base-200 px-3 py-1.5 rounded text-base-content/60 max-w-full truncate">
+                <div id="code-editor-folder" className="font-mono text-xs bg-base-200 px-3 py-1.5 rounded text-base-content/60 max-w-full truncate">
                   {selectedFolder}
                 </div>
               )}
-              <p className="text-sm">No file selected yet, please select a file to preview</p>
+              <p id="code-editor-none" className="text-sm">No file selected yet, please select a file to preview</p>
             </div>
           )}
         </div>

@@ -66,7 +66,7 @@ export function PreviewPanel({ fileName, fileContent, language }: PreviewPanelPr
 
   if (previewType === 'none') {
     return (
-      <div className="flex items-center justify-center h-full bg-base-200/10">
+      <div id="preview-none" className="flex items-center justify-center h-full bg-base-200/10">
         <div className="text-center text-base-content/60">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-12 h-12 mx-auto mb-4 opacity-50" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" /></svg>
           <p>No preview available for this file type</p>
@@ -78,7 +78,7 @@ export function PreviewPanel({ fileName, fileContent, language }: PreviewPanelPr
 
   if (error) {
     return (
-      <div className="flex items-center justify-center h-full bg-error/10">
+      <div id="preview-error" className="flex items-center justify-center h-full bg-error/10">
         <div className="text-center text-error">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-12 h-12 mx-auto mb-4" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" /></svg>
           <p className="font-semibold">{error}</p>
@@ -88,7 +88,7 @@ export function PreviewPanel({ fileName, fileContent, language }: PreviewPanelPr
   }
 
   return (
-    <div className="h-full overflow-auto bg-base-100">
+    <div id="preview-content" data-kind={previewType} className="h-full overflow-auto bg-base-100">
       {previewType === 'html' && (
         <HtmlPreview content={processedContent} fileName={fileName} />
       )}
@@ -105,6 +105,7 @@ function PreviewHeader({ label, onViewInBrowser }: { label: string; onViewInBrow
     <div className="flex justify-between items-center p-4 border-b border-base-300 bg-base-200/50 sticky top-0 z-10">
       <span className="text-sm text-base-content/60">{label}</span>
       <Button
+        id="btn-preview-view-in-browser"
         variant="outline"
         size="sm"
         onClick={onViewInBrowser}
@@ -126,6 +127,7 @@ function HtmlPreview({ content, fileName }: { content: string; fileName: string 
       />
       <div className="flex-1 p-4 overflow-auto">
         <iframe
+          id="preview-frame"
           srcDoc={content}
           sandbox="allow-scripts allow-same-origin"
           className="w-full h-full border border-base-300 rounded-lg"
@@ -146,6 +148,7 @@ function PlantUMLPreview({ url }: { url: string }) {
       />
       <div className="flex-1 p-4 overflow-auto">
         <iframe
+          id="preview-frame"
           src={url}
           className="w-full h-full border border-base-300 rounded-lg"
           title="PlantUML Diagram"
