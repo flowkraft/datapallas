@@ -31,8 +31,8 @@ export default function AgentLcPage({ params, searchParams }: { params: Promise<
       .catch((e) => setError(e.message));
   }, [agentId]);
 
-  if (error) return <div className="max-w-6xl mx-auto py-8 px-4 text-error">{error}</div>;
-  if (!a) return <div className="py-12 text-center"><span className="loading loading-spinner" /></div>;
+  if (error) return <div id="agent-page-error" className="max-w-6xl mx-auto py-8 px-4 text-error">{error}</div>;
+  if (!a) return <div id="agent-page-loading" className="py-12 text-center"><span className="loading loading-spinner" /></div>;
   const boardTab = a.kanbanBoards && !a.dormant;
   const tab: Tab = picked ?? (asked === 'debug' || asked === 'details' ? asked : boardTab ? 'board' : 'details');
   const tabButton = (key: Tab, label: string) => (
@@ -41,16 +41,16 @@ export default function AgentLcPage({ params, searchParams }: { params: Promise<
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 flex flex-col gap-6">
       <div>
-        <Link href="/agents" className="link text-sm text-base-content/60">The Team</Link>
+        <Link id="agent-page-team-link" href="/agents" className="link text-sm text-base-content/60">The Team</Link>
         <div className="flex flex-wrap items-start gap-4 mt-2">
           <AgentFace agent={a.key} size={80} withName={false} />
           <div className="flex-1 min-w-0">
             <h1 id="agent-page-heading" className="text-3xl font-bold">{a.name}</h1>
             <div className="flex flex-wrap items-center gap-2 mt-1">
-              {a.role && <span className="badge badge-primary">{a.role}</span>}
-              {a.dormant && <span className="badge badge-ghost">dormant</span>}
+              {a.role && <span id="agent-page-role" className="badge badge-primary">{a.role}</span>}
+              {a.dormant && <span id="agent-page-dormant" className="badge badge-ghost">dormant</span>}
             </div>
-            <p className="text-base-content/70 mt-1">{a.description}</p>
+            <p id="agent-page-description" className="text-base-content/70 mt-1">{a.description}</p>
           </div>
           {!a.dormant && (
             <div className="flex gap-2">
@@ -63,13 +63,13 @@ export default function AgentLcPage({ params, searchParams }: { params: Promise<
         </div>
       </div>
       {a.created && <AgentStatusBanner agent={a.key} name={a.name} />}
-      <div role="tablist" className="tabs tabs-bordered self-start">
+      <div role="tablist" id="agent-tabs" className="tabs tabs-bordered self-start">
         {boardTab && tabButton('board', 'Kanban board')}
         {tabButton('details', 'Details')}
         {tabButton('debug', 'Debug')}
       </div>
       {tab === 'board' && boardTab ? <AgentBoardTab agent={a.key} active />
-        : tab === 'debug' ? (debug.d ? <AgentDebug d={debug.d} onChanged={debug.load} /> : debug.error ? <div className="text-error text-sm">{debug.error}</div> : <div className="py-8 text-center"><span className="loading loading-spinner" /></div>)
+        : tab === 'debug' ? (debug.d ? <AgentDebug d={debug.d} onChanged={debug.load} /> : debug.error ? <div id="agent-debug-error" className="text-error text-sm">{debug.error}</div> : <div id="agent-debug-loading" className="py-8 text-center"><span className="loading loading-spinner" /></div>)
           : <AgentDetailsTab a={a} d={debug.d} debugError={debug.error} onChanged={debug.load} />}
     </div>
   );

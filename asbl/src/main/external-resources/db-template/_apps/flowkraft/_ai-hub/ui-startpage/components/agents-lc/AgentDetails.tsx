@@ -29,9 +29,9 @@ const tokens = (chars: number) => Math.max(1, Math.round(chars / 4));
 
 function Card({ title, note, right, children, file, id }: { title: ReactNode; note?: ReactNode; right?: ReactNode; children: ReactNode; file?: string; id?: string }) {
   return (
-    <section id={id} className="border border-base-300 rounded-box" data-file={file}>
+    <section id={id} className="border border-base-300 rounded-box" data-testid={file ? "agent-memory-file" : undefined} data-file={file}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-2 border-b border-base-300 bg-base-200/40">
-        <span><span className="font-semibold">{title}</span>{note && <span className="text-xs text-base-content/60 ml-2">{note}</span>}</span>
+        <span><span className="font-semibold" data-testid="agent-card-title">{title}</span>{note && <span className="text-xs text-base-content/60 ml-2">{note}</span>}</span>
         {right && <span className="text-xs text-base-content/60 whitespace-nowrap">{right}</span>}
       </div>
       <div className="px-4 py-3">{children}</div>
@@ -40,19 +40,19 @@ function Card({ title, note, right, children, file, id }: { title: ReactNode; no
 }
 
 const Badges = ({ items }: { items: { name: string; description: string }[] }) => (
-  <div className="flex flex-wrap gap-1.5">{items.map((s) => <span key={s.name} className="badge badge-ghost border-base-300 font-medium" title={s.description}>{s.name}</span>)}</div>
+  <div className="flex flex-wrap gap-1.5">{items.map((s) => <span key={s.name} className="badge badge-ghost border-base-300 font-medium" data-testid="agent-tool" data-tool={s.name} title={s.description}>{s.name}</span>)}</div>
 );
 
 /** The skills, each a button that shows its SKILL.md below them (one at a time; again closes it). */
 function Skills({ skills }: { skills: AgentDetail["skills"] }) {
   const [open, setOpen] = useState<string | null>(null);
-  if (!skills.length) return <span className="text-sm text-base-content/60">No skills.</span>;
+  if (!skills.length) return <span className="text-sm text-base-content/60" id="agent-skills-none">No skills.</span>;
   const s = skills.find((x) => x.name === open);
   return (
     <>
       <div className="flex flex-wrap gap-1.5">
         {skills.map((x) => (
-          <button key={x.name} type="button" aria-pressed={open === x.name} title={x.description} data-skill={x.name}
+          <button key={x.name} type="button" data-testid="agent-skill" aria-pressed={open === x.name} title={x.description} data-skill={x.name}
             className={`badge font-medium cursor-pointer ${open === x.name ? "badge-primary" : "badge-ghost border-base-300 hover:border-primary"}`}
             onClick={() => setOpen((now) => (now === x.name ? null : x.name))}>{x.name}</button>
         ))}
@@ -62,9 +62,9 @@ function Skills({ skills }: { skills: AgentDetail["skills"] }) {
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-1.5 border-b border-base-300 bg-base-200/40">
             <span><span className="font-semibold">{s.name}</span><span className="text-xs text-base-content/60 ml-2">SKILL.md</span></span>
             <span className="text-xs text-base-content/60 whitespace-nowrap">{s.size.toLocaleString()} chars · ≈ {tokens(s.size).toLocaleString()} tokens · read only
-              <button type="button" className="btn btn-ghost btn-xs ml-2" onClick={() => setOpen(null)}>Close</button></span>
+              <button type="button" id="agent-skill-close" className="btn btn-ghost btn-xs ml-2" onClick={() => setOpen(null)}>Close</button></span>
           </div>
-          <pre className="px-3 py-2 text-sm whitespace-pre-wrap break-words font-sans m-0 max-h-[60vh] overflow-auto">{s.content}</pre>
+          <pre id="agent-skill-text" className="px-3 py-2 text-sm whitespace-pre-wrap break-words font-sans m-0 max-h-[60vh] overflow-auto">{s.content}</pre>
         </div>
       )}
     </>
@@ -103,8 +103,8 @@ export function AgentStatusBanner({ agent, name }: { agent: string; name: string
 
 /** The Details tab. `d`: the Debug data (skills, tools, the model card), null while it loads or when it could not be read (`debugError`). */
 export function AgentDetailsTab({ a, d, debugError, onChanged }: { a: AgentDetail; d: Debug | null; debugError: string; onChanged: () => void }) {
-  if (!a.created) return <p className="text-sm text-base-content/60">The agent is not created yet: the hub creates it once Letta Code is ready.</p>;
-  const loading = debugError ? <span className="text-sm text-error">{debugError}</span> : <span className="loading loading-dots loading-sm" />;
+  if (!a.created) return <p id="agent-details-not-created" className="text-sm text-base-content/60">The agent is not created yet: the hub creates it once Letta Code is ready.</p>;
+  const loading = debugError ? <span className="text-sm text-error" data-testid="agent-details-debug-error">{debugError}</span> : <span className="loading loading-dots loading-sm" data-testid="agent-details-loading" />;
   const tools = d?.tools?.tools ?? [];
   const files = [...a.memory].sort((x, y) => rank(x.path) - rank(y.path) || x.path.localeCompare(y.path));
   return (
@@ -113,7 +113,7 @@ export function AgentDetailsTab({ a, d, debugError, onChanged }: { a: AgentDetai
         <Card id="agent-skills" title={`Skills (${a.skills.length})`} note="open one to read it"><Skills skills={a.skills} /></Card>
         <Card id="agent-tools" title={`Tools${d?.tools ? ` (${tools.length})` : ""}`} note={d?.tools ? `from its request of ${when(d.tools.at)}` : undefined}>
           {!d ? loading : d.tools ? <Badges items={tools} /> : (
-            <span className="text-sm text-base-content/60">
+            <span className="text-sm text-base-content/60" id="agent-tools-none">
               {d.usageLog === false ? "Not shown: the key-proxy's usage log is not reachable." : `Not shown yet: an agent's tools are read from its last request to the model. They appear after ${a.name}'s next turn.`}
             </span>
           )}
@@ -123,7 +123,7 @@ export function AgentDetailsTab({ a, d, debugError, onChanged }: { a: AgentDetai
           {files.map((f) => (
             <Card key={f.path} file={f.path} title={TITLE[base(f.path)] ?? f.path} note={f.description}
               right={`${f.size.toLocaleString()} chars · ≈ ${tokens(f.size).toLocaleString()} tokens · read only`}>
-              <pre className="text-sm whitespace-pre-wrap break-words font-sans m-0">{f.content}</pre>
+              <pre className="text-sm whitespace-pre-wrap break-words font-sans m-0" data-testid="agent-memory-file-text">{f.content}</pre>
             </Card>
           ))}
         </div>
@@ -131,13 +131,13 @@ export function AgentDetailsTab({ a, d, debugError, onChanged }: { a: AgentDetai
           {a.history.length ? (
             <ul className="divide-y divide-base-300 text-sm">
               {a.history.map((c) => (
-                <li key={c.sha} className="flex justify-between gap-3 py-1.5">
-                  <span className="min-w-0 break-words">{c.message}</span>
+                <li key={c.sha} className="flex justify-between gap-3 py-1.5" data-testid="agent-memory-commit" data-sha={c.sha}>
+                  <span className="min-w-0 break-words" data-testid="agent-memory-commit-message">{c.message}</span>
                   <span className="text-xs text-base-content/60 whitespace-nowrap">{when(c.timestamp)} · {c.sha.slice(0, 7)}</span>
                 </li>
               ))}
             </ul>
-          ) : <span className="text-sm text-base-content/60">No commits yet.</span>}
+          ) : <span className="text-sm text-base-content/60" id="agent-memory-history-none">No commits yet.</span>}
         </Card>
       </div>
       <div className="min-w-0">{d ? <ModelContextCard d={d} onChanged={onChanged} /> : loading}</div>

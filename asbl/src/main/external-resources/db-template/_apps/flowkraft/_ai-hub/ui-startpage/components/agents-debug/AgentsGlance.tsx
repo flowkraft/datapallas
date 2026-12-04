@@ -52,8 +52,8 @@ function StatusBadge({ r, l }: { r: GlanceRow; l: Live | undefined }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2" data-testid="glance-status" data-state={l.state} title="Live, every 2 s">
       <span className={`badge badge-sm ${chip.cls}`}>{chip.text}</span>
-      {l.since !== null && l.state !== "idle" && <span className="text-xs text-base-content/60">{dur(l.since)}</span>}
-      {l.queued > 0 && <span className="badge badge-sm badge-outline">queue {l.queued}</span>}
+      {l.since !== null && l.state !== "idle" && <span className="text-xs text-base-content/60" data-testid="glance-since">{dur(l.since)}</span>}
+      {l.queued > 0 && <span className="badge badge-sm badge-outline" data-testid="glance-queued">queue {l.queued}</span>}
     </span>
   );
 }
@@ -61,7 +61,7 @@ function StatusBadge({ r, l }: { r: GlanceRow; l: Live | undefined }) {
 /** The call or meeting the agent is in now: a meeting's name links to it on the Meetings tab. */
 const InRoom = ({ r }: { r: NonNullable<Live["room"]> }) => (
   <div className="text-xs mt-1 truncate max-w-56" data-testid="glance-room" data-kind={r.kind}>
-    {r.kind === "meeting" ? <>👥 in a meeting: <a className="link" href={`/agents?meeting=${encodeURIComponent(r.room)}`}>{r.title}</a></> : <>📞 in a call</>}
+    {r.kind === "meeting" ? <>👥 in a meeting: <a className="link" data-testid="glance-room-link" href={`/agents?meeting=${encodeURIComponent(r.room)}`}>{r.title}</a></> : <>📞 in a call</>}
   </div>
 );
 

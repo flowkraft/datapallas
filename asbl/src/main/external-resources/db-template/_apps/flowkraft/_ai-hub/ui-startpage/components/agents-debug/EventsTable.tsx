@@ -120,9 +120,9 @@ export default function EventsTable({ mode, agent, active = true, testId }: { mo
       )}
       {items && total > 0 && (
         <div className="flex items-center gap-2 mt-2" data-testid={`${testId}-pager`}>
-          <button type="button" className="btn btn-xs btn-outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-          <span className="text-xs text-base-content/60">Page {page} of {pages} · {total} {total === 1 ? "event" : "events"}</span>
-          <button type="button" className="btn btn-xs btn-outline" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+          <button type="button" className="btn btn-xs btn-outline" data-testid={`${testId}-prev`} disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <span className="text-xs text-base-content/60" data-testid={`${testId}-page`}>Page {page} of {pages} · {total} {total === 1 ? "event" : "events"}</span>
+          <button type="button" className="btn btn-xs btn-outline" data-testid={`${testId}-next`} disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
         </div>
       )}
       {open && <ToolCallModal e={open} onClose={() => setOpen(null)} />}

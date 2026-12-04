@@ -32,8 +32,8 @@ export function AgentBoardTab({ agent, active }: { agent: string; active: boolea
   if (!keeps) return <NoBoard agent={agent} />;
   return (
     <div data-testid="agent-board">
-      {error && <div className="alert alert-error text-sm" role="alert">Could not load the Kanban board: {error}</div>}
-      {!data && !error && <div className="py-6 text-center"><span className="loading loading-spinner" /></div>}
+      {error && <div className="alert alert-error text-sm" role="alert" data-testid="agent-board-error">Could not load the Kanban board: {error}</div>}
+      {!data && !error && <div className="py-6 text-center" data-testid="agent-board-loading"><span className="loading loading-spinner" /></div>}
       {data && <KanbanBoard agent={agent} b={data.boards[agent]} now={at} />}
     </div>
   );
