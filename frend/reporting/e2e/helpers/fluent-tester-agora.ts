@@ -275,7 +275,27 @@ export class FluentTesterAgora extends FluentTesterBase {
       await editor.click({ timeout: UI_TIMEOUT });
       await this.window.keyboard.press('ControlOrMeta+A');
       await this.window.keyboard.insertText(sql);
-      await expect(editor).toHaveText(sql, { timeout: UI_TIMEOUT });
+      await expect(editor.locator('.cm-line')).toHaveText(sql.split('\n'), { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** Types after what is already in the chat page's box (a question after the SQL that Ask put there). */
+  public addToChatInput(text: string): FluentTesterAgora {
+    return this.step(async () => {
+      const box = this.window.locator('#chat-input-textarea');
+      await box.click({ timeout: UI_TIMEOUT });
+      await this.window.keyboard.press('ControlOrMeta+End');
+      await this.window.keyboard.type(` ${text}`);
+      await expect(box).toHaveValue(new RegExp(`${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), { timeout: UI_TIMEOUT });
+    });
+  }
+
+  /** Picks a database in the chat page's bar and connects it. */
+  public connectOnChatPage(connectionCode: string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.locator('#database-selector').selectOption(connectionCode, { timeout: UI_TIMEOUT });
+      await this.window.locator('#btn-connect-database').click({ timeout: UI_TIMEOUT });
+      await expect(this.window.locator('#connection-status')).toHaveAttribute('data-state', 'connected', { timeout: UI_TIMEOUT });
     });
   }
 
