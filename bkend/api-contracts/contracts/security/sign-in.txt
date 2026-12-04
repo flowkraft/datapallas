@@ -1,0 +1,44 @@
+# How each kind of caller proves who it is, on each surface, and what answers a request that carries no credential.
+#
+# One line each: surface | caller | credential | where it is accepted
+# The `where` is a comma-separated list of paths as the surface matches them (`*` one segment, `**` the rest).
+# A line whose credential is `none` is a door open without a credential: the comment line directly above it says
+# why. Everything a surface does not list as open refuses a request without a credential.
+#
+# Checked by: security/SignInSpec (rest, websocket: requests to the started server), security/sign-in.test.ts (the
+# Agora and the web components: their real middleware, proxy and client), chat2db/test_sign_in.py (chat2db: its real
+# FastAPI app). A credential, a door or a caller changed in the code: update this file in the same commit.
+
+rest | person | session cookie from POST /api/auth/login (or OIDC, SAML), with X-XSRF-TOKEN from the XSRF-TOKEN cookie on a write | /api/**
+rest | machine | X-API-Key: the installation key, which signs in as ADMIN, REPORT_AUTHOR and JOB_OPERATOR | /api/**
+rest | page visitor | X-Embed-Token: a short-lived token for one report, minted by POST /api/embed/token | /api/reports/*/config, /api/reports/*/data, /api/reports/*/pivot, /api/reports/*/parameter-options, /api/reports/*/cube/*/meta, /api/reports/*/cube/*/query, /api/reports/*/cube/*/filter-options, /api/reports/*/cube/*/drill, /api/reports/*/cube/*/sql
+rest | page visitor | ?token= a share link, made by POST /api/embed/share-link and revocable | /api/reports/*/config, /api/reports/*/data, /api/reports/*/pivot, /api/reports/*/parameter-options, /api/reports/*/cube/*/meta, /api/reports/*/cube/*/query, /api/reports/*/cube/*/filter-options, /api/reports/*/cube/*/drill, /api/reports/*/cube/*/sql, /dashboard/*
+rest | page visitor | ?token= an embed token, on its dashboard page (the desktop's Try it) | /dashboard/*
+# Signing in, and who-am-I: it tells a page the deployment mode before anyone signs in (anonymous until someone is).
+# On a fresh server nobody can sign in yet: first-run says so, bootstrap-admin takes the one-time token file instead.
+rest | anyone | none | /api/auth/login, /api/auth/me, /api/auth/first-run, /api/auth/bootstrap-admin, /api/auth/providers
+# The federated round trip, out to the identity provider and back: before sign-in by definition.
+rest | anyone | none | /oauth2/authorization/**, /login/oauth2/code/**
+# The licence belongs to the installation, and the License tab is on every screen, the desktop's too.
+rest | anyone | none | /api/system/license/**
+# The web components and their maps are static files third-party pages load; the data they ask for is authorised.
+rest | anyone | none | /rb-webcomponents/**, /geojson/**
+# The desktop app's own page and its static files: its folders, and any path ending in a static file's extension.
+rest | anyone | none | /, /index.html, /favicon.ico, /assets/**, /lib/frend/**, /.well-known/**, /**/*.css, /**/*.js, /**/*.map, /**/*.png, /**/*.svg, /**/*.jpg, /**/*.jpeg, /**/*.gif, /**/*.woff, /**/*.woff2, /**/*.eot, /**/*.ttf, /**/*.ico
+websocket | person | session cookie | /api/ws/**
+websocket | machine | X-API-Key, or ?access_token= with the installation key | /api/ws/**
+agora | person | the DataPallas session cookie, which the Agora asks /api/auth/me about | every route agora/routes.txt and agents/routes.txt do not mark open
+agora | Kilo Code | the installation key as Authorization: Bearer, which the Agora asks /api/auth/me about as X-API-Key | /api/openai/**
+# The Agora's sign-in goes through its proxy to /api/auth, and its health answers the container's check.
+agora | anyone | none | /api/dp/auth/**, /api/health
+agents | the key-proxy (A2A) | x-a2a-key: the key-proxy's A2A key | /api/a2a-agent
+agents | the key-proxy (sensitive tools) | x-sensitive-key: the key-proxy's key for them | /api/sensitive/tools
+agents | the voice worker | x-api-key: the worker key, made from the LiveKit secret | /api/voice/worker/**
+chat2db | the Agora | X-Chat2DB-Key: this installation's Chat2DB key, sent after DataPallas said the person may use the connection | /api/connect, /api/ask, /api/ask/stream
+# The container's health check.
+chat2db | anyone | none | /api/health
+# The agents' db-query skill, on the AI Hub's own network only (Chat2DB publishes no port): it reads a connection the
+# Agora opened after DataPallas allowed it. Its own credential comes with the machine tokens (TODOs 37 and 39).
+chat2db | the agents' db-query skill | none | /api/sql
+web-components | page visitor | X-Embed-Token, from the embed-token attribute | /api/reports/**
+web-components | person | the page's session cookie, with X-XSRF-TOKEN from the XSRF-TOKEN cookie on a write | /api/**

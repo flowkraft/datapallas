@@ -1,48 +1,55 @@
 # The agents' HTTP routes in the Agora (app/api/ agents-lc, a2a, a2a-agent, openai, voice, voice-lc, workspace,
-# agent-boards, agent-plans, agent-actions): `METHOD /api/path`, with Next.js's segment names, for each method a route
-# file exports. agents/routes.test.ts reads them from the sources and compares, both ways. Kilo Code, the voice
-# worker and other agents call these. A new, moved or dropped route: update this file in the same commit.
-DELETE /api/voice-lc/history
-GET /api/a2a
-GET /api/agent-actions
-GET /api/agent-boards
-GET /api/agent-plans
-GET /api/agent-plans/file
-GET /api/agents-lc
-GET /api/agents-lc/[agentId]
-GET /api/agents-lc/ready
-GET /api/agents-lc/thinking
-GET /api/openai/[agentId]/v1/models
-GET /api/voice-lc/history
-GET /api/voice-lc/minutes
-GET /api/voice-lc/plan
-GET /api/voice-lc/settings
-GET /api/voice-lc/stt
-GET /api/voice-lc/stt/models
-GET /api/voice-lc/todo
-GET /api/voice/worker/agents
-GET /api/voice/worker/hints
-GET /api/voice/worker/settings
-GET /api/workspace
-GET /api/workspace/[agentKey]
-PATCH /api/voice-lc/history
-PATCH /api/workspace
-POST /api/a2a-agent
-POST /api/agent-actions
-POST /api/agent-plans/file
-POST /api/openai/[agentId]/v1/chat/completions
-POST /api/voice-lc/minutes
-POST /api/voice-lc/plan
-POST /api/voice-lc/settings
-POST /api/voice-lc/stt/try
-POST /api/voice-lc/todo
-POST /api/voice/room
-POST /api/voice/say
-POST /api/voice/token
-POST /api/voice/worker/room
-POST /api/voice/worker/stt-stats
-PUT /api/agent-actions
-PUT /api/agent-plans/file
-PUT /api/voice-lc/minutes
-PUT /api/voice-lc/settings
-PUT /api/voice-lc/stt
+# agent-boards, agent-plans, agent-actions), one line for each method a route file exports:
+# `METHOD /api/path -> access | callers`, with Next.js's segment names.
+# The access is the decision the Agora's middleware takes, by the capability DataPallas's /api/auth/me answers for the
+# caller (security/sign-in.txt): useAi (ADMIN), editReports (ADMIN, REPORT_AUTHOR), editReports or dashboardsOnly
+# (DASHBOARD_VIEWER as well), or open (no sign-in: the route checks the key its callers hold, named in the callers).
+# The callers are who pass: a person signed in to DataPallas, and Kilo Code with its bearer key on /api/openai.
+# agents/routes.test.ts reads the routes from the sources and asks the real middleware each decision, against the
+# started server; both compare both ways. A new, moved or dropped route, or a changed access: update this file in
+# the same commit.
+
+DELETE /api/voice-lc/history -> useAi | person
+GET /api/a2a -> useAi | person
+GET /api/agent-actions -> useAi | person
+GET /api/agent-boards -> useAi | person
+GET /api/agent-plans -> useAi | person
+GET /api/agent-plans/file -> useAi | person
+GET /api/agents-lc -> useAi | person
+GET /api/agents-lc/[agentId] -> useAi | person
+GET /api/agents-lc/ready -> useAi | person
+GET /api/agents-lc/thinking -> useAi | person
+GET /api/openai/[agentId]/v1/models -> useAi | person, Kilo Code
+GET /api/voice-lc/history -> useAi | person
+GET /api/voice-lc/minutes -> useAi | person
+GET /api/voice-lc/plan -> useAi | person
+GET /api/voice-lc/settings -> useAi | person
+GET /api/voice-lc/stt -> useAi | person
+GET /api/voice-lc/stt/models -> useAi | person
+GET /api/voice-lc/todo -> useAi | person
+GET /api/voice/worker/agents -> open | the voice worker (x-api-key)
+GET /api/voice/worker/hints -> open | the voice worker (x-api-key)
+GET /api/voice/worker/settings -> open | the voice worker (x-api-key)
+GET /api/workspace -> useAi | person
+GET /api/workspace/[agentKey] -> useAi | person
+PATCH /api/voice-lc/history -> useAi | person
+PATCH /api/workspace -> useAi | person
+POST /api/a2a-agent -> open | the key-proxy (x-a2a-key)
+POST /api/agent-actions -> useAi | person
+POST /api/agent-plans/file -> useAi | person
+POST /api/openai/[agentId]/v1/chat/completions -> useAi | person, Kilo Code
+POST /api/voice-lc/minutes -> useAi | person
+POST /api/voice-lc/plan -> useAi | person
+POST /api/voice-lc/settings -> useAi | person
+POST /api/voice-lc/stt/try -> useAi | person
+POST /api/voice-lc/todo -> useAi | person
+POST /api/voice/room -> useAi | person
+POST /api/voice/say -> useAi | person
+POST /api/voice/token -> useAi | person
+POST /api/voice/worker/room -> open | the voice worker (x-api-key)
+POST /api/voice/worker/stt-stats -> open | the voice worker (x-api-key)
+PUT /api/agent-actions -> useAi | person
+PUT /api/agent-plans/file -> useAi | person
+PUT /api/voice-lc/minutes -> useAi | person
+PUT /api/voice-lc/settings -> useAi | person
+PUT /api/voice-lc/stt -> useAi | person

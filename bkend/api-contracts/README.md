@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T12:10:50Z, tmux kraft-dp-api-contracts): RUNNING — TODO 34 ticked (JSON-only option names, one value widget); committing
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T13:09:48Z, tmux kraft-dp-api-contracts): RUNNING — TODO 35 in progress: sign-in and callers contracts, their tests
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1729,6 +1729,7 @@ server).
   until then the contract files, `known-departures.json`, tests, the report, notes and commit messages record sign-in
   only as far as the repo already does (e.g. `rest/roles.txt`, today's `endpoint-role-matrix.txt` moved by TODO 4).
 - Not in this plan: trimming the existing test sets (its own plan).
+- Watchdog caps: KRAFT_MAX_HOURS=168 KRAFT_MAX_NUDGES=200 (ceilings for the watchdog, as the chain gave this run; not an estimate)
 
 ## TODOs
 
@@ -2564,7 +2565,7 @@ Decided: `decimals` is dropped, because nothing read it (no Canvas control, and 
 Checks: the build is green. These classes passed, run one at a time: DashboardDemosExportParityTest, CubeWidgetExportTest, CubeCountrySalesDashboardTest, EmptyParameterMeansNoFilterTest, ScriptAssemblerTest, WidgetHeadingExportTest, DashboardSettingsExportTest, PublishedScriptParameterTypesTest, the DashboardDemos classes (Queries, RowCounts, Gallery, Twins), DashboardsDemoDensityTest and GeneratedSqlAllVendorsTest. Specs: ShippedConfigSpec (188, every shipped *-config.json loads with no unknown key), KeywordRulesSpec (new feature: the JSON-only options are camelCase words and not a glossary "other" name), KeywordsSpec, GlossaryNamesSpec, ShippedScriptsSpec. The TS lane passed 88 of 88 (declared-api, json-only-options: each widget reads exactly its options). wc units passed 370 of 370. svelte-check shows 9 (the baseline). The Agora tsc is clean, and e2e tsc is clean. known-departures.json has no JSON-only entry left. No `number_` id remains in the samples.
 Lint closed: TrendWidget and SankeyWidget each rebuilt `displayConfig` on every render, which churned their useMemo deps; it is now memoised. Also the stale `valueField` carryover comment in ConfigPanel and the Number* comment references.
 UI specs touched (read only, not run), and whether each would have failed without the update. All of these would have failed: the 34 dashboard-demos recipes (widget 'value', the option keys) with their runner, canvas-parity, published-dashboard-checks and checks/10-dd-cohort-retention.checks.json; canvas-mechanics.spec.ts; explore-data-use-cases.spec.ts; explore-data-visualizations.spec.ts; explore-data-smart-defaults.spec.ts; samples.spec.ts (value_* ids); explore-data-test-helper and dashboard-test-helper; the explore-data *.tests.ts (auto-pick-helpers, boolean-dim, browsing-raw-tables, category-breakdowns, display-decisions, scalar-kpi, single-number-summaries) with the fixture and canonicalize; canvas-looking-at.unit.ts; and the chat2db, canvas-dashboard and algo-trading screens.
-- [ ] 35. The sign-in contract. Starts only when the plan named in Rules and approvals says DONE (these files must
+- [x] 35. The sign-in contract. Starts only when the plan named in Rules and approvals says DONE (these files must
   show no open gap). `security/sign-in.txt`: per surface (REST, the Agora, the agents' routes, Chat2DB, the WebSocket,
   the web components), how each kind of caller proves who it is (a person: session and CSRF token; a machine: its key
   or token; a page visitor: embed token or share link) and what answers with none, each with its reason.
@@ -2577,6 +2578,15 @@ UI specs touched (read only, not run), and whether each would have failed withou
   `security/test_sign_in.py`: Chat2DB asks DataPallas before it answers; `security/callers.test.ts`: every line names
   all three. Start from the set-ups of the existing sign-in tests (Context). Done when: they pass, and a removed check
   or a new open endpoint or route, in a scratch copy, fails.
+  Note (2026-12-04T13:09:27Z, the chat): the watchdog closed the run at 12:24 UTC by mistake: the status line said "sign-in plan is
+  DONE", read as the run's own state. TODO 35 had not started: no `contracts/security/` folder, the checkout clean
+  apart from this file, HEAD on origin/main. Restarted from TODO 35. A status line names no other plan's state word.
+Ticked 2026-12-04. The sign-in contract. `contracts/security/sign-in.txt` lists, per surface (rest, websocket, agora, agents, chat2db, web-components), each caller, its credential and where it is accepted, and each open door with its reason. `contracts/security/callers.txt` lists the 17 machine callers (the desktop shell and screens, the Agora to DataPallas and to Chat2DB, Chat2DB to the Agora's AI, Kilo Code, the canvases and db-query skills, the key-proxy twice, the voice worker both ways, the two portal samples, the two billing-portal jobs, the demo links script), each with its credential, the roles it really needs, and the file and text where its code takes the credential. `agora/routes.txt` and `agents/routes.txt` now give each route `-> access | callers`: useAi, editReports, editReports or dashboardsOnly, or open (the health check, the key-proxy's A2A and sensitive-tools doors, and the voice worker's five routes, each with the key its caller holds).
+Tests: `security/SignInSpec` (Groovy, 7 features) sends real requests to the started server. Every registered endpoint outside the open doors answers 401 with no credential, or 302 to sign-in for a dashboard page; it sends a CSRF pair, so only the sign-in can refuse. The open sign-in doors answer. An Authorization header (Bearer or Basic) signs nobody in. The installation key works as X-API-Key, and as ?access_token= on the websocket only. A person's session reads, its writes need the XSRF token, and sign-out ends it. An embed token opens its own report's config only. A share link opens its report through ?token= only. `security/sign-in.test.ts` (5): the Agora's middleware asks /api/auth/me with the cookie only, and on /api/openai with Kilo Code's bearer as X-API-Key; the proxy forwards the cookie and XSRF token and adds no credential; a web component sends its embed token only, and the server answers it; with no token, a read carries nothing and a write carries the XSRF token. `security/callers.test.ts` (17): four fields per line, and the file holds the text. `chat2db/test_sign_in.py` (3): the routes that ask for X-Chat2DB-Key and the open ones are read from the real app and equal sign-in.txt; the keyed doors refuse no key and a wrong key; health and /api/sql answer without one. `agora/routes.test.ts` and `agents/routes.test.ts` each gained a second test: it runs the real middleware per route, anonymous, as each signed-in role (people made with the installation key) and with Kilo Code's bearer, and compares the derived lines both ways.
+Decided: test_sign_in.py lives in python/chat2db/, next to the conftest that loads Chat2DB's app. Chat2DB itself never calls DataPallas: the Agora asks DataPallas (agora-side.test.ts already proves it forwards nothing on a refusal), and Chat2DB answers only the Agora's key, which test_sign_in.py proves. /api/sql has no key yet and is written as open, with its reason (AI Hub network only; its credential comes with TODOs 37 and 39). The licence read is checked as "not refused": a fresh installation has no licence to show, so it answers 500. sign-in.txt's static line spells out SecurityConfig's extension rule and /.well-known/. callers.txt has no billing-portal backend line, because that backend holds no key.
+Checks: SignInSpec 7 of 7. TS: sign-in 5 of 5, callers 17 of 17, agora routes 2 of 2, agents routes 2 of 2. pytest test_sign_in.py 3 of 3. eslint and tsc clean, ruff clean. Each mutation, in the scratch copy, failed its test. /api/me/dashboards was permitAll in SecurityConfig: SignInSpec's no-credential feature named it, answering 200. /api/config was added to the middleware's ALWAYS_PUBLIC: agora routes.test.ts and sign-in.test.ts failed. The proxy's XSRF echo was removed: sign-in.test.ts failed. The key was dropped from Chat2DB's /api/ask: two test_sign_in.py tests failed. A first try, /api/connections permitAll, was still refused by its @PreAuthorize, so the endpoint was swapped for one the URL rule alone guards. The copy was restored and the server reinstalled clean.
+Lint closed: none. No product code changed; the new test files are clean under eslint, tsc and ruff.
+UI specs touched: none. No UI changed, so none would have failed.
 - [ ] 36. Machine tokens on the server. Starts only when the plan named in Rules and approvals says DONE. Use the
   existing `api_token` table (`IamDatabase.java:187`): an admin issues a named token with the roles it needs, lists
   the tokens (name, roles, created, last used; never the token itself) and revokes one; the token is shown once and
@@ -2615,6 +2625,11 @@ UI specs touched (read only, not run), and whether each would have failed withou
   - `advanced/scripting.mdx` and `advanced/curl.mdx` are about the burst scripts and `ctx`, the protected area (cURL
     there uploads the burst output by FTP or SFTP; it is not the REST API). They change only where this plan changed
     something they show, and their `ctx.` names stay (checked 2026-12-04).
+  - The scripts these pages pull in (`file=` blocks), `lib/code-samples/scripts/`, are a hand copy that drifted from
+    the product (on 2026-12-04, 26 of 34 files differed, line endings aside; `curl_ftp.groovy` still runs only the
+    Windows curl, fixed in the product by `18549772`). Copy the product's
+    `bkend/reporting/src/main/external-resources/template/scripts/` over them, the same files, and make the pages' text
+    about a script agree with it (the owner, 2026-12-04: "yes add the code-samples refresh to TODO 40").
   - The top-level `jasper` went (TODO 24; only `job jasper` stays): `datapallas.bat jasper` and `datapallas.sh jasper`
     become `job jasper` outside `content/docs` too, in the product's `tools/jasper-legacy/` (`README.md`, `jr.sh`,
     `jr.bat`) and the website's `content/modernize-bi/jasperreports-alternative.mdx`.
@@ -2649,7 +2664,8 @@ UI specs touched (read only, not run), and whether each would have failed withou
        parameters the same parameter list, a widget the same `/config` JSON, mapped by the known renames.
   - Also the site's own build and its `vitest` where they run here (TESTS).
   - Done when: a `grep` over `content`, `lib/mock-reporting` and the product's `tools/jasper-legacy/` finds none of the
-    replaced names (the release post and the protected `ctx.` names aside); every command, endpoint and option on the three pages is in the contract
+    replaced names (the release post and the protected `ctx.` names aside); `lib/code-samples/scripts/` equals the
+    product's scripts, line endings aside; every command, endpoint and option on the three pages is in the contract
     files; `variables.mdx` lists exactly the names in `variables/names.txt`; the install pages match
     `other/install.txt`; the three checks pass, each difference explained in the note; and the website commit is made
     (Rules, Commits).
