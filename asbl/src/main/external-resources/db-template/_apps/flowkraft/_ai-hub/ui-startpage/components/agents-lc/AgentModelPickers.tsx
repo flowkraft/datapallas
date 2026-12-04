@@ -54,10 +54,10 @@ export function ModelsWindow({ title, list, note, question, onUse, onClose }: {
     <HubModal title={title} onClose={onClose} testId="model-picker" z={90}>
       <input type="search" id="ai-model-search" data-testid="model-search" autoFocus className="input input-bordered input-sm w-full mb-2"
         placeholder="Search by model name or account" aria-label="Search the models by name or account" value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-      <div className="text-xs text-base-content/70 mb-2">{note}</div>
+      <div className="text-xs text-base-content/70 mb-2" data-testid="model-note">{note}</div>
       {error && (
         <div role="alert" data-testid="model-error" className="alert alert-warning py-1 mb-2 text-sm flex items-center justify-between gap-2">
-          <span>{error}</span>
+          <span data-testid="model-error-text">{error}</span>
           <button type="button" className="btn btn-xs btn-outline" data-testid="model-retry" onClick={() => { setError(""); setAgain((n) => n + 1); }}>Try again</button>
         </div>
       )}
@@ -65,21 +65,21 @@ export function ModelsWindow({ title, list, note, question, onUse, onClose }: {
         <table className="table table-sm">
           <thead><tr><th>Model</th><th>Account</th><th>Thinking levels</th><th className="text-right">Context</th><th /></tr></thead>
           <tbody data-testid="model-rows">
-            {!data && !error && <tr><td colSpan={5} className="text-base-content/60">Loading…</td></tr>}
-            {data && !data.rows.length && <tr><td colSpan={5} className="text-base-content/60">{q ? <>No model matches “{q}”.</> : "No models: connect a model account first (Accounts)."}</td></tr>}
+            {!data && !error && <tr data-testid="model-loading"><td colSpan={5} className="text-base-content/60">Loading…</td></tr>}
+            {data && !data.rows.length && <tr data-testid="model-none" data-search={q ? "true" : "false"}><td colSpan={5} className="text-base-content/60">{q ? <>No model matches “{q}”.</> : "No models: connect a model account first (Accounts)."}</td></tr>}
             {data?.rows.map((m) => {
               const k = rowKey(m);
               return (
-                <tr key={k} data-testid="model-row" data-account={m.accountId} data-model={m.name} className={m.current ? "bg-base-200" : ""}>
+                <tr key={k} data-testid="model-row" data-account={m.accountId} data-model={m.name} data-current={m.current} className={m.current ? "bg-base-200" : ""}>
                   <td>
-                    <div className="font-semibold">{m.label ?? m.name}</div>
-                    <div className="text-xs text-base-content/60 break-all">{m.handle}</div>
-                    {m.typed && <div className="text-xs text-warning">Not in the list {m.account} gives: the name as typed.</div>}
+                    <div className="font-semibold" data-testid="model-name">{m.label ?? m.name}</div>
+                    <div className="text-xs text-base-content/60 break-all" data-testid="model-handle">{m.handle}</div>
+                    {m.typed && <div className="text-xs text-warning" data-testid="model-typed">Not in the list {m.account} gives: the name as typed.</div>}
                     {m.compactCap ? <div className="text-xs text-warning" data-testid="model-compact-note">Auto Compact at {short(m.compactCap)} for this model by default: it costs more for long requests (an agent&apos;s own value on AI Providers, Auto Compact (Context), wins).</div> : null}
                   </td>
-                  <td className="text-sm whitespace-nowrap">{m.account}{m.main && !m.current && <span className="badge badge-ghost badge-sm ml-1">the default</span>}</td>
-                  <td>{m.levels.length ? m.levels.map((l) => <span key={l} className="badge badge-outline badge-sm mr-1">{capital(l)}</span>) : <span className="text-xs text-base-content/60">none to choose</span>}</td>
-                  <td className="text-right whitespace-nowrap">{m.context ? short(m.context) : "–"}</td>
+                  <td className="text-sm whitespace-nowrap" data-testid="model-account">{m.account}{m.main && !m.current && <span className="badge badge-ghost badge-sm ml-1" data-testid="model-default">the default</span>}</td>
+                  <td data-testid="model-levels">{m.levels.length ? m.levels.map((l) => <span key={l} className="badge badge-outline badge-sm mr-1" data-testid="model-level" data-level={l}>{capital(l)}</span>) : <span className="text-xs text-base-content/60">none to choose</span>}</td>
+                  <td className="text-right whitespace-nowrap" data-testid="model-context">{m.context ? short(m.context) : "–"}</td>
                   <td className="text-right whitespace-nowrap">
                     {m.current ? <span className="badge badge-success badge-sm" data-testid="model-current">Current</span>
                       : ask === k ? <Sure text={question(m)} onYes={() => void use(m)} onNo={() => setAsk(null)} />
@@ -110,7 +110,7 @@ export function ModelPicker({ d, onChanged }: { d: Picked; onChanged: () => void
   const who = d.name ?? d.key;
   return (
     <div data-testid="model-line">
-      <div className="text-sm">Model: <b data-testid="debug-model">{d.model ?? "-"}</b> <button type="button" className="btn btn-xs btn-outline ml-2" data-testid="model-change" disabled={d.busy} title={d.busy ? "It is busy: change the model when it is free" : ""} onClick={() => setOpen(true)}>Change</button> <span className="text-xs text-base-content/60">{msg}</span></div>
+      <div className="text-sm">Model: <b data-testid="debug-model">{d.model ?? "-"}</b> <button type="button" className="btn btn-xs btn-outline ml-2" data-testid="model-change" disabled={d.busy} title={d.busy ? "It is busy: change the model when it is free" : ""} onClick={() => setOpen(true)}>Change</button> <span className="text-xs text-base-content/60" data-testid="model-change-note">{msg}</span></div>
       {open && (
         <ModelsWindow title={`Model for ${who}`} onClose={() => setOpen(false)}
           list={(q, page) => `/api/agents-debug/${encodeURIComponent(d.key)}/models?q=${encodeURIComponent(q)}&page=${page}`}
@@ -130,7 +130,7 @@ export function ModelPicker({ d, onChanged }: { d: Picked; onChanged: () => void
 export function ThinkingEffort({ d, onChanged }: { d: Picked; onChanged: () => void }) {
   const [msg, setMsg] = useState("");
   const levels = d.thinking?.levels ?? [];
-  if (!levels.length) return <div className="text-sm" data-testid="thinking">Thinking: <span className="text-base-content/60">no level to choose for this model.</span></div>;
+  if (!levels.length) return <div className="text-sm" data-testid="thinking">Thinking: <span className="text-base-content/60" data-testid="thinking-none">no level to choose for this model.</span></div>;
   const save = async (level: string) => {
     setMsg("Saving …");
     try { await postJson(`/api/agents-debug/${d.key}/thinking`, { level }); setMsg("Saved."); onChanged(); } catch (e) { setMsg((e as Error).message); }
@@ -141,7 +141,7 @@ export function ThinkingEffort({ d, onChanged }: { d: Picked; onChanged: () => v
         {!d.thinking?.set && <option value="">the model&apos;s default</option>}
         {levels.map((l) => <option key={l} value={l}>{capital(l)}</option>)}
       </select>
-      <span className="text-xs text-base-content/60">{msg}</span>
+      <span className="text-xs text-base-content/60" data-testid="thinking-note">{msg}</span>
     </div>
   );
 }

@@ -61,7 +61,7 @@ export function RoomModelPick({ agent, name, what, t, on, onChanged, testId }: {
           {levels.map((l) => <option key={l} value={l}>Thinking: {capital(l)}</option>)}
         </select>
       ) : <span className="opacity-60" data-testid={`${testId}-thinking-none`}>no thinking level</span>}
-      {msg && <span className="text-error" role="alert">{msg}</span>}
+      {msg && <span className="text-error" role="alert" data-testid={`${testId}-pick-error`}>{msg}</span>}
       {open && (
         <ModelsWindow title={`Model for ${name} in ${only}`} onClose={() => setOpen(false)}
           list={(q, page) => `/api/agents-debug/${encodeURIComponent(agent)}/models?q=${encodeURIComponent(q)}&page=${page}${(other?.handle ?? t.model) ? `&current=${encodeURIComponent(other?.handle ?? t.model ?? "")}` : ""}`}
