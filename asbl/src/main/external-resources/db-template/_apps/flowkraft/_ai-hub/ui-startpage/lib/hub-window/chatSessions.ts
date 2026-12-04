@@ -107,7 +107,7 @@ async function pump(agent: string, fetcher: typeof fetch) {
 }
 
 /** Sends a line to `agent`: shown at once, its answer below it, after the lines waiting before it. */
-export function sendLine(agent: string, text: string, pictures: string[], block: string, fetcher: typeof fetch = (...a) => fetch(...a)) {
+export function sendLine(agent: string, text: string, pictures: string[], block: string, fetcher: typeof fetch = (...a: Parameters<typeof fetch>) => fetch(...a)) {
   const s = sessionOf(agent), you = `w${++ids}`, answer = `w${++ids}`;
   s.lines = [...s.lines, { id: you, role: "user", text, ...(pictures.length ? { pictures } : {}) }, { id: answer, role: "assistant", text: "", status: "queued" }];
   s.queue.push({ id: answer, text, pictures, block });
