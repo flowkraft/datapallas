@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.sourcekraft.documentburster.cli.JsonOutputMixin;
+import com.sourcekraft.documentburster.cli.ServerCall;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper;
 import com.sourcekraft.documentburster.common.oauth.OAuthFlowHelper.TokenResult;
 import com.sourcekraft.documentburster.common.security.SecretsCipher;
@@ -26,6 +27,7 @@ import com.sourcekraft.documentburster.common.settings.Settings;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionEmailSettings;
 import com.sourcekraft.documentburster.common.ServicesManager;
 import com.sourcekraft.documentburster.job.CliJob;
+import com.sourcekraft.documentburster.utils.ReportSettingsFiles;
 import com.sourcekraft.documentburster.utils.Utils;
 
 import jakarta.xml.bind.JAXBContext;
@@ -44,8 +46,7 @@ import picocli.CommandLine.Spec;
 @Command(name = "DataPallas", mixinStandardHelpOptions = true, versionProvider = MainProgram.VersionFromSettings.class, description = "Report bursting and report generation software", subcommands = {
 		MainProgram.JobCommand.class,
 		MainProgram.ConnectionCommand.class,
-		MainProgram.SystemCommand.class,
-		MainProgram.JasperCommand.class })
+		MainProgram.SystemCommand.class })
 public class MainProgram implements Callable<Integer> {
 
 	private static Logger log = LoggerFactory.getLogger(MainProgram.class);
@@ -118,10 +119,11 @@ public class MainProgram implements Callable<Integer> {
 		}
 	}
 
-	// Common options for configuration
-	public static class ConfigOptions {
-		@Option(names = { "-c", "--config" }, description = "Configuration file path")
-		String configFile;
+	/** The report a command runs: its id, as the REST API and the screens name it. */
+	public static class ReportOption {
+		@Option(names = "--report-id", paramLabel = "<reportId>",
+				description = "The report's id (its folder under config/reports or config/samples); burst is config/burst")
+		String reportId;
 	}
 
 	public static class QaOptions {
@@ -156,6 +158,20 @@ public class MainProgram implements Callable<Integer> {
 
 	// Base command with shared functionality
 	abstract static class BaseCommand {
+		/**
+		 * The settings file of the report with this id, or null for none (the engine then reads
+		 * config/burst/settings.xml).
+		 */
+		protected String settingsFileOf(String reportId) throws FileNotFoundException {
+			if (reportId == null)
+				return null;
+			String settingsFile = ReportSettingsFiles.find(reportId);
+			if (settingsFile == null)
+				throw new FileNotFoundException("No report has the id " + reportId
+						+ ": its settings.xml is under none of config/reports, config/samples or config/burst");
+			return settingsFile;
+		}
+
 		protected CliJob getJob(String configFilePath) throws Exception {
 			if (StringUtils.isNotEmpty(configFilePath)) {
 				File file = new File(configFilePath);
@@ -209,7 +225,7 @@ public class MainProgram implements Callable<Integer> {
 			private boolean burst = false;
 
 			@Mixin
-			private ConfigOptions config;
+			private ReportOption report;
 
 			@Mixin
 			JsonOutputMixin jsonOutput;
@@ -235,7 +251,7 @@ public class MainProgram implements Callable<Integer> {
 				}
 
 				try {
-					CliJob job = getJob(config.configFile);
+					CliJob job = getJob(settingsFileOf(report.reportId));
 					String outputMergedFilePath = job.doMerge(filePaths, outputFileName);
 
 					if (burst) {
@@ -252,7 +268,7 @@ public class MainProgram implements Callable<Integer> {
 			}
 		}
 
-		@Command(name = "status", description = "Poll the status of an async job submitted via POST /api/jobs")
+		@Command(name = "status", description = "The status of a job the server runs, asked of the server this installation names")
 		public static class StatusCommand extends BaseCommand implements Callable<Integer> {
 			@ParentCommand
 			JobCommand jobCommand;
@@ -268,13 +284,8 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-				java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
-						.uri(java.net.URI.create("http://localhost:9090/api/jobs/" + jobId))
-						.header("Accept", "application/json")
-						.GET().build();
-				java.net.http.HttpResponse<String> resp = client.send(req,
-						java.net.http.HttpResponse.BodyHandlers.ofString());
+				java.net.http.HttpResponse<String> resp = ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH)
+						.send("GET", "/jobs/" + jobId);
 				if (resp.statusCode() == 404) {
 					System.err.println("Job not found: " + jobId);
 					return 1;
@@ -331,7 +342,7 @@ public class MainProgram implements Callable<Integer> {
 			}
 		}
 
-		@Command(name = "cancel", description = "Cancel a running job by ID")
+		@Command(name = "cancel", description = "Cancel a job the server runs, through the server this installation names")
 		public static class CancelCommand extends BaseCommand implements Callable<Integer> {
 			@ParentCommand
 			JobCommand jobCommand;
@@ -347,13 +358,8 @@ public class MainProgram implements Callable<Integer> {
 
 			@Override
 			public Integer call() throws Exception {
-				java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-				java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder()
-						.uri(java.net.URI.create("http://localhost:9090/api/jobs/" + jobId))
-						.header("Accept", "application/json")
-						.DELETE().build();
-				java.net.http.HttpResponse<String> resp = client.send(req,
-						java.net.http.HttpResponse.BodyHandlers.ofString());
+				java.net.http.HttpResponse<String> resp = ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH)
+						.send("DELETE", "/jobs/" + jobId);
 				if (resp.statusCode() == 404) {
 					System.err.println("Job not found: " + jobId);
 					return 1;
@@ -471,7 +477,7 @@ public class MainProgram implements Callable<Integer> {
 			@ParentCommand
 			ConnectionCommand connectionCommand;
 
-			@Option(names = { "--id" }, required = true, description = "Database connection ID (e.g. db-northwind)")
+			@Option(names = "--connection-id", required = true, description = "Database connection ID (e.g. db-northwind)")
 			private String connectionId;
 
 			@Option(names = { "-q", "--query" }, required = true, description = "SQL query to execute")
@@ -558,7 +564,7 @@ public class MainProgram implements Callable<Integer> {
 			@ParentCommand
 			ConnectionCommand connectionCommand;
 
-			@Option(names = { "--id" }, required = true, description = "Email connection ID (e.g. eml-my-email)")
+			@Option(names = "--connection-id", required = true, description = "Email connection ID (e.g. eml-my-email)")
 			private String connectionId;
 
 			@Mixin
@@ -583,22 +589,19 @@ public class MainProgram implements Callable<Integer> {
 			}
 		}
 
-		@Command(name = "test-sms", description = "Test SMS connection via Twilio")
+		@Command(name = "test-sms", description = "Send a test SMS through Twilio, with the SMS settings of a report (default: burst)")
 		static class TestSmsCommand extends BaseCommand implements Callable<Integer> {
 			@ParentCommand
 			ConnectionCommand connectionCommand;
 
-			@Option(names = { "--id" }, required = true, description = "Connection ID")
-			private String connectionId;
-
-			@Option(names = { "--from", "--from-number" }, required = true, description = "From phone number")
+			@Option(names = "--from", required = true, description = "From phone number")
 			private String fromNumber;
 
-			@Option(names = { "--to", "--to-number" }, required = true, description = "To phone number")
+			@Option(names = "--to", required = true, description = "To phone number")
 			private String toNumber;
 
 			@Mixin
-			private ConfigOptions config;
+			private ReportOption report;
 
 			@Mixin
 			JsonOutputMixin jsonOutput;
@@ -609,23 +612,23 @@ public class MainProgram implements Callable<Integer> {
 			@Override
 			public Integer call() throws Exception {
 				try {
-					CliJob job = getJob(config.configFile);
+					CliJob job = getJob(settingsFileOf(report.reportId));
 					job.doCheckTwilio(fromNumber, toNumber);
-					jsonOutput.emitOk(Map.of("connectionId", connectionId, "from", fromNumber, "to", toNumber));
+					jsonOutput.emitOk(Map.of("from", fromNumber, "to", toNumber));
 					return 0;
 				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("connectionId", connectionId));
+					jsonOutput.emitError(e.getMessage(), Map.of("from", fromNumber, "to", toNumber));
 					throw e;
 				}
 			}
 		}
 
-		@Command(name = "test-database", description = "Test a database connection")
+		@Command(name = "test-database", description = "Open a database connection, to test it")
 		static class TestDatabaseCommand extends BaseCommand implements Callable<Integer> {
 			@ParentCommand
 			ConnectionCommand connectionCommand;
 
-			@Option(names = { "--id" }, required = true,
+			@Option(names = "--connection-id", required = true,
 					description = "Database connection ID (e.g. db-northwind)")
 			private String connectionId;
 
@@ -641,7 +644,7 @@ public class MainProgram implements Callable<Integer> {
 						"config/connections/" + connectionId + "/" + connectionId + ".xml");
 				try {
 					CliJob job = getJob(filePath);
-					job.doTestAndFetchDatabaseSchema(filePath);
+					job.doTestDatabase(filePath);
 					jsonOutput.emitOk(Map.of("connectionId", connectionId));
 					return 0;
 				} catch (Exception e) {
@@ -651,12 +654,12 @@ public class MainProgram implements Callable<Integer> {
 			}
 		}
 
-		@Command(name = "fetch-schema", description = "Fetch and cache the database schema for a connection")
+		@Command(name = "fetch-schema", description = "Read a database's tables and columns and save them next to its connection")
 		static class FetchSchemaCommand extends BaseCommand implements Callable<Integer> {
 			@ParentCommand
 			ConnectionCommand connectionCommand;
 
-			@Option(names = { "--id" }, required = true,
+			@Option(names = "--connection-id", required = true,
 					description = "Database connection ID (e.g. db-northwind)")
 			private String connectionId;
 
@@ -672,7 +675,7 @@ public class MainProgram implements Callable<Integer> {
 						"config/connections/" + connectionId + "/" + connectionId + ".xml");
 				try {
 					CliJob job = getJob(filePath);
-					job.doTestAndFetchDatabaseSchema(filePath);
+					job.doFetchDatabaseSchema(filePath);
 					jsonOutput.emitOk(Map.of("connectionId", connectionId, "schemaFetched", true));
 					return 0;
 				} catch (Exception e) {
@@ -682,16 +685,14 @@ public class MainProgram implements Callable<Integer> {
 			}
 		}
 
-		@Command(name = "test-query", description = "Test a SQL query against a database connection")
+		@Command(name = "test-query", description = "Run a report's data query with these parameters, to test it")
 		static class TestQueryCommand extends BaseCommand implements Callable<Integer> {
 			@ParentCommand
 			ConnectionCommand connectionCommand;
 
-			@Option(names = { "--sql-query" }, required = true, description = "SQL query to test")
-			private String sqlQuery;
-
-			@Mixin
-			private ConfigOptions config;
+			@Option(names = "--report-id", required = true, paramLabel = "<reportId>",
+					description = "The report whose data query runs")
+			private String reportId;
 
 			@Option(names = { "-p", "--param" }, description = "Query parameters as key=value (repeatable)", paramLabel = "KEY=VALUE")
 			private Map<String, String> parameters = new HashMap<>();
@@ -705,12 +706,12 @@ public class MainProgram implements Callable<Integer> {
 			@Override
 			public Integer call() throws Exception {
 				try {
-					CliJob job = getJob(config.configFile);
+					CliJob job = getJob(settingsFileOf(reportId));
 					job.doFetchData(parameters, false);
-					jsonOutput.emitOk(Map.of("query", sqlQuery));
+					jsonOutput.emitOk(Map.of("reportId", reportId));
 					return 0;
 				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("query", sqlQuery));
+					jsonOutput.emitError(e.getMessage(), Map.of("reportId", reportId));
 					throw e;
 				}
 			}
@@ -721,7 +722,7 @@ public class MainProgram implements Callable<Integer> {
 			@ParentCommand
 			ConnectionCommand connectionCommand;
 
-			@Option(names = { "--id" }, required = true,
+			@Option(names = "--connection-id", required = true,
 					description = "Database connection ID (e.g. db-northwind)")
 			private String connectionId;
 
@@ -786,9 +787,9 @@ public class MainProgram implements Callable<Integer> {
 					description = "OAuth2 scope (GENERIC only)")
 			private String scope;
 
-			@Option(names = "--email-connection-file",
-					description = "Optional: path to email connection XML to persist the refresh token")
-			private File emailConnectionFile;
+			@Option(names = "--connection-id",
+					description = "Optional: the email connection that keeps the refresh token (e.g. eml-my-email)")
+			private String connectionId;
 
 			@Mixin
 			JsonOutputMixin jsonOutput;
@@ -806,7 +807,7 @@ public class MainProgram implements Callable<Integer> {
 				OAuthFlowHelper.TokenResult result = OAuthFlowHelper.runAuthCodeFlow(
 						provider, tenantId, clientId, authorizeUrl, tokenUrl, scope);
 
-				if (emailConnectionFile == null) {
+				if (connectionId == null) {
 					if (jsonOutput.json) {
 						jsonOutput.emit(Map.of("status", "ok", "refreshToken", result.refreshToken, "userEmail", result.userEmail));
 					} else {
@@ -818,6 +819,8 @@ public class MainProgram implements Callable<Integer> {
 					return 0;
 				}
 
+				File emailConnectionFile = new File(Utils.resolvePathAgainstPortableDir(
+						"config/connections/" + connectionId + ".xml"));
 				if (!emailConnectionFile.exists())
 					throw new FileNotFoundException("Email connection file does not exist: " + emailConnectionFile.getAbsolutePath());
 
@@ -869,7 +872,7 @@ public class MainProgram implements Callable<Integer> {
 		protected File inputFile;
 
 		@Mixin
-		protected ConfigOptions config;
+		protected ReportOption report;
 
 		@Mixin
 		protected QaOptions qa;
@@ -895,7 +898,7 @@ public class MainProgram implements Callable<Integer> {
 						"Number of randomly selected entries to test must be positive");
 			}
 
-			CliJob job = getJob(config.configFile);
+			CliJob job = getJob(settingsFileOf(report.reportId));
 			job.doBurst(inputFile.getAbsolutePath(), qa.isTestAll(), qa.getTestList(), qa.getRandomTestsCount());
 			jsonOutput.emitOk(Map.of("jobType", "burst", "input", inputFile != null ? inputFile.getAbsolutePath() : ""));
 			return 0;
@@ -907,11 +910,11 @@ public class MainProgram implements Callable<Integer> {
 		@ParentCommand
 		JobCommand parent;
 
-		@Parameters(index = "0", description = "Input to process", arity = "1")
-		private String input;
+		@Option(names = "--report-id", required = true, paramLabel = "<reportId>", description = "The report to generate")
+		private String reportId;
 
-		@Mixin
-		private ConfigOptions config;
+		@Parameters(index = "0", arity = "0..1", description = "Input to process: a data file, or the report's id (the default)")
+		private String input;
 
 		@Mixin
 		private QaOptions qa;
@@ -930,33 +933,29 @@ public class MainProgram implements Callable<Integer> {
 
 		@Override
 		public Integer call() throws Exception {
-			// Check config required for all types
-			if (config.configFile == null) {
-				throw new CommandLine.ParameterException(parent.parent.spec.commandLine(),
-						"Configuration file (-c/--config) is required");
-			}
+			String settingsFile = settingsFileOf(reportId);
 
 			// Validate random tests parameter if provided (must be positive)
 			int randomTestsCount = qa.getRandomTestsCount();
-			if (randomTestsCount > 0 && randomTestsCount <= 0) {
+			if (randomTestsCount != -1 && randomTestsCount <= 0) {
 				throw new CommandLine.ParameterException(parent.parent.spec.commandLine(),
 						"Number of random tests must be positive");
 			}
 
-			Settings settings = new Settings(config.configFile);
+			Settings settings = new Settings(settingsFile);
 			settings.loadSettings();
 
 			boolean isReportGenerationJob = settings.getCapabilities().reportgenerationmailmerge;
 
 			// Validate and process parameters
-			CliJob job = getJob(config.configFile);
+			CliJob job = getJob(settingsFile);
 			job.setJobType(isReportGenerationJob ? settings.getReportDataSource().type : "burst");
 
 			// // System.out.println("[DEBUG] Parsed parameters: " + parameters);
 
 			job.setParameters(parameters);
 
-			job.doBurst(input, qa.isTestAll(), qa.getTestList(), qa.getRandomTestsCount());
+			job.doBurst(input != null ? input : reportId, qa.isTestAll(), qa.getTestList(), qa.getRandomTestsCount());
 
 			jsonOutput.emitOk(Map.of("jobType", "generate"));
 			return 0;
@@ -964,7 +963,6 @@ public class MainProgram implements Callable<Integer> {
 	}
 
 	@Command(name = "system", description = "System operations", subcommands = {
-			MainProgram.SystemCommand.TestSmsCommand.class,
 			MainProgram.SystemCommand.LicenseCommand.class,
 			MainProgram.SystemCommand.FeatureRequestCommand.class,
 			MainProgram.ServiceCommand.class })
@@ -979,42 +977,6 @@ public class MainProgram implements Callable<Integer> {
 		public Integer call() {
 			spec.commandLine().usage(System.out);
 			return 0;
-		}
-
-		@Command(name = "test-sms", description = "Test SMS through Twilio")
-		static class TestSmsCommand extends BaseCommand implements Callable<Integer> {
-			@ParentCommand
-			SystemCommand systemCommand;
-
-			@Option(names = { "--from", "--from-number" }, required = true, description = "From phone number")
-			private String fromNumber;
-
-			@Option(names = { "--to", "--to-number" }, required = true, description = "To phone number")
-			private String toNumber;
-
-			@Mixin
-			private ConfigOptions config;
-
-			@Mixin
-			JsonOutputMixin jsonOutput;
-
-			@Override
-			protected MainProgram getMainProgram() {
-				return systemCommand.parent;
-			}
-
-			@Override
-			public Integer call() throws Exception {
-				try {
-					CliJob job = getJob(config.configFile);
-					job.doCheckTwilio(fromNumber, toNumber);
-					jsonOutput.emitOk(Map.of("from", fromNumber, "to", toNumber));
-					return 0;
-				} catch (Exception e) {
-					jsonOutput.emitError(e.getMessage(), Map.of("from", fromNumber, "to", toNumber));
-					throw e;
-				}
-			}
 		}
 
 		@Command(name = "license", description = "License management", subcommands = {
@@ -1138,7 +1100,7 @@ public class MainProgram implements Callable<Integer> {
 		@Option(names = { "--jdbc-pass" }, description = "JDBC password", defaultValue = "")
 		private String jdbcPass;
 
-		@Option(names = { "-p", "--params" }, description = "Report parameter as key=value (repeatable)")
+		@Option(names = { "-p", "--param" }, description = "Report parameter as key=value (repeatable)", paramLabel = "KEY=VALUE")
 		private Map<String, String> params;
 
 		@Option(names = { "--format" }, required = true, description = "Output format: pdf, xlsx, csv, html")
@@ -1162,7 +1124,7 @@ public class MainProgram implements Callable<Integer> {
 		}
 	}
 
-	@Command(name = "service", description = "Manage services (e.g., databases, queues) via Docker.", mixinStandardHelpOptions = false, customSynopsis = "service <category> <command> [service-name] [args...]", subcommands = {
+	@Command(name = "service", description = "Manage services (e.g., databases, queues) via Docker.", mixinStandardHelpOptions = false, subcommands = {
 			MainProgram.ServiceCommand.StatusCommand.class })
 	public static class ServiceCommand extends BaseCommand implements Callable<Integer> {
 
@@ -1174,9 +1136,19 @@ public class MainProgram implements Callable<Integer> {
 			return systemCommand.parent;
 		}
 
-		// Use arity = "1..*" to capture all remaining args
-		@Parameters(description = "The full service command string (e.g., 'database start northwind postgresql').", arity = "1..*")
-		private List<String> commandAndArgs;
+		@Parameters(index = "0", paramLabel = "<family>", description = "database or app")
+		private String family;
+
+		@Parameters(index = "1", paramLabel = "<command>", description = "start, stop, restart, list, info or query")
+		private String command;
+
+		@Parameters(index = "2", paramLabel = "<service-name>",
+				description = "The pack or app (e.g. northwind, billing-portal-bkend)")
+		private String serviceName;
+
+		@Parameters(index = "3..*", arity = "0..*", paramLabel = "<args>",
+				description = "What the command passes on (e.g. postgresql 5432)")
+		private List<String> args = new ArrayList<>();
 
 		// Capture unmatched options like --no-cache, --build, --liquibase
 		@CommandLine.Unmatched
@@ -1191,18 +1163,12 @@ public class MainProgram implements Callable<Integer> {
 			// Enable TestContainers reuse mode for persistent database containers
 	        System.setProperty("testcontainers.reuse.enable", "true");
 
-			if (commandAndArgs == null || commandAndArgs.isEmpty()) {
-				System.err.println("Error: No service command provided.");
-				return 1;
-			}
-
-			// Combine commandAndArgs with any unmatched args (flags like --no-cache)
-			List<String> allArgs = new ArrayList<>(commandAndArgs);
+			// The words in their order, then any flags picocli does not know (e.g. --no-cache)
+			List<String> allArgs = new ArrayList<>(List.of(family, command, serviceName));
+			allArgs.addAll(args);
 			if (unmatchedArgs != null) {
 				allArgs.addAll(unmatchedArgs);
 			}
-
-			String serviceName = allArgs.get(2);
 			String commandLine = String.join(" ", allArgs);
 
 			CliJob job = getJob(null);
@@ -1230,7 +1196,7 @@ public class MainProgram implements Callable<Integer> {
 			public Integer call() throws Exception {
 				String cmd = (serviceName != null && !serviceName.isBlank())
 						? "database info northwind " + serviceName
-						: "database list";
+						: "database list northwind";
 				ServicesManager.Result result = ServicesManager.execute(cmd);
 				if (jsonOutput.json) {
 					jsonOutput.emit(Map.of("services", result.output != null ? result.output : "",

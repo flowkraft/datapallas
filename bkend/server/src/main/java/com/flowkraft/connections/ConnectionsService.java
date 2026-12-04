@@ -163,16 +163,15 @@ public class ConnectionsService {
 	}
 
 	/**
-	 * Test a database connection and fetch its schema. Invokes
-	 * CliJob.doTestAndFetchDatabaseSchema() directly — same pattern as
-	 * testEmailConnection and testSms; matches the `connection test-database`
-	 * CLI command's own implementation.
+	 * Test a database connection, then fetch its schema: the CLI's
+	 * `connection test-database` and `connection fetch-schema`, one after the other.
 	 */
 	public void testDatabaseConnection(String connectionId) throws Throwable {
 		String connectionFilePath = prepareConnectionFilePath(connectionId);
 		log.info("Testing database connection: {}", connectionId);
 		CliJob job = new CliJob(connectionFilePath);
-		job.doTestAndFetchDatabaseSchema(connectionFilePath);
+		job.doTestDatabase(connectionFilePath);
+		job.doFetchDatabaseSchema(connectionFilePath);
 		log.info("Database connection test and schema fetch completed for: {}", connectionId);
 	}
 

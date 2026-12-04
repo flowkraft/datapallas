@@ -29,7 +29,7 @@ public class JobStore {
     private final ConcurrentHashMap<String, SseEmitter> emitters = new ConcurrentHashMap<>();
     private final Deque<String> insertionOrder = new LinkedList<>();
 
-    public JobRecord create(String type, Map<String, Object> params, String jobSignalBaseName) {
+    public JobRecord create(String type, Map<String, Object> params, @Nullable String jobSignalBaseName) {
         String id = UUID.randomUUID().toString();
         JobRecord rec = new JobRecord(id, type, params, jobSignalBaseName);
         synchronized (insertionOrder) {

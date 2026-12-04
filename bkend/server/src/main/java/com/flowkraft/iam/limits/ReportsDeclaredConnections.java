@@ -13,10 +13,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
-import com.flowkraft.reports.ReportSettingsFiles;
 import com.flowkraft.reports.ReportsService;
 import com.sourcekraft.documentburster.common.settings.model.ReportSettings;
 import com.sourcekraft.documentburster.common.settings.model.ReportingSettings;
+import com.sourcekraft.documentburster.utils.ReportSettingsFiles;
 import com.sourcekraft.documentburster.utils.Utils;
 
 /**

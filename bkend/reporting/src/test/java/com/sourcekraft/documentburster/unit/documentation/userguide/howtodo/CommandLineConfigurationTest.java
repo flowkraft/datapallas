@@ -3,6 +3,7 @@ package com.sourcekraft.documentburster.unit.documentation.userguide.howtodo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -107,6 +108,14 @@ public class CommandLineConfigurationTest {
 	}
 
 	/**
+	 * The test's reports: {@code --report-id custom} is the custom settings, {@code --report-id burst} the
+	 * template's; any other id is looked up as the CLI does.
+	 */
+	private static final java.util.Map<String, String> TEST_REPORTS = java.util.Map.of(
+			"custom", "src/test/resources/config/settings-custom.xml",
+			"burst", "src/main/external-resources/template/config/burst/settings.xml");
+
+	/**
 	 * Custom CommandLine factory to inject our test objects
 	 */
 	private CommandLine.IFactory createTestFactory() {
@@ -115,6 +124,12 @@ public class CommandLineConfigurationTest {
 			public <K> K create(Class<K> cls) throws Exception {
 				if (cls == MainProgram.BurstCommand.class) {
 					MainProgram.BurstCommand cmd = new MainProgram.BurstCommand() {
+						@Override
+						protected String settingsFileOf(String reportId) throws java.io.FileNotFoundException {
+							return reportId != null && TEST_REPORTS.containsKey(reportId) ? TEST_REPORTS.get(reportId)
+									: super.settingsFileOf(reportId);
+						}
+
 						@Override
 						protected CliJob getJob(String configFilePath) throws Exception {
 							testJob.configurationFilePath = configFilePath != null ? configFilePath
@@ -125,6 +140,12 @@ public class CommandLineConfigurationTest {
 					return cls.cast(cmd);
 				} else if (cls == MainProgram.JobCommand.MergeCommand.class) {
 					MainProgram.JobCommand.MergeCommand cmd = new MainProgram.JobCommand.MergeCommand() {
+						@Override
+						protected String settingsFileOf(String reportId) throws java.io.FileNotFoundException {
+							return reportId != null && TEST_REPORTS.containsKey(reportId) ? TEST_REPORTS.get(reportId)
+									: super.settingsFileOf(reportId);
+						}
+
 						@Override
 						protected CliJob getJob(String configFilePath) throws Exception {
 							testJob.configurationFilePath = configFilePath != null ? configFilePath
@@ -154,8 +175,7 @@ public class CommandLineConfigurationTest {
 		String mergeFilePath = testJob.getTempFolder() + FilenameUtils.getName(MERGE_FILE_INVOICES_OCT_NOV_DEC_PATH);
 		FileUtils.copyFile(new File(MERGE_FILE_INVOICES_OCT_NOV_DEC_PATH), new File(mergeFilePath));
 
-		String[] args = { "job", "merge", mergeFilePath, "--config",
-				"src/test/resources/config/settings-custom.xml" };
+		String[] args = { "job", "merge", mergeFilePath, "--report-id", "custom" };
 
 		executeCommand(args);
 		assertMergeResults("merged-custom.pdf");
@@ -174,8 +194,7 @@ public class CommandLineConfigurationTest {
 		String mergeFilePath = testJob.getTempFolder() + FilenameUtils.getName(MERGE_FILE_INVOICES_OCT_NOV_DEC_PATH);
 		FileUtils.copyFile(new File(MERGE_FILE_INVOICES_OCT_NOV_DEC_PATH), new File(mergeFilePath));
 
-		String[] args = { "job", "merge", mergeFilePath, "--output", "merged.pdf", "--config",
-				"src/test/resources/config/settings-custom.xml" };
+		String[] args = { "job", "merge", mergeFilePath, "--output", "merged.pdf", "--report-id", "custom" };
 
 		executeCommand(args);
 		assertMergeResults("merged.pdf");
@@ -201,7 +220,7 @@ public class CommandLineConfigurationTest {
 	// Test case 4: Burst with custom configuration
 	@Test
 	public void burstWithCustomConfiguration() throws Throwable {
-		String[] args = { "job", "burst", USER_VARIABLES_PATH, "--config", "src/test/resources/config/settings-custom.xml" };
+		String[] args = { "job", "burst", USER_VARIABLES_PATH, "--report-id", "custom" };
 
 		executeCommand(args);
 
@@ -226,8 +245,7 @@ public class CommandLineConfigurationTest {
 	// Test case 5: PDF with built-in settings that take precedence
 	@Test
 	public void pdfWithBuiltInSettingsThatOverrideConfig() throws Throwable {
-		String[] args = { "job", "burst", PDF_CUSTOM_SETTINGS_LONG, "--config",
-				"src/main/external-resources/template/config/burst/settings.xml" };
+		String[] args = { "job", "burst", PDF_CUSTOM_SETTINGS_LONG, "--report-id", "burst" };
 
 		executeCommand(args);
 
@@ -248,8 +266,7 @@ public class CommandLineConfigurationTest {
 	// Test case 6: Excel bursting with built-in settings
 	@Test
 	public void excelBurstWithBuiltInSettings() throws Throwable {
-		String[] args = { "job", "burst", EXCEL_BURST_BY_DISTINCT_COLUMN_VALUES_COMPLEX, "--config",
-				"src/main/external-resources/template/config/burst/settings.xml" };
+		String[] args = { "job", "burst", EXCEL_BURST_BY_DISTINCT_COLUMN_VALUES_COMPLEX, "--report-id", "burst" };
 
 		executeCommand(args);
 
@@ -288,6 +305,20 @@ public class CommandLineConfigurationTest {
 
 		skip = burster.getCtx().variables.getUserVariables("USA").get(Variables.SKIP).toString();
 		assertTrue(Boolean.valueOf(skip).booleanValue());
+	}
+
+	@Test
+	public void burstWithAReportIdNoReportHasFailsBeforeAnythingIsBurst() throws Throwable {
+		// given
+		burster = null;
+		String[] args = { "job", "burst", USER_VARIABLES_PATH, "--report-id", "no-such-report" };
+
+		// when
+		int exitCode = new CommandLine(program, createTestFactory()).execute(args);
+
+		// then
+		assertEquals(1, exitCode);
+		assertNull(burster);
 	}
 
 	// Test case 7: Burst with testing all tokens option

@@ -38,7 +38,7 @@ public class MainProgramCheckExceptionsFlow {
 	                // Set required input file
 	                this.inputFile = new File(PAYSLIPS_REPORT_PATH);
 	                
-	                this.config = new MainProgram.ConfigOptions();
+	                this.report = new MainProgram.ReportOption();
 	                this.qa = new MainProgram.QaOptions();
 	            }
 

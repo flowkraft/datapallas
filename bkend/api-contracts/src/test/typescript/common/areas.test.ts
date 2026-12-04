@@ -1,13 +1,14 @@
 // The areas of the REST API and the CLI (contracts/common/areas.txt; the README's Conventions, "Areas"): every endpoint
 // of rest/endpoints.txt and every command of cli/commands.txt has exactly one area, and today's misplaced ones, which a
-// `move` line names, are listed in common/known-departures.json until their TODO moves them.
+// `move` line names, are listed in common/known-departures.json until their TODO moves them; every command the CLI runs
+// is paired with its REST counterpart, or none and why.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { areasFile, callables, homes, movesOf, specificity } from './areas.ts';
+import { areasFile, callables, homes, movesOf, runnableCommands, specificity } from './areas.ts';
 
 const moduleDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const TEST = 'common/areas.test.ts';
@@ -73,9 +74,26 @@ describe('the areas of the REST API and the CLI', () => {
     assert.deepEqual(incomplete, []);
   });
 
+  it('pair every command the CLI runs, once, with an endpoint there today or none, each with why', () => {
+    // given
+    const { pairs } = areasFile();
+    const commands = runnableCommands();
+    const endpoints = callables().filter(({ api }) => api === 'rest').map(({ item }) => item.replace(/^rest /, ''));
+
+    // when
+    const unpaired = commands.filter((command) => pairs.filter((pair) => pair.command === command).length !== 1);
+    const wrong = pairs.filter((pair) => !commands.includes(pair.command)
+      || !(pair.rest === '-' || endpoints.includes(pair.rest)) || pair.why.trim() === '');
+
+    // then
+    assert.deepEqual(unpaired, [], 'A command the CLI runs has no pair line in contracts/common/areas.txt, or two.');
+    assert.deepEqual(wrong, [], 'A pair names a command the CLI does not run, an endpoint not in rest/endpoints.txt, '
+      + 'or lacks its why.');
+  });
+
   it("are the tables of the README's Conventions", () => {
     // given
-    const { areas, moves } = areasFile();
+    const { areas, moves, pairs } = areasFile();
 
     // when
     const areaRows = areas.map((area) => [`\`${area.id}\``, area.kind, code(area.rest), code(area.cli), area.useCases,
@@ -86,5 +104,7 @@ describe('the areas of the REST API and the CLI', () => {
     assert.deepEqual(areaRows, readmeTable('| Area |'), "contracts/common/areas.txt and the README's area table "
       + 'differ (+ the file, - the README): change both in the same commit.');
     assert.deepEqual(moveRows, readmeTable('| Today |'), "contracts/common/areas.txt and the README's moves differ.");
+    assert.deepEqual(pairs.map((pair) => [`\`${pair.command}\``, pair.rest === '-' ? '-' : `\`${pair.rest}\``, pair.why]),
+      readmeTable('| CLI | REST |'), "contracts/common/areas.txt and the README's CLI <-> REST pairs differ.");
   });
 });

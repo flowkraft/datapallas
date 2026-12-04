@@ -97,8 +97,5 @@
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:326 cube case_": "glossary: camelCase words, no trailing underscore (case_ works around a Groovy word). TODO 31 names it, TODO 32 applies it",
     "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:400 cube else_": "glossary: camelCase words, no trailing underscore (else_ works around a Groovy word). TODO 31 names it, TODO 32 applies it"
   },
-  "common/areas.test.ts": {
-    "cli jasper": "common/areas.txt: moves to the area jobs (TODO 24): `job jasper` does the same; each operation lives once, in the group it belongs to",
-    "cli system test-sms": "common/areas.txt: moves to the area connections (TODO 24): `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested"
-  }
+  "common/areas.test.ts": {}
 }

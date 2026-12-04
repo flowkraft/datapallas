@@ -42,11 +42,11 @@ import com.flowkraft.jobs.models.JobActionRequest;
 import com.flowkraft.jobs.models.JobRecord;
 import com.flowkraft.jobs.models.JobRequest;
 import com.flowkraft.jobs.models.JobResumeRequest;
+import com.sourcekraft.documentburster.utils.ReportSettingsFiles;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.jobs.services.JobExecutionService;
 import com.flowkraft.jobs.services.JobStore;
 import com.flowkraft.jobs.services.JobsService;
-import com.flowkraft.reports.ReportSettingsFiles;
 
 import reactor.core.publisher.Mono;
 
@@ -118,8 +118,8 @@ public class JobsController {
 				if (isBlank(inputFile))
 					return ResponseEntity.badRequest().body(Map.of("error", "inputFile is required for burst"));
 				args.add("job"); args.add("burst"); args.add(resolveFilePath(inputFile));
-				// No -c: the engine falls back to config/burst/settings.xml, so that is the report
-				// being run and that is the file layer 1 has to look at.
+				// No --report-id: the engine falls back to config/burst/settings.xml, so that is the
+				// report being run and that is the file layer 1 has to look at.
 				settingsPath = settingsArgs(args, reportId);
 				addQaArgs(args, request);
 				jobSignalBaseName = FilenameUtils.getBaseName(inputFile);
@@ -129,7 +129,7 @@ public class JobsController {
 				if (isBlank(reportId))
 					return ResponseEntity.badRequest().body(Map.of("error", "reportId is required for generate"));
 				settingsPath = resolveSettingsPath(reportId);
-				args.add("job"); args.add("generate"); args.add("-c"); args.add(settingsPath);
+				args.add("job"); args.add("generate"); args.add("--report-id"); args.add(reportId);
 				String input = request.input();
 				if (!isBlank(input)) {
 					args.add(input.contains("/") || input.contains("\\") ? resolveFilePath(input) : input);
@@ -378,15 +378,14 @@ public class JobsController {
 	}
 
 	/**
-	 * Adds {@code -c <settings>} for a report a burst runs and answers the settings file the engine will
-	 * read: the report's, or config/burst/settings.xml when there is no reportId (then no -c is added).
+	 * Adds {@code --report-id <reportId>} for a report a burst runs and answers the settings file the engine
+	 * will read: the report's, or config/burst/settings.xml when there is no reportId (then nothing is added).
 	 */
 	private String settingsArgs(List<String> args, String reportId) {
 		if (isBlank(reportId))
 			return Utils.resolvePathAgainstPortableDir("config/burst/settings.xml");
-		String settingsPath = resolveSettingsPath(reportId);
-		args.add("-c"); args.add(settingsPath);
-		return settingsPath;
+		args.add("--report-id"); args.add(reportId);
+		return resolveSettingsPath(reportId);
 	}
 
 	private static ResponseEntity<Map<String, Object>> accepted(JobRecord job) {

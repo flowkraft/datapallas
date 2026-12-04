@@ -2,7 +2,7 @@
 #
 # One line each, the command's full name first:
 #   DataPallas job burst | command
-#   DataPallas job burst -c, --config | option | <configFile> String | optional
+#   DataPallas job burst --report-id | option | <reportId> String | optional
 #   DataPallas job burst [0] | parameter | <inputFile> File | required
 # A flag takes no value; repeatable takes the option more than once; "exclusive with" names the options of its
 # group that cannot be given with it; "takes unknown arguments" is a command that passes on what it does not declare.
@@ -15,24 +15,24 @@ DataPallas -h, --help | option | flag | optional
 DataPallas -V, --version | option | flag | optional
 DataPallas job | command
 DataPallas job burst | command
-DataPallas job burst -c, --config | option | <configFile> String | optional
+DataPallas job burst --report-id | option | <reportId> String | optional
 DataPallas job burst -ta, --testall | option | flag | optional | exclusive with -tl, -tr
 DataPallas job burst -tl, --testlist | option | <testList> String | optional | exclusive with -ta, -tr
 DataPallas job burst -tr, --testrandom | option | <count> Integer | optional | exclusive with -ta, -tl
 DataPallas job burst --json | option | flag | optional
 DataPallas job burst [0] | parameter | <inputFile> File | required
 DataPallas job generate | command
-DataPallas job generate -c, --config | option | <configFile> String | optional
+DataPallas job generate --report-id | option | <reportId> String | required
 DataPallas job generate -ta, --testall | option | flag | optional | exclusive with -tl, -tr
 DataPallas job generate -tl, --testlist | option | <testList> String | optional | exclusive with -ta, -tr
 DataPallas job generate -tr, --testrandom | option | <count> Integer | optional | exclusive with -ta, -tl
 DataPallas job generate -p, --param | option | KEY=VALUE Map<String, String> | optional | repeatable
 DataPallas job generate --json | option | flag | optional
-DataPallas job generate [0] | parameter | <input> String | required
+DataPallas job generate [0] | parameter | <input> String | optional
 DataPallas job merge | command
 DataPallas job merge -o, --output | option | <outputFileName> String | optional
 DataPallas job merge -b, --burst | option | flag | optional
-DataPallas job merge -c, --config | option | <configFile> String | optional
+DataPallas job merge --report-id | option | <reportId> String | optional
 DataPallas job merge --json | option | flag | optional
 DataPallas job merge [0] | parameter | <listFile> File | required
 DataPallas job status | command
@@ -49,7 +49,7 @@ DataPallas job jasper --jrxml | option | <jrxml> String | required
 DataPallas job jasper --jdbc-url | option | <jdbcUrl> String | optional
 DataPallas job jasper --jdbc-user | option | <jdbcUser> String | optional
 DataPallas job jasper --jdbc-pass | option | <jdbcPass> String | optional
-DataPallas job jasper -p, --params | option | <String=String> Map<String, String> | optional | repeatable
+DataPallas job jasper -p, --param | option | KEY=VALUE Map<String, String> | optional | repeatable
 DataPallas job jasper --format | option | <format> String | required
 DataPallas job jasper --out | option | <out> File | required
 DataPallas connection | command
@@ -58,32 +58,30 @@ DataPallas connection list --type | option | <type> String | optional
 DataPallas connection list --format | option | <format> String | optional
 DataPallas connection list --json | option | flag | optional
 DataPallas connection test-email | command
-DataPallas connection test-email --id | option | <connectionId> String | required
+DataPallas connection test-email --connection-id | option | <connectionId> String | required
 DataPallas connection test-email --json | option | flag | optional
 DataPallas connection test-sms | command
-DataPallas connection test-sms --id | option | <connectionId> String | required
-DataPallas connection test-sms --from, --from-number | option | <fromNumber> String | required
-DataPallas connection test-sms --to, --to-number | option | <toNumber> String | required
-DataPallas connection test-sms -c, --config | option | <configFile> String | optional
+DataPallas connection test-sms --from | option | <fromNumber> String | required
+DataPallas connection test-sms --to | option | <toNumber> String | required
+DataPallas connection test-sms --report-id | option | <reportId> String | optional
 DataPallas connection test-sms --json | option | flag | optional
 DataPallas connection test-database | command
-DataPallas connection test-database --id | option | <connectionId> String | required
+DataPallas connection test-database --connection-id | option | <connectionId> String | required
 DataPallas connection test-database --json | option | flag | optional
 DataPallas connection fetch-schema | command
-DataPallas connection fetch-schema --id | option | <connectionId> String | required
+DataPallas connection fetch-schema --connection-id | option | <connectionId> String | required
 DataPallas connection fetch-schema --json | option | flag | optional
 DataPallas connection test-query | command
-DataPallas connection test-query --sql-query | option | <sqlQuery> String | required
-DataPallas connection test-query -c, --config | option | <configFile> String | optional
+DataPallas connection test-query --report-id | option | <reportId> String | required
 DataPallas connection test-query -p, --param | option | KEY=VALUE Map<String, String> | optional | repeatable
 DataPallas connection test-query --json | option | flag | optional
 DataPallas connection run-seed | command
-DataPallas connection run-seed --id | option | <connectionId> String | required
+DataPallas connection run-seed --connection-id | option | <connectionId> String | required
 DataPallas connection run-seed --script-file | option | <scriptFile> File | required
 DataPallas connection run-seed -p, --param | option | KEY=VALUE Map<String, String> | optional | repeatable
 DataPallas connection run-seed --json | option | flag | optional
 DataPallas connection run-sql | command
-DataPallas connection run-sql --id | option | <connectionId> String | required
+DataPallas connection run-sql --connection-id | option | <connectionId> String | required
 DataPallas connection run-sql -q, --query | option | <sql> String | required
 DataPallas connection run-sql --out | option | <outFile> File | optional
 DataPallas connection run-sql --format | option | <format> String | optional
@@ -95,14 +93,9 @@ DataPallas connection oauth-sign-in --tenant-id | option | <tenantId> String | o
 DataPallas connection oauth-sign-in --authorize-url | option | <authorizeUrl> String | optional
 DataPallas connection oauth-sign-in --token-url | option | <tokenUrl> String | optional
 DataPallas connection oauth-sign-in --scope | option | <scope> String | optional
-DataPallas connection oauth-sign-in --email-connection-file | option | <emailConnectionFile> File | optional
+DataPallas connection oauth-sign-in --connection-id | option | <connectionId> String | optional
 DataPallas connection oauth-sign-in --json | option | flag | optional
 DataPallas system | command
-DataPallas system test-sms | command
-DataPallas system test-sms --from, --from-number | option | <fromNumber> String | required
-DataPallas system test-sms --to, --to-number | option | <toNumber> String | required
-DataPallas system test-sms -c, --config | option | <configFile> String | optional
-DataPallas system test-sms --json | option | flag | optional
 DataPallas system license | command
 DataPallas system license activate | command
 DataPallas system license activate --json | option | flag | optional
@@ -115,16 +108,10 @@ DataPallas system feature-request -f, --file | option | <featureRequestFile> Fil
 DataPallas system feature-request --json | option | flag | optional
 DataPallas system service | command | takes unknown arguments
 DataPallas system service --json | option | flag | optional
-DataPallas system service [0..*] | parameter | <commandAndArgs> List<String> | required
+DataPallas system service [0] | parameter | <family> String | required
+DataPallas system service [1] | parameter | <command> String | required
+DataPallas system service [2] | parameter | <service-name> String | required
+DataPallas system service [3..*] | parameter | <args> List<String> | optional
 DataPallas system service status | command
 DataPallas system service status --json | option | flag | optional
 DataPallas system service status [0] | parameter | <serviceName> String | optional
-DataPallas jasper | command
-DataPallas jasper --report-dir | option | <reportDir> File | required
-DataPallas jasper --jrxml | option | <jrxml> String | required
-DataPallas jasper --jdbc-url | option | <jdbcUrl> String | optional
-DataPallas jasper --jdbc-user | option | <jdbcUser> String | optional
-DataPallas jasper --jdbc-pass | option | <jdbcPass> String | optional
-DataPallas jasper -p, --params | option | <String=String> Map<String, String> | optional | repeatable
-DataPallas jasper --format | option | <format> String | required
-DataPallas jasper --out | option | <out> File | required

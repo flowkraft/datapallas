@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.apache.commons.io.FilenameUtils;
+import org.springframework.lang.Nullable;
 
 /**
  * A job the server runs: POST /api/jobs, a resume, a file in the polling folder, a seed run.
@@ -18,7 +19,7 @@ public class JobRecord {
     public volatile String status; // queued|running|paused|done|failed|cancelled
     public final Map<String, Object> params;
     public final Instant startedAt;
-    public volatile Instant completedAt;
+    public volatile @Nullable Instant completedAt;
     public volatile Map<String, Object> resultMetadata;
 
     /**
@@ -42,7 +43,7 @@ public class JobRecord {
      */
     public volatile String activeJobFilePath;
 
-    public JobRecord(String id, String type, Map<String, Object> params, String jobSignalBaseName) {
+    public JobRecord(String id, String type, Map<String, Object> params, @Nullable String jobSignalBaseName) {
         this.id = id;
         this.type = type;
         this.status = "queued";

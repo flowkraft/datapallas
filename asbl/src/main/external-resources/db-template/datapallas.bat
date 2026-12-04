@@ -30,3 +30,11 @@ for /L %%i in (1,1,!argCount!) do (
 
 :: Launch with dynamically built arguments
 java -DDOCUMENTBURSTER_HOME="%CD%" -cp lib/burst/ant-launcher.jar org.apache.tools.ant.launch.Launcher -buildfile config/_internal/documentburster.xml !javaArgs! -emacs > logs/datapallas.bat.log
+set "CODE=!ERRORLEVEL!"
+
+:: With --json the command's JSON document (its lines that start with "{") reaches stdout, for scripts;
+:: the rest of the run stays in the log
+set "JSON="
+for /L %%i in (1,1,!argCount!) do if "!ARG%%i!"=="--json" set "JSON=1"
+if defined JSON findstr /b /c:"{" "logs\datapallas.bat.log"
+exit /b !CODE!

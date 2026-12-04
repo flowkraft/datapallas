@@ -36,7 +36,7 @@ import picocli.CommandLine;
  * Tests the full CLI flow for standalone JasperReports — the EXACT same code
  * path that Electron spawns via DataPallas.bat:
  *
- *   DataPallas.bat generate -c {configPath} {reportName} -p "key=value"
+ *   DataPallas.bat job generate --report-id {reportId} {reportName} -p "key=value"
  *
  * This translates to Picocli → GenerateCommand.call() → CliJob.doBurst() →
  * BursterFactory → JasperStandaloneReporter → Settings.loadSettings() →
@@ -237,8 +237,9 @@ public class JasperCliFlowTest {
 	private void executeCliGenerate(String configPath, String reportName,
 			String testName, String... extraArgs) throws Throwable {
 
-		// Build args exactly as Electron would: job generate -c {configPath} {reportName} [-p key=value]
-		String[] baseArgs = new String[]{"job", "generate", "-c", configPath, reportName};
+		// Build args exactly as the server does: job generate --report-id {reportId} {reportName} [-p key=value]
+		String reportId = new File(configPath).getParentFile().getName();
+		String[] baseArgs = new String[]{"job", "generate", "--report-id", reportId, reportName};
 		String[] args = new String[baseArgs.length + extraArgs.length];
 		System.arraycopy(baseArgs, 0, args, 0, baseArgs.length);
 		System.arraycopy(extraArgs, 0, args, baseArgs.length, extraArgs.length);
@@ -254,7 +255,7 @@ public class JasperCliFlowTest {
 		testJob.setGlobal(global);
 
 		java.io.StringWriter errWriter = new java.io.StringWriter();
-		CommandLine cmd = new CommandLine(program, createTestFactory(testJob));
+		CommandLine cmd = new CommandLine(program, createTestFactory(testJob, configPath));
 		cmd.setErr(new java.io.PrintWriter(errWriter));
 		cmd.setOut(new java.io.PrintWriter(new java.io.StringWriter()));
 		int exitCode = cmd.execute(args);
@@ -266,7 +267,7 @@ public class JasperCliFlowTest {
 		}
 	}
 
-	private CommandLine.IFactory createTestFactory(TestCliJob testJob) {
+	private CommandLine.IFactory createTestFactory(TestCliJob testJob, String configPath) {
 		return new CommandLine.IFactory() {
 			@Override
 			public <K> K create(Class<K> cls) throws Exception {
@@ -275,6 +276,11 @@ public class JasperCliFlowTest {
 						@Override
 						protected CliJob getJob(String configFilePath) {
 							return testJob;
+						}
+
+						@Override
+						protected String settingsFileOf(String reportId) {
+							return configPath;
 						}
 					};
 					return cls.cast(genCmd);

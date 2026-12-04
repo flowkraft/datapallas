@@ -80,6 +80,7 @@ import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConn
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSettings;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSettingsInternal;
 import com.sourcekraft.documentburster.common.settings.model.ReportingSettings;
+import com.sourcekraft.documentburster.utils.ReportSettingsFiles;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;

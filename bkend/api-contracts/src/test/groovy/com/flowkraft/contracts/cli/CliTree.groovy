@@ -16,7 +16,7 @@ import picocli.CommandLine.ParseResult
  * <p>A line per command, option and positional parameter, the command's full name first:
  * <pre>
  * DataPallas job burst | command
- * DataPallas job burst -c, --config | option | &lt;configFile&gt; String | optional
+ * DataPallas job burst --report-id | option | &lt;reportId&gt; String | optional
  * DataPallas job burst [0] | parameter | &lt;inputFile&gt; String | required
  * </pre>
  * A flag takes no value; "repeatable" takes the option more than once; "exclusive with" names the options of its

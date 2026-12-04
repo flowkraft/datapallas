@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T04:31:24Z, tmux kraft-dp-api-contracts): RUNNING — TODO 23 ticked (Swagger by area, a summary per endpoint, one input-files upload); committing, then TODO 24
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T04:58:35Z, tmux kraft-dp-api-contracts): RUNNING — TODO 24 ticked (CLI glossary names, server address, --json to stdout, service grammar, CLI-REST pairs); committing, then TODO 25
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -855,14 +855,16 @@ CLI and REST:
   tracked (`JobsController:284,331`; `PollScheduler:125`); after `PATCH resume` a job stays "running"
   (`JobsController:294`); a pause or cancel is probably overwritten by "done" (`JobExecutionService:104-107`).~~
   (fixed, TODO 18; also: a command that ended with an exit code other than 0 read "done")
-- CLI faults: `job status` and `job cancel` call a fixed `http://localhost:9090` (`MainProgram:268,350`); `--json` goes
+- ~~CLI faults: `job status` and `job cancel` call a fixed `http://localhost:9090` (`MainProgram:268,350`); `--json` goes
   into the launchers' log file, so scripts never see it; `test-query` ignores `--sql-query` (`MainProgram:709`);
-  `test-sms --id` is never used; `fetch-schema` does what `test-database` does.
-- CLI shape: `system service` takes free-form arguments that `ServicesManager.execute` (`bkend/common`) reads by
+  `test-sms --id` is never used; `fetch-schema` does what `test-database` does.~~ (fixed, TODO 24: the installation's
+  server address and API key; the launchers print a `--json` run's JSON; `test-query` runs the report's own query;
+  `test-sms` takes no id; `fetch-schema` and `test-database` each do their own job)
+- ~~CLI shape: `system service` takes free-form arguments that `ServicesManager.execute` (`bkend/common`) reads by
   position, so picocli cannot check or list them, and `service <category> <command>` without a service name (the
   synopsis allows it) ends in an index error (`MainProgram:1205`); `test-sms` exists twice (`connection test-sms`,
-  `system test-sms`); `jasper` sits outside the three groups; the licence state is `system license check` in the CLI
-  and `GET /api/system/license/status` in REST.
+  `system test-sms`); `jasper` sits outside the three groups~~ (fixed, TODO 24); the licence state is `system license
+  check` in the CLI and `GET /api/system/license/status` in REST (paired in `common/areas.txt`, TODO 24).
 - ~~Dead code: `JobsService.doResume` and `doBurst` (no callers); `oauth/EmailOAuthController.java` (no
   `@RestController`).~~ (removed, TODO 18)
 - Seen by TODOs 4 and 5 (2026-12-03): `jasper` is registered twice, at the root and as `job jasper`
@@ -1243,12 +1245,41 @@ for the people who call it.
 | `pages` | helper | `/`, `/error`, `/dashboard/{reportId}`, `/swagger-ui.html`, `/v3/**` | - | the server's web pages and its API docs | not API calls; listed so every path has a home |
 
 What moves, and why it is better for the people who call it (Phase 3's TODOs carry it; `contracts/common/areas.txt`
-holds both tables, `common/areas.test.ts` checks them against the endpoints and commands):
+holds both tables, `common/areas.test.ts` checks them against the endpoints and commands). Nothing today: TODO 24
+moved the last two (the top-level `jasper` went, `job jasper` stays; `system test-sms` went, `connection test-sms`
+stays):
 
 | Today | Moves to | TODO | Why |
 | --- | --- | --- | --- |
-| cli `jasper` | jobs | TODO 24 | `job jasper` does the same; each operation lives once, in the group it belongs to |
-| cli `system test-sms` | connections | TODO 24 | `connection test-sms` already tests SMS, with a connection or the settings file (`-c`); one command, in the group of the thing tested |
+
+Each command the CLI runs and its REST counterpart, or none and why (TODO 24; the `pair` lines of
+`contracts/common/areas.txt`, which `common/areas.test.ts` checks against the commands and endpoints; the REST
+endpoints with no command are their areas' own, listed by area on the contracts report's mapping page):
+
+| CLI | REST | Why |
+| --- | --- | --- |
+| `job burst` | `POST /api/jobs` | type burst: the same job, tracked by the server |
+| `job generate` | `POST /api/jobs` | type generate |
+| `job merge` | `POST /api/jobs` | type merge |
+| `job status` | `GET /api/jobs/{jobId}` | the CLI asks the server this installation names |
+| `job cancel` | `DELETE /api/jobs/{jobId}` | the CLI asks the server this installation names |
+| `job resume` | `POST /api/jobs/resume` | from the job's resume file |
+| `job jasper` | - | a JasperReports file run on its own (a .jrxml, a JDBC URL, an output file), for scripts on the machine; through REST a Jasper report runs as a report (`POST /api/jobs`, type generate) |
+| `connection list` | `GET /api/connections` | the same list |
+| `connection test-email` | `POST /api/connections/{connectionId}/test-email` | the same test |
+| `connection test-sms` | `POST /api/connections/{connectionId}/test-sms` | the SMS settings are a report's: the CLI names the report, REST takes it in the body |
+| `connection test-database` | `POST /api/connections/{connectionId}/test-database` | REST also fetches the schema after the test |
+| `connection fetch-schema` | `POST /api/connections/{connectionId}/test-database` | REST fetches the schema with the test; the CLI keeps the two apart, so a script runs either |
+| `connection test-query` | `GET /api/reports/{reportId}/data` | the report's own query, with its parameters |
+| `connection run-seed` | `POST /api/connections/{connectionId}/run-seed` | the same seed script run |
+| `connection run-sql` | `POST /api/queries/run-sql` | REST files ad-hoc SQL under queries, the CLI under the connection it runs on |
+| `connection oauth-sign-in` | `POST /api/connections/{connectionId}/oauth-sign-in` | REST answers a flow whose events the screen follows; the CLI waits for the sign-in |
+| `system license activate` | `POST /api/system/license/activate` | the same activation |
+| `system license deactivate` | `POST /api/system/license/deactivate` | the same deactivation |
+| `system license check` | `GET /api/system/license/status` | the licence's state |
+| `system feature-request` | `POST /api/system/feedback/feature-request` | the same request |
+| `system service` | `POST /api/system/services/execute` | the same words: family, command, service name, arguments |
+| `system service status` | `GET /api/system/services/status` | the same health status |
 
 **REST, three paradigms that share the names above, the error shape and the sign-in:**
 
@@ -2146,7 +2177,7 @@ Every endpoint has a one-line @Operation summary (174 added, ReportsController's
 The uploads: upload-and-burst, upload-and-burst-many and upload-and-qa only stored the files (the first and the last were the same code), so they are one POST /api/jobs/input-files (one or more `files` parts) that answers each stored file's path, in the order sent, keeping only each file's own name. The Angular JobsService.uploadInputFiles replaces uploadSingle/uploadMultiple/uploadQa; processing.component sends `files` for the burst, mail-merge, QA and merge inputs. Decided: no other endpoint split or merged here (granularity; the smaller APIs' faults stay TODO 27); the website's REST page follows in TODO 40.
 Tests: build green; UploadControllerTest new (the files' order and folder, only the file's own name; NullAway clean); specs green (endpoints, roles, caller URLs, glossary, answers); areas/glossary/report TS green; new common/swagger.test.ts against the started server, reading springdoc's /v3/api-docs: the tags are the areas in order with their use cases, and every endpoint is under its area's tag with a one-line summary: green; Angular tsc and eslint on the touched files clean.
 UI specs touched: none (no spec or Robot test calls the upload endpoints; the burst/QA/merge specs go through the screens, whose calls changed with the service).
-- [ ] 24. CLI. The glossary's option names (`--report-id`, `--connection-id`) replace today's, the bursting commands
+- [x] 24. CLI. The glossary's option names (`--report-id`, `--connection-id`) replace today's, the bursting commands
   included (open question 7); `job status` and `job cancel` use the configured server address; `--json` reaches stdout
   through the launchers; `test-query` uses its `--sql-query` or loses it; `test-sms --id` used or removed;
   `fetch-schema` and `test-database` each do their own job. `system service`: its grammar declared to picocli (or a
@@ -2157,6 +2188,36 @@ UI specs touched: none (no spec or Robot test calls the upload endpoints; the bu
   report's mapping page (TODO 17) pairs every operation, `system license check` next to REST's `license/status`.
   Granularity: no trivial command and none that does everything. Done when: `cli/commands.txt` shows the intended
   changes, `ServerArgumentsSpec` passes, and the mapping page lists every operation of both sides.
+  Ticked 2026-12-04: the CLI speaks the glossary. `--report-id` replaces `-c/--config` on `job burst` (none: the
+  burst settings), `job generate` (required; its input defaults to the report id), `job merge`,
+  `connection test-query` and `connection test-sms`, found as REST finds it (`ReportSettingsFiles`, moved to
+  bkend/common; an id no report has fails before anything runs). `--connection-id` replaces `--id` (test-email,
+  test-database, fetch-schema, run-seed, run-sql) and oauth-sign-in's `--email-connection-file`. `job status` and
+  `job cancel` call the installation's `backendurl` with its API key (`ServerCall`). The launchers print a `--json`
+  run's JSON lines to stdout and keep the run's exit code (the rest stays in the log; checked with a stand-in java).
+  `test-query` runs the report's own query with `-p` (`--sql-query` goes: `run-sql` runs SQL); `test-sms` takes no
+  `--id` and only `--from`/`--to`; `fetch-schema` and `test-database` each do their own job (`CliJob.doTestDatabase`,
+  `doFetchDatabaseSchema`; REST's test calls both, as before). `system service`: `<family> <command>
+  <service-name> [args...]` declared to picocli, a missing name answers with its usage (exit 2); `service status`
+  lists with `database list northwind` (it ended in an index error). `system test-sms` and the top-level `jasper`
+  went (`job jasper` stays, `-p/--param` as elsewhere). The server builds `--report-id` (JobsController) and
+  `--connection-id` (GenericSeedExecutor). `areas.txt` pairs every command the CLI runs with its REST counterpart or
+  none and why (`pair` lines; `job jasper` has none), the README shows them, the report's mapping page lists them
+  under the areas (every endpoint and command of both sides by area); the two moves and their departures are gone.
+  `cli/commands.txt` shows it. Choices: `-ta/-tl/-tr` stay (QA flags, no glossary word); the burst CLI changed
+  freely (open question 7); `--json` prints only the JSON lines so a script can parse stdout.
+  Green: `CommandsSpec`, `ServerArgumentsSpec`, `EndpointsSpec`, `RolesSpec`, `CallerUrlsSpec`, `GlossaryNamesSpec`,
+  `AnswersSpec`; `areas.test.ts` (new: every command paired once, each endpoint in endpoints.txt), `glossary.test.ts`,
+  `report.test.ts`; reporting `ServerCallTest` (3, a loopback server), `SystemServiceCommandTest` (2),
+  `CommandLineArgumentsTest`, `CommandLineConfigurationTest` (new: an unknown report id fails first),
+  `JasperCliFlowTest`, `MainProgramCheckExceptionsFlow`; common `ReportSettingsFilesTest` (4); e2e tsc (its one
+  error is in an AI Hub file, not touched). UI spec updated by reading: `interface-client-cli.spec.ts` (report ids
+  for `-c` paths, `--connection-id`, `connection test-sms`, a `system service` usage test; it would have failed:
+  `-c` and `--id` are unknown options now, exit 2); its top-level `jasper` test went (it would still have passed:
+  an unknown command also exits 2). Lint: `generate`'s random-count check that could never be true fixed;
+  NullAway (5 closed): `JobStore.create`/`JobRecord` take a nullable signal name, `completedAt` is
+  nullable until the job ends, `readAppJsonName` is nullable; `JobTrackingTest` green after.
+  Findings struck.
 - [ ] 25. The web components' shared client. `frend/rb-webcomponents/src/shared/rb-client.ts`: the URL from
   `api-base-url`, the embed token and CSRF headers, the cache; every component uses it, which also fixes the missing
   embed token (Tabulator paging, RbReport's named children), the pivot's base URL and the slicer's ignored error.

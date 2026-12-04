@@ -459,7 +459,7 @@ public class CommandLineArgumentsTest {
 	 */
 
 	@Test(expected = MissingParameterException.class)
-	public void missingInputFileGenerateCommand() throws Throwable {
+	public void generateCommandWithoutAReportId() throws Throwable {
 		String[] args = new String[] { "job", "generate" };
 		CommandLine cmd = new CommandLine(program, createTestFactory());
 
@@ -469,17 +469,13 @@ public class CommandLineArgumentsTest {
 		fail("Expected exception was not thrown");
 	}
 
-	@Test(expected = CommandLine.ParameterException.class)
-	public void generateCommandMissingConfig() throws Throwable {
+	@Test(expected = MissingParameterException.class)
+	public void generateCommandWithAnInputButNoReportId() throws Throwable {
 		String[] args = new String[] { "job", "generate", "data.csv" };
 		CommandLine cmd = new CommandLine(program, createTestFactory());
 
+		// the report is what generate runs: an input alone names none
 		cmd.parseArgs(args);
-
-		MainProgram.GenerateCommand generateCommand = cmd.getSubcommands().get("job").getSubcommands().get("generate").getCommand();
-
-		// Call the command's business logic - this should throw the exception
-		generateCommand.call();
 	}
 
 	@Test(expected = MissingParameterException.class)

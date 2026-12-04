@@ -605,44 +605,36 @@ public class CliJob {
 		return false;
 	}
 
-	public void doTestAndFetchDatabaseSchema(String connectionFilePath) throws Exception {
-		log.info("Starting database connection test and schema fetch for: {}", connectionFilePath);
-
-		File connectionFile = new File(connectionFilePath);
-		if (!connectionFile.exists() || !connectionFile.isFile()) {
-			// This check is redundant if MainProgram already did it, but good practice.
-			throw new FileNotFoundException("Connection file not found or is not a file: " + connectionFilePath);
-		}
-
-		// Determine a job name based on the connection file for the temp job file
-		String jobName = connectionFile.getName();
-		File jobFile = null; // Declare outside try
-
+	/** Opens the connection this file describes, to test it; fails with the database's own error. */
+	public void doTestDatabase(String connectionFilePath) throws Exception {
+		File connectionFile = existingConnectionFile(connectionFilePath);
+		File jobFile = null;
 		try {
-			// Create the temporary job file to signal work is in progress
-			// Using connectionFilePath as the "target" for context, and jobName for type/id
-			jobFile = _createJobFile(connectionFilePath, "test-and-fetch-database-schema-" + jobName);
-			log.debug("Created job file: {}", jobFilePath);
+			jobFile = _createJobFile(connectionFilePath, "test-database-" + connectionFile.getName());
+			log.info("Testing the database connection {}", connectionFilePath);
+			new DatabaseConnectionTester().testConnection(connectionFilePath);
+			log.info("Database connection test successful: {}", connectionFilePath);
+		} finally {
+			_deleteJobFileWithRetry(jobFile);
+		}
+	}
 
-			// --- Core Logic ---
+	/**
+	 * Reads the database's tables and columns and saves them next to the connection file:
+	 * {@code <connection-id>-information-schema.json} and, for agents to find the tables quickly,
+	 * {@code <connection-id>-table-names.txt}.
+	 */
+	public void doFetchDatabaseSchema(String connectionFilePath) throws Exception {
+		File connectionFile = existingConnectionFile(connectionFilePath);
+		File jobFile = null;
+		try {
+			jobFile = _createJobFile(connectionFilePath, "fetch-database-schema-" + connectionFile.getName());
 
-			// 2. Test Connection
-			DatabaseConnectionTester tester = new DatabaseConnectionTester();
-			log.info("Attempting to test database connection...");
-			tester.testConnection(connectionFilePath);
-			log.info("Database connection test successful.");
-
-			// 3. Fetch Schema
 			DatabaseSchemaFetcher fetcher = new DatabaseSchemaFetcher();
-			SchemaInfo schemaInfo;
-			log.info("Attempting to fetch database schema...");
-			schemaInfo = fetcher.fetchSchema(connectionFilePath);
-			log.info("Successfully fetched database schema.");
+			log.info("Fetching the database schema of {}", connectionFilePath);
+			SchemaInfo schemaInfo = fetcher.fetchSchema(connectionFilePath);
 
-			// 4. Determine Output Path and Save Schema
-			String outputJsonPath;
-			Path inputPath = connectionFile.toPath();
-			Path parentDir = inputPath.getParent();
+			Path parentDir = connectionFile.toPath().getParent();
 			if (parentDir == null) {
 				throw new Exception("Cannot determine parent directory for connection file.");
 			}
@@ -650,43 +642,30 @@ public class CliJob {
 			if (baseName.toLowerCase().endsWith(".xml")) {
 				baseName = baseName.substring(0, baseName.length() - 4);
 			}
-			// Convention: <connection-code>-information-schema.json
-			String outputFileName = baseName + "-information-schema.json";
-			outputJsonPath = parentDir.resolve(outputFileName).toString();
-			log.debug("Determined output schema JSON path: {}", outputJsonPath);
 
-			log.info("Attempting to save schema to JSON file: {}", outputJsonPath);
+			String outputJsonPath = parentDir.resolve(baseName + "-information-schema.json").toString();
 			fetcher.saveSchemaToJson(schemaInfo, outputJsonPath);
-			log.info("Successfully saved schema to: {}", outputJsonPath);
+			log.info("Saved the schema to {}", outputJsonPath);
 
-			// Generate lightweight table-names.txt for AI agents to quickly discover table/view names
-			String tableNamesFileName = baseName + "-table-names.txt";
-			String tableNamesPath = parentDir.resolve(tableNamesFileName).toString();
-			StringBuilder tableNamesSb = new StringBuilder();
+			StringBuilder tableNames = new StringBuilder();
 			for (TableSchema table : schemaInfo.tables) {
 				String type = (table.tableType != null) ? table.tableType.toUpperCase() : "TABLE";
-				if ("VIEW".equals(type)) {
-					tableNamesSb.append(table.tableName).append(" (VIEW)").append("\n");
-				} else {
-					tableNamesSb.append(table.tableName).append("\n");
-				}
+				tableNames.append(table.tableName).append("VIEW".equals(type) ? " (VIEW)" : "").append("\n");
 			}
-			String tableNamesContent = tableNamesSb.toString().trim();
-			Files.writeString(Path.of(tableNamesPath), tableNamesContent);
-			log.info("Saved table names to: {}", tableNamesPath);
-
-			log.info("Database connection test and schema fetch completed successfully for: {}", connectionFilePath);
-			// --- End Core Logic ---
-
+			Path tableNamesPath = parentDir.resolve(baseName + "-table-names.txt");
+			Files.writeString(tableNamesPath, tableNames.toString().trim());
+			log.info("Saved the table names to {}", tableNamesPath);
 		} finally {
-			// Ensure the temporary job file is deleted regardless of success or failure
-
-			// System.out.println("jobFile.getAbsolutePath(): " +
-			// jobFile.getAbsolutePath());
-
 			_deleteJobFileWithRetry(jobFile);
 		}
+	}
 
+	private static File existingConnectionFile(String connectionFilePath) throws FileNotFoundException {
+		File connectionFile = new File(connectionFilePath);
+		if (!connectionFile.isFile()) {
+			throw new FileNotFoundException("Connection file not found or is not a file: " + connectionFilePath);
+		}
+		return connectionFile;
 	}
 
 	public void doJasperReport(File reportDir, String jrxmlFileName, String format, File outputFile,

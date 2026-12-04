@@ -114,7 +114,7 @@ ${api.examples.map(example).join('\n')}
 }
 
 function areasSection(): string {
-  const { areas, moves } = areasFile();
+  const { areas, moves, pairs } = areasFile();
   const calls = callables();
   const rows = areas.map((area) => {
     const mine = calls.filter((call) => homes(areas, call.api, call.words).join() === area.id);
@@ -125,11 +125,17 @@ function areasSection(): string {
   }).join('\n');
   const moveRows = moves.map((move) => `<tr><td>${move.api} <code>${escape(move.pattern)}</code></td><td>${escape(
     move.to)}</td><td>${escape(move.todo)}</td><td>${prose(move.why)}</td></tr>`).join('\n');
+  const pairRows = pairs.map((pair) => `<tr><td><code>${escape(pair.command)}</code></td><td>${pair.rest === '-' ? '-'
+    : `<code>${escape(pair.rest)}</code>`}</td><td>${prose(pair.why)}</td></tr>`).join('\n');
   return `<section id="areas" class="page"><h1>Areas, and the CLI &lt;-&gt; REST mapping</h1>
 <p>Each area is a domain boundary around one use case (contracts/common/areas.txt, the README's Conventions). Its
 endpoints and commands side by side: the same use case in REST and in the CLI.</p>
 <table class="areas"><tr><th>Area</th><th>Use cases, and why</th><th>REST today</th><th>CLI today</th></tr>
 ${rows}</table>
+<h2>CLI &lt;-&gt; REST, command by command</h2>
+<p>Each command the CLI runs and its REST counterpart, or none and why (the <code>pair</code> lines of areas.txt). The
+endpoints with no command are listed by area above.</p>
+<table><tr><th>CLI</th><th>REST</th><th>Why</th></tr>${pairRows}</table>
 <h2>What moves (Phase 3)</h2>
 <table><tr><th>Today</th><th>Moves to</th><th>TODO</th><th>Why</th></tr>${moveRows}</table></section>`;
 }

@@ -1,11 +1,7 @@
-package com.flowkraft.reports;
+package com.sourcekraft.documentburster.utils;
 
 import java.io.File;
 import java.util.List;
-
-import org.springframework.lang.Nullable;
-
-import com.sourcekraft.documentburster.utils.Utils;
 
 /**
  * Where a report's settings file is: the one place that turns a report id into the {@code settings.xml} that
@@ -18,7 +14,7 @@ public final class ReportSettingsFiles {
 	}
 
 	/** The report's settings file, as an absolute path, or null when the report has none. */
-	public static @Nullable String find(String reportId) {
+	public static String find(String reportId) {
 
 		for (String folder : List.of("config/reports/", "config/samples/", "config/samples/_frend/",
 				"config/reports-jasper/", "config/reports-jasper-legacy/")) {

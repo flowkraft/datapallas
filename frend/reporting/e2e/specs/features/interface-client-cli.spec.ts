@@ -24,7 +24,7 @@ test.describe('CLI — Burst (samples.spec.ignore)', () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'burst', 'samples/burst/Payslips.pdf',
-      '-c', 'config/samples/split-only/settings.xml',
+      '--report-id', 'split-only',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles(
@@ -36,7 +36,7 @@ test.describe('CLI — Burst (samples.spec.ignore)', () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'burst', 'samples/burst/Payslips-Distinct-Sheets.xls',
-      '-c', 'config/samples/split-only/settings.xml',
+      '--report-id', 'split-only',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles(
@@ -48,7 +48,7 @@ test.describe('CLI — Burst (samples.spec.ignore)', () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'burst', 'samples/burst/Customers-Distinct-Column-Values.xls',
-      '-c', 'config/samples/split-only/settings.xml',
+      '--report-id', 'split-only',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFilesExist('xls');
@@ -58,7 +58,7 @@ test.describe('CLI — Burst (samples.spec.ignore)', () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'burst', 'samples/burst/Split2Times.pdf',
-      '-c', 'config/samples/split-two-times/settings.xml',
+      '--report-id', 'split-two-times',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFilesExist('pdf');
@@ -72,7 +72,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
   test('06_generate_payslips_csv2docx', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-csv2docx/settings.xml',
+      'job', 'generate', '--report-id', 'g-csv2docx',
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -82,7 +82,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
   test('07_generate_payslips_csv2html', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-csv2htm/settings.xml',
+      'job', 'generate', '--report-id', 'g-csv2htm',
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -92,7 +92,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
   test('08_generate_payslips_csv2pdf', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-csv2pdf/settings.xml',
+      'job', 'generate', '--report-id', 'g-csv2pdf',
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -102,7 +102,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
   test('09_generate_payslips_csv2xlsx', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-csv2xls/settings.xml',
+      'job', 'generate', '--report-id', 'g-csv2xls',
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -112,7 +112,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
   test('10_generate_payslips_xls2xls', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-xls2xls/settings.xml',
+      'job', 'generate', '--report-id', 'g-xls2xls',
       'samples/reports/payslips/Payslips.xlsx',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -126,7 +126,7 @@ test.describe('CLI — Generate SQL/Script (samples.spec.ignore)', () => {
   test('11_generate_student_profiles_sql2foppdf', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-sql2fop-stud/settings.xml', 'g-sql2fop-stud',
+      'job', 'generate', '--report-id', 'g-sql2fop-stud', 'g-sql2fop-stud',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles(
@@ -137,7 +137,7 @@ test.describe('CLI — Generate SQL/Script (samples.spec.ignore)', () => {
   test('12_generate_customer_statements_sql2html', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-sql2htm-cst-stmt/settings.xml', 'g-sql2htm-cst-stmt',
+      'job', 'generate', '--report-id', 'g-sql2htm-cst-stmt', 'g-sql2htm-cst-stmt',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles([
@@ -152,7 +152,7 @@ test.describe('CLI — Generate SQL/Script (samples.spec.ignore)', () => {
   test('13_generate_customer_sales_summary_sql2xlsx', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-sql2xls-cst-sles/settings.xml', 'g-sql2xls-cst-sles',
+      'job', 'generate', '--report-id', 'g-sql2xls-cst-sles', 'g-sql2xls-cst-sles',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles(['CustomerSalesSummary.xlsx'], 'xlsx');
@@ -161,7 +161,7 @@ test.describe('CLI — Generate SQL/Script (samples.spec.ignore)', () => {
   test('15_generate_category_region_crosstab_script2html', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-scr2htm-cross/settings.xml', 'g-scr2htm-cross',
+      'job', 'generate', '--report-id', 'g-scr2htm-cross', 'g-scr2htm-cross',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles(['CategoryRegionCrosstab.html'], 'html');
@@ -170,7 +170,7 @@ test.describe('CLI — Generate SQL/Script (samples.spec.ignore)', () => {
   test('16_generate_monthly_sales_trend_script2html', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-scr2htm-trend/settings.xml', 'g-scr2htm-trend',
+      'job', 'generate', '--report-id', 'g-scr2htm-trend', 'g-scr2htm-trend',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles(['MonthlySalesTrend.html'], 'html');
@@ -179,7 +179,7 @@ test.describe('CLI — Generate SQL/Script (samples.spec.ignore)', () => {
   test('17_generate_supplier_scorecards_script2html', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-scr2htm-supc/settings.xml', 'g-scr2htm-supc',
+      'job', 'generate', '--report-id', 'g-scr2htm-supc', 'g-scr2htm-supc',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles([
@@ -192,7 +192,7 @@ test.describe('CLI — Generate SQL/Script (samples.spec.ignore)', () => {
   test('20_generate_adhoc_employee_profile_script2pdf', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-scr2pdf-adhoc/settings.xml', 'g-scr2pdf-adhoc',
+      'job', 'generate', '--report-id', 'g-scr2pdf-adhoc', 'g-scr2pdf-adhoc',
       '-p', '"EmployeeID=E001"', '-p', '"FirstName=John"', '-p', '"LastName=Doe"',
       '-p', '"Title=Sales Representative"', '-p', '"City=Seattle"', '-p', '"Country=USA"',
     ]);
@@ -225,7 +225,7 @@ test.describe('CLI — Merge (samples.spec.ignore)', () => {
 
     const result = InterfaceTestHelper.execCli([
       'job', 'merge', listFile, '-o', 'merged.pdf',
-      '-b', '-c', 'config/samples/split-only/settings.xml',
+      '-b', '--report-id', 'split-only',
     ], 5 * Constants.DELAY_SIXTY_SECONDS);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles([
@@ -243,7 +243,7 @@ test.describe('CLI — QA Testing (processing-qa.spec.ignore)', () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'burst', 'samples/burst/Payslips.pdf',
-      '-c', 'config/samples/split-only/settings.xml', '-ta',
+      '--report-id', 'split-only', '-ta',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFiles(
@@ -255,7 +255,7 @@ test.describe('CLI — QA Testing (processing-qa.spec.ignore)', () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'burst', 'samples/burst/Payslips.pdf',
-      '-c', 'config/samples/split-only/settings.xml',
+      '--report-id', 'split-only',
       '-tl', 'clyde.grew@northridgehealth.org',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -266,7 +266,7 @@ test.describe('CLI — QA Testing (processing-qa.spec.ignore)', () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'burst', 'samples/burst/Payslips.pdf',
-      '-c', 'config/samples/split-only/settings.xml',
+      '--report-id', 'split-only',
       '-tr', '2',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -333,7 +333,7 @@ test.describe('CLI — Job (additional)', () => {
   test('job generate --testall (csv2html)', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-csv2htm/settings.xml',
+      'job', 'generate', '--report-id', 'g-csv2htm',
       'samples/reports/payslips/Payslips.csv', '-ta',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -343,7 +343,7 @@ test.describe('CLI — Job (additional)', () => {
   test('job generate --testlist single token', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-csv2htm/settings.xml',
+      'job', 'generate', '--report-id', 'g-csv2htm',
       'samples/reports/payslips/Payslips.csv', '-tl', '0',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -353,7 +353,7 @@ test.describe('CLI — Job (additional)', () => {
   test('job generate --testrandom 2', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
-      'job', 'generate', '-c', 'config/samples/g-csv2htm/settings.xml',
+      'job', 'generate', '--report-id', 'g-csv2htm',
       'samples/reports/payslips/Payslips.csv', '-tr', '2',
     ]);
     expect(result.exitCode).toEqual(0);
@@ -399,17 +399,17 @@ test.describe('CLI — Connections', () => {
     expect(result.exitCode).toEqual(0);
   });
 
-  test('connection test-database --id <missing> exits 1', async () => {
+  test('connection test-database --connection-id <missing> exits 1', async () => {
     // BaseCommand.getJob → FileNotFoundException → execution handler → 1.
     const result = InterfaceTestHelper.execCli([
-      'connection', 'test-database', '--id', 'db-does-not-exist-zzz',
+      'connection', 'test-database', '--connection-id', 'db-does-not-exist-zzz',
     ]);
     expect(result.exitCode).toEqual(1);
   });
 
-  test('connection fetch-schema --id <missing> exits 1', async () => {
+  test('connection fetch-schema --connection-id <missing> exits 1', async () => {
     const result = InterfaceTestHelper.execCli([
-      'connection', 'fetch-schema', '--id', 'db-does-not-exist-zzz',
+      'connection', 'fetch-schema', '--connection-id', 'db-does-not-exist-zzz',
     ]);
     expect(result.exitCode).toEqual(1);
   });
@@ -418,29 +418,30 @@ test.describe('CLI — Connections', () => {
     // RunSeedCommand checks scriptFile.exists() before getJob → predictable 1.
     const result = InterfaceTestHelper.execCli([
       'connection', 'run-seed',
-      '--id', 'db-does-not-exist-zzz',
+      '--connection-id', 'db-does-not-exist-zzz',
       '--script-file', 'does-not-exist.groovy',
     ]);
     expect(result.exitCode).toEqual(1);
   });
-});
 
-// ── System (additional) — test-sms / feature-request / service status ──
-//
-// `system license check` is covered above. Remaining surface:
-//   - test-sms: assert REQUIRED-arg validation (no Twilio network call)
-//   - feature-request: assert FileNotFoundException path on missing -f
-//   - service status: assert dispatch without docker assumptions
-// Skipped: license activate / deactivate (mutate persistent machine license state).
-
-test.describe('CLI — System (additional)', () => {
-
-  test('system test-sms missing required --from returns picocli usage (exit 2)', async () => {
+  test('connection test-sms missing required --from returns picocli usage (exit 2)', async () => {
+    // REQUIRED-arg validation only: no Twilio network call.
     const result = InterfaceTestHelper.execCli([
-      'system', 'test-sms', '--to', '+10000000000',
+      'connection', 'test-sms', '--to', '+10000000000',
     ]);
     expect(result.exitCode).toEqual(2);
   });
+});
+
+// ── System (additional) — feature-request / service ──
+//
+// `system license check` is covered above. Remaining surface:
+//   - feature-request: assert FileNotFoundException path on missing -f
+//   - service status: assert dispatch without docker assumptions
+//   - service: a command without its service name answers with picocli's usage
+// Skipped: license activate / deactivate (mutate persistent machine license state).
+
+test.describe('CLI — System (additional)', () => {
 
   test('system feature-request -f <missing> exits 1', async () => {
     const result = InterfaceTestHelper.execCli([
@@ -455,22 +456,21 @@ test.describe('CLI — System (additional)', () => {
     const result = InterfaceTestHelper.execCli(['system', 'service', 'status']);
     expect(result.exitCode).toBeDefined();
   });
+
+  test('system service without a service name returns picocli usage (exit 2)', async () => {
+    const result = InterfaceTestHelper.execCli(['system', 'service', 'database', 'start']);
+    expect(result.exitCode).toEqual(2);
+  });
 });
 
 // ── Jasper ──
 //
-// jasper exists both as a top-level command and nested under `job`. We assert
-// both paths parse identically by triggering picocli's required-arg validation,
-// which proves the alias is wired without needing a JDBC fixture for a real run.
+// `job jasper` runs a .jrxml on its own. picocli's required-arg validation proves
+// it is wired without needing a JDBC fixture for a real run.
 
 test.describe('CLI — Jasper', () => {
 
-  test('jasper missing required args returns picocli usage (exit 2)', async () => {
-    const result = InterfaceTestHelper.execCli(['jasper']);
-    expect(result.exitCode).toEqual(2);
-  });
-
-  test('job jasper (alias) missing required args returns picocli usage (exit 2)', async () => {
+  test('job jasper missing required args returns picocli usage (exit 2)', async () => {
     const result = InterfaceTestHelper.execCli(['job', 'jasper']);
     expect(result.exitCode).toEqual(2);
   });

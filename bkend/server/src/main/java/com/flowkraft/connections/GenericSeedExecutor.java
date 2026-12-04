@@ -14,6 +14,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -91,16 +92,10 @@ public class GenericSeedExecutor {
         File tempScript = File.createTempFile("seed-", ".groovy", new File(AppPaths.JOBS_DIR_PATH));
         Files.writeString(tempScript.toPath(), script);
 
-        // Build CLI args for the post-refactor structure:
-        //   connection run-seed --id <connectionCode> --script-file <path> [-p k=v ...]
-        // The old shape (`system run-seed-script --database-connection-file <fullPath>`)
-        // was lost when the CLI tree was re-parented under `connection` and switched to
-        // `--id` (connection ID) instead of full path. The `connection run-seed`
-        // command's call() invokes CliJob.doRunSeedScript() with the same semantics,
-        // so we keep the async fire-and-forget pattern; only the args change.
+        // connection run-seed --connection-id <connectionCode> --script-file <path> [-p k=v ...]
         List<String> argList = new ArrayList<>(Arrays.asList(
                 "connection", "run-seed",
-                "--id", connectionCode,
+                "--connection-id", connectionCode,
                 "--script-file", tempScript.getAbsolutePath()
         ));
         if (params != null) {
@@ -283,7 +278,7 @@ public class GenericSeedExecutor {
     }
 
     /** Read the "name" field from an app.json manifest; null when missing or unparseable. */
-    private String readAppJsonName(File appJson) {
+    private @Nullable String readAppJsonName(File appJson) {
         if (!appJson.isFile()) return null;
         try {
             JsonNode node = new ObjectMapper().readTree(appJson);

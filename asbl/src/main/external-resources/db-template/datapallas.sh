@@ -20,3 +20,14 @@ eval java -DDOCUMENTBURSTER_HOME="\"$(pwd)\"" \
     -buildfile config/_internal/documentburster.xml \
     $ARGS \
     -emacs > logs/datapallas.sh.log 2>&1
+CODE=$?
+
+# With --json the command's JSON document (its lines that start with "{") reaches stdout, for scripts;
+# the rest of the run stays in the log
+for ARG in "$@"; do
+    if [ "$ARG" = "--json" ]; then
+        grep '^{' logs/datapallas.sh.log
+        break
+    fi
+done
+exit $CODE
