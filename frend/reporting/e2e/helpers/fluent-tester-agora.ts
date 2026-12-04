@@ -1,5 +1,5 @@
 import { Browser, BrowserContext, ElectronApplication, Page } from 'playwright';
-import { expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestType, test as playwrightTest } from '@playwright/test';
+import { expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestType } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -477,18 +477,6 @@ export const agoraTest = electronBeforeAfterAllTest as unknown as TestType<
   PlaywrightWorkerArgs & PlaywrightWorkerOptions & { beforeAfterAll: DataPallasWorker }
 >;
 
-/**
- * Where the trace of one Agora start goes. The Agora's browser is not the test's, so the test's own trace never shows the
- * Agora: this one has its screens and pages, step by step, from the start to the stop. Playwright starts the worker, and
- * with it the Agora, again after a failed test, so a trace ends with the test that failed. Under
- * test-results/agora-traces/, named after the spec file and the time of the stop.
- */
-function agoraTracePath(): string {
-  const info = playwrightTest.info();
-  const at = new Date().toISOString().replace(/[:.]/g, '-');
-  return path.join(info.project.outputDir, 'agora-traces', `${path.basename(info.file, '.spec.ts')}-${at}.zip`);
-}
-
 /** The start shared by the Agora spec files, and the stop. */
 export class AgoraStart {
   /** The model of the scripted provider that becomes the agents' main model. */
@@ -520,7 +508,6 @@ export class AgoraStart {
       args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
       permissions: ['microphone', 'clipboard-read', 'clipboard-write'],
     });
-    await context.tracing.start({ screenshots: true, snapshots: true });
     try {
       const outside = await OutsideCalls.install(context);
       // the Agora reaches DataPallas with the user's own session (its /api/dp proxy): the browser signs in like a person
@@ -537,7 +524,9 @@ export class AgoraStart {
       await waitForAgentsSetUp(page);
       return { browser, context, page, agora: new FluentTesterAgora(page, outside), outside };
     } catch (e) {
-      await context.tracing.stop({ path: agoraTracePath() }).catch((t) => console.error('[CLEANUP] Agora trace:', t));
+      // Playwright traces this browser too (trace: 'on'), and keeps a context's trace when the context is closed: a
+      // browser.close() alone drops it, and with it the screens of the failed start
+      await context.close().catch(() => {});
       await browser.close().catch(() => {});
       throw e;
     }
@@ -545,7 +534,6 @@ export class AgoraStart {
 
   /** Closes the browser, stops the provider and the Agora; then fails if the browser asked a host outside the Agora. */
   static async stop(firstPage: Page, run: AgoraRun | null): Promise<void> {
-    if (run) await run.context.tracing.stop({ path: agoraTracePath() }).catch((t) => console.error('[CLEANUP] Agora trace:', t));
     try {
       await teardownAiHub(firstPage, run?.browser ?? null);
     } finally {
