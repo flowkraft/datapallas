@@ -190,12 +190,12 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
             </button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 text-xs">
-            {!connectionCode && <div className="text-base-content/60">Pick a database in the bar above to see its tables.</div>}
-            {connectionCode && !schema && !schemaError && <div className="text-base-content/60">Loading tables…</div>}
-            {schemaError && <div className="text-error">{schemaError}</div>}
+            {!connectionCode && <div id="sql-panel-no-database" className="text-base-content/60">Pick a database in the bar above to see its tables.</div>}
+            {connectionCode && !schema && !schemaError && <div id="sql-panel-tables-loading" className="text-base-content/60">Loading tables…</div>}
+            {schemaError && <div id="sql-panel-tables-error" className="text-error">{schemaError}</div>}
             {schema && (
               <>
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/60">
+                <div id="sql-panel-tables-count" className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/60">
                   Tables ({tables.length}{term && tables.length !== schema.tables.length ? ` / ${schema.tables.length}` : ""})
                 </div>
                 {tables.map((table) => {
@@ -204,9 +204,10 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
                   const openKey = `${connectionCode}|${key}`;
                   const open = expanded.has(openKey);
                   return (
-                    <div key={key}>
+                    <div key={key} data-testid="sql-panel-table-row" data-table={key} data-open={open}>
                       <div className="group flex items-center gap-1 rounded px-1 py-0.5 hover:bg-base-200">
                         <button
+                          data-testid="sql-panel-table-columns-toggle"
                           type="button"
                           onClick={() => setExpanded((s) => { const n = new Set(s); if (n.has(openKey)) n.delete(openKey); else n.add(openKey); return n; })}
                           title={open ? "Hide the columns" : "Show the columns"}
@@ -230,6 +231,8 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
                           {table.columns.map((col) => (
                             <button
                               key={col.columnName}
+                              data-testid="sql-panel-column"
+                              data-column={col.columnName}
                               type="button"
                               onClick={() => insert(quoteIdent(col.columnName, dialect))}
                               title={`Put ${col.columnName} in the editor`}
@@ -244,7 +247,7 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
                     </div>
                   );
                 })}
-                {schema.tables.length === 0 && <div className="text-base-content/60">No tables found for this database.</div>}
+                {schema.tables.length === 0 && <div id="sql-panel-tables-none" className="text-base-content/60">No tables found for this database.</div>}
               </>
             )}
           </div>
@@ -308,7 +311,7 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
             >
               Ask {agentName}
             </button>
-            <span id="sql-panel-status" className="ml-auto truncate text-base-content/60">
+            <span id="sql-panel-status" data-state={run?.state ?? "idle"} className="ml-auto truncate text-base-content/60">
               {!connectionCode && "Pick a database in the bar above"}
               {run?.state === "running" && [run.label, "running…"].filter(Boolean).join(" · ")}
               {run?.state === "done" &&
@@ -334,7 +337,7 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
                 {run.error}
               </div>
             )}
-            {run?.state === "done" && run.rows.length === 0 && <div className="text-sm text-base-content/60">No rows.</div>}
+            {run?.state === "done" && run.rows.length === 0 && <div id="sql-panel-no-rows" className="text-sm text-base-content/60">No rows.</div>}
             {run?.state === "done" && run.rows.length > 0 && !ready && <div className="text-xs text-base-content/60">Loading components...</div>}
             {run?.state === "done" && run.rows.length > 0 && ready && (
               <>

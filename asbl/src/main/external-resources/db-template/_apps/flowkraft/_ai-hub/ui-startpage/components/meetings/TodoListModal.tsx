@@ -115,10 +115,10 @@ export function TodoListModal({ list: given, nameOf, onClose }: { list: TodoView
   }, []);
   return (
     <div className={`fixed inset-0 z-[80] flex items-center justify-center bg-black/45 ${max ? "" : "p-4"}`} role="dialog" aria-modal="true" aria-label="Todo list" data-testid="todo-list" onClick={onClose}>
-      <div className={`bg-base-100 text-base-content shadow-xl w-full flex flex-col ${max ? "h-full" : "rounded-box max-w-3xl max-h-[92vh]"}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`bg-base-100 text-base-content shadow-xl w-full flex flex-col ${max ? "h-full" : "rounded-box max-w-3xl max-h-[92vh]"}`} data-testid="todo-list-box" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-3 border-b border-base-300 flex flex-wrap items-center gap-2">
-          <span className="font-semibold truncate">☑ {list.title}</span>
-          <span className="text-xs opacity-60">· {list.done} of {list.total} done · {list.closed ? "closed" : "live"} · read-only</span>
+          <span className="font-semibold truncate" data-testid="todo-list-title">☑ {list.title}</span>
+          <span className="text-xs opacity-60" data-testid="todo-list-summary" data-done={list.done} data-total={list.total}>· {list.done} of {list.total} done · {list.closed ? "closed" : "live"} · read-only</span>
           <span className="flex-1" />
           <label className="flex items-center gap-1.5 text-xs cursor-pointer select-none" data-testid="todo-list-wait"
             title={wait ? "Ticked: nobody starts an item until you say to do it. Untick: the work starts by itself, 90 seconds after an item" : "Tick: nobody starts an item until you say to do it. Now the work starts by itself, 90 seconds after an item"}>
@@ -133,16 +133,16 @@ export function TodoListModal({ list: given, nameOf, onClose }: { list: TodoView
         </div>
         {slides ? (
           <div className="flex-1 min-h-0 flex flex-col p-6 gap-4" data-testid="todo-list-deck">
-            {!cur ? <div className="m-auto opacity-60">No items yet.</div> : (
+            {!cur ? <div className="m-auto opacity-60" data-testid="todo-slide-none">No items yet.</div> : (
               <>
                 <div className="text-xs opacity-60" data-testid="todo-slide-stamp">☑ Todo #{cur.id} · {i + 1} of {n}</div>
                 <div className={`text-2xl font-semibold ${cur.state === "done" ? "line-through opacity-70" : ""}`} data-testid="todo-slide-title">{cur.text}</div>
                 <div><span className="badge text-white border-0" style={{ background: INK[cur.state] }} data-testid="todo-slide-state">{stateOf(cur, list, nameOf)}</span></div>
-                {cur.note && <div className="text-sm opacity-80">Note: {cur.note}</div>}
+                {cur.note && <div className="text-sm opacity-80" data-testid="todo-slide-note">Note: {cur.note}</div>}
                 <div className="mt-auto flex items-center gap-2">
-                  <button type="button" className="btn btn-sm" disabled={i <= 0} aria-label="The item before" onClick={() => setAt(i - 1)}>←</button>
-                  <div className="flex gap-1 flex-wrap">{list.items.map((it, j) => <button key={it.id} type="button" className={`btn btn-xs ${j === i ? "btn-primary" : "btn-ghost"}`} onClick={() => setAt(j)}>#{it.id}</button>)}</div>
-                  <button type="button" className="btn btn-sm ml-auto" disabled={i >= n - 1} aria-label="The item after" onClick={() => setAt(i + 1)}>→</button>
+                  <button type="button" className="btn btn-sm" data-testid="todo-slide-prev" disabled={i <= 0} aria-label="The item before" onClick={() => setAt(i - 1)}>←</button>
+                  <div className="flex gap-1 flex-wrap">{list.items.map((it, j) => <button key={it.id} type="button" className={`btn btn-xs ${j === i ? "btn-primary" : "btn-ghost"}`} data-testid="todo-slide-dot" data-item={it.id} aria-current={j === i} onClick={() => setAt(j)}>#{it.id}</button>)}</div>
+                  <button type="button" className="btn btn-sm ml-auto" data-testid="todo-slide-next" disabled={i >= n - 1} aria-label="The item after" onClick={() => setAt(i + 1)}>→</button>
                 </div>
               </>
             )}

@@ -164,12 +164,14 @@ export function AgentPromptsPanel({ agentName, agent, filter, buttonLabel }: Age
       <div className={`fixed inset-0 z-[60] ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
         {/* backdrop */}
         <div
+          id="agent-prompts-backdrop"
           className={`absolute inset-0 bg-black/40 transition-opacity duration-300 ${open ? "opacity-100" : "opacity-0"}`}
           onClick={close}
         />
         {/* panel — slides in from / out to the right, full height */}
         <div
           id="agent-prompts-panel"
+          data-open={open}
           role="dialog"
           aria-label={`${agentName}'s prompts`}
           className={`absolute right-0 top-0 flex h-full w-full max-w-xl flex-col bg-base-100 shadow-2xl transition-transform duration-300 ease-out ${open ? "translate-x-0" : "translate-x-full"}`}
@@ -195,7 +197,7 @@ export function AgentPromptsPanel({ agentName, agent, filter, buttonLabel }: Age
 
           {/* body — the prompts accordion */}
           <div id="agent-prompts-list" className="flex-1 overflow-y-auto">
-            {prompts === null && <div className="p-6 text-sm text-base-content/60">Loading…</div>}
+            {prompts === null && <div id="agent-prompts-loading" className="p-6 text-sm text-base-content/60">Loading…</div>}
 
             {prompts !== null && prompts.length === 0 && (
               <div id="agent-prompts-empty" className="p-6 text-sm text-base-content/60">

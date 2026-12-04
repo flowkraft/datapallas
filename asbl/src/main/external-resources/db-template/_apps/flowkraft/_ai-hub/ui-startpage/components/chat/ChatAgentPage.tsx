@@ -364,7 +364,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                 </span>
               </label>
 
-              <div id="connection-status" className="ml-auto flex items-center gap-1.5 text-sm truncate">
+              <div id="connection-status" data-state={connStatus} className="ml-auto flex items-center gap-1.5 text-sm truncate">
                 {connStatus === "connected" && (
                   <>
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="h-4 w-4 text-green-500 shrink-0"><path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" /></svg>
@@ -385,7 +385,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
               </div>
               </>
             ) : (
-              <span className="ml-auto text-sm text-base-content/60">The SQL panel runs on this database</span>
+              <span id="chat-sql-panel-db-note" className="ml-auto text-sm text-base-content/60">The SQL panel runs on this database</span>
             )}
           </div>
         )}
@@ -458,6 +458,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
             <ConversationContent>
               {messages.length === 0 ? (
                 <ConversationEmptyState
+                  id="chat-empty"
                   icon={<AvatarFull height={160} />}
                   title={cfg.emptyTitle}
                   description={cfg.emptyDescription}
@@ -466,7 +467,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                 messages.map((msg) => {
                   if (msg.role === "system") {
                     return (
-                      <div key={msg.id} className="text-center text-xs text-base-content/60 py-1">
+                      <div key={msg.id} data-testid="chat-message" data-role="system" className="text-center text-xs text-base-content/60 py-1">
                         — {msg.content} —
                       </div>
                     );
@@ -478,9 +479,9 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                     const look = lookOf(fb, msg.content);
                     const sent = messages[messages.indexOf(msg) + 1]?.status !== "queued"; // still waiting to go: no feedback yet
                     return (
-                      <Message key={msg.id} from="user" id={isLastUser ? "chat-user-last" : undefined}>
+                      <Message key={msg.id} from="user" id={isLastUser ? "chat-user-last" : undefined} data-testid="chat-message" data-status={msg.status}>
                         <MessageContent className="ml-auto">
-                          <div className={`rounded-2xl px-4 py-2.5 text-sm bg-chat-user-bg text-chat-user-fg ${look.junk ? "opacity-55 line-through" : ""}`}>
+                          <div data-testid="chat-message-text" className={`rounded-2xl px-4 py-2.5 text-sm bg-chat-user-bg text-chat-user-fg ${look.junk ? "opacity-55 line-through" : ""}`}>
                             {look.shown}
                             {!!msg.pictures?.length && (
                               <div className="flex gap-1 mt-1.5 flex-wrap" data-testid="chat-user-pictures">
@@ -503,7 +504,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                   // Copy the raw markdown once the turn completed — or was stopped with partial content.
                   const copyText = r?.raw_content ?? (msg.status === "done" || msg.status === "stopped" ? msg.content : "");
                   return (
-                    <Message key={msg.id} from="assistant" id={isLastAssistant ? "chat-assistant-last" : undefined}>
+                    <Message key={msg.id} from="assistant" id={isLastAssistant ? "chat-assistant-last" : undefined} data-testid="chat-message" data-status={msg.status}>
                       <MessageAvatar className="h-9 w-9"><Avatar size={36} /></MessageAvatar>
                       <MessageContent>
                         <span className={`text-xs font-semibold ${cfg.accentClass}`}>{cfg.name}</span>
@@ -512,6 +513,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                         {msg.status === "queued" && (
                           <div
                             id={isLastAssistant ? "chat-queued-indicator" : undefined}
+                            data-testid="chat-message-queued"
                             className="rounded-2xl px-4 py-2 text-xs italic bg-chat-assistant-bg text-base-content/50"
                           >
                             Queued — I&apos;ll get to this next…
@@ -522,7 +524,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                         {msg.status === "streaming" && (
                           <div id="chat-thinking-indicator">
                             {msg.content && (
-                              <MessageResponse className="bg-chat-assistant-bg text-chat-assistant-fg">
+                              <MessageResponse data-testid="chat-message-text" className="bg-chat-assistant-bg text-chat-assistant-fg">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{msg.content}</ReactMarkdown>
                               </MessageResponse>
                             )}
@@ -545,11 +547,11 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                         {msg.status === "stopped" && (
                           <>
                             {msg.content && (
-                              <MessageResponse className="bg-chat-assistant-bg text-chat-assistant-fg">
+                              <MessageResponse data-testid="chat-message-text" className="bg-chat-assistant-bg text-chat-assistant-fg">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{msg.content}</ReactMarkdown>
                               </MessageResponse>
                             )}
-                            <div className="text-xs italic text-base-content/50">Stopped</div>
+                            <div data-testid="chat-message-stopped" className="text-xs italic text-base-content/50">Stopped</div>
                           </>
                         )}
 
@@ -557,7 +559,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                             box: the newest answer's is chat-last-error, an older one's chat-error-<message id>. */}
                         {r?.error &&
                           (isNoAgentsError(r.error) ? (
-                            <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
+                            <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="not-set-up" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
                               <div className="text-base font-semibold">{cfg.name} isn&apos;t set up yet</div>
                               <div className="mt-1 text-amber-800">
                                 The Agora sets its agents up by itself as soon as Letta Code is ready, a minute or two after the
@@ -574,15 +576,16 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                               </Link>
                             </div>
                           ) : (
-                            <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} className="rounded-2xl px-4 py-3 text-sm bg-red-50 text-red-700">
+                            <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="error" className="rounded-2xl px-4 py-3 text-sm bg-red-50 text-red-700">
                               <div className="font-medium">{friendlyError(r.error)}</div>
-                              <details className="mt-1">
-                                <summary className="cursor-pointer text-xs opacity-70">Show technical details</summary>
-                                <div className="mt-1 text-xs whitespace-pre-wrap break-words">{r.error}</div>
+                              <details className="mt-1" data-testid="chat-error-details">
+                                <summary data-testid="chat-error-details-toggle" className="cursor-pointer text-xs opacity-70">Show technical details</summary>
+                                <div data-testid="chat-error-details-text" className="mt-1 text-xs whitespace-pre-wrap break-words">{r.error}</div>
                               </details>
                               <div className="flex justify-end mt-2">
                                 <button
                                   id={isLastAssistant ? "btn-chat-copy-error" : undefined}
+                                  data-testid="chat-error-copy"
                                   onClick={() => copyToClipboard(r.error!, msg.id)}
                                   className="inline-flex items-center gap-1 rounded-md border border-red-500/30 px-2 py-1 text-xs text-red-600 transition-colors hover:bg-red-100"
                                 >
@@ -598,26 +601,26 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                           r.content_segments.map((seg: { type: string; content: string }, segIdx: number) => (
                             <React.Fragment key={segIdx}>
                               {seg.type === "narrative" && (
-                                <MessageResponse className="bg-chat-assistant-bg text-chat-assistant-fg">
+                                <MessageResponse data-testid="chat-message-text" className="bg-chat-assistant-bg text-chat-assistant-fg">
                                   <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{seg.content}</ReactMarkdown>
                                 </MessageResponse>
                               )}
                               {seg.type === "sql_results" && (
                                 <>
                                   {r.sql && (
-                                    <details id={isLastAssistant ? "chat-last-sql" : undefined} className="rounded-xl bg-base-200 text-sm overflow-hidden">
-                                      <summary className="cursor-pointer px-4 py-2 text-xs text-base-content/60 hover:bg-base-200">
+                                    <details id={isLastAssistant ? "chat-last-sql" : undefined} data-testid="chat-sql" className="rounded-xl bg-base-200 text-sm overflow-hidden">
+                                      <summary data-testid="chat-sql-toggle" className="cursor-pointer px-4 py-2 text-xs text-base-content/60 hover:bg-base-200">
                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="mr-1 inline h-3 w-3"><path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" /></svg>
                                         Show SQL
                                       </summary>
                                       <pre className="overflow-x-auto px-4 py-3 text-xs bg-code-bg text-code-fg" style={{ margin: 0 }}>
-                                        <code id={isLastAssistant ? "chat-last-sql-code" : undefined} dangerouslySetInnerHTML={{ __html: highlightSQL(r.sql) }} />
+                                        <code id={isLastAssistant ? "chat-last-sql-code" : undefined} data-testid="chat-sql-code" dangerouslySetInnerHTML={{ __html: highlightSQL(r.sql) }} />
                                       </pre>
                                     </details>
                                   )}
                                   {r.data && r.data.length > 0 && (
-                                    <div id={isLastAssistant ? "chat-last-table" : undefined} className="overflow-x-auto rounded-xl border text-sm">
-                                      <div id={isLastAssistant ? "chat-last-table-count" : undefined} className="px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
+                                    <div id={isLastAssistant ? "chat-last-table" : undefined} data-testid="chat-table" className="overflow-x-auto rounded-xl border text-sm">
+                                      <div id={isLastAssistant ? "chat-last-table-count" : undefined} data-testid="chat-table-count" data-rows={r.row_count} className="px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
                                         {r.row_count} row{r.row_count !== 1 ? "s" : ""}
                                         {r.execution_time_ms ? ` · ${r.execution_time_ms.toFixed(0)} ms` : ""}
                                       </div>
@@ -642,7 +645,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                                         </tbody>
                                       </table>
                                       {r.data.length > 20 && (
-                                        <div className="px-3 py-1.5 text-xs text-base-content/60 border-t bg-base-200/50">
+                                        <div data-testid="chat-table-more" className="px-3 py-1.5 text-xs text-base-content/60 border-t bg-base-200/50">
                                           Showing 20 of {r.row_count} rows
                                         </div>
                                       )}
@@ -651,11 +654,12 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                                 </>
                               )}
                               {seg.type === "viz" && r.viz_image && (
-                                <div id={isLastAssistant ? "chat-last-viz" : undefined} className="overflow-hidden rounded-xl border">
+                                <div id={isLastAssistant ? "chat-last-viz" : undefined} data-testid="chat-viz" className="overflow-hidden rounded-xl border">
                                   <div className="flex justify-between items-center px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
                                     <span>Visualization</span>
                                     <button
                                       id={isLastAssistant ? "btn-chat-viz-fullscreen" : undefined}
+                                      data-testid="chat-viz-fullscreen"
                                       onClick={() => openImageInBrowser(r.viz_image!)}
                                       className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs transition-colors hover:bg-base-200"
                                     >
@@ -668,11 +672,12 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                                 </div>
                               )}
                               {seg.type === "plantuml" && (
-                                <div id={isLastAssistant ? "chat-last-plantuml" : undefined} className="overflow-hidden rounded-xl border">
+                                <div id={isLastAssistant ? "chat-last-plantuml" : undefined} data-testid="chat-plantuml" className="overflow-hidden rounded-xl border">
                                   <div className="flex justify-between items-center px-3 py-1.5 text-xs text-base-content/60 border-b bg-base-200/50">
                                     <span>PlantUML Diagram</span>
                                     <button
                                       id={isLastAssistant ? "btn-chat-plantuml-fullscreen" : undefined}
+                                      data-testid="chat-plantuml-fullscreen"
                                       onClick={() => window.open(krokiUrl("plantuml", seg.content), "_blank")}
                                       className="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs transition-colors hover:bg-base-200"
                                     >
@@ -685,7 +690,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                                 </div>
                               )}
                               {seg.type === "html" && (
-                                <div id={isLastAssistant ? "chat-last-html" : undefined}>
+                                <div id={isLastAssistant ? "chat-last-html" : undefined} data-testid="chat-html">
                                   <HtmlIframe
                                     content={seg.content}
                                     label="HTML Preview"
@@ -699,12 +704,12 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                         ) : !r?.error && (r?.text_response || r?.explanation) ? (
                           <>
                             {r?.text_response && (
-                              <MessageResponse className="bg-chat-assistant-bg text-chat-assistant-fg">
+                              <MessageResponse data-testid="chat-message-text" className="bg-chat-assistant-bg text-chat-assistant-fg">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{r.text_response}</ReactMarkdown>
                               </MessageResponse>
                             )}
                             {r?.explanation && !r?.text_response && (
-                              <div className="prose prose-sm max-w-none rounded-2xl px-4 py-3 bg-chat-assistant-bg text-chat-assistant-fg">
+                              <div data-testid="chat-message-text" className="prose prose-sm max-w-none rounded-2xl px-4 py-3 bg-chat-assistant-bg text-chat-assistant-fg">
                                 <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{r.explanation}</ReactMarkdown>
                               </div>
                             )}
@@ -712,7 +717,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                         ) : !r?.error && msg.status === "done" && msg.content ? (
                           // Plain-markdown reply (every agent except Athena). Diagrams render inline
                           // via the shared MarkdownCode (```plantuml / ```html / ```svg).
-                          <MessageResponse className="bg-chat-assistant-bg text-chat-assistant-fg">
+                          <MessageResponse data-testid="chat-message-text" className="bg-chat-assistant-bg text-chat-assistant-fg">
                             <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{msg.content}</ReactMarkdown>
                           </MessageResponse>
                         ) : null}
@@ -722,6 +727,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                           <div className="flex justify-end">
                             <button
                               id={isLastAssistant ? "btn-chat-copy-answer" : undefined}
+                              data-testid="chat-copy-answer"
                               onClick={() => copyToClipboard(copyText, msg.id)}
                               className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs text-base-content/60 transition-colors hover:bg-base-200"
                               title={`Copy ${cfg.name}'s response`}
@@ -753,7 +759,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                       <div key={i} className="relative">
                         {/* eslint-disable-next-line @next/next/no-img-element -- a data: URL in the browser, nothing to optimize */}
                         <img src={u} alt="to send" className="h-14 rounded border border-base-300 block" />
-                        <button type="button" className="btn btn-circle btn-xs absolute -top-2 -right-2" aria-label="Remove the picture" onClick={() => setPictures((p) => p.filter((_, j) => j !== i))}>✕</button>
+                        <button type="button" className="btn btn-circle btn-xs absolute -top-2 -right-2" aria-label="Remove the picture" data-testid="chat-picture-remove" data-index={i} onClick={() => setPictures((p) => p.filter((_, j) => j !== i))}>✕</button>
                       </div>
                     ))}
                   </div>
