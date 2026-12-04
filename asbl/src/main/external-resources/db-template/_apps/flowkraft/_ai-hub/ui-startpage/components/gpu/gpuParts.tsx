@@ -108,8 +108,8 @@ export function OffersChooser({ source, onClose }: { source: ChooserSource; onCl
       <p className="text-xs text-base-content/60 mb-2">{source.subtitle}</p>
       {data && data.gpus.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-2 max-h-24 overflow-auto" role="radiogroup" aria-label="Card type" data-testid="gpu-kinds">
-          <button type="button" className={`btn btn-xs ${gpu === "" ? "btn-primary" : "btn-outline"}`} onClick={() => filter(() => setGpu(""))}>All ({data.gpus.reduce((n, k) => n + k.count, 0)})</button>
-          {data.gpus.map((k) => <button key={k.name} type="button" className={`btn btn-xs ${gpu === k.name ? "btn-primary" : "btn-outline"}`} title={k.fit ? `${FIT[k.fit]?.label}: ${source.fitTips[k.fit] ?? ""}` : undefined} onClick={() => filter(() => setGpu(k.name))}>{k.name} {rate(k.from)}</button>)}
+          <button type="button" data-testid="gpu-kind-all" data-on={gpu === ""} className={`btn btn-xs ${gpu === "" ? "btn-primary" : "btn-outline"}`} onClick={() => filter(() => setGpu(""))}>All ({data.gpus.reduce((n, k) => n + k.count, 0)})</button>
+          {data.gpus.map((k) => <button key={k.name} type="button" data-testid="gpu-kind" data-gpu={k.name} data-on={gpu === k.name} className={`btn btn-xs ${gpu === k.name ? "btn-primary" : "btn-outline"}`} title={k.fit ? `${FIT[k.fit]?.label}: ${source.fitTips[k.fit] ?? ""}` : undefined} onClick={() => filter(() => setGpu(k.name))}>{k.name} {rate(k.from)}</button>)}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 mb-2 text-sm">
@@ -122,12 +122,12 @@ export function OffersChooser({ source, onClose }: { source: ChooserSource; onCl
             </label>
           ))}
         </span>
-        <button type="button" className={`btn btn-xs ${byDl ? "btn-primary" : "btn-outline"}`} aria-pressed={byDl} title={source.dlTip} onClick={() => filter(() => setByDl((v) => !v))}>{byDl ? "Fastest download first" : "Cheapest first"}</button>
+        <button type="button" data-testid="gpu-sort" className={`btn btn-xs ${byDl ? "btn-primary" : "btn-outline"}`} aria-pressed={byDl} title={source.dlTip} onClick={() => filter(() => setByDl((v) => !v))}>{byDl ? "Fastest download first" : "Cheapest first"}</button>
         <button type="button" className="btn btn-xs btn-outline" data-testid="gpu-refresh" onClick={() => filter(() => setFresh((n) => n + 1))}>Refresh</button>
-        {loading && <span className="text-xs text-base-content/60"><Spin /> Asking Vast.ai ...</span>}
+        {loading && <span className="text-xs text-base-content/60" data-testid="gpu-offers-loading"><Spin /> Asking Vast.ai ...</span>}
       </div>
       {err && <div role="alert" className="alert alert-error py-2 text-sm" data-testid="gpu-offers-error">{err}</div>}
-      {data?.stale && <div className="alert alert-warning py-2 text-xs">{data.stale.why} This is the list from {clock(data.stale.at)}: machines may have been rented since.</div>}
+      {data?.stale && <div className="alert alert-warning py-2 text-xs" data-testid="gpu-offers-stale">{data.stale.why} This is the list from {clock(data.stale.at)}: machines may have been rented since.</div>}
       {data && !loading && !err && rows.length === 0 && <div className="text-sm text-base-content/60" data-testid="gpu-offers-empty">No machine matches right now.{europe ? " Try without Europe only," : ""} tick more of Doubtful / OK / Good / Fast, or Refresh in a moment.</div>}
       {rows.length > 0 && (
         <div className={`overflow-x-auto ${loading ? "opacity-50" : ""}`}>
@@ -154,17 +154,17 @@ export function OffersChooser({ source, onClose }: { source: ChooserSource; onCl
       )}
       {data && data.total > 0 && (
         <div className="flex items-center gap-2 mt-2 text-sm">
-          <button type="button" className="btn btn-xs btn-outline" disabled={loading || data.page <= 1} onClick={() => { setLoading(true); setPage(data.page - 1); }}>Previous</button>
-          <span>Page {data.page} of {data.pages} <span className="text-base-content/60">({data.total} machines)</span></span>
-          <button type="button" className="btn btn-xs btn-outline" disabled={loading || data.page >= data.pages} onClick={() => { setLoading(true); setPage(data.page + 1); }}>Next</button>
+          <button type="button" className="btn btn-xs btn-outline" data-testid="gpu-offers-prev" disabled={loading || data.page <= 1} onClick={() => { setLoading(true); setPage(data.page - 1); }}>Previous</button>
+          <span data-testid="gpu-offers-page">Page {data.page} of {data.pages} <span className="text-base-content/60">({data.total} machines)</span></span>
+          <button type="button" className="btn btn-xs btn-outline" data-testid="gpu-offers-next" disabled={loading || data.page >= data.pages} onClick={() => { setLoading(true); setPage(data.page + 1); }}>Next</button>
         </div>
       )}
       {rentErr && <div role="alert" className="alert alert-error py-2 mt-2 text-sm" data-testid="gpu-rent-error">{rentErr}</div>}
       <div className="flex items-center justify-end gap-2 mt-3 pt-3 border-t border-base-300">
-        {working ? <span className="text-sm"><Spin /> Renting ...</span>
+        {working ? <span className="text-sm" data-testid="gpu-renting"><Spin /> Renting ...</span>
           : asking && pick ? <Sure text={`Rent this ${times}${pick.gpu} at ${rate(pick.dph)}?`} onYes={() => void rent()} onNo={() => setAsking(false)} />
             : <>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={onClose}>Close</button>
+              <button type="button" className="btn btn-sm btn-ghost" data-testid="gpu-offers-close" onClick={onClose}>Close</button>
               <button type="button" className="btn btn-sm btn-primary" data-testid="gpu-rent" disabled={!pick} onClick={() => setAsking(true)}>{pick ? `Rent: ${times}${pick.gpu}, ${pick.geolocation || pick.country}, ${rate(pick.dph)}` : "Pick a machine"}</button>
             </>}
       </div>

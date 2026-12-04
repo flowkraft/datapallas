@@ -54,12 +54,12 @@ export function SttTab() {
   return (
     <div id="stt-settings" className="flex flex-col gap-8 py-2">
       <p className="text-sm text-base-content/60">What the agents hear in calls and meetings: each thing you say is written down by this model before an agent reads it.</p>
-      {err && !view && <div className="text-sm text-error">{err}</div>}
-      {!view && !err && <span className="loading loading-spinner loading-sm" />}
+      {err && !view && <div className="text-sm text-error" data-testid="stt-load-error">{err}</div>}
+      {!view && !err && <span className="loading loading-spinner loading-sm" data-testid="stt-loading" />}
       {noAccount && (
         <div className="flex flex-wrap items-center gap-3 text-sm" data-testid="stt-no-account">
           <span>No OpenRouter account is connected yet, so calls cannot hear anything.</span>
-          <button type="button" className="btn btn-sm btn-outline" onClick={() => openTeamSettings("providers")}>Connect one in AI Providers</button>
+          <button type="button" className="btn btn-sm btn-outline" data-testid="stt-connect-account" onClick={() => openTeamSettings("providers")}>Connect one in AI Providers</button>
         </div>
       )}
       {h && <section className="flex flex-col gap-2" data-testid="stt-model-section">
@@ -69,10 +69,10 @@ export function SttTab() {
             {!models.list.some((m) => m.id === h.model) && <option value={h.model}>{h.model}</option>}
             {models.list.map((m) => <option key={m.id} value={m.id}>{m.name}{m.id === view?.defaultModel ? " (default)" : ""}: {m.price}</option>)}
           </select>
-          {models.loading && <span className="loading loading-spinner loading-xs" />}
+          {models.loading && <span className="loading loading-spinner loading-xs" data-testid="stt-models-loading" />}
         </div>
         {models.err && !noAccount && <div className="text-sm text-error" data-testid="stt-models-error">The list of models could not be loaded: {models.err} <button type="button" className="link" data-testid="stt-models-refresh" onClick={refresh}>Try again</button></div>}
-        {models.stale && <div className="text-sm text-base-content/60">{models.stale}</div>}
+        {models.stale && <div className="text-sm text-base-content/60" data-testid="stt-models-stale">{models.stale}</div>}
         <div className="text-sm text-base-content/60" data-testid="stt-model-note">{chosen ? `${chosen.price}. ` : ""}{h.takesPrompt ? "It takes the hints below." : "It does not take the hints below."}</div>
         {gpuLine && <div className="text-sm text-base-content/60" id="stt-gpu-line">
           {gpuLine}{gpu?.onFallback && gpu.fallbackWhy ? ` Calls use ${view?.account.label ?? "OpenRouter"} meanwhile: ${gpu.fallbackWhy}.` : ""}{" "}
@@ -89,15 +89,15 @@ export function SttTab() {
           <div className="flex flex-col gap-2" data-testid="stt-hints-learned">
             <div className="text-sm font-semibold">Added words <span className="font-normal text-base-content/60">names and terms the model gets wrong</span></div>
             {h.learned.length > 0 && <div className="flex flex-wrap gap-2">
-              {h.learned.map((l) => <span key={l.word} className="badge badge-outline gap-1 py-3">{l.word}<button type="button" className="opacity-60 hover:opacity-100" aria-label={`Remove ${l.word}`} onClick={() => void put({ remove: l.word }, "Removed.")}>×</button></span>)}
+              {h.learned.map((l) => <span key={l.word} className="badge badge-outline gap-1 py-3" data-testid="stt-word" data-word={l.word}>{l.word}<button type="button" className="opacity-60 hover:opacity-100" data-testid="stt-word-remove" aria-label={`Remove ${l.word}`} onClick={() => void put({ remove: l.word }, "Removed.")}>×</button></span>)}
             </div>}
             <form className="flex gap-2 max-w-2xl" onSubmit={(e) => { e.preventDefault(); const w = word.trim(); if (!w) return; setWord(""); void put({ add: w }, "Added."); }}>
               <input className="input input-bordered input-sm flex-1" data-testid="stt-add-word" placeholder="Add a word or name" value={word} onChange={(e) => setWord(e.target.value)} />
-              <button type="submit" className="btn btn-sm btn-ghost">Add</button>
+              <button type="submit" className="btn btn-sm btn-ghost" data-testid="stt-add-word-submit">Add</button>
             </form>
           </div>
           <details className="text-sm" data-testid="stt-prompt-box">
-            <summary className="cursor-pointer text-base-content/70">Exactly what is sent</summary>
+            <summary className="cursor-pointer text-base-content/70" data-testid="stt-prompt-box-toggle">Exactly what is sent</summary>
             <div className="flex items-center gap-2 mt-3">
               <span className="text-base-content/60">In</span>
               <select className="select select-bordered select-xs" aria-label="Language of the call" data-testid="stt-lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
@@ -112,7 +112,7 @@ export function SttTab() {
       {err && view && <div role="alert" className="text-sm text-error" data-testid="stt-error">{err}</div>}
       {h && view.account.connected && (
         <details className="text-sm" data-testid="stt-try-box">
-          <summary className="cursor-pointer text-base-content/70">Try the models side by side</summary>
+          <summary className="cursor-pointer text-base-content/70" data-testid="stt-try-box-toggle">Try the models side by side</summary>
           <div className="mt-3"><TryThem models={models.list} current={h.model} lang={lang} gpuReady={!!gpu?.plugged} gpuLabel={gpu?.modelLabel ?? ""} onUse={(m) => void put({ model: m }, `${m} is the model now. Used from the next utterance on.`)} /></div>
         </details>
       )}
@@ -171,12 +171,12 @@ function TryThem({ models, current, lang, gpuReady, gpuLabel, onUse }: { models:
         {rec ? <button type="button" className="btn btn-sm btn-error" data-testid="stt-try-stop" onClick={stop}>Stop recording</button>
           : <button type="button" className="btn btn-sm btn-outline" data-testid="stt-try-record" onClick={() => void start()}>{clip ? "Record again" : "Record"}</button>}
         {clip && !rec && <audio controls src={clip.url} className="h-8" data-testid="stt-try-clip" />}
-        {clip && !rec && <span className="text-xs text-base-content/60">{clip.seconds} s</span>}
+        {clip && !rec && <span className="text-xs text-base-content/60" data-testid="stt-try-seconds">{clip.seconds} s</span>}
         <button type="button" className="btn btn-sm btn-primary" data-testid="stt-try-send" disabled={!clip || rec || busy || (!ticked.length && !(gpuReady && withGpu))} onClick={() => void send()}>{busy ? <span className="loading loading-spinner loading-xs" /> : "Try"}</button>
       </div>
       <div className="max-h-40 overflow-auto grid sm:grid-cols-2 gap-x-3 text-xs mb-2" data-testid="stt-try-models">
         {gpuReady && <label className="flex items-center gap-1 font-semibold"><input type="checkbox" className="checkbox checkbox-xs" data-testid="stt-try-gpu" checked={withGpu} onChange={(e) => setWithGpu(e.target.checked)} />Own GPU Whisper ({gpuLabel})</label>}
-        {models.map((m) => <label key={m.id} className="flex items-center gap-1" title={m.price}><input type="checkbox" className="checkbox checkbox-xs" checked={ticked.includes(m.id)} onChange={(e) => toggle(m.id, e.target.checked)} />{m.name}</label>)}
+        {models.map((m) => <label key={m.id} className="flex items-center gap-1" title={m.price}><input type="checkbox" className="checkbox checkbox-xs" data-testid="stt-try-model-box" data-model={m.id} checked={ticked.includes(m.id)} onChange={(e) => toggle(m.id, e.target.checked)} />{m.name}</label>)}
       </div>
       {err && <div role="alert" className="text-xs text-error" data-testid="stt-try-error">{err}</div>}
       {results && (
@@ -186,11 +186,11 @@ function TryThem({ models, current, lang, gpuReady, gpuLabel, onUse }: { models:
             <tbody>{results.map((r) => (
               <tr key={`${r.gpu ? "gpu:" : ""}${r.model}`} data-testid={`stt-try-row-${r.gpu ? "gpu" : r.model}`}>
                 <td className="whitespace-nowrap">{r.gpu ? `Own GPU (${gpuLabel})` : name(r.model)}</td>
-                <td>{r.error ? <span className="text-error">{r.error}</span> : r.text || <span className="text-base-content/50">(nothing)</span>}</td>
+                <td data-testid="stt-try-heard">{r.error ? <span className="text-error">{r.error}</span> : r.text || <span className="text-base-content/50">(nothing)</span>}</td>
                 <td>{(r.ms / 1000).toFixed(1)}</td>
                 <td>{r.gpu ? "hourly" : r.cost !== undefined ? `$${r.cost < 0.001 ? r.cost.toPrecision(2) : r.cost.toFixed(4)}` : "?"}</td>
                 <td>{r.error ? "" : r.times ? "yes" : "no"}</td>
-                <td>{!r.gpu && !r.error && (r.model === current ? <span className="badge badge-success badge-xs">in use</span> : <button type="button" className="btn btn-xs btn-outline" onClick={() => onUse(r.model)}>Use this one</button>)}</td>
+                <td>{!r.gpu && !r.error && (r.model === current ? <span className="badge badge-success badge-xs" data-testid="stt-try-in-use">in use</span> : <button type="button" className="btn btn-xs btn-outline" data-testid="stt-try-use" onClick={() => onUse(r.model)}>Use this one</button>)}</td>
               </tr>
             ))}</tbody>
           </table>
@@ -296,7 +296,7 @@ export function VoicesTab() {
       {vtab === "doc" && (ask
         ? <Sure text={`Use ${ENGINE_LABEL[ask]} and choose random ${ask} voices for your agents?`} onYes={() => { const e = ask; setAsk(null); void randomVoices(e); }} onNo={() => setAsk(null)} />
         : <button type="button" className="btn btn-sm btn-outline w-fit" data-testid="voices-random" disabled={doc === null} onClick={() => setAsk(engine)}>Choose random voices</button>)}
-      {vtab === "doc" && cat && <details className="text-xs" data-testid="voices-catalogue"><summary>Voices to choose from</summary>
+      {vtab === "doc" && cat && <details className="text-xs" data-testid="voices-catalogue"><summary data-testid="voices-catalogue-toggle">Voices to choose from</summary>
         <div className="mt-2"><strong>espeak variants</strong> (<code>&quot;espeak&quot;</code>)<br />women: {cat.espeak.f.join(", ")}<br />men: {cat.espeak.m.join(", ")}</div>
         <div className="mt-2"><strong>Piper, English</strong> (<code>&quot;piper&quot;: {"{"} &quot;en&quot;: ... {"}"}</code>)<br />women: {cat.piper.en.f.join(", ")}<br />men: {cat.piper.en.m.join(", ")}</div>
         <div className="mt-2"><strong>Piper, Romanian</strong>: {cat.piper.ro.m.join(", ")} (the only one)</div>

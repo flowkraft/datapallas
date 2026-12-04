@@ -309,7 +309,7 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
             </>}
           </div>
         </div>
-        <div className="text-sm opacity-60 mt-1 cursor-pointer" onClick={toggle}>{p.description?.trim() || p.text[0] || ""}</div>
+        <div className="text-sm opacity-60 mt-1 cursor-pointer" data-testid="prompt-description" onClick={toggle}>{p.description?.trim() || p.text[0] || ""}</div>
         {open && <pre className="whitespace-pre-wrap break-words bg-base-200 border border-base-300 rounded p-2 mt-2 text-xs max-h-[45vh] overflow-auto" data-testid="prompt-text">{shownText ?? "Loading…"}</pre>}
         {s && <div className={`text-sm mt-2 whitespace-pre-wrap ${s.kind === "bad" ? "text-error" : s.kind === "wait" ? "opacity-70" : "text-success"}`} data-testid="prompt-sent">{s.text}</div>}
       </div>
@@ -353,17 +353,17 @@ export function PromptsTab({ initialAgent, onInsert, inWindow = false }: { initi
         <div className="flex-1 min-w-0 overflow-y-auto" ref={listRef}>
           <div className="flex items-baseline gap-3 mb-3 px-4">
             <strong className="text-lg" data-testid="prompts-where">{where}</strong>
-            <span className="text-sm opacity-50">{list.length} prompt{list.length === 1 ? "" : "s"}</span>
+            <span className="text-sm opacity-50" data-testid="prompts-count" data-count={list.length}>{list.length} prompt{list.length === 1 ? "" : "s"}</span>
           </div>
           {readOnly && <div className="text-xs opacity-70 mb-2" data-testid="prompts-copilot-note">DataPallas&apos;s own prompts, as its screens show them: read-only here (Copy, Insert).</div>}
-          {readOnly && copilotError && <div className="text-sm text-error mb-2">{copilotError}</div>}
-          {!data && <div className={`text-sm ${loadError ? "text-error" : "opacity-60"}`}>{loadError || "Loading…"}</div>}
+          {readOnly && copilotError && <div className="text-sm text-error mb-2" data-testid="prompts-copilot-error">{copilotError}</div>}
+          {!data && <div className={`text-sm ${loadError ? "text-error" : "opacity-60"}`} data-testid="prompts-loading" data-error={loadError ? "true" : "false"}>{loadError || "Loading…"}</div>}
           {data?.files.filter((f) => f.error && !readOnly && (sel.agent === undefined || f.owner === fileOfSel || (sel.agent !== "*" && f.owner === EVERYONE))).map((f) => (
             <div key={f.owner} className="text-sm text-error mb-2" data-testid="prompts-file-error" data-owner={f.owner}>
-              {ownerName(f.owner)}&apos;s prompts file has an error, so not all of its prompts are here: {f.error} <button type="button" className="link" onClick={() => void openFile(f.owner)}>Fix it</button>
+              {ownerName(f.owner)}&apos;s prompts file has an error, so not all of its prompts are here: {f.error} <button type="button" className="link" data-testid="prompts-file-fix" onClick={() => void openFile(f.owner)}>Fix it</button>
             </div>))}
           {list.map(card)}
-          {data && !list.length && <div className="opacity-60 text-sm" data-testid="prompts-none">{words.length ? "No prompt matches." : "No prompts here yet."} {!words.length && !readOnly && <button type="button" className="link" onClick={() => void openFile(fileOfSel, addPrompt)}>Add one</button>}</div>}
+          {data && !list.length && <div className="opacity-60 text-sm" data-testid="prompts-none">{words.length ? "No prompt matches." : "No prompts here yet."} {!words.length && !readOnly && <button type="button" className="link" data-testid="prompts-add-one" onClick={() => void openFile(fileOfSel, addPrompt)}>Add one</button>}</div>}
           {elsewhere > 0 && <button type="button" className="link text-sm" data-testid="prompts-elsewhere" onClick={() => setSel({})}>{elsewhere} more in all prompts</button>}
           {list.length > 0 && <div className="text-xs opacity-40 mt-4 px-4 hidden md:block" data-testid="prompts-keys">{onInsert ? "↑ ↓ pick · Enter inserts it · Alt+1…9 inserts that one · Ctrl+C copies it · Esc closes" : "↑ ↓ pick · Enter or Ctrl+C copies it · Alt+1…9 copies that one"}</div>}
         </div>

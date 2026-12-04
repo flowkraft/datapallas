@@ -290,7 +290,7 @@ function VllmBox({ st, m }: { st: LlmGpuStatus; m: LlmGpuStatus["models"][number
           {" "}<code>&quot;image&quot;</code> = the docker image, <code>&quot;env&quot;</code> = the machine&apos;s environment (<code>VLLM_*</code>, <code>HF_*</code>, <code>NCCL_*</code>, <code>PYTORCH_*</code>, ...).
           {" "}The Agora sets the rest itself: the model and its download (the precision above), its name for the agents, address, port, key, certificate, the context size and the context memory precision.
           {" "}Save checks the names and the values; a value that is wrong for this model (another tool-call parser, say) passes the check but breaks the agents&apos; tool calls.
-          {" "}Applies to the next new machine. All options: <a className="link" href="https://docs.vllm.ai/en/latest/configuration/engine_args.html" target="_blank" rel="noreferrer">vLLM engine arguments</a> · <a className="link" href={m.recipe} target="_blank" rel="noreferrer">vLLM recipes</a>.
+          {" "}Applies to the next new machine. All options: <a className="link" data-testid="llm-gpu-vllm-docs" href="https://docs.vllm.ai/en/latest/configuration/engine_args.html" target="_blank" rel="noreferrer">vLLM engine arguments</a> · <a className="link" data-testid="llm-gpu-vllm-recipes" href={m.recipe} target="_blank" rel="noreferrer">vLLM recipes</a>.
         </div>
         <OftenTuned />
         <textarea className="textarea textarea-bordered w-full font-mono text-xs" rows={Math.min(24, text.split("\n").length + 1)} spellCheck={false} value={text} aria-label={`Advanced vLLM settings for ${m.label}`}

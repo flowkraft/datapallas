@@ -89,7 +89,7 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
   const keyFields = (
     <>
       {a.editableBaseUrl && (
-        <input className="input input-bordered input-sm w-full" placeholder="https://provider.example.com/v1 (its OpenAI-compatible address)"
+        <input id={`ai-account-base-url-${a.id}`} className="input input-bordered input-sm w-full" placeholder="https://provider.example.com/v1 (its OpenAI-compatible address)"
           value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
       )}
       <div className="flex gap-2">
@@ -97,23 +97,23 @@ function AccountRow({ a, onSaved }: { a: Account; onSaved: (v: View) => void }) 
           placeholder={a.connected ? `New ${a.label} API key` : `${a.label} API key`} value={key} onChange={(e) => setKey(e.target.value)} />
         <button id={`ai-account-save-${a.id}`} type="button" className="btn btn-sm btn-primary" disabled={busy || !key || (!!a.editableBaseUrl && !baseUrl.trim())} onClick={save}>Save</button>
       </div>
-      {a.keyUrl && <a className="link text-xs text-base-content/60 self-start" href={a.keyUrl} target="_blank" rel="noreferrer">Where to get a key</a>}
+      {a.keyUrl && <a id={`ai-account-key-link-${a.id}`} className="link text-xs text-base-content/60 self-start" href={a.keyUrl} target="_blank" rel="noreferrer">Where to get a key</a>}
     </>
   );
 
   if (a.connected) return (
     <div id={`ai-account-${a.id}`} className="flex flex-wrap items-center gap-3 py-2 border-b border-base-300 last:border-b-0">
-      <span className="font-semibold">{a.label}</span>
+      <span id={`ai-account-label-${a.id}`} className="font-semibold">{a.label}</span>
       {!isLlm(a) && <span className="text-xs text-base-content/60">own GPUs</span>}
-      {a.editableBaseUrl && <span className="text-xs text-base-content/60 truncate">{a.baseUrl}</span>}
+      {a.editableBaseUrl && <span id={`ai-account-base-url-shown-${a.id}`} className="text-xs text-base-content/60 truncate">{a.baseUrl}</span>}
       <span id={`ai-account-status-${a.id}`} data-connected="true" className="text-xs text-success">connected</span>
       <span className="flex-1" />
       <button id={`ai-account-test-${a.id}`} type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={test}>Test</button>
       <button id={`ai-account-change-key-${a.id}`} type="button" className="btn btn-sm btn-ghost" disabled={busy} aria-expanded={changing}
         onClick={() => { setChanging(!changing); setKey(""); }}>{changing ? "Cancel" : "Change key"}</button>
-      <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={forget}>Remove</button>
+      <button id={`ai-account-remove-${a.id}`} type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={forget}>Remove</button>
       {tested && <div id={`ai-account-tested-${a.id}`} className="basis-full text-xs text-base-content/60">{tested}</div>}
-      {changing && <div className="basis-full flex flex-col gap-2 max-w-2xl pb-2">{keyFields}</div>}
+      {changing && <div id={`ai-account-change-form-${a.id}`} className="basis-full flex flex-col gap-2 max-w-2xl pb-2">{keyFields}</div>}
     </div>
   );
   return <div id={`ai-account-${a.id}`} className="flex flex-col gap-2 max-w-2xl">{keyFields}</div>;
@@ -128,7 +128,7 @@ function RunsRow({ id, what, children, go, goLabel }: { id: string; what: string
     <div id={id} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1.5 border-b border-base-300 last:border-b-0">
       <div className="w-36 shrink-0 font-semibold text-sm">{what}</div>
       <div className="flex-1 min-w-48 text-sm text-base-content/80">{children}</div>
-      {go && <button type="button" className="btn btn-link btn-xs px-0" onClick={go}>{goLabel}</button>}
+      {go && <button type="button" id={`${id}-go`} className="btn btn-link btn-xs px-0" onClick={go}>{goLabel}</button>}
     </div>
   );
 }
@@ -237,7 +237,7 @@ export function AIProviders() {
     finally { setApplying(false); }
   };
 
-  if (!view) return <div className="py-6 text-center"><span className="loading loading-spinner" /></div>;
+  if (!view) return <div id="ai-providers-loading" className="py-6 text-center"><span className="loading loading-spinner" /></div>;
   const connected = view.accounts.filter((a) => a.connected && isLlm(a));
   const vast = view.accounts.find((a) => !isLlm(a));
   const linked = view.accounts.filter((a) => a.connected), unlinked = view.accounts.filter((a) => !a.connected);
@@ -265,7 +265,7 @@ export function AIProviders() {
           <div id="ai-main-model-line" className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
             <span>Model:</span>
             {main ? <><b id="ai-main-model-name">{mainName}</b><span className="text-xs text-base-content/60 break-all">{view.mainHandle} · {mainAccountLabel}</span></>
-              : <span className="text-base-content/60">none chosen yet</span>}
+              : <span id="ai-main-model-none" className="text-base-content/60">none chosen yet</span>}
             <button type="button" id="ai-main-model-change" className="btn btn-xs btn-outline" disabled={!connected.length}
               title={connected.length ? "Choose the default model among the connected accounts' models" : "Connect a model account first (Accounts)"} onClick={() => setChanging(true)}>Change</button>
           </div>
@@ -282,7 +282,7 @@ export function AIProviders() {
                 title="Choose the agents that get the default model and thinking effort (all of them, or some)"
                 onClick={() => { if (!assignOpen) void loadAgents(); setAssignOpen(!assignOpen); }}>Assign to agents ▾</button>
               {assignOpen && main && <>
-                <div className="fixed inset-0 z-30" onClick={() => setAssignOpen(false)} />
+                <div id="ai-assign-backdrop" className="fixed inset-0 z-30" onClick={() => setAssignOpen(false)} />
                 <div id="ai-assign-menu" className="absolute left-0 top-full mt-1 z-40 w-[36rem] max-w-[85vw] max-h-[60vh] overflow-auto bg-base-100 border border-base-300 rounded-box shadow-lg p-3 flex flex-col gap-2">
                   <div className="text-xs text-base-content/70">
                     Gives <b>{mainName}</b>{levelList.length && main.effort ? <> with thinking <b>{capital(main.effort)}</b></> : null} to the agents you tick.
@@ -291,24 +291,24 @@ export function AIProviders() {
                     <button type="button" className="link link-primary" id="ai-assign-all" onClick={() => setUnticked([])}>Select all</button>
                     <button type="button" className="link link-primary" id="ai-assign-none" onClick={() => setUnticked(ready.map((x) => x.key))}>Deselect all</button>
                   </div>
-                  {agents === null ? <div className="py-3 text-center"><span className="loading loading-spinner loading-sm" /></div> : agents.map((a) => {
+                  {agents === null ? <div id="ai-assign-loading" className="py-3 text-center"><span className="loading loading-spinner loading-sm" /></div> : agents.map((a) => {
                     const A = CHAT_AGENTS[a.key]?.Avatar;
                     const role = TEAM.find((m) => m.key === a.key)?.title;
                     return (
                       <div key={a.key} className="flex flex-col gap-1" data-testid={`ai-agent-${a.key}`}>
                         <div className="flex items-center gap-2 min-w-0">
                           <label className="flex items-center gap-2 cursor-pointer min-w-0">
-                            <input type="checkbox" className="checkbox checkbox-sm" disabled={!a.created} checked={a.created && !unticked.includes(a.key)}
+                            <input type="checkbox" className="checkbox checkbox-sm" data-testid={`ai-agent-tick-${a.key}`} disabled={!a.created} checked={a.created && !unticked.includes(a.key)}
                               onChange={(e) => setUnticked((x) => (e.target.checked ? x.filter((k) => k !== a.key) : [...x, a.key]))} />
                             {A && <A size={28} />}
                             <span className="flex flex-col min-w-0 leading-tight">
                               <span className="font-semibold text-sm">{a.name}{role && <span className="font-normal text-xs text-base-content/60"> · {role}</span>}</span>
-                              <span className="text-xs text-base-content/60 truncate">
+                              <span className="text-xs text-base-content/60 truncate" data-testid={`ai-agent-model-${a.key}`}>
                                 {a.created ? `${modelLabel(a.model) ?? "-"}${a.thinking?.set ? ` · thinking ${capital(a.thinking.set)}` : ""}` : "not set up yet"}
                               </span>
                             </span>
                           </label>
-                          {a.onDefault && <span className="badge badge-ghost badge-sm shrink-0">the default</span>}
+                          {a.onDefault && <span className="badge badge-ghost badge-sm shrink-0" data-testid={`ai-agent-on-default-${a.key}`}>the default</span>}
                           {a.created && <button type="button" className="link link-primary text-xs ml-auto shrink-0" data-testid={`ai-agent-own-${a.key}`}
                             title={`Give ${a.name} a model or thinking effort of its own`} onClick={() => setOwn(own === a.key ? null : a.key)}>{own === a.key ? "Close" : "Its own…"}</button>}
                         </div>
@@ -326,7 +326,7 @@ export function AIProviders() {
                       {applying ? <span className="loading loading-spinner loading-xs" /> : applyLabel}
                     </button>
                     <button type="button" id="ai-assign-cancel" className="btn btn-sm btn-ghost" onClick={() => setAssignOpen(false)}>Cancel</button>
-                    {!ready.length && agents !== null && <span className="text-xs text-base-content/60">The agents are not set up yet: they get the default when they are.</span>}
+                    {!ready.length && agents !== null && <span id="ai-assign-not-set-up" className="text-xs text-base-content/60">The agents are not set up yet: they get the default when they are.</span>}
                   </div>
                 </div>
               </>}
@@ -359,7 +359,7 @@ export function AIProviders() {
             <OwnGpuLine />
           </RunsRow>
           <RunsRow id="ai-runs-stt" what="Speech to Text" go={() => openTeamSettings("stt")} goLabel="Speech to Text">
-            <p>{runs ? <>Calls use <b>{runs.stt.model || "not known"}</b> on {runs.stt.account}.</> : "not known"}</p>
+            <p id="ai-runs-stt-model">{runs ? <>Calls use <b>{runs.stt.model || "not known"}</b> on {runs.stt.account}.</> : "not known"}</p>
             <WhisperGpuLine />
           </RunsRow>
           <RunsRow id="ai-runs-voices" what="Voices" go={() => openTeamSettings("voices")} goLabel="Voices">

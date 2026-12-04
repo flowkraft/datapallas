@@ -28,8 +28,8 @@ export function TeamChart() {
             data-testid="team-chart-node" data-agent={m.key} data-reports-to={m.reportsTo ?? ""}>
             {Avatar && <Avatar size={36} />}
             <div className="min-w-0 leading-tight">
-              <div className="font-bold text-sm truncate">{m.name}</div>
-              <div className="text-[11px] opacity-70 line-clamp-2">{m.title}</div>
+              <div className="font-bold text-sm truncate" data-testid="team-chart-name">{m.name}</div>
+              <div className="text-[11px] opacity-70 line-clamp-2" data-testid="team-chart-title">{m.title}</div>
             </div>
           </div>
         );

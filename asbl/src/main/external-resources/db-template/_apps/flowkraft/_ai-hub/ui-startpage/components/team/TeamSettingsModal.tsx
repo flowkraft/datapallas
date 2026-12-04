@@ -31,11 +31,14 @@ export function TeamSettingsModal({ enabled }: { enabled: boolean }) {
             data-testid={`team-settings-tab-${t.key}`} onClick={() => openTeamSettings(t.key)}>{t.label}</button>
         ))}
       </div>
-      {open.tab === "prompts" && <PromptsTab />}
-      {open.tab === "team" && <TeamTab />}
-      {open.tab === "providers" && <AIProviders />}
-      {open.tab === "stt" && <SttTab />}
-      {open.tab === "voices" && <VoicesTab />}
+      {/* display: contents: the panel's name for the specs, the layout as without it */}
+      <div className="contents" data-testid={`team-settings-panel-${open.tab}`}>
+        {open.tab === "prompts" && <PromptsTab />}
+        {open.tab === "team" && <TeamTab />}
+        {open.tab === "providers" && <AIProviders />}
+        {open.tab === "stt" && <SttTab />}
+        {open.tab === "voices" && <VoicesTab />}
+      </div>
     </HubModal>
   );
 }
