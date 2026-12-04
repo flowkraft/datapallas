@@ -5,7 +5,7 @@
 // What it holds: one row per student, with the program, the country and the
 // year they started, and the enrollments behind them.
 //
-// Joins: cube_demo.school_enrollments on student_id, one_to_many. It is a LEFT
+// Joins: cube_demo.school_enrollments on student_id, oneToMany. It is a LEFT
 // join, so a student with no enrollment is still in the answer.
 //
 // Grain: one row per student. Students counts students, once each however many
@@ -30,95 +30,83 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'cube_demo.school_students'
-  title 'Student Progress'
+  table 'cube_demo.school_students'
+  label 'Student Progress'
   description 'One row per student: the program, the start year, the courses taken and the average score'
   currency 'EUR'
 
-  join {
-    name 'cube_demo.school_enrollments'
-    title 'Enrollments'
+  join('cube_demo.school_enrollments') {
+    label 'Enrollments'
     description 'The courses the student is enrolled in'
-    sql '${CUBE}.student_id = cube_demo.school_enrollments.student_id'
-    relationship 'one_to_many'
+    on '${table}.student_id = cube_demo.school_enrollments.student_id'
+    relationship 'oneToMany'
   }
 
-  dimension {
-    name 'StudentId'
-    title 'Student Id'
+  dimension('StudentId') {
+    label 'Student Id'
     description 'The student number'
-    sql '${CUBE}.student_id'
+    sql '${table}.student_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'FirstName'
-    title 'First Name'
+  dimension('FirstName') {
+    label 'First Name'
     description 'The student first name'
-    sql '${CUBE}.first_name'
+    sql '${table}.first_name'
     type 'string'
   }
-  dimension {
-    name 'LastName'
-    title 'Last Name'
+  dimension('LastName') {
+    label 'Last Name'
     description 'The student last name'
-    sql '${CUBE}.last_name'
+    sql '${table}.last_name'
     type 'string'
   }
-  dimension {
-    name 'Program'
-    title 'Program'
+  dimension('Program') {
+    label 'Program'
     description 'The program the student is in'
-    sql '${CUBE}.program'
+    sql '${table}.program'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the student comes from'
-    sql '${CUBE}.country'
+    sql '${table}.country'
     type 'string'
   }
-  dimension {
-    name 'StartYear'
-    title 'Start Year'
+  dimension('StartYear') {
+    label 'Start Year'
     description 'The year the student started'
-    sql '${CUBE}.start_year'
+    sql '${table}.start_year'
     type 'number'
   }
-  dimension {
-    name 'CoursesTaken'
-    title 'Courses Taken'
+  dimension('CoursesTaken') {
+    label 'Courses Taken'
     description 'How many courses this student is enrolled in. 0 for a student who has not started'
     sql '${cube_demo.school_enrollments.count}'
     type 'number'
-    sub_query true
+    subQuery true
   }
 
-  measure {
-    name 'Students'
-    title 'Students'
+  measure('Students') {
+    label 'Students'
     description 'How many students there are'
     type 'count'
   }
-  measure {
-    name 'AverageScore'
-    title 'Average Score'
+  measure('AverageScore') {
+    label 'Average Score'
     description 'The average score of the enrollments. Enrollments with no score yet do not count'
     sql 'cube_demo.school_enrollments.score'
-    type 'avg'
+    type 'average'
   }
 
-  segment {
-    name 'intake_2026'
-    title 'Intake 2026'
+  segment('intake_2026') {
+    label 'Intake 2026'
     description 'The students who started in 2026'
-    sql '${CUBE}.start_year = 2026'
+    where '${table}.start_year = 2026'
   }
-  segment {
-    name 'not_started'
-    title 'Not started'
+  segment('not_started') {
+    label 'Not started'
     description 'The students with no enrollment at all'
-    sql '${CUBE}.student_id NOT IN (SELECT e.student_id FROM cube_demo.school_enrollments e WHERE e.student_id IS NOT NULL)'
+    where '${table}.student_id NOT IN (SELECT e.student_id FROM cube_demo.school_enrollments e WHERE e.student_id IS NOT NULL)'
   }
 }

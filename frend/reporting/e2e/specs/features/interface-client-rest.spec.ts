@@ -722,9 +722,9 @@ test.describe('REST — Cubes', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         dbVendor: 'sqlite',
-        dslCode: "cube {\n  sql_table 'Orders'\n" +
-          "  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-          "  measure { name 'Freight'; sql '${CUBE}.Freight'; type 'grand_total' }\n}",
+        dslCode: "cube {\n  table 'Orders'\n" +
+          "  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+          "  measure('Freight') { sql '${table}.Freight'; type 'grand_total' }\n}",
         dimensions: ['ShipCountry'],
         measures: ['Freight'],
       }),
@@ -810,7 +810,7 @@ test.describe('REST — Cubes', () => {
   });
 
   test('POST /api/cubes/northwind-sales/filter-options runs the list the author wrote', async () => {
-    // CustomerCompanyName carries the cube's own filter_options statement, which reads the
+    // CustomerCompanyName carries the cube's own choices statement, which reads the
     // customers table straight — every customer, including any that never placed an order.
     const response = await fetchWithApiKey(`${BASE_URL}/api/cubes/northwind-sales/filter-options`, {
       method: 'POST',
@@ -905,7 +905,7 @@ test.describe('REST — Cubes', () => {
     expect(response.ok).toBeTruthy();
     const body = await response.json();
 
-    // The measure's own drill_members, in the order the cube declares them.
+    // The measure's own drillDown fields, in the order the cube declares them.
     expect(body.data.length).toBeGreaterThan(1);
     expect(body.truncated).toEqual(false);
     for (const row of body.data) {

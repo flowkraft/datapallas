@@ -16,7 +16,7 @@ import groovy.lang.GroovyShell;
  * joins (relationships to other cubes). This is standard OLAP/BI terminology.
  *
  * Usage:
- *   String dsl = "cube { sql_table 'orders'; dimension { name 'status'; sql 'status'; type 'string' }; measure { name 'count'; type 'count' } }";
+ *   String dsl = "cube { table 'orders'; dimension('status') { sql 'status'; type 'string' }; measure('count') { type 'count' } }";
  *   CubeOptions opts = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
  */
 public class CubeOptionsParser {
@@ -68,20 +68,20 @@ public class CubeOptionsParser {
     private static CubeOptions mapToCubeOptions(Map<String, Object> map) {
         CubeOptions opts = new CubeOptions();
         // Data source
-        if (map.containsKey("sql_table")) opts.setSqlTable(String.valueOf(map.get("sql_table")));
+        if (map.containsKey("table")) opts.setTable(String.valueOf(map.get("table")));
         if (map.containsKey("sql")) opts.setSql(String.valueOf(map.get("sql")));
-        if (map.containsKey("sql_alias")) opts.setSqlAlias(String.valueOf(map.get("sql_alias")));
-        if (map.containsKey("extends")) opts.setExtends_(String.valueOf(map.get("extends")));
+        if (map.containsKey("alias")) opts.setAlias(String.valueOf(map.get("alias")));
+        if (map.containsKey("basedOn")) opts.setBasedOn(String.valueOf(map.get("basedOn")));
         // Cube-level metadata
-        if (map.containsKey("title")) opts.setTitle(String.valueOf(map.get("title")));
+        if (map.containsKey("label")) opts.setLabel(String.valueOf(map.get("label")));
         if (map.containsKey("description")) opts.setDescription(String.valueOf(map.get("description")));
-        if (map.containsKey("public")) opts.setPublic_((Boolean) map.get("public"));
+        if (map.get("visible") instanceof Boolean visible) opts.setVisible(visible);
         if (map.containsKey("meta")) opts.setMeta((Map<String, Object>) map.get("meta"));
         // The row filter, and how many were written: one is the cube's, a second is an error
         // CubeRules reports, because the second would replace the first.
-        if (map.containsKey("access_filter")) opts.setAccessFilter(String.valueOf(map.get("access_filter")));
-        if (map.get("access_filter_count") instanceof Number count) opts.setAccessFilterCount(count.intValue());
-        else if (map.containsKey("access_filter")) opts.setAccessFilterCount(1);
+        if (map.containsKey("accessFilter")) opts.setAccessFilter(String.valueOf(map.get("accessFilter")));
+        if (map.get("accessFilterCount") instanceof Number count) opts.setAccessFilterCount(count.intValue());
+        else if (map.containsKey("accessFilter")) opts.setAccessFilterCount(1);
         if (map.containsKey("currency")) opts.setCurrency(String.valueOf(map.get("currency")));
         // Semantic members
         if (map.containsKey("dimensions")) opts.setDimensions((List<Map<String, Object>>) map.get("dimensions"));

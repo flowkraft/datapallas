@@ -64,14 +64,14 @@ class CubeConditionTest {
 	private static CubeOptions conditionsCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("""
 				cube {
-				  sql_table 'shop_order_lines'
-				  title 'Shop'
-				  dimension { name 'OrderDate'; sql '${CUBE}.order_date'; type 'time' }
-				  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
+				  table 'shop_order_lines'
+				  label 'Shop'
+				  dimension('OrderDate') { sql '${table}.order_date'; type 'time' }
+				  dimension('Category') { sql '${table}.category'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
 				  // Raw, written over three lines the way a condition reads best.
 				  condition '''
-				      ${CUBE}.order_date
+				      ${table}.order_date
 				          >= ${sinceDate}
 				  '''
 				  // Native, on a dimension and on a measure.
@@ -103,7 +103,7 @@ class CubeConditionTest {
 		// works line by line and a condition split over two lines could only be half dropped.
 		assertTrue(where.contains("(shop_order_lines.order_date >= ${sinceDate})"),
 				"The raw condition, on one line, in its own brackets:\n" + sql);
-		assertFalse(sql.contains("${CUBE}"), "${CUBE} is the cube itself, and is expanded:\n" + sql);
+		assertFalse(sql.contains("${table}"), "${table} is the cube itself, and is expanded:\n" + sql);
 
 		assertTrue(where.contains("shop_order_lines.order_date >= ${fromDate}")
 				&& where.contains("shop_order_lines.order_date <= ${toDate}"),
@@ -127,7 +127,7 @@ class CubeConditionTest {
 
 		List<CubeRules.ConditionUse> uses = CubeRules.parameterUses(cube);
 		assertEquals(3, uses.size(), "One entry per condition that uses a name");
-		assertEquals("${CUBE}.order_date >= ${sinceDate}", uses.get(0).written());
+		assertEquals("${table}.order_date >= ${sinceDate}", uses.get(0).written());
 		assertEquals("condition 'OrderDate', 'between', fromDate, toDate", uses.get(1).written());
 		assertEquals(Set.of("fromDate", "toDate"), uses.get(1).parameters());
 	}
@@ -143,11 +143,11 @@ class CubeConditionTest {
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode("""
 				cube {
-				  sql_table 'shop_order_lines'
-				  dimension { name 'OrderDate'; sql '${CUBE}.order_date'; type 'time' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
-				  measure { name 'NetSalesLastYear'; type 'number'; sql '${NetSales}'; time_shift interval: '1 year' }
-				  condition '${CUBE}.order_date >= ${sinceDate}'
+				  table 'shop_order_lines'
+				  dimension('OrderDate') { sql '${table}.order_date'; type 'time' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
+				  measure('NetSalesLastYear') { type 'calculated'; sql '${NetSales}'; earlierBy '1 year' }
+				  condition '${table}.order_date >= ${sinceDate}'
 				  condition 'OrderDate', 'between', fromDate, toDate
 				}
 				""");
@@ -183,14 +183,13 @@ class CubeConditionTest {
 	@Test
 	void ansi_condition_everyMistakeInTheCubeFileIsSaidInWords() throws Exception {
 
-		assertEquals("the condition \"WHERE ${CUBE}.a = ${p}\" begins with WHERE. A condition is the "
-				+ "condition itself: the generator writes the WHERE, and ANDs every condition into it.",
-				onlyError("condition 'WHERE ${CUBE}.a = ${p}'"));
+		assertEquals("the condition \"WHERE ${table}.a = ${p}\" begins with WHERE. A condition is the condition itself: the generator writes the WHERE, and ANDs every condition into it.",
+				onlyError("condition 'WHERE ${table}.a = ${p}'"));
 
-		assertTrue(onlyError("condition '${CUBE}.a = ${p} -- only the ones that matter'")
+		assertTrue(onlyError("condition '${table}.a = ${p} -- only the ones that matter'")
 				.contains("holds a -- comment"), "A -- comment would comment out the rest of the WHERE");
 
-		assertTrue(onlyError("condition '${CUBE}.a = ${p} GROUP BY 1'").contains("holds GROUP BY"),
+		assertTrue(onlyError("condition '${table}.a = ${p} GROUP BY 1'").contains("holds GROUP BY"),
 				"A condition is one condition, not a query");
 
 		assertTrue(onlyError("condition 'OrderDat', 'gte', fromDate")
@@ -207,7 +206,7 @@ class CubeConditionTest {
 		assertTrue(onlyError("condition 'OrderDate', 'between', fromDate")
 				.contains("gives 1 value, and 'between' takes 2"), "A between takes both ends");
 
-		assertTrue(onlyError("condition '${CUBE}.a = ${dp_user_emails}'")
+		assertTrue(onlyError("condition '${table}.a = ${dp_user_emails}'")
 				.contains("Names beginning with 'dp_' are the server's own, and there is no builtin "
 						+ "of that name"),
 				"A dp_ name that is not a builtin is a mistake, not a dashboard parameter");
@@ -259,8 +258,8 @@ class CubeConditionTest {
 	void ansi_condition_aConditionNamingBothKindsIsRefusedInAllThreeForms() throws Exception {
 
 		List<String> forms = List.of(
-				"condition '${CUBE}.order_date >= ${fromDate} AND ${CUBE}.rep_email = ${dp_user_email}'",
-				"condition '${CUBE}.order_date >= ${fromDate} OR ${CUBE}.rep_email = ${dp_user_email}'",
+				"condition '${table}.order_date >= ${fromDate} AND ${table}.rep_email = ${dp_user_email}'",
+				"condition '${table}.order_date >= ${fromDate} OR ${table}.rep_email = ${dp_user_email}'",
 				"condition 'OrderDate', 'between', fromDate, dp_today");
 
 		for (String form : forms) {
@@ -273,31 +272,31 @@ class CubeConditionTest {
 			assertTrue(message.contains("Why this is not allowed:"), form + " ->\n" + message);
 			for (String way : List.of("1.", "2.", "3.", "4."))
 				assertTrue(message.contains("\n" + way + " "), form + " has no way " + way + ":\n" + message);
-			assertTrue(message.contains("access_filter"), form + " ->\n" + message);
+			assertTrue(message.contains("accessFilter"), form + " ->\n" + message);
 		}
 
 		// And the rewrites the message offers pass: two conditions instead of one, and a second
 		// dashboard parameter instead of the builtin.
 		assertEquals(List.of(), errors("""
-				condition '${CUBE}.order_date >= ${fromDate}'
-				condition '${CUBE}.rep_email = ${dp_user_email}'
+				condition '${table}.order_date >= ${fromDate}'
+				condition '${table}.rep_email = ${dp_user_email}'
 				"""));
 		assertEquals(List.of(), errors("condition 'OrderDate', 'between', fromDate, toDate"));
 	}
 
 	/**
 	 * A condition naming nothing at all is a condition on every row the cube ever answers — which
-	 * is what an access_filter or a segment is for. A warning, not an error: it works.
+	 * is what an accessFilter or a segment is for. A warning, not an error: it works.
 	 */
 	@Test
 	void ansi_condition_oneThatNamesNothingIsWhatASegmentIsFor() throws Exception {
 
-		List<Map<String, Object>> warnings = warningsOf("condition '${CUBE}.order_date IS NOT NULL'");
+		List<Map<String, Object>> warnings = warningsOf("condition '${table}.order_date IS NOT NULL'");
 
 		assertEquals(1, warnings.size(), warnings.toString());
 		assertEquals("warning", warnings.get(0).get("level"));
 		assertTrue(Objects.toString(warnings.get(0).get("message"), "")
-				.contains("A condition like that is an access_filter or a segment."));
+				.contains("A condition like that is an accessFilter or a segment."));
 	}
 
 	/**
@@ -350,36 +349,36 @@ class CubeConditionTest {
 
 		cube("shop-for-a-period", "Sales for a period", """
 				cube {
-				  sql_table 'shop_order_lines'
-				  title 'Sales for a period'
-				  dimension { name 'OrderDate'; sql '${CUBE}.order_date'; type 'time' }
-				  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }
-				  dimension { name 'RepEmail'; sql '${CUBE}.rep_email'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
+				  table 'shop_order_lines'
+				  label 'Sales for a period'
+				  dimension('OrderDate') { sql '${table}.order_date'; type 'time' }
+				  dimension('Category') { sql '${table}.category'; type 'string' }
+				  dimension('RepEmail') { sql '${table}.rep_email'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
 				  condition 'OrderDate', 'between', fromDate, toDate
 				}
 				""");
 
 		cube("shop-raw-conditions", "Sales for a period, written out", """
 				cube {
-				  sql_table 'shop_order_lines'
-				  title 'Sales for a period, written out'
-				  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
+				  table 'shop_order_lines'
+				  label 'Sales for a period, written out'
+				  dimension('Category') { sql '${table}.category'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
 				  condition '''
-				      ${CUBE}.order_date >= ${fromDate}
+				      ${table}.order_date >= ${fromDate}
 				  '''
-				  condition '${CUBE}.order_date <= ${toDate}'
+				  condition '${table}.order_date <= ${toDate}'
 				}
 				""");
 
 		cube("shop-of-mine", "My sales", """
 				cube {
-				  sql_table 'shop_order_lines'
-				  title 'My sales'
-				  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
-				  condition '${CUBE}.rep_email = ${dp_user_email}'
+				  table 'shop_order_lines'
+				  label 'My sales'
+				  dimension('Category') { sql '${table}.category'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
+				  condition '${table}.rep_email = ${dp_user_email}'
 				}
 				""");
 
@@ -393,28 +392,28 @@ class CubeConditionTest {
 				       WHERE order_date >= ${fromDate}
 				         AND rep_email <> ${dp_user_email}
 				  \'\'\'
-				  title 'Sales read from a SELECT'
-				  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
+				  label 'Sales read from a SELECT'
+				  dimension('Category') { sql '${table}.category'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
 				}
 				""");
 
 		cube("shop-from-a-select-nobody-declares", "A SELECT of a name nobody declares", """
 				cube {
 				  sql 'SELECT * FROM shop_order_lines WHERE order_date >= ${sinceDate}'
-				  title 'A SELECT of a name nobody declares'
-				  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
+				  label 'A SELECT of a name nobody declares'
+				  dimension('Category') { sql '${table}.category'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
 				}
 				""");
 
 		cube("shop-with-a-name-nobody-declares", "Sales by a name nobody declares", """
 				cube {
-				  sql_table 'shop_order_lines'
-				  title 'Sales by a name nobody declares'
-				  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
-				  condition '${CUBE}.order_date >= ${fromDat}'
+				  table 'shop_order_lines'
+				  label 'Sales by a name nobody declares'
+				  dimension('Category') { sql '${table}.category'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
+				  condition '${table}.order_date >= ${fromDat}'
 				}
 				""");
 
@@ -951,10 +950,10 @@ class CubeConditionTest {
 	private static List<Map<String, Object>> warningsOf(String conditions) throws Exception {
 		return CubeRules.warnings(CubeOptionsParser.parseGroovyCubeDslCode("""
 				cube {
-				  sql_table 'shop_order_lines'
-				  dimension { name 'OrderDate'; sql '${CUBE}.order_date'; type 'time' }
-				  dimension { name 'RepEmail'; sql '${CUBE}.rep_email'; type 'string' }
-				  measure { name 'NetSales'; sql '${CUBE}.net_amount'; type 'sum' }
+				  table 'shop_order_lines'
+				  dimension('OrderDate') { sql '${table}.order_date'; type 'time' }
+				  dimension('RepEmail') { sql '${table}.rep_email'; type 'string' }
+				  measure('NetSales') { sql '${table}.net_amount'; type 'sum' }
 				""" + conditions + "\n}\n"));
 	}
 

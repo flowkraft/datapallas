@@ -93,36 +93,36 @@ export class CubeListComponent implements OnInit, OnDestroy {
   // Example code (kept as property to avoid Angular ICU template parsing of curly braces)
   cubeExampleCode = `// Cube with dimensions from main + joined table
 cube {
-  sql_table 'public.orders'
-  title 'Orders'
+  table 'public.orders'
+  label 'Orders'
   description 'Customer orders with revenue analysis'
 
   // Primary key
-  dimension { name 'order_id'; title 'Order ID'; description 'Unique order identifier'; sql 'id'; type 'number'; primary_key true }
+  dimension('order_id') { label 'Order ID'; description 'Unique order identifier'; sql 'id'; type 'number'; primaryKey true }
 
   // Dimensions from main table (orders)
-  dimension { name 'status'; title 'Order Status'; description 'Current fulfillment status'; sql 'status'; type 'string' }
-  dimension { name 'created_at'; title 'Created At'; description 'When the order was placed'; sql 'created_at'; type 'time' }
+  dimension('status') { label 'Order Status'; description 'Current fulfillment status'; sql 'status'; type 'string' }
+  dimension('created_at') { label 'Created At'; description 'When the order was placed'; sql 'created_at'; type 'time' }
 
   // Dimensions from joined table (customers)
-  dimension { name 'customer_name'; title 'Customer'; description 'Company name of the customer'; sql 'customers.company_name'; type 'string' }
-  dimension { name 'country'; title 'Country'; description 'Customer country'; sql 'customers.country'; type 'string' }
-  dimension { name 'region'; title 'Region'; description 'Customer region'; sql 'customers.region'; type 'string' }
-  dimension { name 'city'; title 'City'; description 'Customer city'; sql 'customers.city'; type 'string' }
+  dimension('customer_name') { label 'Customer'; description 'Company name of the customer'; sql 'customers.company_name'; type 'string' }
+  dimension('country') { label 'Country'; description 'Customer country'; sql 'customers.country'; type 'string' }
+  dimension('region') { label 'Region'; description 'Customer region'; sql 'customers.region'; type 'string' }
+  dimension('city') { label 'City'; description 'Customer city'; sql 'customers.city'; type 'string' }
 
   // Measures
-  measure { name 'count'; title 'Order Count'; description 'Total number of orders'; type 'count' }
-  measure { name 'revenue'; title 'Total Revenue'; description 'Sum of order amounts'; sql 'amount'; type 'sum'; format 'currency' }
-  measure { name 'avg_order'; title 'Average Order'; description 'Average order amount'; sql 'amount'; type 'avg'; format 'currency' }
+  measure('count') { label 'Order Count'; description 'Total number of orders'; type 'count' }
+  measure('revenue') { label 'Total Revenue'; description 'Sum of order amounts'; sql 'amount'; type 'sum'; format 'currency' }
+  measure('avg_order') { label 'Average Order'; description 'Average order amount'; sql 'amount'; type 'average'; format 'currency' }
 
   // Join: many orders -> one customer
-  join { name 'customers'; sql '\${CUBE}.customer_id = customers.id'; relationship 'many_to_one' }
+  join('customers') { on '\${table}.customer_id = customers.id'; relationship 'manyToOne' }
 
   // Segment: reusable filter
-  segment { name 'recent'; title 'Last 30 Days'; description 'Orders from the last 30 days'; sql "\${CUBE}.created_at >= CURRENT_DATE - INTERVAL '30 days'" }
+  segment('recent') { label 'Last 30 Days'; description 'Orders from the last 30 days'; where "\${table}.created_at >= CURRENT_DATE - INTERVAL '30 days'" }
 
   // Hierarchy: drill-down path
-  hierarchy { name 'geography'; title 'Customer Geography'; levels 'country', 'region', 'city' }
+  hierarchy('geography') { label 'Customer Geography'; levels 'country', 'region', 'city' }
 }`;
 
   highlightGroovyCode = (editor: any) => {

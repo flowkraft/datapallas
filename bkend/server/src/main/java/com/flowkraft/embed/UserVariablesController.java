@@ -24,7 +24,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  * request has been read, so no viewer can name themselves somebody else ({@link UserVariables}).
  * The authoring screens are the one place that cannot work that way: the canvas builds a widget's
  * SQL in the browser and runs it through {@code /api/queries/run-sql}, which binds the parameters
- * the caller sends and nothing else. A cube with an {@code access_filter}, or a widget whose SQL
+ * the caller sends and nothing else. A cube with an {@code accessFilter}, or a widget whose SQL
  * names {@code ${dp_user_email}}, would reach that endpoint with a placeholder nothing binds.
  *
  * <p>So the author's browser asks for its own values and sends them with the SQL it is running.

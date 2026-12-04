@@ -27,16 +27,16 @@ import com.flowkraft.reporting.dsl.cube.CubeOptionsParser;
  *     #3   Completed Orders Report       — custom SQL + filtered measures
  *
  *   JOINS — connecting related tables
- *     #4   Customer 360 with Order Stats — sub_query dimension for nested aggregation
+ *     #4   Customer 360 with Order Stats — subQuery dimension for nested aggregation
  *     #5   Product Sales Star Schema     — fact table joining two dimension tables
  *
  *   RICH DIMENSIONS — beyond simple columns
- *     #6   Clothing Store Size Labels    — case_ for conditional value mapping
+ *     #6   Clothing Store Size Labels    — cases for conditional value mapping
  *     #7   Delivery Fleet Tracker        — geo dimensions for map visualization
  *     #8   Retail Chain Store Locator    — hierarchies for geographic drill-down
  *
  *   GOVERNANCE & REUSE
- *     #9   Finance Internal Staging Cube — hidden cube with sql_alias
+ *     #9   Finance Internal Staging Cube — hidden cube with alias
  *     #10  Regional Orders (extends)     — inherit from base cube
  *
  *   MULTI-CUBE & KITCHEN SINK
@@ -45,7 +45,7 @@ import com.flowkraft.reporting.dsl.cube.CubeOptionsParser;
  *     #13  Empty Config Fallback         — graceful defaults
  *
  *   THE VIEWER'S OWN FILTERS
- *     #16  Filter lists (filter_options)  — a dimension says where its values come from
+ *     #16  Filter lists (choices)  — a dimension says where its values come from
  *
  * <p><b>📖 Tests are the regression net for the DSL syntax contract.</b>
  * Every test fixture uses canonical block form. Adding a test that uses the
@@ -74,13 +74,13 @@ public class CubeOptionsParserTest {
 
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("public.customers", result.getSqlTable());
-		assertEquals("Customers", result.getTitle());
+		assertEquals("public.customers", result.getTable());
+		assertEquals("Customers", result.getLabel());
 		assertEquals("All registered customers", result.getDescription());
 
 		List<Map<String, Object>> dims = result.getDimensions();
 		assertEquals(3, dims.size());
-		assertEquals(true, dims.get(0).get("primary_key"));
+		assertEquals(true, dims.get(0).get("primaryKey"));
 		assertEquals("string", dims.get(1).get("type"));
 		// Default sort on country dimension
 		assertEquals("asc", dims.get(2).get("order"));
@@ -96,7 +96,7 @@ public class CubeOptionsParserTest {
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #2  E-Commerce Revenue Dashboard
 	//     The dashboard every online store has: how many orders, total revenue,
-	//     average order value. The count measure has drill_members so the user
+	//     average order value. The count measure has drillDown so the user
 	//     can click on the number and see the underlying orders.
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
@@ -106,7 +106,7 @@ public class CubeOptionsParserTest {
 
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("Orders", result.getTitle());
+		assertEquals("Orders", result.getLabel());
 		assertEquals("shopping-cart", result.getMeta().get("icon"));
 
 		// Time dimension with default sort descending (newest first)
@@ -115,7 +115,7 @@ public class CubeOptionsParserTest {
 		// Drill-down on count measure — click to see underlying orders
 		List<Map<String, Object>> meas = result.getMeasures();
 		assertEquals(5, meas.size());
-		List<String> drillMembers = (List<String>) meas.get(0).get("drill_members");
+		List<String> drillMembers = (List<String>) meas.get(0).get("drillDown");
 		assertNotNull(drillMembers);
 		assertEquals(3, drillMembers.size());
 		assertEquals("order_id", drillMembers.get(0));
@@ -124,13 +124,12 @@ public class CubeOptionsParserTest {
 
 		// Revenue measures with currency format
 		assertEquals("currency", meas.get(1).get("format"));
-		assertEquals("avg", meas.get(2).get("type"));
+		assertEquals("average", meas.get(2).get("type"));
 
 		// Analysis measures - a share of the total and the same months a year earlier
-		assertEquals(Boolean.TRUE, meas.get(3).get("share_of_total"));
+		assertEquals(Boolean.TRUE, meas.get(3).get("shareOfTotal"));
 		assertEquals("percent", meas.get(3).get("format"));
-		assertEquals("1 year",
-				((Map<String, Object>) meas.get(4).get("time_shift")).get("interval"));
+		assertEquals("1 year", meas.get(4).get("earlierBy"));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -146,28 +145,28 @@ public class CubeOptionsParserTest {
 
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertNull(result.getSqlTable());
+		assertNull(result.getTable());
 		assertTrue(result.getSql().contains("2024-01-01"));
-		assertEquals("Orders 2024+", result.getTitle());
+		assertEquals("Orders 2024+", result.getLabel());
 
 		List<Map<String, Object>> meas = result.getMeasures();
 		assertEquals(3, meas.size());
 
 		// Unfiltered total
 		assertEquals("total_orders", meas.get(0).get("name"));
-		assertNull(meas.get(0).get("filters"));
+		assertNull(meas.get(0).get("where"));
 
 		// Filtered: only completed
 		assertEquals("completed_count", meas.get(1).get("name"));
-		List<Map<String, Object>> filters1 = (List<Map<String, Object>>) meas.get(1).get("filters");
-		assertNotNull(filters1);
-		assertEquals(1, filters1.size());
-		assertTrue(((String) filters1.get(0).get("sql")).contains("completed"));
+		List<String> where1 = (List<String>) meas.get(1).get("where");
+		assertNotNull(where1);
+		assertEquals(1, where1.size());
+		assertTrue(where1.get(0).contains("completed"));
 
 		// Filtered: only high-value
-		List<Map<String, Object>> filters2 = (List<Map<String, Object>>) meas.get(2).get("filters");
-		assertEquals(1, filters2.size());
-		assertTrue(((String) filters2.get(0).get("sql")).contains("500"));
+		List<String> where2 = (List<String>) meas.get(2).get("where");
+		assertEquals(1, where2.size());
+		assertTrue(where2.get(0).contains("500"));
 		assertEquals("currency", meas.get(2).get("format"));
 	}
 
@@ -178,7 +177,7 @@ public class CubeOptionsParserTest {
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #4  Customer 360 with Order Stats
 	//     Support team wants each customer with their order count displayed as
-	//     a dimension (not a measure). The sub_query dimension pulls the count
+	//     a dimension (not a measure). The subQuery dimension pulls the count
 	//     from the orders cube — enabling "avg orders per customer" in pivots.
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
@@ -187,18 +186,18 @@ public class CubeOptionsParserTest {
 
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("Customer 360", result.getTitle());
+		assertEquals("Customer 360", result.getLabel());
 
 		// Sub-query dimension: order count as a customer attribute
 		Map<String, Object> orderCountDim = result.getDimensions().get(4);
 		assertEquals("order_count", orderCountDim.get("name"));
 		assertEquals("number", orderCountDim.get("type"));
-		assertEquals(true, orderCountDim.get("sub_query"));
+		assertEquals(true, orderCountDim.get("subQuery"));
 		assertTrue(((String) orderCountDim.get("sql")).contains("orders.count"));
 
 		// Join
 		assertEquals(1, result.getJoins().size());
-		assertEquals("one_to_many", result.getJoins().get(0).get("relationship"));
+		assertEquals("oneToMany", result.getJoins().get(0).get("relationship"));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -221,20 +220,20 @@ public class CubeOptionsParserTest {
 		assertEquals(6, meas.size());
 		assertEquals("count", meas.get(0).get("type"));
 		assertEquals("sum", meas.get(1).get("type"));
-		assertEquals("count_distinct", meas.get(2).get("type"));
-		assertEquals("avg", meas.get(3).get("type"));
-		assertEquals("min", meas.get(4).get("type"));
-		assertEquals("max", meas.get(5).get("type"));
+		assertEquals("countUnique", meas.get(2).get("type"));
+		assertEquals("average", meas.get(3).get("type"));
+		assertEquals("minimum", meas.get(4).get("type"));
+		assertEquals("maximum", meas.get(5).get("type"));
 
 		// Drill-down on items_sold
-		List<String> drill = (List<String>) meas.get(0).get("drill_members");
+		List<String> drill = (List<String>) meas.get(0).get("drillDown");
 		assertEquals(1, drill.size());
 		assertEquals("id", drill.get(0));
 
 		// Two joins
 		assertEquals(2, result.getJoins().size());
 		for (Map<String, Object> j : result.getJoins()) {
-			assertEquals("many_to_one", j.get("relationship"));
+			assertEquals("manyToOne", j.get("relationship"));
 		}
 	}
 
@@ -245,7 +244,7 @@ public class CubeOptionsParserTest {
 	// ─────────────────────────────────────────────────────────────────────────────
 	// #6  Clothing Store Size Labels
 	//     The database stores sizes as codes ('xs', 'sm', 'md', 'lg', 'xl').
-	//     The report needs human-readable labels. The case_ dimension maps
+	//     The report needs human-readable labels. The cases dimension maps
 	//     raw codes to display names — no SQL CASE statement needed in the query.
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
@@ -255,10 +254,10 @@ public class CubeOptionsParserTest {
 
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		// Size label dimension with case_
+		// Size label dimension with cases
 		Map<String, Object> sizeDim = result.getDimensions().get(2);
 		assertEquals("size_label", sizeDim.get("name"));
-		Map<String, Object> sizeCase = (Map<String, Object>) sizeDim.get("case");
+		Map<String, Object> sizeCase = (Map<String, Object>) sizeDim.get("cases");
 		assertNotNull(sizeCase);
 
 		List<Map<String, Object>> sizeWhens = (List<Map<String, Object>>) sizeCase.get("when");
@@ -267,17 +266,16 @@ public class CubeOptionsParserTest {
 		assertEquals("Extra Small", sizeWhens.get(0).get("label"));
 		assertEquals("Extra Large", sizeWhens.get(4).get("label"));
 
-		Map<String, Object> sizeElse = (Map<String, Object>) sizeCase.get("else");
-		assertEquals("Unknown", sizeElse.get("label"));
+		assertEquals("Unknown", sizeCase.get("otherwise"));
 
-		// Price tier dimension — case_ without else
+		// Price tier dimension — cases without otherwise
 		Map<String, Object> priceDim = result.getDimensions().get(3);
-		Map<String, Object> priceCase = (Map<String, Object>) priceDim.get("case");
+		Map<String, Object> priceCase = (Map<String, Object>) priceDim.get("cases");
 		List<Map<String, Object>> priceWhens = (List<Map<String, Object>>) priceCase.get("when");
 		assertEquals(3, priceWhens.size());
 		assertEquals("Budget", priceWhens.get(0).get("label"));
 		assertEquals("Premium", priceWhens.get(2).get("label"));
-		assertNull(priceCase.get("else")); // no else clause
+		assertNull(priceCase.get("otherwise")); // no otherwise line
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -292,7 +290,7 @@ public class CubeOptionsParserTest {
 
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("Delivery Fleet", result.getTitle());
+		assertEquals("Delivery Fleet", result.getLabel());
 
 		// Current location — geo dimension with lat/lng
 		Map<String, Object> location = result.getDimensions().get(3);
@@ -302,14 +300,14 @@ public class CubeOptionsParserTest {
 		Map<String, Object> lng = (Map<String, Object>) location.get("longitude");
 		assertNotNull(lat);
 		assertNotNull(lng);
-		assertEquals("${CUBE}.lat", lat.get("sql"));
-		assertEquals("${CUBE}.lng", lng.get("sql"));
+		assertEquals("${table}.lat", lat.get("sql"));
+		assertEquals("${table}.lng", lng.get("sql"));
 
 		// Destination — second geo dimension
 		Map<String, Object> dest = result.getDimensions().get(4);
 		assertEquals("geo", dest.get("type"));
 		Map<String, Object> destLat = (Map<String, Object>) dest.get("latitude");
-		assertEquals("${CUBE}.dest_lat", destLat.get("sql"));
+		assertEquals("${table}.dest_lat", destLat.get("sql"));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -326,7 +324,7 @@ public class CubeOptionsParserTest {
 
 		// Dimension with extra metadata
 		Map<String, Object> openedDim = result.getDimensions().get(5);
-		assertEquals("Opening Date", openedDim.get("title"));
+		assertEquals("Opening Date", openedDim.get("label"));
 		assertEquals("Date the store first opened", openedDim.get("description"));
 
 		// Segment
@@ -351,7 +349,7 @@ public class CubeOptionsParserTest {
 	// #9  Finance Internal Staging Cube
 	//     The finance team has a staging table for reconciliation. Hidden from
 	//     the dashboard picker (public_ false) but joinable from other cubes.
-	//     Uses sql_alias because the table name exceeds Postgres' 63-char limit.
+	//     Uses alias because the table name exceeds Postgres' 63-char limit.
 	// ─────────────────────────────────────────────────────────────────────────────
 	@Test
 	public void testFinanceInternalStagingCube() throws Exception {
@@ -359,9 +357,9 @@ public class CubeOptionsParserTest {
 
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("fin_recon", result.getSqlAlias());
-		assertEquals(false, result.getPublic_());
-		assertEquals("Reconciliation (staging)", result.getTitle());
+		assertEquals("fin_recon", result.getAlias());
+		assertEquals(false, result.getVisible());
+		assertEquals("Reconciliation (staging)", result.getLabel());
 		assertEquals("debit - credit", result.getMeasures().get(1).get("sql"));
 	}
 
@@ -385,23 +383,23 @@ public class CubeOptionsParserTest {
 		// Base cube — no extends
 		CubeOptions base = named.get("base_orders");
 		assertNotNull(base);
-		assertNull(base.getExtends_());
-		assertEquals("public.orders", base.getSqlTable());
+		assertNull(base.getBasedOn());
+		assertEquals("public.orders", base.getTable());
 		assertEquals(3, base.getDimensions().size());
 		assertEquals(2, base.getMeasures().size());
 
 		// US cube — extends base, adds state dimension
 		CubeOptions us = named.get("orders_us");
 		assertNotNull(us);
-		assertEquals("base_orders", us.getExtends_());
-		assertEquals("public.orders_us", us.getSqlTable());
+		assertEquals("base_orders", us.getBasedOn());
+		assertEquals("public.orders_us", us.getTable());
 		assertEquals(1, us.getDimensions().size());
 		assertEquals("us_state", us.getDimensions().get(0).get("name"));
 
 		// EU cube — extends base, adds country dimension
 		CubeOptions eu = named.get("orders_eu");
-		assertEquals("base_orders", eu.getExtends_());
-		assertEquals("public.orders_eu", eu.getSqlTable());
+		assertEquals("base_orders", eu.getBasedOn());
+		assertEquals("public.orders_eu", eu.getTable());
 		assertEquals("eu_country", eu.getDimensions().get(0).get("name"));
 	}
 
@@ -421,18 +419,18 @@ public class CubeOptionsParserTest {
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
 		// Unnamed default is empty
-		assertNull(result.getSqlTable());
+		assertNull(result.getTable());
 
 		Map<String, CubeOptions> named = result.getNamedOptions();
 		assertEquals(2, named.size());
 
 		CubeOptions hr = named.get("hr_headcount");
-		assertEquals("hr.employees", hr.getSqlTable());
-		assertEquals("Headcount", hr.getTitle());
+		assertEquals("hr.employees", hr.getTable());
+		assertEquals("Headcount", hr.getLabel());
 		assertEquals("time", hr.getDimensions().get(2).get("type"));
 
 		CubeOptions sales = named.get("sales_revenue");
-		assertEquals("Revenue", sales.getTitle());
+		assertEquals("Revenue", sales.getLabel());
 		assertEquals("currency", sales.getMeasures().get(1).get("format"));
 	}
 
@@ -450,11 +448,11 @@ public class CubeOptionsParserTest {
 		CubeOptions result = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
 		// ── Cube-level metadata ──
-		assertEquals("public.sales", result.getSqlTable());
-		assertEquals("sales", result.getSqlAlias());
-		assertEquals("Sales Transactions", result.getTitle());
+		assertEquals("public.sales", result.getTable());
+		assertEquals("sales", result.getAlias());
+		assertEquals("Sales Transactions", result.getLabel());
 		assertEquals("Point-of-sale transactions across all channels", result.getDescription());
-		assertEquals(true, result.getPublic_());
+		assertEquals(true, result.getVisible());
 		assertEquals("dollar-sign", result.getMeta().get("icon"));
 		assertEquals(1, result.getMeta().get("priority"));
 
@@ -462,16 +460,16 @@ public class CubeOptionsParserTest {
 		assertEquals(8, result.getDimensions().size());
 
 		// Primary key
-		assertEquals(true, result.getDimensions().get(0).get("primary_key"));
+		assertEquals(true, result.getDimensions().get(0).get("primaryKey"));
 
 		// Case dimension
 		Map<String, Object> channelLabel = result.getDimensions().get(5);
 		assertEquals("channel_label", channelLabel.get("name"));
-		Map<String, Object> caseBlock = (Map<String, Object>) channelLabel.get("case");
+		Map<String, Object> caseBlock = (Map<String, Object>) channelLabel.get("cases");
 		List<Map<String, Object>> whens = (List<Map<String, Object>>) caseBlock.get("when");
 		assertEquals(2, whens.size());
 		assertEquals("Website", whens.get(0).get("label"));
-		assertEquals("Other", ((Map<String, Object>) caseBlock.get("else")).get("label"));
+		assertEquals("Other", caseBlock.get("otherwise"));
 
 		// Time dimension with sort
 		assertEquals("desc", result.getDimensions().get(6).get("order"));
@@ -479,27 +477,24 @@ public class CubeOptionsParserTest {
 		// Geo dimension
 		Map<String, Object> geo = result.getDimensions().get(7);
 		assertEquals("geo", geo.get("type"));
-		assertEquals("${CUBE}.store_lat", ((Map<String, Object>) geo.get("latitude")).get("sql"));
+		assertEquals("${table}.store_lat", ((Map<String, Object>) geo.get("latitude")).get("sql"));
 
 		// ── Measures ──
 		List<Map<String, Object>> meas = result.getMeasures();
 		assertEquals(6, meas.size());
 
 		// Drill-down on count
-		List<String> drill = (List<String>) meas.get(0).get("drill_members");
+		List<String> drill = (List<String>) meas.get(0).get("drillDown");
 		assertEquals(3, drill.size());
 
 		// Filtered measure
-		List<Map<String, Object>> filters = (List<Map<String, Object>>) meas.get(3).get("filters");
-		assertEquals(1, filters.size());
-		assertTrue(((String) filters.get(0).get("sql")).contains("web"));
+		List<String> where = (List<String>) meas.get(3).get("where");
+		assertEquals(1, where.size());
+		assertTrue(where.get(0).contains("web"));
 
 		// Analysis measures - a running total and a year-to-date total over the same base
-		Map<String, Object> running = (Map<String, Object>) meas.get(4).get("rolling_window");
-		assertEquals("unbounded", running.get("trailing"));
-		Map<String, Object> ytd = (Map<String, Object>) meas.get(5).get("rolling_window");
-		assertEquals("to_date", ytd.get("type"));
-		assertEquals("year", ytd.get("granularity"));
+		assertEquals("allTime", meas.get(4).get("runningTotal"));
+		assertEquals("yearToDate", meas.get(5).get("runningTotal"));
 
 		// ── Joins ──
 		assertEquals(2, result.getJoins().size());
@@ -523,9 +518,9 @@ public class CubeOptionsParserTest {
 	public void testEmptyConfigFallback() throws Exception {
 		CubeOptions result1 = CubeOptionsParser.parseGroovyCubeDslCode(null);
 		assertNotNull(result1);
-		assertNull(result1.getSqlTable());
-		assertNull(result1.getTitle());
-		assertNull(result1.getExtends_());
+		assertNull(result1.getTable());
+		assertNull(result1.getLabel());
+		assertNull(result1.getBasedOn());
 		assertTrue(result1.getDimensions().isEmpty());
 		assertTrue(result1.getMeasures().isEmpty());
 		assertTrue(result1.getJoins().isEmpty());
@@ -545,14 +540,14 @@ public class CubeOptionsParserTest {
 
 	/** A cube whose author misspelled things, one mistake per member. */
 	private static final String TYPOS = "cube {\n" +
-			"  sql_table 'Orders'\n" +
-			"  join { name 'Customers'; sql '${CUBE}.CustomerID = Customers.CustomerID'; relationshp 'many_to_one' }\n" +
-			"  join { name 'Shippers'; sql '${CUBE}.ShipVia = Shippers.ShipperID'; relationship 'has_mnay' }\n" +
-			"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primay_key true }\n" +
-			"  dimension { name 'Key1'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'Key2'; sql '${CUBE}.CustomerID'; type 'string'; primary_key true }\n" +
-			"  dimension { name 'Country'; sql '${CUBE}.ShipCountry'; type 'strng'; owner_team 'analytics' }\n" +
-			"  measure { name 'Freight'; sql '${CUBE}.Freight'; type 'sum'; format 'krona'; titel 'Freight' }\n" +
+			"  table 'Orders'\n" +
+			"  join('Customers') { on '${table}.CustomerID = Customers.CustomerID'; relationshp 'manyToOne' }\n" +
+			"  join('Shippers') { on '${table}.ShipVia = Shippers.ShipperID'; relationship 'oneToMnay' }\n" +
+			"  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primayKey true }\n" +
+			"  dimension('Key1') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" +
+			"  dimension('Key2') { sql '${table}.CustomerID'; type 'string'; primaryKey true }\n" +
+			"  dimension('Country') { sql '${table}.ShipCountry'; type 'strng'; owner_team 'analytics' }\n" +
+			"  measure('Freight') { sql '${table}.Freight'; type 'sum'; format 'krona'; lable 'Freight' }\n" +
 			"}";
 
 	private static List<String> messages(CubeOptions cube, String level) {
@@ -574,9 +569,9 @@ public class CubeOptionsParserTest {
 		// The tests' own cubes are written correctly, so the only warnings they hear are about the
 		// two keys DataPallas keeps for other tools and does not read. A new warning that fires on
 		// a good cube fails here — and so does a key that says it is "not used yet" once something
-		// uses it: W4 reads format, rolling_window and drill_members, and none of the three may
+		// uses it: W4 reads format, runningTotal and drillDown, and none of the three may
 		// still be telling the author that nothing does.
-		Set<String> kept = Set.of("meta", "extends");
+		Set<String> kept = Set.of("meta", "basedOn");
 		for (Map.Entry<String, String> sample : CubeDslSamples.all().entrySet()) {
 			CubeOptions parsed = CubeOptionsParser.parseGroovyCubeDslCode(sample.getValue());
 			for (Map<String, Object> warning : parsed.getWarnings()) {
@@ -594,9 +589,9 @@ public class CubeOptionsParserTest {
 		List<String> said = messages(typos, "warning");
 		assertTrue(messages(typos, "error").isEmpty(), "A typo is not an error: the cube still runs");
 
-		assertTrue(said.contains("unknown key 'primay_key' in dimension OrderID — did you mean 'primary_key'?"),
+		assertTrue(said.contains("unknown key 'primayKey' in dimension OrderID — did you mean 'primaryKey'?"),
 				"A misspelled key is named, with the key it is close to: " + said);
-		assertTrue(said.contains("unknown key 'titel' in measure Freight — did you mean 'title'?"), said.toString());
+		assertTrue(said.contains("unknown key 'lable' in measure Freight — did you mean 'label'?"), said.toString());
 		assertTrue(said.contains("unknown key 'relationshp' in join Customers — did you mean 'relationship'?"), said.toString());
 		assertEquals(1, said.stream().filter(line -> line.contains("'relationshp'")).count(),
 				"One line per mistake, not one per rule that noticed it: " + said);
@@ -605,21 +600,18 @@ public class CubeOptionsParserTest {
 
 		assertTrue(said.contains("dimension 'Country': type 'strng' is not a dimension type, so it is read "
 				+ "as a plain string — did you mean 'string'?"), said.toString());
-		assertTrue(said.contains("join 'Shippers': relationship 'has_mnay' is not a relationship, so it is "
-				+ "counted as 'many_to_one' and this join is left out of the double-counting fix — did you "
-				+ "mean 'has_many'?"), said.toString());
+		assertTrue(said.contains("join 'Shippers': relationship 'oneToMnay' is not a relationship, so it is counted as 'manyToOne' and this join is left out of the double-counting fix — did you mean 'oneToMany'?"), said.toString());
 		assertTrue(said.contains("measure 'Freight': format 'krona' is not a format, so the number is shown "
 				+ "as it is returned."), said.toString());
-		assertTrue(said.contains("dimension 'Key2': primary_key is already declared on another dimension, "
-				+ "and the first declared is the key."), said.toString());
+		assertTrue(said.contains("dimension 'Key2': primaryKey is already declared on another dimension, and the first declared is the key."), said.toString());
 
 		// P2/P4: what the author wrote is still there, in the order they wrote it — the warning is
 		// about what DataPallas reads, not about what it throws away.
 		Map<String, Object> orderId = typos.getDimensions().get(0);
-		assertEquals("true", Objects.toString(orderId.get("primay_key")), "The unknown key is kept");
-		assertEquals(List.of("name", "sql", "type", "primay_key"), new ArrayList<>(orderId.keySet()),
+		assertEquals("true", Objects.toString(orderId.get("primayKey")), "The unknown key is kept");
+		assertEquals(List.of("name", "sql", "type", "primayKey"), new ArrayList<>(orderId.keySet()),
 				"and it is kept where the author wrote it");
-		assertEquals("many_to_one", typos.getJoins().get(0).get("relationshp"), "and so is a join's");
+		assertEquals("manyToOne", typos.getJoins().get(0).get("relationshp"), "and so is a join's");
 
 		// The error DSL: one member per thing a cube can get wrong, one error each, and the member
 		// is named in the entry itself so the editor can point at it.
@@ -661,24 +653,24 @@ public class CubeOptionsParserTest {
 		assertEquals("", where.get("ShipCountry"), "A field of the cube's own table names nothing");
 
 		String rules = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  join { name 'Orders2'; sql '${CUBE}.OrderID = Orders2.OrderID'; relationship 'many_to_one' }\n" +
-				"  join { name 'Customers'; sql '${CUBE}.CustomerID = Customers.CustomerID'; relationship 'many_to_one' }\n" +
-				"  join { name 'Shippers'; sql '${CUBE}.ShipVia = Shippers.ShipperID'; relationship 'many_to_one' }\n" +
-				"  join { name 'Regions'; parent 'Customers'; sql 'Customers.Region = Regions.Region'; relationship 'many_to_one' }\n" +
-				"  dimension { name 'NotAJoin'; sql 'myOrders2.Freight'; type 'number' }\n" +
-				"  dimension { name 'Cased'; sql 'orders2.Freight'; type 'number' }\n" +
-				"  dimension { name 'InAString'; sql \"CASE WHEN ${CUBE}.ShipCountry = 'Customers.Region' THEN 1 END\"; type 'number' }\n" +
-				"  dimension { name 'HowMany'; sql '${Customers.count}'; type 'number'; sub_query true }\n" +
-				"  dimension { name 'Both'; sql 'Customers.Region || Shippers.CompanyName'; type 'string' }\n" +
-				"  dimension { name 'FarSide'; sql 'Regions.Description'; type 'string' }\n" +
+				"  table 'Orders'\n" +
+				"  join('Orders2') { on '${table}.OrderID = Orders2.OrderID'; relationship 'manyToOne' }\n" +
+				"  join('Customers') { on '${table}.CustomerID = Customers.CustomerID'; relationship 'manyToOne' }\n" +
+				"  join('Shippers') { on '${table}.ShipVia = Shippers.ShipperID'; relationship 'manyToOne' }\n" +
+				"  join('Regions') { via 'Customers'; on 'Customers.Region = Regions.Region'; relationship 'manyToOne' }\n" +
+				"  dimension('NotAJoin') { sql 'myOrders2.Freight'; type 'number' }\n" +
+				"  dimension('Cased') { sql 'orders2.Freight'; type 'number' }\n" +
+				"  dimension('InAString') { sql \"CASE WHEN ${table}.ShipCountry = 'Customers.Region' THEN 1 END\"; type 'number' }\n" +
+				"  dimension('HowMany') { sql '${Customers.count}'; type 'number'; subQuery true }\n" +
+				"  dimension('Both') { sql 'Customers.Region || Shippers.CompanyName'; type 'string' }\n" +
+				"  dimension('FarSide') { sql 'Regions.Description'; type 'string' }\n" +
 				"}";
 		Map<String, String> byRule = CubeOptionsParser.parseGroovyCubeDslCode(rules).getDimensionTables();
 		assertEquals("", byRule.get("NotAJoin"), "A longer name that ends in a join's name is not that join");
 		assertEquals("Orders2", byRule.get("Cased"), "A table name is read whichever case it is written in");
 		assertEquals("", byRule.get("InAString"), "A join's name inside a string literal is text, not a table");
 		assertEquals("", byRule.get("HowMany"),
-				"A sub_query reads its table inside itself, so the field is the cube's own");
+				"A subQuery reads its table inside itself, so the field is the cube's own");
 		assertEquals("Customers", byRule.get("Both"), "Two tables: the first the cube declares");
 		assertEquals("Regions", byRule.get("FarSide"),
 				"A join hanging off another join is still the one table the field reads");
@@ -699,12 +691,12 @@ public class CubeOptionsParserTest {
 	@Test
 	public void testFilterOptionsIsADimensionKey() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'ShipCountry'; title 'Ship Country'; sql '\"ShipCountry\"'; type 'string'\n" +
-				"    filter_options 'SELECT Country FROM Customers ORDER BY Country' }\n" +
-				"  dimension { name 'OrderDate'; sql '\"OrderDate\"'; type 'time' }\n" +
-				"  measure { name 'Freight'; sql '\"Freight\"'; type 'sum'\n" +
-				"    filter_options 'SELECT 1' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('ShipCountry') { label 'Ship Country'; sql '\"ShipCountry\"'; type 'string'\n" +
+				"    choices 'SELECT Country FROM Customers ORDER BY Country' }\n" +
+				"  dimension('OrderDate') { sql '\"OrderDate\"'; type 'time' }\n" +
+				"  measure('Freight') { sql '\"Freight\"'; type 'sum'\n" +
+				"    choices 'SELECT 1' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -712,24 +704,24 @@ public class CubeOptionsParserTest {
 		// The author's SQL is kept exactly as written: the endpoint runs it, so a changed character
 		// is a changed query.
 		assertEquals("SELECT Country FROM Customers ORDER BY Country",
-				cube.getDimensions().get(0).get("filter_options"),
-				"filter_options is stored on the dimension, verbatim");
-		assertFalse(cube.getDimensions().get(1).containsKey("filter_options"),
+				cube.getDimensions().get(0).get("choices"),
+				"choices is stored on the dimension, verbatim");
+		assertFalse(cube.getDimensions().get(1).containsKey("choices"),
 				"and a dimension the author left alone has no filter list of its own");
 
 		List<String> said = messages(cube, "warning");
 		assertTrue(messages(cube, "error").isEmpty(), "Nothing here stops the cube from running: " + said);
-		assertTrue(said.stream().noneMatch(line -> line.contains("unknown key 'filter_options' in dimension")),
-				"filter_options is a known dimension key, not a typo: " + said);
-		assertEquals(1, said.stream().filter(line -> line.contains("filter_options")).count(),
+		assertTrue(said.stream().noneMatch(line -> line.contains("unknown key 'choices' in dimension")),
+				"choices is a known dimension key, not a typo: " + said);
+		assertEquals(1, said.stream().filter(line -> line.contains("choices")).count(),
 				"One line about it, and it is the measure's: " + said);
-		assertTrue(said.contains("measure 'Freight': filter_options is ignored, because only dimensions have "
+		assertTrue(said.contains("measure 'Freight': choices is ignored, because only dimensions have "
 				+ "filter lists."), said.toString());
 
-		// A dimension with no filter_options says nothing at all: the list is then the generator's,
+		// A dimension with no choices says nothing at all: the list is then the generator's,
 		// which is the usual case and not worth a word.
 		assertTrue(said.stream().noneMatch(line -> line.contains("OrderDate")),
-				"A dimension without filter_options is not mentioned: " + said);
+				"A dimension without choices is not mentioned: " + said);
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────────
@@ -741,16 +733,16 @@ public class CubeOptionsParserTest {
 	@Test
 	public void testAnalysisKeysReachTheParsedCube() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
+				"  table 'Orders'\n" +
 				"  currency 'EUR'\n" +
-				"  dimension { name 'OrderDate'; sql '${CUBE}.OrderDate'; type 'time' }\n" +
-				"  dimension { name 'Depot'; type 'geo'; latitude '${CUBE}.Lat'; longitude '${CUBE}.Lng' }\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Amount'; type 'sum'; format 'currency'\n" +
-				"            drill_members 'OrderDate' }\n" +
-				"  measure { name 'RevenueShare'; type 'number'; sql '${Revenue}'; share_of_total true; format 'percent' }\n" +
-				"  measure { name 'RevenueRunning'; type 'number'; sql '${Revenue}'; rolling_window trailing: 'unbounded' }\n" +
-				"  measure { name 'RevenueYTD'; type 'number'; sql '${Revenue}'; rolling_window type: 'to_date', granularity: 'year' }\n" +
-				"  measure { name 'RevenuePriorYear'; type 'number'; sql '${Revenue}'; time_shift interval: '1 year' }\n" +
+				"  dimension('OrderDate') { sql '${table}.OrderDate'; type 'time' }\n" +
+				"  dimension('Depot') { type 'geo'; latitude '${table}.Lat'; longitude '${table}.Lng' }\n" +
+				"  measure('Revenue') { sql '${table}.Amount'; type 'sum'; format 'currency'\n" +
+				"            drillDown 'OrderDate' }\n" +
+				"  measure('RevenueShare') { type 'calculated'; sql '${Revenue}'; shareOfTotal true; format 'percent' }\n" +
+				"  measure('RevenueRunning') { type 'calculated'; sql '${Revenue}'; runningTotal 'allTime' }\n" +
+				"  measure('RevenueYTD') { type 'calculated'; sql '${Revenue}'; runningTotal 'yearToDate' }\n" +
+				"  measure('RevenuePriorYear') { type 'calculated'; sql '${Revenue}'; earlierBy '1 year' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -760,28 +752,27 @@ public class CubeOptionsParserTest {
 		assertEquals("EUR", cube.getCurrency(), "The cube's currency is the cube's");
 		assertEquals("currency", measure(cube, "Revenue").get("format"));
 		assertEquals("percent", measure(cube, "RevenueShare").get("format"));
-		assertEquals(List.of("OrderDate"), measure(cube, "Revenue").get("drill_members"));
+		assertEquals(List.of("OrderDate"), measure(cube, "Revenue").get("drillDown"));
 
 		// The three ways of reading a measure over the finished groups, each stored as written: the
 		// generator is what turns them into SQL, and it reads exactly these keys.
-		assertEquals(Boolean.TRUE, measure(cube, "RevenueShare").get("share_of_total"));
-		assertEquals(Map.of("trailing", "unbounded"), measure(cube, "RevenueRunning").get("rolling_window"),
-				"The moving form of rolling_window");
-		assertEquals(Map.of("type", "to_date", "granularity", "year"),
-				measure(cube, "RevenueYTD").get("rolling_window"), "and its to-date form");
-		assertEquals(Map.of("interval", "1 year"), measure(cube, "RevenuePriorYear").get("time_shift"));
+		assertEquals(Boolean.TRUE, measure(cube, "RevenueShare").get("shareOfTotal"));
+		assertEquals("allTime", measure(cube, "RevenueRunning").get("runningTotal"),
+				"The running total from the first period");
+		assertEquals("yearToDate", measure(cube, "RevenueYTD").get("runningTotal"), "and its to-date form");
+		assertEquals("1 year", measure(cube, "RevenuePriorYear").get("earlierBy"));
 
 		// A map point is a pair, and both halves of it are the author's own SQL.
 		Map<String, Object> depot = cube.getDimensions().get(1);
-		assertEquals("${CUBE}.Lat", depot.get("latitude"));
-		assertEquals("${CUBE}.Lng", depot.get("longitude"));
+		assertEquals("${table}.Lat", depot.get("latitude"));
+		assertEquals("${table}.Lng", depot.get("longitude"));
 
 		// A cube that says nothing about money is still in something: a formatter with no currency
 		// to write has to guess, and the answer is the same everywhere instead.
-		assertEquals("USD", CubeOptionsParser.parseGroovyCubeDslCode("cube { sql_table 'Orders' }").getCurrency(),
+		assertEquals("USD", CubeOptionsParser.parseGroovyCubeDslCode("cube { table 'Orders' }").getCurrency(),
 				"A cube that does not say is in USD");
 		assertTrue(messages(CubeOptionsParser.parseGroovyCubeDslCode(
-				"cube { sql_table 'Orders'; currency 'euros' }"), "warning").stream()
+				"cube { table 'Orders'; currency 'euros' }"), "warning").stream()
 						.anyMatch(line -> line.contains("is not a currency code")),
 				"and one that says something that is not a currency code is told so");
 	}
@@ -792,21 +783,22 @@ public class CubeOptionsParserTest {
 
 		// A share of an average is not a share of anything: averages do not add up to a total.
 		List<String> ofAnAverage = messages(CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  measure { name 'AvgRevenue'; sql '${CUBE}.Amount'; type 'avg' }\n" +
-				"  measure { name 'AvgShare'; type 'number'; sql '${AvgRevenue}'; share_of_total true }\n" +
+				"  table 'Orders'\n" +
+				"  measure('AvgRevenue') { sql '${table}.Amount'; type 'average' }\n" +
+				"  measure('AvgShare') { type 'calculated'; sql '${AvgRevenue}'; shareOfTotal true }\n" +
 				"}"), "error");
 		assertTrue(ofAnAverage.stream().anyMatch(line -> line.contains("never of an average")),
 				"A share of an average is an error, not a warning: " + ofAnAverage);
 
-		// Only the two window forms the generator writes are offered, and the message says which.
+		// Only the runningTotal words the generator writes are offered, and the message says which.
 		List<String> aMovingWindow = messages(CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Amount'; type 'sum' }\n" +
-				"  measure { name 'Revenue3M'; type 'number'; sql '${Revenue}'; rolling_window trailing: '3 month' }\n" +
+				"  table 'Orders'\n" +
+				"  measure('Revenue') { sql '${table}.Amount'; type 'sum' }\n" +
+				"  measure('Revenue3M') { type 'calculated'; sql '${Revenue}'; runningTotal '3 month' }\n" +
 				"}"), "error");
-		assertTrue(aMovingWindow.stream().anyMatch(line -> line.contains("which is not built")),
-				"trailing: '3 month' is refused, and the message says what is built: " + aMovingWindow);
+		assertTrue(aMovingWindow.stream().anyMatch(line -> line.contains(
+				"runningTotal is one of allTime, yearToDate, quarterToDate, monthToDate, weekToDate")),
+				"runningTotal '3 month' is refused, and the message says what is built: " + aMovingWindow);
 	}
 
 	/** One measure of a parsed cube, by name. */

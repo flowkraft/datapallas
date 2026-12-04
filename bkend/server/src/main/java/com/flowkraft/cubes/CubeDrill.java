@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import com.flowkraft.reporting.dsl.cube.CubeOptions;
+import com.flowkraft.reporting.dsl.cube.CubeRules;
 
 /**
  * The rows behind one number: a drill-through, as an ordinary structured query (W4.6).
@@ -18,13 +19,13 @@ import com.flowkraft.reporting.dsl.cube.CubeOptions;
  * {@link CubeSqlGenerator#buildQuery} already knows how to answer:
  *
  * <ul>
- * <li>its <b>dimensions and measures</b> are the measure's {@code drill_members}, each of them a
- * member the cube declares and offers. A measure without {@code drill_members} cannot be drilled,
+ * <li>its <b>dimensions and measures</b> are the measure's {@code drillDown}, each of them a
+ * member the cube declares and offers. A measure without {@code drillDown} cannot be drilled,
  * and says so: the renderer uses the same fact to decide whether the cell is clickable at all;
  * <li>its <b>filters</b> are the query's own filters, plus one per cell value, plus the drilled
- * measure's own {@code filters} — a "Won Deals" drill shows the won deals it counted, not every
+ * measure's own {@code where} — a "Won Deals" drill shows the won deals it counted, not every
  * deal in the group;
- * <li>its <b>segments</b> are the query's, so an {@code access_filter} and a segment that narrowed
+ * <li>its <b>segments</b> are the query's, so an {@code accessFilter} and a segment that narrowed
  * the number narrow the rows behind it too;
  * <li>its <b>limit</b> is {@link #LIMIT}, and the answer says {@code truncated} when there were
  * more.
@@ -84,14 +85,14 @@ final class CubeDrill {
 		}
 
 		List<String> drillMembers = new ArrayList<>();
-		if (drilled.get("drill_members") instanceof List) {
-			for (Object one : (List<Object>) drilled.get("drill_members")) {
+		if (drilled.get("drillDown") instanceof List) {
+			for (Object one : (List<Object>) drilled.get("drillDown")) {
 				if (one != null) drillMembers.add(one.toString().trim());
 			}
 		}
 		if (drillMembers.isEmpty()) {
 			throw new IllegalArgumentException("The measure '" + asked + "' does not say which rows are "
-					+ "behind its number. Add drill_members to it, listing the fields to show.");
+					+ "behind its number. Add drillDown to it, listing the fields to show.");
 		}
 
 		List<String> dimensions = new ArrayList<>();
@@ -113,12 +114,11 @@ final class CubeDrill {
 		}
 		filters.addAll(cellFilters(cube, sent, analytic));
 
-		// The measure's own filters are SQL the author wrote, so they travel as conditions rather
+		// The measure's own where is SQL the author wrote, so it travels as conditions rather
 		// than as a member and a value. Nothing a caller sent can arrive this way; see
 		// CubeSqlGenerator.SERVER_CONDITION.
-		for (Object one : list(drilled.get("filters"))) {
-			if (!(one instanceof Map)) continue;
-			String sql = Objects.toString(((Map<String, Object>) one).get("sql"), "").trim();
+		for (String written : CubeRules.texts(drilled.get("where"))) {
+			String sql = written.trim();
 			if (sql.isEmpty()) continue;
 			filters.add(new LinkedHashMap<>(Map.of(CubeSqlGenerator.SERVER_CONDITION, sql)));
 		}
@@ -276,7 +276,7 @@ final class CubeDrill {
 		if (wanted.isEmpty())
 			return null;
 		for (Map<String, Object> one : members != null ? members : List.<Map<String, Object>>of()) {
-			if (wanted.equals(Objects.toString(one.get("name"), "")) && !Boolean.FALSE.equals(one.get("public")))
+			if (wanted.equals(Objects.toString(one.get("name"), "")) && !Boolean.FALSE.equals(one.get("visible")))
 				return one;
 		}
 		return null;
@@ -286,7 +286,7 @@ final class CubeDrill {
 
 		List<String> names = new ArrayList<>();
 		for (Map<String, Object> one : members != null ? members : List.<Map<String, Object>>of()) {
-			if (!Boolean.FALSE.equals(one.get("public")))
+			if (!Boolean.FALSE.equals(one.get("visible")))
 				names.add(Objects.toString(one.get("name"), ""));
 		}
 		return names.isEmpty() ? "(none)" : String.join(", ", names);

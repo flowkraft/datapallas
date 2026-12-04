@@ -15,7 +15,7 @@
 //
 // Conversion is the sessions that bought as a share of all sessions; Checkout
 // Conversion the sessions that bought as a share of the ones that reached the
-// checkout. Both are measures of measures (type 'number'), the demo data's own
+// checkout. Both are measures of measures (type 'calculated'), the demo data's own
 // definitions, so they follow every split.
 //
 // What it can answer: which traffic source converts, which device loses people
@@ -27,108 +27,91 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'dash_demo.web_sessions'
-  title 'Demo Web'
+  table 'dash_demo.web_sessions'
+  label 'Demo Web'
   description 'Sessions, conversion and checkout conversion, pages and time on site, by traffic source, device, country and month'
 
-  dimension {
-    name 'SessionId'
-    title 'Session'
+  dimension('SessionId') {
+    label 'Session'
     description 'The session number'
-    sql '${CUBE}.session_id'
+    sql '${table}.session_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'StartedAt'
-    title 'Started'
+  dimension('StartedAt') {
+    label 'Started'
     description 'When the session started. Group it by month, quarter or year'
-    sql '${CUBE}.started_ts'
+    sql '${table}.started_ts'
     type 'time'
   }
-  dimension {
-    name 'TrafficSource'
-    title 'Traffic Source'
+  dimension('TrafficSource') {
+    label 'Traffic Source'
     description 'Where the visitor came from: organic, paid_search, paid_social, email, referral or direct'
-    sql '${CUBE}.traffic_source'
+    sql '${table}.traffic_source'
     type 'string'
   }
-  dimension {
-    name 'Device'
-    title 'Device'
+  dimension('Device') {
+    label 'Device'
     description 'desktop, mobile or tablet'
-    sql '${CUBE}.device'
+    sql '${table}.device'
     type 'string'
   }
-  dimension {
-    name 'CountryCode'
-    title 'Country Code'
+  dimension('CountryCode') {
+    label 'Country Code'
     description 'The two-letter code of the country the visit came from'
-    sql '${CUBE}.country_code'
+    sql '${table}.country_code'
     type 'string'
   }
 
-  measure {
-    name 'Sessions'
-    title 'Sessions'
+  measure('Sessions') {
+    label 'Sessions'
     description 'How many sampled sessions there are: one in eight of the real ones'
     type 'count'
   }
-  measure {
-    name 'ReachedCheckout'
-    title 'Reached Checkout'
+  measure('ReachedCheckout') {
+    label 'Reached Checkout'
     description 'How many sampled sessions got as far as the checkout'
     type 'count'
-    filters {
-      filter sql: '${CUBE}.reached_checkout = true'
-    }
+    where '${table}.reached_checkout = true'
   }
-  measure {
-    name 'Purchases'
-    title 'Purchases'
+  measure('Purchases') {
+    label 'Purchases'
     description 'How many sampled sessions ended in a purchase'
     type 'count'
-    filters {
-      filter sql: '${CUBE}.purchased = true'
-    }
+    where '${table}.purchased = true'
   }
-  measure {
-    name 'ConversionPct'
-    title 'Conversion'
+  measure('ConversionPct') {
+    label 'Conversion'
     description 'The sessions that bought as a share of all sessions, a fraction from 0.0 to 1.0 shown as a percentage. PICK THIS WHEN: comparing traffic sources or devices that do not bring the same number of visits'
     sql '1.0 * ${Purchases} / NULLIF(${Sessions}, 0)'
-    type 'number'
+    type 'calculated'
     format 'percent'
   }
-  measure {
-    name 'CheckoutConversionPct'
-    title 'Checkout Conversion'
+  measure('CheckoutConversionPct') {
+    label 'Checkout Conversion'
     description 'The sessions that bought as a share of the ones that reached the checkout, a fraction from 0.0 to 1.0 shown as a percentage. PICK THIS WHEN: the question is whether the checkout itself loses people'
     sql '1.0 * ${Purchases} / NULLIF(${ReachedCheckout}, 0)'
-    type 'number'
+    type 'calculated'
     format 'percent'
   }
-  measure {
-    name 'AvgPages'
-    title 'Average Pages'
+  measure('AvgPages') {
+    label 'Average Pages'
     description 'How many pages a session viewed, on average'
-    sql '${CUBE}.pages_viewed'
-    type 'avg'
+    sql '${table}.pages_viewed'
+    type 'average'
     format 'number'
   }
-  measure {
-    name 'AvgDurationSec'
-    title 'Average Seconds'
+  measure('AvgDurationSec') {
+    label 'Average Seconds'
     description 'How long a session lasted, in seconds, on average'
-    sql '${CUBE}.duration_sec'
-    type 'avg'
+    sql '${table}.duration_sec'
+    type 'average'
     format 'number'
   }
 
-  segment {
-    name 'reached_checkout'
-    title 'Reached the checkout'
+  segment('reached_checkout') {
+    label 'Reached the checkout'
     description 'Sessions that got as far as the checkout'
-    sql '${CUBE}.reached_checkout = true'
+    where '${table}.reached_checkout = true'
   }
 }

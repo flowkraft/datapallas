@@ -1022,7 +1022,7 @@ public class ReportingService {
 	 *
 	 * <p>1-col SQL gives a flat list, 2+-col SQL {@code [value, label]} pairs - the shapes
 	 * {@code <rb-parameters>} and {@code FilterBar.tsx} read ({@link SqlOptionRows}, which a cube
-	 * dimension's filter_options reads too).
+	 * dimension's choices reads too).
 	 */
 	List<Object> optionsFor(String sql, List<ReportParameter> declared, Map<String, ?> answered,
 			String connectionCode) throws Exception {

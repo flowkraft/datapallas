@@ -55,13 +55,13 @@ final class CubeAnalysis {
 
 	/** Which of the three an analysis measure is. */
 	enum Kind {
-		/** {@code share_of_total true} — the base over the grand total of the whole result. */
+		/** {@code shareOfTotal true} — the base over the grand total of the whole result. */
 		SHARE,
-		/** {@code rolling_window trailing: 'unbounded'} — the base added up from the first period. */
+		/** {@code runningTotal 'allTime'} — the base added up from the first period. */
 		RUNNING,
-		/** {@code rolling_window type: 'to_date', granularity: 'year'} — the same, inside a period. */
+		/** {@code runningTotal 'yearToDate'} — the same, inside a period. */
 		TO_DATE,
-		/** {@code time_shift interval: '1 year'} — the base for the period that far earlier. */
+		/** {@code earlierBy '1 year'} — the base for the period that far earlier. */
 		SHIFT
 	}
 
@@ -95,9 +95,9 @@ final class CubeAnalysis {
 	static boolean isAnalytic(Map<String, Object> measure) {
 
 		if (measure == null) return false;
-		return CubeRules.isTrue(measure.get("share_of_total"))
-				|| measure.get("rolling_window") != null
-				|| measure.get("time_shift") != null;
+		return CubeRules.isTrue(measure.get("shareOfTotal"))
+				|| measure.get("runningTotal") != null
+				|| measure.get("earlierBy") != null;
 	}
 
 	/**
@@ -118,7 +118,7 @@ final class CubeAnalysis {
 	 * One analysis measure, read off the cube.
 	 *
 	 * <p>Everything the author could have got wrong about it — two of the three keys at once, a
-	 * base that is not one measure or does not add up, a {@code rolling_window} form this server
+	 * base that is not one measure or does not add up, a {@code runningTotal} word this server
 	 * does not build — is {@link CubeRules#analysisErrors}, so the cube editor says the same
 	 * sentence before any query is asked. This method is what is left once those hold: reading.
 	 */
@@ -130,21 +130,20 @@ final class CubeAnalysis {
 
 		String base = baseOf(measure);
 
-		if (CubeRules.isTrue(measure.get("share_of_total"))) {
+		if (CubeRules.isTrue(measure.get("shareOfTotal"))) {
 			return new Analytic(name, Kind.SHARE, base, null, 0, null);
 		}
 
-		if (measure.get("time_shift") != null) {
-			String[] interval = text(measure.get("time_shift"), "interval").split("\\s+");
+		if (measure.get("earlierBy") != null) {
+			String[] interval = Objects.toString(measure.get("earlierBy"), "").trim().split("\\s+");
 			return new Analytic(name, Kind.SHIFT, base, null, Integer.parseInt(interval[0]),
 					CubeRules.timeUnit(interval[1]));
 		}
 
-		String trailing = text(measure.get("rolling_window"), "trailing");
-		return trailing.isEmpty()
-				? new Analytic(name, Kind.TO_DATE, base, CubeRules.timeUnit(
-						text(measure.get("rolling_window"), "granularity")), 0, null)
-				: new Analytic(name, Kind.RUNNING, base, null, 0, null);
+		String period = CubeRules.runningTotalPeriod(measure.get("runningTotal"));
+		return period == null || period.isEmpty()
+				? new Analytic(name, Kind.RUNNING, base, null, 0, null)
+				: new Analytic(name, Kind.TO_DATE, base, period, 0, null);
 	}
 
 	/** The one measure it is computed over: the single {@code ${Measure}} of its {@code sql}. */
@@ -153,17 +152,9 @@ final class CubeAnalysis {
 		Matcher found = BASE.matcher(Objects.toString(measure.get("sql"), ""));
 		while (found.find()) {
 			String reference = found.group(1).trim();
-			if (!"CUBE".equals(reference)) return reference;
+			if (!CubeRules.TABLE.equals(reference)) return reference;
 		}
 		return "";
-	}
-
-	/** One key of a {@code rolling_window} or {@code time_shift} map, trimmed, never null. */
-	private static String text(Object declared, String key) {
-
-		return declared instanceof Map
-				? Objects.toString(((Map<?, ?>) declared).get(key), "").trim()
-				: "";
 	}
 
 	// ═══════════════════════════════════════════════════════════════════════════

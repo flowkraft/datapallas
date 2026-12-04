@@ -5,12 +5,12 @@
 // What it holds: one row per order, with its customer and — through the order
 // lines — the products on it, so the same sale reads by order or line by line.
 //
-// Joins: cube_demo.shop_order_lines on order_id, one_to_many; through it
-// cube_demo.shop_products on product_id, many_to_one; and
-// cube_demo.shop_customers on customer_id, many_to_one. All LEFT joins, so a
+// Joins: cube_demo.shop_order_lines on order_id, oneToMany; through it
+// cube_demo.shop_products on product_id, manyToOne; and
+// cube_demo.shop_customers on customer_id, manyToOne. All LEFT joins, so a
 // guest order with no customer still counts.
 //
-// Grain: one row per order. The one_to_many join to the lines repeats an order
+// Grain: one row per order. The oneToMany join to the lines repeats an order
 // once per line, and the generator handles that by itself: a measure that lives
 // on the order (Orders, ShippingFees) is summed once per order in a WITH, while
 // a measure that lives on the line (Lines, Units, GrossSales, AvgDiscountPct)
@@ -35,7 +35,7 @@
 //
 // Net Sales is the figure a finance team reports: the line value after the
 // line discount, on orders that were neither cancelled nor returned. The
-// status test is the measure's own filters, so Net Sales means the same thing
+// status test is the measure's own where, so Net Sales means the same thing
 // wherever it is read, beside a Gross Sales that counts every status.
 //
 // A period is the Ordered filter: the sales-for-a-period story presets it to
@@ -48,279 +48,237 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'cube_demo.shop_orders'
-  title 'Online Sales'
+  table 'cube_demo.shop_orders'
+  label 'Online Sales'
   description 'Orders, shipping fees and sales, by country and by product category'
   currency 'EUR'
 
-  join {
-    name 'cube_demo.shop_order_lines'
-    title 'Order Lines'
+  join('cube_demo.shop_order_lines') {
+    label 'Order Lines'
     description 'The lines of the order'
-    sql '${CUBE}.order_id = cube_demo.shop_order_lines.order_id'
-    relationship 'one_to_many'
+    on '${table}.order_id = cube_demo.shop_order_lines.order_id'
+    relationship 'oneToMany'
   }
-  join {
-    name 'cube_demo.shop_products'
-    title 'Products'
+  join('cube_demo.shop_products') {
+    label 'Products'
     description 'The product on the order line'
-    sql 'cube_demo.shop_order_lines.product_id = cube_demo.shop_products.product_id'
-    relationship 'many_to_one'
-    parent 'cube_demo.shop_order_lines'
+    on 'cube_demo.shop_order_lines.product_id = cube_demo.shop_products.product_id'
+    relationship 'manyToOne'
+    via 'cube_demo.shop_order_lines'
   }
-  join {
-    name 'cube_demo.shop_customers'
-    title 'Customers'
+  join('cube_demo.shop_customers') {
+    label 'Customers'
     description 'The customer who placed the order. Empty on a guest order'
-    sql '${CUBE}.customer_id = cube_demo.shop_customers.customer_id'
-    relationship 'many_to_one'
+    on '${table}.customer_id = cube_demo.shop_customers.customer_id'
+    relationship 'manyToOne'
   }
 
-  dimension {
-    name 'OrderId'
-    title 'Order'
+  dimension('OrderId') {
+    label 'Order'
     description 'The order number'
-    sql '${CUBE}.order_id'
+    sql '${table}.order_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'OrderDate'
-    title 'Ordered'
+  dimension('OrderDate') {
+    label 'Ordered'
     description 'The day the order was placed'
-    sql '${CUBE}.order_date'
+    sql '${table}.order_date'
     type 'time'
   }
-  dimension {
-    name 'Status'
-    title 'Status'
+  dimension('Status') {
+    label 'Status'
     description 'Where the order stands'
-    sql '${CUBE}.status'
+    sql '${table}.status'
     type 'string'
   }
-  dimension {
-    name 'Channel'
-    title 'Channel'
+  dimension('Channel') {
+    label 'Channel'
     description 'How the order came in'
-    sql '${CUBE}.channel'
+    sql '${table}.channel'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country of the customer. Empty on a guest order'
     sql 'cube_demo.shop_customers.country'
     type 'string'
   }
-  dimension {
-    name 'City'
-    title 'City'
+  dimension('City') {
+    label 'City'
     description 'The city of the customer. Empty on a guest order'
     sql 'cube_demo.shop_customers.city'
     type 'string'
   }
-  dimension {
-    name 'SignupDate'
-    title 'Customer Since'
+  dimension('SignupDate') {
+    label 'Customer Since'
     description 'The day the customer signed up. Empty on a guest order'
     sql 'cube_demo.shop_customers.signup_date'
     type 'time'
   }
-  dimension {
-    name 'Category'
-    title 'Category'
+  dimension('Category') {
+    label 'Category'
     description 'The product category on the order line'
     sql 'cube_demo.shop_products.category'
     type 'string'
   }
-  dimension {
-    name 'Brand'
-    title 'Brand'
+  dimension('Brand') {
+    label 'Brand'
     description 'The product brand on the order line'
     sql 'cube_demo.shop_products.brand'
     type 'string'
   }
-  dimension {
-    name 'Product'
-    title 'Product'
+  dimension('Product') {
+    label 'Product'
     description 'The product on the order line'
     sql 'cube_demo.shop_products.name'
     type 'string'
   }
-  dimension {
-    name 'Sku'
-    title 'SKU'
+  dimension('Sku') {
+    label 'SKU'
     description 'The product code on the order line'
     sql 'cube_demo.shop_products.sku'
     type 'string'
   }
-  dimension {
-    name 'LineNo'
-    title 'Line'
+  dimension('LineNo') {
+    label 'Line'
     description 'Which line of the order this is'
     sql 'cube_demo.shop_order_lines.line_no'
     type 'number'
   }
-  dimension {
-    name 'DiscountPct'
-    title 'Discount %'
+  dimension('DiscountPct') {
+    label 'Discount %'
     description 'The discount given on the order line'
     sql 'cube_demo.shop_order_lines.discount_pct'
     type 'number'
   }
 
-  measure {
-    name 'Orders'
-    title 'Orders'
+  measure('Orders') {
+    label 'Orders'
     description 'How many orders there are. An order with ten lines still counts once'
     type 'count'
   }
-  measure {
-    name 'ShippingFees'
-    title 'Shipping Fees'
+  measure('ShippingFees') {
+    label 'Shipping Fees'
     description 'The shipping fees, added up once per order'
-    sql '${CUBE}.shipping_fee'
+    sql '${table}.shipping_fee'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'GrossSales'
-    title 'Gross Sales'
+  measure('GrossSales') {
+    label 'Gross Sales'
     description 'What was sold, before discount: quantity times unit price on every order line'
     sql 'cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'NetSales'
-    title 'Net Sales'
+  measure('NetSales') {
+    label 'Net Sales'
     description 'What was sold after the discount on each line, on the orders that were neither cancelled nor returned'
     sql 'cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price * (100 - cube_demo.shop_order_lines.discount_pct) * 0.01'
     type 'sum'
     format 'currency'
-    filters {
-      filter sql: "\${CUBE}.status NOT IN ('Cancelled', 'Returned')"
-    }
+    where "\${table}.status NOT IN ('Cancelled', 'Returned')"
   }
-  measure {
-    name 'ShareOfNetSales'
-    title 'Share of Net Sales'
+  measure('ShareOfNetSales') {
+    label 'Share of Net Sales'
     description "This group's share of the net sales of every group in the answer (0.0 to 1.0). PICK THIS WHEN: asking which categories, channels or countries carry the business. It follows the filters: with Country = Germany, each share is of Germany's total, not of the whole shop"
     sql '${NetSales}'
-    type 'number'
-    share_of_total true
+    type 'calculated'
+    shareOfTotal true
     format 'percent'
   }
-  measure {
-    name 'Units'
-    title 'Units'
+  measure('Units') {
+    label 'Units'
     description 'How many items were sold'
     sql 'cube_demo.shop_order_lines.qty'
     type 'sum'
     format 'number'
   }
-  measure {
-    name 'Customers'
-    title 'Customers'
+  measure('Customers') {
+    label 'Customers'
     description 'How many different customers ordered. A guest order counts nobody'
-    sql '${CUBE}.customer_id'
-    type 'count_distinct'
+    sql '${table}.customer_id'
+    type 'countUnique'
   }
-  measure {
-    name 'AvgOrderValue'
-    title 'Average Order Value'
+  measure('AvgOrderValue') {
+    label 'Average Order Value'
     description 'What an order is worth on average, before discount'
     sql '${GrossSales} / NULLIF(${Orders}, 0)'
-    type 'number'
+    type 'calculated'
     format 'currency'
   }
-  measure {
-    name 'Lines'
-    title 'Lines'
+  measure('Lines') {
+    label 'Lines'
     description 'How many order lines there are. An order with ten lines counts ten'
     sql 'cube_demo.shop_order_lines.line_no'
     type 'count'
   }
-  measure {
-    name 'AvgDiscountPct'
-    title 'Average Discount %'
+  measure('AvgDiscountPct') {
+    label 'Average Discount %'
     description 'The average discount on an order line'
     sql 'cube_demo.shop_order_lines.discount_pct'
-    type 'avg'
+    type 'average'
   }
 
   // ── The board pack: what a sale costs, what it leaves, and what it gave away ──
   // Each one carries its own format, so every table, chart and export shows it the
   // same way, and the two ratios are worked out by the query - a total is the ratio
   // of the totals, never the average of the rows.
-  measure {
-    name 'UnitsSold'
-    title 'Units Sold'
+  measure('UnitsSold') {
+    label 'Units Sold'
     description 'How many items were sold, on the orders that were neither cancelled nor returned. PICK THIS WHEN: the question is about the margin the sales left, next to Net Sales and Cost of Goods.'
     sql 'cube_demo.shop_order_lines.qty'
     type 'sum'
     format 'number'
-    filters {
-      filter sql: "\${CUBE}.status NOT IN ('Cancelled', 'Returned')"
-    }
+    where "\${table}.status NOT IN ('Cancelled', 'Returned')"
   }
-  measure {
-    name 'CostOfGoods'
-    title 'Cost of Goods'
+  measure('CostOfGoods') {
+    label 'Cost of Goods'
     description 'What the items sold cost to buy, on the orders that were neither cancelled nor returned'
     sql 'cube_demo.shop_order_lines.qty * cube_demo.shop_products.cost_price'
     type 'sum'
     format 'currency'
-    filters {
-      filter sql: "\${CUBE}.status NOT IN ('Cancelled', 'Returned')"
-    }
+    where "\${table}.status NOT IN ('Cancelled', 'Returned')"
   }
-  measure {
-    name 'GrossMargin'
-    title 'Gross Margin'
+  measure('GrossMargin') {
+    label 'Gross Margin'
     description 'What is left of Net Sales after the cost of the goods'
     sql '${NetSales} - ${CostOfGoods}'
-    type 'number'
+    type 'calculated'
     format 'currency'
   }
-  measure {
-    name 'MarginPct'
-    title 'Margin %'
+  measure('MarginPct') {
+    label 'Margin %'
     description 'Gross Margin as a share of Net Sales (0.0 to 1.0). PICK THIS WHEN: comparing how profitable categories, brands or channels are, not how big they are'
     sql '${GrossMargin} / NULLIF(${NetSales}, 0)'
-    type 'number'
+    type 'calculated'
     format 'percent'
   }
-  measure {
-    name 'DiscountGiven'
-    title 'Discount Given'
+  measure('DiscountGiven') {
+    label 'Discount Given'
     description 'The money the line discounts gave away, on the orders that were neither cancelled nor returned'
     sql 'cube_demo.shop_order_lines.qty * cube_demo.shop_order_lines.unit_price * cube_demo.shop_order_lines.discount_pct * 0.01'
     type 'sum'
     format 'currency'
-    filters {
-      filter sql: "\${CUBE}.status NOT IN ('Cancelled', 'Returned')"
-    }
+    where "\${table}.status NOT IN ('Cancelled', 'Returned')"
   }
-  measure {
-    name 'DiscountRate'
-    title 'Discount Rate'
+  measure('DiscountRate') {
+    label 'Discount Rate'
     description 'What the discounts gave away, as a share of what those orders were worth before them (0.0 to 1.0). Net Sales plus Discount Given is that figure. PICK THIS WHEN: asking how much of the price is being given away, weighted by what was sold - Average Discount % weighs every line the same'
     sql '${DiscountGiven} / NULLIF(${DiscountGiven} + ${NetSales}, 0)'
-    type 'number'
+    type 'calculated'
     format 'percent'
   }
 
-  segment {
-    name 'shipped'
-    title 'Shipped'
+  segment('shipped') {
+    label 'Shipped'
     description 'Orders that have left the warehouse'
-    sql "\${CUBE}.status = 'Shipped'"
+    where "\${table}.status = 'Shipped'"
   }
-  segment {
-    name 'guest_orders'
-    title 'Guest orders'
+  segment('guest_orders') {
+    label 'Guest orders'
     description 'Orders placed without an account'
-    sql "\${CUBE}.customer_id IS NULL"
+    where "\${table}.customer_id IS NULL"
   }
 }

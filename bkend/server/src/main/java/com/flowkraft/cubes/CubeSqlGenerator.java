@@ -43,10 +43,13 @@ public class CubeSqlGenerator {
 	 * a silent {@code COUNT(*)} that looks like a real number.
 	 */
 	static final List<String> MEASURE_TYPES = List.of(
-			"count", "count_distinct", "sum", "avg", "min", "max", "number");
+			"count", "countUnique", "sum", "average", "minimum", "maximum", "calculated");
 
-	/** {@code ${Something}} — a measure reference inside a calculated {@code number} measure. */
+	/** {@code ${Something}} — a measure reference inside a {@code calculated} measure. */
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]*)\\}");
+
+	/** {@code ${table}}: the cube's own table, in every piece of SQL the cube writes. */
+	private static final String TABLE_PLACEHOLDER = "${" + CubeRules.TABLE + "}";
 
 	/**
 	 * Generate SQL from cube metadata + user selections.
@@ -146,9 +149,9 @@ public class CubeSqlGenerator {
 	 * <p>A file has at most one unnamed cube — {@code cube { … }} — and any number of named ones,
 	 * {@code cube('sales') { … }}. An empty name asks for the unnamed one; a name asks for that
 	 * cube. Anything else is a mistake in the request and is answered with the names the file
-	 * actually has, never with "No sql_table", which says nothing about what to pick.
+	 * actually has, never with "No table", which says nothing about what to pick.
 	 *
-	 * <p>The picked cube keeps the file's named cubes, because a {@code sub_query} dimension counts
+	 * <p>The picked cube keeps the file's named cubes, because a {@code subQuery} dimension counts
 	 * on one of them.
 	 */
 	public static CubeOptions pickCube(CubeOptions file, String cubeName) {
@@ -161,7 +164,7 @@ public class CubeSqlGenerator {
 		String wanted = Objects.toString(cubeName, "").trim();
 
 		if (wanted.isEmpty()) {
-			boolean hasUnnamed = file.getSqlTable() != null || file.getSql() != null
+			boolean hasUnnamed = file.getTable() != null || file.getSql() != null
 					|| (file.getDimensions() != null && !file.getDimensions().isEmpty());
 			if (hasUnnamed) return file;
 			throw new IllegalArgumentException("This file holds only named cubes, so the request must say "
@@ -170,7 +173,7 @@ public class CubeSqlGenerator {
 
 		CubeOptions picked = named.get(wanted);
 		if (picked != null && picked.getNamedOptions() != null && picked.getNamedOptions().isEmpty()) {
-			// A named cube keeps its neighbours, because a sub_query dimension reads one of them.
+			// A named cube keeps its neighbours, because a subQuery dimension reads one of them.
 			// Itself is left out: a cube is not its own neighbour.
 			Map<String, CubeOptions> neighbours = new LinkedHashMap<>(named);
 			neighbours.remove(wanted);
@@ -318,18 +321,18 @@ public class CubeSqlGenerator {
 		Shift shift = nested.shift();
 
 		// Resolve the source table.
-		if (cube.getSqlTable() == null && cube.getSql() == null) {
-			return nothing("-- No sql_table or sql defined in cube");
+		if (cube.getTable() == null && cube.getSql() == null) {
+			return nothing("-- No table or sql defined in cube");
 		}
 
-		// The FROM clause, and the name every ${CUBE} expands to. An sql-based cube is a derived
+		// The FROM clause, and the name every ${table} expands to. An sql-based cube is a derived
 		// table, so it needs an alias to be referenced at all; a table cube is referenced by its
-		// own rendered name, or by its sql_alias when it declares one.
+		// own rendered name, or by its alias when it declares one.
 		String fromSource;
 		String cubeRef;
-		String alias = Objects.toString(cube.getSqlAlias(), "").trim();
-		if (cube.getSqlTable() != null) {
-			String table = CubeSqlDialect.quoteIdent(cube.getSqlTable(), vendor);
+		String alias = Objects.toString(cube.getAlias(), "").trim();
+		if (cube.getTable() != null) {
+			String table = CubeSqlDialect.quoteIdent(cube.getTable(), vendor);
 			// No AS before a table alias: Oracle rejects it, and no vendor needs it.
 			fromSource = alias.isEmpty() ? table : table + " " + alias;
 			cubeRef = alias.isEmpty() ? table : alias;
@@ -382,7 +385,7 @@ public class CubeSqlGenerator {
 
 			if ("geo".equals(type)) {
 				for (String corner : List.of("latitude", "longitude")) {
-					String cornerSql = CubeRules.cornerSql(dim, corner).replace("${CUBE}", cubeRef);
+					String cornerSql = CubeRules.cornerSql(dim, corner).replace(TABLE_PLACEHOLDER, cubeRef);
 					detectReferencedTables(cornerSql, cube, referencedTables);
 					Column column = new Column(dimName + ("latitude".equals(corner) ? "_lat" : "_lng"),
 							cornerSql, dimName);
@@ -393,7 +396,7 @@ public class CubeSqlGenerator {
 			}
 
 			Column column;
-			if (CubeRules.isTrue(dim.get("sub_query"))) {
+			if (CubeRules.isTrue(dim.get("subQuery"))) {
 				column = new Column(dimName, subQueryExpression(dim, dimName, cube, cubeRef, vendor), dimName);
 				column.subQuery = true;
 			} else {
@@ -408,7 +411,7 @@ public class CubeSqlGenerator {
 			columns.add(column);
 		}
 
-		// A sub_query is a correlated subquery, and SQL Server and Oracle reject one inside GROUP
+		// A subQuery is a correlated subquery, and SQL Server and Oracle reject one inside GROUP
 		// BY. So as soon as one is picked the query takes a two-level form: the subquery is
 		// computed once per row of the main table, in an inner SELECT, and the outer query groups
 		// by its alias.
@@ -438,7 +441,7 @@ public class CubeSqlGenerator {
 			return nothing("-- No fields selected");
 		}
 
-		// Build a join lookup map for parent-chain walking
+		// Build a join lookup map for via-chain walking
 		Map<String, Map<String, Object>> joinByName = new LinkedHashMap<>();
 		if (cube.getJoins() != null) {
 			for (Map<String, Object> join : cube.getJoins()) {
@@ -461,13 +464,13 @@ public class CubeSqlGenerator {
 		// values, and the text itself says nothing about any one person.
 		String accessFilter = Objects.toString(cube.getAccessFilter(), "").trim();
 		if (!accessFilter.isEmpty()) {
-			String condition = accessFilter.replace("${CUBE}", cubeRef);
+			String condition = accessFilter.replace(TABLE_PLACEHOLDER, cubeRef);
 			detectReferencedTables(condition, cube, referencedTables);
 			whereClauses.add("(" + condition + ")");
 		}
 
 		// Then the cube's own conditions (R1), in the order the cube file writes them. The raw
-		// form is written as it stands, with ${CUBE} expanded and every ${name} left standing -
+		// form is written as it stands, with ${table} expanded and every ${name} left standing -
 		// the same treatment a ${dp_…} gets, and for the same reason: nobody has answered anything
 		// at generation time. The text is therefore the export form a published dashboard binds at
 		// run time, and CubeVariableBinding turns it into the bound form the live cube runs.
@@ -480,7 +483,7 @@ public class CubeSqlGenerator {
 		//
 		// The native form is not written here at all: it is added to the query as a viewer's filter
 		// on that member is, below, so a condition on a dimension is a WHERE, one on a measure is a
-		// HAVING, and a between on a time dimension is a time filter that time_shift moves.
+		// HAVING, and a between on a time dimension is a time filter that earlierBy moves.
 		List<Map<String, Object>> cubeConditions = new ArrayList<>();
 		if (cube.getConditions() != null) {
 			for (Map<String, Object> cubeCondition : cube.getConditions()) {
@@ -490,7 +493,7 @@ public class CubeSqlGenerator {
 				}
 				String condition = Objects.toString(cubeCondition.get("sql"), "").trim();
 				if (condition.isEmpty()) continue;
-				condition = condition.replace("${CUBE}", cubeRef);
+				condition = condition.replace(TABLE_PLACEHOLDER, cubeRef);
 				detectReferencedTables(condition, cube, referencedTables);
 				whereClauses.add("(" + condition + ")");
 			}
@@ -501,9 +504,8 @@ public class CubeSqlGenerator {
 				Map<String, Object> seg = findMember(cube.getSegments(), segName);
 				if (seg != null) {
 					refuseWhatTheCubeGotWrong(cube, "segment", seg);
-					String segSql = Objects.toString(seg.get("sql"), null);
-					if (segSql != null) {
-						segSql = segSql.replace("${CUBE}", cubeRef);
+					for (String segSql : CubeRules.texts(seg.get("where"))) {
+						segSql = segSql.replace(TABLE_PLACEHOLDER, cubeRef);
 						detectReferencedTables(segSql, cube, referencedTables);
 						whereClauses.add("(" + segSql + ")");
 					}
@@ -529,7 +531,7 @@ public class CubeSqlGenerator {
 			// rows it counted (W4.6). See SERVER_CONDITION on why a request can never carry one.
 			String serverCondition = Objects.toString(filter.get(SERVER_CONDITION), "").trim();
 			if (!serverCondition.isEmpty()) {
-				String condition = serverCondition.replace("${CUBE}", cubeRef);
+				String condition = serverCondition.replace(TABLE_PLACEHOLDER, cubeRef);
 				detectReferencedTables(condition, cube, referencedTables);
 				whereClauses.add("(" + condition + ")");
 				continue;
@@ -544,7 +546,7 @@ public class CubeSqlGenerator {
 				// number like any other.
 				String cornerSql = geoCornerSql(cube, member);
 				if (cornerSql != null) {
-					String expr = cornerSql.replace("${CUBE}", cubeRef);
+					String expr = cornerSql.replace(TABLE_PLACEHOLDER, cubeRef);
 					detectReferencedTables(expr, cube, referencedTables);
 					whereClauses.add(filterCondition(expr, member, "number", filter, vendor, binder));
 					continue;
@@ -564,7 +566,7 @@ public class CubeSqlGenerator {
 			}
 			// Never the truncated expression: a filter asks about the day the row carries, not about
 			// the month its chart groups it under.
-			String expr = CubeRules.isTrue(dim.get("sub_query"))
+			String expr = CubeRules.isTrue(dim.get("subQuery"))
 					? subQueryExpression(dim, member, cube, cubeRef, vendor)
 					// A viewer's filter is never shifted: a prior-period query's filters were moved by
 					// their values, and moving the column as well would move the same rows twice. The
@@ -576,9 +578,9 @@ public class CubeSqlGenerator {
 			whereClauses.add(filterCondition(expr, member, type, filter, vendor, binder));
 		}
 
-		// Walk transitive parents for every directly-referenced join.
-		// Example: if user picked Categories.CategoryName (Categories has parent=Products,
-		// Products has parent="Order Details", "Order Details" has parent=CUBE), then
+		// Walk the via chain for every directly-referenced join.
+		// Example: if user picked Categories.CategoryName (Categories has via Products,
+		// Products has via "Order Details", "Order Details" has no via), then
 		// requiredJoins = ["Order Details", "Products", "Categories"] in dependency order.
 		Set<String> requiredJoins = new LinkedHashSet<>();
 		for (String directlyReferenced : referencedTables) {
@@ -598,8 +600,8 @@ public class CubeSqlGenerator {
 		StringBuilder fromClause = new StringBuilder(fromSource);
 		for (String joinName : joinOrder) {
 			Map<String, Object> join = joinByName.get(joinName);
-			String joinSql = Objects.toString(join.get("sql"), "");
-			joinSql = joinSql.replace("${CUBE}", cubeRef);
+			String joinSql = Objects.toString(join.get("on"), "");
+			joinSql = joinSql.replace(TABLE_PLACEHOLDER, cubeRef);
 			// Always a LEFT JOIN, whatever the relationship says: a base row with no match is still
 			// a row of the cube, and an inner join made it disappear — a customer with no orders
 			// simply vanished from the answer. A segment on the joined table still removes it.
@@ -609,7 +611,7 @@ public class CubeSqlGenerator {
 
 		String where = whereClauses.isEmpty() ? "" : "\nWHERE " + String.join("\n  AND ", whereClauses);
 
-		// Which of the picked measures do the query's own joins multiply? A one_to_many join
+		// Which of the picked measures do the query's own joins multiply? A oneToMany join
 		// repeats the main table's rows, and a plain SUM then adds one order's freight once per
 		// order line. Those measures are summed once per key instead, in a WITH.
 		Map<String, String> multipliedBy = new LinkedHashMap<>();
@@ -785,7 +787,7 @@ public class CubeSqlGenerator {
 	/**
 	 * The same question asked of every row at once: the request without its dimensions, its order
 	 * and its limit, and with everything that narrows the rows - filters, segments and, through the
-	 * generator, the cube's {@code access_filter} - kept exactly as it was (W4.3).
+	 * generator, the cube's {@code accessFilter} - kept exactly as it was (W4.3).
 	 *
 	 * <p>That is why a total is right where adding up the shown rows is wrong: a distinct count, an
 	 * average and a ratio are each re-asked of all the rows rather than added up from a page of
@@ -1165,7 +1167,7 @@ public class CubeSqlGenerator {
 	}
 
 	/**
-	 * A {@code sub_query} dimension's expression: each {@code ${X.m}} becomes a correlated scalar
+	 * A {@code subQuery} dimension's expression: each {@code ${X.m}} becomes a correlated scalar
 	 * subquery that reads the joined table X, so the value is one number per row of the main table
 	 * however many rows X holds — it cannot double count.
 	 */
@@ -1177,7 +1179,7 @@ public class CubeSqlGenerator {
 			String vendor) {
 
 		if (!CubeSqlDialect.correlatedSubqueries(vendor)) {
-			throw new IllegalArgumentException("Dimension '" + dimName + "' is a sub_query, and this "
+			throw new IllegalArgumentException("Dimension '" + dimName + "' is a subQuery, and this "
 					+ "database does not run a correlated subquery in a SELECT. Pick another field, or "
 					+ "another connection.");
 		}
@@ -1193,7 +1195,7 @@ public class CubeSqlGenerator {
 			String joinName = reference.substring(0, dot);
 			String measureName = reference.substring(dot + 1);
 			Map<String, Object> join = CubeRules.findJoin(cube, joinName);
-			String joinSql = Objects.toString(join.get("sql"), "").replace("${CUBE}", cubeRef);
+			String joinSql = Objects.toString(join.get("on"), "").replace(TABLE_PLACEHOLDER, cubeRef);
 			String joinRef = CubeSqlDialect.quoteIdent(joinName, vendor);
 
 			String aggregate;
@@ -1229,14 +1231,14 @@ public class CubeSqlGenerator {
 
 	/**
 	 * The safety net: nothing the cube writes as a placeholder may reach the database. A plain
-	 * {@code ${param}} is left alone on purpose — report datasources bind it — but {@code ${CUBE}}
+	 * {@code ${param}} is left alone on purpose — report datasources bind it — but {@code ${table}}
 	 * and a dotted {@code ${a.b}} mean the generator failed to resolve something.
 	 */
 	private static String nothingUnresolvedLeft(String sql) {
 		Matcher matcher = PLACEHOLDER.matcher(sql);
 		while (matcher.find()) {
 			String reference = matcher.group(1).trim();
-			if ("CUBE".equals(reference) || reference.contains(".")) {
+			if (CubeRules.TABLE.equals(reference) || reference.contains(".")) {
 				throw new IllegalArgumentException("The generated SQL still holds '${" + reference
 						+ "}', which the database cannot read. Nothing resolves it in this cube.");
 			}
@@ -1245,7 +1247,7 @@ public class CubeSqlGenerator {
 	}
 
 	/** The node the main table is, in a cube's join tree. */
-	private static final String MAIN_TABLE = "CUBE";
+	private static final String MAIN_TABLE = "";
 
 	/** The internal aliases of the no-double-counting rewrite — plain identifiers, never reserved. */
 	private static final String KEYS = "__keys";
@@ -1416,7 +1418,7 @@ public class CubeSqlGenerator {
 
 		// A measure that reads a table and a lookup hanging off it - a line and the product it
 		// names - still has one value per row of the line. Read it at that table's grain, so the
-		// lookup's own edge, which is a one_to_many seen from the lookup, is not mistaken for
+		// lookup's own edge, which is a oneToMany seen from the lookup, is not mistaken for
 		// something that repeats the line.
 		String grain = grainTable(homes, joinByName, requiredJoins);
 		if (grain != null) {
@@ -1443,7 +1445,7 @@ public class CubeSqlGenerator {
 	 * through a "to many" edge — the join whose rows repeat the rows of the start table.
 	 *
 	 * <p>An edge walked down, parent to child, is the relationship the cube declares; walked up it
-	 * is the reverse, because a many_to_one seen from the other side is a one_to_many.
+	 * is the reverse, because a manyToOne seen from the other side is a oneToMany.
 	 */
 	private static String walkToMany(
 			String start,
@@ -1476,7 +1478,7 @@ public class CubeSqlGenerator {
 				}
 				if (relationship == null) continue;
 
-				if ("one_to_many".equals(relationship)) return multiplier;
+				if ("oneToMany".equals(relationship)) return multiplier;
 
 				seen.add(other);
 				queue.add(other);
@@ -1543,7 +1545,7 @@ public class CubeSqlGenerator {
 				} else if (!MAIN_TABLE.equals(node) && other.equals(parentOf(joinByName.get(node)))) {
 					relationship = reverseOf(relationshipOf(joinByName.get(node)));  // walked up
 				}
-				if (relationship == null || "one_to_many".equals(relationship)) continue;
+				if (relationship == null || "oneToMany".equals(relationship)) continue;
 
 				if (other.equals(target)) return true;
 				seen.add(other);
@@ -1553,49 +1555,37 @@ public class CubeSqlGenerator {
 		return false;
 	}
 
-	/** A join's parent, {@code CUBE} when it declares none — the shape every cube already uses. */
+	/** The join a join is reached via, the main table when it names none. */
 	private static String parentOf(Map<String, Object> join) {
-		return join == null ? MAIN_TABLE : Objects.toString(join.get("parent"), MAIN_TABLE);
+		return join == null ? MAIN_TABLE : Objects.toString(join.get("via"), MAIN_TABLE);
 	}
 
 	/**
-	 * A join's relationship, under its one name. The DSL accepts three spellings of each; a join
-	 * with none, or with a name nobody knows, counts as many_to_one, which is what the generator
-	 * has always assumed.
+	 * A join's relationship. A join with none, or with a word that is not one, counts as
+	 * manyToOne, which is what the generator has always assumed.
 	 */
 	private static String relationshipOf(Map<String, Object> join) {
-		String declared = join == null ? "" : Objects.toString(join.get("relationship"), "").trim().toLowerCase();
-		switch (declared) {
-			case "one_to_many":
-			case "has_many":
-			case "hasmany":
-				return "one_to_many";
-			case "one_to_one":
-			case "has_one":
-			case "hasone":
-				return "one_to_one";
-			default:
-				return "many_to_one";
-		}
+		String declared = join == null ? "" : Objects.toString(join.get("relationship"), "").trim();
+		return "oneToMany".equals(declared) || "oneToOne".equals(declared) ? declared : "manyToOne";
 	}
 
 	/** The same relationship seen from the other table. */
 	private static String reverseOf(String relationship) {
 		switch (relationship) {
-			case "one_to_many": return "many_to_one";
-			case "many_to_one": return "one_to_many";
-			default:            return relationship;
+			case "oneToMany": return "manyToOne";
+			case "manyToOne": return "oneToMany";
+			default:          return relationship;
 		}
 	}
 
-	/** True when this measure's value grows if its rows are repeated — and a number measure's. */
+	/** True when this measure's value grows if its rows are repeated — and a calculated measure's. */
 	private static boolean countsRows(String measName, CubeOptions cube, Deque<String> stack) {
 		Map<String, Object> meas = findMember(cube.getMeasures(), measName);
 		if (meas == null || stack.contains(measName)) return false;
 
-		String type = Objects.toString(meas.get("type"), "count").toLowerCase();
-		if ("sum".equals(type) || "avg".equals(type) || "count".equals(type)) return true;
-		if (!"number".equals(type)) return false;
+		String type = Objects.toString(meas.get("type"), "count").trim();
+		if ("sum".equals(type) || "average".equals(type) || "count".equals(type)) return true;
+		if (!"calculated".equals(type)) return false;
 
 		stack.addLast(measName);
 		try {
@@ -1621,7 +1611,7 @@ public class CubeSqlGenerator {
 		String sqlExpr = Objects.toString(meas.get("sql"), null);
 		if (sqlExpr == null) return tables;
 
-		if ("number".equals(Objects.toString(meas.get("type"), "count").toLowerCase())) {
+		if ("calculated".equals(Objects.toString(meas.get("type"), "count").trim())) {
 			stack.addLast(measName);
 			try {
 				Matcher matcher = PLACEHOLDER.matcher(sqlExpr);
@@ -1639,7 +1629,7 @@ public class CubeSqlGenerator {
 	}
 
 	/**
-	 * The main table's key, as a dimension flagged {@code primary_key} whose SQL is on the main
+	 * The main table's key, as a dimension flagged {@code primaryKey} whose SQL is on the main
 	 * table. Without one there is nothing to aggregate the multiplied measures once per, so the
 	 * query is refused rather than answered with a total that is too big.
 	 */
@@ -1651,7 +1641,7 @@ public class CubeSqlGenerator {
 
 		if (cube.getDimensions() != null) {
 			for (Map<String, Object> dim : cube.getDimensions()) {
-				if (!Boolean.parseBoolean(Objects.toString(dim.get("primary_key"), "false"))) continue;
+				if (!Boolean.parseBoolean(Objects.toString(dim.get("primaryKey"), "false"))) continue;
 				Set<String> tables = new LinkedHashSet<>();
 				String sqlExpr = resolveSql(dim, cubeRef);
 				detectReferencedTables(sqlExpr, cube, tables);
@@ -1663,7 +1653,7 @@ public class CubeSqlGenerator {
 
 		Map.Entry<String, String> first = multipliedBy.entrySet().iterator().next();
 		throw new IllegalArgumentException(refusal(first.getKey(), first.getValue(),
-				"Add a primary_key dimension on the cube's own table"));
+				"Add a primaryKey dimension on the cube's own table"));
 	}
 
 	/** The three things the rewrite cannot do, each a refusal naming the measure and the join. */
@@ -1726,7 +1716,7 @@ public class CubeSqlGenerator {
 					+ "dimension declared type 'time'.");
 		}
 
-		Object caseBlock = dim.get("case");
+		Object caseBlock = dim.get("cases");
 		if (!(caseBlock instanceof Map)) {
 			String sqlExpr = resolveSql(dim, cubeRef);
 			detectReferencedTables(sqlExpr, cube, referencedTables);
@@ -1757,27 +1747,24 @@ public class CubeSqlGenerator {
 				Map<String, Object> when = (Map<String, Object>) one;
 				String whenSql = Objects.toString(when.get("sql"), null);
 				if (whenSql == null) continue;
-				whenSql = whenSql.replace("${CUBE}", cubeRef);
+				whenSql = whenSql.replace(TABLE_PLACEHOLDER, cubeRef);
 				detectReferencedTables(whenSql, cube, referencedTables);
 				expr.append(" WHEN (").append(whenSql).append(") THEN ")
 						.append(CubeSqlDialect.stringLiteral(Objects.toString(when.get("label"), ""), vendor));
 			}
 		}
 
-		Object elseClause = caseMap.get("else");
-		if (elseClause instanceof Map) {
-			Object label = ((Map<String, Object>) elseClause).get("label");
-			if (label != null) {
-				expr.append(" ELSE ").append(CubeSqlDialect.stringLiteral(label.toString(), vendor));
-			}
+		Object otherwise = caseMap.get("otherwise");
+		if (otherwise != null) {
+			expr.append(" ELSE ").append(CubeSqlDialect.stringLiteral(otherwise.toString(), vendor));
 		}
 
 		return expr.append(" END").toString();
 	}
 
 	/**
-	 * A measure's full SQL expression: its aggregate, its {@code filters} folded into that
-	 * aggregate, and — for a calculated {@code number} measure — every {@code ${OtherMeasure}}
+	 * A measure's full SQL expression: its aggregate, its {@code where} folded into that
+	 * aggregate, and — for a {@code calculated} measure — every {@code ${OtherMeasure}}
 	 * replaced by that measure's own full expression.
 	 *
 	 * @param stack the measures being expanded, innermost last, so a reference cycle is named
@@ -1804,7 +1791,7 @@ public class CubeSqlGenerator {
 			throw new IllegalArgumentException(CubeRules.cycleMessage(measName, cycle));
 		}
 
-		String type = Objects.toString(meas.get("type"), "count").toLowerCase();
+		String type = Objects.toString(meas.get("type"), "count").trim();
 		if (!MEASURE_TYPES.contains(type)) {
 			throw new IllegalArgumentException(CubeRules.unknownMeasureType(measName, type));
 		}
@@ -1812,7 +1799,7 @@ public class CubeSqlGenerator {
 		String explicitSql = Objects.toString(meas.get("sql"), null);
 		String sqlExpr = resolveSql(meas, cubeRef);
 
-		if ("number".equals(type)) {
+		if ("calculated".equals(type)) {
 			// Already an aggregate expression: it is not wrapped and it is not in GROUP BY. Each
 			// ${OtherMeasure} becomes that measure's own full expression, filters and casts included.
 			stack.addLast(measName);
@@ -1884,25 +1871,18 @@ public class CubeSqlGenerator {
 	}
 
 	/**
-	 * A measure's {@code filters}, as one standard-SQL condition: each filter's own SQL in its own
+	 * A measure's {@code where}, as one standard-SQL condition: each condition in its own
 	 * parentheses, joined with AND. Null when the measure has none.
 	 */
-	@SuppressWarnings("unchecked")
 	private static String filterCondition(
 			Map<String, Object> meas,
 			CubeOptions cube,
 			String cubeRef,
 			Set<String> referencedTables) {
 
-		Object raw = meas.get("filters");
-		if (!(raw instanceof List)) return null;
-
 		List<String> conditions = new ArrayList<>();
-		for (Object one : (List<Object>) raw) {
-			if (!(one instanceof Map)) continue;
-			String filterSql = Objects.toString(((Map<String, Object>) one).get("sql"), null);
-			if (filterSql == null) continue;
-			filterSql = filterSql.replace("${CUBE}", cubeRef);
+		for (String filterSql : CubeRules.texts(meas.get("where"))) {
+			filterSql = filterSql.replace(TABLE_PLACEHOLDER, cubeRef);
 			// A filter on a joined table brings that join, exactly as a dimension would.
 			detectReferencedTables(filterSql, cube, referencedTables);
 			conditions.add("(" + filterSql + ")");
@@ -1920,7 +1900,7 @@ public class CubeSqlGenerator {
 	 * engines cannot use the same one. COUNT, COUNT DISTINCT, MIN and MAX keep the column's own
 	 * type.
 	 *
-	 * <p>A measure's {@code filters} become a {@code CASE} inside the aggregate — the standard way
+	 * <p>A measure's {@code where} becomes a {@code CASE} inside the aggregate — the standard way
 	 * to aggregate part of the rows without a second query.
 	 */
 	private static String aggregate(String type, String sqlExpr, boolean hasExplicitSql, String condition,
@@ -1938,13 +1918,13 @@ public class CubeSqlGenerator {
 		switch (type) {
 			case "sum":
 				return "CAST(SUM(" + value + ") AS " + decimal + ")";
-			case "avg":
+			case "average":
 				return "CAST(AVG(CAST(" + value + " AS " + decimal + ")) AS " + decimal + ")";
-			case "min":
+			case "minimum":
 				return "MIN(" + value + ")";
-			case "max":
+			case "maximum":
 				return "MAX(" + value + ")";
-			case "count_distinct":
+			case "countUnique":
 				return "COUNT(DISTINCT " + value + ")";
 			case "count":
 			default:
@@ -1962,25 +1942,22 @@ public class CubeSqlGenerator {
 	}
 
 	/**
-	 * Walks the parent chain for a join, adding all ancestors before the join itself.
-	 * The cube source is the root, identified by parent value 'CUBE' (or missing parent,
-	 * which defaults to 'CUBE' for backward compatibility with single-level cubes).
+	 * Walks the via chain for a join, adding all ancestors before the join itself.
+	 * The cube source is the root: a join with no via hangs off it.
 	 *
-	 * Example: if Categories has parent=Products and Products has parent='Order Details',
+	 * Example: if Categories has via Products and Products has via 'Order Details',
 	 * calling this with joinName='Categories' adds in order: 'Order Details', 'Products', 'Categories'.
 	 */
 	private static void addJoinAndAncestors(
 			String joinName,
 			Map<String, Map<String, Object>> joinByName,
 			Set<String> requiredJoins) {
-		if (joinName == null || joinName.isEmpty() || "CUBE".equals(joinName)) return;
+		if (joinName == null || joinName.isEmpty()) return;
 		if (requiredJoins.contains(joinName)) return; // already added
 		Map<String, Object> join = joinByName.get(joinName);
 		if (join == null) return; // unknown join — silently skip
-		// Recurse to parent FIRST so parent is added before child in iteration order.
-		// Backward compatibility: missing parent defaults to 'CUBE' (L1 join).
-		String parent = Objects.toString(join.get("parent"), "CUBE");
-		addJoinAndAncestors(parent, joinByName, requiredJoins);
+		// Recurse to the via join FIRST so it is added before this one in iteration order.
+		addJoinAndAncestors(parentOf(join), joinByName, requiredJoins);
 		requiredJoins.add(joinName);
 	}
 
@@ -2007,7 +1984,7 @@ public class CubeSqlGenerator {
 			sql = Objects.toString(member.get("name"), null);
 		}
 		if (sql != null) {
-			sql = sql.replace("${CUBE}", cubeRef);
+			sql = sql.replace(TABLE_PLACEHOLDER, cubeRef);
 		}
 		return sql;
 	}

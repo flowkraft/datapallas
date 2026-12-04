@@ -3583,7 +3583,7 @@ return ctx.dbSql.rows(sql)`,
       }, { rid: d26ReportId, cid: d26ComponentId });
 
       expect(d26Drill.data.length).toBeGreaterThan(0);
-      // Its columns are the measure's own drill_members.
+      // Its columns are the measure's own drillDown fields.
       expect(Number(d26Drill.data[0].OrderID)).toBeGreaterThan(0);
       expect(Number(d26Drill.data[0].OrderValue)).toBeGreaterThan(0);
     } finally {

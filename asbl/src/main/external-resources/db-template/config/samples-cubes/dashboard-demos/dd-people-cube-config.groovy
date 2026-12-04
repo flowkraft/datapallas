@@ -10,11 +10,11 @@
 // ones who left. Average Salary is the yearly base salary of the people still
 // here: a former employee's last salary is not what anybody is paid today.
 //
-// Joins, both many_to_one, so no measure is multiplied: dash_demo.departments
+// Joins, both manyToOne, so no measure is multiplied: dash_demo.departments
 // on department_id and dash_demo.geo_cities on city_id. The generator writes
 // them as LEFT joins.
 //
-// Leaver Rate is a measure of measures (type 'number'): the leavers as a share
+// Leaver Rate is a measure of measures (type 'calculated'): the leavers as a share
 // of everybody, so it follows the split - by department it is that department's
 // own. Monthly pay (dash_demo.payroll_lines) is another grain, one row per
 // person per month, and is not mixed in here.
@@ -29,146 +29,122 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'dash_demo.employees'
-  title 'Demo People'
+  table 'dash_demo.employees'
+  label 'Demo People'
   description 'Headcount, leavers and salaries, by department, level, job title, country and hire or leave month'
   currency 'EUR'
 
-  join {
-    name 'dash_demo.departments'
-    title 'Departments'
+  join('dash_demo.departments') {
+    label 'Departments'
     description 'The department the employee is in'
-    sql '${CUBE}.department_id = dash_demo.departments.department_id'
-    relationship 'many_to_one'
+    on '${table}.department_id = dash_demo.departments.department_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'dash_demo.geo_cities'
-    title 'Cities'
+  join('dash_demo.geo_cities') {
+    label 'Cities'
     description 'The city the employee works in, and the country it is in'
-    sql '${CUBE}.city_id = dash_demo.geo_cities.city_id'
-    relationship 'many_to_one'
+    on '${table}.city_id = dash_demo.geo_cities.city_id'
+    relationship 'manyToOne'
   }
 
-  dimension {
-    name 'EmployeeId'
-    title 'Employee'
+  dimension('EmployeeId') {
+    label 'Employee'
     description 'The employee number'
-    sql '${CUBE}.employee_id'
+    sql '${table}.employee_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'Name'
-    title 'Name'
+  dimension('Name') {
+    label 'Name'
     description 'The employee'
-    sql '${CUBE}.name'
+    sql '${table}.name'
     type 'string'
   }
-  dimension {
-    name 'HiredAt'
-    title 'Hired'
+  dimension('HiredAt') {
+    label 'Hired'
     description 'When the employee joined. Group it by month, quarter or year'
-    sql '${CUBE}.hire_date'
+    sql '${table}.hire_date'
     type 'time'
   }
-  dimension {
-    name 'LeftAt'
-    title 'Left'
+  dimension('LeftAt') {
+    label 'Left'
     description 'When the employee left. Empty for the people still here'
-    sql '${CUBE}.termination_date'
+    sql '${table}.termination_date'
     type 'time'
   }
-  dimension {
-    name 'Department'
-    title 'Department'
+  dimension('Department') {
+    label 'Department'
     description 'Sales, Marketing, Engineering, Finance, HR, Customer Support, Warehouse or Management'
     sql 'dash_demo.departments.name'
     type 'string'
   }
-  dimension {
-    name 'JobTitle'
-    title 'Job Title'
+  dimension('JobTitle') {
+    label 'Job Title'
     description 'What the employee does'
-    sql '${CUBE}.job_title'
+    sql '${table}.job_title'
     type 'string'
   }
-  dimension {
-    name 'Level'
-    title 'Level'
+  dimension('Level') {
+    label 'Level'
     description 'The pay level, from L1 to L6'
-    sql '${CUBE}.level'
+    sql '${table}.level'
     type 'string'
   }
-  dimension {
-    name 'EmploymentType'
-    title 'Employment Type'
+  dimension('EmploymentType') {
+    label 'Employment Type'
     description 'full_time or part_time'
-    sql '${CUBE}.employment_type'
+    sql '${table}.employment_type'
     type 'string'
   }
-  dimension {
-    name 'LeaveReason'
-    title 'Leave Reason'
+  dimension('LeaveReason') {
+    label 'Leave Reason'
     description 'Why the employee left: resignation, dismissal, retirement or end_of_contract'
-    sql '${CUBE}.termination_reason'
+    sql '${table}.termination_reason'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the employee works in'
     sql 'dash_demo.geo_cities.country'
     type 'string'
   }
 
-  measure {
-    name 'Employees'
-    title 'Employees'
+  measure('Employees') {
+    label 'Employees'
     description 'Everybody in the answer, the people still here and the ones who left'
     type 'count'
   }
-  measure {
-    name 'Headcount'
-    title 'Headcount'
+  measure('Headcount') {
+    label 'Headcount'
     description 'The people still here. PICK THIS WHEN: the question is how many people work here now'
     type 'count'
-    filters {
-      filter sql: '${CUBE}.termination_date IS NULL'
-    }
+    where '${table}.termination_date IS NULL'
   }
-  measure {
-    name 'Leavers'
-    title 'Leavers'
+  measure('Leavers') {
+    label 'Leavers'
     description 'The people who left'
     type 'count'
-    filters {
-      filter sql: '${CUBE}.termination_date IS NOT NULL'
-    }
+    where '${table}.termination_date IS NOT NULL'
   }
-  measure {
-    name 'LeaverRatePct'
-    title 'Leaver Rate'
+  measure('LeaverRatePct') {
+    label 'Leaver Rate'
     description 'The leavers as a share of everybody in the answer, a fraction from 0.0 to 1.0 shown as a percentage. PICK THIS WHEN: comparing departments of different sizes'
     sql '1.0 * ${Leavers} / NULLIF(${Employees}, 0)'
-    type 'number'
+    type 'calculated'
     format 'percent'
   }
-  measure {
-    name 'AvgSalary'
-    title 'Average Salary'
+  measure('AvgSalary') {
+    label 'Average Salary'
     description 'The yearly base salary of the people still here, on average'
-    sql '${CUBE}.base_salary_annual'
-    type 'avg'
+    sql '${table}.base_salary_annual'
+    type 'average'
     format 'currency'
-    filters {
-      filter sql: '${CUBE}.termination_date IS NULL'
-    }
+    where '${table}.termination_date IS NULL'
   }
 
-  segment {
-    name 'still_here'
-    title 'Still here'
+  segment('still_here') {
+    label 'Still here'
     description 'The people who have not left'
-    sql '${CUBE}.termination_date IS NULL'
+    where '${table}.termination_date IS NULL'
   }
 }

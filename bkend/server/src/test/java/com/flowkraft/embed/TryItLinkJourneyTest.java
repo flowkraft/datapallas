@@ -395,10 +395,10 @@ class TryItLinkJourneyTest {
 
 		Files.writeString(cubeDir.resolve(CUBE + "-cube-config.groovy"), String.join("\n",
 				"cube {",
-				"  sql_table 'try_it_sales'",
-				"  dimension { name 'Id'; sql '${CUBE}.id'; type 'number'; primary_key true }",
-				"  dimension { name 'Country'; sql '${CUBE}.country'; type 'string' }",
-				"  measure { name 'Revenue'; type 'sum'; sql '${CUBE}.amount' }",
+				"  table 'try_it_sales'",
+				"  dimension('Id') { sql '${table}.id'; type 'number'; primaryKey true }",
+				"  dimension('Country') { sql '${table}.country'; type 'string' }",
+				"  measure('Revenue') { type 'sum'; sql '${table}.amount' }",
 				"}",
 				""));
 	}

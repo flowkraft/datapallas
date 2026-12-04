@@ -200,7 +200,7 @@ class AccessFilterFrozenChainTest {
 				"and it names nobody - a value frozen in here would be shown to every viewer:\n" + frozenSql);
 
 		// The condition is the generator's, in its own brackets, and it is in the exported text.
-		// Matched rather than compared, because how ${CUBE} is written - the table's name or an
+		// Matched rather than compared, because how ${table} is written - the table's name or an
 		// alias - is the generator's business and this test is about the brackets around it.
 		assertTrue(frozenSql.matches("(?s).*\\([^()]*agent_email = \\$\\{dp_user_email\\}\\).*"),
 				"the access filter travelled into the export, bracketed:\n" + frozenSql);
@@ -335,11 +335,11 @@ class AccessFilterFrozenChainTest {
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(String.join("\n",
 				"cube {",
-				"  sql_table 'af_tickets'",
-				"  access_filter '${CUBE}.agent_email = ${dp_user_email}'",
-				"  dimension { name 'Id'; sql '${CUBE}.id'; type 'number'; primary_key true }",
-				"  dimension { name 'AgentEmail'; sql '${CUBE}.agent_email'; type 'string' }",
-				"  measure { name 'Tickets'; type 'count' }",
+				"  table 'af_tickets'",
+				"  accessFilter '${table}.agent_email = ${dp_user_email}'",
+				"  dimension('Id') { sql '${table}.id'; type 'number'; primaryKey true }",
+				"  dimension('AgentEmail') { sql '${table}.agent_email'; type 'string' }",
+				"  measure('Tickets') { type 'count' }",
 				"}"));
 
 		Map<String, Object> request = new LinkedHashMap<>();

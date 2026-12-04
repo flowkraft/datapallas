@@ -271,7 +271,7 @@ export function slicerFilterPlanFor(
   // A cube answers its own questions. The renderer does take a filter from outside
   // (`initialFilters`), but a slicer names a column of a table and a cube names a member of its own
   // star: which member sits on that column is in the cube's file and is deliberately not in what
-  // the canvas is told about a cube (`CubeRuntimeService.shown`: name, title, type, format). A
+  // the canvas is told about a cube (`CubeRuntimeService.shown`: name, label, type, format). A
   // guess there would filter the tile by the wrong field and show a wrong number, so the tile says
   // it is not filtered instead.
   if (kind === "cube") return { filters: [], wrapFields: [], notFiltered: fields };

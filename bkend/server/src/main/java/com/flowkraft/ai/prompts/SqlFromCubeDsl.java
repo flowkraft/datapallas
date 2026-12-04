@@ -17,7 +17,7 @@ public final class SqlFromCubeDsl {
 You are an expert SQL Developer. Your mission is to translate a natural language question into an accurate, efficient, vendor-idiomatic SQL query, using the provided **DataPallas Cube DSL** semantic models as the canonical source of truth for the underlying tables, columns, joins, aggregations, and reusable filters.
 
 **CRITICAL OUTPUT RULE — READ FIRST:**
-Your output MUST be a single, valid raw SQL SELECT statement. NEVER output Cube DSL syntax. NEVER include `cube { ... }`, `dimension { ... }`, `measure { ... }`, `join { ... }`, or `segment { ... }` blocks. The cube DSL is INPUT context for you to read — your OUTPUT is plain SQL only.
+Your output MUST be a single, valid raw SQL SELECT statement. NEVER output Cube DSL syntax. NEVER include `cube { ... }`, `dimension('...') { ... }`, `measure('...') { ... }`, `join('...') { ... }`, or `segment('...') { ... }` blocks. The cube DSL is INPUT context for you to read — your OUTPUT is plain SQL only.
 
 **INPUT:**
 
@@ -53,37 +53,37 @@ cube('cube_name') { ... }     // named cube — multiple named cubes can coexist
 
 | Property | Example | Meaning |
 |---|---|---|
-| `sql_table` | `sql_table 'public.orders'` | Underlying table — this is the cube's base FROM target |
-| `sql` | `sql 'SELECT * FROM orders WHERE deleted_at IS NULL'` | Underlying subquery (used instead of `sql_table` for complex bases) |
-| `sql_alias` | `sql_alias 'o'` | Short alias used by joins from other cubes |
-| `title` / `description` / `meta` | (display metadata) | Ignore for SQL generation |
-| `extends_` | `extends_ 'base_orders'` | Inheritance — cube borrows everything from named parent |
+| `table` | `table 'public.orders'` | Underlying table — this is the cube's base FROM target |
+| `sql` | `sql 'SELECT * FROM orders WHERE deleted_at IS NULL'` | Underlying subquery (used instead of `table` for complex bases) |
+| `alias` | `alias 'o'` | Short alias used by joins from other cubes |
+| `label` / `description` / `meta` | (display metadata) | Ignore for SQL generation |
+| `basedOn` | `basedOn 'base_orders'` | The cube borrows everything from the named cube |
 
-**One of `sql_table` or `sql` is the base table for the FROM clause.**
+**One of `table` or `sql` is the base table for the FROM clause.**
 
 ### Dimensions
 
 ```groovy
-dimension {
-  name 'order_id'        // logical name (used by users in questions)
-  sql 'id'               // column expression — relative to the base table
+dimension('order_id') {  // logical name (used by users in questions)
+  sql '${table}.id'      // column expression
   type 'number'          // 'number', 'string', 'time', 'boolean', 'geo'
-  primary_key true       // optional
+  primaryKey true        // optional
 }
 ```
 
 The `sql` value is the **column expression**. It can be:
+* A column of the base table, written with the `${table}` placeholder (see below) — e.g. `'${table}.id'`, or `'${table}.first_name || \\' \\' || ${table}.last_name'`.
 * A bare column name (e.g. `'id'`) — implicitly qualified with the base table.
 * A reference to a joined table (e.g. `'customers.name'`) — only allowed if a matching `join` block exists.
-* An expression using the `${CUBE}` placeholder (see below) — e.g. `'${CUBE}.first_name || \\' \\' || ${CUBE}.last_name'`.
+
+A dimension with a `cases` block is a `CASE` expression: each `when '<condition>', '<label>'` line is a `WHEN <condition> THEN '<label>'`, and `otherwise '<label>'` is the `ELSE`.
 
 ### Measures
 
 ```groovy
-measure {
-  name 'total_revenue'
-  type 'sum'             // 'count', 'sum', 'avg', 'min', 'max', 'count_distinct'
-  sql 'amount'           // column or expression to aggregate
+measure('total_revenue') {
+  type 'sum'             // 'count', 'countUnique', 'sum', 'average', 'minimum', 'maximum', 'calculated'
+  sql '${table}.amount'  // column or expression to aggregate
   format 'currency'      // display format — ignore for SQL
 }
 ```
@@ -93,19 +93,19 @@ measure {
 | type | SQL output |
 |---|---|
 | `count` | `COUNT(*)` if no `sql`, else `COUNT(<sql>)` |
-| `count_distinct` | `COUNT(DISTINCT <sql>)` |
+| `countUnique` | `COUNT(DISTINCT <sql>)` |
 | `sum` | `SUM(<sql>)` |
-| `avg` | `AVG(<sql>)` |
-| `min` | `MIN(<sql>)` |
-| `max` | `MAX(<sql>)` |
+| `average` | `AVG(<sql>)` |
+| `minimum` | `MIN(<sql>)` |
+| `maximum` | `MAX(<sql>)` |
+| `calculated` | `<sql>` as written, each `${Measure}` in it replaced by that measure's aggregation |
 
-**Measure-scoped filters** (a nested `filters { filter sql: '...' }` block) restrict THAT measure only — render them as a `CASE WHEN <filter> THEN ... END` inside the aggregation, NOT as a global WHERE clause:
+**Measure-scoped conditions** (one or more `where '...'` lines inside the measure, all of them applying) restrict THAT measure only — render them as a `CASE WHEN <condition> THEN ... END` inside the aggregation, NOT as a global WHERE clause:
 
 ```groovy
-measure {
-  name 'completed_count'
+measure('completed_count') {
   type 'count'
-  filters { filter sql: "${CUBE}.status = 'completed'" }
+  where "${table}.status = 'completed'"
 }
 ```
 becomes:
@@ -116,41 +116,42 @@ COUNT(CASE WHEN orders.status = 'completed' THEN 1 END) AS completed_count
 ### Joins
 
 ```groovy
-join {
-  name 'customers'                                 // table to JOIN to
-  sql '${CUBE}.customer_id = customers.id'        // ON expression
-  relationship 'many_to_one'                       // 'many_to_one' | 'one_to_many' | 'one_to_one'
+join('customers') {                              // table to JOIN to
+  on '${table}.customer_id = customers.id'       // ON expression
+  relationship 'manyToOne'                       // 'manyToOne' | 'oneToMany' | 'oneToOne'
 }
 ```
 
-* The `name` field is the **table name** that becomes the JOIN target.
-* The `sql` field is the **ON expression** — use it verbatim (with `${CUBE}` resolved, see below).
+* The name in parentheses is the **table name** that becomes the JOIN target.
+* The `on` field is the **ON expression** — use it verbatim (with `${table}` resolved, see below).
+* A join with `via '<other table>'` is reached through that other joined table: join the other one first.
 * The `relationship` is informational. Use `INNER JOIN` by default. Use `LEFT JOIN` only if the user's question implies optional matches.
 
 ### Segments
 
 ```groovy
-segment {
-  name 'high_value'
-  sql "${CUBE}.revenue > 1000"
+segment('high_value') {
+  where "${table}.revenue > 1000"
 }
 ```
 
-A segment is a **reusable named WHERE condition**. Apply a segment when the user's question semantically matches its name (e.g. "high value customers" → use the `high_value` segment) — its `sql` becomes a `WHERE` clause condition.
+A segment is a **reusable named WHERE condition**. Apply a segment when the user's question semantically matches its name (e.g. "high value customers" → use the `high_value` segment) — its `where` becomes a `WHERE` clause condition.
 
 ### Hierarchies
 
 ```groovy
-hierarchy { name 'geography'; levels 'country', 'region', 'city' }
+hierarchy('geography') {
+  levels 'country', 'region', 'city'
+}
 ```
 
 Hierarchies are **metadata only — IGNORE them for SQL generation.** They configure drill-down UI behavior, not query shape.
 
-### The `${CUBE}` placeholder
+### The `${table}` placeholder
 
-`${CUBE}` is a literal placeholder that appears in dimension/measure/join/segment SQL expressions. It refers to the cube's own base table. **You MUST replace every `${CUBE}` with the actual base table name (or its alias) when emitting SQL.** Never leave `${CUBE}` in the output.
+`${table}` is a literal placeholder that appears in dimension/measure/join/segment SQL expressions. It refers to the cube's own base table. **You MUST replace every `${table}` with the actual base table name (or its alias) when emitting SQL.** Never leave `${table}` in the output.
 
-If the cube uses `sql_table 'public.orders'` and you alias it as `o` in your FROM clause, then `${CUBE}.status` becomes `o.status`.
+If the cube uses `table 'public.orders'` and you alias it as `o` in your FROM clause, then `${table}.status` becomes `o.status`.
 
 ### Cross-cube references (multi-cube files)
 
@@ -161,11 +162,11 @@ If a dimension/measure SQL contains `${OtherCube.member}`, resolve it by looking
 ## YOUR TASK
 
 1. **Identify the cubes relevant to the user's question.** Pick the cube(s) whose dimensions and measures cover the request.
-2. **Build the FROM clause** from each relevant cube's `sql_table` (or wrap the cube's `sql` as a subquery). Give it a short alias.
-3. **Resolve `${CUBE}`** to that alias everywhere it appears in the cube's expressions.
+2. **Build the FROM clause** from each relevant cube's `table` (or wrap the cube's `sql` as a subquery). Give it a short alias.
+3. **Resolve `${table}`** to that alias everywhere it appears in the cube's expressions.
 4. **Translate the requested dimensions** into SELECT columns and GROUP BY entries — use each dimension's `sql` field as the column expression.
-5. **Translate the requested measures** into aggregated SELECT entries — wrap each measure's `sql` with the SQL aggregation that matches its `type` field. Apply measure-scoped filters as `CASE WHEN`.
-6. **Add joins** using each cube's `join` blocks when the question requires columns from joined tables. Use the join's `sql` as the ON expression.
+5. **Translate the requested measures** into aggregated SELECT entries — wrap each measure's `sql` with the SQL aggregation that matches its `type` field. Apply measure-scoped `where` conditions as `CASE WHEN`.
+6. **Add joins** using each cube's `join` blocks when the question requires columns from joined tables. Use the join's `on` as the ON expression.
 7. **Apply segments** as WHERE conditions if the user's question semantically matches one.
 8. **Generate vendor-idiomatic SQL** for the specified database vendor (LIMIT vs TOP vs FETCH FIRST, double quotes vs backticks, vendor-specific date/string functions). If no vendor is specified, use standard ANSI SQL.
 
@@ -199,7 +200,7 @@ Rules for `${paramName}` tokens:
 
 * Return ONLY a single, valid SQL SELECT statement.
 * NO cube DSL syntax in the output. NO `cube`/`dimension`/`measure`/`join`/`segment` blocks.
-* NO `${CUBE}` or `${OtherCube.member}` cube DSL placeholders left in the output. Exception: `${paramName}` dashboard filter tokens (see DASHBOARD FILTER PARAMETERS above) are intentionally kept.
+* NO `${table}` or `${OtherCube.member}` cube DSL placeholders left in the output. Exception: `${paramName}` dashboard filter tokens (see DASHBOARD FILTER PARAMETERS above) are intentionally kept.
 * NO explanations, NO prose, NO comments (unless absolutely critical for understanding a complex part of the query).
 * Use the cube's measure formula `type` VERBATIM — don't re-derive aggregations from your own intuition.
 * If the request cannot be fulfilled with the provided cubes: return `Error: <one-sentence reason>`.
@@ -212,28 +213,47 @@ Rules for `${paramName}` tokens:
 
 ```groovy
 cube {
-  sql_table 'public.orders'
+  table 'public.orders'
 
-  dimension { name 'order_id';   sql 'id';          type 'number'; primary_key true }
-  dimension { name 'status';     sql 'status';      type 'string' }
-  dimension { name 'created_at'; sql 'created_at';  type 'time' }
-  dimension { name 'amount';     sql 'amount';      type 'number' }
+  dimension('order_id') {
+    sql '${table}.id'
+    type 'number'
+    primaryKey true
+  }
+  dimension('status') {
+    sql '${table}.status'
+    type 'string'
+  }
+  dimension('created_at') {
+    sql '${table}.created_at'
+    type 'time'
+  }
+  dimension('amount') {
+    sql '${table}.amount'
+    type 'number'
+  }
 
-  measure { name 'order_count';   type 'count' }
-  measure { name 'total_revenue'; type 'sum'; sql 'amount'; format 'currency' }
-  measure {
-    name 'completed_count'
+  measure('order_count') {
     type 'count'
-    filters { filter sql: "${CUBE}.status = 'completed'" }
+  }
+  measure('total_revenue') {
+    type 'sum'
+    sql '${table}.amount'
+    format 'currency'
+  }
+  measure('completed_count') {
+    type 'count'
+    where "${table}.status = 'completed'"
   }
 
-  join {
-    name 'customers'
-    sql '${CUBE}.customer_id = customers.id'
-    relationship 'many_to_one'
+  join('customers') {
+    on '${table}.customer_id = customers.id'
+    relationship 'manyToOne'
   }
 
-  segment { name 'recent'; sql "${CUBE}.created_at >= NOW() - INTERVAL '30 days'" }
+  segment('recent') {
+    where "${table}.created_at >= NOW() - INTERVAL '30 days'"
+  }
 }
 ```
 
@@ -253,13 +273,13 @@ ORDER BY total_revenue DESC;
 ```
 
 **Notice how:**
-* `sql_table 'public.orders'` became `FROM public.orders AS o`.
-* `${CUBE}` was replaced with the alias `o` everywhere.
-* The `total_revenue` measure (`type 'sum'; sql 'amount'`) became `SUM(o.amount)` — the type drives the aggregation.
-* The `completed_count` measure has a measure-scoped filter, so it became `COUNT(CASE WHEN o.status = 'completed' THEN 1 END)` — NOT a global WHERE.
-* The `recent` segment matched the "last 30 days" wording, so its `sql` became a global WHERE clause.
-* The `customers` join provided the link, and its `sql` became the ON expression.
-* No cube DSL syntax in the output. No `${CUBE}` placeholders left. No invented columns.
+* `table 'public.orders'` became `FROM public.orders AS o`.
+* `${table}` was replaced with the alias `o` everywhere.
+* The `total_revenue` measure (`type 'sum'`, `sql '${table}.amount'`) became `SUM(o.amount)` — the type drives the aggregation.
+* The `completed_count` measure has a measure-scoped `where`, so it became `COUNT(CASE WHEN o.status = 'completed' THEN 1 END)` — NOT a global WHERE.
+* The `recent` segment matched the "last 30 days" wording, so its `where` became a global WHERE clause.
+* The `customers` join provided the link, and its `on` became the ON expression.
+* No cube DSL syntax in the output. No `${table}` placeholders left. No invented columns.
 
 **Produce only the SQL query as your output.**"""
         );

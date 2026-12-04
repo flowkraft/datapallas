@@ -168,7 +168,7 @@ export async function executeQuery(
 ): Promise<QueryResult> {
   console.log('[executeQuery] FETCH-START sql=' + sql.slice(0, 80));
 
-  // A cube's access_filter, and any widget SQL that names ${dp_…}, reaches this one place with
+  // A cube's accessFilter, and any widget SQL that names ${dp_…}, reaches this one place with
   // its placeholders still in it - that is what the generated text is meant to carry, so that the
   // published dashboard binds the person looking at it. Here there is no such person: the author
   // is running their own SQL, so the author's own values are the ones bound, and the canvas shows

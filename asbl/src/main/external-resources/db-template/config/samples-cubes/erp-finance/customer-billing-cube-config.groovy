@@ -5,7 +5,7 @@
 // A file can hold one cube, the way the other files in this folder do, or
 // several, each under its own name: cube('customer-invoices') { ... }. This one
 // holds the two cubes of billing, because they are read together, and each is
-// still a cube of its own - its own id, title, hints and SQL. Whoever asks for
+// still a cube of its own - its own id, label, hints and SQL. Whoever asks for
 // one says which by its name (cubeName); a file of named cubes has no cube to
 // fall back on, so a request that names none is refused with the names it has.
 //
@@ -22,11 +22,11 @@
 // What it holds: one row per invoice, with the customer it was sent to and —
 // through the invoice lines — what was on it.
 //
-// Joins: cube_demo.erp_customers on customer_id, many_to_one, and
-// cube_demo.erp_invoice_lines on invoice_id, one_to_many. Both are LEFT joins,
+// Joins: cube_demo.erp_customers on customer_id, manyToOne, and
+// cube_demo.erp_invoice_lines on invoice_id, oneToMany. Both are LEFT joins,
 // so an invoice with no lines yet still counts.
 //
-// Grain: one row per invoice. The one_to_many join to the lines repeats an
+// Grain: one row per invoice. The oneToMany join to the lines repeats an
 // invoice once per line, and the generator handles that by itself: Invoices and
 // Invoiced are worked out once per invoice in a WITH, while LineAmount and Units
 // are summed over the lines. Ticking Item brings the lines in, and the total
@@ -50,165 +50,144 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube('customer-invoices') {
-  sql_table 'cube_demo.erp_invoices'
-  title 'Customer Invoices'
+  table 'cube_demo.erp_invoices'
+  label 'Customer Invoices'
   description 'What was invoiced, to whom, and where each invoice stands'
   currency 'EUR'
 
-  join {
-    name 'cube_demo.erp_customers'
-    title 'Customers'
+  join('cube_demo.erp_customers') {
+    label 'Customers'
     description 'The customer the invoice was sent to'
-    sql '${CUBE}.customer_id = cube_demo.erp_customers.customer_id'
-    relationship 'many_to_one'
+    on '${table}.customer_id = cube_demo.erp_customers.customer_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'cube_demo.erp_invoice_lines'
-    title 'Invoice Lines'
+  join('cube_demo.erp_invoice_lines') {
+    label 'Invoice Lines'
     description 'The lines of the invoice'
-    sql '${CUBE}.invoice_id = cube_demo.erp_invoice_lines.invoice_id'
-    relationship 'one_to_many'
+    on '${table}.invoice_id = cube_demo.erp_invoice_lines.invoice_id'
+    relationship 'oneToMany'
   }
 
-  dimension {
-    name 'InvoiceId'
-    title 'Invoice Id'
+  dimension('InvoiceId') {
+    label 'Invoice Id'
     description 'The invoice number'
-    sql '${CUBE}.invoice_id'
+    sql '${table}.invoice_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'InvoiceNo'
-    title 'Invoice No'
+  dimension('InvoiceNo') {
+    label 'Invoice No'
     description 'The invoice number as it is printed'
-    sql '${CUBE}.invoice_no'
+    sql '${table}.invoice_no'
     type 'string'
   }
-  dimension {
-    name 'Status'
-    title 'Status'
+  dimension('Status') {
+    label 'Status'
     description 'Paid, Open or Overdue'
-    sql '${CUBE}.status'
+    sql '${table}.status'
     type 'string'
   }
-  dimension {
-    name 'IssueDate'
-    title 'Issued'
+  dimension('IssueDate') {
+    label 'Issued'
     description 'The day the invoice was issued'
-    sql '${CUBE}.issue_date'
+    sql '${table}.issue_date'
     type 'time'
   }
-  dimension {
-    name 'DueDate'
-    title 'Due'
+  dimension('DueDate') {
+    label 'Due'
     description 'The day the invoice is due'
-    sql '${CUBE}.due_date'
+    sql '${table}.due_date'
     type 'time'
   }
-  dimension {
-    name 'Customer'
-    title 'Customer'
+  dimension('Customer') {
+    label 'Customer'
     description 'The customer the invoice was sent to'
     sql 'cube_demo.erp_customers.name'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the customer is in'
     sql 'cube_demo.erp_customers.country'
     type 'string'
   }
-  dimension {
-    name 'PaymentTermsDays'
-    title 'Payment Terms (days)'
+  dimension('PaymentTermsDays') {
+    label 'Payment Terms (days)'
     description 'How many days the customer has to pay'
     sql 'cube_demo.erp_customers.payment_terms_days'
     type 'number'
   }
-  dimension {
-    name 'CreditLimit'
-    title 'Credit Limit'
+  dimension('CreditLimit') {
+    label 'Credit Limit'
     description 'How much credit the customer is allowed'
     sql 'cube_demo.erp_customers.credit_limit'
     type 'number'
   }
-  dimension {
-    name 'Item'
-    title 'Item'
+  dimension('Item') {
+    label 'Item'
     description 'The item on the invoice line'
     sql 'cube_demo.erp_invoice_lines.item'
     type 'string'
   }
 
-  measure {
-    name 'Invoices'
-    title 'Invoices'
+  measure('Invoices') {
+    label 'Invoices'
     description 'How many invoices there are. An invoice with five lines still counts once'
     type 'count'
   }
-  measure {
-    name 'Invoiced'
-    title 'Invoiced'
+  measure('Invoiced') {
+    label 'Invoiced'
     description 'What was invoiced, added up once per invoice'
-    sql '${CUBE}.total_amount'
+    sql '${table}.total_amount'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'AvgInvoice'
-    title 'Average Invoice'
+  measure('AvgInvoice') {
+    label 'Average Invoice'
     description 'What an invoice is worth on average'
-    sql '${CUBE}.total_amount'
-    type 'avg'
+    sql '${table}.total_amount'
+    type 'average'
     format 'currency'
   }
-  measure {
-    name 'LineAmount'
-    title 'Line Amount'
+  measure('LineAmount') {
+    label 'Line Amount'
     description 'What the invoice lines come to, added up'
     sql 'cube_demo.erp_invoice_lines.amount'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'Units'
-    title 'Units'
+  measure('Units') {
+    label 'Units'
     description 'How many units were invoiced'
     sql 'cube_demo.erp_invoice_lines.qty'
     type 'sum'
   }
-  measure {
-    name 'Customers'
-    title 'Customers'
+  measure('Customers') {
+    label 'Customers'
     description 'How many different customers were invoiced'
-    sql '${CUBE}.customer_id'
-    type 'count_distinct'
+    sql '${table}.customer_id'
+    type 'countUnique'
   }
 
   // ── An analysis measure: read over the finished months, not inside them ──
-  measure {
-    name 'InvoicedYTD'
-    title 'Invoiced Year To Date'
+  measure('InvoicedYTD') {
+    label 'Invoiced Year To Date'
     description 'Invoiced added up along the year and restarted every January. PICK THIS WHEN: Issued is one of the fields, read by month or quarter, and the question is where the year stands.'
     sql '${Invoiced}'
-    type 'number'
-    rolling_window type: 'to_date', granularity: 'year'
+    type 'calculated'
+    runningTotal 'yearToDate'
     format 'currency'
   }
 
-  segment {
-    name 'unpaid'
-    title 'Not paid yet'
+  segment('unpaid') {
+    label 'Not paid yet'
     description 'Invoices that are still Open or Overdue'
-    sql "\${CUBE}.status <> 'Paid'"
+    where "\${table}.status <> 'Paid'"
   }
-  segment {
-    name 'overdue'
-    title 'Overdue'
+  segment('overdue') {
+    label 'Overdue'
     description 'Invoices that are past their due date and still not paid'
-    sql "\${CUBE}.status = 'Overdue'"
+    where "\${table}.status = 'Overdue'"
   }
 }
 
@@ -219,8 +198,8 @@ cube('customer-invoices') {
 // What it holds: one row per payment, with the way it was paid, the invoice it
 // settles and the customer it came from.
 //
-// Joins: cube_demo.erp_invoices on invoice_id, many_to_one, and through it
-// cube_demo.erp_customers, many_to_one — a payment is booked against an invoice,
+// Joins: cube_demo.erp_invoices on invoice_id, manyToOne, and through it
+// cube_demo.erp_customers, manyToOne — a payment is booked against an invoice,
 // and the customer is the invoice's. Both are LEFT joins, and neither multiplies
 // anything, so Payments and Received keep their numbers whatever is ticked.
 //
@@ -239,98 +218,86 @@ cube('customer-invoices') {
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube('customer-payments') {
-  sql_table 'cube_demo.erp_payments'
-  title 'Customer Payments'
+  table 'cube_demo.erp_payments'
+  label 'Customer Payments'
   description 'What came in, how it was paid, and who paid it'
   currency 'EUR'
 
-  join {
-    name 'cube_demo.erp_invoices'
-    title 'Invoices'
+  join('cube_demo.erp_invoices') {
+    label 'Invoices'
     description 'The invoice the payment settles'
-    sql '${CUBE}.invoice_id = cube_demo.erp_invoices.invoice_id'
-    relationship 'many_to_one'
+    on '${table}.invoice_id = cube_demo.erp_invoices.invoice_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'cube_demo.erp_customers'
-    title 'Customers'
+  join('cube_demo.erp_customers') {
+    label 'Customers'
     description 'The customer the payment came from'
-    parent 'cube_demo.erp_invoices'
-    sql 'cube_demo.erp_invoices.customer_id = cube_demo.erp_customers.customer_id'
-    relationship 'many_to_one'
+    via 'cube_demo.erp_invoices'
+    on 'cube_demo.erp_invoices.customer_id = cube_demo.erp_customers.customer_id'
+    relationship 'manyToOne'
   }
 
-  dimension {
-    name 'PaymentId'
-    title 'Payment Id'
+  dimension('PaymentId') {
+    label 'Payment Id'
     description 'The payment number'
-    sql '${CUBE}.payment_id'
+    sql '${table}.payment_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'InvoiceId'
-    title 'Invoice Id'
+  dimension('InvoiceId') {
+    label 'Invoice Id'
     description 'The invoice the payment is for'
-    sql '${CUBE}.invoice_id'
+    sql '${table}.invoice_id'
     type 'number'
   }
-  dimension {
-    name 'Method'
-    title 'Method'
+  dimension('Method') {
+    label 'Method'
     description 'Bank Transfer, Check, Credit Card or Direct Debit'
-    sql '${CUBE}.method'
+    sql '${table}.method'
     type 'string'
   }
-  dimension {
-    name 'PaidDate'
-    title 'Paid'
+  dimension('PaidDate') {
+    label 'Paid'
     description 'The day the payment came in'
-    sql '${CUBE}.paid_date'
+    sql '${table}.paid_date'
     type 'time'
   }
 
-  dimension {
-    name 'InvoiceNo'
-    title 'Invoice No'
+  dimension('InvoiceNo') {
+    label 'Invoice No'
     description 'The invoice number as it is printed'
     sql 'cube_demo.erp_invoices.invoice_no'
     type 'string'
   }
-  dimension {
-    name 'Customer'
-    title 'Customer'
+  dimension('Customer') {
+    label 'Customer'
     description 'The customer the payment came from'
     sql 'cube_demo.erp_customers.name'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the customer is in'
     sql 'cube_demo.erp_customers.country'
     type 'string'
   }
 
-  measure {
-    name 'Payments'
-    title 'Payments'
+  measure('Payments') {
+    label 'Payments'
     description 'How many payments there are'
     type 'count'
   }
-  measure {
-    name 'Received'
-    title 'Received'
+  measure('Received') {
+    label 'Received'
     description 'What came in, added up'
-    sql '${CUBE}.amount'
+    sql '${table}.amount'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'Customers'
-    title 'Customers'
+  measure('Customers') {
+    label 'Customers'
     description 'How many different customers paid'
     sql 'cube_demo.erp_customers.customer_id'
-    type 'count_distinct'
+    type 'countUnique'
   }
 }

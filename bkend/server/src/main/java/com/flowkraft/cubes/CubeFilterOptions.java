@@ -29,7 +29,7 @@ import com.sourcekraft.documentburster.common.settings.model.ServerDatabaseSetti
  * and how long it may be are decided here, once.
  *
  * <p><b>Where the list comes from.</b> The author may write the dimension's own
- * {@code filter_options 'SELECT …'}; otherwise the generator writes the query, which is what makes
+ * {@code choices 'SELECT …'}; otherwise the generator writes the query, which is what makes
  * a dimension on a joined table list correctly: the generated query carries the dimension's joins,
  * its grouping and this database's own date handling, because it is the same generator the cube's
  * own SQL comes from.
@@ -65,7 +65,7 @@ public class CubeFilterOptions {
 	/** The most values an answer carries. One more than this is what makes it {@code truncated}. */
 	public static final int MAX_VALUES = 200;
 
-	/** The most rows read from an author's {@code filter_options} SQL. */
+	/** The most rows read from an author's {@code choices} SQL. */
 	public static final int READ_LIMIT = 10_000;
 
 	/** One more than {@link #MAX_VALUES}: reading it is how a cut list is told from a whole one. */
@@ -96,7 +96,7 @@ public class CubeFilterOptions {
 
 	/**
 	 * The same list, for whoever is asking: the generated query carries the cube's
-	 * {@code access_filter}, and {@link CubeVariableBinding} gives its {@code ${dp_…}} variables
+	 * {@code accessFilter}, and {@link CubeVariableBinding} gives its {@code ${dp_…}} variables
 	 * this caller's values - so the values offered for a filter are the values this caller may see,
 	 * in the editor and in a published dashboard alike.
 	 *
@@ -137,10 +137,10 @@ public class CubeFilterOptions {
 	 * category the shop has ever sold: a list of values that cannot answer a single row is worse
 	 * than a short one. The bound filters come from the widget's own entry, already turned into
 	 * filters by {@code CubeParamBindings}, and are ANDed with this dimension's own
-	 * {@code set} - and with the cube's {@code access_filter}, which the generated query carries
+	 * {@code set} - and with the cube's {@code accessFilter}, which the generated query carries
 	 * either way.
 	 *
-	 * <p>An author's own {@code filter_options} SQL is left alone: it is their statement, and this
+	 * <p>An author's own {@code choices} SQL is left alone: it is their statement, and this
 	 * server does not rewrite it.
 	 */
 	public Map<String, Object> options(CubeOptions cube, String dimension, String connectionId, String search,
@@ -148,11 +148,11 @@ public class CubeFilterOptions {
 			List<Map<String, Object>> bound) throws Exception {
 
 		Map<String, Object> member = dimensionOf(cube, dimension);
-		String authorSql = Objects.toString(member.get("filter_options"), "").trim();
+		String authorSql = Objects.toString(member.get("choices"), "").trim();
 		String type = Objects.toString(member.get("type"), "").trim().toLowerCase(Locale.ROOT);
 
 		// A date and a yes/no need no list: the renderer offers a range, or Any/Yes/No, from the
-		// type alone. An author who writes filter_options on one of them is answered all the same.
+		// type alone. An author who writes choices on one of them is answered all the same.
 		if (authorSql.isEmpty() && ("time".equals(type) || "boolean".equals(type))) {
 			return answer(List.of(), false);
 		}
@@ -164,7 +164,7 @@ public class CubeFilterOptions {
 				List<Map<String, Object>> rows = executor.queryOn(connectionId, authorSql, null, READ_LIMIT);
 				boolean readWholeCap = rows.size() >= READ_LIMIT;
 				List<List<String>> values = searched(SqlOptionRows.pairs(rows), search);
-				log.debug("filter_options of '{}' read {} rows, kept {}", dimension, rows.size(), values.size());
+				log.debug("choices of '{}' read {} rows, kept {}", dimension, rows.size(), values.size());
 				return answer(values, readWholeCap || values.size() > MAX_VALUES);
 			}
 

@@ -216,7 +216,7 @@ POST /api/queries/run-script -> REPORT_AUTHOR
 POST /api/queries/run-sql -> REPORT_AUTHOR
 POST /api/reports -> REPORT_AUTHOR
 # The rows behind one number of a dashboard's live cube - a click on a cell, answered by the same
-# cube, connection and access_filter as the number itself, and capped at 1000 rows. Open exactly as
+# cube, connection and accessFilter as the number itself, and capped at 1000 rows. Open exactly as
 # far as that number was: dashboardAccess.check plus reportAccess.assertReportReadable.
 POST /api/reports/{reportId}/cube/{componentId}/drill -> (none)
 # The values one dimension of a dashboard's live cube may be filtered by - the viewer-facing twin of the cube editor's own endpoint, answering from the same helper. Open exactly as far as the dashboard's data is: dashboardAccess.check plus reportAccess.assertReportReadable in the handler.

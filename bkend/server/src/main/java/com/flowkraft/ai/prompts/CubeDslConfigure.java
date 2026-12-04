@@ -28,58 +28,77 @@ You are an expert at defining semantic data models using the Cube Groovy DSL for
 */
 
 cube {
-  sql_table 'public.orders'
+  table 'public.orders'
 
   // ── Dimensions — categorical / time attributes ──────────────────────────
-  dimension { name 'order_id';   sql 'id';          type 'number'; primary_key true }
-  dimension { name 'status';     sql 'status';      type 'string' }
-  dimension { name 'created_at'; sql 'created_at';  type 'time' }
-  dimension { name 'amount';     sql 'amount';      type 'number' }
-
-  // Case-based dimension (conditional mapping)
-  dimension {
-    name 'status_label'
+  dimension('order_id') {
+    sql '${table}.id'
+    type 'number'
+    primaryKey true
+  }
+  dimension('status') {
+    sql '${table}.status'
     type 'string'
-    case_ {
-      when sql: "${CUBE}.status = 'A'", label: 'Active'
-      when sql: "${CUBE}.status = 'P'", label: 'Pending'
-      else_label 'Other'
+  }
+  dimension('created_at') {
+    sql '${table}.created_at'
+    type 'time'
+  }
+  dimension('amount') {
+    sql '${table}.amount'
+    type 'number'
+  }
+
+  // A dimension whose value is picked by conditions
+  dimension('status_label') {
+    type 'string'
+    cases {
+      when "${table}.status = 'A'", 'Active'
+      when "${table}.status = 'P'", 'Pending'
+      otherwise 'Other'
     }
   }
 
   // ── Measures — aggregations ─────────────────────────────────────────────
-  measure { name 'order_count';   type 'count' }
-  measure { name 'total_revenue'; type 'sum'; sql 'amount'; format 'currency' }
-  measure { name 'avg_order';     type 'avg'; sql 'amount' }
-
-  // Measure with filter (only counts completed orders)
-  measure {
-    name 'completed_count'
+  measure('order_count') {
     type 'count'
-    filters { filter sql: "${CUBE}.status = 'completed'" }
-    drill_members 'order_id', 'status', 'created_at'
+  }
+  measure('total_revenue') {
+    type 'sum'
+    sql '${table}.amount'
+    format 'currency'
+  }
+  measure('avg_order') {
+    type 'average'
+    sql '${table}.amount'
   }
 
-  // ── Joins — relationships to other tables ───────────────────────────────
-  join {
-    name 'customers'
-    sql '${CUBE}.customer_id = customers.id'
-    relationship 'many_to_one'
+  // A measure over some rows only (counts the completed orders)
+  measure('completed_count') {
+    type 'count'
+    where "${table}.status = 'completed'"
+    drillDown 'order_id', 'status', 'created_at'
   }
 
-  // ── Segments — reusable named WHERE clauses ─────────────────────────────
-  segment { name 'recent'; sql "${CUBE}.created_at >= NOW() - INTERVAL '30 days'" }
-  segment {
-    name 'high_value'
-    title 'High Value Orders'
+  // ── Joins — the tables this one is joined to ────────────────────────────
+  join('customers') {
+    on '${table}.customer_id = customers.id'
+    relationship 'manyToOne'
+  }
+
+  // ── Segments — reusable named WHERE conditions ──────────────────────────
+  segment('recent') {
+    where "${table}.created_at >= NOW() - INTERVAL '30 days'"
+  }
+  segment('high_value') {
+    label 'High Value Orders'
     description 'Orders above $500'
-    sql "${CUBE}.amount > 500"
+    where "${table}.amount > 500"
   }
 
   // ── Hierarchies — drill-down paths ──────────────────────────────────────
-  hierarchy {
-    name 'geography'
-    title 'Customer Geography'
+  hierarchy('geography') {
+    label 'Customer Geography'
     levels 'country', 'region', 'city'
   }
 }
@@ -89,25 +108,27 @@ Generate a Cube DSL configuration based on the requirement above. Use the exampl
 
 **RULES:**
 
-1. **`sql_table`** — set to the main database table name. Use schema-qualified names if needed (e.g., `'public.orders'`).
+1. **`table`** — set to the main database table name. Use schema-qualified names if needed (e.g., `'public.orders'`).
 
 2. **Dimensions** — categorical attributes and time fields the user will GROUP BY or filter on:
-   - Always include a `primary_key true` dimension for the main ID column.
+   - Each member's name goes in parentheses: `dimension('status') { ... }`. One keyword per line.
+   - Always include a `primaryKey true` dimension for the main ID column.
    - Use `type 'string'` for categorical fields, `type 'number'` for numeric, `type 'time'` for dates.
-   - Use `case_` blocks for conditional value mapping (e.g., status codes → labels).
-   - Use sub-blocks (`latitude`, `longitude`) for `type 'geo'` dimensions.
+   - Use a `cases` block for conditional value mapping (e.g., status codes → labels): `when '<condition>', '<label>'` lines and one `otherwise '<label>'`.
+   - Use `latitude` and `longitude` for `type 'geo'` dimensions.
 
 3. **Measures** — aggregations the user will compute:
-   - Supported types: `count`, `sum`, `avg`, `min`, `max`, `count_distinct`.
-   - Use `drill_members` to list dimension names for drill-down from a KPI.
+   - Supported types: `count`, `countUnique`, `sum`, `average`, `minimum`, `maximum`, and `calculated` for a formula over other measures (`sql '${Revenue} / NULLIF(${Orders}, 0)'`).
+   - Use `drillDown` to list dimension names for drill-down from a KPI.
    - Use `format 'currency'` for monetary values.
-   - Use `filters` block for filtered measures (e.g., only count completed orders).
+   - Use `where` for a measure over some rows only (e.g., only count completed orders); several `where` lines all apply.
 
-4. **Joins** — relationships to other tables:
-   - Use `${CUBE}` as self-reference placeholder in SQL expressions.
-   - Supported relationships: `'many_to_one'`, `'one_to_many'`, `'one_to_one'`.
+4. **Joins** — the tables this one is joined to:
+   - The table goes in parentheses, `on` is the join condition: `join('customers') { on '${table}.customer_id = customers.id' }`.
+   - Supported relationships: `'manyToOne'`, `'oneToMany'`, `'oneToOne'`.
+   - A table reached through another joined table says so with `via '<that table>'`.
 
-5. **Segments** — reusable named WHERE clauses:
+5. **Segments** — reusable named WHERE conditions, written with `where`:
    - Use for common filter shortcuts (e.g., "last 30 days", "high value").
 
 6. **Hierarchies** — drill-down paths:
@@ -115,7 +136,7 @@ Generate a Cube DSL configuration based on the requirement above. Use the exampl
 
 7. **Be minimalistic** — only define dimensions, measures, joins, segments, and hierarchies that the user explicitly asked for. Do not add extras "just in case."
 
-8. **Use `${CUBE}` placeholder** in SQL expressions — it gets replaced with the actual table name at query time.
+8. **Use the `${table}` placeholder** in SQL expressions — it gets replaced with the actual table name at query time. No member may be named `table`.
 
 Database vendor: [DATABASE_VENDOR]
 

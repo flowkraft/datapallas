@@ -26,7 +26,7 @@ import jakarta.servlet.http.HttpServletRequest;
  *
  * <p>It is <em>not</em> a lock. A lock ({@link LockedParams}) pins a value of a parameter the report
  * declares, and the viewer sees it disabled in {@code rb-parameters}; an attribute is declared
- * nowhere, never shown, and readable from any widget's SQL and any {@code access_filter}. The two
+ * nowhere, never shown, and readable from any widget's SQL and any {@code accessFilter}. The two
  * travel the same way, though, and for the same reason: inside the signed token or the stored share
  * link row, never in the request — a viewer who edits the token breaks the signature, and a viewer
  * who types {@code ?dp_attr_customer_id=1} is overwritten by the server's value.

@@ -152,7 +152,7 @@ public final class CubeDates {
 	 * One of the five grains, singular or plural, however it is capitalised.
 	 *
 	 * <p>The five are {@link CubeRules#TIME_UNITS}, the ones a query may be grouped by and a
-	 * {@code time_shift} may move by: a relative date says nothing new about time, so it is read in
+	 * {@code earlierBy} may move by: a relative date says nothing new about time, so it is read in
 	 * the units the cube already has.
 	 */
 	private static String unit(String operation, String said) {

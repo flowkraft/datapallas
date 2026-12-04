@@ -469,7 +469,7 @@ public class ReportsController {
 		reportAccess.assertReportReadable(reportId, httpRequest);
 
 		// The rows behind a number are rows, so they pass the same door and carry the same
-		// access_filter as the number did: a viewer drills into their own rows and nobody else's.
+		// accessFilter as the number did: a viewer drills into their own rows and nobody else's.
 		return Mono.just(cubeRuntimeService.drill(reportId, componentId,
 				withLockedParams(request, httpRequest), userVariables.of(httpRequest)));
 	}

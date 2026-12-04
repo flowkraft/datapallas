@@ -42,7 +42,7 @@ import com.sourcekraft.documentburster.common.db.SqlExecutor;
  * ignored, because a request that asks for something it may not have should hear so.
  *
  * <p><b>What a viewer never receives</b> ({@link #meta}): no {@code sql} of the cube, of a measure,
- * of a dimension or of a segment, no joins, no {@code filter_options} statement. A dashboard is
+ * of a dimension or of a segment, no joins, no {@code choices} statement. A dashboard is
  * published to people who are not its author; the field tree needs names, titles, types and
  * formats, and nothing in it needs the statements underneath.
  *
@@ -211,7 +211,7 @@ public class CubeRuntimeService {
 	 *
 	 * <p>The bindings are the widget entry's, the values are the viewer's, and the result is an
 	 * ordinary filter added to the ones the viewer ticked - ANDed with them, with the cube's
-	 * {@code condition}s and with its {@code access_filter}, never instead of any of them. A
+	 * {@code condition}s and with its {@code accessFilter}, never instead of any of them. A
 	 * parameter answered All adds nothing, so the widget then answers every row it would have
 	 * anyway.
 	 *
@@ -272,13 +272,13 @@ public class CubeRuntimeService {
 		Map<String, Object> meta = new LinkedHashMap<>();
 		meta.put("componentId", widget.componentId());
 		meta.put("cubeId", widget.cubeId());
-		meta.put("title", cube.getTitle());
+		meta.put("label", cube.getLabel());
 		meta.put("description", cube.getDescription());
 
 		List<Map<String, Object>> dimensions = new ArrayList<>();
 		for (Map<String, Object> member : offered(cube.getDimensions())) {
 			Map<String, Object> shown = shown(member);
-			shown.put("hasFilterOptions", !text(member.get("filter_options")).isEmpty());
+			shown.put("hasChoices", !text(member.get("choices")).isEmpty());
 			markError(shown, broken, "dimension");
 			dimensions.add(shown);
 		}
@@ -296,7 +296,7 @@ public class CubeRuntimeService {
 		for (Map<String, Object> member : offered(cube.getSegments())) {
 			Map<String, Object> shown = new LinkedHashMap<>();
 			shown.put("name", member.get("name"));
-			shown.put("title", member.get("title"));
+			shown.put("label", member.get("label"));
 			shown.put("description", member.get("description"));
 			markError(shown, broken, "segment");
 			segments.add(shown);
@@ -307,7 +307,7 @@ public class CubeRuntimeService {
 		for (Map<String, Object> hierarchy : cube.getHierarchies() != null ? cube.getHierarchies() : List.<Map<String, Object>>of()) {
 			Map<String, Object> shown = new LinkedHashMap<>();
 			shown.put("name", hierarchy.get("name"));
-			shown.put("title", hierarchy.get("title"));
+			shown.put("label", hierarchy.get("label"));
 			shown.put("levels", hierarchy.get("levels"));
 			hierarchies.add(shown);
 		}
@@ -409,7 +409,7 @@ public class CubeRuntimeService {
 	/**
 	 * One member as a viewer sees it: what it is called, what it is, and how its values are written,
 	 * and for a measure that can be opened, the names of the fields its drill shows ({@code
-	 * drill_members}: the page draws the number as clickable only when it has them). Whatever else
+	 * drillDown}: the page draws the number as clickable only when it has them). Whatever else
 	 * the author wrote — the SQL, the case expression, the sub-query, the primary key, the
 	 * filter-options statement, the meta block — is not here.
 	 *
@@ -422,12 +422,12 @@ public class CubeRuntimeService {
 
 		Map<String, Object> shown = new LinkedHashMap<>();
 		shown.put("name", member.get("name"));
-		shown.put("title", member.get("title"));
+		shown.put("label", member.get("label"));
 		shown.put("description", member.get("description"));
 		shown.put("type", member.get("type"));
 		shown.put("format", member.get("format"));
-		if (member.get("drill_members") instanceof List<?> drill && !drill.isEmpty()) {
-			shown.put("drill_members", drill.stream().map(String::valueOf).toList());
+		if (member.get("drillDown") instanceof List<?> drill && !drill.isEmpty()) {
+			shown.put("drillDown", drill.stream().map(String::valueOf).toList());
 		}
 		return shown;
 	}
@@ -445,7 +445,7 @@ public class CubeRuntimeService {
 	 * The rows this selection asks for, and whether there were more of them.
 	 *
 	 * @param userVariables who is asking, as {@code UserVariables.of(request)} answers it - the same
-	 *                      map {@code /data} binds. The cube's {@code access_filter} is written into
+	 *                      map {@code /data} binds. The cube's {@code accessFilter} is written into
 	 *                      every SELECT by the generator and given these values here, so two people
 	 *                      asking the same question of the same widget are answered their own rows.
 	 */
@@ -471,7 +471,7 @@ public class CubeRuntimeService {
 	 * point: the runtime takes both from the dashboard's declaration, the author's endpoint from
 	 * the cube being edited. Everything after that — which keys a request may carry, which members
 	 * it may name, the limit, the extra row that tells a cut answer from a whole one, the totals,
-	 * and the {@code access_filter} bound to whoever is asking — is the same either way, so the two
+	 * and the {@code accessFilter} bound to whoever is asking — is the same either way, so the two
 	 * modes cannot answer the same question differently.
 	 */
 	public Map<String, Object> rows(CubeOptions cube, String connectionId, Map<String, Object> request,
@@ -651,7 +651,7 @@ public class CubeRuntimeService {
 
 	/**
 	 * The rows behind the number in one cell (W4.6), through the same lock as {@link #query}: the
-	 * cube, the connection and the {@code access_filter} are the dashboard's, and the body says
+	 * cube, the connection and the {@code accessFilter} are the dashboard's, and the body says
 	 * only which measure and which cell.
 	 *
 	 * <p>The drill is built by {@link CubeDrill} and then answered exactly like any other query, so
@@ -930,7 +930,7 @@ public class CubeRuntimeService {
 	 * nobody chose. Then clean what is left against the cube as it is today: a field the author has
 	 * since removed or hidden is dropped and named, and a view with nothing valid left in it falls
 	 * back to the author's own. Security is never taken from here — the lock, the connection and the
-	 * {@code access_filter} are applied on every {@code /query} exactly as they are for a selection
+	 * {@code accessFilter} are applied on every {@code /query} exactly as they are for a selection
 	 * somebody just clicked.
 	 */
 	static ResolvedView resolveView(CubeOptions cube, Map<String, Object> initial, Map<String, Object> saved) {
@@ -1465,7 +1465,7 @@ public class CubeRuntimeService {
 
 		List<Map<String, Object>> onOffer = new ArrayList<>();
 		for (Map<String, Object> member : members != null ? members : List.<Map<String, Object>>of()) {
-			if (!Boolean.FALSE.equals(member.get("public")))
+			if (!Boolean.FALSE.equals(member.get("visible")))
 				onOffer.add(member);
 		}
 		return onOffer;

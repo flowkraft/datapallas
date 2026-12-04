@@ -8,26 +8,27 @@ import groovy.lang.Closure;
 import java.util.*;
 
 /**
- * Groovy DSL base for parsing Cube semantic model definitions.
+ * Groovy DSL base for parsing cube definitions.
  *
  * DESIGN PRINCIPLES:
  * 1. Uses the general OLAP terms (dimensions, measures, joins, segments,
  *    hierarchies) where they are simply the clear words; DataPallas's own words
  *    everywhere else.
- * 2. Each dimension/measure/join/segment uses a methodMissing catch-all so that
- *    ANY property works automatically without code changes here.
+ * 2. Each dimension/measure/join/segment/hierarchy is named in parentheses, and its
+ *    body keeps any keyword it is given (a catch-all), so that {@link CubeRules} can
+ *    name a misspelt one instead of Groovy failing on it.
  * 3. The cube defines WHAT data means (semantic model). Downstream DSLs (tabulator,
  *    chart, pivotTable) define HOW to display it.
- * 4. ${CUBE} stands for this cube's own table: it survives into the output and
- *    is replaced when the query is generated.
+ * 4. ${table} stands for this cube's own table: it survives into the output and
+ *    is replaced when the query is generated. That is why no member may be named table.
  *
  * Usage:
  *   cube {
- *     sql_table 'public.orders'
- *     title 'Orders'
- *     dimension { name 'status'; sql '${CUBE}.status'; type 'string' }
- *     measure { name 'count'; type 'count' }
- *     join { name 'customers'; sql '${CUBE}.customer_id = customers.id'; relationship 'many_to_one' }
+ *     table 'public.orders'
+ *     label 'Orders'
+ *     dimension('Status') { sql '${table}.status'; type 'string' }
+ *     measure('Orders') { type 'count' }
+ *     join('customers') { on '${table}.customer_id = customers.id'; relationship 'manyToOne' }
  *   }
  */
 public abstract class CubeOptionsScript extends Script {
@@ -39,17 +40,13 @@ public abstract class CubeOptionsScript extends Script {
 
     // DSL root — unnamed (default)
     public void cube(Closure<?> body) {
-        body.setDelegate(builder);
-        body.setResolveStrategy(Closure.DELEGATE_FIRST);
-        body.call();
+        runWith(body, builder);
     }
 
     // DSL root — named block for multi-cube reports
     public void cube(String id, Closure<?> body) {
         CubeBuilder named = new CubeBuilder();
-        body.setDelegate(named);
-        body.setResolveStrategy(Closure.DELEGATE_FIRST);
-        body.call();
+        runWith(body, named);
         namedOptions.put(id, named.getOptions());
     }
 
@@ -66,24 +63,33 @@ public abstract class CubeOptionsScript extends Script {
     @Override
     public Object run() { return null; }
 
+    private static void runWith(Closure<?> body, Object delegate) {
+        body.setDelegate(delegate);
+        body.setResolveStrategy(Closure.DELEGATE_FIRST);
+        body.call();
+    }
+
+    /** The placeholder for the cube's own table, as {@code ${table}} in a double-quoted text gives it. */
+    static final String TABLE_PLACEHOLDER = "${" + CubeRules.TABLE + "}";
+
     // ═══════════════════════════════════════════════════════════════════════════
-    // CubeBuilder — shared by unnamed root and named blocks (eliminates duplication)
+    // CubeBuilder — shared by unnamed root and named blocks
     // ═══════════════════════════════════════════════════════════════════════════
 
     /**
      * Builds a single cube definition. Both the unnamed root cube and each named
-     * cube block use an instance of this class — no code duplication.
-     * Exposes CUBE as a property so ${CUBE} in GStrings resolves to the literal
-     * placeholder string "${CUBE}".
+     * cube block use an instance of this class.
+     * Exposes {@code table} as a property, so ${table} in a GString resolves to the
+     * literal placeholder "${table}"; {@code table 'x'} is the keyword.
      */
     static class CubeBuilder {
-        private String sqlTable;
+        private String fromTable;
         private String sql;
-        private String sqlAlias;
-        private String extends_;
-        private String title;
+        private String alias;
+        private String basedOn;
+        private String label;
         private String description;
-        private Boolean public_ = null;
+        private Boolean visible = null;
         private Map<String, Object> meta = null;
         private String accessFilter = null;
         private int accessFilters = 0;
@@ -95,19 +101,19 @@ public abstract class CubeOptionsScript extends Script {
         private final List<Map<String, Object>> hierarchies = new ArrayList<>();
         private final List<Map<String, Object>> conditions = new ArrayList<>();
 
-        // ${CUBE} self-reference placeholder — survives into output
-        public String getCUBE() { return "${CUBE}"; }
+        // ${table} self-reference placeholder — survives into output
+        public String getTable() { return TABLE_PLACEHOLDER; }
 
         // Data source
-        public void sql_table(String table) { this.sqlTable = table; }
+        public void table(String name) { this.fromTable = name; }
         public void sql(String query) { this.sql = query; }
-        public void sql_alias(String alias) { this.sqlAlias = alias; }
-        public void extends_(String parent) { this.extends_ = parent; }
+        public void alias(String name) { this.alias = name; }
+        public void basedOn(String cube) { this.basedOn = cube; }
 
         // Cube-level metadata
-        public void title(String t) { this.title = t; }
-        public void description(String d) { this.description = d; }
-        public void public_(boolean b) { this.public_ = b; }
+        public void label(String text) { this.label = text; }
+        public void description(String text) { this.description = text; }
+        public void visible(boolean on) { this.visible = on; }
         public void meta(Map<String, Object> m) { this.meta = m != null ? new LinkedHashMap<>(m) : null; }
 
         /** The money this cube's amounts are in, as an ISO 4217 code: {@code currency 'EUR'}. */
@@ -121,7 +127,7 @@ public abstract class CubeOptionsScript extends Script {
          * is the one kept, and {@code CubeRules} turns the count into an error telling the author
          * to write one condition with AND or OR.
          */
-        public void access_filter(String condition) {
+        public void accessFilter(String condition) {
             accessFilters++;
             if (accessFilter == null) accessFilter = condition;
         }
@@ -133,23 +139,23 @@ public abstract class CubeOptionsScript extends Script {
          * {@code -report-parameters-spec.groovy}, and a cube only <i>uses</i> the names — the same
          * link an SQL widget has always had. The builtin {@code dp_} names come from the server.
          *
-         * <p><b>Raw:</b> {@code condition '${CUBE}.order_date >= ${fromDate}'} — any SQL a WHERE
+         * <p><b>Raw:</b> {@code condition '${table}.order_date >= ${fromDate}'} — any SQL a WHERE
          * allows. It may be written over several lines, and is read into one, because a parameter
          * with no value drops its own line out of the WHERE and leaves the rest of the question
          * standing ({@code SqlParameterLines}, and the published script's {@code has<P>} guard).
          *
          * <p><b>Native:</b> {@code condition 'OrderDate', 'between', fromDate, toDate} — a member
          * of this cube, one of the structured query's own operator names, and its values. A bare
-         * name is a reference to a dashboard parameter or a builtin, exactly as {@code min:
+         * name is a reference to a dashboard parameter or a builtin, exactly as {@code min
          * fromDate} is in the parameters DSL; it is kept as the {@code ${name}} the binder reads.
          * A value in quotes is a literal.
          *
          * <p><b>Which form to write.</b> The native one is added to the query exactly as the
          * viewer's own filter on that member is, so it knows what the member is: a condition on a
          * measure becomes a HAVING, and a range on a time dimension moves with a
-         * {@code time_shift} measure, which asks the same period one interval earlier. The raw
+         * {@code earlierBy} measure, which asks the same period that much earlier. The raw
          * one is SQL text and moves with nothing: written against a date column beside a
-         * {@code time_shift} measure, the earlier period is asked the very same dates. Write the
+         * {@code earlierBy} measure, the earlier period is asked the very same dates. Write the
          * native form for anything a member can say, and the raw one for what it cannot.
          */
         public void condition(String sql) {
@@ -174,7 +180,7 @@ public abstract class CubeOptionsScript extends Script {
 
         /**
          * A bare name inside the cube body — {@code fromDate}, {@code dp_user_email} — as a
-         * reference to it, the way the parameters DSL reads {@code min: fromDate}. Groovy asks the
+         * reference to it, the way the parameters DSL reads {@code min fromDate}. Groovy asks the
          * delegate for it before it fails, which is what makes the native {@code condition} read
          * like the question it is.
          */
@@ -193,85 +199,47 @@ public abstract class CubeOptionsScript extends Script {
             return sql == null ? null : sql.trim().replaceAll("\\s+", " ");
         }
 
-        // Dimension — closure form
-        public void dimension(Closure<?> body) {
-            Map<String, Object> dim = new LinkedHashMap<>();
-            MemberDelegate d = new MemberDelegate(dim);
-            body.setDelegate(d);
-            body.setResolveStrategy(Closure.DELEGATE_FIRST);
-            body.call();
-            dimensions.add(dim);
-        }
-        public void dimension(Map<String, Object> args) {
-            if (args != null) dimensions.add(new LinkedHashMap<>(args));
-        }
+        /** {@code dimension('Status') { ... }}: a field to group and filter by. */
+        public void dimension(String name, Closure<?> body) { dimensions.add(member(name, body)); }
 
-        // Measure — closure form
-        public void measure(Closure<?> body) {
-            Map<String, Object> meas = new LinkedHashMap<>();
-            MemberDelegate d = new MemberDelegate(meas);
-            body.setDelegate(d);
-            body.setResolveStrategy(Closure.DELEGATE_FIRST);
-            body.call();
-            measures.add(meas);
-        }
-        public void measure(Map<String, Object> args) {
-            if (args != null) measures.add(new LinkedHashMap<>(args));
-        }
+        /** {@code measure('Revenue') { ... }}: a number added up over the rows. */
+        public void measure(String name, Closure<?> body) { measures.add(member(name, body)); }
 
-        // Join — closure form
-        public void join(Closure<?> body) {
-            Map<String, Object> j = new LinkedHashMap<>();
-            MemberDelegate d = new MemberDelegate(j);
-            body.setDelegate(d);
-            body.setResolveStrategy(Closure.DELEGATE_FIRST);
-            body.call();
-            joins.add(j);
-        }
-        public void join(Map<String, Object> args) {
-            if (args != null) joins.add(new LinkedHashMap<>(args));
-        }
+        /** {@code join('dash_demo.customers') { on '...'; relationship 'manyToOne' }}: the table it joins. */
+        public void join(String table, Closure<?> body) { joins.add(member(table, body)); }
 
-        // Segment — closure form
-        public void segment(Closure<?> body) {
-            Map<String, Object> seg = new LinkedHashMap<>();
-            MemberDelegate d = new MemberDelegate(seg);
-            body.setDelegate(d);
-            body.setResolveStrategy(Closure.DELEGATE_FIRST);
-            body.call();
-            segments.add(seg);
-        }
-        public void segment(Map<String, Object> args) {
-            if (args != null) segments.add(new LinkedHashMap<>(args));
-        }
+        /** {@code segment('open') { where '...' }}: a named filter a viewer can switch on. */
+        public void segment(String name, Closure<?> body) { segments.add(member(name, body)); }
 
-        // Hierarchy — closure form
-        public void hierarchy(Closure<?> body) {
+        /** {@code hierarchy('Geography') { levels 'Country', 'City' }}: dimensions to drill down through. */
+        public void hierarchy(String name, Closure<?> body) {
             Map<String, Object> h = new LinkedHashMap<>();
-            HierarchyDelegate d = new HierarchyDelegate(h);
-            body.setDelegate(d);
-            body.setResolveStrategy(Closure.DELEGATE_FIRST);
-            body.call();
+            h.put("name", name);
+            runWith(body, new HierarchyDelegate(h));
             hierarchies.add(h);
         }
-        public void hierarchy(Map<String, Object> args) {
-            if (args != null) hierarchies.add(new LinkedHashMap<>(args));
+
+        private static Map<String, Object> member(String name, Closure<?> body) {
+            Map<String, Object> map = new LinkedHashMap<>();
+            map.put("name", name);
+            runWith(body, new MemberDelegate(map));
+            return map;
         }
 
         /** Return final options map */
         public Map<String, Object> getOptions() {
             Map<String, Object> out = new LinkedHashMap<>();
-            if (sqlTable != null) out.put("sql_table", sqlTable);
+            if (fromTable != null) out.put("table", fromTable);
             if (sql != null) out.put("sql", sql);
-            if (sqlAlias != null) out.put("sql_alias", sqlAlias);
-            if (extends_ != null) out.put("extends", extends_);
-            if (title != null) out.put("title", title);
+            if (alias != null) out.put("alias", alias);
+            if (basedOn != null) out.put("basedOn", basedOn);
+            if (label != null) out.put("label", label);
             if (description != null) out.put("description", description);
-            if (public_ != null) out.put("public", public_);
+            if (visible != null) out.put("visible", visible);
             if (meta != null) out.put("meta", new LinkedHashMap<>(meta));
-            if (accessFilter != null) out.put("access_filter", accessFilter);
+            if (accessFilter != null) out.put("accessFilter", accessFilter);
             if (currency != null) out.put("currency", currency);
-            if (accessFilters > 1) out.put("access_filter_count", accessFilters);
+            if (accessFilters > 1) out.put("accessFilterCount", accessFilters);
             if (!dimensions.isEmpty()) out.put("dimensions", new ArrayList<>(dimensions));
             if (!measures.isEmpty()) out.put("measures", new ArrayList<>(measures));
             if (!joins.isEmpty()) out.put("joins", new ArrayList<>(joins));
@@ -287,125 +255,93 @@ public abstract class CubeOptionsScript extends Script {
     // ═══════════════════════════════════════════════════════════════════════════
 
     /**
-     * Delegate for dimension/measure/join/segment blocks — captures any property
-     * via methodMissing. Explicit methods handle structured properties:
-     * - drill_members (varargs list)
-     * - filters (list of filter objects)
-     * - case_ (conditional when/else blocks)
-     * - Closures are evaluated into nested maps (e.g. geo: latitude { sql '...' })
+     * Delegate for dimension/measure/join/segment blocks — keeps any keyword
+     * via methodMissing. Explicit methods handle the structured ones:
+     * - drillDown (the fields a measure's drill shows)
+     * - where (a condition; written more than once, they all apply)
+     * - cases (when/otherwise labels)
      */
     static class MemberDelegate {
         private final Map<String, Object> map;
         MemberDelegate(Map<String, Object> map) { this.map = map; }
 
-        // ${CUBE} self-reference placeholder
-        public String getCUBE() { return "${CUBE}"; }
+        // ${table} self-reference placeholder
+        public String getTable() { return TABLE_PLACEHOLDER; }
 
-        // drill_members 'order_id', 'status', 'created_at' → List<String>
-        public void drill_members(String... members) {
-            if (members != null) map.put("drill_members", new ArrayList<>(Arrays.asList(members)));
+        // drillDown 'OrderId', 'Status', 'CreatedAt' → List<String>
+        public void drillDown(String... members) {
+            if (members != null) map.put("drillDown", new ArrayList<>(Arrays.asList(members)));
         }
-        public void drill_members(List<String> members) {
-            if (members != null) map.put("drill_members", new ArrayList<>(members));
-        }
-
-        // filters { filter sql: "..." } → List<Map>
-        public void filters(Closure<?> body) {
-            FiltersDelegate d = new FiltersDelegate();
-            body.setDelegate(d);
-            body.setResolveStrategy(Closure.DELEGATE_FIRST);
-            body.call();
-            map.put("filters", d.getFilters());
-        }
-        @SuppressWarnings("unchecked")
-        public void filters(List<Map<String, Object>> filterList) {
-            if (filterList != null) map.put("filters", new ArrayList<>(filterList));
+        public void drillDown(List<String> members) {
+            if (members != null) map.put("drillDown", new ArrayList<>(members));
         }
 
-        // case_ { when sql: '...', label: '...'; else_ label: '...' }
-        public void case_(Closure<?> body) {
-            CaseDelegate d = new CaseDelegate();
-            body.setDelegate(d);
-            body.setResolveStrategy(Closure.DELEGATE_FIRST);
-            body.call();
-            map.put("case", d.toMap());
+        // where "${table}.status = 'completed'" → List<String>, one entry per line written
+        public void where(String condition) {
+            if (condition == null) return;
+            Object kept = map.get("where");
+            List<String> all = new ArrayList<>();
+            if (kept instanceof List<?> earlier) for (Object one : earlier) all.add(String.valueOf(one));
+            all.add(condition);
+            map.put("where", all);
         }
 
-        // Catch-all for any other property
+        // cases { when '${table}.priority = 1', 'High'; otherwise 'Low' }
+        public void cases(Closure<?> body) {
+            CasesDelegate d = new CasesDelegate();
+            runWith(body, d);
+            map.put("cases", d.toMap());
+        }
+
+        // Catch-all for any other keyword; a closure is read into a map of its own
         public Object methodMissing(String name, Object args) {
-            if (args instanceof Object[]) {
-                Object[] arr = (Object[]) args;
-                if (arr.length == 1 && arr[0] instanceof Closure) {
+            if (args instanceof Object[] arr) {
+                if (arr.length == 1 && arr[0] instanceof Closure<?> body) {
                     Map<String, Object> subMap = new LinkedHashMap<>();
-                    MemberDelegate sub = new MemberDelegate(subMap);
-                    Closure<?> c = (Closure<?>) arr[0];
-                    c.setDelegate(sub);
-                    c.setResolveStrategy(Closure.DELEGATE_FIRST);
-                    c.call();
+                    runWith(body, new MemberDelegate(subMap));
                     map.put(name, subMap);
                 } else if (arr.length > 0) {
-                    map.put(name, arr[0]);
+                    map.put(name, plain(arr[0]));
                 }
             } else {
-                map.put(name, args);
+                map.put(name, plain(args));
             }
             return null;
         }
     }
 
-    /**
-     * Delegate for measure filters block:
-     *   filters { filter sql: "${CUBE}.status = 'completed'" }
-     */
-    /** Convert GStrings to Strings in a map so downstream Java code can cast safely */
-    private static Map<String, Object> stringifyMap(Map<String, Object> map) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> e : map.entrySet()) {
-            Object v = e.getValue();
-            out.put(e.getKey(), v instanceof CharSequence ? v.toString() : v);
-        }
-        return out;
-    }
-
-    private static class FiltersDelegate {
-        private final List<Map<String, Object>> filters = new ArrayList<>();
-
-        // ${CUBE} self-reference placeholder
-        public String getCUBE() { return "${CUBE}"; }
-
-        public void filter(Map<String, Object> args) {
-            if (args != null) filters.add(stringifyMap(args));
-        }
-
-        public List<Map<String, Object>> getFilters() { return filters; }
+    /** A GString as a String, so downstream Java code can cast safely. */
+    private static Object plain(Object value) {
+        return value instanceof CharSequence ? value.toString() : value;
     }
 
     /**
-     * Delegate for dimension case_ blocks — conditional value mapping:
-     *   case_ {
-     *     when sql: '${CUBE}.priority = 1', label: 'High'
-     *     else_ label: 'Low'
+     * Delegate for a dimension's cases block — conditional value mapping:
+     *   cases {
+     *     when '${table}.priority = 1', 'High'
+     *     otherwise 'Low'
      *   }
      */
-    private static class CaseDelegate {
+    private static class CasesDelegate {
         private final List<Map<String, Object>> whens = new ArrayList<>();
-        private Map<String, Object> elseClause = null;
+        private String otherwise = null;
 
-        // ${CUBE} self-reference placeholder
-        public String getCUBE() { return "${CUBE}"; }
+        // ${table} self-reference placeholder
+        public String getTable() { return TABLE_PLACEHOLDER; }
 
-        public void when(Map<String, Object> args) {
-            if (args != null) whens.add(stringifyMap(args));
+        public void when(String sql, String label) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("sql", sql);
+            one.put("label", label);
+            whens.add(one);
         }
 
-        public void else_(Map<String, Object> args) {
-            if (args != null) elseClause = stringifyMap(args);
-        }
+        public void otherwise(String label) { this.otherwise = label; }
 
         public Map<String, Object> toMap() {
             Map<String, Object> out = new LinkedHashMap<>();
             if (!whens.isEmpty()) out.put("when", new ArrayList<>(whens));
-            if (elseClause != null) out.put("else", elseClause);
+            if (otherwise != null) out.put("otherwise", otherwise);
             return out;
         }
     }
@@ -425,10 +361,10 @@ public abstract class CubeOptionsScript extends Script {
         }
 
         public Object methodMissing(String name, Object args) {
-            if (args instanceof Object[] && ((Object[]) args).length > 0) {
-                map.put(name, ((Object[]) args)[0]);
+            if (args instanceof Object[] arr) {
+                if (arr.length > 0) map.put(name, plain(arr[0]));
             } else {
-                map.put(name, args);
+                map.put(name, plain(args));
             }
             return null;
         }

@@ -9,7 +9,7 @@
 // WeightKg add up what each one cost and weighed.
 //
 // Joins: cube_demo.logistics_carriers on carrier_id and
-// cube_demo.logistics_depots on origin_depot_id, both many_to_one. The
+// cube_demo.logistics_depots on origin_depot_id, both manyToOne. The
 // generator writes them as LEFT joins, and that is the point: 40 shipments have
 // no carrier yet and 8 name a carrier that no longer exists, so all 48 stay in
 // the answer, in one empty group. An inner join would answer 3,952.
@@ -41,218 +41,189 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'cube_demo.logistics_shipments'
-  title 'Freight Shipments'
+  table 'cube_demo.logistics_shipments'
+  label 'Freight Shipments'
   description 'What we ship, where to, with whom, and what it costs'
   currency 'EUR'
 
-  join {
-    name 'cube_demo.logistics_carriers'
-    title 'Carriers'
+  join('cube_demo.logistics_carriers') {
+    label 'Carriers'
     description 'The carrier the shipment was given to'
-    sql '${CUBE}.carrier_id = cube_demo.logistics_carriers.carrier_id'
-    relationship 'many_to_one'
+    on '${table}.carrier_id = cube_demo.logistics_carriers.carrier_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'cube_demo.logistics_depots'
-    title 'Origin Depots'
+  join('cube_demo.logistics_depots') {
+    label 'Origin Depots'
     description 'The depot the shipment left from'
-    sql '${CUBE}.origin_depot_id = cube_demo.logistics_depots.depot_id'
-    relationship 'many_to_one'
+    on '${table}.origin_depot_id = cube_demo.logistics_depots.depot_id'
+    relationship 'manyToOne'
   }
 
-  dimension {
-    name 'ShipmentId'
-    title 'Shipment'
+  dimension('ShipmentId') {
+    label 'Shipment'
     description 'The shipment number'
-    sql '${CUBE}.shipment_id'
+    sql '${table}.shipment_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'TrackingNo'
-    title 'Tracking No'
+  dimension('TrackingNo') {
+    label 'Tracking No'
     description 'The tracking number as the customer sees it'
-    sql '${CUBE}.tracking_no'
+    sql '${table}.tracking_no'
     type 'string'
   }
-  dimension {
-    name 'BookedDate'
-    title 'Booked'
+  dimension('BookedDate') {
+    label 'Booked'
     description 'The day the shipment was booked'
-    sql '${CUBE}.booked_date'
+    sql '${table}.booked_date'
     type 'time'
     order 'desc'
   }
-  dimension {
-    name 'DeliveredDate'
-    title 'Delivered'
+  dimension('DeliveredDate') {
+    label 'Delivered'
     description 'The day the shipment arrived. Empty while it is still on its way'
-    sql '${CUBE}.delivered_date'
+    sql '${table}.delivered_date'
     type 'time'
     order 'asc'
   }
-  dimension {
-    name 'Status'
-    title 'Status'
+  dimension('Status') {
+    label 'Status'
     description 'Awaiting Pickup, In Transit, Delayed, Delivered or Returned'
-    sql '${CUBE}.status'
+    sql '${table}.status'
     type 'string'
     order 'asc'
   }
-  dimension {
-    name 'DestCountry'
-    title 'Country'
+  dimension('DestCountry') {
+    label 'Country'
     description 'The country the shipment goes to'
-    sql '${CUBE}.dest_country'
+    sql '${table}.dest_country'
     type 'string'
   }
-  dimension {
-    name 'DestCity'
-    title 'City'
+  dimension('DestCity') {
+    label 'City'
     description 'The city the shipment goes to'
-    sql '${CUBE}.dest_city'
+    sql '${table}.dest_city'
     type 'string'
   }
-  dimension {
-    name 'ServiceLevel'
-    title 'Service Level'
+  dimension('ServiceLevel') {
+    label 'Service Level'
     description 'Economy, Standard or Express'
-    sql '${CUBE}.service_level'
+    sql '${table}.service_level'
     type 'string'
   }
-  dimension {
-    name 'TransitDays'
-    title 'Transit Days'
+  dimension('TransitDays') {
+    label 'Transit Days'
     description 'How many days the shipment is planned to take'
-    sql '${CUBE}.transit_days'
+    sql '${table}.transit_days'
     type 'number'
   }
-  dimension {
-    name 'Carrier'
-    title 'Carrier'
+  dimension('Carrier') {
+    label 'Carrier'
     description 'The carrier name. Empty when the shipment has no carrier yet'
     sql 'cube_demo.logistics_carriers.name'
     type 'string'
   }
-  dimension {
-    name 'Mode'
-    title 'Transport Mode'
+  dimension('Mode') {
+    label 'Transport Mode'
     description 'Road, Rail, Sea or Air'
     sql 'cube_demo.logistics_carriers.transport_mode'
     type 'string'
   }
-  dimension {
-    name 'CarrierCountry'
-    title 'Carrier Country'
+  dimension('CarrierCountry') {
+    label 'Carrier Country'
     description 'The country the carrier is based in'
     sql 'cube_demo.logistics_carriers.country'
     type 'string'
   }
-  dimension {
-    name 'OriginDepot'
-    title 'Origin Depot'
+  dimension('OriginDepot') {
+    label 'Origin Depot'
     description 'The depot the shipment left from'
     sql 'cube_demo.logistics_depots.name'
     type 'string'
   }
-  dimension {
-    name 'OriginCountry'
-    title 'Origin Country'
+  dimension('OriginCountry') {
+    label 'Origin Country'
     description 'The country the shipment left from'
     sql 'cube_demo.logistics_depots.country'
     type 'string'
   }
-  dimension {
-    name 'OriginCity'
-    title 'Origin City'
+  dimension('OriginCity') {
+    label 'Origin City'
     description 'The city the shipment left from'
     sql 'cube_demo.logistics_depots.city'
     type 'string'
   }
 
-  measure {
-    name 'Shipments'
-    title 'Shipments'
+  measure('Shipments') {
+    label 'Shipments'
     description 'How many shipments there are'
     type 'count'
-    drill_members 'TrackingNo', 'Carrier', 'OriginDepot', 'DestCountry', 'DestCity', 'BookedDate',
+    drillDown 'TrackingNo', 'Carrier', 'OriginDepot', 'DestCountry', 'DestCity', 'BookedDate',
         'ServiceLevel', 'WeightKg', 'ShippingCost'
   }
-  measure {
-    name 'ShippingCost'
-    title 'Shipping Cost'
+  measure('ShippingCost') {
+    label 'Shipping Cost'
     description 'What the shipments cost, added up'
-    sql '${CUBE}.shipping_cost'
+    sql '${table}.shipping_cost'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'WeightKg'
-    title 'Weight (kg)'
+  measure('WeightKg') {
+    label 'Weight (kg)'
     description 'How much the shipments weigh, added up'
-    sql '${CUBE}.weight_kg'
+    sql '${table}.weight_kg'
     type 'sum'
   }
-  measure {
-    name 'Pallets'
-    title 'Pallets'
+  measure('Pallets') {
+    label 'Pallets'
     description 'How many pallets the shipments take, added up'
-    sql '${CUBE}.pallets'
+    sql '${table}.pallets'
     type 'sum'
   }
-  measure {
-    name 'AvgTransitDays'
-    title 'Average Transit Days'
+  measure('AvgTransitDays') {
+    label 'Average Transit Days'
     description 'How many days a shipment takes, on average'
-    sql '${CUBE}.transit_days'
-    type 'avg'
+    sql '${table}.transit_days'
+    type 'average'
   }
-  measure {
-    name 'AvgCostPerShipment'
-    title 'Average Cost per Shipment'
+  measure('AvgCostPerShipment') {
+    label 'Average Cost per Shipment'
     description 'What one shipment costs, on average'
-    sql '${CUBE}.shipping_cost'
-    type 'avg'
+    sql '${table}.shipping_cost'
+    type 'average'
     format 'currency'
   }
-  measure {
-    name 'CostPerKg'
-    title 'Cost per kg'
+  measure('CostPerKg') {
+    label 'Cost per kg'
     description 'What a kilogram costs to move: the cost divided by the weight'
     sql '${ShippingCost} / NULLIF(${WeightKg}, 0)'
-    type 'number'
+    type 'calculated'
     format 'currency'
   }
 
-  segment {
-    name 'delivered'
-    title 'Delivered'
+  segment('delivered') {
+    label 'Delivered'
     description 'Shipments that have arrived'
-    sql "\${CUBE}.status = 'Delivered'"
+    where "\${table}.status = 'Delivered'"
   }
-  segment {
-    name 'in_transit'
-    title 'In transit'
+  segment('in_transit') {
+    label 'In transit'
     description 'Shipments that are on their way'
-    sql "\${CUBE}.status = 'In Transit'"
+    where "\${table}.status = 'In Transit'"
   }
-  segment {
-    name 'air'
-    title 'By air'
+  segment('air') {
+    label 'By air'
     description 'Shipments given to an air carrier'
-    sql "cube_demo.logistics_carriers.transport_mode = 'Air'"
+    where "cube_demo.logistics_carriers.transport_mode = 'Air'"
   }
 
-  hierarchy {
-    name 'destination'
-    title 'Destination'
+  hierarchy('destination') {
+    label 'Destination'
     description 'Country first, then the city inside it'
     levels 'DestCountry', 'DestCity'
   }
-  hierarchy {
-    name 'origin'
-    title 'Origin'
+  hierarchy('origin') {
+    label 'Origin'
     description 'The origin country first, then the depot inside it'
     levels 'OriginCountry', 'OriginDepot'
   }

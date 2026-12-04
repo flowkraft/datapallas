@@ -20,8 +20,8 @@
 // JOIN graph (2-level chain — Order Details required for revenue):
 //
 //   Customers (cube source)
-//     └── Orders         (L1, parent=CUBE — one_to_many)
-//           └── "Order Details" (L2, parent=Orders — one_to_many)
+//     └── Orders         (L1, oneToMany)
+//           └── "Order Details" (L2, via Orders, oneToMany)
 //
 // Why join Order Details? Because Northwind Orders has NO total/value column —
 // order value is COMPUTED from line items. Without this join the Customer
@@ -33,50 +33,44 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table '"Customers"'
-  title 'Northwind Customer Management'
+  table '"Customers"'
+  label 'Northwind Customer Management'
   description 'Customer base, order activity and revenue analysis for CRM and sales-ops'
 
   // ── Dimensions: Customers (cube source) ────────────────────────────────
-  dimension {
-    name 'CustomerID'
-    title 'Customer ID'
+  dimension('CustomerID') {
+    label 'Customer ID'
     description 'Unique customer identifier (5-character code)'
-    sql '${CUBE}."CustomerID"'
+    sql '${table}."CustomerID"'
     type 'string'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'CustomerCompanyName'
-    title 'Company'
+  dimension('CustomerCompanyName') {
+    label 'Company'
     description 'Customer company name'
     sql '"CompanyName"'
     type 'string'
   }
-  dimension {
-    name 'ContactName'
-    title 'Contact Name'
+  dimension('ContactName') {
+    label 'Contact Name'
     description 'Primary contact person at the customer'
     sql '"ContactName"'
     type 'string'
   }
-  dimension {
-    name 'ContactTitle'
-    title 'Contact Title'
+  dimension('ContactTitle') {
+    label 'Contact Title'
     description 'Job title of the primary contact (decision-maker analysis)'
     sql '"ContactTitle"'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'Customer country'
     sql '"Country"'
     type 'string'
   }
-  dimension {
-    name 'City'
-    title 'City'
+  dimension('City') {
+    label 'City'
     description 'Customer city'
     sql '"City"'
     type 'string'
@@ -86,42 +80,37 @@ cube {
   // Pick OrderID + OrderDate (and optionally ShippedDate) when you want a row
   // per individual order for invoice-ledger / order-history browsing.
   // When grouping by OrderID, use the OrderValue measure (not CustomerLifetimeValue).
-  dimension {
-    name 'OrderID'
-    title 'Order ID'
+  dimension('OrderID') {
+    label 'Order ID'
     description 'Unique order identifier. Pick this dimension to establish per-order grain for invoice/order-ledger browsing.'
     sql '"Orders"."OrderID"'
     type 'number'
   }
-  dimension {
-    name 'OrderDate'
-    title 'Order Date'
+  dimension('OrderDate') {
+    label 'Order Date'
     description 'When the order was placed (slice customers by ordering era, or list individual orders chronologically)'
     sql '"Orders"."OrderDate"'
     type 'time'
   }
-  dimension {
-    name 'OrderShippedDate'
-    title 'Order Shipped Date'
+  dimension('OrderShippedDate') {
+    label 'Order Shipped Date'
     description 'When the order shipped (NULL = not yet shipped). Useful in per-order browsing alongside OrderDate.'
     sql '"Orders"."ShippedDate"'
     type 'time'
   }
 
   // ── Measures ────────────────────────────────────────────────────────────
-  measure {
-    name 'CustomerCount'
-    title 'Customer Count'
+  measure('CustomerCount') {
+    label 'Customer Count'
     description 'Number of distinct customers'
-    sql '${CUBE}."CustomerID"'
-    type 'count_distinct'
+    sql '${table}."CustomerID"'
+    type 'countUnique'
   }
-  measure {
-    name 'OrderCount'
-    title 'Order Count'
+  measure('OrderCount') {
+    label 'Order Count'
     description 'Number of distinct orders placed'
     sql '"Orders"."OrderID"'
-    type 'count_distinct'
+    type 'countUnique'
   }
   // ── Revenue measures (two grain-specific names for the same SQL) ──
   // Both measures compute SUM(UnitPrice \u00d7 Quantity \u00d7 (1 - Discount)) across line
@@ -131,118 +120,100 @@ cube {
   //   - At order grain (OrderID picked):           the SUM rolls up to a single
   //     order \u2192 use OrderValue.
   // Same math, different label \u2014 pick the one whose name matches your grain.
-  measure {
-    name 'CustomerLifetimeValue'
-    title 'Customer Lifetime Value (CLV)'
+  measure('CustomerLifetimeValue') {
+    label 'Customer Lifetime Value (CLV)'
     description 'Total revenue from a customer across all their orders. PICK THIS WHEN: grouping by Customer (no OrderID). DO NOT pick this when grouping by Order ID \u2014 use Order Value instead.'
     sql '("Order Details"."UnitPrice" * "Order Details"."Quantity" * (1 - "Order Details"."Discount"))'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'OrderValue'
-    title 'Order Value'
+  measure('OrderValue') {
+    label 'Order Value'
     description 'Total value of an individual order. PICK THIS WHEN: grouping by Order ID for invoice/order-ledger browsing. For customer totals use Customer Lifetime Value instead.'
     sql '("Order Details"."UnitPrice" * "Order Details"."Quantity" * (1 - "Order Details"."Discount"))'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'AvgOrderValue'
-    title 'Average Order Value'
+  measure('AvgOrderValue') {
+    label 'Average Order Value'
     description "Average line revenue \u2014 grain-agnostic. At customer grain it shows avg line value per customer; at order grain it shows the order's avg line value."
     sql '("Order Details"."UnitPrice" * "Order Details"."Quantity" * (1 - "Order Details"."Discount"))'
-    type 'avg'
+    type 'average'
     format 'currency'
   }
-  measure {
-    name 'EarliestOrderDate'
-    title 'First Order'
+  measure('EarliestOrderDate') {
+    label 'First Order'
     description 'Date of the earliest order from this customer'
     sql '"Orders"."OrderDate"'
-    type 'min'
+    type 'minimum'
   }
-  measure {
-    name 'LatestOrderDate'
-    title 'Most Recent Order'
+  measure('LatestOrderDate') {
+    label 'Most Recent Order'
     description 'Date of the most recent order from this customer (churn risk indicator)'
     sql '"Orders"."OrderDate"'
-    type 'max'
+    type 'maximum'
   }
 
   // ── Joins (2-level chain) ──────────────────────────────────────────────
-  join {
-    name '"Orders"'
-    parent 'CUBE'
-    sql '${CUBE}."CustomerID" = "Orders"."CustomerID"'
-    relationship 'one_to_many'
+  join('"Orders"') {
+    on '${table}."CustomerID" = "Orders"."CustomerID"'
+    relationship 'oneToMany'
   }
-  join {
-    name '"Order Details"'
-    parent '"Orders"'
-    sql '"Orders"."OrderID" = "Order Details"."OrderID"'
-    relationship 'one_to_many'
+  join('"Order Details"') {
+    via '"Orders"'
+    on '"Orders"."OrderID" = "Order Details"."OrderID"'
+    relationship 'oneToMany'
   }
 
   // ── Segments ────────────────────────────────────────────────────────────
-  segment {
-    name 'usa_customers'
-    title 'USA Customers'
+  segment('usa_customers') {
+    label 'USA Customers'
     description 'Customers based in the USA'
-    sql "\${CUBE}.\"Country\" = 'USA'"
+    where "\${table}.\"Country\" = 'USA'"
   }
-  segment {
-    name 'uk_customers'
-    title 'UK Customers'
+  segment('uk_customers') {
+    label 'UK Customers'
     description 'Customers based in the United Kingdom'
-    sql "\${CUBE}.\"Country\" = 'UK'"
+    where "\${table}.\"Country\" = 'UK'"
   }
-  segment {
-    name 'german_customers'
-    title 'German Customers'
+  segment('german_customers') {
+    label 'German Customers'
     description 'Customers based in Germany'
-    sql "\${CUBE}.\"Country\" = 'Germany'"
+    where "\${table}.\"Country\" = 'Germany'"
   }
-  segment {
-    name 'french_customers'
-    title 'French Customers'
+  segment('french_customers') {
+    label 'French Customers'
     description 'Customers based in France'
-    sql "\${CUBE}.\"Country\" = 'France'"
+    where "\${table}.\"Country\" = 'France'"
   }
-  segment {
-    name 'decision_makers'
-    title 'Decision Makers'
+  segment('decision_makers') {
+    label 'Decision Makers'
     description 'Customers whose contact is an Owner or Manager (decision-makers)'
-    sql "\${CUBE}.\"ContactTitle\" LIKE '%Owner%' OR \${CUBE}.\"ContactTitle\" LIKE '%Manager%'"
+    where "\${table}.\"ContactTitle\" LIKE '%Owner%' OR \${table}.\"ContactTitle\" LIKE '%Manager%'"
   }
-  segment {
-    name 'with_email'
-    title 'Has Email Contact'
+  segment('with_email') {
+    label 'Has Email Contact'
     description 'Customers with an email address on file (data-quality / outreach segment)'
-    sql "\${CUBE}.\"Email\" IS NOT NULL AND \${CUBE}.\"Email\" != ''"
+    where "\${table}.\"Email\" IS NOT NULL AND \${table}.\"Email\" != ''"
   }
-  segment {
-    name 'shipped_orders'
-    title 'Shipped Orders'
+  segment('shipped_orders') {
+    label 'Shipped Orders'
     description 'Limit to orders that have been shipped'
-    sql '"Orders"."ShippedDate" IS NOT NULL'
+    where '"Orders"."ShippedDate" IS NOT NULL'
   }
-  segment {
-    name 'unshipped_orders'
-    title 'Outstanding Orders'
+  segment('unshipped_orders') {
+    label 'Outstanding Orders'
     description 'Limit to orders not yet shipped (outstanding)'
-    sql '"Orders"."ShippedDate" IS NULL'
+    where '"Orders"."ShippedDate" IS NULL'
   }
 
   // ── Hierarchies ─────────────────────────────────────────────────────────
-  hierarchy {
-    name 'customer_geography'
-    title 'Customer Geography'
+  hierarchy('customer_geography') {
+    label 'Customer Geography'
     levels 'Country', 'City', 'CustomerCompanyName'
   }
-  hierarchy {
-    name 'contact_role'
-    title 'Contact Role'
+  hierarchy('contact_role') {
+    label 'Contact Role'
     levels 'ContactTitle', 'CustomerCompanyName'
   }
 }

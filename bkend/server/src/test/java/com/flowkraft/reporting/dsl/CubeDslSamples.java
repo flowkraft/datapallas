@@ -19,353 +19,323 @@ public final class CubeDslSamples {
 
 	public static final String CRM_CUSTOMER_LIST =
 			"cube {\n" +
-			"  sql_table 'public.customers'\n" +
-			"  title 'Customers'\n" +
+			"  table 'public.customers'\n" +
+			"  label 'Customers'\n" +
 			"  description 'All registered customers'\n" +
 			"\n" +
-			"  dimension { name 'customer_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'name'; sql 'name'; type 'string' }\n" +
-			"  dimension { name 'country'; sql 'country'; type 'string'; order 'asc' }\n" +
+			"  dimension('customer_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('name') { sql 'name'; type 'string' }\n" +
+			"  dimension('country') { sql 'country'; type 'string'; order 'asc' }\n" +
 			"\n" +
-			"  measure { name 'count'; type 'count' }\n" +
+			"  measure('count') { type 'count' }\n" +
 			"}";
 
 	public static final String ECOMMERCE_REVENUE_DASHBOARD =
 			"cube {\n" +
-			"  sql_table 'public.orders'\n" +
-			"  title 'Orders'\n" +
+			"  table 'public.orders'\n" +
+			"  label 'Orders'\n" +
 			"  meta icon: 'shopping-cart', category: 'sales'\n" +
 			"\n" +
-			"  dimension { name 'order_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-			"  dimension { name 'created_at'; sql 'created_at'; type 'time'; order 'desc' }\n" +
+			"  dimension('order_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('status') { sql 'status'; type 'string' }\n" +
+			"  dimension('created_at') { sql 'created_at'; type 'time'; order 'desc' }\n" +
 			"\n" +
-			"  measure {\n" +
-			"    name 'total_orders'; type 'count'\n" +
-			"    drill_members 'order_id', 'status', 'created_at'\n" +
+			"  measure('total_orders') { type 'count'\n" +
+			"    drillDown 'order_id', 'status', 'created_at'\n" +
 			"  }\n" +
-			"  measure { name 'revenue'; sql 'amount'; type 'sum'; format 'currency' }\n" +
-			"  measure { name 'avg_order_value'; sql 'amount'; type 'avg'; format 'currency' }\n" +
-			"  measure { name 'revenue_share'; type 'number'; sql '${revenue}'; share_of_total true; format 'percent' }\n" +
-			"  measure { name 'revenue_last_year'; type 'number'; sql '${revenue}'; time_shift interval: '1 year'; format 'currency' }\n" +
+			"  measure('revenue') { sql 'amount'; type 'sum'; format 'currency' }\n" +
+			"  measure('avg_order_value') { sql 'amount'; type 'average'; format 'currency' }\n" +
+			"  measure('revenue_share') { type 'calculated'; sql '${revenue}'; shareOfTotal true; format 'percent' }\n" +
+			"  measure('revenue_last_year') { type 'calculated'; sql '${revenue}'; earlierBy '1 year'; format 'currency' }\n" +
 			"}";
 
 	public static final String COMPLETED_ORDERS_FILTERED_KPIS =
 			"cube {\n" +
 			"  sql 'SELECT * FROM orders WHERE created_at >= \\'2024-01-01\\''\n" +
-			"  title 'Orders 2024+'\n" +
+			"  label 'Orders 2024+'\n" +
 			"\n" +
-			"  dimension { name 'order_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-			"  dimension { name 'created_at'; sql 'created_at'; type 'time' }\n" +
+			"  dimension('order_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('status') { sql 'status'; type 'string' }\n" +
+			"  dimension('created_at') { sql 'created_at'; type 'time' }\n" +
 			"\n" +
-			"  measure { name 'total_orders'; type 'count' }\n" +
-			"  measure {\n" +
-			"    name 'completed_count'\n" +
+			"  measure('total_orders') { type 'count' }\n" +
+			"  measure('completed_count') {\n" +
 			"    type 'count'\n" +
 			"    sql 'id'\n" +
-			"    filters {\n" +
-			"      filter sql: \"${CUBE}.status = 'completed'\"\n" +
-			"    }\n" +
+			"    where \"${table}.status = 'completed'\"\n" +
 			"  }\n" +
-			"  measure {\n" +
-			"    name 'high_value_revenue'\n" +
+			"  measure('high_value_revenue') {\n" +
 			"    type 'sum'\n" +
 			"    sql 'amount'\n" +
 			"    format 'currency'\n" +
-			"    filters {\n" +
-			"      filter sql: '${CUBE}.amount > 500'\n" +
-			"    }\n" +
+			"    where '${table}.amount > 500'\n" +
 			"  }\n" +
 			"}";
 
 	public static final String CUSTOMER360_WITH_ORDER_STATS =
 			"cube {\n" +
-			"  sql_table 'public.customers'\n" +
-			"  title 'Customer 360'\n" +
+			"  table 'public.customers'\n" +
+			"  label 'Customer 360'\n" +
 			"  description 'Customer profiles with order history'\n" +
 			"\n" +
-			"  dimension { name 'customer_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'name'; sql 'name'; type 'string' }\n" +
-			"  dimension { name 'email'; sql 'email'; type 'string' }\n" +
-			"  dimension { name 'signed_up_at'; sql 'created_at'; type 'time' }\n" +
-			"  dimension {\n" +
-			"    name 'order_count'\n" +
+			"  dimension('customer_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('name') { sql 'name'; type 'string' }\n" +
+			"  dimension('email') { sql 'email'; type 'string' }\n" +
+			"  dimension('signed_up_at') { sql 'created_at'; type 'time' }\n" +
+			"  dimension('order_count') {\n" +
 			"    sql '${orders.count}'\n" +
 			"    type 'number'\n" +
-			"    sub_query true\n" +
+			"    subQuery true\n" +
 			"    description 'Total orders placed by this customer'\n" +
 			"  }\n" +
 			"\n" +
-			"  measure { name 'count'; type 'count' }\n" +
+			"  measure('count') { type 'count' }\n" +
 			"\n" +
-			"  join {\n" +
-			"    name 'orders'\n" +
-			"    sql '${CUBE}.id = orders.customer_id'\n" +
-			"    relationship 'one_to_many'\n" +
+			"  join('orders') {\n" +
+			"    on '${table}.id = orders.customer_id'\n" +
+			"    relationship 'oneToMany'\n" +
 			"  }\n" +
 			"}";
 
 	public static final String PRODUCT_SALES_STAR_SCHEMA =
 			"cube {\n" +
-			"  sql_table 'public.order_items'\n" +
-			"  title 'Product Sales'\n" +
+			"  table 'public.order_items'\n" +
+			"  label 'Product Sales'\n" +
 			"\n" +
-			"  dimension { name 'id'; sql 'id'; type 'number'; primary_key true }\n" +
+			"  dimension('id') { sql 'id'; type 'number'; primaryKey true }\n" +
 			"\n" +
-			"  measure {\n" +
-			"    name 'items_sold'; type 'count'\n" +
-			"    drill_members 'id'\n" +
+			"  measure('items_sold') { type 'count'\n" +
+			"    drillDown 'id'\n" +
 			"  }\n" +
-			"  measure { name 'revenue'; sql 'quantity * unit_price'; type 'sum'; format 'currency' }\n" +
-			"  measure { name 'unique_products'; sql 'product_id'; type 'count_distinct' }\n" +
-			"  measure { name 'avg_unit_price'; sql 'unit_price'; type 'avg' }\n" +
-			"  measure { name 'cheapest_item'; sql 'unit_price'; type 'min' }\n" +
-			"  measure { name 'most_expensive'; sql 'unit_price'; type 'max' }\n" +
+			"  measure('revenue') { sql 'quantity * unit_price'; type 'sum'; format 'currency' }\n" +
+			"  measure('unique_products') { sql 'product_id'; type 'countUnique' }\n" +
+			"  measure('avg_unit_price') { sql 'unit_price'; type 'average' }\n" +
+			"  measure('cheapest_item') { sql 'unit_price'; type 'minimum' }\n" +
+			"  measure('most_expensive') { sql 'unit_price'; type 'maximum' }\n" +
 			"\n" +
-			"  join {\n" +
-			"    name 'orders'\n" +
-			"    sql '${CUBE}.order_id = orders.id'\n" +
-			"    relationship 'many_to_one'\n" +
+			"  join('orders') {\n" +
+			"    on '${table}.order_id = orders.id'\n" +
+			"    relationship 'manyToOne'\n" +
 			"  }\n" +
-			"  join {\n" +
-			"    name 'products'\n" +
-			"    sql '${CUBE}.product_id = products.id'\n" +
-			"    relationship 'many_to_one'\n" +
+			"  join('products') {\n" +
+			"    on '${table}.product_id = products.id'\n" +
+			"    relationship 'manyToOne'\n" +
 			"  }\n" +
 			"}";
 
 	public static final String CLOTHING_STORE_SIZE_LABELS =
 			"cube {\n" +
-			"  sql_table 'retail.products'\n" +
-			"  title 'Product Catalog'\n" +
+			"  table 'retail.products'\n" +
+			"  label 'Product Catalog'\n" +
 			"\n" +
-			"  dimension { name 'product_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'name'; sql 'name'; type 'string' }\n" +
-			"  dimension {\n" +
-			"    name 'size_label'\n" +
+			"  dimension('product_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('name') { sql 'name'; type 'string' }\n" +
+			"  dimension('size_label') {\n" +
 			"    type 'string'\n" +
-			"    case_ {\n" +
-			"      when sql: \"${CUBE}.size_code = 'xs'\", label: 'Extra Small'\n" +
-			"      when sql: \"${CUBE}.size_code = 'sm'\", label: 'Small'\n" +
-			"      when sql: \"${CUBE}.size_code = 'md'\", label: 'Medium'\n" +
-			"      when sql: \"${CUBE}.size_code = 'lg'\", label: 'Large'\n" +
-			"      when sql: \"${CUBE}.size_code = 'xl'\", label: 'Extra Large'\n" +
-			"      else_ label: 'Unknown'\n" +
+			"    cases {\n" +
+			"      when \"${table}.size_code = 'xs'\", 'Extra Small'\n" +
+			"      when \"${table}.size_code = 'sm'\", 'Small'\n" +
+			"      when \"${table}.size_code = 'md'\", 'Medium'\n" +
+			"      when \"${table}.size_code = 'lg'\", 'Large'\n" +
+			"      when \"${table}.size_code = 'xl'\", 'Extra Large'\n" +
+			"      otherwise 'Unknown'\n" +
 			"    }\n" +
 			"  }\n" +
-			"  dimension {\n" +
-			"    name 'price_tier'\n" +
+			"  dimension('price_tier') {\n" +
 			"    type 'string'\n" +
-			"    case_ {\n" +
-			"      when sql: '${CUBE}.price < 25', label: 'Budget'\n" +
-			"      when sql: '${CUBE}.price < 100', label: 'Mid-Range'\n" +
-			"      when sql: '${CUBE}.price >= 100', label: 'Premium'\n" +
+			"    cases {\n" +
+			"      when '${table}.price < 25', 'Budget'\n" +
+			"      when '${table}.price < 100', 'Mid-Range'\n" +
+			"      when '${table}.price >= 100', 'Premium'\n" +
 			"    }\n" +
 			"  }\n" +
 			"\n" +
-			"  measure { name 'product_count'; type 'count' }\n" +
-			"  measure { name 'avg_price'; sql 'price'; type 'avg'; format 'currency' }\n" +
+			"  measure('product_count') { type 'count' }\n" +
+			"  measure('avg_price') { sql 'price'; type 'average'; format 'currency' }\n" +
 			"}";
 
 	public static final String DELIVERY_FLEET_TRACKER =
 			"cube {\n" +
-			"  sql_table 'logistics.deliveries'\n" +
-			"  title 'Delivery Fleet'\n" +
+			"  table 'logistics.deliveries'\n" +
+			"  label 'Delivery Fleet'\n" +
 			"\n" +
-			"  dimension { name 'delivery_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'driver_name'; sql 'driver'; type 'string' }\n" +
-			"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-			"  dimension {\n" +
-			"    name 'current_location'\n" +
+			"  dimension('delivery_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('driver_name') { sql 'driver'; type 'string' }\n" +
+			"  dimension('status') { sql 'status'; type 'string' }\n" +
+			"  dimension('current_location') {\n" +
 			"    type 'geo'\n" +
-			"    latitude { sql '${CUBE}.lat' }\n" +
-			"    longitude { sql '${CUBE}.lng' }\n" +
+			"    latitude { sql '${table}.lat' }\n" +
+			"    longitude { sql '${table}.lng' }\n" +
 			"  }\n" +
-			"  dimension {\n" +
-			"    name 'destination'\n" +
+			"  dimension('destination') {\n" +
 			"    type 'geo'\n" +
-			"    latitude { sql '${CUBE}.dest_lat' }\n" +
-			"    longitude { sql '${CUBE}.dest_lng' }\n" +
+			"    latitude { sql '${table}.dest_lat' }\n" +
+			"    longitude { sql '${table}.dest_lng' }\n" +
 			"  }\n" +
 			"\n" +
-			"  measure { name 'active_deliveries'; type 'count' }\n" +
+			"  measure('active_deliveries') { type 'count' }\n" +
 			"}";
 
 	public static final String RETAIL_CHAIN_STORE_LOCATOR =
 			"cube {\n" +
-			"  sql_table 'public.stores'\n" +
-			"  title 'Store Directory'\n" +
+			"  table 'public.stores'\n" +
+			"  label 'Store Directory'\n" +
 			"\n" +
-			"  dimension { name 'store_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'store_name'; sql 'name'; type 'string' }\n" +
-			"  dimension { name 'country'; sql 'country'; type 'string' }\n" +
-			"  dimension { name 'region'; sql 'region'; type 'string' }\n" +
-			"  dimension { name 'city'; sql 'city'; type 'string' }\n" +
-			"  dimension {\n" +
-			"    name 'opened_at'; sql 'opened_at'; type 'time'\n" +
-			"    title 'Opening Date'\n" +
+			"  dimension('store_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('store_name') { sql 'name'; type 'string' }\n" +
+			"  dimension('country') { sql 'country'; type 'string' }\n" +
+			"  dimension('region') { sql 'region'; type 'string' }\n" +
+			"  dimension('city') { sql 'city'; type 'string' }\n" +
+			"  dimension('opened_at') { sql 'opened_at'; type 'time'\n" +
+			"    label 'Opening Date'\n" +
 			"    description 'Date the store first opened'\n" +
 			"  }\n" +
 			"\n" +
-			"  measure { name 'store_count'; type 'count' }\n" +
+			"  measure('store_count') { type 'count' }\n" +
 			"\n" +
-			"  segment {\n" +
-			"    name 'new_stores'\n" +
-			"    sql \"${CUBE}.opened_at >= CURRENT_DATE - INTERVAL '1 year'\"\n" +
+			"  segment('new_stores') {\n" +
+			"    where \"${table}.opened_at >= CURRENT_DATE - INTERVAL '1 year'\"\n" +
 			"    description 'Opened within the last year'\n" +
 			"  }\n" +
 			"\n" +
-			"  hierarchy {\n" +
-			"    name 'geography'\n" +
-			"    title 'Location'\n" +
+			"  hierarchy('geography') {\n" +
+			"    label 'Location'\n" +
 			"    levels 'country', 'region', 'city'\n" +
 			"  }\n" +
 			"}";
 
 	public static final String FINANCE_INTERNAL_STAGING_CUBE =
 			"cube {\n" +
-			"  sql_table 'finance.staging_quarterly_reconciliation_transactions_v2'\n" +
-			"  sql_alias 'fin_recon'\n" +
-			"  title 'Reconciliation (staging)'\n" +
-			"  public_ false\n" +
+			"  table 'finance.staging_quarterly_reconciliation_transactions_v2'\n" +
+			"  alias 'fin_recon'\n" +
+			"  label 'Reconciliation (staging)'\n" +
+			"  visible false\n" +
 			"\n" +
-			"  dimension { name 'txn_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'account'; sql 'gl_account'; type 'string' }\n" +
-			"  dimension { name 'posted_at'; sql 'posted_at'; type 'time' }\n" +
+			"  dimension('txn_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('account') { sql 'gl_account'; type 'string' }\n" +
+			"  dimension('posted_at') { sql 'posted_at'; type 'time' }\n" +
 			"\n" +
-			"  measure { name 'count'; type 'count' }\n" +
-			"  measure { name 'net_amount'; sql 'debit - credit'; type 'sum'; format 'currency' }\n" +
+			"  measure('count') { type 'count' }\n" +
+			"  measure('net_amount') { sql 'debit - credit'; type 'sum'; format 'currency' }\n" +
 			"}";
 
 	public static final String REGIONAL_ORDERS_EXTENDS =
 			"cube('base_orders') {\n" +
-			"  sql_table 'public.orders'\n" +
-			"  dimension { name 'order_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-			"  dimension { name 'created_at'; sql 'created_at'; type 'time' }\n" +
-			"  measure { name 'count'; type 'count' }\n" +
-			"  measure { name 'revenue'; sql 'amount'; type 'sum'; format 'currency' }\n" +
+			"  table 'public.orders'\n" +
+			"  dimension('order_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('status') { sql 'status'; type 'string' }\n" +
+			"  dimension('created_at') { sql 'created_at'; type 'time' }\n" +
+			"  measure('count') { type 'count' }\n" +
+			"  measure('revenue') { sql 'amount'; type 'sum'; format 'currency' }\n" +
 			"}\n" +
 			"cube('orders_us') {\n" +
-			"  extends_ 'base_orders'\n" +
-			"  sql_table 'public.orders_us'\n" +
-			"  dimension { name 'us_state'; sql 'state'; type 'string' }\n" +
+			"  basedOn 'base_orders'\n" +
+			"  table 'public.orders_us'\n" +
+			"  dimension('us_state') { sql 'state'; type 'string' }\n" +
 			"}\n" +
 			"cube('orders_eu') {\n" +
-			"  extends_ 'base_orders'\n" +
-			"  sql_table 'public.orders_eu'\n" +
-			"  dimension { name 'eu_country'; sql 'country'; type 'string' }\n" +
+			"  basedOn 'base_orders'\n" +
+			"  table 'public.orders_eu'\n" +
+			"  dimension('eu_country') { sql 'country'; type 'string' }\n" +
 			"}";
 
 	public static final String MULTI_DEPARTMENT_DASHBOARD =
 			"cube('hr_headcount') {\n" +
-			"  sql_table 'hr.employees'\n" +
-			"  title 'Headcount'\n" +
-			"  dimension { name 'emp_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'department'; sql 'department'; type 'string' }\n" +
-			"  dimension { name 'hire_date'; sql 'hire_date'; type 'time' }\n" +
-			"  measure { name 'headcount'; type 'count' }\n" +
+			"  table 'hr.employees'\n" +
+			"  label 'Headcount'\n" +
+			"  dimension('emp_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('department') { sql 'department'; type 'string' }\n" +
+			"  dimension('hire_date') { sql 'hire_date'; type 'time' }\n" +
+			"  measure('headcount') { type 'count' }\n" +
 			"}\n" +
 			"cube('sales_revenue') {\n" +
-			"  sql_table 'sales.orders'\n" +
-			"  title 'Revenue'\n" +
-			"  dimension { name 'order_id'; sql 'id'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'region'; sql 'region'; type 'string' }\n" +
-			"  measure { name 'total_orders'; type 'count' }\n" +
-			"  measure { name 'revenue'; sql 'amount'; type 'sum'; format 'currency' }\n" +
+			"  table 'sales.orders'\n" +
+			"  label 'Revenue'\n" +
+			"  dimension('order_id') { sql 'id'; type 'number'; primaryKey true }\n" +
+			"  dimension('region') { sql 'region'; type 'string' }\n" +
+			"  measure('total_orders') { type 'count' }\n" +
+			"  measure('revenue') { sql 'amount'; type 'sum'; format 'currency' }\n" +
 			"}";
 
 	public static final String SALES_PIPELINE_FULL_MODEL =
 			"cube {\n" +
-			"  sql_table 'public.sales'\n" +
-			"  sql_alias 'sales'\n" +
-			"  title 'Sales Transactions'\n" +
+			"  table 'public.sales'\n" +
+			"  alias 'sales'\n" +
+			"  label 'Sales Transactions'\n" +
 			"  description 'Point-of-sale transactions across all channels'\n" +
-			"  public_ true\n" +
+			"  visible true\n" +
 			"  meta icon: 'dollar-sign', color: '#28a745', priority: 1\n" +
 			"\n" +
 			"  // Primary key\n" +
-			"  dimension { name 'sale_id'; sql 'id'; type 'number'; primary_key true }\n" +
+			"  dimension('sale_id') { sql 'id'; type 'number'; primaryKey true }\n" +
 			"\n" +
 			"  // Categorical\n" +
-			"  dimension { name 'channel'; sql 'sales_channel'; type 'string'; title 'Sales Channel' }\n" +
-			"  dimension { name 'country'; sql 'country'; type 'string' }\n" +
-			"  dimension { name 'region'; sql 'region'; type 'string' }\n" +
-			"  dimension { name 'city'; sql 'city'; type 'string' }\n" +
+			"  dimension('channel') { sql 'sales_channel'; type 'string'; label 'Sales Channel' }\n" +
+			"  dimension('country') { sql 'country'; type 'string' }\n" +
+			"  dimension('region') { sql 'region'; type 'string' }\n" +
+			"  dimension('city') { sql 'city'; type 'string' }\n" +
 			"\n" +
 			"  // Conditional — map channel codes to labels\n" +
-			"  dimension {\n" +
-			"    name 'channel_label'\n" +
+			"  dimension('channel_label') {\n" +
 			"    type 'string'\n" +
-			"    case_ {\n" +
-			"      when sql: \"${CUBE}.sales_channel = 'web'\", label: 'Website'\n" +
-			"      when sql: \"${CUBE}.sales_channel = 'pos'\", label: 'In-Store'\n" +
-			"      else_ label: 'Other'\n" +
+			"    cases {\n" +
+			"      when \"${table}.sales_channel = 'web'\", 'Website'\n" +
+			"      when \"${table}.sales_channel = 'pos'\", 'In-Store'\n" +
+			"      otherwise 'Other'\n" +
 			"    }\n" +
 			"  }\n" +
 			"\n" +
 			"  // Time\n" +
-			"  dimension { name 'sold_at'; sql 'sold_at'; type 'time'; order 'desc' }\n" +
+			"  dimension('sold_at') { sql 'sold_at'; type 'time'; order 'desc' }\n" +
 			"\n" +
 			"  // Geo — for map visualization\n" +
-			"  dimension {\n" +
-			"    name 'store_location'\n" +
+			"  dimension('store_location') {\n" +
 			"    type 'geo'\n" +
-			"    latitude { sql '${CUBE}.store_lat' }\n" +
-			"    longitude { sql '${CUBE}.store_lng' }\n" +
+			"    latitude { sql '${table}.store_lat' }\n" +
+			"    longitude { sql '${table}.store_lng' }\n" +
 			"  }\n" +
 			"\n" +
 			"  // KPI measures with drill-down\n" +
-			"  measure {\n" +
-			"    name 'total_transactions'; type 'count'\n" +
-			"    drill_members 'sale_id', 'channel', 'sold_at'\n" +
+			"  measure('total_transactions') { type 'count'\n" +
+			"    drillDown 'sale_id', 'channel', 'sold_at'\n" +
 			"  }\n" +
-			"  measure { name 'revenue'; sql 'revenue'; type 'sum'; format 'currency' }\n" +
-			"  measure { name 'avg_sale'; sql 'revenue'; type 'avg'; format 'currency' }\n" +
+			"  measure('revenue') { sql 'revenue'; type 'sum'; format 'currency' }\n" +
+			"  measure('avg_sale') { sql 'revenue'; type 'average'; format 'currency' }\n" +
 			"\n" +
 			"  // Filtered measure — only online revenue\n" +
-			"  measure {\n" +
-			"    name 'online_revenue'\n" +
+			"  measure('online_revenue') {\n" +
 			"    sql 'revenue'\n" +
 			"    type 'sum'\n" +
 			"    format 'currency'\n" +
-			"    filters {\n" +
-			"      filter sql: \"${CUBE}.sales_channel = 'web'\"\n" +
-			"    }\n" +
+			"    where \"${table}.sales_channel = 'web'\"\n" +
 			"  }\n" +
 			"\n" +
 			"  // Analysis measures - read over the finished groups, not inside them\n" +
-			"  measure { name 'revenue_running'; type 'number'; sql '${revenue}'; rolling_window trailing: 'unbounded'; format 'currency' }\n" +
-			"  measure { name 'revenue_ytd'; type 'number'; sql '${revenue}'; rolling_window type: 'to_date', granularity: 'year'; format 'currency' }\n" +
+			"  measure('revenue_running') { type 'calculated'; sql '${revenue}'; runningTotal 'allTime'; format 'currency' }\n" +
+			"  measure('revenue_ytd') { type 'calculated'; sql '${revenue}'; runningTotal 'yearToDate'; format 'currency' }\n" +
 			"\n" +
 			"  // Star schema joins\n" +
-			"  join {\n" +
-			"    name 'customers'\n" +
-			"    sql '${CUBE}.customer_id = customers.id'\n" +
-			"    relationship 'many_to_one'\n" +
+			"  join('customers') {\n" +
+			"    on '${table}.customer_id = customers.id'\n" +
+			"    relationship 'manyToOne'\n" +
 			"  }\n" +
-			"  join {\n" +
-			"    name 'products'\n" +
-			"    sql '${CUBE}.product_id = products.id'\n" +
-			"    relationship 'many_to_one'\n" +
+			"  join('products') {\n" +
+			"    on '${table}.product_id = products.id'\n" +
+			"    relationship 'manyToOne'\n" +
 			"  }\n" +
 			"\n" +
 			"  // Quick filters\n" +
-			"  segment {\n" +
-			"    name 'high_value'\n" +
-			"    sql '${CUBE}.revenue > 1000'\n" +
+			"  segment('high_value') {\n" +
+			"    where '${table}.revenue > 1000'\n" +
 			"    description 'Transactions above $1,000'\n" +
 			"  }\n" +
-			"  segment {\n" +
-			"    name 'last_30_days'\n" +
-			"    sql \"${CUBE}.sold_at >= CURRENT_DATE - INTERVAL '30 days'\"\n" +
+			"  segment('last_30_days') {\n" +
+			"    where \"${table}.sold_at >= CURRENT_DATE - INTERVAL '30 days'\"\n" +
 			"  }\n" +
 			"\n" +
 			"  // Drill-down\n" +
-			"  hierarchy {\n" +
-			"    name 'geography'\n" +
-			"    title 'Geography'\n" +
+			"  hierarchy('geography') {\n" +
+			"    label 'Geography'\n" +
 			"    levels 'country', 'region', 'city'\n" +
 			"  }\n" +
 			"}";
@@ -377,23 +347,23 @@ public final class CubeDslSamples {
 	 */
 	public static final String ERROR_CASES =
 			"cube('broken') {\n" +
-			"  sql_table 'Orders'\n" +
-			"  join { name 'Customers'; sql '${CUBE}.CustomerID = Customers.CustomerID'; relationship 'many_to_one' }\n" +
-			"  join { name 'Shippers'; parent 'Customers'; sql 'Customers.Region = Shippers.Region'; relationship 'one_to_many' }\n" +
-			"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" +
-			"  dimension { name 'HalfWhere'; type 'geo'; latitude '${CUBE}.Lat' }\n" +
-			"  dimension { name 'Where'; type 'geo'; latitude '${CUBE}.Lat'; longitude '${CUBE}.Lng'; order 'asc' }\n" +
-			"  dimension { name 'FarAway'; sql '${Shippers.count}'; type 'number'; sub_query true }\n" +
-			"  dimension { name 'Sideways'; sql '${CUBE}.ShipCountry'; type 'string'; order 'sideways' }\n" +
-			"  measure { name 'Median'; sql '${CUBE}.Freight'; type 'median' }\n" +
-			"  measure { name 'Dotted'; sql '${Customers.Region}'; type 'sum' }\n" +
-			"  measure { name 'Nope'; sql '${NotAMeasure} + 1'; type 'number' }\n" +
-			"  measure { name 'Freight'; sql '${CUBE}.Freight'; type 'sum' }\n" +
-			"  measure { name 'AvgFreight'; sql '${CUBE}.Freight'; type 'avg' }\n" +
-			"  measure { name 'ShareOfAnAverage'; type 'number'; sql '${AvgFreight}'; share_of_total true }\n" +
-			"  measure { name 'ThreeMonths'; type 'number'; sql '${Freight}'; rolling_window trailing: '3 month' }\n" +
-			"  measure { name 'Muddled'; type 'number'; sql '${Freight}'; share_of_total true; time_shift interval: '1 year' }\n" +
-			"  hierarchy { name 'Nowhere'; levels(['NoSuchDimension']) }\n" +
+			"  table 'Orders'\n" +
+			"  join('Customers') { on '${table}.CustomerID = Customers.CustomerID'; relationship 'manyToOne' }\n" +
+			"  join('Shippers') { via 'Customers'; on 'Customers.Region = Shippers.Region'; relationship 'oneToMany' }\n" +
+			"  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" +
+			"  dimension('HalfWhere') { type 'geo'; latitude '${table}.Lat' }\n" +
+			"  dimension('Where') { type 'geo'; latitude '${table}.Lat'; longitude '${table}.Lng'; order 'asc' }\n" +
+			"  dimension('FarAway') { sql '${Shippers.count}'; type 'number'; subQuery true }\n" +
+			"  dimension('Sideways') { sql '${table}.ShipCountry'; type 'string'; order 'sideways' }\n" +
+			"  measure('Median') { sql '${table}.Freight'; type 'median' }\n" +
+			"  measure('Dotted') { sql '${Customers.Region}'; type 'sum' }\n" +
+			"  measure('Nope') { sql '${NotAMeasure} + 1'; type 'calculated' }\n" +
+			"  measure('Freight') { sql '${table}.Freight'; type 'sum' }\n" +
+			"  measure('AvgFreight') { sql '${table}.Freight'; type 'average' }\n" +
+			"  measure('ShareOfAnAverage') { type 'calculated'; sql '${AvgFreight}'; shareOfTotal true }\n" +
+			"  measure('ThreeMonths') { type 'calculated'; sql '${Freight}'; runningTotal '3 month' }\n" +
+			"  measure('Muddled') { type 'calculated'; sql '${Freight}'; shareOfTotal true; earlierBy '1 year' }\n" +
+			"  hierarchy('Nowhere') { levels(['NoSuchDimension']) }\n" +
 			"}";
 
 	/** Every sample, by name, in the order they are declared. */

@@ -12,38 +12,38 @@ import java.util.Map;
  * a semantic layer over raw SQL tables. The cube defines WHAT the data means;
  * downstream components (Tabulator, Chart, PivotTable) define HOW to display it.
  *
- * A cube can reference data via {@code sql_table} (simple table name) or
+ * A cube can reference data via {@code table} (simple table name) or
  * {@code sql} (arbitrary SQL query). Dimensions are categorical/time attributes,
  * measures are aggregations, and joins define relationships to other cubes.
  */
 public class CubeOptions {
 
-    // Data source: one of sql_table or sql
-    private String sqlTable;
+    // Data source: one of table or sql
+    private String table;
     private String sql;
-    private String sqlAlias;
+    private String alias;
 
-    // Inheritance: name of parent cube to extend
-    private String extends_;
+    // Inheritance: name of the cube this one is based on
+    private String basedOn;
 
     // Cube-level metadata
-    private String title;
+    private String label;
     private String description;
-    private Boolean public_ = true;  // defaults to visible
+    private Boolean visible = true;
     private Map<String, Object> meta = new LinkedHashMap<>();
 
     /**
-     * The row filter every SELECT over this cube carries: {@code access_filter '<SQL condition>'}.
+     * The row filter every SELECT over this cube carries: {@code accessFilter '<SQL condition>'}.
      *
      * <p>Optional, and at most one per cube. It is any valid SQL condition, and it may name
-     * {@code ${CUBE}}, the joined tables and the {@code ${dp_…}} variables of whoever is asking.
+     * {@code ${table}}, the joined tables and the {@code ${dp_…}} variables of whoever is asking.
      * The generator puts it, in its own brackets, into the WHERE of every SELECT it writes for
      * this cube, so an {@code OR} inside it cannot swallow the conditions next to it.
      */
     private String accessFilter;
 
     /**
-     * How many {@code access_filter} lines the author wrote. More than one is a mistake — the
+     * How many {@code accessFilter} lines the author wrote. More than one is a mistake — the
      * second would silently replace the first, which for a row filter means showing rows the
      * first one hid — and {@link CubeRules} reports it as an {@code error}. The first one is the
      * one kept, so the narrower answer stands until the author fixes the file.
@@ -93,26 +93,26 @@ public class CubeOptions {
     // Which folder each dimension goes in: dimension name -> the join it is on, "" for this table
     private Map<String, String> dimensionTables = new LinkedHashMap<>();
 
-    public String getSqlTable() { return sqlTable; }
-    public void setSqlTable(String sqlTable) { this.sqlTable = sqlTable; }
+    public String getTable() { return table; }
+    public void setTable(String table) { this.table = table; }
 
     public String getSql() { return sql; }
     public void setSql(String sql) { this.sql = sql; }
 
-    public String getSqlAlias() { return sqlAlias; }
-    public void setSqlAlias(String sqlAlias) { this.sqlAlias = sqlAlias; }
+    public String getAlias() { return alias; }
+    public void setAlias(String alias) { this.alias = alias; }
 
-    public String getExtends_() { return extends_; }
-    public void setExtends_(String extends_) { this.extends_ = extends_; }
+    public String getBasedOn() { return basedOn; }
+    public void setBasedOn(String basedOn) { this.basedOn = basedOn; }
 
-    public String getTitle() { return title; }
-    public void setTitle(String title) { this.title = title; }
+    public String getLabel() { return label; }
+    public void setLabel(String label) { this.label = label; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
 
-    public Boolean getPublic_() { return public_; }
-    public void setPublic_(Boolean public_) { this.public_ = public_; }
+    public Boolean getVisible() { return visible; }
+    public void setVisible(Boolean visible) { this.visible = visible; }
 
     public Map<String, Object> getMeta() { return meta; }
     public void setMeta(Map<String, Object> meta) { this.meta = meta; }

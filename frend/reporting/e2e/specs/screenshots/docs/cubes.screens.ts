@@ -62,30 +62,30 @@ const DB_VENDOR = 'sqlite';
  *   JOIN customers ON "public.orders".customer_id = customers.id
  *
  * /api/cubes/sql is pure text generation from DSL + selection — it does not
- * execute against a real DB, so using `sql_table 'public.orders'` is fine
+ * execute against a real DB, so using `table 'public.orders'` is fine
  * even though the Northwind sample is SQLite (different actual table names).
  */
 const SAMPLE_CUBE_DSL = `// Cube with dimensions from main + joined table
 cube {
-  sql_table 'public.orders'
-  title 'Orders'
+  table 'public.orders'
+  label 'Orders'
   description 'Customer orders with revenue analysis'
 
   // Primary key
-  dimension { name 'order_id'; title 'Order ID'; sql 'id'; type 'number'; primary_key true }
+  dimension('order_id') { label 'Order ID'; sql 'id'; type 'number'; primaryKey true }
 
   // Dimensions from main table (orders)
-  dimension { name 'status'; title 'Order Status'; sql 'status'; type 'string' }
-  dimension { name 'created_at'; title 'Created At'; sql 'created_at'; type 'time' }
+  dimension('status') { label 'Order Status'; sql 'status'; type 'string' }
+  dimension('created_at') { label 'Created At'; sql 'created_at'; type 'time' }
 
   // Dimensions from joined table (customers)
-  dimension { name 'customer_name'; title 'Customer'; sql 'customers.company_name'; type 'string' }
-  dimension { name 'country'; title 'Country'; sql 'customers.country'; type 'string' }
-  dimension { name 'region'; title 'Region'; sql 'customers.region'; type 'string' }
-  dimension { name 'city'; title 'City'; sql 'customers.city'; type 'string' }
+  dimension('customer_name') { label 'Customer'; sql 'customers.company_name'; type 'string' }
+  dimension('country') { label 'Country'; sql 'customers.country'; type 'string' }
+  dimension('region') { label 'Region'; sql 'customers.region'; type 'string' }
+  dimension('city') { label 'City'; sql 'customers.city'; type 'string' }
 
   // Join
-  join { name 'customers'; sql '\${CUBE}.customer_id = customers.id'; relationship 'many_to_one' }
+  join('customers') { on '\${table}.customer_id = customers.id'; relationship 'manyToOne' }
 }`;
 
 // ── SPEC ──────────────────────────────────────────────────────────────────────

@@ -22,8 +22,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'vw_sales_detail'
-  title 'Northwind Sales Warehouse'
+  table 'vw_sales_detail'
+  label 'Northwind Sales Warehouse'
   description 'OLAP sales analysis with pre-computed measures over the DuckDB data warehouse'
 
   // ── Dimensions: Transaction-level (for per-transaction browsing) ──────
@@ -31,191 +31,166 @@ cube {
   // sale transaction \u2014 the most granular grain. For pivot/aggregation analysis
   // (the warehouse's primary use case) use the time/customer/product/employee
   // dimensions instead.
-  dimension {
-    name 'SalesKey'
-    title 'Sales Key'
+  dimension('SalesKey') {
+    label 'Sales Key'
     description 'Unique transaction identifier. Pick this dimension to establish per-transaction grain for browsing the raw fact table.'
     sql 'sales_key'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'DateKey'
-    title 'Transaction Date'
+  dimension('DateKey') {
+    label 'Transaction Date'
     description 'Day-level date of the transaction. Useful in per-transaction browsing alongside SalesKey.'
     sql 'date_key'
     type 'time'
   }
 
   // ── Dimensions: Time ───────────────────────────────────────────────────
-  dimension {
-    name 'Year'
-    title 'Year'
+  dimension('Year') {
+    label 'Year'
     description 'Calendar year (2023 or 2024)'
     sql 'year'
     type 'number'
   }
-  dimension {
-    name 'YearQuarter'
-    title 'Year-Quarter'
+  dimension('YearQuarter') {
+    label 'Year-Quarter'
     description 'Combined year and quarter (e.g. "2023-Q1")'
     sql 'year_quarter'
     type 'string'
   }
-  dimension {
-    name 'MonthName'
-    title 'Month'
+  dimension('MonthName') {
+    label 'Month'
     description 'Month name (January, February, ...)'
     sql 'month_name'
     type 'string'
     // Calendar order, not alphabetical: April first is what a generated list would give, because
     // all it can order by is the name it shows.
-    filter_options 'SELECT month_name FROM dim_time GROUP BY month, month_name ORDER BY month'
+    choices 'SELECT month_name FROM dim_time GROUP BY month, month_name ORDER BY month'
   }
 
   // ── Dimensions: Customer ───────────────────────────────────────────────
-  dimension {
-    name 'CustomerName'
-    title 'Customer'
+  dimension('CustomerName') {
+    label 'Customer'
     description 'Customer company name'
     sql 'customer_name'
     type 'string'
   }
-  dimension {
-    name 'CustomerCountry'
-    title 'Country'
+  dimension('CustomerCountry') {
+    label 'Country'
     description 'Customer country'
     sql 'customer_country'
     type 'string'
   }
-  dimension {
-    name 'Continent'
-    title 'Continent'
+  dimension('Continent') {
+    label 'Continent'
     description 'Customer continent (North America, Europe, etc.)'
     sql 'continent'
     type 'string'
   }
 
   // ── Dimensions: Product ────────────────────────────────────────────────
-  dimension {
-    name 'CategoryName'
-    title 'Category'
+  dimension('CategoryName') {
+    label 'Category'
     description 'Product category (Beverages, Dairy, Meat/Poultry, etc.)'
     sql 'category_name'
     type 'string'
   }
-  dimension {
-    name 'ProductName'
-    title 'Product'
+  dimension('ProductName') {
+    label 'Product'
     description 'Product name'
     sql 'product_name'
     type 'string'
   }
 
   // ── Dimensions: Employee ───────────────────────────────────────────────
-  dimension {
-    name 'EmployeeName'
-    title 'Sales Rep'
+  dimension('EmployeeName') {
+    label 'Sales Rep'
     description 'Employee who made the sale'
     sql 'employee_name'
     type 'string'
   }
 
   // ── Measures ────────────────────────────────────────────────────────────
-  measure {
-    name 'TransactionCount'
-    title 'Transactions'
+  measure('TransactionCount') {
+    label 'Transactions'
     description 'Number of distinct sales transactions'
     sql 'sales_key'
-    type 'count_distinct'
+    type 'countUnique'
   }
-  measure {
-    name 'TotalQuantity'
-    title 'Units Sold'
+  measure('TotalQuantity') {
+    label 'Units Sold'
     description 'Total units sold across all transactions'
     sql 'quantity'
     type 'sum'
   }
-  measure {
-    name 'GrossRevenue'
-    title 'Gross Revenue'
+  measure('GrossRevenue') {
+    label 'Gross Revenue'
     description 'Pre-discount revenue (quantity \u00d7 unit_price). Compare against NetRevenue to see discount impact.'
     sql 'gross_revenue'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'NetRevenue'
-    title 'Net Revenue (after discount)'
+  measure('NetRevenue') {
+    label 'Net Revenue (after discount)'
     description 'Post-discount revenue (the primary business measure)'
     sql 'net_revenue'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'AvgUnitPrice'
-    title 'Average Unit Price'
+  measure('AvgUnitPrice') {
+    label 'Average Unit Price'
     description 'Average unit price across all transactions'
     sql 'unit_price'
-    type 'avg'
+    type 'average'
     format 'currency'
   }
-  measure {
-    name 'AvgDiscountRate'
-    title 'Avg Discount Rate'
+  measure('AvgDiscountRate') {
+    label 'Avg Discount Rate'
     description 'Average discount rate applied'
     sql 'discount_rate'
-    type 'avg'
+    type 'average'
   }
-  measure {
-    name 'UniqueCustomers'
-    title 'Unique Customers'
+  measure('UniqueCustomers') {
+    label 'Unique Customers'
     description 'Number of distinct customers'
     sql 'customer_name'
-    type 'count_distinct'
+    type 'countUnique'
   }
-  measure {
-    name 'UniqueProducts'
-    title 'Unique Products'
+  measure('UniqueProducts') {
+    label 'Unique Products'
     description 'Number of distinct products sold'
     sql 'product_name'
-    type 'count_distinct'
+    type 'countUnique'
   }
 
   // ── Segments ────────────────────────────────────────────────────────────
-  segment {
-    name 'with_discount'
-    title 'Discounted Sales'
+  segment('with_discount') {
+    label 'Discounted Sales'
     description 'Transactions with a non-zero discount'
-    sql '${CUBE}.discount_rate > 0'
+    where '${table}.discount_rate > 0'
   }
-  segment {
-    name 'north_america'
-    title 'North America'
+  segment('north_america') {
+    label 'North America'
     description 'Sales to customers in North America'
-    sql "\${CUBE}.continent = 'North America'"
+    where "\${table}.continent = 'North America'"
   }
-  segment {
-    name 'europe'
-    title 'Europe'
+  segment('europe') {
+    label 'Europe'
     description 'Sales to customers in Europe'
-    sql "\${CUBE}.continent = 'Europe'"
+    where "\${table}.continent = 'Europe'"
   }
 
   // ── Hierarchies ─────────────────────────────────────────────────────────
-  hierarchy {
-    name 'time'
-    title 'Time'
+  hierarchy('time') {
+    label 'Time'
     levels 'Year', 'YearQuarter', 'MonthName'
   }
-  hierarchy {
-    name 'geography'
-    title 'Customer Geography'
+  hierarchy('geography') {
+    label 'Customer Geography'
     levels 'Continent', 'CustomerCountry', 'CustomerName'
   }
-  hierarchy {
-    name 'product'
-    title 'Product Taxonomy'
+  hierarchy('product') {
+    label 'Product Taxonomy'
     levels 'CategoryName', 'ProductName'
   }
 }

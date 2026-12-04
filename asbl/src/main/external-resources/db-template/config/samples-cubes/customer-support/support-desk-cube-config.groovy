@@ -9,7 +9,7 @@
 // ticket, and a ticket still open has no resolution time to average.
 //
 // Joins: cube_demo.support_agents on agent_id and cube_demo.crm_accounts on
-// account_id, both many_to_one. The generator writes them as LEFT joins, which
+// account_id, both manyToOne. The generator writes them as LEFT joins, which
 // is what keeps the 41 tickets nobody has picked up yet in the answer.
 //
 // What it can answer:
@@ -34,8 +34,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'cube_demo.support_tickets'
-  title 'Support Desk'
+  table 'cube_demo.support_tickets'
+  label 'Support Desk'
   description 'Tickets, how long they take, and how often the SLA is missed'
   currency 'EUR'
 
@@ -47,212 +47,182 @@ cube {
   // on the link itself. The four lines are the author's SQL; nothing in the
   // product knows these rules, and the ${dp_} values are bound a moment before
   // the statement runs, never pasted into this text.
-  access_filter '''${CUBE}.agent_id IN (
+  accessFilter '''${table}.agent_id IN (
       SELECT a.agent_id FROM cube_demo.support_agents a
       WHERE a.team = (SELECT b.team FROM cube_demo.support_agents b WHERE b.email = ${dp_user_email}))
   OR 'support-managers' IN (${dp_user_groups})
   OR ${dp_user_role} IN ('admin', 'report-author', 'platform-admin')
   OR 'all' = ${dp_attr_desk}'''
 
-  join {
-    name 'cube_demo.support_agents'
-    title 'Agents'
+  join('cube_demo.support_agents') {
+    label 'Agents'
     description 'The agent who owns the ticket. Empty while nobody has picked it up'
-    sql '${CUBE}.agent_id = cube_demo.support_agents.agent_id'
-    relationship 'many_to_one'
+    on '${table}.agent_id = cube_demo.support_agents.agent_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'cube_demo.crm_accounts'
-    title 'Accounts'
+  join('cube_demo.crm_accounts') {
+    label 'Accounts'
     description 'The account the ticket came from'
-    sql '${CUBE}.account_id = cube_demo.crm_accounts.account_id'
-    relationship 'many_to_one'
+    on '${table}.account_id = cube_demo.crm_accounts.account_id'
+    relationship 'manyToOne'
   }
 
-  dimension {
-    name 'TicketId'
-    title 'Ticket'
+  dimension('TicketId') {
+    label 'Ticket'
     description 'The ticket number'
-    sql '${CUBE}.ticket_id'
+    sql '${table}.ticket_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'Subject'
-    title 'Subject'
+  dimension('Subject') {
+    label 'Subject'
     description 'What the ticket says it is about'
-    sql '${CUBE}.subject'
+    sql '${table}.subject'
     type 'string'
   }
-  dimension {
-    name 'Status'
-    title 'Status'
+  dimension('Status') {
+    label 'Status'
     description 'Open, In Progress, Waiting on Customer, Resolved or Closed'
-    sql '${CUBE}.status'
+    sql '${table}.status'
     type 'string'
   }
-  dimension {
-    name 'Priority'
-    title 'Priority'
+  dimension('Priority') {
+    label 'Priority'
     description 'Low, Normal, High or Urgent'
-    sql '${CUBE}.priority'
+    sql '${table}.priority'
     type 'string'
   }
-  dimension {
-    name 'Channel'
-    title 'Channel'
+  dimension('Channel') {
+    label 'Channel'
     description 'How the ticket reached us'
-    sql '${CUBE}.channel'
+    sql '${table}.channel'
     type 'string'
   }
-  dimension {
-    name 'Category'
-    title 'Category'
+  dimension('Category') {
+    label 'Category'
     description 'What the ticket is about'
-    sql '${CUBE}.category'
+    sql '${table}.category'
     type 'string'
   }
-  dimension {
-    name 'OpenedDate'
-    title 'Opened'
+  dimension('OpenedDate') {
+    label 'Opened'
     description 'The day the ticket was opened'
-    sql '${CUBE}.opened_date'
+    sql '${table}.opened_date'
     type 'time'
   }
-  dimension {
-    name 'ResolvedDate'
-    title 'Resolved'
+  dimension('ResolvedDate') {
+    label 'Resolved'
     description 'The day the ticket was resolved. Empty while it is still open'
-    sql '${CUBE}.resolved_date'
+    sql '${table}.resolved_date'
     type 'time'
   }
-  dimension {
-    name 'SlaBreached'
-    title 'SLA Breached'
+  dimension('SlaBreached') {
+    label 'SLA Breached'
     description '1 when the ticket is already past its SLA, 0 when it is not'
-    sql '${CUBE}.sla_breached'
+    sql '${table}.sla_breached'
     type 'number'
   }
-  dimension {
-    name 'Agent'
-    title 'Agent'
+  dimension('Agent') {
+    label 'Agent'
     description 'The agent who owns the ticket. Empty while nobody has picked it up'
     sql 'cube_demo.support_agents.name'
     type 'string'
   }
-  dimension {
-    name 'Team'
-    title 'Team'
+  dimension('Team') {
+    label 'Team'
     description 'The team the agent is in: Tier 1, Tier 2, Billing or Onboarding'
     sql 'cube_demo.support_agents.team'
     type 'string'
   }
-  dimension {
-    name 'Account'
-    title 'Account'
+  dimension('Account') {
+    label 'Account'
     description 'The account the ticket came from'
     sql 'cube_demo.crm_accounts.name'
     type 'string'
   }
-  dimension {
-    name 'Industry'
-    title 'Industry'
+  dimension('Industry') {
+    label 'Industry'
     description 'The industry the account is in'
     sql 'cube_demo.crm_accounts.industry'
     type 'string'
   }
-  dimension {
-    name 'AccountTier'
-    title 'Account Tier'
+  dimension('AccountTier') {
+    label 'Account Tier'
     description 'How big the account is: Small, Mid-Market, Enterprise or Strategic'
     sql 'cube_demo.crm_accounts.account_tier'
     type 'string'
   }
-  dimension {
-    name 'AccountCountry'
-    title 'Account Country'
+  dimension('AccountCountry') {
+    label 'Account Country'
     description 'The country the account is in'
     sql 'cube_demo.crm_accounts.country'
     type 'string'
   }
 
-  measure {
-    name 'Tickets'
-    title 'Tickets'
+  measure('Tickets') {
+    label 'Tickets'
     description 'How many tickets there are'
     type 'count'
   }
-  measure {
-    name 'AvgResolutionHours'
-    title 'Average Resolution Hours'
+  measure('AvgResolutionHours') {
+    label 'Average Resolution Hours'
     description 'How long a resolved ticket took, on average. Tickets still open do not count'
-    sql '${CUBE}.resolution_hours'
-    type 'avg'
+    sql '${table}.resolution_hours'
+    type 'average'
   }
-  measure {
-    name 'AvgFirstResponseMinutes'
-    title 'Average First Response Minutes'
+  measure('AvgFirstResponseMinutes') {
+    label 'Average First Response Minutes'
     description 'How long the first answer took, on average. Tickets with no answer yet do not count'
-    sql '${CUBE}.first_response_minutes'
-    type 'avg'
+    sql '${table}.first_response_minutes'
+    type 'average'
   }
-  measure {
-    name 'BreachedTickets'
-    title 'Breached Tickets'
+  measure('BreachedTickets') {
+    label 'Breached Tickets'
     description 'Tickets that are already past their SLA'
     type 'count'
-    filters {
-      filter sql: "\${CUBE}.sla_breached = 1"
-    }
+    where "\${table}.sla_breached = 1"
   }
-  measure {
-    name 'BreachRate'
-    title 'Breach Rate'
+  measure('BreachRate') {
+    label 'Breach Rate'
     description "Breached tickets as a share of all the tickets in the answer, a fraction from 0.0 to 1.0 shown as a percentage. PICK THIS WHEN: comparing teams or categories, where the counts alone say nothing because the teams are not the same size. It follows the filters: with Team = Tier 2, it is Tier 2's own rate"
     sql '1.0 * ${BreachedTickets} / NULLIF(${Tickets}, 0)'
-    type 'number'
+    type 'calculated'
     format 'percent'
   }
-  measure {
-    name 'TicketsLastYear'
-    title 'Tickets Last Year'
+  measure('TicketsLastYear') {
+    label 'Tickets Last Year'
     description 'The same question over the same days one year earlier. PICK THIS WHEN: the answer is about a period - a date filter or a date down the side - and the question is whether it is more or less than last year. Without any date it is one number: the whole of the period asked about, moved back a year'
     sql '${Tickets}'
-    type 'number'
-    time_shift interval: '1 year'
+    type 'calculated'
+    earlierBy '1 year'
   }
-  measure {
-    name 'BreachedTicketsLastYear'
-    title 'Breached Tickets Last Year'
+  measure('BreachedTicketsLastYear') {
+    label 'Breached Tickets Last Year'
     description 'The breaches of the same days one year earlier. PICK THIS WHEN: comparing this year with last, where the volume alone does not say whether the desk is keeping up'
     sql '${BreachedTickets}'
-    type 'number'
-    time_shift interval: '1 year'
+    type 'calculated'
+    earlierBy '1 year'
   }
-  measure {
-    name 'Accounts'
-    title 'Accounts'
+  measure('Accounts') {
+    label 'Accounts'
     description 'How many different accounts have a ticket'
-    sql '${CUBE}.account_id'
-    type 'count_distinct'
+    sql '${table}.account_id'
+    type 'countUnique'
   }
 
-  segment {
-    name 'open'
-    title 'Still open'
+  segment('open') {
+    label 'Still open'
     description 'Tickets nobody has resolved or closed yet'
-    sql "\${CUBE}.status IN ('Open', 'In Progress', 'Waiting on Customer')"
+    where "\${table}.status IN ('Open', 'In Progress', 'Waiting on Customer')"
   }
-  segment {
-    name 'urgent_or_breached'
-    title 'Urgent or past SLA'
+  segment('urgent_or_breached') {
+    label 'Urgent or past SLA'
     description 'Tickets marked Urgent, and tickets whose SLA is already breached'
-    sql "\${CUBE}.priority = 'Urgent' OR \${CUBE}.sla_breached = 1"
+    where "\${table}.priority = 'Urgent' OR \${table}.sla_breached = 1"
   }
-  segment {
-    name 'breached'
-    title 'Past SLA'
+  segment('breached') {
+    label 'Past SLA'
     description 'Tickets whose SLA is already breached'
-    sql "\${CUBE}.sla_breached = 1"
+    where "\${table}.sla_breached = 1"
   }
 }

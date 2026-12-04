@@ -5,7 +5,7 @@
 // What it holds: one row per depot, with where it is, how many pallets it holds
 // and how many loading docks it has, and the shipments that left from it.
 //
-// Joins: cube_demo.logistics_shipments on origin_depot_id, one_to_many. It is a
+// Joins: cube_demo.logistics_shipments on origin_depot_id, oneToMany. It is a
 // LEFT join, so a depot that shipped nothing is still in the answer, with 0.
 //
 // Grain: one row per depot. PalletCapacity and Docks are the depot's own, and
@@ -27,89 +27,78 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'cube_demo.logistics_depots'
-  title 'Depot Network'
+  table 'cube_demo.logistics_depots'
+  label 'Depot Network'
   description 'Where our depots are, how big they are, and how many shipments leave from each'
   currency 'EUR'
 
-  join {
-    name 'cube_demo.logistics_shipments'
-    title 'Shipments'
+  join('cube_demo.logistics_shipments') {
+    label 'Shipments'
     description 'The shipments that left from the depot'
-    sql '${CUBE}.depot_id = cube_demo.logistics_shipments.origin_depot_id'
-    relationship 'one_to_many'
+    on '${table}.depot_id = cube_demo.logistics_shipments.origin_depot_id'
+    relationship 'oneToMany'
   }
 
-  dimension {
-    name 'DepotId'
-    title 'Depot Id'
+  dimension('DepotId') {
+    label 'Depot Id'
     description 'The depot number'
-    sql '${CUBE}.depot_id'
+    sql '${table}.depot_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'Depot'
-    title 'Depot'
+  dimension('Depot') {
+    label 'Depot'
     description 'The depot name'
-    sql '${CUBE}.name'
+    sql '${table}.name'
     type 'string'
   }
-  dimension {
-    name 'City'
-    title 'City'
+  dimension('City') {
+    label 'City'
     description 'The city the depot is in'
-    sql '${CUBE}.city'
+    sql '${table}.city'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the depot is in'
-    sql '${CUBE}.country'
+    sql '${table}.country'
     type 'string'
   }
-  dimension {
-    name 'Location'
-    title 'Location'
+  dimension('Location') {
+    label 'Location'
     description 'Where the depot is, as a point on a map'
     type 'geo'
-    latitude '${CUBE}.latitude'
-    longitude '${CUBE}.longitude'
+    latitude '${table}.latitude'
+    longitude '${table}.longitude'
   }
 
-  measure {
-    name 'Depots'
-    title 'Depots'
+  measure('Depots') {
+    label 'Depots'
     description 'How many depots there are'
     type 'count'
   }
-  measure {
-    name 'PalletCapacity'
-    title 'Pallet Capacity'
+  measure('PalletCapacity') {
+    label 'Pallet Capacity'
     description 'How many pallets the depots hold, added up'
-    sql '${CUBE}.capacity_pallets'
+    sql '${table}.capacity_pallets'
     type 'sum'
   }
-  measure {
-    name 'Docks'
-    title 'Docks'
+  measure('Docks') {
+    label 'Docks'
     description 'How many loading docks the depots have, added up'
-    sql '${CUBE}.docks'
+    sql '${table}.docks'
     type 'sum'
   }
-  measure {
-    name 'Shipments'
-    title 'Shipments'
+  measure('Shipments') {
+    label 'Shipments'
     description 'How many shipments left from the depot. A depot that shipped nothing answers 0'
     sql 'cube_demo.logistics_shipments.shipment_id'
     type 'count'
   }
 
-  segment {
-    name 'idle'
-    title 'Idle'
+  segment('idle') {
+    label 'Idle'
     description 'The depots no shipment has left from'
-    sql '${CUBE}.depot_id NOT IN (SELECT s.origin_depot_id FROM cube_demo.logistics_shipments s WHERE s.origin_depot_id IS NOT NULL)'
+    where '${table}.depot_id NOT IN (SELECT s.origin_depot_id FROM cube_demo.logistics_shipments s WHERE s.origin_depot_id IS NOT NULL)'
   }
 }

@@ -90,33 +90,40 @@ class CubeRuntimeServiceTest {
 		cube("support-desk", "Support Desk", Files.readString(Path.of(SUPPORT_DESK_DSL)));
 		cube("parts-with-hidden-members", "Parts", """
 				cube {
-				  sql_table '"Parts"'
-				  title 'Parts'
-				  dimension {
-				    name 'PartName'
-				    title 'Part'
+				  table '"Parts"'
+				  label 'Parts'
+				  dimension('PartName') {
+				    label 'Part'
 				    sql '"PartName"'
 				    type 'string'
 				  }
-				  // A hidden member is written in the map form: 'public' is a Groovy keyword, so the
-				  // closure form cannot say it.
-				  dimension name: 'CostPrice', title: 'Cost Price', sql: '"CostPrice"', type: 'number',
-				      public: false
-				  measure {
-				    name 'PartCount'
-				    title 'Parts'
-				    sql '${CUBE}."PartID"'
+				  // A hidden member says visible false.
+				  dimension('CostPrice') {
+				    label 'Cost Price'
+				    sql '"CostPrice"'
+				    type 'number'
+				    visible false
+				  }
+				  measure('PartCount') {
+				    label 'Parts'
+				    sql '${table}."PartID"'
 				    type 'count'
 				  }
-				  measure name: 'Margin', title: 'Margin', sql: '${CUBE}."Margin"', type: 'sum',
-				      public: false
-				  segment {
-				    name 'in_stock'
-				    title 'In stock'
-				    sql '${CUBE}."OnHand" > 0'
+				  measure('Margin') {
+				    label 'Margin'
+				    sql '${table}."Margin"'
+				    type 'sum'
+				    visible false
 				  }
-				  segment name: 'discontinued_internal', title: 'Discontinued',
-				      sql: '${CUBE}."Discontinued" = 1', public: false
+				  segment('in_stock') {
+				    label 'In stock'
+				    where '${table}."OnHand" > 0'
+				  }
+				  segment('discontinued_internal') {
+				    label 'Discontinued'
+				    where '${table}."Discontinued" = 1'
+				    visible false
+				  }
 				}
 				""");
 
@@ -126,25 +133,22 @@ class CubeRuntimeServiceTest {
 		// statement of every customer means.
 		cube("statement-of-one-customer", "Statement of one customer", """
 				cube {
-				  sql_table '"Orders"'
-				  title 'Statement of one customer'
+				  table '"Orders"'
+				  label 'Statement of one customer'
 				  condition 'CustomerId', 'equals', customerId
-				  dimension {
-				    name 'CustomerId'
-				    title 'Customer'
-				    sql '${CUBE}."CustomerID"'
+				  dimension('CustomerId') {
+				    label 'Customer'
+				    sql '${table}."CustomerID"'
 				    type 'number'
 				  }
-				  dimension {
-				    name 'ShipCountry'
-				    title 'Country'
-				    sql '${CUBE}."ShipCountry"'
+				  dimension('ShipCountry') {
+				    label 'Country'
+				    sql '${table}."ShipCountry"'
 				    type 'string'
 				  }
-				  measure {
-				    name 'OrderCount'
-				    title 'Orders'
-				    sql '${CUBE}."OrderID"'
+				  measure('OrderCount') {
+				    label 'Orders'
+				    sql '${table}."OrderID"'
 				    type 'count'
 				  }
 				}
@@ -152,21 +156,19 @@ class CubeRuntimeServiceTest {
 
 		cube("orders-of-mine", "My orders", """
 				cube {
-				  sql_table '"Orders"'
-				  title 'My orders'
+				  table '"Orders"'
+				  label 'My orders'
 				  // What "mine" means here: my own orders, my team's, or - for a viewer the host
 				  // application vouches for and this installation has no account for - my customer's.
-				  access_filter '${CUBE}."SalesRepEmail" = ${dp_user_email} OR ${CUBE}."TeamSlug" IN (${dp_user_groups}) OR ${CUBE}."CustomerID" = ${dp_attr_customer_id}'
-				  dimension {
-				    name 'ShipCountry'
-				    title 'Ship Country'
-				    sql '${CUBE}."ShipCountry"'
+				  accessFilter '${table}."SalesRepEmail" = ${dp_user_email} OR ${table}."TeamSlug" IN (${dp_user_groups}) OR ${table}."CustomerID" = ${dp_attr_customer_id}'
+				  dimension('ShipCountry') {
+				    label 'Ship Country'
+				    sql '${table}."ShipCountry"'
 				    type 'string'
 				  }
-				  measure {
-				    name 'OrderCount'
-				    title 'Orders'
-				    sql '${CUBE}."OrderID"'
+				  measure('OrderCount') {
+				    label 'Orders'
+				    sql '${table}."OrderID"'
 				    type 'count'
 				  }
 				}
@@ -177,30 +179,26 @@ class CubeRuntimeServiceTest {
 		// that is the other half of the promise and this half must hold on its own.
 		cube("tickets-of-mine", "My tickets", """
 				cube {
-				  sql_table '"Tickets"'
-				  title 'My tickets'
-				  dimension {
-				    name 'OwnerEmail'
-				    title 'Owner Email'
-				    sql '${CUBE}."OwnerEmail"'
+				  table '"Tickets"'
+				  label 'My tickets'
+				  dimension('OwnerEmail') {
+				    label 'Owner Email'
+				    sql '${table}."OwnerEmail"'
 				    type 'string'
 				  }
-				  dimension {
-				    name 'Team'
-				    title 'Team'
-				    sql '${CUBE}."Team"'
+				  dimension('Team') {
+				    label 'Team'
+				    sql '${table}."Team"'
 				    type 'string'
 				  }
-				  dimension {
-				    name 'Status'
-				    title 'Status'
-				    sql '${CUBE}."Status"'
+				  dimension('Status') {
+				    label 'Status'
+				    sql '${table}."Status"'
 				    type 'string'
 				  }
-				  measure {
-				    name 'Tickets'
-				    title 'Tickets'
-				    sql '${CUBE}."TicketID"'
+				  measure('Tickets') {
+				    label 'Tickets'
+				    sql '${table}."TicketID"'
 				    type 'count'
 				  }
 				}
@@ -210,25 +208,22 @@ class CubeRuntimeServiceTest {
 		// something to refuse, and a hints file, so the questions have somewhere to come from.
 		cube("stories-cube", "Deals", """
 				cube {
-				  sql_table '"Deals"'
-				  title 'Deals'
-				  dimension {
-				    name 'Stage'
-				    title 'Stage'
-				    sql '${CUBE}."Stage"'
+				  table '"Deals"'
+				  label 'Deals'
+				  dimension('Stage') {
+				    label 'Stage'
+				    sql '${table}."Stage"'
 				    type 'string'
 				  }
-				  dimension {
-				    name 'Owner'
-				    title 'Owner'
-				    sql '${CUBE}."Owner"'
+				  dimension('Owner') {
+				    label 'Owner'
+				    sql '${table}."Owner"'
 				    type 'string'
 				    order 'sideways'
 				  }
-				  measure {
-				    name 'Deals'
-				    title 'Deals'
-				    sql '${CUBE}."DealID"'
+				  measure('Deals') {
+				    label 'Deals'
+				    sql '${table}."DealID"'
 				    type 'count'
 				  }
 				}
@@ -465,32 +460,32 @@ class CubeRuntimeServiceTest {
 
 		// No "parameters": this card's cube asks nothing of the page's three, and nothing on the
 		// filter bar is bound to it. The whole key list, with them, is pinned on cube14 below.
-		assertEquals(List.of("componentId", "cubeId", "title", "description", "dimensions", "measures",
+		assertEquals(List.of("componentId", "cubeId", "label", "description", "dimensions", "measures",
 				"segments", "hierarchies", "currency", "initial", "display", "viewStorage",
 				"myView", "myViewDropped"), new ArrayList<>(meta.keySet()));
-		assertEquals("Northwind Sales Analysis", meta.get("title"));
+		assertEquals("Northwind Sales Analysis", meta.get("label"));
 
 		for (Map<String, Object> dimension : members(meta, "dimensions")) {
-			assertEquals(List.of("name", "title", "description", "type", "format", "hasFilterOptions"),
+			assertEquals(List.of("name", "label", "description", "type", "format", "hasChoices"),
 					new ArrayList<>(dimension.keySet()), "A dimension as a viewer sees it");
 		}
-		// A measure's drill_members are names of fields: the page needs them to draw a number that
+		// A measure's drillDown are names of fields: the page needs them to draw a number that
 		// opens into the rows behind it, and they are the one key a measure may carry beyond these.
 		int drillable = 0;
 		for (Map<String, Object> measure : members(meta, "measures")) {
 			List<String> keys = new ArrayList<>(measure.keySet());
-			if (keys.remove("drill_members")) {
+			if (keys.remove("drillDown")) {
 				drillable++;
-				assertTrue(measure.get("drill_members") instanceof List<?> drill && !drill.isEmpty()
+				assertTrue(measure.get("drillDown") instanceof List<?> drill && !drill.isEmpty()
 						&& drill.stream().allMatch(String.class::isInstance),
-						"The drill members are a list of field names: " + measure.get("drill_members"));
+						"The drill members are a list of field names: " + measure.get("drillDown"));
 			}
-			assertEquals(List.of("name", "title", "description", "type", "format"),
+			assertEquals(List.of("name", "label", "description", "type", "format"),
 					keys, "A measure as a viewer sees it");
 		}
 		assertTrue(drillable > 0, "A measure that can be opened says so, or no tile could offer it");
 		for (Map<String, Object> segment : members(meta, "segments")) {
-			assertEquals(List.of("name", "title", "description"), new ArrayList<>(segment.keySet()),
+			assertEquals(List.of("name", "label", "description"), new ArrayList<>(segment.keySet()),
 					"A segment as a viewer sees it");
 		}
 
@@ -504,14 +499,14 @@ class CubeRuntimeServiceTest {
 		assertEquals("USD", meta.get("currency"));
 	}
 
-	/** The one thing a viewer does need to know about a dimension's filter_options: that it has one. */
+	/** The one thing a viewer does need to know about a dimension's choices: that it has one. */
 	@Test
 	void metaSaysWhichDimensionsHaveAListOfTheirOwnWithoutSayingWhatItReads() throws Exception {
 
 		Map<String, Object> meta = runtime.meta("sales-board", "cube1");
 
-		assertEquals(Boolean.TRUE, memberOf(meta, "dimensions", "CustomerCompanyName").get("hasFilterOptions"));
-		assertEquals(Boolean.FALSE, memberOf(meta, "dimensions", "ShipCountry").get("hasFilterOptions"));
+		assertEquals(Boolean.TRUE, memberOf(meta, "dimensions", "CustomerCompanyName").get("hasChoices"));
+		assertEquals(Boolean.FALSE, memberOf(meta, "dimensions", "ShipCountry").get("hasChoices"));
 		assertFalse(meta.toString().contains("SELECT CompanyName"),
 				"The statement behind the list is the author's, not the viewer's");
 	}
@@ -838,7 +833,7 @@ class CubeRuntimeServiceTest {
 	// /drill — the rows behind one number
 	// ═══════════════════════════════════════════════════════════════════════════
 
-	/** What the author wrote in {@code drill_members}, filtered by the cell that was clicked. */
+	/** What the author wrote in {@code drillDown}, filtered by the cell that was clicked. */
 	@Test
 	void theRowsBehindANumberAreTheMeasuresOwnDrillMembersNarrowedToTheCell() throws Exception {
 
@@ -886,7 +881,7 @@ class CubeRuntimeServiceTest {
 
 	/**
 	 * A share has no rows of its own: the rows behind it are the rows behind the measure it is a
-	 * share of, which is where {@code drill_members} is written.
+	 * share of, which is where {@code drillDown} is written.
 	 */
 	@Test
 	void aDrillOfAnAnalysisMeasureGoesThroughTheMeasureItIsReadOver() throws Exception {
@@ -1323,7 +1318,7 @@ class CubeRuntimeServiceTest {
 
 		assertEquals(CubeSqlDialect.DIALECTS, opened.get("sqlDialects"));
 		assertEquals("sqlite", opened.get("dbVendor"), "The database the rows really come from");
-		assertTrue(String.valueOf(opened.get("code")).contains("sql_table"), "The cube's own DSL");
+		assertTrue(String.valueOf(opened.get("code")).contains("table"), "The cube's own DSL");
 		assertNotNull(opened.get("warnings"), "What the parser found wrong with it");
 		assertNotNull(opened.get("hints"), "The questions the cube was written to answer");
 		// saveView false, so nothing this viewer does is kept anywhere (W5).
@@ -1690,7 +1685,7 @@ class CubeRuntimeServiceTest {
 
 		// The card whose cube has the question in it.
 		Map<String, Object> ofItsOwnCube = runtime.meta("sales-board", "cube14");
-		assertEquals(List.of("componentId", "cubeId", "title", "description", "dimensions", "measures",
+		assertEquals(List.of("componentId", "cubeId", "label", "description", "dimensions", "measures",
 				"segments", "hierarchies", "parameters", "currency", "initial", "display", "viewStorage",
 				"myView", "myViewDropped"), new ArrayList<>(ofItsOwnCube.keySet()),
 				"and a card that does ask one is the whole of /meta, parameters included");
@@ -2118,7 +2113,7 @@ class CubeRuntimeServiceTest {
 
 	/**
 	 * A cube that only ever shows a person their own rows keeps doing so (AF2, the precedence
-	 * table). The dashboard's filter is ANDed with the {@code access_filter}: it can only ever
+	 * table). The dashboard's filter is ANDed with the {@code accessFilter}: it can only ever
 	 * narrow what the viewer may see, never widen it, whatever the filter bar says.
 	 */
 	@Test
@@ -2375,7 +2370,7 @@ class CubeRuntimeServiceTest {
 	}
 
 	private static String titleOf(Map<String, Object> meta, String block, String name) {
-		return (String) memberOf(meta, block, name).get("title");
+		return (String) memberOf(meta, block, name).get("label");
 	}
 
 	private static List<Map<String, Object>> rows(int howMany) {

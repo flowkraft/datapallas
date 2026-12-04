@@ -12,7 +12,7 @@
 // is a measure here: summed at line grain it would be counted once per line.
 // The finance cube answers those questions on the invoice.
 //
-// Joins, all many_to_one, so no measure is multiplied:
+// Joins, all manyToOne, so no measure is multiplied:
 //   dash_demo.orders on order_id, dash_demo.products on product_id, and, hanging
 //   off the order, dash_demo.customers on customer_id and dash_demo.geo_cities
 //   on city_id. The generator writes them as LEFT joins.
@@ -33,176 +33,147 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'dash_demo.order_lines'
-  title 'Demo Sales'
+  table 'dash_demo.order_lines'
+  label 'Demo Sales'
   description 'Revenue, cost, margin and units, by month, channel, country, category, brand and segment'
   currency 'EUR'
 
-  join {
-    name 'dash_demo.orders'
-    title 'Orders'
+  join('dash_demo.orders') {
+    label 'Orders'
     description 'The order the line belongs to'
-    sql '${CUBE}.order_id = dash_demo.orders.order_id'
-    relationship 'many_to_one'
+    on '${table}.order_id = dash_demo.orders.order_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'dash_demo.products'
-    title 'Products'
+  join('dash_demo.products') {
+    label 'Products'
     description 'The product the line sold'
-    sql '${CUBE}.product_id = dash_demo.products.product_id'
-    relationship 'many_to_one'
+    on '${table}.product_id = dash_demo.products.product_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'dash_demo.customers'
-    title 'Customers'
+  join('dash_demo.customers') {
+    label 'Customers'
     description 'The customer who placed the order'
-    parent 'dash_demo.orders'
-    sql 'dash_demo.orders.customer_id = dash_demo.customers.customer_id'
-    relationship 'many_to_one'
+    via 'dash_demo.orders'
+    on 'dash_demo.orders.customer_id = dash_demo.customers.customer_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'dash_demo.geo_cities'
-    title 'Cities'
+  join('dash_demo.geo_cities') {
+    label 'Cities'
     description 'The city the order was shipped to, and the country it is in'
-    parent 'dash_demo.orders'
-    sql 'dash_demo.orders.city_id = dash_demo.geo_cities.city_id'
-    relationship 'many_to_one'
+    via 'dash_demo.orders'
+    on 'dash_demo.orders.city_id = dash_demo.geo_cities.city_id'
+    relationship 'manyToOne'
   }
 
-  dimension {
-    name 'OrderId'
-    title 'Order'
+  dimension('OrderId') {
+    label 'Order'
     description 'The order number the line belongs to'
-    sql '${CUBE}.order_id'
+    sql '${table}.order_id'
     type 'number'
   }
-  dimension {
-    name 'OrderedAt'
-    title 'Ordered'
+  dimension('OrderedAt') {
+    label 'Ordered'
     description 'When the order was placed. Group it by month, quarter or year'
     sql 'dash_demo.orders.order_ts'
     type 'time'
   }
-  dimension {
-    name 'Channel'
-    title 'Channel'
+  dimension('Channel') {
+    label 'Channel'
     description 'Where the order came from: web, mobile_app, marketplace or sales_rep'
     sql 'dash_demo.orders.channel'
     type 'string'
   }
-  dimension {
-    name 'OrderStatus'
-    title 'Order Status'
+  dimension('OrderStatus') {
+    label 'Order Status'
     description 'completed, returned or cancelled. The measures leave the cancelled orders out'
     sql 'dash_demo.orders.status'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the order was shipped to'
     sql 'dash_demo.geo_cities.country'
     type 'string'
   }
-  dimension {
-    name 'Category'
-    title 'Category'
+  dimension('Category') {
+    label 'Category'
     description 'The category the product is in'
     sql 'dash_demo.products.category'
     type 'string'
   }
-  dimension {
-    name 'Brand'
-    title 'Brand'
+  dimension('Brand') {
+    label 'Brand'
     description 'The brand the product is sold under'
     sql 'dash_demo.products.brand'
     type 'string'
   }
-  dimension {
-    name 'Product'
-    title 'Product'
+  dimension('Product') {
+    label 'Product'
     description 'The product the line sold'
     sql 'dash_demo.products.name'
     type 'string'
   }
-  dimension {
-    name 'Segment'
-    title 'Segment'
+  dimension('Segment') {
+    label 'Segment'
     description 'The segment the customer is in: Consumer, SMB or Enterprise'
     sql 'dash_demo.customers.segment'
     type 'string'
   }
 
-  measure {
-    name 'Revenue'
-    title 'Revenue'
+  measure('Revenue') {
+    label 'Revenue'
     description 'What was sold, at line level, on the orders that were not cancelled'
-    sql '${CUBE}.line_amount'
+    sql '${table}.line_amount'
     type 'sum'
     format 'currency'
-    filters {
-      filter sql: "dash_demo.orders.status <> 'cancelled'"
-    }
+    where "dash_demo.orders.status <> 'cancelled'"
   }
-  measure {
-    name 'Cost'
-    title 'Cost'
+  measure('Cost') {
+    label 'Cost'
     description 'What the items sold cost us, on the orders that were not cancelled'
-    sql '${CUBE}.line_cost'
+    sql '${table}.line_cost'
     type 'sum'
     format 'currency'
-    filters {
-      filter sql: "dash_demo.orders.status <> 'cancelled'"
-    }
+    where "dash_demo.orders.status <> 'cancelled'"
   }
-  measure {
-    name 'GrossProfit'
-    title 'Gross Profit'
+  measure('GrossProfit') {
+    label 'Gross Profit'
     description 'Revenue less Cost. PICK THIS WHEN: the question is what the sales left, not what they were worth'
     sql '${Revenue} - ${Cost}'
-    type 'number'
+    type 'calculated'
     format 'currency'
   }
-  measure {
-    name 'MarginPct'
-    title 'Margin %'
+  measure('MarginPct') {
+    label 'Margin %'
     description "Gross Profit as a share of Revenue, a fraction from 0.0 to 1.0 shown as a percentage. PICK THIS WHEN: comparing categories, brands or countries that do not sell the same amount, where the profit alone says nothing. It follows the filters: with Category = Laptops it is that category's own margin"
     sql '1.0 * ${GrossProfit} / NULLIF(${Revenue}, 0)'
-    type 'number'
+    type 'calculated'
     format 'percent'
   }
-  measure {
-    name 'Qty'
-    title 'Units'
+  measure('Qty') {
+    label 'Units'
     description 'How many items were sold, on the orders that were not cancelled'
-    sql '${CUBE}.qty'
+    sql '${table}.qty'
     type 'sum'
     format 'number'
-    filters {
-      filter sql: "dash_demo.orders.status <> 'cancelled'"
-    }
+    where "dash_demo.orders.status <> 'cancelled'"
   }
-  measure {
-    name 'Orders'
-    title 'Orders'
+  measure('Orders') {
+    label 'Orders'
     description 'How many different orders the lines in the answer belong to. PICK THIS WHEN: the question is how many orders, not how many lines - an order with four lines is one order'
-    sql '${CUBE}.order_id'
-    type 'count_distinct'
-    filters {
-      filter sql: "dash_demo.orders.status <> 'cancelled'"
-    }
+    sql '${table}.order_id'
+    type 'countUnique'
+    where "dash_demo.orders.status <> 'cancelled'"
   }
 
-  segment {
-    name 'returned'
-    title 'Returned'
+  segment('returned') {
+    label 'Returned'
     description 'Lines on orders that came back'
-    sql "dash_demo.orders.status = 'returned'"
+    where "dash_demo.orders.status = 'returned'"
   }
-  segment {
-    name 'online'
-    title 'Online'
+  segment('online') {
+    label 'Online'
     description 'Lines on orders placed on the web or in the mobile app'
-    sql "dash_demo.orders.channel IN ('web', 'mobile_app')"
+    where "dash_demo.orders.channel IN ('web', 'mobile_app')"
   }
 }

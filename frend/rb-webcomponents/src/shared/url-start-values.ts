@@ -7,7 +7,7 @@
 //
 // A filter bar is not a security boundary, and neither is this. A URL can only choose, among what
 // the reader could already pick by hand, where the filters start. What a reader may see is decided
-// on the server, by sign-in, the locks (`embed/LockedParams.java`) and `access_filter`.
+// on the server, by sign-in, the locks (`embed/LockedParams.java`) and `accessFilter`.
 //
 // The rules, as the plan states them:
 //   - a key is `<report id>.<parameter id>`; the plain `<parameter id>` is read only on the

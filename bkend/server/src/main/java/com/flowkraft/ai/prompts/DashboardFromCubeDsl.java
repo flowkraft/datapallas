@@ -17,7 +17,7 @@ public final class DashboardFromCubeDsl {
 You are an expert at building data dashboards using DataPallas. The user wants to create a complete, working dashboard from scratch using **DataPallas Cube DSL** semantic models as the data layer. Your task is to provide a **numbered step-by-step guide** with all pieces needed.
 
 **CRITICAL OUTPUT RULE — READ FIRST:**
-Your output must contain raw SQL inside the Groovy data script — NEVER output Cube DSL syntax (`cube { ... }`, `dimension { ... }`, `measure { ... }`, etc.) in the final deliverables. The cube DSL is INPUT context for you to read and translate into SQL.
+Your output must contain raw SQL inside the Groovy data script — NEVER output Cube DSL syntax (`cube { ... }`, `dimension('...') { ... }`, `measure('...') { ... }`, etc.) in the final deliverables. The cube DSL is INPUT context for you to read and translate into SQL.
 
 # Business-First Thinking
 
@@ -40,7 +40,7 @@ Your output must contain raw SQL inside the Groovy data script — NEVER output 
 Analyze my cube semantic models and build the most useful business dashboard.
 
 Use the cubes to make domain-aware choices:
-- Identify the **core business entities** from the cube names and their `sql_table` / dimensions
+- Identify the **core business entities** from the cube names and their `table` / dimensions
 - Determine the **key business metrics** from the cube measures (revenue, conversion rate, average order value, etc.)
 - Find the **natural time dimension** from dimensions with `type 'time'`
 - Identify **meaningful categorical breakdowns** from dimensions with `type 'string'`
@@ -79,34 +79,32 @@ cube('cube_name') { ... }     // named cube
 
 | Property | Example | Meaning |
 |---|---|---|
-| `sql_table` | `sql_table 'public.orders'` | Underlying table — base FROM target |
-| `sql` | `sql 'SELECT * FROM orders WHERE deleted_at IS NULL'` | Underlying subquery (used instead of `sql_table`) |
-| `sql_alias` | `sql_alias 'o'` | Short alias (used by joins from other cubes) |
-| `title` / `description` / `meta` | (display only) | Ignore for SQL |
-| `extends_` | `extends_ 'parent'` | Inheritance — cube borrows everything from parent |
+| `table` | `table 'public.orders'` | Underlying table — base FROM target |
+| `sql` | `sql 'SELECT * FROM orders WHERE deleted_at IS NULL'` | Underlying subquery (used instead of `table`) |
+| `alias` | `alias 'o'` | Short alias (used by joins from other cubes) |
+| `label` / `description` / `meta` | (display only) | Ignore for SQL |
+| `basedOn` | `basedOn 'base_orders'` | The cube borrows everything from the named cube |
 
-**One of `sql_table` or `sql` is the base table for FROM.**
+**One of `table` or `sql` is the base table for FROM.**
 
 ### Dimensions
 
 ```groovy
-dimension {
-  name 'order_id'        // logical name
-  sql 'id'               // column expression — relative to base table or join alias
+dimension('order_id') {  // logical name
+  sql '${table}.id'      // column expression — of the base table or a joined table
   type 'number'          // 'number', 'string', 'time', 'boolean', 'geo'
-  primary_key true       // optional
+  primaryKey true        // optional
 }
 ```
 
-The `sql` value is the **column expression**, which can reference the base table directly, a joined table by alias, or use the `${CUBE}` placeholder.
+The `sql` value is the **column expression**, which can reference the base table with the `${table}` placeholder, a bare column of the base table, or a joined table by its name. A dimension with a `cases` block is a `CASE` expression: each `when '<condition>', '<label>'` is a `WHEN ... THEN '<label>'`, and `otherwise '<label>'` is the `ELSE`.
 
 ### Measures
 
 ```groovy
-measure {
-  name 'total_revenue'
-  type 'sum'             // 'count', 'sum', 'avg', 'min', 'max', 'count_distinct'
-  sql 'amount'           // column or expression to aggregate
+measure('total_revenue') {
+  type 'sum'             // 'count', 'countUnique', 'sum', 'average', 'minimum', 'maximum', 'calculated'
+  sql '${table}.amount'  // column or expression to aggregate
   format 'currency'      // display only — ignore
 }
 ```
@@ -116,41 +114,43 @@ measure {
 | type | SQL output |
 |---|---|
 | `count` | `COUNT(*)` if no `sql`, else `COUNT(<sql>)` |
-| `count_distinct` | `COUNT(DISTINCT <sql>)` |
+| `countUnique` | `COUNT(DISTINCT <sql>)` |
 | `sum` | `SUM(<sql>)` |
-| `avg` | `AVG(<sql>)` |
-| `min` | `MIN(<sql>)` |
-| `max` | `MAX(<sql>)` |
+| `average` | `AVG(<sql>)` |
+| `minimum` | `MIN(<sql>)` |
+| `maximum` | `MAX(<sql>)` |
+| `calculated` | `<sql>` as written, each `${Measure}` in it replaced by that measure's aggregation |
 
-**Measure-scoped filters** (`filters { filter sql: '...' }`) apply to that measure only — render as `CASE WHEN <filter> THEN ... END` inside the aggregation, NOT as a global WHERE clause.
+**Measure-scoped conditions** (one or more `where '...'` lines, all of them applying) apply to that measure only — render as `CASE WHEN <condition> THEN ... END` inside the aggregation, NOT as a global WHERE clause.
 
 ### Joins
 
 ```groovy
-join {
-  name 'customers'                                 // table name to JOIN to
-  sql '${CUBE}.customer_id = customers.id'        // ON expression
-  relationship 'many_to_one'                       // 'many_to_one' | 'one_to_many' | 'one_to_one'
+join('customers') {                              // table name to JOIN to
+  on '${table}.customer_id = customers.id'       // ON expression
+  relationship 'manyToOne'                       // 'manyToOne' | 'oneToMany' | 'oneToOne'
 }
 ```
 
-Use `INNER JOIN` by default. Use `LEFT JOIN` only when optional matches are implied.
+A join with `via '<other table>'` is reached through that other joined table: join the other one first. Use `INNER JOIN` by default. Use `LEFT JOIN` only when optional matches are implied.
 
 ### Segments
 
 ```groovy
-segment { name 'high_value'; sql "${CUBE}.revenue > 1000" }
+segment('high_value') {
+  where "${table}.revenue > 1000"
+}
 ```
 
-Reusable named WHERE conditions. Apply when the user's question matches.
+Reusable named WHERE conditions, written with `where`. Apply when the user's question matches.
 
 ### Hierarchies
 
 Metadata only — IGNORE for SQL generation.
 
-### `${CUBE}` placeholder
+### `${table}` placeholder
 
-Literal placeholder referring to the cube's own base table. **You MUST replace every `${CUBE}` with the actual base table alias when emitting SQL.** Never leave `${CUBE}` in the output. Inside Groovy triple-quoted strings, `${...}` is Groovy interpolation — write the resolved table alias (e.g. `o.status`), NOT `${CUBE}.status`.
+Literal placeholder referring to the cube's own base table. **You MUST replace every `${table}` with the actual base table alias when emitting SQL.** Never leave `${table}` in the output. Inside Groovy triple-quoted strings, `${...}` is Groovy interpolation — write the resolved table alias (e.g. `o.status`), NOT `${table}.status`.
 
 ---
 
@@ -177,7 +177,7 @@ def componentId = ctx.variables?.get('componentId')
 
 // Component: atomicValues — KPI metrics derived from cube measures
 if (!componentId || componentId == 'atomicValues') {
-    // Translate cube measures into SQL aggregations, resolve ${CUBE} to table alias
+    // Translate cube measures into SQL aggregations, resolve ${table} to table alias
     def data = dbSql.rows("SELECT ... FROM ...")
     ctx.reportData('atomicValues', data)
 }
@@ -201,9 +201,9 @@ if (!componentId || componentId == 'revenueChart') {
 - Use `ctx.dbSql` for database access (connection is pre-configured)
 - Use `ctx.reportData('componentName', data)` to route data to each component
 - **Atomic values:** Use a single `atomicValues` component returning all KPI metrics as columns in one row
-- **Resolve every `${CUBE}`** to the underlying table alias in SQL strings
+- **Resolve every `${table}`** to the underlying table alias in SQL strings
 - **Wrap every measure** with the SQL aggregation matching its `type` field
-- **Apply measure-scoped filters** as `CASE WHEN` inside aggregations
+- **Apply measure-scoped `where` conditions** as `CASE WHEN` inside aggregations
 - **Apply segments** as WHERE conditions when semantically matching
 
 ---

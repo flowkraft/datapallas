@@ -105,12 +105,12 @@ test.describe('', async () => {
       const ft = new FluentTester(firstPage);
 
       const previewDsl = `cube {
-  sql_table 'public.orders'
-  title 'Orders'
-  dimension { name 'order_status'; title 'Order Status'; sql 'status'; type 'string' }
-  dimension { name 'order_date'; title 'Order Date'; sql 'created_at'; type 'time' }
-  measure { name 'order_count'; title 'Order Count'; type 'count' }
-  measure { name 'total_revenue'; title 'Total Revenue'; sql 'amount'; type 'sum' }
+  table 'public.orders'
+  label 'Orders'
+  dimension('order_status') { label 'Order Status'; sql 'status'; type 'string' }
+  dimension('order_date') { label 'Order Date'; sql 'created_at'; type 'time' }
+  measure('order_count') { label 'Order Count'; type 'count' }
+  measure('total_revenue') { label 'Total Revenue'; sql 'amount'; type 'sum' }
 }`;
 
       ft.gotoCubeDefinitions()
@@ -380,25 +380,25 @@ test.describe('', async () => {
       const ft = new FluentTester(firstPage);
 
       // Two named cubes on the Northwind tables. Two mistakes are left in on
-      // purpose: `titel` (an unknown key, so a warning that suggests `title`)
+      // purpose: `lable` (an unknown key, so a warning that suggests `label`)
       // and `type 'median'` (a type the generator refuses, so an error — and a
       // measure that cannot be ticked).
       const twoCubesDsl = `cube('customers') {
-  sql_table '"Customers"'
-  title 'Customers'
-  dimension { name 'Country'; title 'Country'; sql '"Country"'; type 'string' }
-  dimension { name 'City'; title 'City'; sql '"City"'; type 'string' }
-  measure { name 'CustomerCount'; title 'Customer Count'; type 'count' }
-  hierarchy { name 'geography'; title 'Geography'; levels 'Country', 'City' }
+  table '"Customers"'
+  label 'Customers'
+  dimension('Country') { label 'Country'; sql '"Country"'; type 'string' }
+  dimension('City') { label 'City'; sql '"City"'; type 'string' }
+  measure('CustomerCount') { label 'Customer Count'; type 'count' }
+  hierarchy('geography') { label 'Geography'; levels 'Country', 'City' }
 }
 
 cube('orders') {
-  sql_table '"Orders"'
-  title 'Orders'
-  dimension { name 'OrderID'; titel 'Order'; sql '"OrderID"'; type 'number'; primary_key true }
-  dimension { name 'ShipCountry'; title 'Ship Country'; sql '"ShipCountry"'; type 'string' }
-  measure { name 'OrderCount'; title 'Order Count'; type 'count' }
-  measure { name 'MedianFreight'; title 'Median Freight'; sql '"Freight"'; type 'median' }
+  table '"Orders"'
+  label 'Orders'
+  dimension('OrderID') { lable 'Order'; sql '"OrderID"'; type 'number'; primaryKey true }
+  dimension('ShipCountry') { label 'Ship Country'; sql '"ShipCountry"'; type 'string' }
+  measure('OrderCount') { label 'Order Count'; type 'count' }
+  measure('MedianFreight') { label 'Median Freight'; sql '"Freight"'; type 'median' }
 }`;
 
       ft.gotoCubeDefinitions()
@@ -410,7 +410,7 @@ cube('orders') {
         .waitOnElementToBecomeVisible('#cubePreviewContainer')
         // ── U5: the mistakes are said out loud, and the file still previews ──
         .waitOnElementToBecomeVisible('#cubeDslWarnings')
-        .elementShouldContainText('#cubeDslWarnings', "did you mean 'title'")
+        .elementShouldContainText('#cubeDslWarnings', "did you mean 'label'")
         .elementShouldContainText('#cubeDslWarnings', 'MedianFreight')
         .waitOnElementToBecomeVisible('#cubeSelect')
         .elementShouldContainText('#cubeSelect', 'customers')
@@ -425,7 +425,7 @@ cube('orders') {
         .click('#btnViewSql')
         .waitOnElementToBecomeVisible('#cubeSqlResult')
         .elementShouldContainText('#cubeSqlResult', 'Orders')
-        .elementShouldNotContainText('#cubeSqlResult', 'No sql_table')
+        .elementShouldNotContainText('#cubeSqlResult', 'No table')
         .click('#btnCloseCubeSqlModal')
         .waitOnElementToBecomeInvisible('#cubeSqlResult')
         // ── A drill path ticks its level and every level above it ──

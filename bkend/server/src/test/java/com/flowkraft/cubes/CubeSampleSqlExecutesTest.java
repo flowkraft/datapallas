@@ -121,7 +121,7 @@ class CubeSampleSqlExecutesTest {
 				continue;
 			}
 			CubeOptions file = parseSampleFile(cubeId);
-			if (file.getSqlTable() != null || file.getSql() != null) {
+			if (file.getTable() != null || file.getSql() != null) {
 				swept.add(cubeId);
 			}
 			if (file.getNamedOptions() != null) {
@@ -497,10 +497,10 @@ class CubeSampleSqlExecutesTest {
 	@Test
 	void aGeoDimensionIsTwoRealColumnsAndOneRowPerDepot() throws Exception {
 		CubeOptions cube = CubeSqlGenerator.pickCube(CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'cube_demo.logistics_depots'\n" +
-				"  dimension { name 'Depot'; sql '${CUBE}.name'; type 'string' }\n" +
-				"  dimension { name 'Where'; type 'geo'; latitude '${CUBE}.latitude'; longitude '${CUBE}.longitude' }\n" +
-				"  measure { name 'Pallets'; sql '${CUBE}.capacity_pallets'; type 'sum' }\n" +
+				"  table 'cube_demo.logistics_depots'\n" +
+				"  dimension('Depot') { sql '${table}.name'; type 'string' }\n" +
+				"  dimension('Where') { type 'geo'; latitude '${table}.latitude'; longitude '${table}.longitude' }\n" +
+				"  measure('Pallets') { sql '${table}.capacity_pallets'; type 'sum' }\n" +
 				"}"), "");
 
 		String vendor = "duckdb";
@@ -597,7 +597,7 @@ class CubeSampleSqlExecutesTest {
 		List<String> names = new ArrayList<>();
 		if (cube.getMeasures() != null) {
 			for (Map<String, Object> measure : cube.getMeasures()) {
-				if (measure.get("rolling_window") != null || measure.get("time_shift") != null) {
+				if (measure.get("runningTotal") != null || measure.get("earlierBy") != null) {
 					continue;
 				}
 				if (measure.get("name") != null) {
@@ -635,7 +635,7 @@ class CubeSampleSqlExecutesTest {
 
 	/**
 	 * No double counting: a measure must read the same whether it is asked for alone or together
-	 * with the measures that drag a one_to_many join into the query.
+	 * with the measures that drag a oneToMany join into the query.
 	 *
 	 * <p>Only the main table's own members take part. A measure on a joined table has no single
 	 * "right" value to compare against once the join repeats its rows - that combination is the one
@@ -805,7 +805,7 @@ class CubeSampleSqlExecutesTest {
 		if (cube.getMeasures() != null) {
 			for (Map<String, Object> measure : cube.getMeasures()) {
 				String type = String.valueOf(measure.get("type")).trim().toLowerCase();
-				if (type.equals("sum") || type.equals("avg") || type.equals("count")) {
+				if (type.equals("sum") || type.equals("average") || type.equals("count")) {
 					measures.add(measure);
 				}
 			}
@@ -928,7 +928,7 @@ class CubeSampleSqlExecutesTest {
 
 	/**
 	 * Every DSL feature, on a real database. The cube below uses each of them at once — a short
-	 * name for its table, a geo dimension, sub_query dimensions, a case dimension, a time dimension
+	 * name for its table, a geo dimension, subQuery dimensions, a case dimension, a time dimension
 	 * read by month, filtered and calculated measures, a segment and a declared order — and every
 	 * field of it, alone and together, has to produce SQL the database runs.
 	 *
@@ -938,31 +938,31 @@ class CubeSampleSqlExecutesTest {
 	@Test
 	void everyDslFeatureRunsOnARealDatabase() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Customers'\n" +
-				"  sql_alias 'c'\n" +
-				"  join { name 'Orders'; sql '${CUBE}.CustomerID = Orders.CustomerID'; relationship 'one_to_many' }\n" +
-				"  dimension { name 'CustomerID'; sql '${CUBE}.CustomerID'; type 'string'; primary_key true }\n" +
-				"  dimension { name 'Country'; sql '${CUBE}.Country'; type 'string'; order 'desc' }\n" +
-				"  dimension { name 'Where'; type 'geo'; latitude '${CUBE}.Fax'; longitude '${CUBE}.Phone' }\n" +
-				"  dimension { name 'orderCount'; sql '${Orders.count}'; type 'number'; sub_query true }\n" +
-				"  dimension { name 'freight'; sql '${Orders.freight}'; type 'number'; sub_query true }\n" +
-				"  dimension { name 'Size'; type 'string'\n" +
-				"    case_ {\n" +
-				"      when sql: \"${CUBE}.Country = 'USA'\", label: 'home'\n" +
-				"      when sql: \"${CUBE}.Country = 'Germany'\", label: 'near'\n" +
-				"      else_ 'far'\n" +
+				"  table 'Customers'\n" +
+				"  alias 'c'\n" +
+				"  join('Orders') { on '${table}.CustomerID = Orders.CustomerID'; relationship 'oneToMany' }\n" +
+				"  dimension('CustomerID') { sql '${table}.CustomerID'; type 'string'; primaryKey true }\n" +
+				"  dimension('Country') { sql '${table}.Country'; type 'string'; order 'desc' }\n" +
+				"  dimension('Where') { type 'geo'; latitude '${table}.Fax'; longitude '${table}.Phone' }\n" +
+				"  dimension('orderCount') { sql '${Orders.count}'; type 'number'; subQuery true }\n" +
+				"  dimension('freight') { sql '${Orders.freight}'; type 'number'; subQuery true }\n" +
+				"  dimension('Size') { type 'string'\n" +
+				"    cases {\n" +
+				"      when \"${table}.Country = 'USA'\", 'home'\n" +
+				"      when \"${table}.Country = 'Germany'\", 'near'\n" +
+				"      otherwise 'far'\n" +
 				"    } }\n" +
-				"  dimension { name 'FirstOrder'; sql 'Orders.OrderDate'; type 'time' }\n" +
-				"  measure { name 'Customers'; type 'count' }\n" +
-				"  measure { name 'Cities'; sql '${CUBE}.City'; type 'count_distinct' }\n" +
-				"  measure { name 'BigOnes'; sql 'Orders.Freight'; type 'sum'\n" +
-				"    filters { filter sql: 'Orders.Freight > 50' } }\n" +
-				"  measure { name 'PerCustomer'; sql '${BigOnes} / NULLIF(${Customers}, 0)'; type 'number' }\n" +
-				"  segment { name 'europe'; sql \"${CUBE}.Country IN ('Germany', 'France', 'Spain')\" }\n" +
+				"  dimension('FirstOrder') { sql 'Orders.OrderDate'; type 'time' }\n" +
+				"  measure('Customers') { type 'count' }\n" +
+				"  measure('Cities') { sql '${table}.City'; type 'countUnique' }\n" +
+				"  measure('BigOnes') { sql 'Orders.Freight'; type 'sum'\n" +
+				"    where 'Orders.Freight > 50' }\n" +
+				"  measure('PerCustomer') { sql '${BigOnes} / NULLIF(${Customers}, 0)'; type 'calculated' }\n" +
+				"  segment('europe') { where \"${table}.Country IN ('Germany', 'France', 'Spain')\" }\n" +
 				"}\n" +
 				"cube('Orders') {\n" +
-				"  sql_table 'Orders'\n" +
-				"  measure { name 'freight'; sql '${CUBE}.Freight'; type 'sum' }\n" +
+				"  table 'Orders'\n" +
+				"  measure('freight') { sql '${table}.Freight'; type 'sum' }\n" +
 				"}";
 
 		CubeOptions file = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -993,7 +993,7 @@ class CubeSampleSqlExecutesTest {
 			String failure = runAndReportError(connection, all);
 			if (failure != null) broken.add("everything at once: " + failure + "\n" + all);
 
-			// The truth check: a sub_query counts the other table's rows for this row, and nothing
+			// The truth check: a subQuery counts the other table's rows for this row, and nothing
 			// else. Hand-written, that is the same correlated count.
 			String sql = CubeSqlGenerator.generateSql(cube, List.of("CustomerID", "orderCount"), List.of(),
 					"sqlite");
@@ -1003,7 +1003,7 @@ class CubeSampleSqlExecutesTest {
 							+ "FROM Customers c");
 			String difference = firstDifference(byHand, generated);
 			if (difference != null) {
-				broken.add("a sub_query is not the count it claims to be: " + difference + "\n" + sql);
+				broken.add("a subQuery is not the count it claims to be: " + difference + "\n" + sql);
 			}
 		}
 
@@ -1016,7 +1016,7 @@ class CubeSampleSqlExecutesTest {
 
 	/**
 	 * The shipped samples are what a new user opens first, so they may not greet that user with a
-	 * complaint — and now that W4 reads format, rolling_window and drill_members, they have nothing
+	 * complaint — and now that W4 reads format, runningTotal and drillDown, they have nothing
 	 * left to say at all.
 	 */
 	@Test
@@ -1045,7 +1045,7 @@ class CubeSampleSqlExecutesTest {
 		}
 		assertEquals(2, saidAsWarning.size(), BROKEN_ON_PURPOSE + " warns about its two near-misses: " + drafted);
 		assertEquals(2, saidAsError.size(), BROKEN_ON_PURPOSE + " refuses its two mistakes: " + drafted);
-		assertTrue(saidAsWarning.get(0).contains("'titel'") && saidAsWarning.get(0).contains("did you mean 'title'"),
+		assertTrue(saidAsWarning.get(0).contains("'lable'") && saidAsWarning.get(0).contains("did you mean 'label'"),
 				"the misspelled title is caught with a did-you-mean: " + saidAsWarning);
 		assertTrue(saidAsWarning.get(1).contains("'relationshp'")
 				&& saidAsWarning.get(1).contains("did you mean 'relationship'"),
@@ -1146,7 +1146,7 @@ class CubeSampleSqlExecutesTest {
 	 * The values a viewer is offered to filter by, on the real databases.
 	 *
 	 * <p>A filter list is the one part of a cube a user sees before they see any number, and it is
-	 * read two ways: the author's own {@code filter_options} statement, run exactly as written, and
+	 * read two ways: the author's own {@code choices} statement, run exactly as written, and
 	 * the query the generator writes when there is none. Both run here, on the engine each cube
 	 * ships on, through the same {@link CubeFilterOptions} the endpoint calls - so a filter list
 	 * that cannot run, or comes back the wrong shape, fails the build instead of coming back empty
@@ -1155,7 +1155,7 @@ class CubeSampleSqlExecutesTest {
 	@Test
 	void everyFilterListRunsAndComesBackAsValuesAndLabels() throws Exception {
 
-		// Every filter_options that ships, run on its own engine. The set is asserted below, so a
+		// Every choices that ships, run on its own engine. The set is asserted below, so a
 		// filter list quietly dropped from a sample fails here too.
 		Set<String> found = new LinkedHashSet<>();
 		Map<String, List<String>> failuresByCube = new LinkedHashMap<>();
@@ -1170,7 +1170,7 @@ class CubeSampleSqlExecutesTest {
 				for (String cubeName : group.getValue()) {
 					CubeOptions cube = parseSampleCube(cubeName);
 					for (Map<String, Object> dimension : cube.getDimensions()) {
-						Object authorSql = dimension.get("filter_options");
+						Object authorSql = dimension.get("choices");
 						if (authorSql == null || authorSql.toString().isBlank()) continue;
 
 						String where = cubeName + "." + dimension.get("name");
@@ -1209,7 +1209,7 @@ class CubeSampleSqlExecutesTest {
 
 		assertEquals(Set.of("northwind-sales.CustomerCompanyName", "northwind-inventory.Discontinued",
 				"northwind-warehouse.MonthName"), found,
-				"These are the samples that show how filter_options is written. One added is welcome here; "
+				"These are the samples that show how choices is written. One added is welcome here; "
 						+ "one gone means a sample stopped showing it.");
 
 		// The author's two-column shape: the viewer picks a label and the query filters by the value
@@ -1217,15 +1217,15 @@ class CubeSampleSqlExecutesTest {
 		try (Connection connection = openFixtureFor("sqlite")) {
 			CubeOptions inventory = parseSampleCube("northwind-inventory");
 			List<List<String>> flags = SqlOptionRows.pairs(rowsFrom(connection,
-					dimensionOf(inventory, "Discontinued").get("filter_options").toString()));
+					dimensionOf(inventory, "Discontinued").get("choices").toString()));
 			assertEquals(List.of(List.of("0", "Active"), List.of("1", "Discontinued")), flags,
-					"A two-column filter_options comes back as value and label, in the author's order");
+					"A two-column choices comes back as value and label, in the author's order");
 
 			// A one-column statement is its own label, and search reads the label - both of them
 			// exactly as the endpoint does it, because this is the endpoint's own code.
 			CubeOptions sales = parseSampleCube("northwind-sales");
 			List<List<String>> customers = SqlOptionRows.pairs(rowsFrom(connection,
-					dimensionOf(sales, "CustomerCompanyName").get("filter_options").toString()));
+					dimensionOf(sales, "CustomerCompanyName").get("choices").toString()));
 			assertTrue(customers.size() > 20, "The fixture has customers to offer: " + customers.size());
 			for (List<String> pair : customers) {
 				assertEquals(pair.get(0), pair.get(1), "A one-column list shows the value it filters by");
@@ -1291,11 +1291,11 @@ class CubeSampleSqlExecutesTest {
 		}
 
 		// The warehouse cube's months live on DuckDB, and they come back in the year's own order
-		// rather than alphabetically - which is the whole reason its filter_options is hand-written.
+		// rather than alphabetically - which is the whole reason its choices is hand-written.
 		try (Connection connection = openFixtureFor("duckdb")) {
 			CubeOptions warehouse = parseSampleCube("northwind-warehouse");
 			List<List<String>> months = SqlOptionRows.pairs(rowsFrom(connection,
-					dimensionOf(warehouse, "MonthName").get("filter_options").toString()));
+					dimensionOf(warehouse, "MonthName").get("choices").toString()));
 			List<String> names = new ArrayList<>();
 			for (List<String> pair : months) names.add(pair.get(1));
 			assertEquals(12, names.size(), "Twelve months, each once: " + names);
@@ -1611,17 +1611,15 @@ class CubeSampleSqlExecutesTest {
 		int end = dsl.lastIndexOf('}');
 
 		CubeOptions shareOfAnAverage = CubeOptionsParser.parseGroovyCubeDslCode(dsl.substring(0, end)
-				+ "  measure { name 'DiscountShare'; type 'number'; sql '${AvgDiscount}'; "
-				+ "share_of_total true }\n}");
+				+ "  measure('DiscountShare') { type 'calculated'; sql '${AvgDiscount}'; shareOfTotal true }\n" + "}");
 		assertTrue(refusalOf(() -> CubeSqlGenerator.generateSql(shareOfAnAverage,
 				List.of("CategoryName"), List.of("DiscountShare"), "sqlite")).contains("never of an average"));
 
 		CubeOptions threeMonths = CubeOptionsParser.parseGroovyCubeDslCode(dsl.substring(0, end)
-				+ "  measure { name 'RevenueQuarter'; type 'number'; sql '${Revenue}'; "
-				+ "rolling_window trailing: '3 month' }\n}");
+				+ "  measure('RevenueQuarter') { type 'calculated'; sql '${Revenue}'; runningTotal '3 month' }\n" + "}");
 		assertTrue(refusalOf(() -> CubeSqlGenerator.generateSql(threeMonths,
 				List.of("OrderDate.month"), List.of("RevenueQuarter"), "sqlite"))
-						.contains("which is not built"));
+						.contains("runningTotal is one of allTime, yearToDate"));
 	}
 
 	/**
@@ -2406,7 +2404,7 @@ class CubeSampleSqlExecutesTest {
 	}
 
 	/**
-	 * Whoever this test asks as. Story 31 ships an {@code access_filter} on Support Desk, so from
+	 * Whoever this test asks as. Story 31 ships an {@code accessFilter} on Support Desk, so from
 	 * now on a Support Desk statement carries it and the answer depends on who is asking. These
 	 * tests are about the numbers the desk holds, so they ask as an admin, whom the filter's third
 	 * line lets see the whole desk. A cube without an access filter names no variable, and binding

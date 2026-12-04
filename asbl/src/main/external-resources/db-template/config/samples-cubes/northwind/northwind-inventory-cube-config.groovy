@@ -19,104 +19,92 @@
 // JOIN graph (only L1 joins):
 //
 //   Products (cube source)
-//     ├── Categories (L1, parent=CUBE — many_to_one)
-//     └── Suppliers  (L1, parent=CUBE — many_to_one)
+//     ├── Categories (L1, manyToOne)
+//     └── Suppliers  (L1, manyToOne)
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table '"Products"'
-  title 'Northwind Product Inventory'
+  table '"Products"'
+  label 'Northwind Product Inventory'
   description 'Product catalog with stock levels, categories and suppliers'
 
   // ── Dimensions: Products (cube source) ─────────────────────────────────
-  dimension {
-    name 'ProductID'
-    title 'Product ID'
+  dimension('ProductID') {
+    label 'Product ID'
     description 'Unique product identifier'
     sql '"ProductID"'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'ProductName'
-    title 'Product Name'
+  dimension('ProductName') {
+    label 'Product Name'
     description 'Name of the product'
     sql '"ProductName"'
     type 'string'
   }
-  dimension {
-    name 'QuantityPerUnit'
-    title 'Pack Size'
+  dimension('QuantityPerUnit') {
+    label 'Pack Size'
     description 'Quantity per package (e.g. "10 boxes x 20 bags")'
     sql '"QuantityPerUnit"'
     type 'string'
   }
-  dimension {
-    name 'Discontinued'
-    title 'Discontinued'
+  dimension('Discontinued') {
+    label 'Discontinued'
     description '1 if the product is no longer sold, 0 if active'
     sql '"Discontinued"'
     type 'number'
     // The column holds 0 and 1; a person filtering wants Active and Discontinued. The second
     // column is the label, the first is what the filter binds.
-    filter_options 'SELECT 0 AS value, \'Active\' AS label UNION ALL SELECT 1, \'Discontinued\''
+    choices 'SELECT 0 AS value, \'Active\' AS label UNION ALL SELECT 1, \'Discontinued\''
   }
-  dimension {
-    name 'UnitsInStock'
-    title 'Units In Stock'
+  dimension('UnitsInStock') {
+    label 'Units In Stock'
     description 'Current inventory count'
     sql '"UnitsInStock"'
     type 'number'
   }
-  dimension {
-    name 'UnitsOnOrder'
-    title 'Units On Order'
+  dimension('UnitsOnOrder') {
+    label 'Units On Order'
     description 'Units currently on order from suppliers'
     sql '"UnitsOnOrder"'
     type 'number'
   }
-  dimension {
-    name 'ReorderLevel'
-    title 'Reorder Level'
+  dimension('ReorderLevel') {
+    label 'Reorder Level'
     description 'Minimum stock threshold before reordering (may be NULL)'
     sql '"ReorderLevel"'
     type 'number'
   }
-  dimension {
-    name 'UnitPrice'
-    title 'Unit Price'
+  dimension('UnitPrice') {
+    label 'Unit Price'
     description 'Catalog price per unit'
     sql '"UnitPrice"'
     type 'number'
   }
 
   // ── Dimensions: Categories (L1 join) ───────────────────────────────────
-  dimension {
-    name 'CategoryName'
-    title 'Category'
+  dimension('CategoryName') {
+    label 'Category'
     description 'Product category name'
     sql '"Categories"."CategoryName"'
     type 'string'
   }
 
   // ── Dimensions: Suppliers (L1 join) ────────────────────────────────────
-  dimension {
-    name 'SupplierName'
-    title 'Supplier'
+  dimension('SupplierName') {
+    label 'Supplier'
     description 'Supplier company name'
     sql '"Suppliers"."CompanyName"'
     type 'string'
   }
-  dimension {
-    name 'SupplierCountry'
-    title 'Supplier Country'
+  dimension('SupplierCountry') {
+    label 'Supplier Country'
     description 'Country where the supplier is based (sourcing strategy / compliance)'
     sql '"Suppliers"."Country"'
     type 'string'
   }
-  dimension {
-    name 'SupplierCity'
-    title 'Supplier City'
+  dimension('SupplierCity') {
+    label 'Supplier City'
     description 'City where the supplier is based (concentration-risk analysis)'
     sql '"Suppliers"."City"'
     type 'string'
@@ -128,105 +116,88 @@ cube {
   // ProductCount/UniqueSuppliers always = 1, AvgUnitPrice = the product's own
   // price. Use the per-product dimensions (UnitsInStock, UnitPrice, etc.) for
   // browsing one row per product.
-  measure {
-    name 'ProductCount'
-    title 'Product Count'
+  measure('ProductCount') {
+    label 'Product Count'
     description 'Number of distinct products. PICK THIS WHEN: grouping by category / supplier / segment. (At product grain it always returns 1.)'
     type 'count'
   }
-  measure {
-    name 'InventoryValue'
-    title 'Inventory Value'
+  measure('InventoryValue') {
+    label 'Inventory Value'
     description 'Dollar value of stock on hand (UnitsInStock \u00d7 UnitPrice). The classic inventory KPI.'
-    sql '(${CUBE}."UnitsInStock" * ${CUBE}."UnitPrice")'
+    sql '(${table}."UnitsInStock" * ${table}."UnitPrice")'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'TotalUnitsInStock'
-    title 'Total Units In Stock'
+  measure('TotalUnitsInStock') {
+    label 'Total Units In Stock'
     description 'Sum of all units currently in stock'
-    sql '${CUBE}."UnitsInStock"'
+    sql '${table}."UnitsInStock"'
     type 'sum'
   }
-  measure {
-    name 'TotalUnitsOnOrder'
-    title 'Total Units On Order'
+  measure('TotalUnitsOnOrder') {
+    label 'Total Units On Order'
     description 'Sum of all units currently on order from suppliers'
-    sql '${CUBE}."UnitsOnOrder"'
+    sql '${table}."UnitsOnOrder"'
     type 'sum'
   }
-  measure {
-    name 'AvgUnitPrice'
-    title 'Average Unit Price'
+  measure('AvgUnitPrice') {
+    label 'Average Unit Price'
     description "Average catalog price. PICK THIS WHEN: grouping by category / supplier. (At product grain it just returns the single product's own price.)"
-    sql '${CUBE}."UnitPrice"'
-    type 'avg'
+    sql '${table}."UnitPrice"'
+    type 'average'
     format 'currency'
   }
-  measure {
-    name 'UniqueSuppliers'
-    title 'Unique Suppliers'
+  measure('UniqueSuppliers') {
+    label 'Unique Suppliers'
     description 'Number of distinct suppliers. PICK THIS WHEN: grouping by category / segment. (At product or supplier grain it always returns 1.)'
-    sql '${CUBE}."SupplierID"'
-    type 'count_distinct'
+    sql '${table}."SupplierID"'
+    type 'countUnique'
   }
 
   // ── Joins (L1 only) ─────────────────────────────────────────────────────
-  join {
-    name '"Categories"'
-    parent 'CUBE'
-    sql '${CUBE}."CategoryID" = "Categories"."CategoryID"'
-    relationship 'many_to_one'
+  join('"Categories"') {
+    on '${table}."CategoryID" = "Categories"."CategoryID"'
+    relationship 'manyToOne'
   }
-  join {
-    name '"Suppliers"'
-    parent 'CUBE'
-    sql '${CUBE}."SupplierID" = "Suppliers"."SupplierID"'
-    relationship 'many_to_one'
+  join('"Suppliers"') {
+    on '${table}."SupplierID" = "Suppliers"."SupplierID"'
+    relationship 'manyToOne'
   }
 
   // ── Segments ────────────────────────────────────────────────────────────
-  segment {
-    name 'in_stock'
-    title 'In Stock'
+  segment('in_stock') {
+    label 'In Stock'
     description 'Products with at least one unit in stock'
-    sql '${CUBE}."UnitsInStock" > 0'
+    where '${table}."UnitsInStock" > 0'
   }
-  segment {
-    name 'out_of_stock'
-    title 'Out of Stock'
+  segment('out_of_stock') {
+    label 'Out of Stock'
     description 'Products with zero units in stock'
-    sql '${CUBE}."UnitsInStock" = 0'
+    where '${table}."UnitsInStock" = 0'
   }
-  segment {
-    name 'reorder_needed'
-    title 'Reorder Needed'
+  segment('reorder_needed') {
+    label 'Reorder Needed'
     description 'Products at or below their reorder level'
-    sql '${CUBE}."UnitsInStock" <= ${CUBE}."ReorderLevel" AND ${CUBE}."ReorderLevel" > 0'
+    where '${table}."UnitsInStock" <= ${table}."ReorderLevel" AND ${table}."ReorderLevel" > 0'
   }
-  segment {
-    name 'active'
-    title 'Active Products'
+  segment('active') {
+    label 'Active Products'
     description 'Products that are not discontinued'
-    sql '${CUBE}."Discontinued" = 0'
+    where '${table}."Discontinued" = 0'
   }
-  segment {
-    name 'discontinued'
-    title 'Discontinued'
+  segment('discontinued') {
+    label 'Discontinued'
     description 'Products that are discontinued'
-    sql '${CUBE}."Discontinued" = 1'
+    where '${table}."Discontinued" = 1'
   }
 
   // ── Hierarchies ─────────────────────────────────────────────────────────
-  hierarchy {
-    name 'product_taxonomy'
-    title 'Product Taxonomy'
+  hierarchy('product_taxonomy') {
+    label 'Product Taxonomy'
     levels 'CategoryName', 'ProductName'
   }
-  hierarchy {
-    name 'supplier_geography'
-    title 'Supplier Geography'
+  hierarchy('supplier_geography') {
+    label 'Supplier Geography'
     levels 'SupplierCountry', 'SupplierCity', 'SupplierName'
   }
 }

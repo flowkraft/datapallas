@@ -30,11 +30,11 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testBasicDimensionAndMeasure() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'country'; sql 'country'; type 'string' }\n" +
-				"  dimension { name 'region'; sql 'region'; type 'string' }\n" +
-				"  measure { name 'total'; sql 'revenue'; type 'sum' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('country') { sql 'country'; type 'string' }\n" +
+				"  dimension('region') { sql 'region'; type 'string' }\n" +
+				"  measure('total') { sql 'revenue'; type 'sum' }\n" +
+				"  measure('count') { type 'count' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -57,8 +57,8 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testNoFieldsSelected() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'country'; sql 'country'; type 'string' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('country') { sql 'country'; type 'string' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -70,8 +70,8 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testMeasureOnlyNoGroupBy() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  measure { name 'total_count'; type 'count' }\n" +
+				"  table 'orders'\n" +
+				"  measure('total_count') { type 'count' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -87,14 +87,14 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testAllAggregationTypes() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'sales'\n" +
-				"  dimension { name 'channel'; sql 'sales_channel'; type 'string' }\n" +
-				"  measure { name 'total_revenue'; sql 'revenue'; type 'sum' }\n" +
-				"  measure { name 'avg_revenue'; sql 'revenue'; type 'avg' }\n" +
-				"  measure { name 'min_revenue'; sql 'revenue'; type 'min' }\n" +
-				"  measure { name 'max_revenue'; sql 'revenue'; type 'max' }\n" +
-				"  measure { name 'tx_count'; type 'count' }\n" +
-				"  measure { name 'unique_customers'; sql 'customer_id'; type 'count_distinct' }\n" +
+				"  table 'sales'\n" +
+				"  dimension('channel') { sql 'sales_channel'; type 'string' }\n" +
+				"  measure('total_revenue') { sql 'revenue'; type 'sum' }\n" +
+				"  measure('avg_revenue') { sql 'revenue'; type 'average' }\n" +
+				"  measure('min_revenue') { sql 'revenue'; type 'minimum' }\n" +
+				"  measure('max_revenue') { sql 'revenue'; type 'maximum' }\n" +
+				"  measure('tx_count') { type 'count' }\n" +
+				"  measure('unique_customers') { sql 'customer_id'; type 'countUnique' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -116,18 +116,18 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testCubeRefPlaceholder() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql '${CUBE}.status'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql '${table}.status'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 		String sql = CubeSqlGenerator.generateSql(cube, List.of("status"), List.of("count"), "postgres");
 
-		// ${CUBE} becomes the rendered table name. "orders" is a plain, unreserved name, so it is
+		// ${table} becomes the rendered table name. "orders" is a plain, unreserved name, so it is
 		// emitted unquoted — which is how the cube author's own fragments reference it.
-		assertTrue(sql.contains("orders.status"), "Should replace ${CUBE} with the rendered table name");
-		assertFalse(sql.contains("${CUBE}"), "Should not contain ${CUBE} placeholder");
+		assertTrue(sql.contains("orders.status"), "Should replace ${table} with the rendered table name");
+		assertFalse(sql.contains("${table}"), "Should not contain ${table} placeholder");
 
 		System.out.println("Generated SQL (CUBE placeholder):\n" + sql);
 	}
@@ -135,9 +135,9 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testMySqlDialect() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'country'; sql 'country'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('country') { sql 'country'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -154,9 +154,9 @@ class CubeSqlGeneratorTest {
 
 	@Test
 	void testNoCubeTable() throws Exception {
-		CubeOptions cube = new CubeOptions(); // empty — no sql_table
+		CubeOptions cube = new CubeOptions(); // empty — no table
 		String sql = CubeSqlGenerator.generateSql(cube, List.of("x"), List.of(), "postgres");
-		assertTrue(sql.contains("No sql_table"));
+		assertTrue(sql.contains("No table"));
 	}
 
 	// ── Auto-JOIN tests ──
@@ -164,11 +164,11 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testAutoJoinDetection() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'public.orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  dimension { name 'customer_name'; sql 'customers.company_name'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  join { name 'customers'; sql '${CUBE}.customer_id = customers.id'; relationship 'many_to_one' }\n" +
+				"  table 'public.orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  dimension('customer_name') { sql 'customers.company_name'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  join('customers') { on '${table}.customer_id = customers.id'; relationship 'manyToOne' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -179,10 +179,10 @@ class CubeSqlGeneratorTest {
 
 		assertTrue(sql.contains("JOIN"), "Should contain JOIN when cross-table dimension selected");
 		assertTrue(sql.contains("customers"), "Should reference customers table");
-		// ${CUBE} now expands to the dialect-quoted form ("public.orders" for Postgres which doesn't split on dot)
+		// ${table} now expands to the dialect-quoted form ("public.orders" for Postgres which doesn't split on dot)
 		assertTrue(sql.contains(".customer_id = customers.id"),
-				"Should have JOIN ON clause with ${CUBE} replaced");
-		assertFalse(sql.contains("${CUBE}"), "Should not contain ${CUBE} placeholder");
+				"Should have JOIN ON clause with ${table} replaced");
+		assertFalse(sql.contains("${table}"), "Should not contain ${table} placeholder");
 
 		System.out.println("Generated SQL (auto-JOIN):\n" + sql);
 	}
@@ -190,11 +190,11 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testAutoJoinNotAddedWhenNotReferenced() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  dimension { name 'customer_name'; sql 'customers.company_name'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  join { name 'customers'; sql '${CUBE}.customer_id = customers.id'; relationship 'many_to_one' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  dimension('customer_name') { sql 'customers.company_name'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  join('customers') { on '${table}.customer_id = customers.id'; relationship 'manyToOne' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -214,10 +214,10 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testSegmentWhereClause() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  segment { name 'recent'; sql \"${CUBE}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  segment('recent') { where \"${table}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -228,9 +228,9 @@ class CubeSqlGeneratorTest {
 				"postgres");
 
 		assertTrue(sql.contains("WHERE"), "Should contain WHERE when segment selected");
-		// ${CUBE} now expands to the dialect-quoted form (Postgres → "orders".created_at)
-		assertTrue(sql.contains("orders.created_at"), "Should have ${CUBE} replaced in segment SQL");
-		assertFalse(sql.contains("${CUBE}"), "Should not contain ${CUBE} placeholder");
+		// ${table} now expands to the dialect-quoted form (Postgres → "orders".created_at)
+		assertTrue(sql.contains("orders.created_at"), "Should have ${table} replaced in segment SQL");
+		assertFalse(sql.contains("${table}"), "Should not contain ${table} placeholder");
 
 		System.out.println("Generated SQL (segment WHERE):\n" + sql);
 	}
@@ -238,11 +238,11 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testMultipleSegments() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  segment { name 'recent'; sql \"${CUBE}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
-				"  segment { name 'high_value'; sql '${CUBE}.amount > 1000' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  segment('recent') { where \"${table}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
+				"  segment('high_value') { where '${table}.amount > 1000' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -261,10 +261,10 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testNoSegmentsNoWhere() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  segment { name 'recent'; sql \"${CUBE}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  segment('recent') { where \"${table}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -283,12 +283,12 @@ class CubeSqlGeneratorTest {
 	@Test
 	void testJoinPlusSegment() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'public.orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  dimension { name 'country'; sql 'customers.country'; type 'string' }\n" +
-				"  measure { name 'revenue'; sql 'amount'; type 'sum' }\n" +
-				"  join { name 'customers'; sql '${CUBE}.customer_id = customers.id'; relationship 'many_to_one' }\n" +
-				"  segment { name 'recent'; sql \"${CUBE}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
+				"  table 'public.orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  dimension('country') { sql 'customers.country'; type 'string' }\n" +
+				"  measure('revenue') { sql 'amount'; type 'sum' }\n" +
+				"  join('customers') { on '${table}.customer_id = customers.id'; relationship 'manyToOne' }\n" +
+				"  segment('recent') { where \"${table}.created_at >= CURRENT_DATE - INTERVAL '30 days'\" }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -313,13 +313,13 @@ class CubeSqlGeneratorTest {
 		// User picks ONE dimension from Categories (the deepest table). Expected: the
 		// generator walks the parent chain and emits ALL three joins in dependency order.
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'CategoryName'; sql 'Categories.CategoryName'; type 'string' }\n" +
-				"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  join { name 'Order Details'; parent 'CUBE';          sql '${CUBE}.OrderID = \"Order Details\".OrderID'; relationship 'one_to_many' }\n" +
-				"  join { name 'Products';      parent 'Order Details'; sql '\"Order Details\".ProductID = Products.ProductID'; relationship 'many_to_one' }\n" +
-				"  join { name 'Categories';    parent 'Products';      sql 'Products.CategoryID = Categories.CategoryID'; relationship 'many_to_one' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('CategoryName') { sql 'Categories.CategoryName'; type 'string' }\n" +
+				"  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  join('Order Details') { on '${table}.OrderID = \"Order Details\".OrderID'; relationship 'oneToMany' }\n" +
+				"  join('Products') { via 'Order Details'; on '\"Order Details\".ProductID = Products.ProductID'; relationship 'manyToOne' }\n" +
+				"  join('Categories') { via 'Products';      on 'Products.CategoryID = Categories.CategoryID'; relationship 'manyToOne' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -349,10 +349,10 @@ class CubeSqlGeneratorTest {
 		// Existing single-level cube WITHOUT the new `parent` field should work exactly
 		// as before — `parent` defaults to 'CUBE' (L1 join from cube source).
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'CustomerName'; sql 'Customers.CompanyName'; type 'string' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  join { name 'Customers'; sql '${CUBE}.CustomerID = Customers.CustomerID'; relationship 'many_to_one' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('CustomerName') { sql 'Customers.CompanyName'; type 'string' }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  join('Customers') { on '${table}.CustomerID = Customers.CustomerID'; relationship 'manyToOne' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -374,10 +374,10 @@ class CubeSqlGeneratorTest {
 		// SQLite requires double-quoting for spaced identifiers like "Order Details".
 		// jOOQ's DSL.name() handles this for the FROM/JOIN clauses.
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'Quantity'; sql '\"Order Details\".Quantity'; type 'number' }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  join { name 'Order Details'; parent 'CUBE'; sql '${CUBE}.OrderID = \"Order Details\".OrderID'; relationship 'one_to_many' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('Quantity') { sql '\"Order Details\".Quantity'; type 'number' }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  join('Order Details') { on '${table}.OrderID = \"Order Details\".OrderID'; relationship 'oneToMany' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -401,15 +401,15 @@ class CubeSqlGeneratorTest {
 		// User picks 3 dimensions all reachable through the same chain.
 		// Each intermediate join must appear exactly ONCE in the SQL, not duplicated per dimension.
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'CategoryName'; sql 'Categories.CategoryName'; type 'string' }\n" +
-				"  dimension { name 'ProductName'; sql 'Products.ProductName'; type 'string' }\n" +
-				"  dimension { name 'Quantity'; sql '\"Order Details\".Quantity'; type 'number' }\n" +
-				"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" +
-				"  measure { name 'count'; type 'count' }\n" +
-				"  join { name 'Order Details'; parent 'CUBE';          sql '${CUBE}.OrderID = \"Order Details\".OrderID'; relationship 'one_to_many' }\n" +
-				"  join { name 'Products';      parent 'Order Details'; sql '\"Order Details\".ProductID = Products.ProductID'; relationship 'many_to_one' }\n" +
-				"  join { name 'Categories';    parent 'Products';      sql 'Products.CategoryID = Categories.CategoryID'; relationship 'many_to_one' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('CategoryName') { sql 'Categories.CategoryName'; type 'string' }\n" +
+				"  dimension('ProductName') { sql 'Products.ProductName'; type 'string' }\n" +
+				"  dimension('Quantity') { sql '\"Order Details\".Quantity'; type 'number' }\n" +
+				"  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" +
+				"  measure('count') { type 'count' }\n" +
+				"  join('Order Details') { on '${table}.OrderID = \"Order Details\".OrderID'; relationship 'oneToMany' }\n" +
+				"  join('Products') { via 'Order Details'; on '\"Order Details\".ProductID = Products.ProductID'; relationship 'manyToOne' }\n" +
+				"  join('Categories') { via 'Products';      on 'Products.CategoryID = Categories.CategoryID'; relationship 'manyToOne' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -472,7 +472,7 @@ class CubeSqlGeneratorTest {
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
 		assertNotNull(cube);
-		assertEquals("\"Orders\"", cube.getSqlTable());
+		assertEquals("\"Orders\"", cube.getTable());
 		assertNotNull(cube.getDimensions());
 		assertNotNull(cube.getMeasures());
 		assertNotNull(cube.getJoins());
@@ -521,7 +521,7 @@ class CubeSqlGeneratorTest {
 		String dsl = readCubeDsl("northwind-inventory");
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("\"Products\"", cube.getSqlTable());
+		assertEquals("\"Products\"", cube.getTable());
 		assertEquals(2, cube.getJoins().size(), "Inventory cube should have 2 joins");
 
 		// Pick CategoryName + SupplierCountry → both joins activated
@@ -543,7 +543,7 @@ class CubeSqlGeneratorTest {
 		String dsl = readCubeDsl("northwind-customers");
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("\"Customers\"", cube.getSqlTable());
+		assertEquals("\"Customers\"", cube.getTable());
 		assertEquals(2, cube.getJoins().size(), "Customer cube should have 2 joins (Orders + Order Details for revenue)");
 
 		// Test 1: customer-only query (no join needed)
@@ -609,7 +609,7 @@ class CubeSqlGeneratorTest {
 		String dsl = readCubeDsl("northwind-hr");
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("\"Employees\"", cube.getSqlTable());
+		assertEquals("\"Employees\"", cube.getTable());
 		assertEquals(3, cube.getJoins().size(), "HR cube should have 3 joins (3-level chain)");
 
 		// Test 1: simple Employees-only query
@@ -646,7 +646,7 @@ class CubeSqlGeneratorTest {
 		String dsl = readCubeDsl("northwind-warehouse");
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
-		assertEquals("vw_sales_detail", cube.getSqlTable());
+		assertEquals("vw_sales_detail", cube.getTable());
 		assertTrue(cube.getJoins() == null || cube.getJoins().isEmpty(),
 				"Warehouse cube should have no joins (denormalized view)");
 
@@ -764,14 +764,14 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_aggregates_sameCastFormOnEveryVendor() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'sales'\n" +
-				"  dimension { name 'channel'; sql 'sales_channel'; type 'string' }\n" +
-				"  measure { name 'total'; sql 'revenue'; type 'sum' }\n" +
-				"  measure { name 'mean'; sql 'revenue'; type 'avg' }\n" +
-				"  measure { name 'low'; sql 'revenue'; type 'min' }\n" +
-				"  measure { name 'high'; sql 'revenue'; type 'max' }\n" +
-				"  measure { name 'rows_seen'; type 'count' }\n" +
-				"  measure { name 'buyers'; sql 'customer_id'; type 'count_distinct' }\n" +
+				"  table 'sales'\n" +
+				"  dimension('channel') { sql 'sales_channel'; type 'string' }\n" +
+				"  measure('total') { sql 'revenue'; type 'sum' }\n" +
+				"  measure('mean') { sql 'revenue'; type 'average' }\n" +
+				"  measure('low') { sql 'revenue'; type 'minimum' }\n" +
+				"  measure('high') { sql 'revenue'; type 'maximum' }\n" +
+				"  measure('rows_seen') { type 'count' }\n" +
+				"  measure('buyers') { sql 'customer_id'; type 'countUnique' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -809,11 +809,11 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_segmentOnJoinedTable_bringsTheJoin() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql '${CUBE}.status'; type 'string' }\n" +
-				"  measure { name 'orders_count'; type 'count' }\n" +
-				"  join { name 'customers'; parent 'CUBE'; sql '${CUBE}.customer_id = customers.id'; relationship 'many_to_one' }\n" +
-				"  segment { name 'german'; sql \"customers.country = 'DE'\" }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql '${table}.status'; type 'string' }\n" +
+				"  measure('orders_count') { type 'count' }\n" +
+				"  join('customers') { on '${table}.customer_id = customers.id'; relationship 'manyToOne' }\n" +
+				"  segment('german') { where \"customers.country = 'DE'\" }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -846,11 +846,11 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_twoSegments_eachParenthesised() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  measure { name 'orders_count'; type 'count' }\n" +
-				"  segment { name 'urgent'; sql \"priority = 'high' OR rush = 1\" }\n" +
-				"  segment { name 'paid'; sql 'paid_amount > 0' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  measure('orders_count') { type 'count' }\n" +
+				"  segment('urgent') { where \"priority = 'high' OR rush = 1\" }\n" +
+				"  segment('paid') { where 'paid_amount > 0' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -873,9 +873,9 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_scalarSubqueryInMeasure_survivesIntact() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'status'; sql 'status'; type 'string' }\n" +
-				"  measure { name 'headroom'; sql '(select max(amount) from payments)'; type 'sum' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('status') { sql 'status'; type 'string' }\n" +
+				"  measure('headroom') { sql '(select max(amount) from payments)'; type 'sum' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -891,19 +891,19 @@ class CubeSqlGeneratorTest {
 		}
 	}
 
-	/** Test 6 — an sql-based cube: FROM (…) alias, with no AS, and ${CUBE} as that alias. */
+	/** Test 6 — an sql-based cube: FROM (…) alias, with no AS, and ${table} as that alias. */
 	@Test
 	void ansi_sqlCube_derivedTableAliasAndCubeRef() throws Exception {
 		String withoutAlias = "cube {\n" +
 				"  sql 'select * from orders where archived = 0'\n" +
-				"  dimension { name 'status'; sql '${CUBE}.status'; type 'string' }\n" +
-				"  measure { name 'orders_count'; type 'count' }\n" +
+				"  dimension('status') { sql '${table}.status'; type 'string' }\n" +
+				"  measure('orders_count') { type 'count' }\n" +
 				"}";
 		String withAlias = "cube {\n" +
 				"  sql 'select * from orders where archived = 0'\n" +
-				"  sql_alias 'live_orders'\n" +
-				"  dimension { name 'status'; sql '${CUBE}.status'; type 'string' }\n" +
-				"  measure { name 'orders_count'; type 'count' }\n" +
+				"  alias 'live_orders'\n" +
+				"  dimension('status') { sql '${table}.status'; type 'string' }\n" +
+				"  measure('orders_count') { type 'count' }\n" +
 				"}";
 
 		CubeOptions plain = CubeOptionsParser.parseGroovyCubeDslCode(withoutAlias);
@@ -914,18 +914,18 @@ class CubeSqlGeneratorTest {
 
 			assertTrue(sql.contains("FROM (select * from orders where archived = 0) cube_src"),
 					"An sql cube is a derived table with a default alias on " + vendor + ", got:\n" + sql);
-			assertTrue(sql.contains("cube_src.status"), "${CUBE} becomes the alias on " + vendor);
+			assertTrue(sql.contains("cube_src.status"), "${table} becomes the alias on " + vendor);
 			// The negative half: AS before a derived-table alias is what Oracle rejects, and
 			// 'cube' is the alias MySQL 8 rejects.
 			assertFalse(sql.contains("archived = 0) AS"), "No AS before a derived-table alias on " + vendor);
 			assertFalse(sql.contains("archived = 0) cube\n"), "The default alias must not be 'cube' on " + vendor);
-			assertFalse(sql.contains("${CUBE}"), "No ${CUBE} may be left on " + vendor);
+			assertFalse(sql.contains("${table}"), "No ${table} may be left on " + vendor);
 
 			String aliasedSql = CubeSqlGenerator.generateSql(aliased, List.of("status"), List.of("orders_count"), vendor);
 			assertTrue(aliasedSql.contains("FROM (select * from orders where archived = 0) live_orders"),
-					"sql_alias names the derived table on " + vendor);
-			assertTrue(aliasedSql.contains("live_orders.status"), "${CUBE} becomes sql_alias on " + vendor);
-			assertFalse(aliasedSql.contains("cube_src"), "The default alias is gone once sql_alias is set on " + vendor);
+					"alias names the derived table on " + vendor);
+			assertTrue(aliasedSql.contains("live_orders.status"), "${table} becomes alias on " + vendor);
+			assertFalse(aliasedSql.contains("cube_src"), "The default alias is gone once alias is set on " + vendor);
 		}
 	}
 
@@ -938,10 +938,10 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_dimensionsOnly_groupByEveryDimensionAndNoAggregate() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'orders'\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  dimension { name 'ShipCity'; sql '${CUBE}.ShipCity'; type 'string' }\n" +
-				"  measure { name 'orders_count'; type 'count' }\n" +
+				"  table 'orders'\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  dimension('ShipCity') { sql '${table}.ShipCity'; type 'string' }\n" +
+				"  measure('orders_count') { type 'count' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -974,14 +974,14 @@ class CubeSqlGeneratorTest {
 	/** The cube tests 8 and 9 join over: Orders, with a join in each direction. */
 	private static CubeOptions joinedCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  join { name 'Customers'; sql '${CUBE}.CustomerID = Customers.CustomerID'; relationship 'many_to_one' }\n" +
-				"  join { name 'Shippers'; sql '${CUBE}.ShipVia = Shippers.ShipperID'; relationship 'one_to_many' }\n" +
-				"  dimension { name 'Company'; sql 'Customers.CompanyName'; type 'string' }\n" +
-				"  dimension { name 'Shipper'; sql 'Shippers.CompanyName'; type 'string' }\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" +
-				"  measure { name 'orders_count'; type 'count' }\n" +
+				"  table 'Orders'\n" +
+				"  join('Customers') { on '${table}.CustomerID = Customers.CustomerID'; relationship 'manyToOne' }\n" +
+				"  join('Shippers') { on '${table}.ShipVia = Shippers.ShipperID'; relationship 'oneToMany' }\n" +
+				"  dimension('Company') { sql 'Customers.CompanyName'; type 'string' }\n" +
+				"  dimension('Shipper') { sql 'Shippers.CompanyName'; type 'string' }\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" +
+				"  measure('orders_count') { type 'count' }\n" +
 				"}");
 	}
 
@@ -995,8 +995,8 @@ class CubeSqlGeneratorTest {
 			String sql = CubeSqlGenerator.generateSql(cube, List.of("Company", "Shipper"),
 					List.of("orders_count"), vendor);
 
-			assertTrue(sql.contains("LEFT JOIN Customers ON"), "many_to_one is a LEFT JOIN on " + vendor);
-			assertTrue(sql.contains("LEFT JOIN Shippers ON"), "one_to_many is a LEFT JOIN on " + vendor);
+			assertTrue(sql.contains("LEFT JOIN Customers ON"), "manyToOne is a LEFT JOIN on " + vendor);
+			assertTrue(sql.contains("LEFT JOIN Shippers ON"), "oneToMany is a LEFT JOIN on " + vendor);
 
 			// The negative half: not one plain or inner join survives, or a base row with no
 			// match would still disappear from the answer.
@@ -1040,25 +1040,25 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_measureFilters_insideEveryAggregate() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  join { name 'Customers'; sql '${CUBE}.CustomerID = Customers.CustomerID'; relationship 'many_to_one' }\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  measure { name 'shipped_count'; type 'count'\n" +
-				"    filters { filter sql: \"${CUBE}.ShipCountry <> 'RU'\" } }\n" +
-				"  measure { name 'freight_rows'; sql '${CUBE}.Freight'; type 'count'\n" +
-				"    filters { filter sql: '${CUBE}.Freight > 10' } }\n" +
-				"  measure { name 'buyers'; sql '${CUBE}.CustomerID'; type 'count_distinct'\n" +
-				"    filters { filter sql: '${CUBE}.Freight > 10' } }\n" +
-				"  measure { name 'freight'; sql '${CUBE}.Freight'; type 'sum'\n" +
-				"    filters { filter sql: '${CUBE}.Freight > 10' } }\n" +
-				"  measure { name 'mean_freight'; sql '${CUBE}.Freight'; type 'avg'\n" +
-				"    filters { filter sql: '${CUBE}.Freight > 10' } }\n" +
-				"  measure { name 'low'; sql '${CUBE}.Freight'; type 'min'\n" +
-				"    filters { filter sql: '${CUBE}.Freight > 10' } }\n" +
-				"  measure { name 'two_filters'; sql '${CUBE}.Freight'; type 'sum'\n" +
-				"    filters { filter sql: '${CUBE}.Freight > 10'; filter sql: '${CUBE}.ShipVia = 1' } }\n" +
-				"  measure { name 'german_freight'; sql '${CUBE}.Freight'; type 'sum'\n" +
-				"    filters { filter sql: \"Customers.Country = 'Germany'\" } }\n" +
+				"  table 'Orders'\n" +
+				"  join('Customers') { on '${table}.CustomerID = Customers.CustomerID'; relationship 'manyToOne' }\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  measure('shipped_count') { type 'count'\n" +
+				"    where \"${table}.ShipCountry <> 'RU'\" }\n" +
+				"  measure('freight_rows') { sql '${table}.Freight'; type 'count'\n" +
+				"    where '${table}.Freight > 10' }\n" +
+				"  measure('buyers') { sql '${table}.CustomerID'; type 'countUnique'\n" +
+				"    where '${table}.Freight > 10' }\n" +
+				"  measure('freight') { sql '${table}.Freight'; type 'sum'\n" +
+				"    where '${table}.Freight > 10' }\n" +
+				"  measure('mean_freight') { sql '${table}.Freight'; type 'average'\n" +
+				"    where '${table}.Freight > 10' }\n" +
+				"  measure('low') { sql '${table}.Freight'; type 'minimum'\n" +
+				"    where '${table}.Freight > 10' }\n" +
+				"  measure('two_filters') { sql '${table}.Freight'; type 'sum'\n" +
+				"    where '${table}.Freight > 10'; where '${table}.ShipVia = 1' }\n" +
+				"  measure('german_freight') { sql '${table}.Freight'; type 'sum'\n" +
+				"    where \"Customers.Country = 'Germany'\" }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -1075,7 +1075,7 @@ class CubeSqlGeneratorTest {
 					"count with sql counts that expression, on " + vendor);
 			assertTrue(sql.contains(
 					"COUNT(DISTINCT CASE WHEN (Orders.Freight > 10) THEN Orders.CustomerID END)"),
-					"count_distinct on " + vendor);
+					"countUnique on " + vendor);
 			assertTrue(sql.contains("CAST(SUM(CASE WHEN (Orders.Freight > 10) THEN Orders.Freight END) AS "
 					+ dec(vendor) + ")"),
 					"a filtered SUM keeps its DECIMAL cast on " + vendor);
@@ -1101,9 +1101,9 @@ class CubeSqlGeneratorTest {
 		// above really comes from the filter and not from the aggregate itself.
 		String noFilterCube = CubeSqlGenerator.generateSql(
 				CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-						"  sql_table 'Orders'\n" +
-						"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-						"  measure { name 'freight'; sql '${CUBE}.Freight'; type 'sum' }\n" +
+						"  table 'Orders'\n" +
+						"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+						"  measure('freight') { sql '${table}.Freight'; type 'sum' }\n" +
 						"}"),
 				List.of("ShipCountry"), List.of("freight"), "postgres");
 		assertEquals(-1, noFilterCube.indexOf("CASE WHEN"),
@@ -1111,21 +1111,21 @@ class CubeSqlGeneratorTest {
 		assertTrue(noFilterCube.contains("CAST(SUM(Orders.Freight) AS DECIMAL(31,4))"));
 	}
 
-	/** Test 10 — D: a case_ dimension becomes a CASE expression, in SELECT and in GROUP BY. */
+	/** Test 10 — D: a cases dimension becomes a CASE expression, in SELECT and in GROUP BY. */
 	@Test
 	void ansi_caseDimension_sameExpressionInSelectAndGroupBy() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  join { name 'Customers'; sql '${CUBE}.CustomerID = Customers.CustomerID'; relationship 'many_to_one' }\n" +
-				"  dimension { name 'FreightBand'; type 'string'\n" +
-				"    case_ {\n" +
-				"      when sql: '${CUBE}.Freight > 100', label: 'High'\n" +
-				"      when sql: 'Customers.Country = \\'Germany\\'', label: 'Domestic'\n" +
-				"      else_ label: 'Low'\n" +
+				"  table 'Orders'\n" +
+				"  join('Customers') { on '${table}.CustomerID = Customers.CustomerID'; relationship 'manyToOne' }\n" +
+				"  dimension('FreightBand') { type 'string'\n" +
+				"    cases {\n" +
+				"      when '${table}.Freight > 100', 'High'\n" +
+				"      when 'Customers.Country = \\'Germany\\'', 'Domestic'\n" +
+				"      otherwise 'Low'\n" +
 				"    } }\n" +
-				"  dimension { name 'NoElse'; type 'string'\n" +
-				"    case_ { when sql: '${CUBE}.Freight > 100', label: 'High' } }\n" +
-				"  measure { name 'orders_count'; type 'count' }\n" +
+				"  dimension('NoElse') { type 'string'\n" +
+				"    cases { when '${table}.Freight > 100', 'High' } }\n" +
+				"  measure('orders_count') { type 'count' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -1148,10 +1148,10 @@ class CubeSqlGeneratorTest {
 			else assertEquals(first, plainInternals(ansiText(sql), vendor), "CASE is ANSI, so " + vendor + " must read the same");
 		}
 
-		// No else_ given, so no ELSE is written: an unmatched row is NULL, not a made-up label.
+		// No otherwise given, so no ELSE is written: an unmatched row is NULL, not a made-up label.
 		String noElse = CubeSqlGenerator.generateSql(cube, List.of("NoElse"), List.of("orders_count"), "postgres");
 		assertTrue(noElse.contains("CASE WHEN (Orders.Freight > 100) THEN 'High' END"));
-		assertFalse(noElse.contains("ELSE"), "No else_ in the DSL means no ELSE in the SQL");
+		assertFalse(noElse.contains("ELSE"), "No otherwise in the DSL means no ELSE in the SQL");
 	}
 
 	/** Test 10, vendor half — how a label's own quote and backslash are escaped, per vendor key. */
@@ -1187,11 +1187,11 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_measureTypes_unknownIsRefusedAndNumberIsNotWrapped() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  measure { name 'freight'; sql '${CUBE}.Freight'; type 'summ' }\n" +
-				"  measure { name 'untyped' }\n" +
-				"  measure { name 'rows_x2'; sql 'COUNT(*) * 1.0'; type 'number' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  measure('freight') { sql '${table}.Freight'; type 'summ' }\n" +
+				"  measure('untyped') {}\n" +
+				"  measure('rows_x2') { sql 'COUNT(*) * 1.0'; type 'calculated' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -1201,7 +1201,7 @@ class CubeSqlGeneratorTest {
 					() -> CubeSqlGenerator.generateSql(cube, List.of("ShipCountry"), List.of("freight"), vendor));
 			assertTrue(refused.getMessage().contains("freight"), "The message names the measure, on " + vendor);
 			assertTrue(refused.getMessage().contains("summ"), "The message names the type, on " + vendor);
-			assertTrue(refused.getMessage().contains("count_distinct"),
+			assertTrue(refused.getMessage().contains("countUnique"),
 					"The message lists the allowed types, on " + vendor);
 
 			// A measure with no type is still a count — the old behaviour, deliberately kept.
@@ -1220,17 +1220,17 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_calculatedMeasures_expandTheirReferences() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Freight'; type 'sum'\n" +
-				"    filters { filter sql: '${CUBE}.Freight > 0' } }\n" +
-				"  measure { name 'Cost'; sql '${CUBE}.ShipVia'; type 'sum' }\n" +
-				"  measure { name 'Margin'; sql '(${Revenue} - ${Cost}) / NULLIF(${Revenue}, 0)'; type 'number' }\n" +
-				"  measure { name 'MarginPct'; sql '${Margin} * 100'; type 'number' }\n" +
-				"  measure { name 'Loop'; sql '${Loop2} + 1'; type 'number' }\n" +
-				"  measure { name 'Loop2'; sql '${Loop} + 1'; type 'number' }\n" +
-				"  measure { name 'Nope'; sql '${NotAMeasure} + 1'; type 'number' }\n" +
-				"  segment { name 'byParam'; sql '${CUBE}.ShipCountry = ${param}' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  measure('Revenue') { sql '${table}.Freight'; type 'sum'\n" +
+				"    where '${table}.Freight > 0' }\n" +
+				"  measure('Cost') { sql '${table}.ShipVia'; type 'sum' }\n" +
+				"  measure('Margin') { sql '(${Revenue} - ${Cost}) / NULLIF(${Revenue}, 0)'; type 'calculated' }\n" +
+				"  measure('MarginPct') { sql '${Margin} * 100'; type 'calculated' }\n" +
+				"  measure('Loop') { sql '${Loop2} + 1'; type 'calculated' }\n" +
+				"  measure('Loop2') { sql '${Loop} + 1'; type 'calculated' }\n" +
+				"  measure('Nope') { sql '${NotAMeasure} + 1'; type 'calculated' }\n" +
+				"  segment('byParam') { where '${table}.ShipCountry = ${param}' }\n" +
 				"}";
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
@@ -1283,10 +1283,10 @@ class CubeSqlGeneratorTest {
 	/** A cube with a time dimension, a plain one and one measure. */
 	private static CubeOptions timeCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'OrderDate'; sql '${CUBE}.OrderDate'; type 'time' }\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  measure { name 'Orders'; type 'count' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('OrderDate') { sql '${table}.OrderDate'; type 'time' }\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  measure('Orders') { type 'count' }\n" +
 				"}");
 	}
 
@@ -1473,7 +1473,7 @@ class CubeSqlGeneratorTest {
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// Test 13 — no double counting across a one_to_many join.
+	// Test 13 — no double counting across a oneToMany join.
 	// ─────────────────────────────────────────────────────────────────────────
 
 	/** The same SQL on one line, so a fragment can be matched whatever the line breaks are. */
@@ -1482,29 +1482,29 @@ class CubeSqlGeneratorTest {
 	}
 
 	/**
-	 * A Sales-like cube: Orders, its line items one_to_many, Products many_to_one from the lines.
+	 * A Sales-like cube: Orders, its line items oneToMany, Products manyToOne from the lines.
 	 *
-	 * @param withKey false leaves out the primary_key dimension, which is the cube the rewrite
+	 * @param withKey false leaves out the primaryKey dimension, which is the cube the rewrite
 	 *                cannot use and must refuse.
 	 */
 	private static CubeOptions salesLikeCube(boolean withKey) throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				(withKey ? "  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" : "") +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  dimension { name 'Quantity'; sql '\"Order Details\".Quantity'; type 'number' }\n" +
-				"  dimension { name 'ProductName'; sql 'Products.ProductName'; type 'string' }\n" +
-				"  measure { name 'TotalFreight'; sql '${CUBE}.Freight'; type 'sum' }\n" +
-				"  measure { name 'Revenue'; sql '\"Order Details\".UnitPrice * \"Order Details\".Quantity'; type 'sum' }\n" +
-				"  measure { name 'OrderCount'; type 'count' }\n" +
-				"  measure { name 'BigFreight'; sql '${CUBE}.Freight'; type 'sum'; filters([[sql: '${CUBE}.Freight > 50']]) }\n" +
-				"  measure { name 'UniqueCustomers'; sql '${CUBE}.CustomerID'; type 'count_distinct' }\n" +
-				"  measure { name 'MinFreight'; sql '${CUBE}.Freight'; type 'min' }\n" +
-				"  measure { name 'MaxFreight'; sql '${CUBE}.Freight'; type 'max' }\n" +
-				"  measure { name 'ProductStock'; sql 'Products.UnitsInStock'; type 'sum' }\n" +
-				"  measure { name 'FreightOnLines'; sql '${CUBE}.Freight'; type 'sum'; filters([[sql: '\"Order Details\".Quantity > 5']]) }\n" +
-				"  join { name '\"Order Details\"'; parent 'CUBE'; sql '${CUBE}.OrderID = \"Order Details\".OrderID'; relationship 'one_to_many' }\n" +
-				"  join { name 'Products'; parent '\"Order Details\"'; sql '\"Order Details\".ProductID = Products.ProductID'; relationship 'many_to_one' }\n" +
+				"  table 'Orders'\n" +
+				(withKey ? "  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" : "") +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  dimension('Quantity') { sql '\"Order Details\".Quantity'; type 'number' }\n" +
+				"  dimension('ProductName') { sql 'Products.ProductName'; type 'string' }\n" +
+				"  measure('TotalFreight') { sql '${table}.Freight'; type 'sum' }\n" +
+				"  measure('Revenue') { sql '\"Order Details\".UnitPrice * \"Order Details\".Quantity'; type 'sum' }\n" +
+				"  measure('OrderCount') { type 'count' }\n" +
+				"  measure('BigFreight') { sql '${table}.Freight'; type 'sum'; where '${table}.Freight > 50' }\n" +
+				"  measure('UniqueCustomers') { sql '${table}.CustomerID'; type 'countUnique' }\n" +
+				"  measure('MinFreight') { sql '${table}.Freight'; type 'minimum' }\n" +
+				"  measure('MaxFreight') { sql '${table}.Freight'; type 'maximum' }\n" +
+				"  measure('ProductStock') { sql 'Products.UnitsInStock'; type 'sum' }\n" +
+				"  measure('FreightOnLines') { sql '${table}.Freight'; type 'sum'; where '\"Order Details\".Quantity > 5' }\n" +
+				"  join('\"Order Details\"') { on '${table}.OrderID = \"Order Details\".OrderID'; relationship 'oneToMany' }\n" +
+				"  join('Products') { via '\"Order Details\"'; on '\"Order Details\".ProductID = Products.ProductID'; relationship 'manyToOne' }\n" +
 				"}");
 	}
 
@@ -1546,7 +1546,7 @@ class CubeSqlGeneratorTest {
 			else assertEquals(first, text, "The rewrite is ANSI, so " + vendor + " must read the same");
 		}
 
-		// Without Revenue nothing brings the one_to_many join in, so nothing is multiplied and the
+		// Without Revenue nothing brings the oneToMany join in, so nothing is multiplied and the
 		// SQL is exactly the shape A–E left behind.
 		String alone = CubeSqlGenerator.generateSql(cube, List.of("ShipCountry"), List.of("TotalFreight"),
 				"postgres");
@@ -1659,12 +1659,12 @@ class CubeSqlGeneratorTest {
 			assertTrue(onJoin.getMessage().contains("Order Details"), "The message names the join, on " + vendor
 					+ ": " + onJoin.getMessage());
 
-			// No primary_key: there is no key to aggregate once per.
+			// No primaryKey: there is no key to aggregate once per.
 			IllegalArgumentException noKey = assertThrows(IllegalArgumentException.class,
 					() -> CubeSqlGenerator.generateSql(withoutKey, List.of("ShipCountry"),
 							List.of("TotalFreight", "Revenue"), vendor));
 			assertTrue(noKey.getMessage().contains("TotalFreight"), "The message names the measure, on " + vendor);
-			assertTrue(noKey.getMessage().contains("primary_key"), "The message says what to add, on " + vendor
+			assertTrue(noKey.getMessage().contains("primaryKey"), "The message says what to add, on " + vendor
 					+ ": " + noKey.getMessage());
 
 			// A multiplied measure whose own filter reads the multiplying table: that condition is
@@ -1686,31 +1686,31 @@ class CubeSqlGeneratorTest {
 	/**
 	 * 14. Several cubes in one file. A file is a folder of cubes, so a request has to say which one
 	 * it means — and a request that does not say is answered about the cubes the file holds, never
-	 * with "No sql_table", which tells the caller nothing.
+	 * with "No table", which tells the caller nothing.
 	 */
 	@Test
 	void ansi_severalCubesInOneFile_thePickedOneAnswers() throws Exception {
 		String dsl = "cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'Country'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('Country') { sql '${table}.ShipCountry'; type 'string' }\n" +
 				"}\n" +
 				"cube('hr') {\n" +
-				"  sql_table 'Employees'\n" +
-				"  dimension { name 'Title'; sql '${CUBE}.Title'; type 'string' }\n" +
+				"  table 'Employees'\n" +
+				"  dimension('Title') { sql '${table}.Title'; type 'string' }\n" +
 				"}\n" +
 				"cube('fin') {\n" +
-				"  sql_table 'Ledger'\n" +
-				"  dimension { name 'Account'; sql '${CUBE}.Account'; type 'string' }\n" +
+				"  table 'Ledger'\n" +
+				"  dimension('Account') { sql '${table}.Account'; type 'string' }\n" +
 				"}";
 		CubeOptions file = CubeOptionsParser.parseGroovyCubeDslCode(dsl);
 
 		for (String name : List.of("", "   ")) {
-			assertEquals("Orders", CubeSqlGenerator.pickCube(file, name).getSqlTable(),
+			assertEquals("Orders", CubeSqlGenerator.pickCube(file, name).getTable(),
 					"No name asks for the file's own cube");
 		}
-		assertEquals("Orders", CubeSqlGenerator.pickCube(file, null).getSqlTable(),
+		assertEquals("Orders", CubeSqlGenerator.pickCube(file, null).getTable(),
 				"and so does no cubeName at all");
-		assertEquals("Employees", CubeSqlGenerator.pickCube(file, "hr").getSqlTable(), "A name picks that cube");
+		assertEquals("Employees", CubeSqlGenerator.pickCube(file, "hr").getTable(), "A name picks that cube");
 
 		for (String vendor : CubeSqlDialect.VENDOR_KEYS) {
 			String sql = CubeSqlGenerator.generateSql(CubeSqlGenerator.pickCube(file, "fin"),
@@ -1729,7 +1729,7 @@ class CubeSqlGeneratorTest {
 				CubeDslSamples.MULTI_DEPARTMENT_DASHBOARD);
 		IllegalArgumentException mustChoose = assertThrows(IllegalArgumentException.class,
 				() -> CubeSqlGenerator.pickCube(namedOnly, ""));
-		assertFalse(mustChoose.getMessage().contains("sql_table"),
+		assertFalse(mustChoose.getMessage().contains("table"),
 				"and is told which cubes there are, not that a table is missing: " + mustChoose.getMessage());
 		for (String name : namedOnly.getNamedOptions().keySet()) {
 			assertTrue(mustChoose.getMessage().contains(name), mustChoose.getMessage());
@@ -1738,12 +1738,12 @@ class CubeSqlGeneratorTest {
 
 	private static CubeOptions geoCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Stores'\n" +
-				"  join { name 'Warehouses'; sql '${CUBE}.WarehouseID = Warehouses.ID'; relationship 'many_to_one' }\n" +
-				"  dimension { name 'Spot'; type 'geo'; latitude '${CUBE}.Lat'; longitude '${CUBE}.Lng' }\n" +
-				"  dimension { name 'Hub'; type 'geo'; latitude 'Warehouses.Lat'; longitude 'Warehouses.Lng' }\n" +
-				"  dimension { name 'City'; sql '${CUBE}.City'; type 'string' }\n" +
-				"  measure { name 'Stores'; type 'count' }\n" +
+				"  table 'Stores'\n" +
+				"  join('Warehouses') { on '${table}.WarehouseID = Warehouses.ID'; relationship 'manyToOne' }\n" +
+				"  dimension('Spot') { type 'geo'; latitude '${table}.Lat'; longitude '${table}.Lng' }\n" +
+				"  dimension('Hub') { type 'geo'; latitude 'Warehouses.Lat'; longitude 'Warehouses.Lng' }\n" +
+				"  dimension('City') { sql '${table}.City'; type 'string' }\n" +
+				"  measure('Stores') { type 'count' }\n" +
 				"}");
 	}
 
@@ -1758,7 +1758,7 @@ class CubeSqlGeneratorTest {
 		for (String vendor : CubeSqlDialect.VENDOR_KEYS) {
 			String sql = CubeSqlGenerator.generateSql(cube, List.of("Spot"), List.of("Stores"), vendor);
 			assertTrue(sql.contains("Stores.Lat AS " + CubeSqlDialect.quoteAlias("Spot_lat", vendor)),
-					"The latitude is its own column, with ${CUBE} expanded, on " + vendor + ":\n" + sql);
+					"The latitude is its own column, with ${table} expanded, on " + vendor + ":\n" + sql);
 			assertTrue(sql.contains("Stores.Lng AS " + CubeSqlDialect.quoteAlias("Spot_lng", vendor)),
 					"and so is the longitude, on " + vendor + ":\n" + sql);
 			String group = sql.substring(sql.indexOf("GROUP BY"));
@@ -1782,8 +1782,8 @@ class CubeSqlGeneratorTest {
 		}
 
 		CubeOptions half = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Stores'\n" +
-				"  dimension { name 'Spot'; type 'geo'; latitude '${CUBE}.Lat' }\n" +
+				"  table 'Stores'\n" +
+				"  dimension('Spot') { type 'geo'; latitude '${table}.Lat' }\n" +
 				"}");
 		assertTrue(assertThrows(IllegalArgumentException.class,
 				() -> CubeSqlGenerator.generateSql(half, List.of("Spot"), List.of(), "sqlite"))
@@ -1795,8 +1795,8 @@ class CubeSqlGeneratorTest {
 				"A request cannot order by a pair of coordinates either");
 
 		CubeOptions ordered = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Stores'\n" +
-				"  dimension { name 'Spot'; type 'geo'; latitude '${CUBE}.Lat'; longitude '${CUBE}.Lng'; order 'asc' }\n" +
+				"  table 'Stores'\n" +
+				"  dimension('Spot') { type 'geo'; latitude '${table}.Lat'; longitude '${table}.Lng'; order 'asc' }\n" +
 				"}");
 		assertThrows(IllegalArgumentException.class,
 				() -> CubeSqlGenerator.generateSql(ordered, List.of("Spot"), List.of(), "sqlite"),
@@ -1805,25 +1805,25 @@ class CubeSqlGeneratorTest {
 
 	private static CubeOptions subQueryCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'customers'\n" +
-				"  join { name 'orders'; sql '${CUBE}.id = orders.customer_id'; relationship 'one_to_many' }\n" +
-				"  join { name 'lines'; parent 'orders'; sql 'orders.id = lines.order_id'; relationship 'one_to_many' }\n" +
-				"  dimension { name 'id'; sql '${CUBE}.id'; type 'number'; primary_key true }\n" +
-				"  dimension { name 'orderCount'; sql '${orders.count}'; type 'number'; sub_query true }\n" +
-				"  dimension { name 'spend'; sql '${orders.total}'; type 'number'; sub_query true }\n" +
-				"  dimension { name 'lineCount'; sql '${lines.count}'; type 'number'; sub_query true }\n" +
-				"  dimension { name 'nope'; sql '${orders.nothing}'; type 'number'; sub_query true }\n" +
-				"  dimension { name 'country'; sql '${CUBE}.country'; type 'string' }\n" +
-				"  measure { name 'customers'; type 'count' }\n" +
+				"  table 'customers'\n" +
+				"  join('orders') { on '${table}.id = orders.customer_id'; relationship 'oneToMany' }\n" +
+				"  join('lines') { via 'orders'; on 'orders.id = lines.order_id'; relationship 'oneToMany' }\n" +
+				"  dimension('id') { sql '${table}.id'; type 'number'; primaryKey true }\n" +
+				"  dimension('orderCount') { sql '${orders.count}'; type 'number'; subQuery true }\n" +
+				"  dimension('spend') { sql '${orders.total}'; type 'number'; subQuery true }\n" +
+				"  dimension('lineCount') { sql '${lines.count}'; type 'number'; subQuery true }\n" +
+				"  dimension('nope') { sql '${orders.nothing}'; type 'number'; subQuery true }\n" +
+				"  dimension('country') { sql '${table}.country'; type 'string' }\n" +
+				"  measure('customers') { type 'count' }\n" +
 				"}\n" +
 				"cube('orders') {\n" +
-				"  sql_table 'orders'\n" +
-				"  measure { name 'total'; sql '${CUBE}.amount'; type 'sum' }\n" +
+				"  table 'orders'\n" +
+				"  measure('total') { sql '${table}.amount'; type 'sum' }\n" +
 				"}");
 	}
 
 	/**
-	 * 16. A sub_query dimension is a number from another table, read once per row of this one. It
+	 * 16. A subQuery dimension is a number from another table, read once per row of this one. It
 	 * cannot double count, because it is not a join — and where a database will not run one in a
 	 * SELECT, it is refused by name instead of failing as a database error nobody can act on.
 	 */
@@ -1871,7 +1871,7 @@ class CubeSqlGeneratorTest {
 	}
 
 	/**
-	 * 16, vendor part. ClickHouse will not read the outer row inside a SELECT, so a sub_query
+	 * 16, vendor part. ClickHouse will not read the outer row inside a SELECT, so a subQuery
 	 * dimension is refused there by name — not sent, to come back as a database error about a
 	 * missing column.
 	 */
@@ -1900,12 +1900,12 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_order_theRequestThenTheCubeThenTheRule() throws Exception {
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'Country'; sql '${CUBE}.ShipCountry'; type 'string'; order 'desc' }\n" +
-				"  dimension { name 'City'; sql '${CUBE}.ShipCity'; type 'string'; order 'asc' }\n" +
-				"  dimension { name 'When'; sql '${CUBE}.OrderDate'; type 'time' }\n" +
-				"  dimension { name 'Plain'; sql '${CUBE}.ShipVia'; type 'number' }\n" +
-				"  measure { name 'Freight'; sql '${CUBE}.Freight'; type 'sum' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('Country') { sql '${table}.ShipCountry'; type 'string'; order 'desc' }\n" +
+				"  dimension('City') { sql '${table}.ShipCity'; type 'string'; order 'asc' }\n" +
+				"  dimension('When') { sql '${table}.OrderDate'; type 'time' }\n" +
+				"  dimension('Plain') { sql '${table}.ShipVia'; type 'number' }\n" +
+				"  measure('Freight') { sql '${table}.Freight'; type 'sum' }\n" +
 				"}");
 
 		for (String vendor : CubeSqlDialect.VENDOR_KEYS) {
@@ -1945,8 +1945,8 @@ class CubeSqlGeneratorTest {
 		}
 
 		CubeOptions sideways = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'Country'; sql '${CUBE}.ShipCountry'; type 'string'; order 'sideways' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('Country') { sql '${table}.ShipCountry'; type 'string'; order 'sideways' }\n" +
 				"}");
 		assertTrue(assertThrows(IllegalArgumentException.class,
 				() -> CubeSqlGenerator.generateSql(sideways, List.of("Country"), List.of(), "sqlite"))
@@ -1955,18 +1955,18 @@ class CubeSqlGeneratorTest {
 
 	/**
 	 * 18. A table cube may name itself something shorter than its table. Then that name is what
-	 * every ${CUBE} becomes, and the FROM clause says it without an AS, which Oracle rejects.
+	 * every ${table} becomes, and the FROM clause says it without an AS, which Oracle rejects.
 	 */
 	@Test
 	void ansi_sqlAlias_isWhatEveryCubePlaceholderBecomes() throws Exception {
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'FIN_RECON_STAGING_2024'\n" +
-				"  sql_alias 'fin_recon'\n" +
-				"  join { name 'Ledger'; sql '${CUBE}.LedgerID = Ledger.ID'; relationship 'many_to_one' }\n" +
-				"  dimension { name 'Account'; sql '${CUBE}.Account'; type 'string' }\n" +
-				"  dimension { name 'LedgerName'; sql 'Ledger.Name'; type 'string' }\n" +
-				"  measure { name 'Amount'; sql '${CUBE}.Amount'; type 'sum' }\n" +
-				"  segment { name 'posted'; sql '${CUBE}.Status = 1' }\n" +
+				"  table 'FIN_RECON_STAGING_2024'\n" +
+				"  alias 'fin_recon'\n" +
+				"  join('Ledger') { on '${table}.LedgerID = Ledger.ID'; relationship 'manyToOne' }\n" +
+				"  dimension('Account') { sql '${table}.Account'; type 'string' }\n" +
+				"  dimension('LedgerName') { sql 'Ledger.Name'; type 'string' }\n" +
+				"  measure('Amount') { sql '${table}.Amount'; type 'sum' }\n" +
+				"  segment('posted') { where '${table}.Status = 1' }\n" +
 				"}");
 
 		for (String vendor : CubeSqlDialect.VENDOR_KEYS) {
@@ -1979,7 +1979,7 @@ class CubeSqlGeneratorTest {
 					"and without an AS, which Oracle refuses, on " + vendor + ":\n" + sql);
 			assertTrue(sql.contains("fin_recon.Account") && sql.contains("fin_recon.Amount")
 					&& sql.contains("fin_recon.Status = 1") && sql.contains("fin_recon.LedgerID = Ledger.ID"),
-					"Every ${CUBE} became it — dimension, measure, segment and join, on " + vendor + ":\n" + sql);
+					"Every ${table} became it — dimension, measure, segment and join, on " + vendor + ":\n" + sql);
 			assertFalse(sql.contains("FIN_RECON_STAGING_2024."),
 					"and nothing still spells the table out, on " + vendor + ":\n" + sql);
 		}
@@ -2001,7 +2001,7 @@ class CubeSqlGeneratorTest {
 			CubeOptions file = CubeOptionsParser.parseGroovyCubeDslCode(entry.getValue());
 
 			Map<String, CubeOptions> cubes = new LinkedHashMap<>();
-			if (file.getSqlTable() != null || file.getSql() != null) cubes.put("", file);
+			if (file.getTable() != null || file.getSql() != null) cubes.put("", file);
 			if (file.getNamedOptions() != null) cubes.putAll(file.getNamedOptions());
 
 			for (Map.Entry<String, CubeOptions> one : cubes.entrySet()) {
@@ -2022,9 +2022,9 @@ class CubeSqlGeneratorTest {
 						// Read off the DSL here, never through CubeAnalysis: a key the generator has
 						// stopped recognising has to fail this test rather than quietly agree with it.
 						boolean analytic = "measure".equals(block)
-								&& (Boolean.TRUE.equals(member.get("share_of_total"))
-										|| member.get("rolling_window") != null
-										|| member.get("time_shift") != null);
+								&& (Boolean.TRUE.equals(member.get("shareOfTotal"))
+										|| member.get("runningTotal") != null
+										|| member.get("earlierBy") != null);
 						List<String> along = analytic ? alongTime(cube) : List.of();
 
 						String parserSaid = errorOf(file, one.getKey(), block, name);
@@ -2055,8 +2055,8 @@ class CubeSqlGeneratorTest {
 							assertTrue(line.contains("FROM (SELECT"),
 									"Analysis measure '" + name + "' of " + where
 											+ " is read over the ordinary query, not inside it:\n" + sql);
-							String shape = member.get("rolling_window") != null ? "ROWS UNBOUNDED PRECEDING"
-									: member.get("time_shift") != null ? ") p ON " : "OVER ()";
+							String shape = member.get("runningTotal") != null ? "ROWS UNBOUNDED PRECEDING"
+									: member.get("earlierBy") != null ? ") p ON " : "OVER ()";
 							assertTrue(line.contains(shape),
 									"Analysis measure '" + name + "' of " + where + " is written as " + shape
 											+ ":\n" + sql);
@@ -2112,16 +2112,16 @@ class CubeSqlGeneratorTest {
 	/** A cube with one of each kind of dimension, and a join nothing selects. */
 	private static CubeOptions filterCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  dimension { name 'OrderDate'; sql '${CUBE}.OrderDate'; type 'time' }\n" +
-				"  dimension { name 'Shipped'; sql '${CUBE}.Shipped'; type 'boolean' }\n" +
-				"  dimension { name 'Quantity'; sql '${CUBE}.Quantity'; type 'number' }\n" +
-				"  dimension { name 'ProductName'; sql 'Products.ProductName'; type 'string' }\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Freight'; type 'sum' }\n" +
-				"  measure { name 'OrderCount'; type 'count' }\n" +
-				"  join { name 'Products'; parent 'CUBE'; sql '${CUBE}.ProductID = Products.ProductID'; relationship 'many_to_one' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  dimension('OrderDate') { sql '${table}.OrderDate'; type 'time' }\n" +
+				"  dimension('Shipped') { sql '${table}.Shipped'; type 'boolean' }\n" +
+				"  dimension('Quantity') { sql '${table}.Quantity'; type 'number' }\n" +
+				"  dimension('ProductName') { sql 'Products.ProductName'; type 'string' }\n" +
+				"  measure('Revenue') { sql '${table}.Freight'; type 'sum' }\n" +
+				"  measure('OrderCount') { type 'count' }\n" +
+				"  join('Products') { on '${table}.ProductID = Products.ProductID'; relationship 'manyToOne' }\n" +
 				"}");
 	}
 
@@ -2610,16 +2610,16 @@ class CubeSqlGeneratorTest {
 	 */
 	private static CubeOptions analysisCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
+				"  table 'Orders'\n" +
 				"  currency 'EUR'\n" +
-				"  dimension { name 'OrderDate'; sql '${CUBE}.OrderDate'; type 'time' }\n" +
-				"  dimension { name 'CategoryName'; sql '${CUBE}.CategoryName'; type 'string' }\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Amount'; type 'sum' }\n" +
-				"  measure { name 'AvgRevenue'; sql '${CUBE}.Amount'; type 'avg' }\n" +
-				"  measure { name 'RevenueShare'; type 'number'; sql '${Revenue}'; share_of_total true; format 'percent' }\n" +
-				"  measure { name 'RevenueRunning'; type 'number'; sql '${Revenue}'; rolling_window trailing: 'unbounded' }\n" +
-				"  measure { name 'RevenueYTD'; type 'number'; sql '${Revenue}'; rolling_window type: 'to_date', granularity: 'year' }\n" +
-				"  measure { name 'RevenuePriorYear'; type 'number'; sql '${Revenue}'; time_shift interval: '1 year' }\n" +
+				"  dimension('OrderDate') { sql '${table}.OrderDate'; type 'time' }\n" +
+				"  dimension('CategoryName') { sql '${table}.CategoryName'; type 'string' }\n" +
+				"  measure('Revenue') { sql '${table}.Amount'; type 'sum' }\n" +
+				"  measure('AvgRevenue') { sql '${table}.Amount'; type 'average' }\n" +
+				"  measure('RevenueShare') { type 'calculated'; sql '${Revenue}'; shareOfTotal true; format 'percent' }\n" +
+				"  measure('RevenueRunning') { type 'calculated'; sql '${Revenue}'; runningTotal 'allTime' }\n" +
+				"  measure('RevenueYTD') { type 'calculated'; sql '${Revenue}'; runningTotal 'yearToDate' }\n" +
+				"  measure('RevenuePriorYear') { type 'calculated'; sql '${Revenue}'; earlierBy '1 year' }\n" +
 				"}");
 	}
 
@@ -2688,13 +2688,13 @@ class CubeSqlGeneratorTest {
 	@Test
 	void ansi_analysis_keepsTheFanOutWithAtTheFrontOfTheStatement() throws Exception {
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number'; primary_key true }\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  measure { name 'TotalFreight'; sql '${CUBE}.Freight'; type 'sum' }\n" +
-				"  measure { name 'Revenue'; sql '\"Order Details\".UnitPrice * \"Order Details\".Quantity'; type 'sum' }\n" +
-				"  measure { name 'FreightShare'; type 'number'; sql '${TotalFreight}'; share_of_total true }\n" +
-				"  join { name '\"Order Details\"'; parent 'CUBE'; sql '${CUBE}.OrderID = \"Order Details\".OrderID'; relationship 'one_to_many' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('OrderID') { sql '${table}.OrderID'; type 'number'; primaryKey true }\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  measure('TotalFreight') { sql '${table}.Freight'; type 'sum' }\n" +
+				"  measure('Revenue') { sql '\"Order Details\".UnitPrice * \"Order Details\".Quantity'; type 'sum' }\n" +
+				"  measure('FreightShare') { type 'calculated'; sql '${TotalFreight}'; shareOfTotal true }\n" +
+				"  join('\"Order Details\"') { on '${table}.OrderID = \"Order Details\".OrderID'; relationship 'oneToMany' }\n" +
 				"}");
 
 		for (String vendor : CubeSqlDialect.VENDOR_KEYS) {
@@ -2738,10 +2738,10 @@ class CubeSqlGeneratorTest {
 
 		// A share of an average is not 34% of anything - refused by the cube, before any query.
 		CubeOptions ofAnAverage = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'CategoryName'; sql '${CUBE}.CategoryName'; type 'string' }\n" +
-				"  measure { name 'AvgRevenue'; sql '${CUBE}.Amount'; type 'avg' }\n" +
-				"  measure { name 'AvgShare'; type 'number'; sql '${AvgRevenue}'; share_of_total true }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('CategoryName') { sql '${table}.CategoryName'; type 'string' }\n" +
+				"  measure('AvgRevenue') { sql '${table}.Amount'; type 'average' }\n" +
+				"  measure('AvgShare') { type 'calculated'; sql '${AvgRevenue}'; shareOfTotal true }\n" +
 				"}");
 		assertTrue(Objects.toString(errorOf(ofAnAverage, "", "measure", "AvgShare"), "")
 				.contains("never of an average"),
@@ -2752,23 +2752,23 @@ class CubeSqlGeneratorTest {
 						List.of("AvgShare"), "postgres")).getMessage().contains("never of an average"),
 				"and the generator says the same sentence if a query reaches it anyway");
 
-		// A moving window of its own length is not built, and says which window is.
+		// A moving window of its own length is not built, and the message says which words are.
 		CubeOptions movingWindow = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  dimension { name 'OrderDate'; sql '${CUBE}.OrderDate'; type 'time' }\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Amount'; type 'sum' }\n" +
-				"  measure { name 'Revenue3M'; type 'number'; sql '${Revenue}'; rolling_window trailing: '3 month' }\n" +
+				"  table 'Orders'\n" +
+				"  dimension('OrderDate') { sql '${table}.OrderDate'; type 'time' }\n" +
+				"  measure('Revenue') { sql '${table}.Amount'; type 'sum' }\n" +
+				"  measure('Revenue3M') { type 'calculated'; sql '${Revenue}'; runningTotal '3 month' }\n" +
 				"}");
 		assertTrue(Objects.toString(errorOf(movingWindow, "", "measure", "Revenue3M"), "")
-				.contains("which is not built"),
-				"trailing: '3 month' is refused by the cube: "
+				.contains("runningTotal is one of allTime, yearToDate"),
+				"runningTotal '3 month' is refused by the cube: "
 						+ errorOf(movingWindow, "", "measure", "Revenue3M"));
 
 		// Two of the three keys at once is an author who has not decided which measure this is.
 		CubeOptions both = CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Amount'; type 'sum' }\n" +
-				"  measure { name 'Muddle'; type 'number'; sql '${Revenue}'; share_of_total true; rolling_window trailing: 'unbounded' }\n" +
+				"  table 'Orders'\n" +
+				"  measure('Revenue') { sql '${table}.Amount'; type 'sum' }\n" +
+				"  measure('Muddle') { type 'calculated'; sql '${Revenue}'; shareOfTotal true; runningTotal 'allTime' }\n" +
 				"}");
 		assertTrue(Objects.toString(errorOf(both, "", "measure", "Muddle"), "")
 				.contains("Write one measure for each"),
@@ -2934,21 +2934,21 @@ class CubeSqlGeneratorTest {
 	/** A cube with drillable measures, a filtered measure and a geo dimension. */
 	private static CubeOptions drillCube() throws Exception {
 		return CubeOptionsParser.parseGroovyCubeDslCode("cube {\n" +
-				"  sql_table 'Orders'\n" +
-				"  access_filter '${CUBE}.SalesRep = ${dp_user_id}'\n" +
-				"  dimension { name 'OrderID'; sql '${CUBE}.OrderID'; type 'number' }\n" +
-				"  dimension { name 'OrderDate'; sql '${CUBE}.OrderDate'; type 'time' }\n" +
-				"  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n" +
-				"  dimension { name 'Depot'; type 'geo'; latitude '${CUBE}.Lat'; longitude '${CUBE}.Lng' }\n" +
-				"  measure { name 'Revenue'; sql '${CUBE}.Amount'; type 'sum'\n" +
-				"            drill_members 'OrderID', 'OrderDate', 'ShipCountry' }\n" +
-				"  measure { name 'WonDeals'; type 'count'\n" +
-				"            filters([[sql: '${CUBE}.Status = 1']])\n" +
-				"            drill_members 'OrderID', 'ShipCountry' }\n" +
-				"  measure { name 'UniqueCustomers'; sql '${CUBE}.CustomerID'; type 'count_distinct' }\n" +
-				"  measure { name 'RevenueShare'; type 'number'; sql '${Revenue}'; share_of_total true }\n" +
-				"  measure { name 'RevenuePriorYear'; type 'number'; sql '${Revenue}'; time_shift interval: '1 year' }\n" +
-				"  segment { name 'shipped'; sql '${CUBE}.ShippedDate IS NOT NULL' }\n" +
+				"  table 'Orders'\n" +
+				"  accessFilter '${table}.SalesRep = ${dp_user_id}'\n" +
+				"  dimension('OrderID') { sql '${table}.OrderID'; type 'number' }\n" +
+				"  dimension('OrderDate') { sql '${table}.OrderDate'; type 'time' }\n" +
+				"  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n" +
+				"  dimension('Depot') { type 'geo'; latitude '${table}.Lat'; longitude '${table}.Lng' }\n" +
+				"  measure('Revenue') { sql '${table}.Amount'; type 'sum'\n" +
+				"            drillDown 'OrderID', 'OrderDate', 'ShipCountry' }\n" +
+				"  measure('WonDeals') { type 'count'\n" +
+				"            where '${table}.Status = 1'\n" +
+				"            drillDown 'OrderID', 'ShipCountry' }\n" +
+				"  measure('UniqueCustomers') { sql '${table}.CustomerID'; type 'countUnique' }\n" +
+				"  measure('RevenueShare') { type 'calculated'; sql '${Revenue}'; shareOfTotal true }\n" +
+				"  measure('RevenuePriorYear') { type 'calculated'; sql '${Revenue}'; earlierBy '1 year' }\n" +
+				"  segment('shipped') { where '${table}.ShippedDate IS NOT NULL' }\n" +
 				"}");
 	}
 
@@ -3099,7 +3099,7 @@ class CubeSqlGeneratorTest {
 
 		assertTrue(assertThrows(IllegalArgumentException.class,
 				() -> CubeDrill.request(cube, Map.of("measure", "UniqueCustomers", "cell", Map.of())))
-						.getMessage().contains("Add drill_members"),
+						.getMessage().contains("Add drillDown"),
 				"A measure that does not say which rows are behind it says so, and says what to add");
 
 		assertTrue(assertThrows(IllegalArgumentException.class,
@@ -3133,11 +3133,11 @@ class CubeSqlGeneratorTest {
 		Map<String, Object> request = new LinkedHashMap<>();
 		request.put("dimensions", List.of("ShipCountry"));
 		request.put("measures", List.of("Revenue"));
-		request.put("filters", List.of(Map.of(CubeSqlGenerator.SERVER_CONDITION, "${CUBE}.Status = 1")));
+		request.put("filters", List.of(Map.of(CubeSqlGenerator.SERVER_CONDITION, "${table}.Status = 1")));
 
 		String sql = oneLine(CubeSqlGenerator.buildQuery(cube, request, "postgres").getSql());
 		assertTrue(sql.contains("(Orders.Status = 1)"), "The condition is the condition:\n" + sql);
-		assertFalse(sql.contains("${CUBE}"), "with the cube's own table written in:\n" + sql);
+		assertFalse(sql.contains("${table}"), "with the cube's own table written in:\n" + sql);
 	}
 
 	/** Every bound value as it is written down - a date is a date on eight of the nine, and text on SQLite. */

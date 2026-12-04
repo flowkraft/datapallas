@@ -67,7 +67,7 @@ class CubeSampleDesignTest {
 		Map<String, String> wrong = new LinkedHashMap<>();
 		for (String cubeId : SHIPPED_CUBES) {
 			String xmlName = xmlNameOf(cubeId);
-			String title = parse(cubeId).getTitle();
+			String title = parse(cubeId).getLabel();
 			String complaint = complainAboutName(cubeId, xmlName, title);
 			if (complaint != null) {
 				wrong.put(cubeId, complaint);

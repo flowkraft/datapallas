@@ -64,7 +64,7 @@ public class CubesController {
 	@Autowired
 	private CubeRuntimeService cubeRuntimeService;
 
-	/** Who is asking, for a cube whose access_filter names them - the author is a viewer too. */
+	/** Who is asking, for a cube whose accessFilter names them - the author is a viewer too. */
 	@Autowired
 	private UserVariables userVariables;
 
@@ -203,7 +203,7 @@ public class CubesController {
 			connectionId = (String) cubeData.get("connectionId");
 		}
 
-		// Author mode: a cube with an access_filter is filtered for the author too, because the
+		// Author mode: a cube with an accessFilter is filtered for the author too, because the
 		// author is a person with a role and groups like any other - a list offered here that the
 		// same cube's dashboard would not show would be a list of somebody else's values.
 		return Mono.just(cubeFilterOptions.options(picked, request.get("dimension"), connectionId,
@@ -225,7 +225,7 @@ public class CubesController {
 	 *
 	 * <p>Everything after "which cube, which connection" is {@link CubeRuntimeService#rows}: the
 	 * same keys, the same refusals, the same limits, the same totals and the same
-	 * {@code access_filter} bound to whoever is asking. An author editing a cube sees what its
+	 * {@code accessFilter} bound to whoever is asking. An author editing a cube sees what its
 	 * dashboard will show, which is the only way the two can be compared.
 	 *
 	 * <p>The one thing this answer carries that the dashboard's does not is {@code sql}, the

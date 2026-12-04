@@ -23,65 +23,57 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'cube_demo.school_students'
-  title 'Students per Program'
+  table 'cube_demo.school_students'
+  label 'Students per Program'
   description 'A first draft, with the mistakes a first draft has'
 
-  join {
-    name 'cube_demo.school_enrollments'
-    title 'Enrollments'
+  join('cube_demo.school_enrollments') {
+    label 'Enrollments'
     description 'The courses the student is enrolled in'
-    sql '${CUBE}.student_id = cube_demo.school_enrollments.student_id'
-    relationshp 'one_to_many'
+    on '${table}.student_id = cube_demo.school_enrollments.student_id'
+    relationshp 'oneToMany'
   }
 
-  dimension {
-    name 'StudentId'
-    title 'Student Id'
+  dimension('StudentId') {
+    label 'Student Id'
     description 'The student number'
-    sql '${CUBE}.student_id'
+    sql '${table}.student_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'Program'
-    titel 'Program'
+  dimension('Program') {
+    lable 'Program'
     description 'The program the student is in'
-    sql '${CUBE}.program'
+    sql '${table}.program'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the student comes from'
-    sql '${CUBE}.country'
+    sql '${table}.country'
     type 'string'
   }
-  dimension {
-    name 'StartYear'
-    title 'Start Year'
+  dimension('StartYear') {
+    label 'Start Year'
     description 'The year the student started'
-    sql '${CUBE}.start_year'
+    sql '${table}.start_year'
     type 'number'
   }
 
-  measure {
-    name 'Students'
-    title 'Students'
+  measure('Students') {
+    label 'Students'
     description 'How many students there are'
     type 'count'
   }
-  measure {
-    name 'MedianScore'
-    title 'Median Score'
+  measure('MedianScore') {
+    label 'Median Score'
     description 'The middle score of the enrollments'
     sql 'cube_demo.school_enrollments.score'
     type 'median'
   }
 
-  hierarchy {
-    name 'where_from'
-    title 'Where From'
+  hierarchy('where_from') {
+    label 'Where From'
     description 'Country, then the city inside it'
     levels 'Country', 'City'
   }

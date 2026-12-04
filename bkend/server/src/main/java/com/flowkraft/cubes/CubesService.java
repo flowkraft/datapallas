@@ -232,12 +232,18 @@ public class CubesService {
 		}
 
 		String defaultDsl = "cube {\n"
-				+ "  sql_table 'table_name'\n"
-				+ "  title '" + escapeXml(name) + "'\n"
+				+ "  table 'table_name'\n"
+				+ "  label '" + escapeXml(name) + "'\n"
 				+ "\n"
-				+ "  dimension { name 'id'; sql 'id'; type 'number'; primary_key true }\n"
+				+ "  dimension('id') {\n"
+				+ "    sql '${table}.id'\n"
+				+ "    type 'number'\n"
+				+ "    primaryKey true\n"
+				+ "  }\n"
 				+ "\n"
-				+ "  measure { name 'count'; type 'count' }\n"
+				+ "  measure('count') {\n"
+				+ "    type 'count'\n"
+				+ "  }\n"
 				+ "}";
 
 		save(cubeId, name, "", "", defaultDsl);

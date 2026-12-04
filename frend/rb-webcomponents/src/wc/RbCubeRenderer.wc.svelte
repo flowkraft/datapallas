@@ -218,11 +218,11 @@
       : [];
     if (named.length === 0) return [];
     const list: Array<{ name: string; hidden: boolean }> = [];
-    if (data.sqlTable || data.sql || (data.dimensions && data.dimensions.length > 0)) {
-      list.push({ name: DEFAULT_CUBE, hidden: data.public_ === false });
+    if (data.table || data.sql || (data.dimensions && data.dimensions.length > 0)) {
+      list.push({ name: DEFAULT_CUBE, hidden: data.visible === false });
     }
     for (const name of named) {
-      list.push({ name, hidden: data.namedOptions[name]?.public_ === false });
+      list.push({ name, hidden: data.namedOptions[name]?.visible === false });
     }
     return list;
   }
@@ -236,7 +236,7 @@
   function computeCubeSignature(data: any, cubeName: string): string {
     if (!data) return '';
     const target = cubeIn(data, cubeName);
-    return (target?.sqlTable || target?.sql || '') + '|' + (cubeName === DEFAULT_CUBE ? '' : cubeName || '');
+    return (target?.table || target?.sql || '') + '|' + (cubeName === DEFAULT_CUBE ? '' : cubeName || '');
   }
 
   function parseCubeData(data: any, _showHidden: boolean, wanted: string) {
@@ -367,7 +367,7 @@
   }
 
   function joinLabel(j: any): string {
-    return j?.title || String(j?.name ?? '').replace(/["'`]/g, '');
+    return j?.label || String(j?.name ?? '').replace(/["'`]/g, '');
   }
 
   /** The reader asked a question of their own (a tick, a sort, a filter): said once, for a site that frames the demo. */
@@ -627,7 +627,7 @@
   }
 
   function titleOf(name: string): string {
-    return dimensionByName(name)?.title || name;
+    return dimensionByName(name)?.label || name;
   }
 
   /** Is this dimension's list of values a list of numbers? Then its length decides the control. */
@@ -707,7 +707,7 @@
         ? [String(row[0] ?? ''), String(row[1] ?? row[0] ?? '')]
         : [String(row), String(row)]);
       filterTruncated = !!answer?.truncated;
-      if (isNumeric(dim) && !dim?.filter_options && !search
+      if (isNumeric(dim) && !dim?.choices && !search
           && (filterTruncated || filterOptions.length > LIST_LIMIT)) {
         filterKind = 'number-range';
       }
@@ -1323,17 +1323,17 @@
   }
 
   /**
-   * `/meta` in the shape the tree already knows. There is no `sqlTable` in it: a viewer is told
-   * what the cube offers, never how it reads it. `hasFilterOptions` becomes the `filter_options`
+   * `/meta` in the shape the tree already knows. There is no `table` in it: a viewer is told
+   * what the cube offers, never how it reads it. `hasChoices` becomes the `choices`
    * the popover asks about, which is the key the editor's own copy carries, and the members marked
    * `error: true` become the `warnings` the tree already refuses a click on.
    */
   function cubeOfMeta(meta: any): any {
     return {
-      title: meta?.title,
+      label: meta?.label,
       description: meta?.description,
-      dimensions: (meta?.dimensions ?? []).map((d: any) => (d?.hasFilterOptions
-        ? { ...d, filter_options: true }
+      dimensions: (meta?.dimensions ?? []).map((d: any) => (d?.hasChoices
+        ? { ...d, choices: true }
         : { ...d })),
       measures: meta?.measures ?? [],
       segments: meta?.segments ?? [],
@@ -1852,7 +1852,7 @@
     if (!first || !container || readOnly) return [];
     const titleOf = (name: string): string => {
       const field = dimensionByName(name) ?? measureByName(name);
-      return String(field?.title || field?.name || name);
+      return String(field?.label || field?.name || name);
     };
     return cubeShowMeSteps({
       story: first, root: container, titleOf, showMe: () => showMe(first),
@@ -2123,11 +2123,11 @@
     && currentViewSignature !== defaultViewSignature;
 
   /**
-   * What the panel is called: the cube's own title, never the bare word `Cube`, which named
-   * neither the cube nor the panel. A cube with no title at all falls back to the name the file
+   * What the panel is called: the cube's own label, never the bare word `Cube`, which named
+   * neither the cube nor the panel. A cube with no label at all falls back to the name the file
    * gives it, and only a cube with neither is described by what the panel does.
    */
-  $: cubeHeading = String(activeCube?.title || activeCube?.name || selectedCubeName || '').trim();
+  $: cubeHeading = String(activeCube?.label || activeCube?.name || selectedCubeName || '').trim();
 
   /**
    * `Online Sales · Ship Country: Germany`, in chip order, the same text in both panel states.
@@ -2501,25 +2501,25 @@
 
   /**
    * The fields "the rows behind this number" shows, or none at all: a measure says so with
-   * `drill_members`, and a measure read over the finished groups - a share, a running total, a
+   * `drillDown`, and a measure read over the finished groups - a share, a running total, a
    * to-date total, a period a year back - drills by the measure it is computed from.
    */
-  function drillMembersOf(name: string): string[] {
+  function drillDownOf(name: string): string[] {
     const measure = measureByName(name);
     if (!measure) return [];
-    const own = listOf(measure.drill_members).map((member: any) => String(member));
+    const own = listOf(measure.drillDown).map((member) => String(member));
     if (own.length > 0) return own;
-    if (!isTrue(measure.share_of_total) && !measure.rolling_window && !measure.time_shift) return [];
+    if (!isTrue(measure.shareOfTotal) && !measure.runningTotal && !measure.earlierBy) return [];
     for (const base of referencedMeasures(String(measure.sql ?? ''))) {
-      const members = listOf(measureByName(base)?.drill_members).map((member: any) => String(member));
+      const members = listOf(measureByName(base)?.drillDown).map((member) => String(member));
       if (members.length > 0) return members;
     }
     return [];
   }
 
-  /** A measure without `drill_members` cannot be drilled: no pointer, no click, no modal. */
+  /** A measure without `drillDown` cannot be drilled: no pointer, no click, no modal. */
   function isDrillable(name: string): boolean {
-    return live && drillMembersOf(name).length > 0;
+    return live && drillDownOf(name).length > 0;
   }
 
   /** Which row of the answer was clicked, as the cell the question is about: its ticked fields. */
@@ -2574,7 +2574,7 @@
         'The rows behind this number could not be read');
       drillRows = Array.isArray(answer?.data) ? answer.data : [];
       drillTruncated = !!answer?.truncated;
-      const members = drillMembersOf(measure);
+      const members = drillDownOf(measure);
       drillColumns = columnsOf(members.filter((name) => !measureByName(name)),
         members.filter((name) => !!measureByName(name)), null);
     } catch (e: any) {
@@ -2755,17 +2755,17 @@
     const pattern = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
     let match = pattern.exec(String(sql ?? ''));
     while (match) {
-      if (match[1] !== 'CUBE' && !found.includes(match[1])) found.push(match[1]);
+      if (match[1] !== 'table' && !found.includes(match[1])) found.push(match[1]);
       match = pattern.exec(String(sql ?? ''));
     }
     return found;
   }
 
   function measureTitle(name: string): string {
-    return measureByName(name)?.title || name;
+    return measureByName(name)?.label || name;
   }
 
-  /** The join a `sub_query` dimension reads its one value from: `${Products.Count}` → Products. */
+  /** The join a `subQuery` dimension reads its one value from: `${Products.Count}` → Products. */
   function subQuerySource(sql: string): string {
     const match = /\$\{([^}.]+)\.[^}]+\}/.exec(String(sql ?? ''));
     return match ? match[1].replace(/["'`]/g, '') : '';
@@ -2773,24 +2773,24 @@
 
   function caseLabels(dim: any): string[] {
     const labels: string[] = [];
-    for (const when of dim?.case?.when || []) {
+    for (const when of dim?.cases?.when || []) {
       if (when?.label) labels.push(String(when.label));
     }
-    if (dim?.case?.else?.label) labels.push(String(dim.case.else.label));
+    if (dim?.cases?.otherwise) labels.push(String(dim.cases.otherwise));
     return labels;
   }
 
   /** The lines that say what a dimension means, beyond its label. */
   function dimensionFacts(dim: any): string[] {
     const facts: string[] = [];
-    if (dim?.case) {
+    if (dim?.cases) {
       const labels = caseLabels(dim);
       if (labels.length > 0) facts.push('Labels: ' + labels.join(' / '));
     }
     if (dim?.type === 'geo') {
       facts.push('Map point: two columns, ' + dim.name + '_lat and ' + dim.name + '_lng');
     }
-    if (isTrue(dim?.sub_query)) {
+    if (isTrue(dim?.subQuery)) {
       const source = subQuerySource(dim?.sql);
       facts.push('One value per row' + (source ? ', from ' + source : ''));
     }
@@ -2800,27 +2800,28 @@
   /** The lines that say what a measure means, beyond its label. */
   function measureFacts(meas: any): string[] {
     const facts: string[] = [];
-    const conditions = (meas?.filters || []).map((f: any) => String(f?.sql ?? '')).filter(Boolean);
+    const conditions = listOf(meas?.where).map((condition: any) => String(condition ?? '')).filter(Boolean);
     if (conditions.length > 0) {
       facts.push('Filtered: only rows where ' + cut(conditions.join(' AND ')));
     }
     const base = referencedMeasures(meas?.sql).map(measureTitle);
     const baseName = base.length > 0 ? base[0] : '';
-    if (isTrue(meas?.share_of_total)) {
+    if (isTrue(meas?.shareOfTotal)) {
       facts.push('Share of the total' + (baseName ? ' of ' + baseName : ''));
-    } else if (meas?.rolling_window) {
-      const window = meas.rolling_window;
-      if (String(window?.type ?? '') === 'to_date') {
-        facts.push((baseName || 'This measure') + ' ' + String(window?.granularity ?? 'year') + ' to date');
+    } else if (meas?.runningTotal) {
+      // 'allTime' adds up from the first period; 'yearToDate' and the like start again each period.
+      const toDate = /^(year|quarter|month|week)ToDate$/.exec(String(meas.runningTotal));
+      if (toDate) {
+        facts.push((baseName || 'This measure') + ' ' + toDate[1] + ' to date');
       } else {
         facts.push('Running total' + (baseName ? ' of ' + baseName : ''));
       }
       facts.push('needs a date field');
-    } else if (meas?.time_shift) {
-      const interval = String(meas.time_shift?.interval ?? '').trim();
+    } else if (meas?.earlierBy) {
+      const interval = String(meas.earlierBy).trim();
       facts.push((baseName || 'This measure') + (interval ? ' ' + interval + ' earlier' : ' earlier'));
       facts.push('needs a date field');
-    } else if (String(meas?.type ?? '') === 'number' && base.length > 0) {
+    } else if (String(meas?.type ?? '') === 'calculated' && base.length > 0) {
       facts.push('Calculated from ' + base.join(', '));
     }
     return facts;
@@ -2855,46 +2856,39 @@
   function extrasOf(member: any, kind: string): Array<{ label: string; value: string }> {
     const extras: Array<{ label: string; value: string }> = [];
     if (kind === 'measure') {
-      for (const filter of member?.filters || []) {
-        if (filter?.sql) extras.push({ label: 'filter', value: String(filter.sql) });
+      for (const condition of listOf(member?.where)) {
+        if (condition) extras.push({ label: 'where', value: String(condition) });
       }
-      if (isTrue(member?.share_of_total)) extras.push({ label: 'share_of_total', value: 'true' });
-      if (member?.rolling_window) extras.push({ label: 'rolling_window', value: pairs(member.rolling_window) });
-      if (member?.time_shift) extras.push({ label: 'time_shift', value: pairs(member.time_shift) });
+      if (isTrue(member?.shareOfTotal)) extras.push({ label: 'shareOfTotal', value: 'true' });
+      if (member?.runningTotal) extras.push({ label: 'runningTotal', value: String(member.runningTotal) });
+      if (member?.earlierBy) extras.push({ label: 'earlierBy', value: String(member.earlierBy) });
     }
     if (kind === 'dimension') {
-      for (const when of member?.case?.when || []) {
+      for (const when of member?.cases?.when || []) {
         extras.push({ label: 'when ' + String(when?.sql ?? ''), value: String(when?.label ?? '') });
       }
-      if (member?.case?.else) extras.push({ label: 'else', value: String(member.case.else.label ?? '') });
+      if (member?.cases?.otherwise) extras.push({ label: 'otherwise', value: String(member.cases.otherwise) });
       if (member?.latitude?.sql) extras.push({ label: 'latitude', value: String(member.latitude.sql) });
       if (member?.longitude?.sql) extras.push({ label: 'longitude', value: String(member.longitude.sql) });
-      if (isTrue(member?.sub_query)) extras.push({ label: 'sub_query', value: String(member?.sql ?? '') });
-      if (member?.filter_options) extras.push({ label: 'filter_options', value: String(member.filter_options) });
+      if (isTrue(member?.subQuery)) extras.push({ label: 'subQuery', value: String(member?.sql ?? '') });
+      if (member?.choices) extras.push({ label: 'choices', value: String(member.choices) });
       if (member?.order) extras.push({ label: 'order', value: String(member.order) });
     }
     return extras;
-  }
-
-  function pairs(value: any): string {
-    if (value && typeof value === 'object') {
-      return Object.keys(value).map((k) => k + ': ' + String(value[k])).join(', ');
-    }
-    return String(value);
   }
 
   /** The cube's own facts, shown above the tree in "Field details" (tier 3). */
   function cubeFacts(cube: any): Array<{ label: string; value: string }> {
     const facts: Array<{ label: string; value: string }> = [];
     if (!cube) return facts;
-    if (cube.sqlTable) facts.push({ label: 'Table', value: String(cube.sqlTable) });
+    if (cube.table) facts.push({ label: 'Table', value: String(cube.table) });
     else if (cube.sql) facts.push({ label: 'SQL', value: String(cube.sql) });
-    if (cube.sqlAlias) facts.push({ label: 'sql_alias', value: String(cube.sqlAlias) });
-    if (cube.public_ === false) facts.push({ label: 'hidden', value: 'this cube is not offered to viewers' });
+    if (cube.alias) facts.push({ label: 'alias', value: String(cube.alias) });
+    if (cube.visible === false) facts.push({ label: 'hidden', value: 'this cube is not offered to viewers' });
     if (cube.accessFilter) facts.push({ label: 'access filter', value: String(cube.accessFilter) });
-    if (cube.extends_) {
+    if (cube.basedOn) {
       facts.push({
-        label: 'extends ' + String(cube.extends_),
+        label: 'basedOn ' + String(cube.basedOn),
         value: 'not supported yet: only this cube’s own fields are listed',
       });
     }
@@ -2905,8 +2899,8 @@
   function joinWiring(j: any): string {
     const parts: string[] = [];
     if (j?.relationship) parts.push(String(j.relationship));
-    if (j?.sql) parts.push('ON ' + String(j.sql));
-    if (j?.parent) parts.push('through ' + String(j.parent));
+    if (j?.on) parts.push('ON ' + String(j.on));
+    if (j?.via) parts.push('through ' + String(j.via));
     return parts.join(' · ');
   }
 
@@ -2923,7 +2917,7 @@
   /** The main table's own fields, in the order the author wrote them, its key last (U1). */
   function mainDimensions(): any[] {
     const own = (activeCube?.dimensions || []).filter((d: any) => !tableOfDimension(d?.name));
-    return [...own.filter((d: any) => !isTrue(d?.primary_key)), ...own.filter((d: any) => isTrue(d?.primary_key))];
+    return [...own.filter((d: any) => !isTrue(d?.primaryKey)), ...own.filter((d: any) => isTrue(d?.primaryKey))];
   }
 
   function joinDimensions(joinName: string): any[] {
@@ -2970,9 +2964,9 @@
 
     rows.push({
       kind: 'folder', key: 'main', id: 'grp-main',
-      label: (cube.title || cube.sqlTable || 'Table') + ' (group by)',
+      label: (cube.label || cube.table || 'Table') + ' (group by)',
       icon: '📁', colour: '', depth: 0,
-      tip: folderTip('main', { title: String(cube.title || cube.sqlTable || ''), source: String(cube.sqlTable || cube.sql || '') }),
+      tip: folderTip('main', { label: String(cube.label || cube.table || ''), source: String(cube.table || cube.sql || '') }),
     });
     if (open.has('main')) {
       for (const d of mainDimensions()) rows.push(...fieldRows(d, 'dimension', 1));
@@ -2983,7 +2977,7 @@
         rows.push({
           kind: 'folder', key, id: 'grp-join-' + slug(j.name), label: joinLabel(j),
           icon: '🔗', colour: '', depth: 1,
-          tip: folderTip('join', { title: joinLabel(j), relationship: String(j?.relationship || '') }),
+          tip: folderTip('join', { label: joinLabel(j), relationship: String(j?.relationship || '') }),
         });
         if (everything) {
           const wiring = joinWiring(j);
@@ -3290,7 +3284,7 @@
               <input id="chk-meas-{meas.name}" type="checkbox" disabled={!!refused}
                 checked={selectedMeasures.has(meas.name)}
                 on:change={() => toggleMeasure(meas)} />
-              {meas.title || meas.name}
+              {meas.label || meas.name}
             </label>
             {#if selectedMeasures.has(meas.name)}
               <button type="button" id="btnOrder-{meas.name}" class="rb-order"
@@ -3318,8 +3312,8 @@
               <input id="chk-dim-{dim.name}" type="checkbox" disabled={!!refused}
                 checked={isDimensionSelected(dim.name)}
                 on:change={() => toggleDimension(dim)} />
-              {dim.title || dim.name}
-              {#if showEverything && isTrue(dim.primary_key)}<span class="rb-cube-badge">PK</span>{/if}
+              {dim.label || dim.name}
+              {#if showEverything && isTrue(dim.primaryKey)}<span class="rb-cube-badge">PK</span>{/if}
             </label>
             {#if dim.type === 'time' && isDimensionSelected(dim.name)}
               <select id="gran-{dim.name}" class="rb-gran-select"
@@ -3356,7 +3350,7 @@
                  `<rb-parameters>`'s, fed the metadata for this one dimension. -->
             <div id="cubeFilterPopover" class="rb-filter-popover" bind:this={filterPopover}
                  style="margin-left: {14 + row.depth * 20}px;">
-              <div class="rb-filter-title">{dim.title || dim.name}</div>
+              <div class="rb-filter-title">{dim.label || dim.name}</div>
               {#if filterParams.length > 0}
                 <rb-parameters id="cubeFilterParams" bind:this={filterParamsEl}
                                parameters={filterParams}
@@ -3395,13 +3389,13 @@
               <input id="chk-seg-{seg.name}" type="checkbox" disabled={!!refused}
                 checked={selectedSegments.has(seg.name)}
                 on:change={() => toggleSegment(seg)} />
-              {seg.title || seg.name}
+              {seg.label || seg.name}
             </label>
           </div>
 
         {:else if row.kind === 'hierarchy'}
           <div class="rb-tree-row rb-hier-row" style="padding-left: {4 + row.depth * 20}px;">
-            {row.hierarchy.title || row.hierarchy.name}
+            {row.hierarchy.label || row.hierarchy.name}
             <span class="rb-hier-levels">{levelsOf(row.hierarchy).join(' → ')}</span>
           </div>
 
@@ -3416,7 +3410,7 @@
               <input id="chk-hier-{row.hierarchy.name}-{row.name}" type="checkbox" disabled={!!refused}
                 checked={!!levelDim && isDimensionSelected(row.name)}
                 on:change={() => toggleLevel(row.hierarchy, row.index)} />
-              {levelDim?.title || row.name}
+              {levelDim?.label || row.name}
             </label>
           </div>
 

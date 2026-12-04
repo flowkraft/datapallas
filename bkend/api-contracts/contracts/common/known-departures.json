@@ -10,16 +10,6 @@
     "rb-map reads clicksFilter, which MapOptions has not": "the Agora map config panel writes clicksFilter and rb-map reads it, but MapOptions has no such field, so a map config that turns it on loads with an unknown key (Findings, TODO 34)"
   },
   "rest/GlossaryNamesSpec": {},
-  "dsl/KeywordRulesSpec": {
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:102 cube sql_table": "glossary: camelCase sqlTable, not sql_table. TODO 32 renames it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:104 cube sql_alias": "glossary: camelCase sqlAlias, not sql_alias. TODO 32 renames it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:105 cube extends_": "glossary: camelCase words, no trailing underscore (extends_ works around a Groovy word). TODO 31 names it, TODO 32 applies it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:108 cube title": "glossary: label is the shared keyword; title is its other keyword. TODO 32 applies TODO 28's table",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:110 cube public_": "glossary: camelCase words, no trailing underscore (public_ works around a Groovy word). TODO 31 names it, TODO 32 applies it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:124 cube access_filter": "glossary: camelCase accessFilter, not access_filter. TODO 32 renames it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:305 cube drill_members": "glossary: camelCase drillMembers, not drill_members. TODO 32 renames it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:326 cube case_": "glossary: camelCase words, no trailing underscore (case_ works around a Groovy word). TODO 31 names it, TODO 32 applies it",
-    "bkend/server/src/main/java/com/flowkraft/reporting/dsl/cube/CubeOptionsScript.java:400 cube else_": "glossary: camelCase words, no trailing underscore (else_ works around a Groovy word). TODO 31 names it, TODO 32 applies it"
-  },
+  "dsl/KeywordRulesSpec": {},
   "common/areas.test.ts": {}
 }

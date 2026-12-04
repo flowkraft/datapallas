@@ -347,7 +347,7 @@ class GeneratedSqlAllVendorsTest {
 	// ── the access filter, bound, for a viewer ─────────────────────────
 
 	/**
-	 * A cube's {@code access_filter}, written the way an author writes one, naming every builtin.
+	 * A cube's {@code accessFilter}, written the way an author writes one, naming every builtin.
 	 *
 	 * <p>Read it as the rule the support desk would actually have: you see the tickets you own, by
 	 * the name you sign in with or by your email, or the tickets of a team you are in; the strategic
@@ -369,13 +369,7 @@ class GeneratedSqlAllVendorsTest {
 	 * longer than {@code 'cube-demo'}, and an installation with longer ones compares the builtin
 	 * with a column instead.
 	 */
-	private static final String ACCESS_FILTER = "(cube_demo.support_agents.email = ${dp_user_email}"
-			+ " OR cube_demo.support_agents.name = ${dp_user_id}"
-			+ " OR cube_demo.support_agents.team IN (${dp_user_groups}))"
-			+ " AND (cube_demo.crm_accounts.account_tier <> 'Strategic' OR ${dp_user_role} = 'report_author')"
-			+ " AND cube_demo.crm_accounts.name = ${dp_attr_customer_id}"
-			+ " AND ${CUBE}.opened_date <= ${dp_today}"
-			+ " AND ${dp_tenant_id} = 'cube-demo'";
+	private static final String ACCESS_FILTER = "(cube_demo.support_agents.email = ${dp_user_email} OR cube_demo.support_agents.name = ${dp_user_id} OR cube_demo.support_agents.team IN (${dp_user_groups})) AND (cube_demo.crm_accounts.account_tier <> 'Strategic' OR ${dp_user_role} = 'report_author') AND cube_demo.crm_accounts.name = ${dp_attr_customer_id} AND ${table}.opened_date <= ${dp_today} AND ${dp_tenant_id} = 'cube-demo'";
 
 	/** {@code dp_today} is a date, and a date bound as text is the wrong rows on SQLite and an error on Postgres. */
 	private static final Map<String, String> ACCESS_FILTER_TYPES = Map.of("dp_today", "date");
@@ -383,7 +377,7 @@ class GeneratedSqlAllVendorsTest {
 	private static final String SUPPORT_DESK = "customer-support/support-desk-cube-config.groovy";
 
 	/**
-	 * Whoever the rest of this test asks as. Story 31 ships an {@code access_filter} on Support
+	 * Whoever the rest of this test asks as. Story 31 ships an {@code accessFilter} on Support
 	 * Desk, so from now on every Support Desk statement carries it and the answer depends on who
 	 * is asking. The hints and their truths are the desk's own numbers, and the own-rows case is
 	 * about what a dashboard's binding narrows - so both ask as an admin, whom the filter's third
@@ -516,7 +510,7 @@ class GeneratedSqlAllVendorsTest {
 	}
 
 	/**
-	 * Two share links asking the shipped Support Desk, its own access_filter untouched (owner,
+	 * Two share links asking the shipped Support Desk, its own accessFilter untouched (owner,
 	 * 2026-10-10). A link has nobody behind it, so the three lines about a person leave it nothing;
 	 * the fourth lets it read the whole desk when it was made with the attribute desk = all. The
 	 * link made without it is the attribute missing altogether, bound empty as the runtime binds
@@ -698,7 +692,7 @@ class GeneratedSqlAllVendorsTest {
 	/** The conditions of a cube whose only purpose is to hold them: the DSL, not a hand-made map. */
 	private static List<Map<String, Object>> conditionsOf(String written) throws Exception {
 		return CubeOptionsParser
-				.parseGroovyCubeDslCode("cube {\n  sql_table 'cube_demo.shop_order_lines'\n" + written + "}")
+				.parseGroovyCubeDslCode("cube {\n  table 'cube_demo.shop_order_lines'\n" + written + "}")
 				.getConditions();
 	}
 
@@ -740,13 +734,12 @@ class GeneratedSqlAllVendorsTest {
 			+ "      JOIN cube_demo.shop_products p ON l.product_id = p.product_id\n"
 			+ "     WHERE o.order_date >= ${fromDate} AND o.order_date <= ${toDate}\n"
 			+ "  '''\n"
-			+ "  title 'Sales read from a SELECT'\n"
-			+ "  dimension { name 'Category'; sql '${CUBE}.category'; type 'string' }\n"
-			+ "  measure {\n"
-			+ "    name 'NetSales'\n"
-			+ "    sql '${CUBE}.qty * ${CUBE}.unit_price * (100 - ${CUBE}.discount_pct) * 0.01'\n"
+			+ "  label 'Sales read from a SELECT'\n"
+			+ "  dimension('Category') { sql '${table}.category'; type 'string' }\n"
+			+ "  measure('NetSales') {\n"
+			+ "    sql '${table}.qty * ${table}.unit_price * (100 - ${table}.discount_pct) * 0.01'\n"
 			+ "    type 'sum'\n"
-			+ "    filters { filter sql: \"${CUBE}.status NOT IN ('Cancelled', 'Returned')\" }\n"
+			+ "    where \"${table}.status NOT IN ('Cancelled', 'Returned')\"\n"
 			+ "  }\n"
 			+ "}\n";
 
@@ -1532,7 +1525,7 @@ class GeneratedSqlAllVendorsTest {
 		if (!ask.locked.isEmpty())
 			request.put(DashboardParameters.REQUEST_KEY, ask.locked);
 		// Asked by the same person Mode 1 froze its SQL for (AS_ADMIN): who is asking is part of
-		// the question wherever a cube has an access_filter, and the two modes can only be
+		// the question wherever a cube has an accessFilter, and the two modes can only be
 		// compared when it is the same person asking both.
 		Map<String, Object> answer = runtime.query(PARITY_REPORT, componentId, request, AS_ADMIN);
 

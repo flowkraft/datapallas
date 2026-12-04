@@ -24,7 +24,7 @@ import com.flowkraft.reporting.dsl.cube.CubeOptionsParser;
 import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
 
 /**
- * The cube's own row filter: {@code access_filter '<SQL condition>'}.
+ * The cube's own row filter: {@code accessFilter '<SQL condition>'}.
  *
  * <p>Two things have to be true of it, and the second is the one that is easy to get wrong.
  *
@@ -44,20 +44,19 @@ class AccessFilterGeneratorTest {
 	@TempDir
 	Path tempDir;
 
-	/** No {@code ${CUBE}} in it, so the same text is expected back on every vendor. */
+	/** No {@code ${table}} in it, so the same text is expected back on every vendor. */
 	private static final String PLAIN_CONDITION = "ShipCountry IN ('Germany', 'France')";
 
 	/** The shape an author reaches for, and the one that needs the brackets. */
 	private static final String OR_CONDITION = "ShipCountry = 'Germany' OR ShipCountry = 'France'";
 
 	private static String cubeDsl(String accessFilterLine) {
-		return "cube {\n"
-				+ "  sql_table 'Orders'\n"
+		return "cube {\n" + "  table 'Orders'\n"
 				+ accessFilterLine
-				+ "  dimension { name 'ShipCountry'; sql '${CUBE}.ShipCountry'; type 'string' }\n"
-				+ "  dimension { name 'ShipVia'; sql '${CUBE}.ShipVia'; type 'number' }\n"
-				+ "  segment { name 'speedyExpress'; sql '${CUBE}.ShipVia = 1' }\n"
-				+ "  measure { name 'orders'; type 'count' }\n"
+				+ "  dimension('ShipCountry') { sql '${table}.ShipCountry'; type 'string' }\n"
+				+ "  dimension('ShipVia') { sql '${table}.ShipVia'; type 'number' }\n"
+				+ "  segment('speedyExpress') { where '${table}.ShipVia = 1' }\n"
+				+ "  measure('orders') { type 'count' }\n"
 				+ "}";
 	}
 
@@ -65,7 +64,7 @@ class AccessFilterGeneratorTest {
 		// The conditions here quote literals, and a Groovy single-quoted string ends at the first
 		// quote it meets: an author writing them in a .cube file escapes them the same way.
 		return CubeOptionsParser.parseGroovyCubeDslCode(cubeDsl(
-				condition == null ? "" : "  access_filter '" + condition.replace("'", "\\'") + "'\n"));
+				condition == null ? "" : "  accessFilter '" + condition.replace("'", "\\'") + "'\n"));
 	}
 
 	/** Country and shipper, counted, narrowed by the segment and by a filter — all three at once. */
@@ -139,25 +138,25 @@ class AccessFilterGeneratorTest {
 	@Test
 	void ansi_accessFilter_itsVariablesStayPlaceholdersInTheText() throws Exception {
 
-		CubeOptions cube = cubeWith("${CUBE}.ShipCountry = ${dp_user_id}");
+		CubeOptions cube = cubeWith("${table}.ShipCountry = ${dp_user_id}");
 		String sql = CubeSqlGenerator.buildQuery(cube, everything(), "postgres").toInlineSql("postgres");
 
-		// ${CUBE} is the generator's own and is expanded; ${dp_user_id} is whoever is asking, and
+		// ${table} is the generator's own and is expanded; ${dp_user_id} is whoever is asking, and
 		// nobody is asking at generation time. It travels on, to be bound where the SQL is run.
 		assertTrue(sql.contains("${dp_user_id}"), "the variable is left for the binder:\n" + sql);
-		assertFalse(sql.contains("${CUBE}"), "and the cube's own self-reference is not:\n" + sql);
+		assertFalse(sql.contains("${table}"), "and the cube's own self-reference is not:\n" + sql);
 	}
 
 	@Test
 	void aSecondOneIsAnError() throws Exception {
 
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(
-				cubeDsl("  access_filter '" + PLAIN_CONDITION.replace("'", "\\'")
-						+ "'\n  access_filter 'ShipVia = 1'\n"));
+				cubeDsl("  accessFilter '" + PLAIN_CONDITION.replace("'", "\\'")
+						+ "'\n  accessFilter 'ShipVia = 1'\n"));
 
 		List<String> errors = new ArrayList<>();
 		for (Map<String, Object> entry : cube.getWarnings()) {
-			if ("error".equals(entry.get("level")) && "access_filter".equals(entry.get("key")))
+			if ("error".equals(entry.get("level")) && "accessFilter".equals(entry.get("key")))
 				errors.add(Objects.toString(entry.get("message"), ""));
 		}
 

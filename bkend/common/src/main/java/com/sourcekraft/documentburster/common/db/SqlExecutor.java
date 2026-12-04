@@ -147,7 +147,7 @@ public class SqlExecutor {
 	 * Executes a SELECT on a specific database connection and reads at most {@code maxRows} rows.
 	 *
 	 * <p>For SQL somebody else wrote, whose result the caller only needs the first rows of: an
-	 * author's {@code filter_options} list, for instance. The cap is set on the statement, so the
+	 * author's {@code choices} list, for instance. The cap is set on the statement, so the
 	 * driver stops fetching instead of this code reading a whole table and throwing most of it
 	 * away. A {@code maxRows} of 0 or less means no cap, exactly like
 	 * {@link #queryOn(String, String, Map)}.

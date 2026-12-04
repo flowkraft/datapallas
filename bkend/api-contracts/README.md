@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T09:10:07Z, tmux kraft-dp-api-contracts): RUNNING — TODO 31 ticked (cube keyword table, names out of code); TODO 32 next
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T09:26:26Z, tmux kraft-dp-api-contracts): RUNNING — TODO 32 in progress: cube DSL in the new words across parser, generator, samples, prompts and UI; tests running
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -908,9 +908,10 @@ CLI and REST:
   given their own way, e.g. `data` typed `any` in rb-chart; 27 base attributes, events or `reload(params)` lacking on
   the data widgets, rb-report and rb-parameters most; `rows` in rb-drill-rows, `lockedParameters` in rb-parameters),
   Java 38 (bare `{id}` in five controllers, `connectionCode` 9 times, `rowCount` 4 times, `reportData`,
-  `executionTimeMillis`, `reportParams`, `filterValues`, `reportCode`, `configPath`, `lockedParameters`, `attrs`), the
+  `executionTimeMillis`, `reportParams`, `filterValues`, `reportCode`, `configPath`, `lockedParameters`, `attrs`), ~~the
   cube DSL 9 (`sql_table`, `sql_alias`, `access_filter`, `drill_members`, `title` for `label`, and four trailing
-  underscores: `extends_`, `public_`, `case_`, `else_`). The other DSLs' keywords are camelCase already.
+  underscores: `extends_`, `public_`, `case_`, `else_`)~~ (fixed, TODO 32: `table`, `alias`, `accessFilter`,
+  `drillDown`, `label`, `basedOn`, `visible`, `cases`, `otherwise`). The other DSLs' keywords are camelCase already.
 - Seen by TODO 15 (2026-12-04): `system test-sms` and `connection test-sms` both test SMS through Twilio, from the
   settings file and from a connection (or `-c`); the e2e spec interface-client-cli calls `system test-sms`.
   `/api/analytics/aggregators` and its display names have no caller in the web components or the Agora (only the e2e
@@ -1072,7 +1073,7 @@ Groovy DSLs and data scripts (re-check each; counts from the shipped files):
 - ~~One thing, two names: the 37 shipped parameter files write `ui(control: ...)`, `DSLPrinciplesReadme.java` teaches
   `ui(widget: ...)`; the JSON key `uiHints` becomes the keyword `ui` through an alias in `BlockFormRules`.~~ (fixed,
   TODO 30: `control` sits on the parameter in the DSL and in the JSON; no `ui`, `uiHints` or `widget`)
-- The `cube` keywords are, nearly one for one, another product's data-model vocabulary (checked against its public
+- ~~The `cube` keywords are, nearly one for one, another product's data-model vocabulary (checked against its public
   reference on 2026-12-03), including words particular to it: `sql_table`, `sql_alias`, `extends`, `public`,
   `primary_key`, `sub_query`, `drill_members`, `rolling_window`, `time_shift`, `case`/`when`/`else`, `relationship`
   with `many_to_one`/`one_to_many`, the measure types (`count_distinct`, ...) and the `${CUBE}` placeholder (290 uses
@@ -1083,7 +1084,9 @@ Groovy DSLs and data scripts (re-check each; counts from the shipped files):
   (`CubeSqlGenerator`). Comments and prompts name that product and other BI products: `CubeOptionsScript.java:15,21`,
   `CubeSqlGenerator.java:80,361`, the four cube AI prompts; other comments do too (`LimitsService.java:32`,
   `EmbedTokenService.java:39`, `CallerAttributes.java:25`, `explore-data-visualizations.spec.ts:1293-1297`). A join
-  names its table with `name` (`join { name 'cube_demo.crm_accounts'; sql '...' }`).
+  names its table with `name` (`join { name 'cube_demo.crm_accounts'; sql '...' }`).~~ (fixed, TODO 31 and 32: the
+  keyword table in Conventions; the parser, the SQL engine, the 23 shipped cube files, the prompts and the UI use it;
+  `join('cube_demo.crm_accounts') { on '...' }`; the other products' names are gone from code and comments.)
 - ~~`pivotTable` takes pivottable.js's option names, library internals included: `aggregatorName 'Sum'`, `rendererName
   'Table'` (a display name as a value), `hiddenFromDragDrop`, `unusedOrientationCutoff`, `menuLimit`, next to `rows`,
   `cols`, `vals`.~~ (fixed, TODO 29: `values`, `aggregation 'sum'`, `type 'heatmap'` as words, `exclude { field
@@ -1092,7 +1095,7 @@ Groovy DSLs and data scripts (re-check each; counts from the shipped files):
 - The same concept under several keywords: the column a thing reads (`field` in tabulator columns, slicers and chart
   datasets; `labelField`, `seriesField`; ~~pivot's `vals`~~), the name a person sees (`label` in chart datasets, slicers
   and parameters; ~~`title` in tabulator columns~~). (TODO 29: pivot's `values`, a tabulator column's `label`; the
-  cube's `title` is TODO 32's.)
+  cube's `label`, TODO 32.)
 - The data scripts carry Java ceremony and copied protocol (53 shipped `*-script.groovy`): 41 begin with imports; 41
   read the parameters through `ctx.variables.getUserVariables(ctx.token ?: '')` and convert them themselves
   (`LocalDate.parse` with a `DateTimeFormatter`, `ParameterTypes.typed` inside a copied closure, comma lists split by
@@ -2510,7 +2513,7 @@ cube {
 }
 ```
 Checks: the case-insensitive git grep above; bkend/server compiles (only comments and prompt text changed; no test reads the prompts). UI specs touched: explore-data-visualizations.spec.ts and explore-data-smart-defaults.spec.ts, comments only; neither would have failed without the update.
-- [ ] 32. The `cube` DSL carried through: TODO 31's keyword table and TODO 28's conventions applied (camelCase, no
+- [x] 32. The `cube` DSL carried through: TODO 31's keyword table and TODO 28's conventions applied (camelCase, no
   trailing underscore, a `join` that says what it joins). The meaning stays: a cube produces the same SQL. Moves with
   it: `CubeOptionsScript`, `CubeOptionsParser`, `CubeRules`, `CubeSqlGenerator`, `BlockFormRules`, the cube prompts
   (`CubeDslConfigure`, `SqlFromCubeDsl`, `GroovyScriptFromCubeDsl`, `DashboardFromCubeDsl`), the skills
@@ -2519,6 +2522,12 @@ Checks: the case-insensitive git grep above; bkend/server compiles (only comment
   `dsl/keywords.txt` shows the new keywords, no shipped, prompt or skill file uses an old keyword or the old
   placeholder (git grep), each shipped sample cube generates the same SQL as before (`dsl/cube-sql.txt` unchanged,
   TODO 6), and every shipped cube file reads in TODO 31's words.
+Ticked 2026-12-04. The `cube` DSL speaks TODO 31's table: `cube { table; sql; alias; basedOn; label; description; visible; meta; currency; accessFilter; condition }`, `join('t') { on; relationship 'manyToOne'; via }`, `dimension('Id') { primaryKey; subQuery; choices; drillDown; cases { when 'sql', 'label'; otherwise 'label' } }`, `measure('X') { type 'countUnique'|'average'|'minimum'|'maximum'|'calculated'; where; shareOfTotal; runningTotal 'yearToDate'; earlierBy '1 year' }`, `segment('s') { where }`, `hierarchy('h') { levels }`, `${table}`. A member named `table` is refused (joins excepted). The Map forms are gone.
+Moved with it: `CubeOptionsScript` (CubeBuilder, MemberDelegate, CasesDelegate, HierarchyDelegate), `CubeRules` (keys, measure types, relationships, the runningTotal and earlierBy checks, its messages), `CubeSqlGenerator`, `CubeAnalysis`, `CubeDrill` (a drill into a measure with a `where` shows the rows it counted), `CubeFilterOptions`, `CubeOptionsParser`, `CubeOptions` (`table`, `alias`, `basedOn`, `label`, `visible`), and the `/meta` answer (`label`, `drillDown`, `hasChoices`). Comments too, in CubeDates, CubeVariableBinding, CubeParamBindings, CubesController, CubeSqlDialect, CallerAttributes, UserVariablesController, SqlOptionRows, ReportingService, ReportsController, SqlExecutor and contracts/rest/roles.txt. The 23 shipped cube files and the test cubes were rewritten, and so were the 4 cube AI prompts and CubesService's default cube. On the front end: rb-cube-renderer (`drillDownOf`), folder-tips, url-start-values, the Angular cubes example, and the Agora's rb-api and slicer-filters comments. `contracts/dsl/keywords.txt` has the new cube block, and the cube entries are out of `known-departures.json`.
+Decided: the member map keeps `name` as its id key. `/meta` says `hasChoices` (true when the dimension has `choices`). No `median` type: the generator never had one, and the e2e keeps `type 'median'` as a refused type. The main table's key in the join tree is `""`. `via` replaces `parent 'CUBE'`: a join with no `via` hangs on the cube's own table. The g-dd widget id `number_customer_id_count_distinct_ordered` stays as it is (it is an id, not a keyword).
+Checks: bkend/server builds with its tests compiled. These classes passed, run one at a time: CubeOptionsParserTest, CubeSqlGeneratorTest (its three `filters([[sql: ...]])` leftovers became `where`), CubeConditionTest, AccessFilterGeneratorTest, CubeFilesTest, CubeSampleDesignTest, DashboardsDemoCubeMeasuresTest, CubeRuntimeServiceTest, CubeWidgetExportTest, CubeCountrySalesDashboardTest, DslFullRoundTripTest, AccessFilterFrozenChainTest, CubeRuntimeCsrfJourneyTest, TryItLinkJourneyTest, UnlimitedCallersJourneyTest, UserSettingsRepositoryTest, GeneratedSqlAllVendorsTest and CubeSampleSqlExecutesTest. Specs: KeywordsSpec 212, KeywordRulesSpec 2, ShippedDslFilesSpec 149, GlossaryNamesSpec 2, CubeSqlSpec 894 (cube-sql.txt unchanged). No recorded answer in rest/answers is a cube's, so AnswersSpec and EndpointsSpec are untouched. Front end: wc units 370/370; svelte-check 9 (the baseline); the Agora and Angular tsc clean; e2e tsc 1 (the baseline, chatSessions.ts). A git grep for the old keywords over code, cube files, prompts and specs is clean.
+Lint closed: the `any` in rb-cube-renderer's `pairs()` (removed) and two `(member: any)` in its `drillDownOf`, the generator's needless `@SuppressWarnings`, and two helpers that did each other's work (`containsIgnoreCase`, `CubeAnalysis.text`, both replaced by `CubeRules.texts`).
+UI specs touched (read only, not run), and whether each would have failed without the update: cubes-definitions.spec.ts yes; cubes.screens.ts yes; interface-client-rest.spec.ts yes; explore-data-use-cases.spec.ts no (comment); auth-authorization-server.spec.ts no (comment); cube-stories.spec.ts no (comment); cube-stories-test-helper.ts no (comment).
 - [ ] 33. The data scripts without ceremony. Most are generated (`ScriptAssembler.java`), and generated code must read
   well too (the owner, 14:41). What every script copies today, DataPallas gives ready (names are hints; TODO 28
   settles them): the report parameters typed, in one binding (`params.startDate` a `LocalDate`, a multi-value

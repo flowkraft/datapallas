@@ -14,8 +14,8 @@
 // itself is in customer-invoices and customer-payments; this one overlaps them
 // on purpose, to show SQL inside the cube DSL.
 //
-// sql_alias 'inv' is the short name the derived table is given, so every
-// ${CUBE} in this file reads inv. Without it the generator picks its own.
+// alias 'inv' is the short name the derived table is given, so every
+// ${table} in this file reads inv. Without it the generator picks its own.
 //
 // Grain: one row per invoice, as the query returns it. Nothing is joined on top,
 // so no measure can be multiplied.
@@ -40,83 +40,73 @@ cube {
   LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid
              FROM cube_demo.erp_payments GROUP BY invoice_id) p
     ON p.invoice_id = i.invoice_id'''
-  sql_alias 'inv'
-  title 'Invoice Balances'
+  alias 'inv'
+  label 'Invoice Balances'
   description 'Every invoice with the balance still due on it, unpaid ones on their own'
   currency 'EUR'
 
-  dimension {
-    name 'InvoiceId'
-    title 'Invoice Id'
+  dimension('InvoiceId') {
+    label 'Invoice Id'
     description 'The invoice number'
-    sql '${CUBE}.invoice_id'
+    sql '${table}.invoice_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'InvoiceNo'
-    title 'Invoice No'
+  dimension('InvoiceNo') {
+    label 'Invoice No'
     description 'The invoice number as it is printed'
-    sql '${CUBE}.invoice_no'
+    sql '${table}.invoice_no'
     type 'string'
   }
-  dimension {
-    name 'Customer'
-    title 'Customer'
+  dimension('Customer') {
+    label 'Customer'
     description 'The customer the invoice was sent to'
-    sql '${CUBE}.customer'
+    sql '${table}.customer'
     type 'string'
   }
-  dimension {
-    name 'Status'
-    title 'Status'
+  dimension('Status') {
+    label 'Status'
     description 'Paid, Open or Overdue'
-    sql '${CUBE}.status'
+    sql '${table}.status'
     type 'string'
   }
-  dimension {
-    name 'DueDate'
-    title 'Due'
+  dimension('DueDate') {
+    label 'Due'
     description 'The day the invoice was due'
-    sql '${CUBE}.due_date'
+    sql '${table}.due_date'
     type 'time'
   }
 
-  measure {
-    name 'Invoices'
-    title 'Invoices'
+  measure('Invoices') {
+    label 'Invoices'
     description 'How many invoices there are'
     type 'count'
   }
-  measure {
-    name 'BalanceDue'
-    title 'Balance Due'
+  measure('BalanceDue') {
+    label 'Balance Due'
     description 'What is still due, added up'
-    sql '${CUBE}.balance_due'
+    sql '${table}.balance_due'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'OldestDueDate'
-    title 'Oldest Due Date'
+  measure('OldestDueDate') {
+    label 'Oldest Due Date'
     description 'The earliest due date in the answer'
-    sql '${CUBE}.due_date'
-    type 'min'
+    sql '${table}.due_date'
+    type 'minimum'
   }
-  measure {
-    name 'LargestBalance'
-    title 'Largest Balance'
+  measure('LargestBalance') {
+    label 'Largest Balance'
     description 'The largest amount still due on one invoice'
-    sql '${CUBE}.balance_due'
-    type 'max'
+    sql '${table}.balance_due'
+    type 'maximum'
     format 'currency'
   }
 
-  segment {
-    name 'unpaid'
-    title 'Not paid yet'
+  segment('unpaid') {
+    label 'Not paid yet'
     description 'The invoices with something still due on them'
-    sql "\${CUBE}.status <> 'Paid'"
+    where "\${table}.status <> 'Paid'"
   }
 }
 
@@ -154,85 +144,75 @@ cube('customer-statement') {
   LEFT JOIN (SELECT invoice_id, SUM(amount) AS paid
              FROM cube_demo.erp_payments GROUP BY invoice_id) p
     ON p.invoice_id = i.invoice_id'''
-  sql_alias 'stmt'
-  title 'Customer Statement'
+  alias 'stmt'
+  label 'Customer Statement'
   description 'One customer\'s invoices: what was invoiced, what was paid and what is still due'
   currency 'EUR'
 
   // The statement is of one customer, and which one is the dashboard's to say.
   condition 'CustomerId', 'equals', customerId
 
-  dimension {
-    name 'InvoiceId'
-    title 'Invoice Id'
+  dimension('InvoiceId') {
+    label 'Invoice Id'
     description 'The invoice the row is'
-    sql '${CUBE}.invoice_id'
+    sql '${table}.invoice_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'CustomerId'
-    title 'Customer Id'
+  dimension('CustomerId') {
+    label 'Customer Id'
     description 'The customer the statement is of - what the dashboard answers, or a link locks'
-    sql '${CUBE}.customer_id'
+    sql '${table}.customer_id'
     type 'number'
   }
-  dimension {
-    name 'InvoiceNo'
-    title 'Invoice No'
+  dimension('InvoiceNo') {
+    label 'Invoice No'
     description 'The invoice number as it is printed'
-    sql '${CUBE}.invoice_no'
+    sql '${table}.invoice_no'
     type 'string'
   }
-  dimension {
-    name 'Customer'
-    title 'Customer'
+  dimension('Customer') {
+    label 'Customer'
     description 'The customer the invoice was sent to'
-    sql '${CUBE}.customer'
+    sql '${table}.customer'
     type 'string'
   }
-  dimension {
-    name 'Status'
-    title 'Status'
+  dimension('Status') {
+    label 'Status'
     description 'Paid, Open or Overdue'
-    sql '${CUBE}.status'
+    sql '${table}.status'
     type 'string'
   }
-  dimension {
-    name 'DueDate'
-    title 'Due'
+  dimension('DueDate') {
+    label 'Due'
     description 'The day the invoice was due'
-    sql '${CUBE}.due_date'
+    sql '${table}.due_date'
     type 'time'
   }
 
-  measure {
-    name 'Invoices'
-    title 'Invoices'
+  measure('Invoices') {
+    label 'Invoices'
     description 'How many invoices there are'
     type 'count'
   }
-  measure {
-    name 'Invoiced'
-    title 'Invoiced'
+  measure('Invoiced') {
+    label 'Invoiced'
     description 'What was invoiced, added up'
-    sql '${CUBE}.invoiced'
+    sql '${table}.invoiced'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'Paid'
-    title 'Paid'
+  measure('Paid') {
+    label 'Paid'
     description 'What has been paid against those invoices, added up'
-    sql '${CUBE}.paid'
+    sql '${table}.paid'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'BalanceDue'
-    title 'Balance Due'
+  measure('BalanceDue') {
+    label 'Balance Due'
     description 'What is still due, added up'
-    sql '${CUBE}.balance_due'
+    sql '${table}.balance_due'
     type 'sum'
     format 'currency'
   }

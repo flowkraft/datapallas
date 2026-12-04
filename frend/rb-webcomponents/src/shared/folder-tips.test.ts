@@ -13,7 +13,7 @@ describe('what a folder of the field tree says when it is hovered', () => {
   });
 
   test('the main folder names the cube, says what grouping does and where the data is from', () => {
-    const tip = folderTip('main', { title: 'Online Sales', source: 'cube_demo.shop_orders' });
+    const tip = folderTip('main', { label: 'Online Sales', source: 'cube_demo.shop_orders' });
     assert.match(tip, /^Online Sales: what to read the numbers by\./);
     assert.match(tip, /one row for each of its values/);
     assert.match(tip, /for grouping, not for adding up/);
@@ -31,10 +31,10 @@ describe('what a folder of the field tree says when it is hovered', () => {
   });
 
   test('a joined table says how it meets the main one in words', () => {
-    const tip = folderTip('join', { title: 'Customers', relationship: 'many_to_one' });
+    const tip = folderTip('join', { label: 'Customers', relationship: 'manyToOne' });
     assert.match(tip, /^Customers: more to read the numbers by/);
     assert.match(tip, /\n\nJoin: many to one$/);
-    assert.doesNotMatch(folderTip('join', { title: 'Customers' }), /Join:/);
+    assert.doesNotMatch(folderTip('join', { label: 'Customers' }), /Join:/);
   });
 
   test('Filters narrow the answer, and Drill paths go one level deeper at a time', () => {

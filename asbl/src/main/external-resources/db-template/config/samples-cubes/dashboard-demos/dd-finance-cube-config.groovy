@@ -11,7 +11,7 @@
 // this cube: a part-paid invoice has several of them, and they would multiply
 // every number here.
 //
-// Joins, both many_to_one, so no measure is multiplied:
+// Joins, both manyToOne, so no measure is multiplied:
 //   dash_demo.customers on customer_id, and, hanging off the customer,
 //   dash_demo.geo_cities on city_id for the country.
 //
@@ -30,139 +30,118 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 cube {
-  sql_table 'dash_demo.invoices'
-  title 'Demo Finance'
+  table 'dash_demo.invoices'
+  label 'Demo Finance'
   description 'What was billed, what is still open and what is overdue, by month, status, segment and country'
   currency 'EUR'
 
-  join {
-    name 'dash_demo.customers'
-    title 'Customers'
+  join('dash_demo.customers') {
+    label 'Customers'
     description 'The customer the invoice was sent to'
-    sql '${CUBE}.customer_id = dash_demo.customers.customer_id'
-    relationship 'many_to_one'
+    on '${table}.customer_id = dash_demo.customers.customer_id'
+    relationship 'manyToOne'
   }
-  join {
-    name 'dash_demo.geo_cities'
-    title 'Cities'
+  join('dash_demo.geo_cities') {
+    label 'Cities'
     description 'The city the customer is in, and the country it is in'
-    parent 'dash_demo.customers'
-    sql 'dash_demo.customers.city_id = dash_demo.geo_cities.city_id'
-    relationship 'many_to_one'
+    via 'dash_demo.customers'
+    on 'dash_demo.customers.city_id = dash_demo.geo_cities.city_id'
+    relationship 'manyToOne'
   }
 
-  dimension {
-    name 'InvoiceId'
-    title 'Invoice'
+  dimension('InvoiceId') {
+    label 'Invoice'
     description 'The invoice number'
-    sql '${CUBE}.invoice_id'
+    sql '${table}.invoice_id'
     type 'number'
-    primary_key true
+    primaryKey true
   }
-  dimension {
-    name 'InvoiceNo'
-    title 'Invoice No'
+  dimension('InvoiceNo') {
+    label 'Invoice No'
     description 'The invoice number as it is printed on the invoice'
-    sql '${CUBE}.invoice_no'
+    sql '${table}.invoice_no'
     type 'string'
   }
-  dimension {
-    name 'IssuedAt'
-    title 'Issued'
+  dimension('IssuedAt') {
+    label 'Issued'
     description 'The day the invoice was issued. Group it by month, quarter or year'
-    sql '${CUBE}.issue_date'
+    sql '${table}.issue_date'
     type 'time'
   }
-  dimension {
-    name 'DueAt'
-    title 'Due'
+  dimension('DueAt') {
+    label 'Due'
     description 'The day the invoice is due'
-    sql '${CUBE}.due_date'
+    sql '${table}.due_date'
     type 'time'
   }
-  dimension {
-    name 'Status'
-    title 'Status'
+  dimension('Status') {
+    label 'Status'
     description 'paid, open, partially_paid or overdue'
-    sql '${CUBE}.status'
+    sql '${table}.status'
     type 'string'
   }
-  dimension {
-    name 'Source'
-    title 'Source'
+  dimension('Source') {
+    label 'Source'
     description 'What the invoice is for: an order, or a care_plan subscription'
-    sql '${CUBE}.source'
+    sql '${table}.source'
     type 'string'
   }
-  dimension {
-    name 'Customer'
-    title 'Customer'
+  dimension('Customer') {
+    label 'Customer'
     description 'The customer the invoice was sent to'
     sql 'dash_demo.customers.name'
     type 'string'
   }
-  dimension {
-    name 'Segment'
-    title 'Segment'
+  dimension('Segment') {
+    label 'Segment'
     description 'The segment the customer is in: Consumer, SMB or Enterprise'
     sql 'dash_demo.customers.segment'
     type 'string'
   }
-  dimension {
-    name 'Country'
-    title 'Country'
+  dimension('Country') {
+    label 'Country'
     description 'The country the customer is in'
     sql 'dash_demo.geo_cities.country'
     type 'string'
   }
 
-  measure {
-    name 'Billed'
-    title 'Billed'
+  measure('Billed') {
+    label 'Billed'
     description 'What was invoiced, amount and tax together'
-    sql '${CUBE}.amount + ${CUBE}.tax_amount'
+    sql '${table}.amount + ${table}.tax_amount'
     type 'sum'
     format 'currency'
   }
-  measure {
-    name 'OpenAmount'
-    title 'Open Amount'
+  measure('OpenAmount') {
+    label 'Open Amount'
     description 'What is still to be collected: the invoices that are open, part paid or overdue. PICK THIS WHEN: the question is the receivables, not the sales'
-    sql '${CUBE}.amount + ${CUBE}.tax_amount'
+    sql '${table}.amount + ${table}.tax_amount'
     type 'sum'
     format 'currency'
-    filters {
-      filter sql: "\${CUBE}.status IN ('open', 'overdue', 'partially_paid')"
-    }
+    where "\${table}.status IN ('open', 'overdue', 'partially_paid')"
   }
-  measure {
-    name 'OverdueAmount'
-    title 'Overdue Amount'
+  measure('OverdueAmount') {
+    label 'Overdue Amount'
     description 'The part of the open amount that is already late. PICK THIS WHEN: the question is which invoices need chasing'
-    sql '${CUBE}.amount + ${CUBE}.tax_amount'
+    sql '${table}.amount + ${table}.tax_amount'
     type 'sum'
     format 'currency'
-    filters {
-      filter sql: "\${CUBE}.status = 'overdue'"
-    }
+    where "\${table}.status = 'overdue'"
   }
-  measure {
-    name 'Invoices'
-    title 'Invoices'
+  measure('Invoices') {
+    label 'Invoices'
     description 'How many invoices there are'
     type 'count'
   }
 
-  segment {
-    name 'open'
-    title 'Still open'
+  segment('open') {
+    label 'Still open'
     description 'Invoices that are open, part paid or overdue'
-    sql "\${CUBE}.status IN ('open', 'overdue', 'partially_paid')"
+    where "\${table}.status IN ('open', 'overdue', 'partially_paid')"
   }
-  segment {
-    name 'overdue'
-    title 'Overdue'
+  segment('overdue') {
+    label 'Overdue'
     description 'Invoices that are already past their due date and unpaid'
-    sql "\${CUBE}.status = 'overdue'"
+    where "\${table}.status = 'overdue'"
   }
 }

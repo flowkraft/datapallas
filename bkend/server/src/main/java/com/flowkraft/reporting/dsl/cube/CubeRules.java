@@ -38,13 +38,16 @@ public final class CubeRules {
 	 * The keys a {@code cube} block itself may say, each with its tier.
 	 *
 	 * <p>Unlike a member's keys these cannot be misspelt into silence: the builder has one method
-	 * per key and no catch-all, so {@code acces_filter 'x'} is a Groovy failure the author sees at
+	 * per key and no catch-all, so {@code accesFilter 'x'} is a Groovy failure the author sees at
 	 * once. The map is here all the same, because the tier is what the UI and the docs show and it
 	 * has to travel with the key like every other one.
 	 */
+	/** The name {@code ${table}} reads: this cube's own table, never a member. */
+	public static final String TABLE = "table";
+
 	public static final Map<String, Integer> CUBE_KEYS = keys(
-			"sql_table", 3, "sql", 3, "sql_alias", 3, "extends", 5, "title", 1, "description", 2,
-			"public", 3, "access_filter", 3, "currency", 4, "condition", 3,
+			"table", 3, "sql", 3, "alias", 3, "basedOn", 5, "label", 1, "description", 2,
+			"visible", 3, "accessFilter", 3, "currency", 4, "condition", 3,
 			"meta", 5);
 
 	/**
@@ -60,49 +63,47 @@ public final class CubeRules {
 
 	/** The keys of a {@code dimension} block, as the parser stores them, each with its tier. */
 	public static final Map<String, Integer> DIMENSION_KEYS = keys(
-			"name", 1, "title", 1, "description", 2, "sql", 3, "type", 3, "primary_key", 3,
-			"case", 2, "sub_query", 2, "latitude", 2, "longitude", 2, "order", 3,
-			"filter_options", 3, "format", 4, "drill_members", 4, "public", 3, "meta", 5);
+			"name", 1, "label", 1, "description", 2, "sql", 3, "type", 3, "primaryKey", 3,
+			"cases", 2, "subQuery", 2, "latitude", 2, "longitude", 2, "order", 3,
+			"choices", 3, "format", 4, "drillDown", 4, "visible", 3, "meta", 5);
 
 	/** The keys of a {@code measure} block. */
 	public static final Map<String, Integer> MEASURE_KEYS = keys(
-			"name", 1, "title", 1, "description", 2, "sql", 3, "type", 3, "filters", 2,
-			"share_of_total", 2, "rolling_window", 2, "time_shift", 2,
-			"format", 4, "drill_members", 4, "public", 3, "meta", 5);
+			"name", 1, "label", 1, "description", 2, "sql", 3, "type", 3, "where", 2,
+			"shareOfTotal", 2, "runningTotal", 2, "earlierBy", 2,
+			"format", 4, "drillDown", 4, "visible", 3, "meta", 5);
 
 	/**
 	 * Keys a rule of its own already explains, per block: they are not reported as unknown too,
-	 * because one mistake is worth one line. {@code filter_options} on a measure is the one there
+	 * because one mistake is worth one line. {@code choices} on a measure is the one there
 	 * is — it is a real key on the wrong member, and the line that says so says what happens to it.
 	 */
 	private static final Map<String, Set<String>> SAID_ELSEWHERE = Map.of(
-			"measure", Set.of("filter_options"));
+			"measure", Set.of("choices"));
 
 	/** The keys of a {@code join} block. */
 	public static final Map<String, Integer> JOIN_KEYS = keys(
-			"name", 3, "sql", 3, "relationship", 3, "parent", 3, "title", 1, "description", 2,
+			"name", 3, "on", 3, "relationship", 3, "via", 3, "label", 1, "description", 2,
 			"meta", 5);
 
 	/** The keys of a {@code segment} block. */
 	public static final Map<String, Integer> SEGMENT_KEYS = keys(
-			"name", 1, "title", 1, "description", 2, "sql", 3, "public", 3, "meta", 5);
+			"name", 1, "label", 1, "description", 2, "where", 3, "visible", 3, "meta", 5);
 
 	/** The keys of a {@code hierarchy} block. */
 	public static final Map<String, Integer> HIERARCHY_KEYS = keys(
-			"name", 1, "title", 1, "description", 2, "levels", 1, "meta", 5);
+			"name", 1, "label", 1, "description", 2, "levels", 1, "meta", 5);
 
 	/** The measure types the generator knows. A measure with no type is a {@code count}. */
 	public static final List<String> MEASURE_TYPES = List.of(
-			"count", "count_distinct", "sum", "avg", "min", "max", "number");
+			"count", "countUnique", "sum", "average", "minimum", "maximum", "calculated");
 
 	/** The dimension types the generator and the component know. A missing type is a string. */
 	public static final List<String> DIMENSION_TYPES = List.of(
 			"string", "number", "time", "boolean", "geo");
 
-	/** The relationships a join may declare — the three spellings of each, as in "no double counting". */
-	public static final List<String> RELATIONSHIPS = List.of(
-			"one_to_many", "has_many", "hasMany", "many_to_one", "belongs_to", "belongsTo",
-			"one_to_one", "has_one", "hasOne");
+	/** The relationships a join may declare, as in "no double counting". */
+	public static final List<String> RELATIONSHIPS = List.of("oneToMany", "manyToOne", "oneToOne");
 
 	/** The directions a dimension may ask to be ordered in. */
 	public static final List<String> ORDERS = List.of("asc", "desc");
@@ -111,7 +112,7 @@ public final class CubeRules {
 	public static final List<String> FORMATS = List.of("currency", "percent", "number");
 
 	/**
-	 * The units a {@code time_shift} may name, and the grains a query may be grouped by.
+	 * The units an {@code earlierBy} may name, and the grains a query may be grouped by.
 	 *
 	 * <p>The same five {@code CubeSqlDialect} truncates and adds by. They are written twice because
 	 * the vendor layer reads nothing above it — it is a leaf on purpose, so that no vendor form can
@@ -121,7 +122,11 @@ public final class CubeRules {
 	public static final List<String> TIME_UNITS = List.of("day", "week", "month", "quarter", "year");
 
 	/** The measure types a share, a running total or a period comparison may be taken of. */
-	public static final List<String> ADDS_UP = List.of("sum", "count", "count_distinct");
+	public static final List<String> ADDS_UP = List.of("sum", "count", "countUnique");
+
+	/** The words {@code runningTotal} takes: from the first period, or restarting every year, quarter, month or week. */
+	public static final List<String> RUNNING_TOTALS = List.of(
+			"allTime", "yearToDate", "quarterToDate", "monthToDate", "weekToDate");
 
 	/** An ISO 4217 code: three letters, which is all the formatter needs to be handed. */
 	private static final Pattern CURRENCY_CODE = Pattern.compile("^[A-Za-z]{3}$");
@@ -137,8 +142,8 @@ public final class CubeRules {
 	 * <ul>
 	 * <li>is not preceded by a letter, a digit or {@code _}, so {@code myOrders.x} does not name
 	 * {@code Orders};</li>
-	 * <li>is outside {@code '…'} string literals and outside {@code ${…}} — {@code ${CUBE}} is the
-	 * main table and {@code ${X.m}} is a sub_query, which brings no join;</li>
+	 * <li>is outside {@code '…'} string literals and outside {@code ${…}} — {@code ${table}} is the
+	 * main table and {@code ${X.m}} is a subQuery, which brings no join;</li>
 	 * <li>matches without regard to case when the join name is a plain identifier, as the database
 	 * reads it, and exactly when the name is quoted.</li>
 	 * </ul>
@@ -228,8 +233,8 @@ public final class CubeRules {
 		for (Map<String, Object> dim : cube.getDimensions()) {
 			String name = Objects.toString(dim.get("name"), "");
 			if (name.isEmpty()) continue;
-			// A sub_query gives one value per row of the main table, however far its ${X.m} reaches.
-			if (isTrue(dim.get("sub_query"))) {
+			// A subQuery gives one value per row of the main table, however far its ${X.m} reaches.
+			if (isTrue(dim.get("subQuery"))) {
 				tables.put(name, "");
 				continue;
 			}
@@ -239,14 +244,14 @@ public final class CubeRules {
 		return tables;
 	}
 
-	/** Every piece of SQL a dimension is written from: its own, its case whens, its geo corners. */
+	/** Every piece of SQL a dimension is written from: its own, its cases' whens, its geo corners. */
 	@SuppressWarnings("unchecked")
 	public static List<String> dimensionSqlParts(Map<String, Object> dim) {
 		List<String> parts = new ArrayList<>();
 		Object sql = dim.get("sql");
 		if (sql != null) parts.add(sql.toString());
 
-		Object caseBlock = dim.get("case");
+		Object caseBlock = dim.get("cases");
 		if (caseBlock instanceof Map) {
 			Object whens = ((Map<String, Object>) caseBlock).get("when");
 			if (whens instanceof List) {
@@ -270,7 +275,7 @@ public final class CubeRules {
 	// What is wrong with a member (design part 2 item 8, part 3)
 	// ═══════════════════════════════════════════════════════════════════════════
 
-	/** {@code ${Something}} — a measure reference, a sub_query reference or a report parameter. */
+	/** {@code ${Something}} — a measure reference, a subQuery reference or a report parameter. */
 	private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^}]*)\\}");
 
 	/**
@@ -284,7 +289,7 @@ public final class CubeRules {
 	}
 
 	/**
-	 * The same, when the cube is one of several in a file: {@code file} is where a sub_query looks
+	 * The same, when the cube is one of several in a file: {@code file} is where a subQuery looks
 	 * for the named cube it counts on.
 	 */
 	public static List<String> errors(CubeOptions cube, CubeOptions file, String block,
@@ -292,6 +297,10 @@ public final class CubeRules {
 		List<String> errors = new ArrayList<>();
 		if (member == null) return errors;
 		String name = Objects.toString(member.get("name"), "");
+		if (TABLE.equals(name) && !"join".equals(block)) {
+			errors.add(Character.toUpperCase(block.charAt(0)) + block.substring(1) + " 'table': ${table} is "
+					+ "this cube's own table, so no member is named table.");
+		}
 
 		switch (block) {
 			case "dimension":
@@ -301,7 +310,9 @@ public final class CubeRules {
 				measureErrors(cube, member, name, errors);
 				break;
 			case "segment":
-				dottedPlaceholder(member.get("sql"), "Segment", name, errors);
+				for (String condition : texts(member.get("where"))) {
+					dottedPlaceholder(condition, "Segment", name, errors);
+				}
 				break;
 			case "hierarchy":
 				hierarchyErrors(cube, member, name, errors);
@@ -339,7 +350,7 @@ public final class CubeRules {
 			}
 		}
 
-		if (isTrue(dim.get("sub_query"))) {
+		if (isTrue(dim.get("subQuery"))) {
 			subQueryErrors(cube, file, dim, name, errors);
 			return;
 		}
@@ -350,7 +361,7 @@ public final class CubeRules {
 	}
 
 	/**
-	 * A {@code sub_query} dimension must read {@code ${X.m}}, where X is a join declared directly on
+	 * A {@code subQuery} dimension must read {@code ${X.m}}, where X is a join declared directly on
 	 * this cube and m is {@code count} or a measure of a named cube X in the same file.
 	 */
 	private static void subQueryErrors(CubeOptions cube, CubeOptions file, Map<String, Object> dim,
@@ -363,7 +374,7 @@ public final class CubeRules {
 		while (matcher.find()) {
 			String reference = matcher.group(1).trim();
 			int dot = reference.lastIndexOf('.');
-			if (dot <= 0) continue;   // ${CUBE} or a report parameter: not a sub_query reference
+			if (dot <= 0) continue;   // ${table} or a report parameter: not a subQuery reference
 			any = true;
 
 			String joinName = reference.substring(0, dot);
@@ -372,25 +383,25 @@ public final class CubeRules {
 			Map<String, Object> join = findJoin(cube, joinName);
 			if (join == null) {
 				errors.add("Dimension '" + name + "' asks for '${" + reference + "}', but '" + joinName
-						+ "' is not a join of this cube. A sub_query reads a table this cube joins directly.");
+						+ "' is not a join of this cube. A subQuery reads a table this cube joins directly.");
 				continue;
 			}
-			String parent = Objects.toString(join.get("parent"), "CUBE").trim();
-			if (!parent.isEmpty() && !"CUBE".equals(parent)) {
+			String via = Objects.toString(join.get("via"), "").trim();
+			if (!via.isEmpty()) {
 				errors.add("Dimension '" + name + "' asks for '${" + reference + "}', but the join '"
-						+ joinName + "' hangs off '" + parent + "' rather than off this cube. A sub_query "
+						+ joinName + "' is reached via '" + via + "' rather than from this cube. A subQuery "
 						+ "reads a table this cube joins directly.");
 				continue;
 			}
 			if (!"count".equals(measureName) && measureOfNamedCube(file, joinName, measureName) == null) {
 				errors.add("Dimension '" + name + "' asks for '${" + reference + "}', but '" + measureName
-						+ "' is not a measure of a cube named '" + joinName + "' in this file. A sub_query "
+						+ "' is not a measure of a cube named '" + joinName + "' in this file. A subQuery "
 						+ "may ask for 'count' or for a measure of that cube.");
 			}
 		}
 
 		if (!any) {
-			errors.add("Dimension '" + name + "' is a sub_query, so its sql must read '${<join>.<measure>}'"
+			errors.add("Dimension '" + name + "' is a subQuery, so its sql must read '${<join>.<measure>}'"
 					+ " — the table to count and what to count on it.");
 		}
 	}
@@ -398,14 +409,14 @@ public final class CubeRules {
 	private static void measureErrors(CubeOptions cube, Map<String, Object> meas, String name,
 			List<String> errors) {
 
-		String type = Objects.toString(meas.get("type"), "count").toLowerCase();
+		String type = Objects.toString(meas.get("type"), "count").trim();
 		if (!MEASURE_TYPES.contains(type)) {
 			errors.add(unknownMeasureType(name, type));
 			return;
 		}
 
 		String sql = Objects.toString(meas.get("sql"), null);
-		if ("number".equals(type)) {
+		if ("calculated".equals(type)) {
 			referenceErrors(cube, name, sql, new ArrayList<>(List.of(name)), errors);
 			analysisErrors(cube, meas, name, errors);
 			return;
@@ -413,13 +424,8 @@ public final class CubeRules {
 
 		dottedPlaceholder(sql, "Measure", name, errors);
 		analysisErrors(cube, meas, name, errors);
-		Object filters = meas.get("filters");
-		if (filters instanceof List) {
-			for (Object one : (List<?>) filters) {
-				if (one instanceof Map) {
-					dottedPlaceholder(((Map<?, ?>) one).get("sql"), "Measure", name, errors);
-				}
-			}
+		for (String condition : texts(meas.get("where"))) {
+			dottedPlaceholder(condition, "Measure", name, errors);
 		}
 	}
 
@@ -440,9 +446,9 @@ public final class CubeRules {
 			List<String> errors) {
 
 		List<String> asked = new ArrayList<>();
-		if (isTrue(meas.get("share_of_total"))) asked.add("share_of_total");
-		if (meas.get("rolling_window") != null) asked.add("rolling_window");
-		if (meas.get("time_shift") != null) asked.add("time_shift");
+		if (isTrue(meas.get("shareOfTotal"))) asked.add("shareOfTotal");
+		if (meas.get("runningTotal") != null) asked.add("runningTotal");
+		if (meas.get("earlierBy") != null) asked.add("earlierBy");
 		if (asked.isEmpty()) return;
 
 		if (asked.size() > 1) {
@@ -454,8 +460,8 @@ public final class CubeRules {
 		}
 
 		baseErrors(cube, meas, name, errors);
-		if ("time_shift".equals(asked.get(0))) shiftErrors(meas.get("time_shift"), name, errors);
-		if ("rolling_window".equals(asked.get(0))) windowErrors(meas.get("rolling_window"), name, errors);
+		if ("earlierBy".equals(asked.get(0))) shiftErrors(meas.get("earlierBy"), name, errors);
+		if ("runningTotal".equals(asked.get(0))) windowErrors(meas.get("runningTotal"), name, errors);
 	}
 
 	/**
@@ -470,7 +476,7 @@ public final class CubeRules {
 		Matcher found = PLACEHOLDER.matcher(Objects.toString(meas.get("sql"), ""));
 		while (found.find()) {
 			String reference = found.group(1).trim();
-			if (!"CUBE".equals(reference)) named.add(reference);
+			if (!TABLE.equals(reference)) named.add(reference);
 		}
 
 		if (named.size() != 1) {
@@ -498,7 +504,7 @@ public final class CubeRules {
 			return;
 		}
 
-		String baseType = Objects.toString(baseMeasure.get("type"), "count").trim().toLowerCase();
+		String baseType = Objects.toString(baseMeasure.get("type"), "count").trim();
 		if (!ADDS_UP.contains(baseType)) {
 			errors.add("Measure '" + name + "' is computed over '" + base + "', which is a '" + baseType
 					+ "'. A share, a running total and a period comparison add numbers up, so they are "
@@ -506,12 +512,10 @@ public final class CubeRules {
 		}
 	}
 
-	/** {@code time_shift interval: '<n> <unit>'} — and nothing else. */
+	/** {@code earlierBy '<n> <unit>'} — and nothing else. */
 	private static void shiftErrors(Object declared, String name, List<String> errors) {
 
-		String interval = declared instanceof Map
-				? Objects.toString(((Map<?, ?>) declared).get("interval"), "").trim()
-				: Objects.toString(declared, "").trim();
+		String interval = Objects.toString(declared, "").trim();
 
 		String[] parts = interval.split("\\s+");
 		int amount;
@@ -519,63 +523,41 @@ public final class CubeRules {
 			if (parts.length != 2) throw new NumberFormatException(interval);
 			amount = Integer.parseInt(parts[0]);
 		} catch (NumberFormatException wrong) {
-			errors.add("Measure '" + name + "': time_shift is written interval: '<how many> <unit>', as "
-					+ "in time_shift interval: '1 year'. This one says '" + interval + "'.");
+			errors.add("Measure '" + name + "': earlierBy is written '<how many> <unit>', as in "
+					+ "earlierBy '1 year'. This one says '" + interval + "'.");
 			return;
 		}
 
 		String unit = timeUnit(parts[1]);
 		if (unit == null) {
-			errors.add("Measure '" + name + "': '" + parts[1] + "' is not a time unit. The units a time "
-					+ "shift may use are: " + String.join(", ", TIME_UNITS) + ".");
+			errors.add("Measure '" + name + "': '" + parts[1] + "' is not a time unit. The units "
+					+ "earlierBy may use are: " + String.join(", ", TIME_UNITS) + ".");
 			return;
 		}
 		if (amount <= 0) {
-			errors.add("Measure '" + name + "': a time shift looks back, so its interval is a number of "
+			errors.add("Measure '" + name + "': earlierBy looks back, so it is a number of "
 					+ unit + "s greater than zero.");
 		}
 	}
 
-	/** The two {@code rolling_window} forms this server builds, and a sentence for every other. */
+	/** The {@code runningTotal} words this server builds, and a sentence for every other. */
 	private static void windowErrors(Object declared, String name, List<String> errors) {
 
-		if (!(declared instanceof Map)) {
-			errors.add("Measure '" + name + "': rolling_window is written either rolling_window "
-					+ "trailing: 'unbounded' or rolling_window type: 'to_date', granularity: 'year'.");
-			return;
+		if (runningTotalPeriod(declared) == null) {
+			errors.add("Measure '" + name + "': runningTotal is one of " + String.join(", ", RUNNING_TOTALS)
+					+ ", and this one says '" + Objects.toString(declared, "") + "'.");
 		}
-		Map<?, ?> window = (Map<?, ?>) declared;
+	}
 
-		if (window.get("leading") != null || window.get("offset") != null) {
-			errors.add("Measure '" + name + "': a rolling_window here runs from the first period the "
-					+ "filters leave in up to the row, so it takes neither 'leading' nor 'offset'. Write "
-					+ "rolling_window trailing: 'unbounded', or rolling_window type: 'to_date', "
-					+ "granularity: 'year'.");
-			return;
-		}
+	/**
+	 * The period a {@code runningTotal} restarts in — {@code year} for {@code yearToDate} — the
+	 * empty text for {@code allTime}, which never restarts, and null for any other word.
+	 */
+	public static String runningTotalPeriod(Object declared) {
 
-		String trailing = Objects.toString(window.get("trailing"), "").trim().toLowerCase();
-		if (!trailing.isEmpty()) {
-			if (!"unbounded".equals(trailing)) {
-				errors.add("Measure '" + name + "': rolling_window trailing: '" + trailing + "' is a "
-						+ "moving window of its own length, which is not built. The trailing window here is "
-						+ "'unbounded', which adds up everything so far.");
-			}
-			return;
-		}
-
-		String type = Objects.toString(window.get("type"), "").trim().toLowerCase();
-		if (!"to_date".equals(type)) {
-			errors.add("Measure '" + name + "': rolling_window is written either rolling_window "
-					+ "trailing: 'unbounded' or rolling_window type: 'to_date', granularity: 'year'"
-					+ (type.isEmpty() ? ", and this one says neither." : ", and this one says type: '"
-							+ type + "'."));
-			return;
-		}
-		if (timeUnit(Objects.toString(window.get("granularity"), "")) == null) {
-			errors.add("Measure '" + name + "': a to_date window restarts every period, so it needs "
-					+ "granularity: one of " + String.join(", ", TIME_UNITS) + ".");
-		}
+		String word = Objects.toString(declared, "").trim();
+		if (!RUNNING_TOTALS.contains(word)) return null;
+		return "allTime".equals(word) ? "" : word.substring(0, word.length() - "ToDate".length());
 	}
 
 	/** One of the five units, written singular or plural, or null when it is not one of them. */
@@ -594,7 +576,7 @@ public final class CubeRules {
 		Matcher matcher = PLACEHOLDER.matcher(sql);
 		while (matcher.find()) {
 			String reference = matcher.group(1).trim();
-			if ("CUBE".equals(reference)) continue;   // a column of the main table, not a measure
+			if (TABLE.equals(reference)) continue;   // a column of the main table, not a measure
 			Map<String, Object> referenced = findMeasure(cube, reference);
 			if (referenced == null) {
 				errors.add(unknownMeasureReference(owner, matcher.group(1)));
@@ -606,7 +588,7 @@ public final class CubeRules {
 				errors.add(cycleMessage(reference, cycle));
 				continue;
 			}
-			if (!"number".equals(Objects.toString(referenced.get("type"), "count").toLowerCase())) {
+			if (!"calculated".equals(Objects.toString(referenced.get("type"), "count").trim())) {
 				continue;   // its sql is columns and filters, and expands no reference of its own
 			}
 			stack.add(reference);
@@ -633,15 +615,15 @@ public final class CubeRules {
 		}
 	}
 
-	/** A dotted {@code ${a.b}} outside a sub_query resolves to nothing, so it must not reach the database. */
+	/** A dotted {@code ${a.b}} outside a subQuery resolves to nothing, so it must not reach the database. */
 	private static void dottedPlaceholder(Object sql, String blockLabel, String name, List<String> errors) {
 		if (sql == null) return;
 		Matcher matcher = PLACEHOLDER.matcher(sql.toString());
 		while (matcher.find()) {
 			String reference = matcher.group(1).trim();
-			if (reference.contains(".") && !"CUBE".equals(reference)) {
+			if (reference.contains(".")) {
 				errors.add(blockLabel + " '" + name + "' reads '${" + reference + "}', which nothing "
-						+ "resolves: a dotted reference is only a sub_query dimension's.");
+						+ "resolves: a dotted reference is only a subQuery dimension's.");
 			}
 		}
 	}
@@ -776,7 +758,7 @@ public final class CubeRules {
 		Matcher placeholder = NAME_PLACEHOLDER.matcher(cube.getSql());
 		while (placeholder.find()) {
 			String named = placeholder.group(1).trim();
-			if ("CUBE".equals(named) || named.startsWith(BuiltinVariables.PREFIX))
+			if (TABLE.equals(named) || named.startsWith(BuiltinVariables.PREFIX))
 				continue;
 			names.add(named);
 		}
@@ -828,7 +810,7 @@ public final class CubeRules {
 				Matcher placeholder = NAME_PLACEHOLDER.matcher(written);
 				while (placeholder.find()) {
 					String named = placeholder.group(1).trim();
-					if ("CUBE".equals(named) || named.startsWith(BuiltinVariables.PREFIX))
+					if (TABLE.equals(named) || named.startsWith(BuiltinVariables.PREFIX))
 						continue;
 					names.add(named);
 				}
@@ -892,7 +874,7 @@ public final class CubeRules {
 				all.add(entry(cubeName, "condition", "", "", "warning",
 						"the condition \"" + written + "\" names no dashboard parameter and no "
 								+ "builtin, so it is a condition on every row this cube ever answers. "
-								+ "A condition like that is an access_filter or a segment."));
+								+ "A condition like that is an accessFilter or a segment."));
 			}
 		}
 	}
@@ -905,7 +887,7 @@ public final class CubeRules {
 		if (sql.isEmpty()) {
 			all.add(entry(cubeName, "condition", "", "sql", "error",
 					"a condition is one SQL condition, or a member, an operator and its values: "
-							+ "write condition '${CUBE}.order_date >= ${fromDate}' or "
+							+ "write condition '${table}.order_date >= ${fromDate}' or "
 							+ "condition 'OrderDate', 'gte', fromDate."));
 			return null;
 		}
@@ -1030,7 +1012,7 @@ public final class CubeRules {
 		Matcher placeholder = NAME_PLACEHOLDER.matcher(sql);
 		while (placeholder.find()) {
 			String named = placeholder.group(1).trim();
-			if ("CUBE".equals(named)) continue;
+			if (TABLE.equals(named)) continue;
 			name(cubeName, written, named, parameters, builtins, all);
 		}
 	}
@@ -1098,16 +1080,16 @@ public final class CubeRules {
 				+ dp + ". Conditions are ANDed, so the rows are exactly the same when " + p
 				+ " has a value; when " + p + " is empty only its own part is left out.\n"
 				+ "2. The builtin part decides who may see which rows (owner, team, tenant): move it "
-				+ "to the cube's access_filter. It is applied to every query, total, drill-through "
+				+ "to the cube's accessFilter. It is applied to every query, total, drill-through "
 				+ "and filter list, and nothing can take it out.\n"
 				+ "3. The builtin only fills in a value, e.g. \"from fromDate until today\": declare "
 				+ "that value as a dashboard parameter with a default (toDate, default today) and "
 				+ "write condition 'OrderDate', 'between', fromDate, toDate. The viewer sees the "
-				+ "date and can change it, and the period still moves with time_shift.\n"
+				+ "date and can change it, and the period still moves with earlierBy.\n"
 				+ "4. Parts joined by OR (e.g. owner = " + BuiltinVariables.PREFIX + "user_id OR "
 				+ "region = region): two conditions would be ANDed and would change the meaning, so "
 				+ "there is no split. If the builtin part limits who may see rows, it belongs in "
-				+ "access_filter (2) and the viewer's choice in its own condition. Rows that match "
+				+ "accessFilter (2) and the viewer's choice in its own condition. Rows that match "
 				+ "either part, one of them chosen by the viewer, are not supported.";
 	}
 
@@ -1137,20 +1119,20 @@ public final class CubeRules {
 			List<Map<String, Object>> all) {
 		if (cube == null) return;
 
-		if (cube.getExtends_() != null) {
-			all.add(entry(cubeName, "cube", Objects.toString(cube.getTitle(), ""), "extends", "warning",
-					"extends is not supported: this cube inherits nothing."));
+		if (cube.getBasedOn() != null) {
+			all.add(entry(cubeName, "cube", Objects.toString(cube.getLabel(), ""), "basedOn", "warning",
+					"basedOn is not supported: this cube inherits nothing."));
 		}
 		if (cube.getMeta() != null && !cube.getMeta().isEmpty()) {
-			all.add(entry(cubeName, "cube", Objects.toString(cube.getTitle(), ""), "meta", "warning",
+			all.add(entry(cubeName, "cube", Objects.toString(cube.getLabel(), ""), "meta", "warning",
 					"meta is kept for other tools, and nothing here reads it."));
 		}
 		if (cube.getAccessFilterCount() > 1) {
 			// The second call replaced nothing in the parser - the first condition is kept - but a
 			// row filter the author believes is there and is not is exactly the mistake that shows
 			// somebody else's rows. It is an error, not a warning.
-			all.add(entry(cubeName, "cube", Objects.toString(cube.getTitle(), ""), "access_filter", "error",
-					"access_filter is written once per cube, and this cube writes it "
+			all.add(entry(cubeName, "cube", Objects.toString(cube.getLabel(), ""), "accessFilter", "error",
+					"accessFilter is written once per cube, and this cube writes it "
 							+ cube.getAccessFilterCount() + " times. Write one condition, joining "
 							+ "them with AND or OR."));
 		}
@@ -1160,7 +1142,7 @@ public final class CubeRules {
 			// Not a check of the world's currencies, which change: a check of the shape the
 			// formatter needs. Intl.NumberFormat takes an ISO 4217 code and throws on anything
 			// else, and a widget that throws shows no number at all.
-			all.add(entry(cubeName, "cube", Objects.toString(cube.getTitle(), ""), "currency", "warning",
+			all.add(entry(cubeName, "cube", Objects.toString(cube.getLabel(), ""), "currency", "warning",
 					"currency '" + currency + "' is not a currency code, so amounts are shown as plain "
 							+ "numbers. A currency code is three letters, as in EUR or USD."));
 		}
@@ -1176,11 +1158,11 @@ public final class CubeRules {
 		boolean keySeen = false;
 		if (cube.getDimensions() != null) {
 			for (Map<String, Object> dim : cube.getDimensions()) {
-				if (!isTrue(dim.get("primary_key"))) continue;
+				if (!isTrue(dim.get("primaryKey"))) continue;
 				String name = Objects.toString(dim.get("name"), "");
 				if (keySeen) {
-					all.add(entry(cubeName, "dimension", name, "primary_key", "warning",
-							"dimension '" + name + "': primary_key is already declared on another "
+					all.add(entry(cubeName, "dimension", name, "primaryKey", "warning",
+							"dimension '" + name + "': primaryKey is already declared on another "
 									+ "dimension, and the first declared is the key."));
 				}
 				keySeen = true;
@@ -1229,11 +1211,11 @@ public final class CubeRules {
 
 		if ("join".equals(blockName)) {
 			String relationship = Objects.toString(member.get("relationship"), "").trim();
-			if (!relationship.isEmpty() && !containsIgnoreCase(RELATIONSHIPS, relationship)) {
-				String suggestion = closest(relationship.toLowerCase(), new LinkedHashSet<>(RELATIONSHIPS));
+			if (!relationship.isEmpty() && !RELATIONSHIPS.contains(relationship)) {
+				String suggestion = closest(relationship, new LinkedHashSet<>(RELATIONSHIPS));
 				all.add(entry(cubeName, blockName, name, "relationship", "warning",
 						"join '" + name + "': relationship '" + relationship + "' is not a relationship, so "
-								+ "it is counted as 'many_to_one' and this join is left out of the "
+								+ "it is counted as 'manyToOne' and this join is left out of the "
 								+ "double-counting fix"
 								+ (suggestion == null ? "" : " — did you mean '" + suggestion + "'?")));
 			}
@@ -1246,9 +1228,9 @@ public final class CubeRules {
 						"measure '" + name + "': format '" + format + "' is not a format, so the number is "
 								+ "shown as it is returned."));
 			}
-			if (member.containsKey("filter_options")) {
-				all.add(entry(cubeName, blockName, name, "filter_options", "warning",
-						"measure '" + name + "': filter_options is ignored, because only dimensions have "
+			if (member.containsKey("choices")) {
+				all.add(entry(cubeName, blockName, name, "choices", "warning",
+						"measure '" + name + "': choices is ignored, because only dimensions have "
 								+ "filter lists."));
 			}
 		}
@@ -1347,11 +1329,15 @@ public final class CubeRules {
 		return named == null ? null : findMeasure(named, m);
 	}
 
-	private static boolean containsIgnoreCase(List<String> known, String value) {
-		for (String candidate : known) {
-			if (candidate.equalsIgnoreCase(value)) return true;
+	/** A {@code where} list (or one text) as its texts. */
+	public static List<String> texts(Object value) {
+		List<String> out = new ArrayList<>();
+		if (value instanceof List<?> list) {
+			for (Object one : list) if (one != null) out.add(one.toString());
+		} else if (value != null) {
+			out.add(value.toString());
 		}
-		return false;
+		return out;
 	}
 
 	private static Map<String, Integer> keys(Object... pairs) {

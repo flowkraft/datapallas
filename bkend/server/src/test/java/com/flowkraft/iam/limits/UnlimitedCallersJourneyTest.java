@@ -160,11 +160,11 @@ class UnlimitedCallersJourneyTest {
 
 	private static final String CUBE_DSL = String.join("\n",
 			"cube {",
-			"  sql_table 'Customers'",
-			"  title 'Customers'",
-			"  dimension { name 'customer_id'; sql 'CustomerID'; type 'string'; primary_key true }",
-			"  dimension { name 'country'; sql 'Country'; type 'string' }",
-			"  measure { name 'count'; type 'count' }",
+			"  table 'Customers'",
+			"  label 'Customers'",
+			"  dimension('customer_id') { sql 'CustomerID'; type 'string'; primaryKey true }",
+			"  dimension('country') { sql 'Country'; type 'string' }",
+			"  measure('count') { type 'count' }",
 			"}");
 
 	private static final ObjectMapper JSON = new ObjectMapper();
@@ -363,7 +363,7 @@ class UnlimitedCallersJourneyTest {
 				who + " got the chart the DSL describes: " + chart);
 
 		JsonNode cube = json(caller.postJson("/api/cubes/parse-dsl", Map.of("dslCode", CUBE_DSL)), who);
-		assertEquals("Customers", cube.path("title").asText(),
+		assertEquals("Customers", cube.path("label").asText(),
 				who + " got the cube the DSL describes: " + cube);
 
 		JsonNode pivotOfATable = json(caller.postJson("/api/queries/pivot", pivotBody()), who);

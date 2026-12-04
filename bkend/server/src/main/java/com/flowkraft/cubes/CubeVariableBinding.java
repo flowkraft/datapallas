@@ -15,7 +15,7 @@ import com.flowkraft.queries.services.QueriesService;
  * The values a generated cube query still names, bound: the {@code ${dp_…}} builtins of whoever is
  * asking, and the cube's own parameters (R1).
  *
- * <p>A cube's {@code access_filter} says {@code owner_email = ${dp_user_email}} and the generator
+ * <p>A cube's {@code accessFilter} says {@code owner_email = ${dp_user_email}} and the generator
  * writes that token into the WHERE of every SELECT it builds, untouched: nobody is asking at
  * generation time, so the variable travels on. This class is where it stops travelling. It reads
  * the names the statement actually uses, takes their values from {@link UserVariables} — the same

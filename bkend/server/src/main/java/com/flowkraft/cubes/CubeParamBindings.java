@@ -33,7 +33,7 @@ import com.flowkraft.reporting.dsl.cube.CubeRules;
  * choice of a dashboard travels as — or with nothing at all adds no filter, so the widget answers
  * every row the cube already lets this viewer see. It never widens anything: the filters built
  * here are ANDed with the viewer's own, with the cube's {@code condition}s and with its
- * {@code access_filter}, which is the precedence table of
+ * {@code accessFilter}, which is the precedence table of
  * {@code 05-access-filter-and-builtin-variables.md}.
  *
  * <p><b>A binding may follow the server instead of the filter bar (R9).</b> Where the parameter

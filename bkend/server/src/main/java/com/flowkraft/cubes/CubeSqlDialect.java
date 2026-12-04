@@ -320,7 +320,7 @@ public final class CubeSqlDialect {
 	/**
 	 * Whether a correlated subquery may stand in a SELECT — <b>why ANSI cannot do it:</b>
 	 * ClickHouse rejects one that reads the outer query's row ("Missing columns", verified on
-	 * 24.3), while every other supported database runs it. A {@code sub_query} dimension is exactly
+	 * 24.3), while every other supported database runs it. A {@code subQuery} dimension is exactly
 	 * that, so on ClickHouse it is refused with a sentence naming the dimension instead of being
 	 * sent and failing as a database error nobody can act on.
 	 */
