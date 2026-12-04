@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-tabulator", shadow: "none" }} />
 
+<!-- @component A report's rows as a table (Tabulator), with paging, sorting and filtering. -->
+
 <script context="module" lang="ts">
   import { TabulatorFull } from 'tabulator-tables';
   import { formatMeasure } from '../shared/cube-format';
@@ -123,7 +125,7 @@
   // ============================================================================
   // Mode 1 Props — traditional props-based usage (e.g., from Angular)
   // ============================================================================
-  export let data: any[] = [];
+  export let data: Record<string, any>[] = [];
   export let columns: ColumnDefinition[] = [];
   export let options: any = {};
 
@@ -133,8 +135,8 @@
   let loading = false;
   let error: string | null = null;
 
-  // Raw DSL source code (exposed for Configuration tab)
-  export let configDsl: string = '';
+  // The DSL source: configLoaded hands it to the host (a Configuration tab shows it).
+  let configDsl = '';
 
   // Exact colour overrides matching tabulator.info/examples/6.3.
   const MIDNIGHT_SITE_CSS = `
@@ -429,7 +431,7 @@
       }
     } catch (err) {
       console.error('rb-tabulator update error', err);
-      dispatch('tableError', { message: String(err) });
+      dispatch('renderError', { message: String(err) });
     }
   }
 
@@ -514,7 +516,7 @@
     }
 
     if (!container) {
-      dispatch('initError', { message: 'Missing container element' });
+      dispatch('renderError', { message: 'Missing container element' });
       return;
     }
 
@@ -526,7 +528,6 @@
       error = null;
 
       try {
-        const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
         const config = await client().config(reportId);
         if (componentId && config.namedTabulatorOptions?.[componentId]) {
           options = config.namedTabulatorOptions[componentId];
@@ -713,7 +714,7 @@
     // === THE ONLY THING THE WRAPPER DOES: create Tabulator on the div ===
     try {
       if (!container) {
-        dispatch('initError', { message: 'Container element is null, skipping Tabulator initialization' });
+        dispatch('renderError', { message: 'Container element is null, skipping Tabulator initialization' });
         return;
       }
       table = new Tabulator(container, opts);
@@ -756,7 +757,7 @@
       watchForBecomingVisible();
     } catch (err) {
       console.error('rb-tabulator init error', err);
-      dispatch('initError', { message: String(err) });
+      dispatch('renderError', { message: String(err) });
     }
   });
 
@@ -796,16 +797,16 @@
     if (table) table.redraw(true);
   }
 
-  export async function fetchData(params: Record<string, any> = {}) {
+  /** Asks for its config and rows again, with these parameters over its own. */
+  export async function reload(params: Record<string, string> = {}) {
     if (!reportId || !apiBaseUrl) {
-      console.warn('rb-tabulator: fetchData requires reportId and apiBaseUrl');
+      console.warn('rb-tabulator: reload requires reportId and apiBaseUrl');
       return;
     }
 
     loading = true;
 
     try {
-      const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
       const config = await client().config(reportId);
 
       if (componentId && config.namedTabulatorOptions?.[componentId]) {

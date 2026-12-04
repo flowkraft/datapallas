@@ -580,7 +580,7 @@ class EmbeddedReportsAccessTest {
 		if (body.contains(CONNECTION))
 			admitted.add("  - " + what + " named the connection the dashboard reads: " + body);
 
-		if (body.contains("<rb-dashboard"))
+		if (body.contains("<rb-report"))
 			admitted.add("  - " + what + " served the page it was refusing: " + body);
 
 		if (body.contains("embed-token="))
@@ -775,7 +775,7 @@ class EmbeddedReportsAccessTest {
 		StringBuilder html = new StringBuilder();
 		html.append("<div class=\"rb-dashboard-root\" data-report=\"").append(reportId).append("\">\n");
 		for (String id : embedded)
-			html.append("  <rb-dashboard report-id=\"").append(id).append("\"></rb-dashboard>\n");
+			html.append("  <rb-report report-id=\"").append(id).append("\"></rb-report>\n");
 		html.append("  <rb-tabulator component-id=\"").append(ROWS)
 				.append("\" api-base-url=\"http://localhost:9090/api\"></rb-tabulator>\n");
 		html.append("  <rb-tabulator component-id=\"").append(WHO)

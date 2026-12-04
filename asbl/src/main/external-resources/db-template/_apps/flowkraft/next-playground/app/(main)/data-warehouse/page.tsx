@@ -7,10 +7,7 @@ import { rbConfig } from "@/lib/rb-config"
 import { useEmbedToken } from "@/lib/use-embed-token"
 import { CodeBlock } from "@/components/CodeBlock"
 
-interface RbPivotTableElement extends HTMLElement {
-  configDsl?: string
-  fetchData?: (params?: Record<string, unknown>) => void
-}
+type RbPivotTableElement = HTMLElement
 
 type TabType = "warehouse" | "rawdata" | "config" | "usage"
 
@@ -76,19 +73,13 @@ export default function DataWarehousePage() {
       const el = ref.current
       if (!el) continue
 
-      const updateConfig = () => {
-        if (el.configDsl) setter(el.configDsl)
+      const updateConfig = (e: Event) => {
+        const dsl: unknown = e instanceof CustomEvent ? e.detail?.configDsl : undefined
+        if (typeof dsl === "string" && dsl) setter(dsl)
       }
 
       el.addEventListener("configLoaded", updateConfig)
-      el.addEventListener("dataFetched", updateConfig)
-      setTimeout(updateConfig, 100)
-      setTimeout(updateConfig, 500)
-
-      cleanups.push(() => {
-        el.removeEventListener("configLoaded", updateConfig)
-        el.removeEventListener("dataFetched", updateConfig)
-      })
+      cleanups.push(() => el.removeEventListener("configLoaded", updateConfig))
     }
 
     return () => cleanups.forEach((fn) => fn())

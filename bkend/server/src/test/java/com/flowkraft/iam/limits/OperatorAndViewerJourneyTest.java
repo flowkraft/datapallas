@@ -394,7 +394,7 @@ class OperatorAndViewerJourneyTest {
 		if (body.contains(CONNECTION_A))
 			leaked.add("  - " + what + " named the connection the dashboard reads: " + body);
 
-		if (body.contains("rb-dashboard"))
+		if (body.contains("rb-report"))
 			leaked.add("  - " + what + " served the dashboard page it was refusing: " + body);
 	}
 

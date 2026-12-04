@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-gauge", shadow: "none" }} />
 
+<!-- @component One number of a report on a gauge, with the bands its author coloured. -->
+
 <!--
   rb-gauge — semicircle gauge with optional colored bands.
   Pure SVG, zero deps.

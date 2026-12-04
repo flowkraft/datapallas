@@ -153,7 +153,7 @@ public class EmbedTokenService {
 	 * nowhere on the request path - so a page edited afterwards never widens a token already handed
 	 * out.
 	 *
-	 * @param embeddedReports the report ids of the page's own {@code <rb-dashboard>} tags, as
+	 * @param embeddedReports the report ids of the page's own {@code <rb-report>} tags, as
 	 *                        {@link EmbeddedReports} returns them; null or empty mints exactly the
 	 *                        token the overload above does
 	 */

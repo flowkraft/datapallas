@@ -4,7 +4,7 @@
  * <h2>Why this exists</h2>
  * A dashboard's template is authored HTML full of `rb-*` widgets, and every one of those widgets is
  * self-contained: it fetches its own config and its own data on mount, reading its credential from
- * its own host attribute and from nowhere else. `<rb-dashboard>` holds the credential for the page
+ * its own host attribute and from nowhere else. `<rb-report>` holds the credential for the page
  * — a session cookie carries by itself, but an `embed-token` is an attribute and attributes do not
  * inherit. Written verbatim, the template therefore renders the frame of a shared dashboard with
  * every widget empty: the page opens, the widgets are refused one by one, and the visitor is shown
@@ -16,7 +16,7 @@
  * the credential does not open is refused there rather than left blank.
  *
  * <h2>Dashboards inside the dashboard</h2>
- * A gallery page is a template whose tiles are other dashboards. A nested `<rb-dashboard>` is a host
+ * A gallery page is a template whose tiles are other dashboards. A nested `<rb-report>` is a host
  * of its own: it fetches its own config and data, from its own attributes, so it needs the page's
  * credential for the same reason every widget does, and gets it on the same terms. It is given the
  * `embed-token` and, only when it carries none of its own, the `api-base-url`; nothing else, because
@@ -41,7 +41,7 @@ import { DATA_WIDGET_TAGS } from './slicer-selections.ts';
 export interface DashboardHostContext {
   /** The one report this page — and therefore this page's credential — may read. */
   reportId: string;
-  /** Where the page's own API lives, as `<rb-dashboard>` received it. */
+  /** Where the page's own API lives, as `<rb-report>` received it. */
   apiBaseUrl: string;
   /** The short-lived token minted for a share link or an embed; empty when a session cookie carries. */
   embedToken: string;
@@ -61,10 +61,10 @@ export interface DashboardHostContext {
 const PARAMETERISED_WIDGETS = DATA_WIDGET_TAGS.split(',').map((tag) => tag.trim().replace(/^rb-/, ''));
 
 /**
- * Not widgets but hosts: a dashboard embedded in a dashboard, and a report embedded in one. They take
- * the credential and the API base, and nothing else a widget takes.
+ * Not a widget but a host: a report (a dashboard among them) embedded in a dashboard. It takes the
+ * credential and the API base, and nothing else a widget takes.
  */
-const NESTED_HOSTS = ['report', 'dashboard'];
+const NESTED_HOSTS = ['report'];
 
 const WIDGET_OPEN_TAG = /<rb-([a-z0-9-]+)((?:"[^"]*"|'[^']*'|[^>])*?)(\/?)>/gi;
 

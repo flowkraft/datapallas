@@ -306,8 +306,7 @@ export const tabGenerateReportsTemplate = `<ng-template
               (dataFiltered)="onViewDataFiltered($any($event))"
               (fetchError)="onViewDataError($any($event))"
               (ready)="onTabReady($any($event))"
-              (initError)="onTabError($any($event).detail.message)"
-              (tableError)="onTabError($any($event).detail.message)"
+              (renderError)="onTabError($any($event).detail.message)"
             ></rb-tabulator>
 
             @if (viewDataResult) {

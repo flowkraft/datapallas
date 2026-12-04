@@ -183,51 +183,22 @@
                 });
             }
 
-            function updateConfigDisplay() {
-                console.log('[reportParameters GSP] updateConfigDisplay called');
-                console.log('[reportParameters GSP] params.configDsl:', params.configDsl ? params.configDsl.length + ' chars' : 'null/empty');
-                console.log('[reportParameters GSP] params.parameters:', params.parameters);
-                if (params.configDsl) {
-                    const escaped = params.configDsl
-                        .replace(/&/g, '&amp;')
-                        .replace(/</g, '&lt;')
-                        .replace(/>/g, '&gt;');
-                    configCodeEl.innerHTML = '<code class="language-groovy">' + escaped + '</code>';
-                    if (window.Prism) Prism.highlightElement(configCodeEl.querySelector('code'));
-                    console.log('[reportParameters GSP] Configuration tab updated with DSL');
-                } else {
-                    console.warn('[reportParameters GSP] No configDsl available!');
-                }
+            function updateConfigDisplay(configDsl) {
+                if (!configDsl) return;
+                const escaped = configDsl
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;');
+                configCodeEl.innerHTML = '<code class="language-groovy">' + escaped + '</code>';
+                if (window.Prism) Prism.highlightElement(configCodeEl.querySelector('code'));
             }
 
-            // Listen for config events (both for backward compatibility)
-            console.log('[reportParameters GSP] Setting up event listeners on params element');
             params.addEventListener('configLoaded', function(e) {
-                console.log('[reportParameters GSP] configLoaded event received:', e.detail);
-                updateConfigDisplay();
-            });
-            params.addEventListener('configFetched', function(e) {
-                console.log('[reportParameters GSP] configFetched event received:', e.detail);
-                updateConfigDisplay();
+                updateConfigDisplay(e.detail.configDsl);
             });
             params.addEventListener('fetchError', function(e) {
                 console.error('[reportParameters GSP] fetchError event received:', e.detail);
             });
-
-            // Also check immediately in case component already loaded before listener was attached
-            console.log('[reportParameters GSP] Setting up fallback timeouts');
-            setTimeout(function() {
-                console.log('[reportParameters GSP] 100ms timeout check');
-                updateConfigDisplay();
-            }, 100);
-            setTimeout(function() {
-                console.log('[reportParameters GSP] 500ms timeout check');
-                updateConfigDisplay();
-            }, 500);
-            setTimeout(function() {
-                console.log('[reportParameters GSP] 1000ms timeout check');
-                updateConfigDisplay();
-            }, 1000);
 
             params.addEventListener('valueChange', function(e) {
                 console.log('[reportParameters GSP] valueChange event received:', e.detail);
@@ -236,9 +207,7 @@
 
             // Refresh button
             document.getElementById('refreshBtn').addEventListener('click', () => {
-                if (params.fetchConfig) {
-                    params.fetchConfig();
-                }
+                params.reload();
             });
 
             // Copy config button
@@ -359,8 +328,8 @@
                 filterStatus.innerHTML = SVG_INFO + ' Showing all records. Use the parameters above and click "Run Report" to filter.';
 
                 // Reload original data
-                if (dataTable && dataTable.fetchData) {
-                    dataTable.fetchData({});
+                if (dataTable && dataTable.reload) {
+                    dataTable.reload();
                 } else {
                     // Fallback: reload the page section
                     location.reload();

@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-drill-rows", shadow: "none" }} />
 
+<!-- @component The rows behind a clicked number, bar or row, in a panel over the widget it was clicked in. -->
+
 <script lang="ts">
   /**
    * The rows behind something that was clicked, in a panel over the widget it was clicked in.
@@ -16,7 +18,7 @@
   /** The id of the close button. */
   export let closeId: string = 'btnDrillRowsClose';
   export let heading: string = '';
-  export let rows: any[] = [];
+  export let data: Record<string, any>[] = [];
   /** Tabulator columns; none means one per field of the rows, titled by its name. */
   export let columns: any[] = [];
   export let loading: boolean = false;
@@ -27,7 +29,7 @@
 
   $: shownColumns = columns && columns.length > 0
     ? columns
-    : Object.keys(rows?.[0] ?? {}).map((field) => ({ title: field, field }));
+    : Object.keys(data?.[0] ?? {}).map((field) => ({ title: field, field }));
 </script>
 
 <div id="{idPrefix}Modal" class="rb-drill-modal">
@@ -42,9 +44,9 @@
     <div class="rb-drill-note">Answering…</div>
   {:else}
     {#if truncated}
-      <div id="{idPrefix}Truncated" class="rb-drill-note">First {rows.length} rows</div>
+      <div id="{idPrefix}Truncated" class="rb-drill-note">First {data.length} rows</div>
     {/if}
-    <rb-tabulator data={rows} columns={shownColumns}></rb-tabulator>
+    <rb-tabulator data={data} columns={shownColumns}></rb-tabulator>
   {/if}
 </div>
 

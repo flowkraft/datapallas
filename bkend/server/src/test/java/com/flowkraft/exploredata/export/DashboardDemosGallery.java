@@ -153,8 +153,8 @@ final class DashboardDemosGallery {
 				+ "    <p class=\"card-links\"><a id=\"lnkOpenAlone-" + id + "\" href=\"/dashboard/"
 				+ demo.galleryReportId() + "\">Open on its own &rarr;</a></p>\n"
 				+ "    <div class=\"card-dashboard\" style=\"min-height: " + height(demo) + "px\">\n"
-				+ "      <rb-dashboard report-id=\"" + demo.galleryReportId()
-				+ "\" api-base-url=\"/api\" lazy show-stories></rb-dashboard>\n"
+				+ "      <rb-report report-id=\"" + demo.galleryReportId()
+				+ "\" api-base-url=\"/api\" lazy show-stories></rb-report>\n"
 				+ "    </div>\n"
 				+ "    <div class=\"card-build\">\n"
 				+ "      <p class=\"card-build-text\"><strong>Build this one yourself.</strong> Every step, from the data"

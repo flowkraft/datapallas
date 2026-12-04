@@ -5,7 +5,6 @@ declare namespace JSX {
         "report-id"?: string
         "component-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
       },
       HTMLElement
     >
@@ -14,7 +13,6 @@ declare namespace JSX {
         "report-id"?: string
         "component-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
       },
       HTMLElement
     >
@@ -23,7 +21,6 @@ declare namespace JSX {
         "report-id"?: string
         "component-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
       },
       HTMLElement
     >
@@ -32,7 +29,6 @@ declare namespace JSX {
         "report-id"?: string
         "component-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
         field?: string
         format?: string
       },
@@ -43,9 +39,6 @@ declare namespace JSX {
         "report-id"?: string
         "component-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
-        "connection-id"?: string
-        "table-name"?: string
         field?: string
       },
       HTMLElement
@@ -54,7 +47,6 @@ declare namespace JSX {
       React.HTMLAttributes<HTMLElement> & {
         "connection-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
         "cube-name"?: string
         "show-hidden"?: boolean | string
         // The live cube of a published dashboard (W2), and the author's own cube (W4.8).
@@ -74,7 +66,6 @@ declare namespace JSX {
       React.HTMLAttributes<HTMLElement> & {
         "report-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
       },
       HTMLElement
     >
@@ -82,16 +73,6 @@ declare namespace JSX {
       React.HTMLAttributes<HTMLElement> & {
         "report-id"?: string
         "api-base-url"?: string
-        "api-key"?: string
-      },
-      HTMLElement
-    >
-    /** The same element as rb-report, under the name a published dashboard is read by. */
-    "rb-dashboard": React.DetailedHTMLProps<
-      React.HTMLAttributes<HTMLElement> & {
-        "report-id"?: string
-        "api-base-url"?: string
-        "api-key"?: string
       },
       HTMLElement
     >

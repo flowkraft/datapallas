@@ -8,7 +8,7 @@ export const tabReportingUsageTemplate = `<ng-template #tabReportingUsageTemplat
       <div class="card-body">
 
         <!-- ═══════════════════════════════════════════════════════════ -->
-        <!-- DASHBOARD MODE: Show only rb-dashboard snippet              -->
+        <!-- DASHBOARD MODE: Show only rb-report snippet              -->
         <!-- ═══════════════════════════════════════════════════════════ -->
 
         @if (isDashboardOutputType()) {
@@ -18,13 +18,13 @@ export const tabReportingUsageTemplate = `<ng-template #tabReportingUsageTemplat
             Dashboards render the full HTML template with all embedded <code>&lt;rb-*&gt;</code> components.
           </p>
           <div class="well well-sm" style="background-color: var(--color-base-200); color: var(--color-base-content); font-family: monospace; white-space: pre-wrap; word-break: break-all;">
-&lt;rb-dashboard
+&lt;rb-report
   report-id="{{ getCurrentReportCode() }}"
   api-base-url="{{ getApiBaseUrl() }}"&gt;
-&lt;/rb-dashboard&gt;
+&lt;/rb-report&gt;
           </div>
           <button type="button" class="btn btn-ghost btn-sm" style="margin-bottom: 15px;" (click)="copyUsageRbDashboard()">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/></svg> Copy rb-dashboard
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 01-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 011.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 00-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 01-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5a3.375 3.375 0 00-3.375-3.375H9.75"/></svg> Copy rb-report
           </button>
 
           <div id="divUsageShareableDashboardUrl">

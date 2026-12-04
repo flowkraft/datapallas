@@ -61,7 +61,7 @@ function ViewDashboard() {
         it to swap its report underneath itself.
       */}
       {/* @ts-expect-error - Web component custom element */}
-      <rb-dashboard key={current} report-id={current} api-base-url="/api/dp" />
+      <rb-report key={current} report-id={current} api-base-url="/api/dp" />
     </div>
   );
 }

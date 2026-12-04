@@ -1,5 +1,7 @@
 <svelte:options customElement="rb-chart" accessors={true} />
 
+<!-- @component A chart of a report's rows (Chart.js): the bar, line, pie or other type its chart DSL names. -->
+
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
@@ -66,8 +68,8 @@
   // stood in the top of it. Without it a chart keeps Chart.js's own shape, for hosts with no box.
   export let fillHeight: boolean = false;
 
-  // Raw DSL source code (exposed for Configuration tab)
-  export let configDsl: string = '';
+  // The DSL source: configLoaded hands it to the host (a Configuration tab shows it).
+  let configDsl = '';
   
   // Full chart configuration from DSL (type, labelField, datasets, options)
   let chartConfig: any = null;
@@ -737,7 +739,7 @@
       });
     } catch (err) {
       console.error('rb-chart init error', err);
-      dispatch('initError', { message: String(err) });
+      dispatch('renderError', { message: String(err) });
     }
   }
 
@@ -775,7 +777,7 @@
     data = newData;
     if (chart) {
       chart.config.data = data;
-      try { chart.update(); } catch (err) { dispatch('chartError', { message: String(err) }); }
+      try { chart.update(); } catch (err) { dispatch('renderError', { message: String(err) }); }
     }
   }
 
@@ -783,7 +785,7 @@
     options = newOptions;
     if (chart) {
       chart.config.options = Object.assign({}, chart.config.options || {}, newOptions);
-      try { chart.update(); } catch (err) { dispatch('chartError', { message: String(err) }); }
+      try { chart.update(); } catch (err) { dispatch('renderError', { message: String(err) }); }
     }
   }
 
@@ -819,7 +821,7 @@
     }
 
     if (!container) {
-      dispatch('initError', { message: 'Missing container element' });
+      dispatch('renderError', { message: 'Missing container element' });
       return;
     }
 
@@ -939,11 +941,11 @@
         rbApplyThemeColors(chart.config);
         rbReadableLegend(chart.config, chart.constructor);
 
-        try { chart.update(); } catch (err) { dispatch('chartError', { message: String(err) }); }
+        try { chart.update(); } catch (err) { dispatch('renderError', { message: String(err) }); }
       }
     } catch (err) {
       console.error('rb-chart update error', err);
-      dispatch('chartError', { message: String(err) });
+      dispatch('renderError', { message: String(err) });
     }
   });
 
@@ -953,9 +955,10 @@
   });
 
   // Public method to fetch data with parameters (for use after initial load)
-  export async function fetchData(params: Record<string, any> = {}) {
+  /** Asks for its config and rows again, with these parameters over its own. */
+  export async function reload(params: Record<string, string> = {}) {
     if (!reportId || !apiBaseUrl) {
-      console.warn('rb-chart: fetchData requires reportId and apiBaseUrl');
+      console.warn('rb-chart: reload requires reportId and apiBaseUrl');
       return;
     }
     
@@ -963,7 +966,6 @@
     
     try {
       // Re-fetch config (uses module-level dedup cache)
-      const configUrl = `${apiBaseUrl}/reports/${reportId}/config`;
       const config = await client().config(reportId);
       
       // Update chartConfig from fresh config (named or default)

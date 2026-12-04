@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-sql-vendor", shadow: "none" }} />
 
+<!-- @component One database picker for a page of cubes: the SQL each cube shows is written for it. -->
+
 <script lang="ts">
   /**
    * One database picker for a whole page of cubes.

@@ -1,7 +1,9 @@
 <svelte:options customElement={{ tag: "rb-report", shadow: "none" }} accessors={true} />
 
+<!-- @component A whole report on a page: its dashboard, or its parameters with its tables, charts and pivot tables. -->
+
 <script lang="ts">
-  import { onMount, onDestroy, tick } from 'svelte';
+  import { onMount, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { prepareDashboardHtml, hasFilterBar } from '../shared/dashboard-injection';
   import { openingValues } from '../shared/url-start-values';
   // The "⋯" menu on each tile (#19): added here, where every published dashboard is put on the page.
@@ -34,6 +36,7 @@
 
   /** This widget's client: the address and embed token as they are when it asks. */
   const client = () => rbClient(apiBaseUrl, embedToken);
+  const dispatch = createEventDispatcher();
   
   /** Optional: Entity code for single-entity HTML document rendering */
   export let entityCode: string = '';
@@ -132,7 +135,7 @@
     
     // Read attributes from host custom element (light DOM — walk up, same as RbTabulator)
     await tick();
-    const hostElement = container?.closest('rb-report') || container?.closest('rb-dashboard');
+    const hostElement = container?.closest('rb-report');
     // console.log('[RbReport] onMount - hostElement:', hostElement);
 
     if (hostElement) {
@@ -278,6 +281,7 @@
     } catch (e: any) {
       error = e.message || 'Failed to load report configuration';
       console.error(`rb-report: loadConfig error for ${reportId}`, e);
+      dispatch('fetchError', { message: error });
     } finally {
       loading = false;
     }
@@ -317,6 +321,11 @@
 
       reportData = result.data || [];
       renderedHtml = result.renderedHtml || '';
+      dispatch('dataFetched', {
+        data: reportData,
+        executionTimeMs: result?.executionTimeMs || 0,
+        totalRows: result?.totalRows || reportData.length,
+      });
       dataLoaded = true;
       fetchCounter++; // Force re-render of named components on re-fetch
       
@@ -329,6 +338,7 @@
     } catch (e: any) {
       error = e.message || 'Failed to fetch report data';
       console.error('rb-report: fetchData error', e);
+      dispatch('fetchError', { message: error });
     } finally {
       loading = false;
     }
@@ -384,6 +394,21 @@
     }, 500);
   }
   
+  /**
+   * Asks again with these parameters over its own: a dashboard's tiles, or the report's rows (and the
+   * named tables and charts that show them).
+   */
+  export async function reload(params: Record<string, string> = {}) {
+    if (dashboardTemplate) {
+      currentDashboardParams = { ...currentDashboardParams, ...params };
+      refreshDataWidgets(dashboardContainer, currentDashboardParams);
+      listenToCrossFilterTiles();
+      return;
+    }
+    parameterValues = { ...parameterValues, ...params };
+    await fetchData();
+  }
+
   function handleParameterChange(e: CustomEvent) {
     if (e.detail?.values) {
       parameterValues = { ...e.detail.values };
@@ -441,7 +466,7 @@
   let stopFramedTalk: (() => void) | null = null;
   function sayReadyOnce() {
     if (readySaid || typeof window === 'undefined') return;
-    const host = dashboardContainer.closest('rb-dashboard, rb-report');
+    const host = dashboardContainer.closest('rb-report');
     readySaid = announceDemoReady(window, host?.id, reportId);
     // Framed, it also says how tall it is and hears what of it is seen (../shared/demo-ready).
     if (readySaid) stopFramedTalk = watchFramedPage(window as any, host as any, host?.id);
@@ -562,7 +587,7 @@
    * The filter bar of THIS dashboard: the `rb-parameters` the template puts inside it.
    *
    * A story sets that one bar and reloads that one dashboard - on the Gallery, 25 dashboards sit on
-   * one page, and none of them is any other's to touch. A nested `<rb-dashboard>` brings its own
+   * one page, and none of them is any other's to touch. A nested `<rb-report>` brings its own
    * bar, so the first one inside this container is this dashboard's own.
    */
   function ownParameters(): any {

@@ -19,7 +19,7 @@ Both follow one principle: start simple, scale as needed.
 
 A DataPallas report (its data script, and a config per component) is shown in any web page by **`rb-*` web
 components**: a data table (`<rb-tabulator>`), a chart (`<rb-chart>`), a pivot table (`<rb-pivot-table>`), a
-parameters form (`<rb-parameters>`), a whole report (`<rb-report>`), a published dashboard (`<rb-dashboard>`), a
+parameters form (`<rb-parameters>`), a whole report or a published dashboard (`<rb-report>`), a
 single value (`<rb-value>`), and more (gauges, maps, a cube preview…). I don't keep a list: the tags and attributes
 the user needs are in:
 - the report's **Usage** tab in DataPallas, which writes the embed code for that report;

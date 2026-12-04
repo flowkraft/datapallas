@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-tour", shadow: "none" }} />
 
+<!-- @component A guided tour: a lit box over the part of the page a step is about, and a card beside it. -->
+
 <!--
   rb-tour — a guided tour: a lit box over the part of the page a step is about, and a card beside it
   with the words. Pure DOM/CSS, no library.

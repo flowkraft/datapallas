@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-sankey", shadow: "none" }} />
 
+<!-- @component A report's rows as flows between nodes (a Sankey diagram). -->
+
 <!--
   rb-sankey — flow diagram (source → target ribbons weighted by value).
   

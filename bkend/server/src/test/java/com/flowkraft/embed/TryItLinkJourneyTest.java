@@ -212,7 +212,7 @@ class TryItLinkJourneyTest {
 				"/dashboard/" + OTHER_DASHBOARD + "?token=" + linkToken, null, null);
 		assertEquals(HttpStatus.NOT_FOUND, other.getStatusCode(),
 				"a link for one dashboard opens no other: " + other.getStatusCode());
-		assertFalse(String.valueOf(other.getBody()).contains("<rb-dashboard"),
+		assertFalse(String.valueOf(other.getBody()).contains("<rb-report"),
 				"and serves nothing of it: " + other.getBody());
 		assertFalse(String.valueOf(other.getBody()).contains("embed-token="),
 				"nor a credential: " + other.getBody());

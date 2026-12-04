@@ -10,6 +10,7 @@
           "name": "RbChart",
           "customElement": true,
           "tagName": "rb-chart",
+          "description": "A chart of a report's rows (Chart.js): the bar, line, pie or other type its chart DSL names.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -34,10 +35,6 @@
             {
               "name": "componentid",
               "fieldName": "componentId"
-            },
-            {
-              "name": "configdsl",
-              "fieldName": "configDsl"
             },
             {
               "name": "cross-filter-field",
@@ -151,14 +148,6 @@
             },
             {
               "kind": "field",
-              "name": "configDsl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
               "name": "crossFilterField",
               "type": {
                 "text": "string"
@@ -180,19 +169,6 @@
                 "text": "string"
               },
               "default": "''"
-            },
-            {
-              "kind": "method",
-              "name": "fetchData",
-              "parameters": [
-                {
-                  "name": "params",
-                  "type": {
-                    "text": "Record<string, any>"
-                  },
-                  "default": "{}"
-                }
-              ]
             },
             {
               "kind": "field",
@@ -246,6 +222,19 @@
                 "text": "any[]"
               },
               "default": "[]"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
             },
             {
               "kind": "field",
@@ -328,12 +317,6 @@
               }
             },
             {
-              "name": "chartError",
-              "type": {
-                "text": "CustomEvent<{ message }>"
-              }
-            },
-            {
               "name": "configLoaded",
               "type": {
                 "text": "CustomEvent<{ config, configDsl }>"
@@ -358,15 +341,15 @@
               }
             },
             {
-              "name": "initError",
-              "type": {
-                "text": "CustomEvent<{ message }>"
-              }
-            },
-            {
               "name": "ready",
               "type": {
                 "text": "CustomEvent<{ chart }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
               }
             }
           ]
@@ -392,6 +375,7 @@
           "name": "RbCubeRenderer",
           "customElement": true,
           "tagName": "rb-cube-renderer",
+          "description": "A cube's fields as a tree to tick, and the answer to the question ticked: in the cube editor's preview, on a published dashboard, or on the author's own cube.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -644,9 +628,9 @@
               "kind": "field",
               "name": "reportParams",
               "type": {
-                "text": "any"
+                "text": "Record<string, string>"
               },
-              "default": "null"
+              "default": "{}"
             },
             {
               "kind": "method",
@@ -745,6 +729,7 @@
           "name": "RbDashboardTour",
           "customElement": true,
           "tagName": "rb-dashboard-tour",
+          "description": "The \"Take the Tour\" button of a dashboard: one button that walks the reader through the whole page.",
           "attributes": [
             {
               "name": "label",
@@ -784,6 +769,7 @@
           "name": "RbDetail",
           "customElement": true,
           "tagName": "rb-detail",
+          "description": "One record of a report's rows, as its fields and their values.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -993,6 +979,7 @@
           "name": "RbDrillRows",
           "customElement": true,
           "tagName": "rb-drill-rows",
+          "description": "The rows behind a clicked number, bar or row, in a panel over the widget it was clicked in.",
           "attributes": [
             {
               "name": "closeid",
@@ -1001,6 +988,10 @@
             {
               "name": "columns",
               "fieldName": "columns"
+            },
+            {
+              "name": "data",
+              "fieldName": "data"
             },
             {
               "name": "error",
@@ -1017,10 +1008,6 @@
             {
               "name": "loading",
               "fieldName": "loading"
-            },
-            {
-              "name": "rows",
-              "fieldName": "rows"
             },
             {
               "name": "truncated",
@@ -1041,6 +1028,14 @@
               "name": "columns",
               "type": {
                 "text": "any[]"
+              },
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "data",
+              "type": {
+                "text": "Record<string, any>[]"
               },
               "default": "[]"
             },
@@ -1075,14 +1070,6 @@
                 "text": "boolean"
               },
               "default": "false"
-            },
-            {
-              "kind": "field",
-              "name": "rows",
-              "type": {
-                "text": "any[]"
-              },
-              "default": "[]"
             },
             {
               "kind": "field",
@@ -1123,6 +1110,7 @@
           "name": "RbGauge",
           "customElement": true,
           "tagName": "rb-gauge",
+          "description": "One number of a report on a gauge, with the bands its author coloured.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -1332,6 +1320,7 @@
           "name": "RbMap",
           "customElement": true,
           "tagName": "rb-map",
+          "description": "A report's rows on a map: regions coloured by a value, or points.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -1592,6 +1581,7 @@
           "name": "RbParameters",
           "customElement": true,
           "tagName": "rb-parameters",
+          "description": "A report's parameters as a form: the values its widgets ask for their rows with.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -1600,10 +1590,6 @@
             {
               "name": "apibaseurl",
               "fieldName": "apiBaseUrl"
-            },
-            {
-              "name": "configdsl",
-              "fieldName": "configDsl"
             },
             {
               "name": "datatoday",
@@ -1618,8 +1604,8 @@
               "fieldName": "embedToken"
             },
             {
-              "name": "lockedparameters",
-              "fieldName": "lockedParameters"
+              "name": "lockedparams",
+              "fieldName": "lockedParams"
             },
             {
               "name": "parameters",
@@ -1646,14 +1632,6 @@
             {
               "kind": "field",
               "name": "apiBaseUrl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "configDsl",
               "type": {
                 "text": "string"
               },
@@ -1689,11 +1667,6 @@
             },
             {
               "kind": "method",
-              "name": "fetchConfig",
-              "parameters": []
-            },
-            {
-              "kind": "method",
               "name": "getValues",
               "parameters": [],
               "return": {
@@ -1714,7 +1687,7 @@
             },
             {
               "kind": "field",
-              "name": "lockedParameters",
+              "name": "lockedParams",
               "type": {
                 "text": "{ [id: string]: any }"
               },
@@ -1753,6 +1726,19 @@
                 "text": "ParamMeta[]"
               },
               "default": "[]"
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
             },
             {
               "kind": "method",
@@ -1907,6 +1893,7 @@
           "name": "RbPivotTable",
           "customElement": true,
           "tagName": "rb-pivot-table",
+          "description": "A report's rows as a pivot table or pivot chart, aggregated in the browser or on the server.",
           "attributes": [
             {
               "name": "aggregatorname",
@@ -1943,10 +1930,6 @@
             {
               "name": "componentid",
               "fieldName": "componentId"
-            },
-            {
-              "name": "configdsl",
-              "fieldName": "configDsl"
             },
             {
               "name": "data",
@@ -2019,10 +2002,6 @@
             {
               "name": "sorters",
               "fieldName": "sorters"
-            },
-            {
-              "name": "tableclickcallback",
-              "fieldName": "tableClickCallback"
             },
             {
               "name": "test-mode",
@@ -2155,14 +2134,6 @@
             },
             {
               "kind": "field",
-              "name": "configDsl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
               "name": "data",
               "type": {
                 "text": "Record<string, any>[]"
@@ -2202,19 +2173,6 @@
                   "text": "string"
                 }
               }
-            },
-            {
-              "kind": "method",
-              "name": "fetchData",
-              "parameters": [
-                {
-                  "name": "params",
-                  "type": {
-                    "text": "Record<string, any>"
-                  },
-                  "default": "{}"
-                }
-              ]
             },
             {
               "kind": "method",
@@ -2290,6 +2248,19 @@
                   "text": "void"
                 }
               }
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
             },
             {
               "kind": "field",
@@ -2372,14 +2343,6 @@
             },
             {
               "kind": "field",
-              "name": "tableClickCallback",
-              "type": {
-                "text": "TableClickCallback | null"
-              },
-              "default": "null"
-            },
-            {
-              "kind": "field",
               "name": "testMode",
               "type": {
                 "text": "boolean"
@@ -2431,7 +2394,7 @@
               }
             },
             {
-              "name": "error",
+              "name": "fetchError",
               "type": {
                 "text": "CustomEvent<{ message }>"
               }
@@ -2446,6 +2409,12 @@
               "name": "pivotExecuted",
               "type": {
                 "text": "CustomEvent<{ metadata }>"
+              }
+            },
+            {
+              "name": "renderError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
               }
             }
           ]
@@ -2471,6 +2440,7 @@
           "name": "RbProgress",
           "customElement": true,
           "tagName": "rb-progress",
+          "description": "One number of a report against its goal, as a bar.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -2680,6 +2650,7 @@
           "name": "RbReport",
           "customElement": true,
           "tagName": "rb-report",
+          "description": "A whole report on a page: its dashboard, or its parameters with its tables, charts and pivot tables.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -2784,6 +2755,19 @@
               "default": "'Print'"
             },
             {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
               "kind": "field",
               "name": "reportId",
               "type": {
@@ -2808,7 +2792,20 @@
               "default": "false"
             }
           ],
-          "events": []
+          "events": [
+            {
+              "name": "dataFetched",
+              "type": {
+                "text": "CustomEvent<{ data, executionTimeMs, totalRows }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
+              }
+            }
+          ]
         }
       ],
       "exports": [
@@ -2831,6 +2828,7 @@
           "name": "RbSankey",
           "customElement": true,
           "tagName": "rb-sankey",
+          "description": "A report's rows as flows between nodes (a Sankey diagram).",
           "attributes": [
             {
               "name": "api-base-url",
@@ -3052,6 +3050,7 @@
           "name": "RbSlicer",
           "customElement": true,
           "tagName": "rb-slicer",
+          "description": "The values of one field of a report's rows, to pick: the dashboard's tiles then show only those.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -3072,18 +3071,6 @@
             {
               "name": "componentid",
               "fieldName": "componentId"
-            },
-            {
-              "name": "configdsl",
-              "fieldName": "configDsl"
-            },
-            {
-              "name": "connection-id",
-              "fieldName": "connectionId"
-            },
-            {
-              "name": "connectionid",
-              "fieldName": "connectionId"
             },
             {
               "name": "control",
@@ -3138,6 +3125,10 @@
               "fieldName": "reportId"
             },
             {
+              "name": "report-params",
+              "fieldName": "reportParams"
+            },
+            {
               "name": "reportid",
               "fieldName": "reportId"
             },
@@ -3170,14 +3161,6 @@
               "fieldName": "sort"
             },
             {
-              "name": "table-name",
-              "fieldName": "tableName"
-            },
-            {
-              "name": "tablename",
-              "fieldName": "tableName"
-            },
-            {
               "name": "test-mode",
               "fieldName": "testMode"
             },
@@ -3206,22 +3189,6 @@
             {
               "kind": "field",
               "name": "componentId",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "configDsl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
-              "name": "connectionId",
               "type": {
                 "text": "string"
               },
@@ -3279,7 +3246,7 @@
               "kind": "field",
               "name": "height",
               "type": {
-                "text": "string"
+                "text": "string | number | undefined"
               },
               "default": "'auto'"
             },
@@ -3301,8 +3268,16 @@
             },
             {
               "kind": "method",
-              "name": "refresh",
-              "parameters": []
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
             },
             {
               "kind": "field",
@@ -3354,14 +3329,6 @@
             },
             {
               "kind": "field",
-              "name": "tableName",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
               "name": "testMode",
               "type": {
                 "text": "boolean"
@@ -3373,7 +3340,7 @@
             {
               "name": "dataFetched",
               "type": {
-                "text": "CustomEvent<{ componentId, executionTimeMs, field, totalRows }>"
+                "text": "CustomEvent<{ componentId, data, executionTimeMs, field, totalRows }>"
               }
             },
             {
@@ -3411,6 +3378,7 @@
           "name": "RbSqlVendor",
           "customElement": true,
           "tagName": "rb-sql-vendor",
+          "description": "One database picker for a page of cubes: the SQL each cube shows is written for it.",
           "attributes": [
             {
               "name": "vendor",
@@ -3463,6 +3431,7 @@
           "name": "RbTabulator",
           "customElement": true,
           "tagName": "rb-tabulator",
+          "description": "A report's rows as a table (Tabulator), with paging, sorting and filtering.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -3491,10 +3460,6 @@
             {
               "name": "componentid",
               "fieldName": "componentId"
-            },
-            {
-              "name": "configdsl",
-              "fieldName": "configDsl"
             },
             {
               "name": "data",
@@ -3579,17 +3544,9 @@
             },
             {
               "kind": "field",
-              "name": "configDsl",
-              "type": {
-                "text": "string"
-              },
-              "default": "''"
-            },
-            {
-              "kind": "field",
               "name": "data",
               "type": {
-                "text": "any[]"
+                "text": "Record<string, any>[]"
               },
               "default": "[]"
             },
@@ -3600,19 +3557,6 @@
                 "text": "string"
               },
               "default": "''"
-            },
-            {
-              "kind": "method",
-              "name": "fetchData",
-              "parameters": [
-                {
-                  "name": "params",
-                  "type": {
-                    "text": "Record<string, any>"
-                  },
-                  "default": "{}"
-                }
-              ]
             },
             {
               "kind": "field",
@@ -3626,6 +3570,19 @@
               "kind": "method",
               "name": "redraw",
               "parameters": []
+            },
+            {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
             },
             {
               "kind": "field",
@@ -3704,27 +3661,21 @@
               }
             },
             {
-              "name": "initError",
-              "type": {
-                "text": "CustomEvent<{ message }>"
-              }
-            },
-            {
               "name": "ready",
               "type": {
                 "text": "CustomEvent<{ table }>"
               }
             },
             {
-              "name": "rowClick",
+              "name": "renderError",
               "type": {
-                "text": "CustomEvent<{ event, row, rowData }>"
+                "text": "CustomEvent<{ message }>"
               }
             },
             {
-              "name": "tableError",
+              "name": "rowClick",
               "type": {
-                "text": "CustomEvent<{ message }>"
+                "text": "CustomEvent<{ event, row, rowData }>"
               }
             }
           ]
@@ -3750,6 +3701,7 @@
           "name": "RbTour",
           "customElement": true,
           "tagName": "rb-tour",
+          "description": "A guided tour: a lit box over the part of the page a step is about, and a card beside it.",
           "attributes": [
             {
               "name": "autostart",
@@ -3856,6 +3808,7 @@
           "name": "RbTrend",
           "customElement": true,
           "tagName": "rb-trend",
+          "description": "One number of a report, its change against the prior period, and a sparkline.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -4065,6 +4018,7 @@
           "name": "RbValue",
           "customElement": true,
           "tagName": "rb-value",
+          "description": "One value of a report's rows, formatted, inline in a sentence or a card.",
           "attributes": [
             {
               "name": "api-base-url",
@@ -4129,6 +4083,14 @@
             {
               "name": "suffix",
               "fieldName": "suffix"
+            },
+            {
+              "name": "test-mode",
+              "fieldName": "testMode"
+            },
+            {
+              "name": "testmode",
+              "fieldName": "testMode"
             }
           ],
           "members": [
@@ -4197,6 +4159,19 @@
               "default": "''"
             },
             {
+              "kind": "method",
+              "name": "reload",
+              "parameters": [
+                {
+                  "name": "params",
+                  "type": {
+                    "text": "Record<string, string>"
+                  },
+                  "default": "{}"
+                }
+              ]
+            },
+            {
               "kind": "field",
               "name": "reportId",
               "type": {
@@ -4219,6 +4194,14 @@
                 "text": "string"
               },
               "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "testMode",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
             }
           ],
           "events": [
@@ -4226,6 +4209,12 @@
               "name": "dataFetched",
               "type": {
                 "text": "CustomEvent<{ data }>"
+              }
+            },
+            {
+              "name": "fetchError",
+              "type": {
+                "text": "CustomEvent<{ message }>"
               }
             }
           ]

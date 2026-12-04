@@ -23,9 +23,3 @@ import RbDashboardTour from "./RbDashboardTour.wc.svelte";
 
 // Export them so they can be imported elsewhere if desired
 export { RbTabulator, RbChart, RbPivotTable, RbParameters, RbReport, RbValue, RbSlicer, RbCubeRenderer, RbMap, RbSankey, RbGauge, RbTrend, RbProgress, RbDetail, RbSqlVendor, RbDrillRows, RbTour, RbDashboardTour };
-
-// rb-dashboard is a semantic alias for rb-report
-const RbReportClass = customElements.get('rb-report');
-if (RbReportClass && !customElements.get('rb-dashboard')) {
-  customElements.define('rb-dashboard', class extends RbReportClass {});
-}

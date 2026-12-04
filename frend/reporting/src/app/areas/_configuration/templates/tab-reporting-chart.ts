@@ -22,8 +22,7 @@ export const tabReportingChartTemplate = `<ng-template
                         (dataFetched)="onChartDataFetched($any($event))"
                         (fetchError)="onChartFetchError($any($event))"
                         (ready)="onChartReady($event)"
-                        (initError)="onChartError($any($event).detail.message)"
-                        (chartError)="onChartError($any($event).detail.message)"
+                        (renderError)="onChartError($any($event).detail.message)"
                       ></rb-chart>
                     }
                   </div>
@@ -43,8 +42,7 @@ export const tabReportingChartTemplate = `<ng-template
                       [type]="activeChartConfigOptions?.type || 'bar'"
                       [loading]="isReportDataLoading"
                       (ready)="onChartReady($event)"
-                      (initError)="onChartError($any($event).detail.message)"
-                      (chartError)="onChartError($any($event).detail.message)"
+                      (renderError)="onChartError($any($event).detail.message)"
                     ></rb-chart>
                   }
 

@@ -168,7 +168,7 @@ Share Links Let Someone Without An Account Open A Dashboard
     Create Session    anon    ${SERVER_URL}    verify=${False}
     ${opened}=    GET On Session    anon    /dashboard/g-dashboard?token\=${token}
     Should Be Equal As Integers    ${opened.status_code}    200
-    Should Contain    ${opened.text}    rb-dashboard
+    Should Contain    ${opened.text}    rb-report
     Should Contain    ${opened.text}    embed-token=
 
     # Without the link, the same page is refused: a browser opening it is sent to sign in (a 302 to the

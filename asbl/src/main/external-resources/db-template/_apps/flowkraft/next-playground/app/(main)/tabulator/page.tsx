@@ -99,19 +99,17 @@ export default function TabulatorPage() {
     return () => window.removeEventListener("rb-components-loaded", handleLoaded)
   }, [])
 
-  // Listen to first rb-tabulator for shared configDsl
+  // The first rb-tabulator hands over the shared DSL when its config loads
   useEffect(() => {
     if (!isReady) return
     const el = document.querySelector('rb-tabulator[report-id="tab-examples"]') as any
     if (!el) return
-    const handler = () => { if (el.configDsl) setConfigDsl(el.configDsl) }
-    el.addEventListener("configLoaded", handler)
-    el.addEventListener("dataFetched", handler)
-    setTimeout(handler, 500)
-    return () => {
-      el.removeEventListener("configLoaded", handler)
-      el.removeEventListener("dataFetched", handler)
+    const handler = (e: Event) => {
+      const dsl: unknown = e instanceof CustomEvent ? e.detail?.configDsl : undefined
+      if (typeof dsl === "string" && dsl) setConfigDsl(dsl)
     }
+    el.addEventListener("configLoaded", handler)
+    return () => el.removeEventListener("configLoaded", handler)
   }, [isReady])
 
   const copyToClipboard = useCallback(async (text: string, key: string) => {

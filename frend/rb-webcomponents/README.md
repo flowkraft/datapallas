@@ -4,21 +4,18 @@ Reusable web components for data visualization. Works in **any framework**: Angu
 
 ## Quick Start
 
-Use any component with just 3 attributes:
-
 ```html
-<rb-report 
-    report-code="sales-summary"
-    api-base-url="http://localhost:9090/api/reporting"
-    api-key="your-api-key">
+<rb-report
+    report-id="sales-summary"
+    api-base-url="https://your-server/api">
 </rb-report>
 ```
 
-That's it! The component:
-1. Fetches configuration from the server
-2. Renders a parameter form (if configured)  
-3. Fetches data when user submits
-4. Displays visualizations (table, chart, pivot) based on server config
+The component:
+1. Asks the server for the report's configuration
+2. Renders a parameter form (if configured)
+3. Asks for the data when the user submits
+4. Displays the visualizations (table, chart, pivot, or the published dashboard) the configuration names
 
 **Server is the single source of truth.** All configuration comes from Groovy DSL files on the server.
 
@@ -26,21 +23,38 @@ That's it! The component:
 
 ## Available Components
 
-| Component | Description |
-|-----------|-------------|
-| `<rb-report>` | Unified report component with parameters + visualizations |
-| `<rb-tabulator>` | Data table with sorting, filtering, pagination |
-| `<rb-chart>` | Charts (bar, line, pie, etc.) |
-| `<rb-pivot-table>` | Pivot table with aggregation |
-| `<rb-parameters>` | Parameter form |
+Every component, with its purpose in one line, its attributes, events and methods, is listed in
+`bkend/api-contracts/contracts/web-components/custom-elements.json`, written from the components' sources.
+The ones most pages use:
 
-All components use the same 3 attributes:
+| Component | Purpose |
+|-----------|---------|
+| `<rb-report>` | A whole report: its parameters and visualizations, or its published dashboard |
+| `<rb-tabulator>` | A data table with sorting, filtering, pagination |
+| `<rb-chart>` | A chart (bar, line, pie, etc.) |
+| `<rb-pivot-table>` | A pivot table with aggregation |
+| `<rb-parameters>` | A report's parameter form |
+| `<rb-value>` | One value of a report's data |
 
-| Property | Type | Required | Description |
-|----------|------|----------|-------------|
-| `report-code` | `string` | Yes | Report folder name (e.g., `"sales-summary"`) |
-| `api-base-url` | `string` | Yes | Base URL for API (e.g., `"http://localhost:9090/api/reporting"`) |
-| `api-key` | `string` | Yes | API key for authentication |
+The data widgets share the same attributes:
+
+| Attribute | Required | Description |
+|-----------|----------|-------------|
+| `report-id` | Yes | Report folder name (e.g., `"sales-summary"`) |
+| `api-base-url` | Yes | Base URL of the API (e.g., `"https://your-server/api"`) |
+| `embed-token` | On a page outside DataPallas | The credential a report's **Usage** tab gives; a signed-in visitor's session needs none |
+| `component-id` | No | Which of the report's named configurations the widget shows |
+| `report-params` | No | The report's parameters, as JSON (`{"year": "2025"}`) |
+| `test-mode` | No | Run the report in its test mode |
+
+They send the same events, each a `CustomEvent` with its `detail`:
+
+| Event | Sent when |
+|-------|-----------|
+| `configLoaded` | The configuration arrived (`detail.configDsl` is its DSL source) |
+| `dataFetched` | The rows arrived (`detail.data` is the rows) |
+| `fetchError` | The server could not be asked, or refused (`detail.message`) |
+| `renderError` | The answer could not be drawn (`detail.message`) |
 
 ---
 
@@ -68,78 +82,49 @@ npm run build
 
 ## Component Usage
 
-### Unified Report (`<rb-report>`)
+### Report (`<rb-report>`)
 
-Shows parameters form + all visualizations (table, chart, pivot) in one component:
+Shows the parameters form and all visualizations (table, chart, pivot) in one component, or the report's
+published dashboard:
 
 ```html
-<rb-report 
-    report-code="sales-summary"
-    api-base-url="http://localhost:9090/api/reporting"
-    api-key="your-api-key">
-</rb-report>
+<rb-report report-id="sales-summary" api-base-url="https://your-server/api"></rb-report>
 ```
 
 ### Data Table (`<rb-tabulator>`)
 
-Just the table visualization:
-
 ```html
-<rb-tabulator 
-    report-code="sales-summary"
-    api-base-url="http://localhost:9090/api/reporting"
-    api-key="your-api-key">
-</rb-tabulator>
+<rb-tabulator report-id="sales-summary" api-base-url="https://your-server/api"></rb-tabulator>
 ```
 
 ### Chart (`<rb-chart>`)
 
-Just the chart visualization:
-
 ```html
-<rb-chart 
-    report-code="sales-summary"
-    api-base-url="http://localhost:9090/api/reporting"
-    api-key="your-api-key"
-    style="height: 300px;">
-</rb-chart>
+<rb-chart report-id="sales-summary" api-base-url="https://your-server/api" style="height: 300px;"></rb-chart>
 ```
 
 ### Pivot Table (`<rb-pivot-table>`)
 
-Just the pivot table:
-
 ```html
-<rb-pivot-table 
-    report-code="sales-summary"
-    api-base-url="http://localhost:9090/api/reporting"
-    api-key="your-api-key">
-</rb-pivot-table>
+<rb-pivot-table report-id="sales-summary" api-base-url="https://your-server/api"></rb-pivot-table>
 ```
 
 ### Parameter Form (`<rb-parameters>`)
 
-Just the parameters form:
-
 ```html
-<rb-parameters 
-    report-code="sales-summary"
-    api-base-url="http://localhost:9090/api/reporting"
-    api-key="your-api-key">
-</rb-parameters>
+<rb-parameters report-id="sales-summary" api-base-url="https://your-server/api"></rb-parameters>
 ```
 
 ---
 
 ## Refreshing Data
 
-All components expose a `fetchData(params)` method:
+Every data widget has a `reload(params)` method: it asks for its config and rows again, with these parameters.
 
 ```javascript
 const table = document.getElementById('myTable');
 
-// Refresh with new parameters
-table.fetchData({ startDate: '2025-01-01', endDate: '2025-12-31' });
+table.reload({ startDate: '2025-01-01', endDate: '2025-12-31' });
 ```
 
 ---
@@ -151,18 +136,17 @@ table.fetchData({ startDate: '2025-01-01', endDate: '2025-12-31' });
 ```typescript
 @Component({
   template: `
-    <rb-report 
-        [attr.report-code]="reportCode"
+    <rb-report
+        [attr.report-id]="reportId"
         [attr.api-base-url]="apiBaseUrl"
-        [attr.api-key]="apiKey">
+        (dataFetched)="onRows($any($event).detail.data)">
     </rb-report>
   `,
   schemas: [CUSTOM_ELEMENTS_SCHEMA]
 })
 export class ReportViewComponent {
-  reportCode = 'sales-summary';
-  apiBaseUrl = 'http://localhost:9090/api/reporting';
-  apiKey = 'your-api-key';
+  reportId = 'sales-summary';
+  apiBaseUrl = 'https://your-server/api';
 }
 ```
 
@@ -175,10 +159,10 @@ export class ReportViewComponent {
     <asset:javascript src="rb-webcomponents.umd.js"/>
 </head>
 <body>
-    <rb-report 
-        report-code="sales-summary"
+    <rb-report
+        report-id="sales-summary"
         api-base-url="${grailsApplication.config.DataPallas.apiUrl}"
-        api-key="${session.apiKey}">
+        embed-token="${embedToken}">
     </rb-report>
 </body>
 </html>
@@ -203,10 +187,10 @@ add_action('wp_enqueue_scripts', 'enqueue_rb_components');
 
 ```php
 <!-- In your template -->
-<rb-report 
-    report-code="sales-summary"
+<rb-report
+    report-id="sales-summary"
     api-base-url="<?php echo esc_attr(get_option('rb_api_url')); ?>"
-    api-key="<?php echo esc_attr(get_user_meta(get_current_user_id(), 'rb_api_key', true)); ?>">
+    embed-token="<?php echo esc_attr(get_option('rb_embed_token')); ?>">
 </rb-report>
 ```
 
@@ -219,15 +203,11 @@ add_action('wp_enqueue_scripts', 'enqueue_rb_components');
     <script src="rb-webcomponents.umd.js"></script>
 </head>
 <body>
-    <rb-tabulator 
-        report-code="sales-summary"
-        api-base-url="http://localhost:9090/api/reporting"
-        api-key="abc123">
-    </rb-tabulator>
-    
+    <rb-tabulator report-id="sales-summary" api-base-url="https://your-server/api"></rb-tabulator>
+
     <script>
-        // Optional: Refresh data with new parameters
-        document.querySelector('rb-tabulator').fetchData({ year: 2025 });
+        // Optional: refresh the data with new parameters
+        document.querySelector('rb-tabulator').reload({ year: '2025' });
     </script>
 </body>
 </html>
@@ -239,30 +219,13 @@ add_action('wp_enqueue_scripts', 'enqueue_rb_components');
 
 Components communicate with the DataPallas Spring Boot server:
 
-### GET `/api/reporting/reports/{reportCode}/config`
+### GET `/api/reports/{reportId}/config`
 
-Returns full configuration (parsed from Groovy DSL):
+Returns the report's configuration (parsed from its Groovy DSL).
 
-```json
-{
-    "reportCode": "sales-summary",
-    "reportName": "Sales Summary Report",
-    "hasParameters": true,
-    "hasTabulator": true,
-    "hasChart": true,
-    "hasPivotTable": false,
-    "parameters": [...],
-    "tabulatorOptions": {...},
-    "chartOptions": {...},
-    "pivotTableOptions": {...}
-}
-```
+### GET `/api/reports/{reportId}/data?{parameters}`
 
-### POST `/api/reporting/reports/{reportCode}/data`
-
-Request body: `{ "startDate": "2025-01-01", ... }`
-
-Response: Array of data rows
+Returns the report's rows for these parameters.
 
 ---
 
@@ -330,11 +293,11 @@ chart {
 ┌──────────────────────────────────────────────────────────────┐
 │  Host Application (Angular / Grails / WordPress / HTML)      │
 │  ┌────────────────────────────────────────────────────────┐  │
-│  │  <rb-tabulator report-code="X" api-base-url="Y" api-key="Z"> │
+│  │  <rb-tabulator report-id="X" api-base-url="Y">              │
 │  └────────────────────────────────────────────────────────┘  │
 │         │                                                     │
-│         │ 1. GET /reports/{code}/config                       │
-│         │ 2. POST /reports/{code}/data                        │
+│         │ 1. GET /reports/{id}/config                         │
+│         │ 2. GET /reports/{id}/data                           │
 │         ▼                                                     │
 └──────────────────────────────────────────────────────────────┘
           │
@@ -352,7 +315,7 @@ chart {
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Key Design Principle:** Server is the single source of truth. Web components fetch config and data from the server - you only need to provide `report-code`, `api-base-url`, and `api-key`.
+**Key Design Principle:** Server is the single source of truth. Web components fetch config and data from the server - you only need to provide `report-id` and `api-base-url` (and `embed-token` on a page outside DataPallas).
 
 ---
 

@@ -51,7 +51,7 @@
 //                                               output type (locked), HTML template
 //                                               with the live preview pane open
 //   090-rb-dash-northwind-template-alt-dp       Same tab, "View In Browser" ringed
-//   100-rb-dash-northwind-usage-share-dp        Usage tab — rb-dashboard embed
+//   100-rb-dash-northwind-usage-share-dp        Usage tab — rb-report embed
 //                                               snippet + shareable dashboard URL
 //
 // PLUS one shot to the ROOT docs dir for web-components/index.mdx Step 2:
@@ -883,14 +883,14 @@ electronBeforeAfterAllTest(
       );
       console.log(`[capture] bi-analytics/${dp('090-rb-dash-northwind-template-alt')}`);
 
-      // ── CAPTURE 100: Usage tab — rb-dashboard embed + shareable URL ──────────
+      // ── CAPTURE 100: Usage tab — rb-report embed + shareable URL ──────────
       // Ring the whole "2. Shareable Dashboard URL" section (heading + URL well
       // + Copy URL + ${dashboard_url} note) — the manual 100 shot boxes exactly
       // this block. Inset: the wrapper div spans the card-body width.
       await new FluentTester(firstPage)
         .click('#tab-btn-reportingUsageTab')
         .pageShouldContainText('Shareable Dashboard URL')
-        .pageShouldContainText('rb-dashboard')
+        .pageShouldContainText('rb-report')
         .sleep(Constants.DELAY_ONE_SECOND);
       await captureDocsScreenshotWithHighlights(
         firstPage,

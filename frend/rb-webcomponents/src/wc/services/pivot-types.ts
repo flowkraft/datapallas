@@ -67,14 +67,6 @@ export interface PivotDataProps {
   colOrder?: SortOrder;
 }
 
-// Table click callback type
-export type TableClickCallback = (
-  e: MouseEvent,
-  value: any,
-  filters: Record<string, any>,
-  pivotData: PivotData
-) => void;
-
 // Processing engine type
 // - 'browser': Client-side processing (explicit, for non-OLAP databases)
 // - 'duckdb': Server-side processing using DuckDB (explicit)
@@ -90,7 +82,6 @@ export interface PivotTableProps extends PivotDataProps {
   hiddenFromDragDrop?: string[];
   unusedOrientationCutoff?: number;
   menuLimit?: number;
-  tableClickCallback?: TableClickCallback;
   onChange?: (state: PivotTableState) => void;
   // Server-side processing options
   engine?: PivotEngine;      // Optional - if omitted, auto-detected from connection type

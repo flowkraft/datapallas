@@ -63,19 +63,17 @@ export default function ChartsPage() {
     return () => window.removeEventListener("rb-components-loaded", handleLoaded)
   }, [])
 
-  // Listen to first rb-chart for shared configDsl
+  // The first rb-chart hands over the shared DSL when its config loads
   useEffect(() => {
     if (!isReady) return
     const el = document.querySelector('rb-chart[report-id="charts-examples"]') as any
     if (!el) return
-    const handler = () => { if (el.configDsl) setConfigDsl(el.configDsl) }
-    el.addEventListener("configLoaded", handler)
-    el.addEventListener("dataFetched", handler)
-    setTimeout(handler, 500)
-    return () => {
-      el.removeEventListener("configLoaded", handler)
-      el.removeEventListener("dataFetched", handler)
+    const handler = (e: Event) => {
+      const dsl: unknown = e instanceof CustomEvent ? e.detail?.configDsl : undefined
+      if (typeof dsl === "string" && dsl) setConfigDsl(dsl)
     }
+    el.addEventListener("configLoaded", handler)
+    return () => el.removeEventListener("configLoaded", handler)
   }, [isReady])
 
   const copyToClipboard = useCallback(async (text: string, key: string) => {

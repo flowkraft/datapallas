@@ -12,6 +12,6 @@ describeDataWidget({
     'GET /api/reports/dashboard-cfo/data?componentId=arAging',
   ],
   fetched: { event: 'dataFetched', agrees: rowsAgree('/api/reports/dashboard-cfo/data?componentId=arAging') },
-  reload: { how: (page, widget) => page.call(widget, 'fetchData'), request: 'GET /api/reports/dashboard-cfo/data?componentId=arAging' },
+  reload: { how: (page, widget) => page.call(widget, 'reload'), requests: ['GET /api/reports/dashboard-cfo/data?componentId=arAging'] },
   failed: 'fetchError',
 });

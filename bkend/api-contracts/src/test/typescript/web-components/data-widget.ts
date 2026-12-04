@@ -29,8 +29,8 @@ export interface DataWidget {
   requests: string[];
   /** The event that says what it got, and a check of its detail against the server's own answer. */
   fetched?: { event: string; agrees: (detail: unknown, embedToken: string) => Promise<void> };
-  /** How a host page makes it ask again, and the request that follows. */
-  reload?: { how: (page: WidgetPage, widget: object) => Promise<unknown>; request: string };
+  /** How a host page makes it ask again, and the requests that follow. */
+  reload?: { how: (page: WidgetPage, widget: object) => Promise<unknown>; requests: string[] };
   /** The event that says the server refused, with the status in its message. */
   failed?: string;
 }
@@ -138,7 +138,7 @@ export function describeDataWidget(widget: DataWidget): void {
 
       // then
       const again = toTheApi(shown.requests.slice(sentBefore));
-      const gaps = widget.reload ? requestGaps(again, [widget.reload.request], embedToken) : ['no way to reload it'];
+      const gaps = widget.reload ? requestGaps(again, widget.reload.requests, embedToken) : ['no way to reload it'];
       assertGaps(widget, 'reloads', gaps, 'How a host page reloads a widget is part of its API.');
     });
 

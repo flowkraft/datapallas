@@ -864,7 +864,7 @@ electronBeforeAfterAllTest(
       // only.
       await page.goto(dashboardUrl);
       await page.waitForLoadState('networkidle');
-      await expect(page.locator('rb-dashboard')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('rb-report')).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('rb-value')).toHaveCount(3, { timeout: 20_000 });
       await expect(page.locator('rb-trend')).toHaveCount(1, { timeout: 20_000 });
       await expect(page.locator('rb-chart')).toHaveCount(1, { timeout: 20_000 });

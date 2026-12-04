@@ -560,7 +560,7 @@
             }
 
             // ================================================================
-            // Configuration tab: read configDsl from each pivot component
+            // Configuration tab: each pivot hands over its DSL when its config loads
             // ================================================================
             var engines = [
                 { id: 'warehousePivotBrowser', configId: 'configCodeBrowser' },
@@ -573,9 +573,10 @@
                 var codeEl = document.getElementById(engine.configId);
                 if (!comp || !codeEl) return;
 
-                function updateConfig() {
-                    if (comp.configDsl) {
-                        var escaped = comp.configDsl
+                function updateConfig(event) {
+                    var configDsl = event.detail.configDsl;
+                    if (configDsl) {
+                        var escaped = configDsl
                             .replace(/&/g, '&amp;')
                             .replace(/</g, '&lt;')
                             .replace(/>/g, '&gt;');
@@ -585,9 +586,6 @@
                 }
 
                 comp.addEventListener('configLoaded', updateConfig);
-                comp.addEventListener('dataFetched', updateConfig);
-                setTimeout(updateConfig, 500);
-                setTimeout(updateConfig, 2000);
             });
 
             // Highlight static usage code blocks

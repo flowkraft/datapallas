@@ -2,7 +2,7 @@
 //
 // A published dashboard's template is authored HTML full of self-contained rb-* widgets: each one
 // fetches its own config and data on mount, reading its credential and its API base from its own
-// attributes. <rb-dashboard> holds both for the page, but attributes do not inherit, so unless the
+// attributes. <rb-report> holds both for the page, but attributes do not inherit, so unless the
 // template is prepared as it is injected, a visitor who opened the dashboard through a share link
 // sees the frame and nothing in it — while a signed-in viewer sees everything, because a cookie
 // carries by itself. That asymmetry is why this is tested here, in plain string terms, rather than
@@ -154,10 +154,10 @@ describe('a shared dashboard hands its credential to the widgets inside it', () 
   });
 
   test('a dashboard inside the dashboard is handed the credential, and nothing else', () => {
-    const prepared = prepareDashboardHtml('<rb-dashboard report-id="another"></rb-dashboard>', sharedPage());
+    const prepared = prepareDashboardHtml('<rb-report report-id="another"></rb-report>', sharedPage());
 
-    assert.equal(valueOf(prepared, 'rb-dashboard', 'embed-token'), TOKEN);
-    assert.equal(valueOf(prepared, 'rb-dashboard', 'api-base-url'), '/api');
+    assert.equal(valueOf(prepared, 'rb-report', 'embed-token'), TOKEN);
+    assert.equal(valueOf(prepared, 'rb-report', 'api-base-url'), '/api');
     assert.ok(!prepared.includes('report-params'));
     // Refused or admitted is the server's decision, made when the credential was made: the page
     // never draws a note over a tile the credential may well open.
@@ -166,10 +166,10 @@ describe('a shared dashboard hands its credential to the widgets inside it', () 
 
   test('an embedded dashboard keeps the API base it was authored with', () => {
     const prepared = prepareDashboardHtml(
-      '<rb-dashboard report-id="another" api-base-url="https://elsewhere/api"></rb-dashboard>', sharedPage());
+      '<rb-report report-id="another" api-base-url="https://elsewhere/api"></rb-report>', sharedPage());
 
-    assert.equal(valueOf(prepared, 'rb-dashboard', 'api-base-url'), 'https://elsewhere/api');
-    assert.equal(valueOf(prepared, 'rb-dashboard', 'embed-token'), TOKEN);
+    assert.equal(valueOf(prepared, 'rb-report', 'api-base-url'), 'https://elsewhere/api');
+    assert.equal(valueOf(prepared, 'rb-report', 'embed-token'), TOKEN);
   });
 
   test('a credential with a quote in it cannot break out of its attribute', () => {

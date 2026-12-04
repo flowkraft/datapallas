@@ -133,7 +133,7 @@ sample above is the model.
 
 ## Publishing and sharing
 
-A published dashboard has its own address. The report's **Usage** tab gives the `<rb-dashboard>` code that embeds it
+A published dashboard has its own address. The report's **Usage** tab gives the `<rb-report>` code that embeds it
 in another page. In a scheduled e-mail, the variable `${dashboard_url}` is the dashboard's address, so each recipient
 gets a link to the live dashboard.
 

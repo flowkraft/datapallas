@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-map", shadow: "none" }} />
 
+<!-- @component A report's rows on a map: regions coloured by a value, or points. -->
+
 <!--
   rb-map — Leaflet-backed geographic visualization.
   

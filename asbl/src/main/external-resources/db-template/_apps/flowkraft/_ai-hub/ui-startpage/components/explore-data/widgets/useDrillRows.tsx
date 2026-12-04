@@ -126,7 +126,7 @@ export function DrillRowsPanel({ drill, onClose }: { drill: DrillRows | null; on
       target.appendChild(panel);
     }
     panel.heading = drill.heading;
-    panel.rows = drill.rows;
+    panel.data = drill.rows;
     panel.loading = drill.loading;
     panel.error = drill.error;
     panel.truncated = drill.truncated;

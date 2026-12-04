@@ -6,14 +6,13 @@ import { useEmbedToken } from "@/lib/use-embed-token"
 import { CodeBlock } from "@/components/CodeBlock"
 
 interface RbParametersElement extends HTMLElement {
-  configDsl?: string
-  fetchConfig?: () => void
+  reload?: (params?: Record<string, string>) => Promise<void>
   getValues?: () => Record<string, unknown>
 }
 
 interface RbTabulatorElement extends HTMLElement {
   data?: unknown[]
-  fetchData?: (params?: Record<string, unknown>) => void
+  reload?: (params?: Record<string, string>) => Promise<void>
 }
 
 type TabType = "component" | "config" | "usage"
@@ -56,27 +55,21 @@ export default function ReportParametersPage() {
 
     const element = paramsRef.current
 
-    const updateConfig = () => {
-      if (element.configDsl) {
-        setConfigDsl(element.configDsl)
-      }
+    const updateConfig = (e: Event) => {
+      const dsl: unknown = e instanceof CustomEvent ? e.detail?.configDsl : undefined
+      if (typeof dsl === "string" && dsl) setConfigDsl(dsl)
     }
 
     element.addEventListener("configLoaded", updateConfig)
-    element.addEventListener("configFetched", updateConfig)
 
     element.addEventListener("valueChange", (e: Event) => {
       const detail = (e as CustomEvent).detail
       setParamValues(detail || {})
     })
 
-    setTimeout(updateConfig, 100)
-    setTimeout(updateConfig, 500)
-    setTimeout(updateConfig, 1000)
 
     return () => {
       element.removeEventListener("configLoaded", updateConfig)
-      element.removeEventListener("configFetched", updateConfig)
     }
   }, [isReady])
 
@@ -176,9 +169,7 @@ export default function ReportParametersPage() {
     setIsFiltered(false)
     setRecordCount(`${originalDataCount} records`)
 
-    if (dataTableRef.current?.fetchData) {
-      dataTableRef.current.fetchData({})
-    }
+    void dataTableRef.current?.reload?.()
   }
 
   const usageCode = `<rb-parameters
@@ -249,9 +240,7 @@ export default function ReportParametersPage() {
                     <span className="font-semibold">Parameter Form</span>
                     <button
                       onClick={() => {
-                        if (paramsRef.current?.fetchConfig) {
-                          paramsRef.current.fetchConfig()
-                        }
+                        void paramsRef.current?.reload?.()
                       }}
                       className="btn btn-sm btn-outline"
                     >

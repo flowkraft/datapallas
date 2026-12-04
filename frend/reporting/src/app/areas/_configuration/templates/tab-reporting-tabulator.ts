@@ -22,8 +22,7 @@ export const tabReportingTabulatorTemplate = `<ng-template
                         (dataFetched)="onTabulatorDataFetched($any($event))"
                         (fetchError)="onTabulatorFetchError($any($event))"
                         (ready)="onTabReady($event)"
-                        (initError)="onTabError($any($event).detail.message)"
-                        (tableError)="onTabError($any($event).detail.message)"
+                        (renderError)="onTabError($any($event).detail.message)"
                       ></rb-tabulator>
                     }
                   </div>
@@ -51,8 +50,7 @@ export const tabReportingTabulatorTemplate = `<ng-template
                       [loading]="isReportDataLoading"
                       (ready)="onTabReady($event)"
                       (dataFiltered)="onTabulatorFiltered($any($event))"
-                      (initError)="onTabError($any($event).detail.message)"
-                      (tableError)="onTabError($any($event).detail.message)"
+                      (renderError)="onTabError($any($event).detail.message)"
                     ></rb-tabulator>
                   }
 

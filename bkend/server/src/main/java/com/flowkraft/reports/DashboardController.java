@@ -191,14 +191,14 @@ public class DashboardController {
 				+ " color: var(--color-base-content, #1e293b); }</style>\n"
 				+ "</head>\n"
 				+ "<body>\n"
-				+ "  <rb-dashboard\n"
+				+ "  <rb-report\n"
 				+ "    id=\"publishedDashboard\"\n"
 				+ "    report-id=\"" + escapeHtml(reportId) + "\"\n"
 				+ (embedToken.isEmpty() ? "" : "    embed-token=\"" + escapeHtml(embedToken) + "\"\n")
 				+ (embedToken.isEmpty() ? ""
 						: "    data-embed-token-ttl=\"" + embedTokenSeconds + "\"\n")
 				+ "    api-base-url=\"/api\">\n"
-				+ "  </rb-dashboard>\n"
+				+ "  </rb-report>\n"
 				// A signed-in visitor needs none of this: their cookie outlives the page. Only a page
 				// that was opened with a share token holds a credential that dies before the reader
 				// does, so only that page renews itself.

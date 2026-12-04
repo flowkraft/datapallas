@@ -84,8 +84,6 @@ function fieldTitle(field: string): string {
 export interface TableRenderOptions {
   heatmapMode?: HeatmapMode;
   colorScaleGenerator?: (values: number[]) => (x: number) => { backgroundColor: string };
-  /** If true, adds data attributes to cells for click handling */
-  clickable?: boolean;
   /** If false, suppresses the rightmost "Totals" column. Default: true (back-compat). */
   showRowTotals?: boolean;
   /** If false, suppresses the bottom grand-totals row. Default: true (back-compat). */
@@ -243,12 +241,7 @@ export function renderPivotTableHTML(
       const numVal = typeof val === 'number' ? val : 0;
       const style = valueCellColors(rowKey, colKey, numVal);
       const styleAttr = paintedCellStyle(style.backgroundColor);
-      // Add data attributes for click handling
-      const dataAttrs = options.clickable 
-        ? ` data-row="${escapeHtml(JSON.stringify(rowKey))}" data-col="${escapeHtml(JSON.stringify(colKey))}" data-value="${escapeHtml(String(val))}"`
-        : '';
-      const clickClass = options.clickable ? ' pvtClickable' : '';
-      html += `<td class="pvtVal${clickClass}"${styleAttr}${dataAttrs}>${write(aggregator, val)}</td>`;
+      html += `<td class="pvtVal"${styleAttr}>${write(aggregator, val)}</td>`;
     });
     
     // Row total (rightmost column) — suppress when showRowTotals === false.

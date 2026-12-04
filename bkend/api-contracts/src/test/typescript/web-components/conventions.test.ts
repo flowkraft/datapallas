@@ -1,7 +1,8 @@
 // The web components' conventions (the README's Conventions, Web components), checked on their declared API
-// (contracts/web-components/custom-elements.json, which declared-api.test.ts checks against the sources): the same
-// name has the same type everywhere; every data widget has the base attributes, sends dataFetched, fetchError and
-// renderError and has reload(params); no glossary old name outside the exceptions. Today's departures are listed in
+// (contracts/web-components/custom-elements.json, which declared-api.test.ts checks against the sources): each
+// component says its purpose in one line; the same name has the same type everywhere; every data widget has the base
+// attributes, sends dataFetched, fetchError and renderError and has reload(params); no glossary old name outside the
+// exceptions (common/glossary.json, each with its reason). Today's departures are listed in
 // common/known-departures.json, each with its file, line and reason.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ const BASE_ATTRIBUTES = ['report-id', 'api-base-url', 'embed-token', 'component-
 const EVENTS = ['dataFetched', 'fetchError', 'renderError'];
 
 interface Member { kind: string; name: string; type?: { text: string }; parameters?: { name: string }[] }
-interface Declaration { tagName: string; attributes: { name: string }[]; members: Member[]; events: { name: string }[] }
+interface Declaration { tagName: string; description?: string; attributes: { name: string }[]; members: Member[]; events: { name: string }[] }
 interface Manifest { modules: { path: string; declarations: Declaration[] }[] }
 
 interface Widget { path: string; source: string; tag: string; declaration: Declaration }
@@ -63,7 +64,9 @@ function typeGaps(all: Widget[]): string[] {
       byName.set(field.name, [...byName.get(field.name) ?? [], { widget, type: typeOf(field) }]);
     }
   }
-  return [...byName].filter(([name, uses]) => uses.length > 1 && !isException('*', name)).flatMap(([name, uses]) => {
+  return [...byName].filter(([name, uses]) => uses.length > 1 && !isException('*', name)).flatMap(([name, all]) => {
+    // A widget's own meaning of the name, kept with its reason, is no other type of the same thing.
+    const uses = all.filter((use) => !isException(use.widget.tag, name));
     const counted = [...new Set(uses.map((use) => use.type))]
       .map((type) => ({ type, times: uses.filter((use) => use.type === type).length }))
       .sort((a, b) => b.times - a.times || a.type.localeCompare(b.type));
@@ -80,11 +83,13 @@ function dataWidgetGaps(all: Widget[]): string[] {
     const events = widget.declaration.events.map((event) => event.name);
     const reload = widget.declaration.members.find((member) => member.kind === 'method' && member.name === 'reload');
     const reloadParameters = reload?.parameters?.map((parameter) => parameter.name).join(', ');
+    // What a widget does not need for its purpose is a glossary exception, with the reason.
+    const lacks = (name: string) => !isException(widget.tag, name);
     return [
-      ...BASE_ATTRIBUTES.filter((name) => !attributes.includes(name)).map((name) => `${widget.path} ${widget.tag}: no ${name}`),
-      ...EVENTS.filter((name) => !events.includes(name)).map((name) => `${widget.path} ${widget.tag}: no ${name}`),
-      ...reloadParameters === 'params' ? [] : [`${widget.path} ${widget.tag}: no reload(params)`],
-    ];
+      ...BASE_ATTRIBUTES.filter((name) => !attributes.includes(name) && lacks(name)),
+      ...EVENTS.filter((name) => !events.includes(name) && lacks(name)),
+      ...reloadParameters === 'params' || !lacks('reload(params)') ? [] : ['reload(params)'],
+    ].map((name) => `${widget.path} ${widget.tag}: no ${name}`);
   });
 }
 
@@ -113,6 +118,14 @@ const check = (found: string[], rule: string) => {
 };
 
 describe("the web components' conventions", () => {
+  it("say each component's purpose in one line", () => {
+    // when
+    const without = widgets().filter((widget) => !widget.declaration.description?.trim()).map((widget) => widget.tag);
+
+    // then
+    assert.deepEqual(without, [], 'A component without its purpose line: add `<!-- @component <what it is for> -->`.');
+  });
+
   it('give the same name the same type everywhere', () => {
     // when
     const found = typeGaps(widgets());

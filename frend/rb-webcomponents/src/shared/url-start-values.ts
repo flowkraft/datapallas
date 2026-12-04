@@ -67,7 +67,7 @@ export function resetUrlWarnings(): void {
  * Is this one of DataPallas's own dashboard pages?
  *
  * This single line decides where values are written back: on a host application's page that embeds
- * `<rb-dashboard>`, the host owns its URL and nothing is written there.
+ * `<rb-report>`, the host owns its URL and nothing is written there.
  */
 export function isDashboardPage(pathname: string): boolean {
   return /(^|\/)dashboard\/[^/]+\/?$/.test(pathname || '');

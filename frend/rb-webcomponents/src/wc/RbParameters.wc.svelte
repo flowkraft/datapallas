@@ -1,5 +1,7 @@
 <svelte:options customElement="rb-parameters" accessors={true} />
 
+<!-- @component A report's parameters as a form: the values its widgets ask for their rows with. -->
+
 <script lang="ts">
   //console.log('[rb-parameters] ====== COMPONENT SCRIPT LOADED ======');
   
@@ -60,7 +62,7 @@
    * a filtered dashboard look like the whole one. The real guard is the server, which overwrites
    * these values on every data request whatever the browser sends.
    */
-  export let lockedParameters: { [id: string]: any } = {};
+  export let lockedParams: { [id: string]: any } = {};
 
   // ============================================================================
   // Props Mode - traditional props-based usage (e.g., from Angular)
@@ -73,8 +75,8 @@
   let loading = false;
   let error: string | null = null;
   
-  // Raw DSL source code (exposed for Configuration tab)
-  export let configDsl: string = '';
+  // The DSL source: configLoaded hands it to the host (a Configuration tab shows it).
+  let configDsl = '';
 
   /**
    * The day a date range's presets count from: the data's today on the dashboard's connection, as the
@@ -188,7 +190,7 @@
         // Locks first: they change how the parameters below are seeded and rendered, and
         // assigning them after would init the form once unlocked and once locked.
         if (config.lockedParams && typeof config.lockedParams === 'object') {
-          lockedParameters = config.lockedParams;
+          lockedParams = config.lockedParams;
         }
 
         if (typeof config.dataToday === 'string') dataToday = config.dataToday;
@@ -224,7 +226,7 @@
   });
 
   // Initialize form values from parameters
-  $: if (parameters && parameters.length && lockedParameters) {
+  $: if (parameters && parameters.length && lockedParams) {
     //console.log('[rb-parameters] reactive $: parameters changed, count:', parameters.length, 'isMounted:', isMounted);
     //console.log('[rb-parameters] parameters details:', JSON.stringify(parameters, null, 2));
     initForm();
@@ -243,7 +245,7 @@
 
     // Defaults and locks first: the cascading filters below were answered for those. The values come
     // from `openingValues`, the one place `RbReport` reads them from too (shared/url-start-values.ts).
-    const defaults = openingValues(parameters as any, lockedParameters, null, reportId);
+    const defaults = openingValues(parameters as any, lockedParams, null, reportId);
     parameters.forEach(p => {
       formValues[p.id] = defaults[p.id];
       touched[p.id] = false;
@@ -268,7 +270,7 @@
     // once with the defaults and once again with the link's values. A locked parameter ignores
     // them: its value is the link's own, and the server enforces that whatever the browser sends.
     if (fromUrl && typeof window !== 'undefined' && window.location) {
-      formValues = openingValues(parameters as any, lockedParameters, window.location, reportId);
+      formValues = openingValues(parameters as any, lockedParams, window.location, reportId);
     }
 
     validateAll(true); // Force emit on init
@@ -284,7 +286,7 @@
 
   /** Is this parameter fixed by the link or token the page was opened with? */
   function isLocked(p: ParamMeta): boolean {
-    return !!lockedParameters && Object.prototype.hasOwnProperty.call(lockedParameters, p.id);
+    return !!lockedParams && Object.prototype.hasOwnProperty.call(lockedParams, p.id);
   }
 
   // Sanitise an arbitrary option value into characters safe for an HTML id /
@@ -808,7 +810,7 @@
    * entry, no reload, no request. Only what the reader actually chose is written, never a locked
    * parameter, and every other query parameter stays exactly as it was.
    *
-   * On a host application's page that embeds `<rb-dashboard>`, the host owns its URL:
+   * On a host application's page that embeds `<rb-report>`, the host owns its URL:
    * `urlWithValues` gives the href back unchanged there (reading still works).
    */
   function syncUrl() {
@@ -816,7 +818,7 @@
     if (typeof window.history?.replaceState !== 'function') return;
     if (!parameters || parameters.length === 0) return;
     const href = window.location.href;
-    const next = urlWithValues(href, reportId, parameters as any, formValues, lockedParameters);
+    const next = urlWithValues(href, reportId, parameters as any, formValues, lockedParams);
     if (next && next !== href) window.history.replaceState(window.history.state, '', next);
   }
 
@@ -830,7 +832,7 @@
     // locked by a share link or anything an embed token fixed: the slicers only ever narrow.
     // A click that filters is a pick too, of a field that may have no slicer on the page: its field
     // rides along as well, or Apply would drop the click's selection while its chip stays up (the
-    // same fields rb-dashboard's own refresh sends).
+    // same fields rb-report's own refresh sends).
     const selections = slicerSelectionsFor(reportId);
     const fields = [...slicerFieldsOnPage(hostElement)];
     for (const field of selections.fields()) if (!fields.includes(field)) fields.push(field);
@@ -911,7 +913,7 @@
   /**
    * Set filter values in place, exactly as if the reader had picked them.
    *
-   * This is what a story's "Show Me" calls (`<rb-dashboard show-stories>`, TODO 5j): the values go
+   * This is what a story's "Show Me" calls (`<rb-report show-stories>`, TODO 5j): the values go
    * through the same acceptance check as the ones a page URL carries - declared parameters only, a
    * value outside a select's options ignored with one warning, and a locked parameter left at the
    * link's value, which the server enforces anyway. The address bar then holds the view on screen,
@@ -920,7 +922,7 @@
    * Nothing is reloaded here: the caller says when, with `reloadNow()`.
    */
   export function setValues(values: { [id: string]: any }) {
-    applyValues(acceptedValues(parameters as any, values || {}, lockedParameters));
+    applyValues(acceptedValues(parameters as any, values || {}, lockedParams));
   }
 
   /**
@@ -929,7 +931,7 @@
    * with what the story before it left in the bar. Nothing is reloaded here either.
    */
   export function showStory(values: { [id: string]: any }) {
-    applyValues(storyValues(parameters as any, lockedParameters, values));
+    applyValues(storyValues(parameters as any, lockedParams, values));
   }
 
   // ── What a story is about (Show Me on a dashboard) ────────────────────────
@@ -964,8 +966,8 @@
    * that would change, what it shows now and what it would show. Nothing is set or reloaded.
    */
   export function describeStory(values: { [id: string]: any }) {
-    const asked = acceptedValues(parameters as any, values || {}, lockedParameters);
-    const after = storyValues(parameters as any, lockedParameters, values);
+    const asked = acceptedValues(parameters as any, values || {}, lockedParams);
+    const after = storyValues(parameters as any, lockedParams, values);
     const involved = new Set<string>(Object.keys(asked));
     const changes: { id: string; label: string; from: string; to: string; toFull: string }[] = [];
     const byId = new Map((parameters || []).map((p: ParamMeta) => [p.id, p] as const));
@@ -1010,10 +1012,10 @@
     confirmReload();
   }
 
-  // Public method to re-fetch config (for Refresh button)
-  export async function fetchConfig() {
+  /** Reads its config again (the Refresh button), then takes these values, as setValues does. */
+  export async function reload(params: Record<string, string> = {}) {
     if (!reportId || !apiBaseUrl) {
-      console.warn('rb-parameters: fetchConfig requires reportId and apiBaseUrl');
+      console.warn('rb-parameters: reload requires reportId and apiBaseUrl');
       return;
     }
     
@@ -1038,9 +1040,10 @@
       }
 
       dispatch('configLoaded', { configDsl, config });
+      if (Object.keys(params).length) setValues(params);
     } catch (err: any) {
       error = err.message || 'Failed to load parameters';
-      console.error('rb-parameters fetchConfig error:', err);
+      console.error('rb-parameters reload error:', err);
       dispatch('fetchError', { message: error });
     }
     loading = false;

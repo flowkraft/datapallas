@@ -213,7 +213,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
     // The link renders the dashboard page.
     const opened = await getDashboard(REPORT, token);
     expect(opened.status).toBe(200);
-    expect(opened.body).toContain('<rb-dashboard');
+    expect(opened.body).toContain('<rb-report');
     expect(opened.body, 'the page carries a short-lived embed token for the component').toContain(
       'embed-token=',
     );
@@ -236,7 +236,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
 
     const afterRevoke = await getDashboard(REPORT, token);
     const neverIssued = await getDashboard(REPORT, NEVER_ISSUED_TOKEN);
-    expect(afterRevoke.body, 'a revoked link opens nothing').not.toContain('<rb-dashboard');
+    expect(afterRevoke.body, 'a revoked link opens nothing').not.toContain('<rb-report');
     expect(afterRevoke.status, 'a revoked link must stop working').toBe(404);
     expect(
       afterRevoke.body,
@@ -254,7 +254,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
     const other = await getDashboard(OTHER_REPORT, token);
     const neverIssued = await getDashboard(OTHER_REPORT, NEVER_ISSUED_TOKEN);
 
-    expect(other.body, 'a token for one dashboard opens no other').not.toContain('<rb-dashboard');
+    expect(other.body, 'a token for one dashboard opens no other').not.toContain('<rb-report');
     expect(other.status).toBe(404);
     expect(other.body, 'answered identically, so a wrong guess cannot be told from a wrong report').toBe(
       neverIssued.body,
@@ -304,7 +304,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
     // package (the desktop ships no browser app), so the redirect itself is what is asserted.
     expect(res.status, 'the page is refused, not served').toBe(302);
     expect(res.location).toContain(`/#/login?returnUrl=${encodeURIComponent(`/dashboard/${REPORT}`)}`);
-    expect(res.body).not.toContain('<rb-dashboard');
+    expect(res.body).not.toContain('<rb-report');
     expect(res.body).not.toContain('embed-token=');
     expect(res.body).not.toContain('api-key=');
   });
@@ -312,7 +312,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
   //
   // -- what a share link actually opens ------------------------------------
   //
-  // A dashboard page is a frame. `<rb-dashboard>` fetches the template with the credential the
+  // A dashboard page is a frame. `<rb-report>` fetches the template with the credential the
   // server minted into it, writes it into the page, and then every widget inside that template
   // fetches its own config and its own data on mount, using nothing but the attributes written on
   // that widget. So "the link opens the dashboard" — the tests above — and "the recipient sees the
@@ -547,7 +547,7 @@ test.describe('Embedding and sharing: tokens and share links', () => {
       await revokeAllShareLinks(REPORT);
       const afterRevoke = await getDashboard(REPORT, token);
       expect(afterRevoke.status, 'a reload after revoking lands on the same page a guess does').toBe(404);
-      expect(afterRevoke.body).not.toContain('<rb-dashboard');
+      expect(afterRevoke.body).not.toContain('<rb-report');
     } finally {
       await revokeAllShareLinks(REPORT);
     }

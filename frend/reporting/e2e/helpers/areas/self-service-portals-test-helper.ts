@@ -1605,7 +1605,7 @@ export class SelfServicePortalsTestHelper {
         if (!component) return;
         // Set rowOrder directly on the custom element (accessors={true} creates setter)
         // This triggers reactive PivotData recomputation + re-render.
-        // Do NOT call fetchData() — it re-fetches config and overwrites rowOrder.
+        // Do NOT call reload() — it re-fetches config and overwrites rowOrder.
         component.rowOrder = sortOrder;
       },
       { id: componentId, sortOrder: order }

@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-trend", shadow: "none" }} />
 
+<!-- @component One number of a report, its change against the prior period, and a sparkline. -->
+
 <!--
   rb-trend — KPI + Δ-vs-prior + sparkline.
   Pure SVG sparkline, zero deps.

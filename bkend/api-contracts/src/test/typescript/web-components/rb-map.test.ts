@@ -12,6 +12,6 @@ describeDataWidget({
     'GET /api/reports/dashboard-cfo/data?componentId=revenueByCountry',
   ],
   fetched: { event: 'dataFetched', agrees: rowsAgree('/api/reports/dashboard-cfo/data?componentId=revenueByCountry') },
-  reload: { how: (page, widget) => page.call(widget, 'reload'), request: 'GET /api/reports/dashboard-cfo/data?componentId=revenueByCountry' },
+  reload: { how: (page, widget) => page.call(widget, 'reload'), requests: ['GET /api/reports/dashboard-cfo/data?componentId=revenueByCountry'] },
   failed: 'fetchError',
 });

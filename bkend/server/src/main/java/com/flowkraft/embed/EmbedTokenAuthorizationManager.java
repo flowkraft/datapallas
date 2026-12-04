@@ -128,7 +128,7 @@ public class EmbedTokenAuthorizationManager implements AuthorizationManager<Requ
 	 * two comparisons of a requested report id with a credential's would be two answers, and the wider
 	 * one would decide. It reads nothing from disk and nothing from the request: the list comes from
 	 * the signed token or the stored link, so a {@code reportId} added to a query string, or an
-	 * {@code <rb-dashboard>} added to the page in a browser, admits nothing.
+	 * {@code <rb-report>} added to the page in a browser, admits nothing.
 	 */
 	public static boolean admits(String grantedReportId, List<String> embeddedReports, String requestedReportId) {
 

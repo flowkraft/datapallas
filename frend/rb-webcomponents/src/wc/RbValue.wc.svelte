@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-value", shadow: "none" }} />
 
+<!-- @component One value of a report's rows, formatted, inline in a sentence or a card. -->
+
 <script context="module" lang="ts">
   import type { RbClient } from '../shared/rb-client';
 
@@ -75,6 +77,7 @@
    */
   export let currency: string = 'USD';
   export let reportParams: Record<string, string> = {};
+  export let testMode: boolean = false;
 
   // ============================================================================
   // Mode 1 Prop — data push from parent (e.g., Agora Data Canvas)
@@ -140,7 +143,13 @@
     error = null;
 
     try {
+      // The value's field and format, as its author wrote them (a host's attribute wins).
+      const config: any = await client().config(reportId);
+      const own = (componentId && config?.namedValueOptions?.[componentId]) || config?.valueOptions || {};
+      if (!field && typeof own.field === 'string') field = own.field;
+      if (!format && typeof own.format === 'string') format = own.format;
       const dataQueryParams = reportQuery(reportParams);
+      if (testMode) dataQueryParams.set('testMode', 'true');
       if (componentId) dataQueryParams.set('componentId', componentId);
       const dataResult = await fetchDataCached(client(), reportId, dataQueryParams);
       const rows = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
@@ -156,6 +165,7 @@
     } catch (err: any) {
       error = err.message || 'Failed to load value';
       console.error('[rb-value] fetch error:', err);
+      dispatch('fetchError', { message: error });
     } finally {
       loading = false;
     }
@@ -191,6 +201,8 @@
         const rp = hostEl.getAttribute('report-params');
         if (rp) try { reportParams = JSON.parse(rp); } catch(e) {}
       }
+      const tm = hostEl.getAttribute('test-mode');
+      if (tm === 'true' || tm === '') testMode = true;
     }
 
     // ====================================================================
@@ -209,13 +221,11 @@
 
     // Listen for parameter submit events (from rb-parameters via rb-report).
     // Walk up to find the dashboard/report root and listen for submit.
-    _reportRoot = container?.closest('rb-report') || container?.closest('rb-dashboard') || null;
+    _reportRoot = container?.closest('rb-report') || null;
     if (_reportRoot) {
       _reportRoot.addEventListener('submit', _onReportSubmit as EventListener);
     }
 
-    // Also listen for rb-value-reload custom event (for standalone usage).
-    document.addEventListener('rb-value-reload', _onValueReload as EventListener);
   });
 
   let _reportRoot: Element | null = null;
@@ -224,17 +234,16 @@
     invalidateDataCache();
     fetchAndDisplay();
   };
-  const _onValueReload = (e: CustomEvent) => {
-    if (!e.detail?.reportId || e.detail.reportId === reportId) {
-      if (e.detail?.params) reportParams = { ...reportParams, ...e.detail.params };
-      invalidateDataCache();
-      fetchAndDisplay();
-    }
-  };
+
+  /** Asks for its rows again, with these parameters over its own. */
+  export async function reload(params: Record<string, string> = {}) {
+    if (Object.keys(params).length) reportParams = { ...reportParams, ...params };
+    invalidateDataCache();
+    await fetchAndDisplay();
+  }
 
   onDestroy(() => {
     if (_reportRoot) _reportRoot.removeEventListener('submit', _onReportSubmit as EventListener);
-    document.removeEventListener('rb-value-reload', _onValueReload as EventListener);
   });
 
   // Reactive: if data prop changes after mount (Mode 1), re-extract the value

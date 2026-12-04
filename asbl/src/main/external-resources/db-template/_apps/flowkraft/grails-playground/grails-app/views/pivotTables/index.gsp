@@ -352,11 +352,13 @@ FROM sales GROUP BY Product;
                 });
             }
 
-            // Listen to first rb-pivot-table for shared configDsl
+            // The first rb-pivot-table hands over the shared DSL when its config loads
             var firstComponent = document.querySelector('rb-pivot-table[report-id="piv-examples"]');
-            function updateConfigDisplay() {
-                if (firstComponent && firstComponent.configDsl) {
-                    var escaped = firstComponent.configDsl
+            var configDsl = '';
+            function updateConfigDisplay(event) {
+                configDsl = event.detail.configDsl || '';
+                if (configDsl) {
+                    var escaped = configDsl
                         .replace(/&/g, '&amp;')
                         .replace(/</g, '&lt;')
                         .replace(/>/g, '&gt;');
@@ -366,8 +368,6 @@ FROM sales GROUP BY Product;
             }
             if (firstComponent) {
                 firstComponent.addEventListener('configLoaded', updateConfigDisplay);
-                firstComponent.addEventListener('dataFetched', updateConfigDisplay);
-                setTimeout(updateConfigDisplay, 500);
             }
 
             // Highlight static usage code blocks
@@ -377,7 +377,7 @@ FROM sales GROUP BY Product;
 
             // Copy buttons (page-level)
             document.getElementById('copyConfigBtn').addEventListener('click', function() {
-                copyWithFeedback(this, firstComponent ? firstComponent.configDsl || '' : '');
+                copyWithFeedback(this, configDsl);
             });
             document.getElementById('copyUsageBtn').addEventListener('click', function() {
                 copyWithFeedback(this, document.getElementById('usageCode').innerText);
@@ -386,9 +386,11 @@ FROM sales GROUP BY Product;
             // Sales Overview inner tabs — config display + copy
             var demoPivot = document.getElementById('demoPivot');
             var soConfigCodeEl = document.getElementById('soConfigCode');
-            function updateSoConfig() {
-                if (demoPivot && demoPivot.configDsl) {
-                    var escaped = demoPivot.configDsl
+            var soConfigDsl = '';
+            function updateSoConfig(event) {
+                soConfigDsl = event.detail.configDsl || '';
+                if (soConfigDsl) {
+                    var escaped = soConfigDsl
                         .replace(/&/g, '&amp;')
                         .replace(/</g, '&lt;')
                         .replace(/>/g, '&gt;');
@@ -398,11 +400,9 @@ FROM sales GROUP BY Product;
             }
             if (demoPivot) {
                 demoPivot.addEventListener('configLoaded', updateSoConfig);
-                demoPivot.addEventListener('dataFetched', updateSoConfig);
-                setTimeout(updateSoConfig, 500);
             }
             document.getElementById('copySoConfigBtn').addEventListener('click', function() {
-                copyWithFeedback(this, demoPivot ? demoPivot.configDsl || '' : '');
+                copyWithFeedback(this, soConfigDsl);
             });
             document.getElementById('copySoUsageBtn').addEventListener('click', function() {
                 copyWithFeedback(this, document.getElementById('soUsageCode').innerText);

@@ -1,5 +1,7 @@
 <svelte:options customElement="rb-pivot-table" accessors={true} />
 
+<!-- @component A report's rows as a pivot table or pivot chart, aggregated in the browser or on the server. -->
+
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from 'svelte';
   import { reportQuery } from '../shared/report-query';
@@ -21,7 +23,6 @@
     ValueFilter,
     SortOrder,
     AggregatorFactory,
-    TableClickCallback,
     PivotEngine
   } from './services/pivot-types';
   import { buildServerPivotRequest } from './services/pivot-api';
@@ -121,7 +122,6 @@
   export let menuLimit: number = 500;
   // New props for extensibility
   export let aggregators: Record<string, AggregatorFactory> = {};
-  export let tableClickCallback: TableClickCallback | null = null;
 
   // Server-side processing - engine mode is auto-detected by backend from datasource config
   // "browser" = download all data, aggregate client-side
@@ -139,8 +139,8 @@
   let loading = false;
   let error: string | null = null;
 
-  // Raw DSL source code (exposed for Configuration tab)
-  export let configDsl: string = '';
+  // The DSL source: configLoaded hands it to the host (a Configuration tab shows it).
+  let configDsl = '';
 
   // Server-side pivot response metadata
   let serverMetadata: ServerPivotResponse['metadata'] | null = null;
@@ -340,7 +340,7 @@
       if (asked?.signal.aborted) return;
       error = err.message || 'Failed to execute server-side pivot';
       console.error('[rb-pivot-table] Server-side pivot error:', err);
-      dispatch('error', { message: error });
+      dispatch('fetchError', { message: error });
     } finally {
       if (pivotAsked === asked) {
         pivotAsked = null;
@@ -450,7 +450,7 @@
           // Check if backend returned an error payload (ClickHouse unavailable, SQL error, etc.)
           if (data && data.length === 1 && data[0].ERROR_MESSAGE) {
             error = data[0].ERROR_MESSAGE;
-            dispatch('error', { message: error });
+            dispatch('fetchError', { message: error });
             loading = false;
             return;
           }
@@ -473,7 +473,7 @@
       } catch (err: any) {
         error = err.message || 'Failed to load report';
         console.error('rb-pivot-table self-fetch error:', err);
-        dispatch('error', { message: error });
+        dispatch('fetchError', { message: error });
         loading = false;
         return;
       }
@@ -539,40 +539,20 @@
         destroyChart();
         const html = renderPivotTableHTML(pivotData, {
           heatmapMode: rendererInfo.heatmapMode,
-          clickable: !!tableClickCallback,
           showRowTotals: rowTotals,
           showColTotals: colTotals,
         });
         outputContainer.innerHTML = html;
-        
-        // Wire up click handling if callback provided
-        if (tableClickCallback) {
-          setupTableClickHandler();
-        }
       } else if (isChartRenderer) {
         renderChart();
       }
     } catch (err) {
       console.error('rb-pivot-table render error:', err);
       outputContainer.innerHTML = `<div class="pvtError">Error rendering: ${err}</div>`;
+      dispatch('renderError', { message: String(err) });
     }
   }
   
-  function setupTableClickHandler() {
-    if (!outputContainer || !tableClickCallback) return;
-    
-    const clickableCells = outputContainer.querySelectorAll('.pvtClickable');
-    clickableCells.forEach((cell) => {
-      cell.addEventListener('click', (e) => {
-        const target = e.currentTarget as HTMLElement;
-        const row = target.dataset.row || '';
-        const col = target.dataset.col || '';
-        const value = target.dataset.value || '';
-        tableClickCallback!({ row, col, value }, e as MouseEvent);
-      });
-    });
-  }
-
   async function renderChart() {
     if (!outputContainer) return;
     
@@ -604,6 +584,7 @@
     } catch (err) {
       console.error('Chart.js error:', err);
       outputContainer.innerHTML = `<div class="pvtError">Chart error: ${err}</div>`;
+      dispatch('renderError', { message: String(err) });
     }
   }
 
@@ -926,9 +907,10 @@
   }
 
   // Public method to fetch data with parameters (for use after initial load)
-  export async function fetchData(params: Record<string, any> = {}) {
+  /** Asks for its config and rows again, with these parameters over its own. */
+  export async function reload(params: Record<string, string> = {}) {
     if (!reportId || !apiBaseUrl) {
-      console.warn('rb-pivot-table: fetchData requires reportId and apiBaseUrl');
+      console.warn('rb-pivot-table: reload requires reportId and apiBaseUrl');
       return;
     }
     
@@ -979,7 +961,7 @@
       // Check if backend returned an error payload (ClickHouse unavailable, SQL error, etc.)
       if (data && data.length === 1 && data[0].ERROR_MESSAGE) {
         error = data[0].ERROR_MESSAGE;
-        dispatch('error', { message: error });
+        dispatch('fetchError', { message: error });
         loading = false;
         return;
       }
@@ -994,7 +976,7 @@
       });
     } catch (err: any) {
       error = err.message || 'Failed to fetch data';
-      dispatch('error', { message: error });
+      dispatch('fetchError', { message: error });
     }
     loading = false;
   }

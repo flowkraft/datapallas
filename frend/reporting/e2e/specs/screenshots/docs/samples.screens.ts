@@ -281,7 +281,7 @@ electronBeforeAfterAllTest(
 
       await SelfServicePortalsTestHelper.waitForServerReady(page, DASHBOARD_URL, 30, 2000);
       await page.goto(DASHBOARD_URL, { timeout: 30000, waitUntil: 'networkidle' });
-      await expect(page.locator('rb-dashboard')).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('rb-report')).toBeVisible({ timeout: 10000 });
 
       // ── Exercise the Country filter → Germany (the frame the doc shows) ───────
       await page.selectOption('#country', 'Germany');
@@ -353,7 +353,7 @@ electronBeforeAfterAllTest(
       await page.goto(PIVOTTABLE_URL, { timeout: 30000, waitUntil: 'networkidle' });
 
       // ASSERT the "meat": the pivot host + the DuckDB pivot table actually rendered.
-      await expect(page.locator('rb-dashboard')).toBeVisible({ timeout: 10000 });
+      await expect(page.locator('rb-report')).toBeVisible({ timeout: 10000 });
       await expect(page.locator('text=Northwind Sales PivotTable')).toBeVisible({ timeout: 30000 });
       await expect(page.locator('rb-pivot-table')).toHaveCount(1, { timeout: 15000 });
       await page.waitForTimeout(2500); // let the grid finish aggregating server-side

@@ -94,7 +94,7 @@ async function openRows(root: Element, widget: HTMLElement, type: string, detail
   const componentId = (widget.getAttribute('component-id') || '') + ROWS_COMPONENT_SUFFIX;
   try {
     const rows = await tileRows(widget, { componentId, values });
-    panel.rows = rows;
+    panel.data = rows;
     panel.truncated = rows.length >= DRILL_ROWS_LIMIT;
   } catch (err: any) {
     panel.error = String(err?.message || err || 'The rows behind this could not be read.');

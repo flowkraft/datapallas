@@ -343,7 +343,7 @@ class ShareLinkJourneyTest {
 
 		ResponseEntity<String> afterRevocation = anonymous(HttpMethod.GET, shareUrl, null, null);
 		assertFalse(afterRevocation.getStatusCode() == HttpStatus.OK
-				&& String.valueOf(afterRevocation.getBody()).contains("rb-dashboard"),
+				&& String.valueOf(afterRevocation.getBody()).contains("rb-report"),
 				"a revoked link must not serve the dashboard any more: " + afterRevocation.getStatusCode());
 	}
 
@@ -382,7 +382,7 @@ class ShareLinkJourneyTest {
 		if (body.contains(CONNECTION))
 			leaked.add("  - " + what + " named the connection the dashboard reads: " + body);
 
-		if (body.contains("<rb-dashboard"))
+		if (body.contains("<rb-report"))
 			leaked.add("  - " + what + " served the dashboard page it was refusing: " + body);
 
 		if (body.contains("embed-token="))

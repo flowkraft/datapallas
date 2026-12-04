@@ -608,7 +608,7 @@ test.describe('Dashboard Demos — the gallery of 25 dashboards', () => {
 
       // The same, from inside the page: a dashboard added to the DOM by hand is still refused.
       const added = await reader.evaluate(async (reportId) => {
-        const host = document.createElement('rb-dashboard');
+        const host = document.createElement('rb-report');
         host.setAttribute('report-id', reportId);
         host.setAttribute('api-base-url', '/api');
         const mine = document.getElementById('publishedDashboard');

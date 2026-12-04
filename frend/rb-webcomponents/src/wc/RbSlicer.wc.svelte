@@ -1,5 +1,7 @@
 <svelte:options customElement="rb-slicer" accessors={true} />
 
+<!-- @component The values of one field of a report's rows, to pick: the dashboard's tiles then show only those. -->
+
 <script lang="ts">
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
   import { isSlicerParamName } from '../shared/slicer-selections';
@@ -36,8 +38,6 @@
   /** This widget's client: the address and embed token as they are when it asks. */
   const client = () => rbClient(apiBaseUrl, embedToken);
   export let componentId: string = '';
-  export let connectionId: string = '';
-  export let tableName: string = '';
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
 
@@ -74,10 +74,8 @@
   // boolean, derived here - the single place the word becomes behaviour.
   export let control: 'multiselect' | 'select' = 'multiselect';
   $: multiSelect = control !== 'select';
-  export let height: string = 'auto';                    // 'auto' = grows to fit, max 300px
+  export let height: string | number | undefined = 'auto'; // 'auto' = grows to fit, max 300px
 
-  // Raw DSL source code (exposed for Configuration tab)
-  export let configDsl: string = '';
 
   // ============================================================================
   // External state — set by parent to update visual states (associative exploration)
@@ -111,7 +109,8 @@
     : showSearch;
 
   // Computed: effective height style
-  $: heightStyle = height === 'auto' ? 'max-height: 300px' : `height: ${height}`;
+  $: heightStyle = height === 'auto' || height === undefined ? 'max-height: 300px'
+    : `height: ${typeof height === 'number' ? `${height}px` : height}`;
 
   // Read attributes from host element (web component mode)
   onMount(async () => {
@@ -123,8 +122,10 @@
       if (!apiBaseUrl) apiBaseUrl = hostEl.getAttribute('api-base-url') || '';
       if (!embedToken) embedToken = hostEl.getAttribute('embed-token') || '';
       if (!componentId) componentId = hostEl.getAttribute('component-id') || '';
-      if (!connectionId) connectionId = hostEl.getAttribute('connection-id') || '';
-      if (!tableName) tableName = hostEl.getAttribute('table-name') || '';
+      if (!Object.keys(reportParams).length) {
+        const rp = hostEl.getAttribute('report-params');
+        if (rp) try { reportParams = JSON.parse(rp); } catch (e) {}
+      }
 
       // DSL config attributes
       const sortAttr = hostEl.getAttribute('sort');
@@ -189,7 +190,6 @@
         }
 
         // Store raw DSL for display
-        if (config.slicerDsl) configDsl = config.slicerDsl;
       } catch (e: any) {
         console.warn('rb-slicer: Failed to fetch config', e);
       }
@@ -252,27 +252,7 @@
 
     try {
 
-      if (connectionId && tableName) {
-        // Direct mode: query distinct values via connection.
-        //
-        // No row cap in the SQL. `LIMIT` is rejected outright by SQL Server, Oracle and Db2 - the
-        // slicer's value list came back empty on all three - and this component is handed a
-        // connection, not a vendor, so it cannot write each one's form. The list is cut to
-        // `maxValues` where it is sorted instead (`applySortAndLimit`), which answers the same for
-        // a picker. The canvas and a published dashboard do not take this path: the canvas runs the
-        // vendor's own query (`buildDistinctValuesSql`) and a published slicer reads the rows its
-        // report fetched.
-        const orderClause = sort === 'none' ? '' : ` ORDER BY "${field}" ${sort === 'desc' ? 'DESC' : 'ASC'}`;
-        const sql = `SELECT DISTINCT "${field}" FROM "${tableName}" WHERE "${field}" IS NOT NULL${orderClause}`;
-
-        // The embed token unlocks one report, so direct mode is an author's page: run-sql is an
-        // authoring capability, asked on the browser's own session with its CSRF token. A query
-        // the database refused answers HTTP 200 with `{ error }`, which the client throws too.
-        const result: any = await client().runSql({ connectionId: connectionId, sql });
-        allValues = (result.data || []).map((row: any) => ({ value: String(row[field] ?? '') }));
-        applySortAndLimit();
-
-      } else if (reportId && apiBaseUrl) {
+      if (reportId && apiBaseUrl) {
         // Report mode: fetch data and extract distinct values
         const dataQueryParams = reportQuery(reportParams);
         if (componentId) dataQueryParams.set('componentId', componentId);
@@ -284,6 +264,7 @@
         applySlicerNarrowing();
 
         dispatch('dataFetched', {
+          data: rows,
           totalRows: allValues.length,
           executionTimeMs: dataResult?.executionTimeMs || 0,
           field,
@@ -362,7 +343,9 @@
     });
   }
 
-  export function refresh() {
+  /** Asks for its rows again, with these parameters over its own. */
+  export function reload(params: Record<string, string> = {}) {
+    if (Object.keys(params).length) reportParams = { ...reportParams, ...params };
     loadDistinctValues();
   }
 

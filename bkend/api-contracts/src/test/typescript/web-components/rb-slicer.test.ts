@@ -24,6 +24,6 @@ describeDataWidget({
     'GET /api/reports/dashboard-cfo/data?componentId=revenueByCategory',
   ],
   fetched: { event: 'dataFetched', agrees: slicerValuesAgree },
-  reload: { how: (page, widget) => page.call(widget, 'refresh'), request: 'GET /api/reports/dashboard-cfo/data?componentId=revenueByCategory' },
+  reload: { how: (page, widget) => page.call(widget, 'reload'), requests: ['GET /api/reports/dashboard-cfo/data?componentId=revenueByCategory'] },
   failed: 'fetchError',
 });

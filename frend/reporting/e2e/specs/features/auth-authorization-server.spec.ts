@@ -934,7 +934,7 @@ test.describe('Auth — Server: each role can do its own job', () => {
     });
     expect(page.status, 'a signed-in operator is served the page, not sent to sign in').toBe(200);
     const html = await page.text();
-    expect(html, 'and it really is the dashboard page').toContain('<rb-dashboard');
+    expect(html, 'and it really is the dashboard page').toContain('<rb-report');
     expect(
       html,
       'a session needs no embed token; one here would mean the share path answered instead',
@@ -4131,7 +4131,7 @@ test.describe('Auth — Server: the dashboard viewer', () => {
         redirect: 'manual',
       });
       expect(page.status).toBe(200);
-      expect(await page.text()).toContain('<rb-dashboard');
+      expect(await page.text()).toContain('<rb-report');
     });
 
     await door('the config every rb-* component reads first', async () => {
@@ -4193,7 +4193,7 @@ test.describe('Auth — Server: the dashboard viewer', () => {
     const leaked: string[] = [];
     const saysNothing = (what: string, status: number, body: string) => {
       if (status !== 403) leaked.push(`  - ${what} answered ${status}, not a refusal`);
-      for (const giveaway of ['<rb-dashboard', 'CompanyName', 'companyName', 'revenue', 'conncode'])
+      for (const giveaway of ['<rb-report', 'CompanyName', 'companyName', 'revenue', 'conncode'])
         if (body.includes(giveaway)) leaked.push(`  - ${what} leaked ${giveaway}: ${body.slice(0, 200)}`);
     };
 
@@ -4338,7 +4338,7 @@ test.describe('Auth — Server: the dashboard viewer', () => {
 
       const shared = await getDashboardAnonymously(PIVOT_DASHBOARD, token);
       expect(shared.status, 'the link opens for a caller with no account at all').toBe(200);
-      expect(shared.body, 'and it is the dashboard, not the sign-in page').toContain('<rb-dashboard');
+      expect(shared.body, 'and it is the dashboard, not the sign-in page').toContain('<rb-report');
 
       // The viewer, in no group granting it, is still refused — which is what makes the line above a
       // statement about the link rather than about the dashboard being public.
@@ -5318,7 +5318,7 @@ test.describe('Auth — Server: handing a dashboard to somebody without an accou
   test('(share) publishing puts a dashboard on the server, not on the internet', async () => {
     const anonymous = await getDashboardAnonymously(SHARED_REPORT);
     expect(anonymous.body, 'a published dashboard is private until somebody shares it').not.toContain(
-      '<rb-dashboard',
+      '<rb-report',
     );
 
     // Turned away, but not into a dead end: whoever opened the link in a browser is a reader, so they
@@ -5347,7 +5347,7 @@ test.describe('Auth — Server: handing a dashboard to somebody without an accou
 
     const shared = await getDashboardAnonymously(SHARED_REPORT, token);
     expect(shared.status, 'the whole point of the feature').toBe(200);
-    expect(shared.body, 'and it really is the dashboard page').toContain('<rb-dashboard');
+    expect(shared.body, 'and it really is the dashboard page').toContain('<rb-report');
   });
 
   test('(share) an ADMIN shares too, by inheriting the rung that may', async () => {

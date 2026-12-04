@@ -11,6 +11,6 @@ describeDataWidget({
     'GET /api/reports/piv-examples/data?componentId=salesByRegionSum',
   ],
   fetched: { event: 'dataFetched', agrees: rowsAgree('/api/reports/piv-examples/data?componentId=salesByRegionSum') },
-  reload: { how: (page, widget) => page.call(widget, 'fetchData'), request: 'GET /api/reports/piv-examples/data?componentId=salesByRegionSum' },
-  failed: 'error',
+  reload: { how: (page, widget) => page.call(widget, 'reload'), requests: ['GET /api/reports/piv-examples/data?componentId=salesByRegionSum'] },
+  failed: 'fetchError',
 });

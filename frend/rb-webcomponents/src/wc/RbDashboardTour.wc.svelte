@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-dashboard-tour", shadow: "none" }} />
 
+<!-- @component The "Take the Tour" button of a dashboard: one button that walks the reader through the whole page. -->
+
 <!--
   rb-dashboard-tour — the "Take the Tour" button of a dashboard: one button above the whole page that
   starts a guided walk through what the dashboard can do (see shared/dashboard-tour.ts).

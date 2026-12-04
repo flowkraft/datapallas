@@ -100,7 +100,20 @@
       "* options": "each widget that wraps a library takes its settings as one options object, typed for that widget (the README's Conventions, Web components)",
       "rb-pivot-table rows": "pivottable.js's word, which its users know (the README's Conventions, Web components)",
       "rb-pivot-table cols": "pivottable.js's word, which its users know (the README's Conventions, Web components)",
-      "rb-pivot-table vals": "pivottable.js's word, which its users know (the README's Conventions, Web components)"
+      "rb-pivot-table vals": "pivottable.js's word, which its users know (the README's Conventions, Web components)",
+      "rb-chart data": "Chart.js's own data object ({ labels, datasets }), which its users know; the rows come with dataFetched",
+      "rb-tabulator columns": "Tabulator's column definitions, which its users know",
+      "rb-parameters component-id": "the form shows the parameters of the whole report, not of one component",
+      "rb-parameters report-params": "it is where the values come from: setValues and the page URL give it values",
+      "rb-parameters test-mode": "it reads the config, never the rows test data would change",
+      "rb-parameters dataFetched": "it reads the config, never the rows: configLoaded says what it got",
+      "rb-parameters renderError": "its form is Svelte markup: nothing it draws calls a library that can fail",
+      "rb-report component-id": "it shows the whole report, not one component",
+      "rb-report report-params": "its own parameters form, or the page URL, gives the values",
+      "rb-report test-mode": "a published report shows its live rows; test data is the author's preview in the configuration screens",
+      "rb-report renderError": "its tables, charts and tiles draw themselves, and each says renderError",
+      "rb-slicer renderError": "its list is Svelte markup: nothing it draws calls a library that can fail",
+      "rb-value renderError": "one formatted value in a span: nothing it draws can fail"
     },
     "java": {
       "PivotRequest rows": "a pivot's row axis, pivottable.js's word (the same exception as rb-pivot-table's rows)"

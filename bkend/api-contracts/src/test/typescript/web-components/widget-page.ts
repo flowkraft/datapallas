@@ -106,11 +106,6 @@ export class WidgetPage {
     return Reflect.apply(called, widget, args);
   }
 
-  /** Sends an event on the page's document, as a host page's script does. */
-  announce(name: string, detail: object): void {
-    this.window.document.dispatchEvent(new this.window.CustomEvent(name, { detail }));
-  }
-
   /** The first event of this name, once it has come (or fails after the wait). */
   async event(name: string, wait = 15_000): Promise<SentEvent> {
     await this.until(`the event ${name}`, () => this.events.some((event) => event.name === name), wait);

@@ -178,7 +178,7 @@ public class DashboardFileGenerator {
         // names a theme and the palette comes from it, and on somebody else's site or straight off
         // disk, where nothing names a theme and the page looks exactly as it did (D10).
         return "<meta charset=\"utf-8\">\n" +
-               // A dashboard its author set to refresh says how often on its root, where rb-dashboard
+               // A dashboard its author set to refresh says how often on its root, where rb-report
                // reads it (#22). Nothing at all on every other dashboard, which is written as it was.
                // So does one with a colour set for all its charts (#31), where rb-chart reads it.
                "<div class=\"rb-dashboard-root\""
@@ -358,7 +358,7 @@ public class DashboardFileGenerator {
 
     /**
      * The words a data widget's tile shows when its query answers no rows (#30), set in its Display
-     * tab, on the tile itself ({@code data-no-data}); rb-dashboard shows them in the widget's place.
+     * tab, on the tile itself ({@code data-no-data}); rb-report shows them in the widget's place.
      * A widget with none set is written as it always was.
      */
     private static String withNoDataMessage(Map<String, Object> w, String html) {
@@ -458,8 +458,8 @@ public class DashboardFileGenerator {
             }
             case "slicer" -> {
                 yield String.format(
-                    "    <div class=\"grid-item\" style=\"%s\">\n      <rb-slicer %s field=\"%s\" table-name=\"%s\" connection-code=\"\"></rb-slicer>\n    </div>",
-                    style, attrs, escapeHtmlAttr(slicerField(w)), visualQueryTable(w));
+                    "    <div class=\"grid-item\" style=\"%s\">\n      <rb-slicer %s field=\"%s\"></rb-slicer>\n    </div>",
+                    style, attrs, escapeHtmlAttr(slicerField(w)));
             }
             // A divider is a line between tiles, not a tile: no card behind it (background, border,
             // padding), so it does not read as an empty one; the line runs across the middle of its row.

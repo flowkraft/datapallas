@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-detail", shadow: "none" }} />
 
+<!-- @component One record of a report's rows, as its fields and their values. -->
+
 <!--
   rb-detail — single-row record viewer. Renders all columns of the first row
   as a key/value list.

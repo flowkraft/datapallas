@@ -3293,7 +3293,7 @@ pivotTable {
 
   getUsageScriptNumber(): number {
     // Dashboard mode renders only two sections before the script tag:
-    // 1. rb-dashboard, 2. shareable URL — the component-based numbering
+    // 1. rb-report, 2. shareable URL — the component-based numbering
     // below counts sections that dashboard mode never shows.
     if (this.isDashboardOutputType()) return 3;
     return this.getUsageRbReportNumber() + 1;
@@ -3336,7 +3336,7 @@ pivotTable {
     const webComponentsBaseUrl = this.getWebComponentsBaseUrl();
     const entityCodeAttr = this.getEntityCodeAttribute();
 
-    // Dashboard mode: simplified example with rb-dashboard only
+    // Dashboard mode: simplified example with rb-report only
     if (this.isDashboardOutputType()) {
       return `<!DOCTYPE html>
 <html lang="en">
@@ -3350,10 +3350,10 @@ pivotTable {
   <h1>Dashboard: ${reportId}</h1>
 
   <!-- Dashboard -->
-  <rb-dashboard
+  <rb-report
     report-id="${reportId}"
     api-base-url="${apiBaseUrl}">
-  </rb-dashboard>
+  </rb-report>
 
 </body>
 </html>`;
@@ -3476,8 +3476,8 @@ pivotTable {
   }
 
   copyUsageRbDashboard() {
-    const html = `<rb-dashboard\n  report-id="${this.getCurrentReportCode()}"\n  api-base-url="${this.getApiBaseUrl()}">\n</rb-dashboard>`;
-    this._copyToClipboard(html, 'rb-dashboard snippet');
+    const html = `<rb-report\n  report-id="${this.getCurrentReportCode()}"\n  api-base-url="${this.getApiBaseUrl()}">\n</rb-report>`;
+    this._copyToClipboard(html, 'rb-report snippet');
   }
 
   getDashboardUrl(): string {

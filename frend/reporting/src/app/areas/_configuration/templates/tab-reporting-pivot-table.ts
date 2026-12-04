@@ -20,7 +20,7 @@ export const tabReportingPivotTableTemplate = `<ng-template
                         [reportParams]="previewParams || {}"
                         [testMode]="true"
                         (dataFetched)="onPivotDataFetched($any($event))"
-                        (error)="onPivotFetchError($any($event))"
+                        (fetchError)="onPivotFetchError($any($event))"
                       ></rb-pivot-table>
                     }
                   </div>

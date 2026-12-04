@@ -61,8 +61,8 @@ class DashboardDemosGalleryTest {
 					"<a id=\"lnkHowBuilt-" + id + "\" href=\""
 							+ DashboardDemosGallery.field(demo, "howItWasBuiltUrl")
 							+ "\" target=\"_blank\" rel=\"noopener\">",
-					"<rb-dashboard report-id=\"" + demo.galleryReportId()
-							+ "\" api-base-url=\"/api\" lazy show-stories></rb-dashboard>",
+					"<rb-report report-id=\"" + demo.galleryReportId()
+							+ "\" api-base-url=\"/api\" lazy show-stories></rb-report>",
 					"style=\"min-height: " + demo.index().get("heightPx") + "px\""))
 				if (count(card, needed) != 1)
 					wrong.add(id + ": " + count(card, needed) + " of [" + needed + "]");
@@ -75,7 +75,7 @@ class DashboardDemosGalleryTest {
 
 		assertTrue(wrong.isEmpty(), "the cards are not what the index says:\n" + String.join("\n", wrong));
 		assertEquals(25, count(cards, "<div class=\"card\""), "one card per demo");
-		assertEquals(25, count(cards, "<rb-dashboard "), "one dashboard per card");
+		assertEquals(25, count(cards, "<rb-report "), "one dashboard per card");
 	}
 
 	@Test

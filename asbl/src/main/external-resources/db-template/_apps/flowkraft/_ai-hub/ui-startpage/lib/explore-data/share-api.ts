@@ -121,7 +121,7 @@ export function absoluteShareUrl(url: string): string {
 
 /**
  * A short-lived embed token for one dashboard (`POST /api/embed/token`), carrying the same locks and
- * attributes a share link would. It is what the embed code hands `<rb-dashboard>`. A portal that
+ * attributes a share link would. It is what the embed code hands `<rb-report>`. A portal that
  * embeds the dashboard for real mints a fresh one for each page view with the same call, server to
  * server, so no token outlives the page it was minted for.
  */
@@ -145,11 +145,11 @@ export function embedSnippet(reportId: string, token: string): string {
   const server = serverBaseUrl();
   return [
     `<script src="${server}/rb-webcomponents/rb-webcomponents.umd.js"></script>`,
-    `<rb-dashboard`,
+    `<rb-report`,
     `  report-id="${reportId}"`,
     `  api-base-url="${server}/api"`,
     `  embed-token="${token}">`,
-    `</rb-dashboard>`,
+    `</rb-report>`,
   ].join("\n");
 }
 

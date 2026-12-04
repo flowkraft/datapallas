@@ -21,7 +21,7 @@ import com.flowkraft.reporting.services.ReportingService;
  *
  * <h2>Why this exists</h2>
  * A gallery page is one published dashboard whose template is mostly other dashboards: twenty-five
- * {@code <rb-dashboard report-id="…">} tags. A share link or an embed token opens one report, so
+ * {@code <rb-report report-id="…">} tags. A share link or an embed token opens one report, so
  * without this the page would render and every tile inside it would be refused - the half-rendered
  * screen the embed design exists to prevent. The list this returns is what widens a credential, by
  * one rule and in one place: {@code EmbedTokenAuthorizationManager.admits}.
@@ -48,12 +48,12 @@ public class EmbeddedReports {
 	private static final Logger log = LoggerFactory.getLogger(EmbeddedReports.class);
 
 	/**
-	 * A dashboard or a report tag, with its attributes. Deliberately a regex and not an HTML parser:
+	 * A report tag, with its attributes. Deliberately a regex and not an HTML parser:
 	 * the answer is only ever used to <em>widen</em> a credential, and a tag spelled in a way this
 	 * misses costs a tile that asks the viewer to sign in, while a parser dragged in for it would be a
 	 * new dependency on the authorisation path.
 	 */
-	private static final Pattern WIDGET_TAG = Pattern.compile("<rb-(?:dashboard|report)\\b([^>]*)>",
+	private static final Pattern WIDGET_TAG = Pattern.compile("<rb-report\\b([^>]*)>",
 			Pattern.CASE_INSENSITIVE);
 
 	private static final Pattern REPORT_ID_ATTRIBUTE = Pattern
@@ -65,7 +65,7 @@ public class EmbeddedReports {
 	private ReportingService reportingService;
 
 	/**
-	 * @return the report ids of the {@code <rb-dashboard>} and {@code <rb-report>} tags in this
+	 * @return the report ids of the {@code <rb-report>} tags in this
 	 *         report's published template: in the order the page lists them, each one once, never
 	 *         including {@code reportId} itself, and empty whenever the template cannot be read or
 	 *         embeds nothing

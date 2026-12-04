@@ -126,11 +126,13 @@
                 });
             }
 
-            // Listen to first rb-chart for shared configDsl
+            // The first rb-chart hands over the shared DSL when its config loads
             var firstComponent = document.querySelector('rb-chart[report-id="charts-examples"]');
-            function updateConfigDisplay() {
-                if (firstComponent && firstComponent.configDsl) {
-                    var escaped = firstComponent.configDsl
+            var configDsl = '';
+            function updateConfigDisplay(event) {
+                configDsl = event.detail.configDsl || '';
+                if (configDsl) {
+                    var escaped = configDsl
                         .replace(/&/g, '&amp;')
                         .replace(/</g, '&lt;')
                         .replace(/>/g, '&gt;');
@@ -140,8 +142,6 @@
             }
             if (firstComponent) {
                 firstComponent.addEventListener('configLoaded', updateConfigDisplay);
-                firstComponent.addEventListener('dataFetched', updateConfigDisplay);
-                setTimeout(updateConfigDisplay, 500);
             }
 
             // Highlight static usage code block
@@ -150,7 +150,7 @@
 
             // Copy buttons
             document.getElementById('copyConfigBtn').addEventListener('click', function() {
-                copyWithFeedback(this, firstComponent ? firstComponent.configDsl || '' : '');
+                copyWithFeedback(this, configDsl);
             });
             document.getElementById('copyUsageBtn').addEventListener('click', function() {
                 copyWithFeedback(this, document.getElementById('usageCode').innerText);

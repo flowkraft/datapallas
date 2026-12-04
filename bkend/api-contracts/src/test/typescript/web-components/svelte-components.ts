@@ -73,6 +73,11 @@ export class Component {
     return node && this.source.slice(node.start, node.end).replace(/\s+/g, ' ').trim();
   }
 
+  /** Its purpose in one line: Svelte's component comment, `<!-- @component … -->`. */
+  purpose(): string | undefined {
+    return /<!--\s*@component\s+(.*?)\s*-->/.exec(this.source)?.[1];
+  }
+
   tag(): string {
     const declared = /customElement=(?:"([^"]+)"|\{\{\s*tag:\s*"([^"]+)")/.exec(this.source);
     const tag = declared?.[1] ?? declared?.[2];
@@ -274,6 +279,7 @@ export function declaredApi(): object {
           name: file.replace('.wc.svelte', ''),
           customElement: true,
           tagName: component.tag(),
+          ...(component.purpose() ? { description: component.purpose() } : {}),
           attributes,
           members: [
             ...props.map((prop) => ({

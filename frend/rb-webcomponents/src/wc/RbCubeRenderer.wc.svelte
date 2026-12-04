@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-cube-renderer", shadow: "none" }} />
 
+<!-- @component A cube's fields as a tree to tick, and the answer to the question ticked: in the cube editor's preview, on a published dashboard, or on the author's own cube. -->
+
 <script lang="ts">
   /**
    * The cube's field tree: what a person ticks to ask a question of a cube.
@@ -102,7 +104,7 @@
    * the bindings the widget's own entry declares. A value nothing is bound to changes nothing, and
    * `*` - what All travels as - is no filter at all.
    */
-  export let reportParams: any = null;
+  export let reportParams: Record<string, string> = {};
   /**
    * R3: the view this widget was showing a moment ago, carried across the replacement
    * `rb-parameters` does when the viewer hits Reload.
@@ -3039,7 +3041,7 @@
       if (!cubeId) cubeId = hostEl.getAttribute('cube-id') || '';
       if (!defaultFields) defaultFields = hostEl.getAttribute('default-fields') || '';
       if (!display) display = hostEl.getAttribute('display') || '';
-      if (!reportParams) reportParams = hostEl.getAttribute('report-params') || '';
+      if (!Object.keys(paramsOf(reportParams)).length) reportParams = paramsOf(hostEl.getAttribute('report-params'));
       if (!localState) localState = hostEl.getAttribute('local-state') || '';
       if (!readOnly && hostEl.hasAttribute('read-only')) {
         readOnly = hostEl.getAttribute('read-only') !== 'false';
@@ -3583,7 +3585,7 @@
 
   <!-- W4.6: the rows behind the number that was clicked, in the panel every drill opens (#21) -->
   {#if drillOpen}
-    <rb-drill-rows idPrefix="cubeDrill" closeId="btnDrillClose" heading={drillTitle} rows={drillRows}
+    <rb-drill-rows idPrefix="cubeDrill" closeId="btnDrillClose" heading={drillTitle} data={drillRows}
                    columns={drillColumns} loading={drillLoading} error={drillError} truncated={drillTruncated}
                    on:close={closeDrill}></rb-drill-rows>
   {/if}

@@ -7056,7 +7056,7 @@ test('(canvas mechanics) M96 A runaway widget says so instead of hanging', async
 });
 
 // #39: the Share dialog hands out the code a web page pastes to show the dashboard - the components'
-// <script> and an <rb-dashboard> carrying an embed token minted with the dialog's own locks.
+// <script> and an <rb-report> carrying an embed token minted with the dialog's own locks.
 test('(canvas mechanics) M97 The Share dialog gives the embed code, with an embed token', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   let reportId: string | undefined;
@@ -7091,7 +7091,7 @@ test('(canvas mechanics) M97 The Share dialog gives the embed code, with an embe
       await codeBox.waitFor({ state: 'visible', timeout: 15_000 });
       const code = await codeBox.inputValue();
       expect(code, 'the code loads the components').toContain('/rb-webcomponents/rb-webcomponents.umd.js"></script>');
-      expect(code, 'the code is the dashboard tag').toContain(`<rb-dashboard\n  report-id="${reportId}"`);
+      expect(code, 'the code is the dashboard tag').toContain(`<rb-report\n  report-id="${reportId}"`);
       const token = /embed-token="([^"]+)"/.exec(code)?.[1];
       expect(token, 'the code carries an embed token').toBeTruthy();
       await page.locator('#btnCopyEmbedCode').click();

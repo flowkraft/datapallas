@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What the canvas's dashboard settings put into the published template (#22): a dashboard set to
- * refresh says how often on its root, where rb-dashboard reads it, and every other dashboard is
+ * refresh says how often on its root, where rb-report reads it, and every other dashboard is
  * written exactly as before.
  */
 class DashboardSettingsExportTest {

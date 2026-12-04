@@ -136,7 +136,7 @@ public class ReportFullConfigDto {
      * A cube's hints travel with its metadata the same way.
      *
      * Absent, not null, when the report's folder holds no stories file: every dashboard that has
-     * none answers exactly as it did before. &lt;rb-dashboard show-stories&gt; is the only reader.
+     * none answers exactly as it did before. &lt;rb-report show-stories&gt; is the only reader.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public JsonNode stories;

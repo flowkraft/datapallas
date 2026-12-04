@@ -1,5 +1,7 @@
 <svelte:options customElement={{ tag: "rb-progress", shadow: "none" }} />
 
+<!-- @component One number of a report against its goal, as a bar. -->
+
 <!--
   rb-progress — value vs goal as a horizontal bar with overflow handling.
   Pure SVG/CSS, zero deps.

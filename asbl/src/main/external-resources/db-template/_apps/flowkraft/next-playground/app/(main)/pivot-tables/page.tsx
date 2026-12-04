@@ -87,14 +87,12 @@ function SalesOverviewSection({ copyFn, copiedKey, embedToken }: { copyFn: (text
   useEffect(() => {
     const el = document.getElementById("demoPivot") as any
     if (!el) return
-    const handler = () => { if (el.configDsl) setSoConfigDsl(el.configDsl) }
-    el.addEventListener("configLoaded", handler)
-    el.addEventListener("dataFetched", handler)
-    setTimeout(handler, 500)
-    return () => {
-      el.removeEventListener("configLoaded", handler)
-      el.removeEventListener("dataFetched", handler)
+    const handler = (e: Event) => {
+      const dsl: unknown = e instanceof CustomEvent ? e.detail?.configDsl : undefined
+      if (typeof dsl === "string" && dsl) setSoConfigDsl(dsl)
     }
+    el.addEventListener("configLoaded", handler)
+    return () => el.removeEventListener("configLoaded", handler)
   }, [])
 
   const soTabClass = (tab: SoTab) =>
@@ -315,19 +313,17 @@ export default function PivotTablesPage() {
     return () => window.removeEventListener("rb-components-loaded", handleLoaded)
   }, [])
 
-  // Listen to first rb-pivot-table for shared configDsl
+  // The first rb-pivot-table hands over the shared DSL when its config loads
   useEffect(() => {
     if (!isReady) return
     const el = document.querySelector('rb-pivot-table[report-id="piv-examples"]') as any
     if (!el) return
-    const handler = () => { if (el.configDsl) setConfigDsl(el.configDsl) }
-    el.addEventListener("configLoaded", handler)
-    el.addEventListener("dataFetched", handler)
-    setTimeout(handler, 500)
-    return () => {
-      el.removeEventListener("configLoaded", handler)
-      el.removeEventListener("dataFetched", handler)
+    const handler = (e: Event) => {
+      const dsl: unknown = e instanceof CustomEvent ? e.detail?.configDsl : undefined
+      if (typeof dsl === "string" && dsl) setConfigDsl(dsl)
     }
+    el.addEventListener("configLoaded", handler)
+    return () => el.removeEventListener("configLoaded", handler)
   }, [isReady])
 
   const copyToClipboard = useCallback(async (text: string, key: string) => {

@@ -114,7 +114,7 @@ public class ShareTokenService {
 	 * the page afterwards - taking a dashboard off it, or adding one - changes nothing about a link
 	 * somebody already holds. Revoke it and create a new one; the share dialog lists them.
 	 *
-	 * @param embeddedReports the report ids of the page's own {@code <rb-dashboard>} tags, as
+	 * @param embeddedReports the report ids of the page's own {@code <rb-report>} tags, as
 	 *                        {@link EmbeddedReports} returns them; null or empty creates exactly the
 	 *                        link the overload above does, and so does every link created before this
 	 *                        column existed
