@@ -2,8 +2,9 @@
 //
 // TWO CREDENTIALS, AND THE DIFFERENCE MATTERS
 //
-//   RB_API_KEY  — this application's own long-lived credential. It authenticates as an
-//                 ADMINISTRATOR. Server-side only: note there is no NEXT_PUBLIC_ prefix, because
+//   DATAPALLAS_TOKEN — this application's own long-lived credential, a DataPallas machine token
+//                 that can only mint embed tokens (role EMBED_ISSUER). An administrator issues it
+//                 once (.env.example shows how). Server-side only: note there is no NEXT_PUBLIC_ prefix, because
 //                 Next inlines any NEXT_PUBLIC_ value straight into the browser bundle, where every
 //                 visitor can read it.
 //
@@ -14,38 +15,10 @@
 // That is the point of signed embedding, and why these demo portals stay friction-free even when
 // DataPallas Server has authentication switched on.
 
-/**
- * This application's own credential, read from the DataPallas installation that docker-compose
- * mounts read-only at /app/config.
- *
- * Read from the file rather than copied into an environment variable: both applications run on the
- * same machine, so the file is the single source of truth and there is nothing to keep in sync. The
- * RB_API_KEY environment variable still wins when set, for deployments that are not co-located.
- *
- * Server-side only. Never import this into a client component.
- */
-function readApiKey(): string {
-  if (process.env.RB_API_KEY) return process.env.RB_API_KEY
-
-  try {
-    // Must match ApiKeyManager, which writes config/_internal/api-key.txt.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const fs = require("fs") as typeof import("fs")
-    const key = fs.readFileSync("/app/config/_internal/api-key.txt", "utf8").trim()
-    if (key) return key
-  } catch {
-    console.warn(
-      "[rb-config] No DataPallas API key at /app/config/_internal/api-key.txt — is config/ " +
-        "mounted? Calling DataPallas without an API key, which a DataPallas Server rejects.",
-    )
-  }
-
-  return ""
-}
-
-const RB_API_KEY = readApiKey()
-// Send the header only when there is a key.
-const API_KEY_HEADER: Record<string, string> = RB_API_KEY ? { "X-API-Key": RB_API_KEY } : {}
+// Server-side only. Never import this into a client component.
+const DATAPALLAS_TOKEN = process.env.DATAPALLAS_TOKEN?.trim() ?? ""
+// Send the header only when there is a token.
+const TOKEN_HEADER: Record<string, string> = DATAPALLAS_TOKEN ? { "X-API-Key": DATAPALLAS_TOKEN } : {}
 
 export const rbConfig = {
   // Safe for the browser: it is only a URL.
@@ -94,7 +67,7 @@ async function fetchFromServer(endpoint: string, init: RequestInit): Promise<Res
 /**
  * Mint a token that lets the embedded components on this page read ONE report.
  *
- * Call from a Server Component or Route Handler — never from the browser, since it uses the API key.
+ * Call from a Server Component or Route Handler — never from the browser, since it uses this app's token.
  *
  * Returns "" when DataPallas is unreachable or does not require a token (DataPallas Desktop), so a
  * page still renders instead of failing: the components then simply send no token.
@@ -108,12 +81,18 @@ export async function mintEmbedToken(reportId: string): Promise<string> {
   try {
     const response = await fetchFromServer("/embed/token", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...API_KEY_HEADER },
+      headers: { "Content-Type": "application/json", ...TOKEN_HEADER },
       body: JSON.stringify({ reportId }),
       cache: "no-store",
     })
 
-    if (!response.ok) return ""
+    if (!response.ok) {
+      console.warn(
+        `[rb-config] Could not mint an embed token for '${reportId}': HTTP ${response.status}` +
+          (DATAPALLAS_TOKEN ? "" : " (no DATAPALLAS_TOKEN set)"),
+      )
+      return ""
+    }
 
     const body = (await response.json()) as { token?: string; expiresInSeconds?: number }
     if (!body.token) return ""
@@ -134,15 +113,16 @@ export async function mintEmbedToken(reportId: string): Promise<string> {
 const tokenCache = new Map<string, { token: string; expiresAtMs: number }>()
 
 /**
- * Server-to-server call to the DataPallas API, authenticated with this application's API key.
+ * Server-to-server call to the DataPallas API, authenticated with this application's token. That
+ * token only mints embed tokens: a call to anything else needs a token issued with the role it needs.
  *
- * Server-side only — it carries the administrator credential. Anything the browser needs should go
+ * Server-side only — it carries this application's credential. Anything the browser needs should go
  * through an embed token or a Route Handler in this app.
  */
 export async function rbFetch(endpoint: string, options?: RequestInit) {
   const headers = {
     "Content-Type": "application/json",
-    ...API_KEY_HEADER,
+    ...TOKEN_HEADER,
     ...options?.headers,
   }
 

@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Read, create and change the Data Canvases of /explore-data through the DataPallas backend's /api/canvases
-(see ../SKILL.md). python3 standard library only. The installation's API key is read from its file and sent as
-X-API-Key; it is never printed."""
-import argparse, json, os, sys, urllib.error, urllib.parse, urllib.request
+(see ../SKILL.md). python3 standard library only. The skills' own machine token (agent-skills, REPORT_AUTHOR, which
+DataPallas writes at its start) is read from its file and sent as X-API-Key; it is never printed."""
+import argparse
+import json
+import os
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
 
 
 def base_url():
@@ -10,7 +16,7 @@ def base_url():
 
 
 def api_key():
-    path = os.environ.get("DATAPALLAS_API_KEY_FILE", "/datapallas/config/_internal/api-key.txt")
+    path = os.environ.get("DATAPALLAS_TOKEN_FILE", "/datapallas/config/_internal/tokens/agent-skills.txt")
     try:
         with open(path, encoding="utf-8") as f:
             return f.read().strip()

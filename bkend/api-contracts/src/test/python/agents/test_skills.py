@@ -10,6 +10,7 @@ import re
 import sys
 import threading
 import urllib.request
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -179,11 +180,16 @@ class TestTheKeyProxysDoorsToTheAgora:
 
 class TestTheCanvasesSkillAgainstTheStartedServer:
     def test_it_creates_reads_and_changes_a_canvas_through_endpoints_the_server_has(self, sent, monkeypatch, tmp_path, capsys):
-        # given: the installation's key in its file, as the Agora's container has it
+        # given: a machine token with the skills' role (REPORT_AUTHOR) in its file, as the Agora's container has its own
         server = started_server()
-        (tmp_path / "api-key.txt").write_text(server["apiKey"], encoding="utf-8")
+        installation = {"X-API-Key": server["apiKey"], "Content-Type": "application/json"}
+        name = f"canvases-skill-{uuid.uuid4().hex[:8]}"
+        issued = json.load(urllib.request.urlopen(urllib.request.Request(
+            f"{server['baseUrl']}/api/iam/tokens", data=json.dumps({"name": name, "role": "REPORT_AUTHOR"}).encode(),
+            headers=installation, method="POST")))
+        (tmp_path / "token.txt").write_text(issued["token"], encoding="utf-8")
         monkeypatch.setenv("DP_API_URL", f"{server['baseUrl']}/api")
-        monkeypatch.setenv("DATAPALLAS_API_KEY_FILE", str(tmp_path / "api-key.txt"))
+        monkeypatch.setenv("DATAPALLAS_TOKEN_FILE", str(tmp_path / "token.txt"))
         (tmp_path / "changes.json").write_text(json.dumps({"description": "Made by the skill",
                                                            "state": {"widgets": [], "parametersConfig": {"parameters": []}}}))
         (tmp_path / "selection.json").write_text(json.dumps({"dimensions": ["Customers.Country"], "measures": []}))
@@ -199,7 +205,9 @@ class TestTheCanvasesSkillAgainstTheStartedServer:
         ]
         canvases.main(["cube-sql", "no-such-cube", "--connection", "x", "--selection", str(tmp_path / "selection.json")])
         urllib.request.urlopen(urllib.request.Request(f"{server['baseUrl']}/api/canvases/{made['id']}",
-                                                      headers={"X-API-Key": server["apiKey"]}, method="DELETE"))
+                                                      headers=installation, method="DELETE"))
+        urllib.request.urlopen(urllib.request.Request(f"{server['baseUrl']}/api/iam/tokens/{name}",
+                                                      headers=installation, method="DELETE"))
 
         # then
         assert exit_codes == [0, 0, 0]

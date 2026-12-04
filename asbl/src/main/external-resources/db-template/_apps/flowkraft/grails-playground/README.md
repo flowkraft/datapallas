@@ -92,9 +92,21 @@ docker-compose down
 ## Embedded reports and their tokens
 
 The pages embed DataPallas components with an `embed-token` that `RbUtils.embedToken(reportId)`
-mints on this app's server, signed with the DataPallas API key. That key can read every report, so
-`embedToken` mints only for the reports listed in `datapallas.embed.reports` (`application.yml`);
-add yours there when a page starts showing it.
+mints on this app's server with its own DataPallas token (`DATAPALLAS_TOKEN`). That token can mint
+for every report, so `embedToken` mints only for the reports listed in `datapallas.embed.reports`
+(`application.yml`); add yours there when a page starts showing it.
+
+An administrator issues the token once, with the one role that only mints embed tokens
+(`datapallas.bat` on Windows, `docker exec datapallas-server ./datapallas.sh ...` in Docker):
+
+```bash
+datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER
+```
+
+and sets it as `DATAPALLAS_TOKEN`, in the `.env` file beside `docker-compose.yml` or in the
+environment. Without it a DataPallas Server refuses to mint and the embedded components render empty.
+`system token list` shows when it was last used; `system token revoke --name grails-playground`
+withdraws it.
 
 A real portal checks its own signed-in user first, before it mints anything: only for the reports
 that user may see, and with their locked parameters and attributes in the token.
@@ -105,6 +117,7 @@ that user may see, and with their locked parameters and attributes in the token.
 |----------|-------------|---------|
 | `SERVER_PORT` | Application port | `8080` |
 | `GRAILS_ENV` | Grails environment | `development` |
+| `DATAPALLAS_TOKEN` | This app's DataPallas token, role EMBED_ISSUER (see above) | none |
 | `STRIPE_SECRET_KEY` | Stripe API secret key | `sk_test_placeholder` |
 | `STRIPE_PUBLISHABLE_KEY` | Stripe publishable key | `pk_test_placeholder` |
 | `PAYPAL_CLIENT_ID` | PayPal client ID | `ATe_placeholder` |

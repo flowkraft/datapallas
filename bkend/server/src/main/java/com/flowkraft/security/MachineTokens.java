@@ -176,6 +176,15 @@ public class MachineTokens {
 	 * when it was last used.
 	 */
 	public Optional<MachineToken> accept(String token) {
+		return lookUp(token, true);
+	}
+
+	/** The live token this is, without noting a use: for checking that a token kept in a file is still good. */
+	public Optional<MachineToken> live(String token) {
+		return lookUp(token, false);
+	}
+
+	private Optional<MachineToken> lookUp(@Nullable String token, boolean noting) {
 		if (token == null || !token.startsWith(TOKEN_PREFIX))
 			return Optional.empty();
 
@@ -188,7 +197,7 @@ public class MachineTokens {
 				if (!rs.next())
 					return Optional.empty();
 				MachineToken found = tokenOf(rs);
-				if (isStale(found.lastUsedAt()))
+				if (noting && isStale(found.lastUsedAt()))
 					noteUse(conn, rs.getLong("id"));
 				return Optional.of(found);
 			}

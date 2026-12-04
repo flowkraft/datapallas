@@ -29,7 +29,7 @@ rest | anyone | none | /, /index.html, /favicon.ico, /assets/**, /lib/frend/**, 
 websocket | person | session cookie | /api/ws/**
 websocket | machine | X-API-Key, or ?access_token=, with the installation key or a machine token | /api/ws/**
 agora | person | the DataPallas session cookie, which the Agora asks /api/auth/me about | every route agora/routes.txt and agents/routes.txt do not mark open
-agora | Kilo Code | the installation key as Authorization: Bearer, which the Agora asks /api/auth/me about as X-API-Key | /api/openai/**
+agora | Kilo Code | its own machine token (kilo-code; Chat2DB sends its own, chat2db, the same way) as Authorization: Bearer, which the Agora asks /api/auth/me about as X-API-Key | /api/openai/**
 # The Agora's sign-in goes through its proxy to /api/auth, and its health answers the container's check.
 agora | anyone | none | /api/dp/auth/**, /api/health
 agents | the key-proxy (A2A) | x-a2a-key: the key-proxy's A2A key | /api/a2a-agent

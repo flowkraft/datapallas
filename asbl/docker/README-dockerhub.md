@@ -120,17 +120,17 @@ Mount these to keep your work across restarts and upgrades. The web UI manages e
 
 Mounting `/var/run/docker.sock` lets DataPallas start portals, StarterPacks, and other containerized Apps for you, straight from the web UI. The full bundle does this already; add it to a `docker run` if you want those features.
 
-### API key
+### Tokens for integrations
 
-For integrations rather than people — a scheduler, an embedding host app, the Agora proxy. The browser UI signs in with a session cookie and needs no key.
-
-It is generated on first start at `/app/config/_internal/api-key.txt`, so it persists with the config volume:
+For integrations rather than people — a scheduler, an embedding host app, a script. The browser UI signs in with a session cookie and needs no token. Give each integration its own token with only the role it needs (`ADMIN`, `REPORT_AUTHOR`, `JOB_OPERATOR`, or `EMBED_ISSUER`, which only mints embed tokens), sent as `X-API-Key`:
 
 ```bash
-docker exec datapallas-server cat /app/config/_internal/api-key.txt
+docker exec datapallas-server ./datapallas.sh system token issue --name nightly-scheduler --role JOB_OPERATOR
 ```
 
-Or set your own with `-e API_KEY=...`.
+The token is shown once. `system token list` shows each token and when it was last used; `system token revoke --name nightly-scheduler` withdraws it, and its caller is refused from its next request.
+
+The installation's own API key, generated on first start at `/app/config/_internal/api-key.txt` (or set with `-e API_KEY=...`), persists with the config volume and stays with the server itself.
 
 ---
 

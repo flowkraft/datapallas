@@ -1,6 +1,6 @@
 // The reports this app's own pages show, and so the only ones /api/embed-token mints a token for.
 //
-// The route signs with this app's DataPallas API key, which can read every report, and ?reportId= is
+// The route mints with this app's DataPallas token, which can mint for every report, and ?reportId= is
 // whatever the caller types: without this list anyone who reaches the route could have a token for
 // any report. Add a report here when one of your pages starts showing it.
 //

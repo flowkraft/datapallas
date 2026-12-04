@@ -2,8 +2,8 @@
 // ONE provider for all agents: the hub's OpenAI-compatible endpoint. The header X-Client: kilo tells it the request comes
 // from Kilo, so it takes the agent from the sentinel of the agent file, keeps only the newest user message and answers
 // Kilo's helper calls itself (ui-startpage/src/services/letta-code/openaiHandler.ts).
-// The key is the installation's API key, read at run time from the installation mounted at /datapallas: it is never
-// written into the image or into this file.
+// The key is Kilo Code's own machine token (kilo-code, ADMIN for the agents' useAi), which DataPallas writes at its
+// start; read at run time from the installation mounted at /datapallas, it is never written into the image or this file.
 {
   "$schema": "https://app.kilo.ai/config.json",
   "provider": {
@@ -12,7 +12,7 @@
       "npm": "@ai-sdk/openai-compatible",
       "options": {
         "baseURL": "http://flowkraft-ai-hub-frend:3000/api/openai/kilo/v1",
-        "apiKey": "{file:/datapallas/config/_internal/api-key.txt}",
+        "apiKey": "{file:/datapallas/config/_internal/tokens/kilo-code.txt}",
         "headers": { "X-Client": "kilo" }
       },
       "models": {

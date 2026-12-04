@@ -23,7 +23,7 @@ export function RbWebComponentsLoader() {
   useEffect(() => {
     // apiBaseUrl only — it is just a URL.
     //
-    // No apiKey: that value authenticates as an administrator, and a NEXT_PUBLIC_ variable is
+    // No apiKey: this app's token can mint for every report, and a NEXT_PUBLIC_ variable is
     // inlined into the browser bundle, so publishing it here would hand it to every visitor.
     // Components receive a short-lived, single-report embed-token attribute instead.
     // @ts-expect-error - Global window extension

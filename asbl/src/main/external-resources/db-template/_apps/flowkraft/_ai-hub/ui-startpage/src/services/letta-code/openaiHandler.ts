@@ -16,7 +16,7 @@ import { feedbackBlock, giveBackFeedback, takeFeedback } from "../feedback/feedb
  *   POST /api/openai/<agent>/v1/chat/completions   GET /api/openai/<agent>/v1/models
  * <agent> is the registry key (athena, hephaestus ...); the model names are `letta:<agent>`, and the `model` field of a request
  * is accepted and ignored (the path names the agent). Who may call it is decided by the middleware (the `useAi` capability; a
- * caller without a browser session sends the installation's API key as a Bearer token).
+ * caller without a browser session sends its own machine token as a Bearer token).
  *
  * The agent has ONE lifelong conversation and already holds its history, so only the NEWEST user message of the request is
  * sent to it. Earlier messages in the body (a client replaying its transcript) and `system` messages (the persona is in the

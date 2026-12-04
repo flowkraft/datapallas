@@ -8,11 +8,11 @@ which resolves the "athena" agent key to the current Letta agent UUID.
 This module is simplified to use Athena only - the data & analytics oracle.
 """
 
-import os
 import json
+import os
 import re
-from dataclasses import dataclass, field
-from typing import Optional, List, Dict, Any
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -312,11 +312,12 @@ class LettaChat2DB:
         yield from self.stream_message(prompt, include_context_tag=True, images=images)
 
     @staticmethod
-    def _installation_key_header() -> Dict[str, str]:
-        """The hub's AI answers only a signed-in user or the installation itself (ui-startpage/middleware.ts), so,
-        like Kilo Code, Chat2DB sends the installation's API key as a Bearer token. Read from its file (the DataPallas
-        config, mounted read-only) at each call and never logged; no file, no header, and the hub says "Not authenticated"."""
-        path = os.environ.get("DATAPALLAS_API_KEY_FILE", "/datapallas/config/_internal/api-key.txt")
+    def _token_header() -> Dict[str, str]:
+        """The hub's AI answers only a signed-in user or a machine DataPallas signs in with useAi (ui-startpage/
+        middleware.ts), so, like Kilo Code, Chat2DB sends its own machine token (chat2db, ADMIN, which DataPallas writes
+        at its start) as a Bearer token. Read from its file (the installation, mounted read-only) at each call and never
+        logged; no file, no header, and the hub says "Not authenticated"."""
+        path = os.environ.get("DATAPALLAS_TOKEN_FILE", "/datapallas/config/_internal/tokens/chat2db.txt")
         try:
             with open(path, encoding="utf-8") as f:
                 key = f.read().strip()
@@ -342,8 +343,8 @@ class LettaChat2DB:
                 return f"{code}: {msg}" if code else (msg or f"HTTP {response.status_code}")
             if isinstance(err, str) and err:
                 return err
-        except Exception:
-            pass
+        except (ValueError, httpx.HTTPError):
+            return f"Adapter returned HTTP {response.status_code}"  # no readable body: the status line says it
         return f"Adapter returned HTTP {response.status_code}"
 
     def stream_message(self, message: str, include_context_tag: bool = True, images: Optional[List[str]] = None):
@@ -357,7 +358,7 @@ class LettaChat2DB:
             "stream": True,
         }
         with self._client.stream(
-            "POST", url, json=payload, headers={"Content-Type": "application/json", **self._installation_key_header()}
+            "POST", url, json=payload, headers={"Content-Type": "application/json", **self._token_header()}
         ) as response:
             if response.status_code >= 400:
                 # Surface the adapter's structured error (e.g. no agents provisioned) rather than
@@ -409,7 +410,7 @@ class LettaChat2DB:
             response = self._client.post(
                 url,
                 json=payload,
-                headers={"Content-Type": "application/json", **self._installation_key_header()},
+                headers={"Content-Type": "application/json", **self._token_header()},
             )
             if response.status_code >= 400:
                 raise ConnectionError(self._extract_adapter_error(response))
@@ -555,11 +556,11 @@ class LettaChat2DB:
         try:
             response = self._client.get(
                 f"{self.base_url}/models",
-                headers=self._installation_key_header(),
+                headers=self._token_header(),
                 timeout=5.0,
             )
             return response.status_code == 200
-        except Exception:
+        except httpx.HTTPError:
             return False
 
     def close(self):
@@ -577,7 +578,7 @@ def test_letta_connection():
     """Test Athena AI connectivity via the OpenAI-compatible adapter."""
     client = LettaChat2DB()
 
-    print(f"🔌 Testing Athena connection...")
+    print("🔌 Testing Athena connection...")
     print(f"   Endpoint: {client.base_url}")
     print(f"   Model: {client.model}")
 
@@ -592,7 +593,7 @@ def test_letta_connection():
             print(f"   ⚠️ Athena communication failed: {e}")
     else:
         print("❌ Cannot reach Athena endpoint")
-        print(f"   Make sure ai-hub-frend is running and Athena is provisioned")
+        print("   Make sure ai-hub-frend is running and Athena is provisioned")
         print(f"   Expected: {client.base_url}/chat/completions")
 
 

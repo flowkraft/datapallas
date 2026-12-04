@@ -1,5 +1,5 @@
 """Chat2DB as its tests run it: its real FastAPI app (helpers/chat2db/py) in this process, with its files in a
-temporary folder: the key its own start makes, a dummy installation key for the calls to its model, and the JDBC
+temporary folder: the key its own start makes, a dummy token of its own for the calls to its model, and the JDBC
 drivers it loads, from the local Maven repository (the build put the SQLite driver there).
 
 Set before any test imports Chat2DB's modules: they read these when imported."""
@@ -15,9 +15,9 @@ MODULE = Path(__file__).resolve().parents[4]
 CHAT2DB = MODULE.parents[1] / "asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/helpers/chat2db/py"
 
 FILES = Path(tempfile.mkdtemp(prefix="chat2db-contracts-"))
-(FILES / "api-key.txt").write_text("dummy-installation-key", encoding="utf-8")
+(FILES / "chat2db-token.txt").write_text("dummy-chat2db-token", encoding="utf-8")
 os.environ["CHAT2DB_KEY_FILE"] = str(FILES / "chat2db-key" / "key")
-os.environ["DATAPALLAS_API_KEY_FILE"] = str(FILES / "api-key.txt")
+os.environ["DATAPALLAS_TOKEN_FILE"] = str(FILES / "chat2db-token.txt")
 os.environ["JDBC_DRIVERS_PATH"] = str(Path.home() / ".m2" / "repository" / "org" / "xerial")
 sys.path.insert(0, str(CHAT2DB))
 

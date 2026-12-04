@@ -60,8 +60,9 @@ The live hooks are the files in `/datapallas/scripts/burst/`, one per event, emp
 - The server's own OpenAPI page lists every endpoint with its payloads: `/swagger-ui.html` on the server (the JSON is
   `/v3/api-docs`). Written reference with examples: https://datapallas.com/docs/advanced/api.
 - From my container the server is `http://host.docker.internal:9090`. Every call needs a credential: a signed-in
-  session (I open the OpenAPI page with my browser once the user has signed me in) or, for a machine, the
-  installation's API key in an `X-API-Key` header. I never read, show or copy that key; the user's script or app
+  session (I open the OpenAPI page with my browser once the user has signed me in) or, for a machine, its own
+  machine token in an `X-API-Key` header: an administrator issues one per script or app, with only the role it needs
+  (`system token issue --name <app> --role <role>`). I never read, show or copy a token; the user's script or app
   holds it.
 - Burst and generate jobs run in the background: the call returns at once and the job is followed separately (the
   API docs say how).

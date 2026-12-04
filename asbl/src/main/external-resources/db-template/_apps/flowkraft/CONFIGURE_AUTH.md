@@ -367,10 +367,22 @@ the Agora runs somewhere else.
 `grails-playground` and `next-playground` demonstrate **embedding** — putting a DataPallas dashboard or
 table inside somebody else's web application. They are open by default: visitors need no account.
 
-The data behind them is still protected. Each portal's *server* holds the DataPallas API key — read
-from `config/_internal/api-key.txt`, which is mounted into its container read-only — and uses it to
-issue a short-lived embed token for each page. The browser only ever receives a token that unlocks one
-report, valid for an hour by default. The API key never reaches a browser.
+The data behind them is still protected. Each portal's *server* holds its own DataPallas token — the
+`DATAPALLAS_TOKEN` setting, a machine token that can only mint embed tokens — and uses it to issue a
+short-lived embed token for each page. The browser only ever receives a token that unlocks one report,
+valid for an hour by default. The portal's own token never reaches a browser.
+
+An administrator issues one token per portal, once, and sets it in that portal's environment
+(`datapallas.bat` on Windows, `docker exec datapallas-server ./datapallas.sh ...` in Docker):
+
+```
+datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER
+```
+
+`system token list` shows the tokens and when each was last used; `system token revoke --name <name>`
+withdraws one, and its portal is refused from its next request. The AI Hub's own callers (Chat2DB,
+Kilo Code, the agents' skills) need nothing from you: DataPallas writes a token for each, with only the
+role it needs, every time it starts.
 
 `next-playground` can also put its own Keycloak sign-in in front of its pages: set
 `KEYCLOAK_ENABLED=true` and the `KEYCLOAK_*` values in its `.env.local` (`.env.example` shows them).

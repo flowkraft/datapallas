@@ -63,7 +63,7 @@ describe('how the Agora and the web components sign their callers in, against se
 
   it("on the agents' OpenAI door the middleware asks with Kilo Code's bearer as X-API-Key", async () => {
     // given
-    signInLine('agora', 'Kilo Code', 'the installation key as Authorization: Bearer');
+    signInLine('agora', 'Kilo Code', 'its own machine token');
     sent = [];
 
     // when

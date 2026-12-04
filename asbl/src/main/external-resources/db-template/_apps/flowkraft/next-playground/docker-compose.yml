@@ -13,18 +13,14 @@ services:
     environment:
       - NODE_ENV=production
       - NEXT_PUBLIC_RB_API_BASE_URL=${NEXT_PUBLIC_RB_API_BASE_URL:-http://host.docker.internal:9090}
+      # This app's own DataPallas token, which can only mint embed tokens (.env.example shows how to
+      # get one). Without it a DataPallas Server refuses, and every embedded component renders empty.
+      - DATAPALLAS_TOKEN=${DATAPALLAS_TOKEN:-}
     ports:
       - "8420:3000"  # Next.js Customer Portal UI
     volumes:
       # Persist SQLite database across container restarts
       - next-playground-data:/app/data
-      # DataPallas config, read-only — where lib/rb-config.ts reads config/_internal/api-key.txt.
-      # Without it the app calls DataPallas without an API key, which a DataPallas Server rejects,
-      # and every embedded component renders empty.
-      #
-      # Read from disk rather than copied into an environment variable on purpose: the app runs on
-      # the same machine as DataPallas, so the file is the single source of truth.
-      - ../../../config:/app/config:ro
     # lib/rb-config.ts mint embed tokens server-side; when DataPallas does not run in Docker on
     # the 'datapallas' network they reach it on the host through this name (Linux needs the mapping).
     extra_hosts:

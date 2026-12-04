@@ -13,6 +13,10 @@ services:
       - NODE_ENV=production
       - NEXT_PUBLIC_RB_API_BASE_URL=${NEXT_PUBLIC_RB_API_BASE_URL:-http://host.docker.internal:9090}
       - BP_API_KEY=${BP_API_KEY:-bp-demo-key-CHANGE-ME}
+      # This app's own DataPallas token, which can only mint embed tokens; an administrator issues it
+      # once: datapallas.sh system token issue --name billing-portal-next --role EMBED_ISSUER. Without it a
+      # DataPallas Server refuses, and every embedded component renders empty.
+      - DATAPALLAS_TOKEN=${DATAPALLAS_TOKEN:-}
       # Signs the session cookie (lib/session.ts). MUST be set here rather than defaulted in code:
       # the cookie is signed by a Node route handler and verified by the EDGE middleware, which are
       # separate module instances — a per-process default would give them different secrets and no
@@ -24,13 +28,6 @@ services:
     volumes:
       # SQLite DB file (app.db) lives in the shared dir so billing-portal-bkend can maintain it directly.
       - ../_shared-db:/app/data
-      # DataPallas config, read-only - this is where the app reads config/_internal/api-key.txt.
-      # Without it the app calls DataPallas with no API key, a DataPallas Server rejects the call and
-      # every embedded component renders empty. The blueprint this app was copied from mounts it; that
-      # line was lost when these overrides replaced the blueprint compose wholesale. Five levels up,
-      # not three, because a scaffolded app sits under xx-custom/_examples/<app>/ - two deeper than
-      # the blueprint (see billing-portal-bkend, which walks the same five for ../../../../../db).
-      - ../../../../../config:/app/config:ro
     restart: unless-stopped
     networks:
       - frend-network

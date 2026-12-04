@@ -28,12 +28,12 @@ import { NextRequest, NextResponse } from 'next/server';
  * THE AI IS FOR ADMINISTRATORS
  *
  * Inside the app, the AI — the chats, the agents, Chat2DB, the LLM settings — is narrower still:
- * {@code ADMIN} only. The agents act with the installation's API key, which is ADMIN, whoever is
- * talking to them, so letting an author talk to them would hand the author an administrator's reach.
+ * {@code ADMIN} only. The agents act with their own tokens and the installation's files they mount,
+ * whoever is talking to them, so letting an author talk to them would hand the author more than an author's reach.
  * The test is the backend's {@code useAi} capability (AuthController.capabilitiesOf), and
  * {@link AI_ROUTES} is the list of doors it stands for. The navbar hides the same links by the same
- * flag, but hiding is not the rule: this is. Kilo Code passes because its key is the ADMIN
- * machine identity.
+ * flag, but hiding is not the rule: this is. Kilo Code and Chat2DB pass because their own machine
+ * tokens are ADMIN.
  *
  * WHY THERE IS NOTHING TO CONFIGURE
  *
@@ -46,10 +46,10 @@ import { NextRequest, NextResponse } from 'next/server';
  * KILO CODE
  *
  * Kilo Code in code-server calls the agents at /api/openai/<agent>/v1 as an OpenAI client, so it has
- * no cookie; it sends the DataPallas installation API key as `Authorization: Bearer <key>` (read from
- * config/_internal/api-key.txt, __devcontainer/kilo/kilo.jsonc). On those routes the bearer is passed
- * to /auth/me as X-API-Key and the backend decides, exactly as for the playgrounds: a valid key is
- * the machine identity, anything else is anonymous and refused. Nothing is compared here, so this
+ * no cookie; it sends its own machine token as `Authorization: Bearer <token>` (read from
+ * config/_internal/tokens/kilo-code.txt, __devcontainer/kilo/kilo.jsonc). On those routes the bearer is passed
+ * to /auth/me as X-API-Key and the backend decides: a live token signs its machine in with its role,
+ * anything else is anonymous and refused. Nothing is compared here, so this
  * file never needs the key. Other routes ignore the header, so a stray Authorization header can never
  * stand in for a browser session.
  *

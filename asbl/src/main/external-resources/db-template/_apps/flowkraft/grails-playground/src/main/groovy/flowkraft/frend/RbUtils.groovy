@@ -1,8 +1,6 @@
 package flowkraft.frend
 
 import grails.util.Holders
-import java.nio.file.Files
-import java.nio.file.Paths
 
 /**
  * Simple helper class with static utility methods for DataPallas.
@@ -12,13 +10,11 @@ import java.nio.file.Paths
  *
  *   <rb-tabulator
  *       api-base-url="${RbUtils.apiBaseUrl}"
- *       api-key="${RbUtils.apiKey}"
+ *       embed-token="${RbUtils.embedToken('tab-examples')}"
  *   ></rb-tabulator>
  */
 @groovy.util.logging.Slf4j
 class RbUtils {
-
-    private static String cachedApiKey = null
 
     /** reportId -> the token last minted for it, reused until shortly before it expires. */
     private static final Map<String, CachedToken> tokenCache = new java.util.concurrent.ConcurrentHashMap<>()
@@ -55,43 +51,27 @@ class RbUtils {
     }
 
     /**
-     * This application's own long-lived credential for talking to DataPallas.
+     * This application's own credential for talking to DataPallas: a machine token that can only
+     * mint embed tokens (role EMBED_ISSUER), from the DATAPALLAS_TOKEN setting. An administrator
+     * issues it once: {@code datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER}.
      *
-     * <p>Read from the DataPallas installation itself, which docker-compose mounts read-only at
-     * /app/config. Reading the file rather than copying the key into an environment variable means
-     * there is one source of truth and nothing for an administrator to keep in sync — the two
-     * applications run on the same machine, so the file is right there.
-     *
-     * <p><b>Server-side only.</b> It authenticates as an administrator, so it must never reach a
-     * rendered page — use {@link #embedToken(String)} in markup instead.
+     * <p><b>Server-side only.</b> It must never reach a rendered page — use
+     * {@link #embedToken(String)} in markup instead.
      */
-    static String getApiKey() {
-        if (cachedApiKey != null) {
-            return cachedApiKey
+    static String getDatapallasToken() {
+        String token = System.getenv('DATAPALLAS_TOKEN')?.trim()
+        if (!token) {
+            log.warn("No DATAPALLAS_TOKEN set: calling DataPallas without a token, which a DataPallas " +
+                     "Server refuses, so every embedded component renders empty.")
         }
-
-        try {
-            // Must match ApiKeyManager, which writes config/_internal/api-key.txt.
-            def apiKeyPath = Paths.get('/app/config/_internal/api-key.txt')
-            if (Files.exists(apiKeyPath)) {
-                cachedApiKey = Files.readString(apiKeyPath).trim()
-                return cachedApiKey
-            }
-            log.warn("No DataPallas API key at ${apiKeyPath} — is config/ mounted? " +
-                     "Calling DataPallas without an API key, which a DataPallas Server rejects.")
-        } catch (Exception e) {
-            log.warn("Could not read the DataPallas API key: ${e.message}")
-        }
-
-        // Not cached: the key is picked up as soon as the file appears.
-        return null
+        return token ?: null
     }
 
     /**
      * Returns a short-lived token that lets the embedded components on this page read ONE report.
      *
-     * <p>This is what belongs in the markup — never {@link #getApiKey()}. The API key is this
-     * application's own long-lived credential and authenticates as an administrator; anything placed
+     * <p>This is what belongs in the markup — never {@link #getDatapallasToken()}. That token is this
+     * application's own long-lived credential and can mint for every report; anything placed
      * in a page is visible in view-source to every visitor. The token minted here expires within the
      * hour and unlocks exactly the report the page is already displaying, so finding it in view-source
      * gains an attacker nothing.
@@ -112,7 +92,7 @@ class RbUtils {
 
         if (!reportId) return ''
 
-        // The API key can read every report: mint only for the ones this app's pages show.
+        // This app's token can mint for every report: mint only for the ones this app's pages show.
         if (!embeddableReports.contains(reportId)) {
             log.warn("Not minting an embed token for '${reportId}': it is not in datapallas.embed.reports")
             return ''
@@ -132,8 +112,8 @@ class RbUtils {
                     connection.requestMethod = 'POST'
                     connection.doOutput = true
                     connection.setRequestProperty('Content-Type', 'application/json')
-                    String apiKey = getApiKey()
-                    if (apiKey) connection.setRequestProperty('X-API-Key', apiKey)
+                    String appToken = getDatapallasToken()
+                    if (appToken) connection.setRequestProperty('X-API-Key', appToken)
                     connection.connectTimeout = 3000
                     connection.readTimeout = 5000
 
@@ -197,12 +177,5 @@ class RbUtils {
     static String getBackendBaseUrl() {
         def config = Holders.grailsApplication?.config
         return config?.getProperty('datapallas.backend.baseUrl', String, 'http://localhost:9090')
-    }
-
-    /**
-     * Clear the cached API key (useful if the key file is regenerated).
-     */
-    static void clearCache() {
-        cachedApiKey = null
     }
 }

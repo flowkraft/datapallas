@@ -52,7 +52,7 @@ grails:
         staticparts: none
 quartz.autoStartup: true
 # The reports this app's pages show (comma-separated): RbUtils.embedToken mints an embed token for
-# these and no other, because the API key it signs with can read every report. Add a report here
+# these and no other, because the token it mints with can mint for every report. Add a report here
 # when one of your pages starts showing it.
 datapallas:
   embed:

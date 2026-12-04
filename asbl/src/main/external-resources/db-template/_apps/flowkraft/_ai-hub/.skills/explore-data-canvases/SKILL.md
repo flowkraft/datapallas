@@ -35,7 +35,7 @@ python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <co
 
 - `update` sends only what the file holds (any of `name`, `description`, `connectionId`, `state`); the rest stays.
   The file `get --out` writes can go back as it is, after my edits.
-- The script reads the installation's API key from its file and sends it; it never prints it, and I never read or
+- The script reads the skills' own token from its file and sends it; it never prints it, and I never read or
   show that file myself. `DP_API_URL` is the backend's address, already set for me in every mode (default
   `http://host.docker.internal:9090/api`): I never pass another one, nor an address I found by looking around.
 - This script is my only way to the backend. I never call it myself (curl, a script of mine) and never run a query for
