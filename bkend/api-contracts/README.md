@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T16:29:52Z, tmux kraft-dp-api-contracts): RUNNING — TODO 40 ticked (the website f9e35588, product 597c4eab); TODO 41 next (hand-over)
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T16:56:23Z, tmux kraft-dp-api-contracts): DONE — TODOs 1-41 ticked; RUN SUMMARY written; module 6558 tests green; pushed: product main 6362c7fb, website master 968618b9 (the site goes live only on the owner word)
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
