@@ -87,6 +87,17 @@ class RolesSpec extends StartedServerSpec {
 		[door, required, endpoint] << decidedDoors()
 	}
 
+	def "a portal's EMBED_ISSUER token opens exactly the doors rest/roles.txt marks with it"() {
+		when: "the real authorization manager is asked, for every door, about a token holding EMBED_ISSUER alone"
+		List<String> opened = endpoints.findAll { RegisteredEndpoint endpoint -> DoorKeeper.admitsEmbedIssuer(endpoint) }
+				.collect { RegisteredEndpoint endpoint -> endpoint.key() }
+
+		then: "they are the marked lines, and there is at least one: minting an embed token"
+		!opened.isEmpty()
+		opened == roles.lines().findAll { String line -> line.endsWith(DoorKeeper.EMBED_ISSUER_TOO) }
+				.collect { String line -> ContractFile.keyOf(line) }.sort()
+	}
+
 	// the paths SecurityConfig decides before method security
 
 	def "the paths SecurityConfig opens to everybody are the ones decided"() {
@@ -207,7 +218,9 @@ class RolesSpec extends StartedServerSpec {
 		}
 		roles.lines().collect { String line ->
 			String key = ContractFile.keyOf(line)
-			Role required = Role.values().find { Role role -> line.endsWith(" -> ${role.name()}") }
+			Role required = Role.values().find { Role role ->
+				(line - DoorKeeper.EMBED_ISSUER_TOO).endsWith(" -> ${role.name()}")
+			}
 			required != null && byKey[key] != null ? [line, required, byKey[key]] : null
 		}.findAll()
 	}

@@ -71,6 +71,9 @@ public class SecurityConfig {
 	private ApiKeyManager apiKeyManager;
 
 	@Autowired
+	private MachineTokens machineTokens;
+
+	@Autowired
 	private IamUserDetailsService userDetailsService;
 
 	@Autowired
@@ -251,7 +254,7 @@ public class SecurityConfig {
 	 * included) with this installation's API key.
 	 */
 	private void configureFilters(HttpSecurity http) throws Exception {
-		http.addFilterBefore(new ApiKeyAuthenticationFilter(apiKeyManager), BasicAuthenticationFilter.class);
+		http.addFilterBefore(new ApiKeyAuthenticationFilter(apiKeyManager, machineTokens), BasicAuthenticationFilter.class);
 	}
 
 	/**

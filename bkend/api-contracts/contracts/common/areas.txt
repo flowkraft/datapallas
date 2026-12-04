@@ -49,6 +49,9 @@ pair cli connection oauth-sign-in | rest POST /api/connections/{connectionId}/oa
 pair cli system license activate | rest POST /api/system/license/activate | the same activation
 pair cli system license deactivate | rest POST /api/system/license/deactivate | the same deactivation
 pair cli system license check | rest GET /api/system/license/status | the licence's state
+pair cli system token issue | rest POST /api/iam/tokens | the CLI asks the server this installation names
+pair cli system token list | rest GET /api/iam/tokens | the CLI asks the server this installation names
+pair cli system token revoke | rest DELETE /api/iam/tokens/{name} | the CLI asks the server this installation names
 pair cli system feature-request | rest POST /api/system/feedback/feature-request | the same request
 pair cli system service | rest POST /api/system/services/execute | the same words: family, command, service name, arguments
 pair cli system service status | rest GET /api/system/services/status | the same health status

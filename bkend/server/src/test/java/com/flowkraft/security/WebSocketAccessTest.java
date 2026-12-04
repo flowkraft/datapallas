@@ -93,7 +93,7 @@ class WebSocketAccessTest {
 	private static boolean signsIn(String path) throws Exception {
 		ApiKeyManager keys = mock(ApiKeyManager.class);
 		when(keys.isValidApiKey(anyString())).thenAnswer(call -> KEY.equals(call.getArgument(0)));
-		ApiKeyAuthenticationFilter filter = new ApiKeyAuthenticationFilter(keys);
+		ApiKeyAuthenticationFilter filter = new ApiKeyAuthenticationFilter(keys, mock(MachineTokens.class));
 
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
 		request.addParameter("access_token", KEY);

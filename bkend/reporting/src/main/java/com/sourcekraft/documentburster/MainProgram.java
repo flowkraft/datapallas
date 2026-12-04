@@ -964,6 +964,7 @@ public class MainProgram implements Callable<Integer> {
 
 	@Command(name = "system", description = "System operations", subcommands = {
 			MainProgram.SystemCommand.LicenseCommand.class,
+			MainProgram.SystemCommand.TokenCommand.class,
 			MainProgram.SystemCommand.FeatureRequestCommand.class,
 			MainProgram.ServiceCommand.class })
 	public static class SystemCommand implements Callable<Integer> {
@@ -1044,6 +1045,100 @@ public class MainProgram implements Callable<Integer> {
 					job.doCheckLicense();
 					jsonOutput.emitOk(Map.of("licenseChecked", true));
 					return 0;
+				}
+			}
+		}
+
+		@Command(name = "token", description = "Machine tokens, one per caller (a portal, an agent, a script) with the "
+				+ "one role it needs; asked of the server this installation names", subcommands = {
+						SystemCommand.TokenCommand.IssueCommand.class, SystemCommand.TokenCommand.ListCommand.class,
+						SystemCommand.TokenCommand.RevokeCommand.class })
+		public static class TokenCommand implements Callable<Integer> {
+			@Spec
+			CommandSpec spec;
+
+			@Override
+			public Integer call() {
+				spec.commandLine().usage(System.out);
+				return 0;
+			}
+
+			private static final com.fasterxml.jackson.databind.ObjectMapper JSON =
+					new com.fasterxml.jackson.databind.ObjectMapper();
+
+			/**
+			 * The server's answer: printed as it is with --json, else {@code said} reads it for a person; a refusal
+			 * prints the server's message. 0 when the server said yes.
+			 */
+			static int answer(java.net.http.HttpResponse<String> resp, JsonOutputMixin jsonOutput,
+					java.util.function.Function<com.fasterxml.jackson.databind.JsonNode, String> said) throws Exception {
+				boolean yes = resp.statusCode() / 100 == 2;
+				if (jsonOutput.json)
+					System.out.println(resp.body());
+				else if (!yes)
+					System.err.println("The server answered " + resp.statusCode() + ": "
+							+ (resp.body().isBlank() ? "" : JSON.readTree(resp.body()).path("message").asText(resp.body())));
+				else
+					System.out.println(said.apply(resp.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(resp.body())));
+				return yes ? 0 : 1;
+			}
+
+			@Command(name = "issue", description = "Issues a token for one caller; the token is shown this once")
+			public static class IssueCommand implements Callable<Integer> {
+				@Option(names = { "--name" }, required = true, description = "The caller's name, e.g. sales-portal")
+				private String name;
+
+				@Option(names = { "--role" }, required = true, description = "ADMIN, REPORT_AUTHOR, JOB_OPERATOR, or "
+						+ "EMBED_ISSUER: mints embed tokens and nothing else, for a portal")
+				private String role;
+
+				@Mixin
+				JsonOutputMixin jsonOutput;
+
+				@Override
+				public Integer call() throws Exception {
+					String body = JSON.writeValueAsString(Map.of("name", name, "role", role));
+					return answer(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("POST", "/iam/tokens", body),
+							jsonOutput, issued -> "Token " + issued.path("name").asText() + " ("
+									+ issued.path("role").asText() + "):\n  " + issued.path("token").asText()
+									+ "\nShown this once: put it where its caller reads it.");
+				}
+			}
+
+			@Command(name = "list", description = "The tokens: name, role, created, last used (never the token)")
+			public static class ListCommand implements Callable<Integer> {
+				@Mixin
+				JsonOutputMixin jsonOutput;
+
+				@Override
+				public Integer call() throws Exception {
+					return answer(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("GET", "/iam/tokens"),
+							jsonOutput, listed -> {
+								StringBuilder lines = new StringBuilder(listed.isEmpty() ? "No tokens" : "");
+								listed.forEach(token -> lines.append(lines.length() == 0 ? "" : "\n")
+										.append(token.path("name").asText()).append("  ")
+										.append(token.path("role").asText()).append("  created ")
+										.append(token.path("createdAt").asText()).append("  last used ")
+										.append(token.path("lastUsedAt").asText("never")));
+								return lines.toString();
+							});
+				}
+			}
+
+			@Command(name = "revoke", description = "Revokes a token: its caller is refused from its next request")
+			public static class RevokeCommand implements Callable<Integer> {
+				@Option(names = { "--name" }, required = true, description = "The token's name")
+				private String name;
+
+				@Mixin
+				JsonOutputMixin jsonOutput;
+
+				@Override
+				public Integer call() throws Exception {
+					return answer(ServerCall.of(Settings.PORTABLE_EXECUTABLE_DIR_PATH).send("DELETE",
+							"/iam/tokens/" + java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8)
+									.replace("+", "%20")),
+							jsonOutput, revoked -> "Revoked " + name);
 				}
 			}
 		}

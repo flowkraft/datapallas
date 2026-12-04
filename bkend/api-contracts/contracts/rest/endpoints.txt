@@ -18,6 +18,7 @@ DELETE /api/embed/share-link/{linkId} | path: linkId | params: - | body: - | ans
 DELETE /api/canvases/{canvasId} | path: canvasId | params: keepPublished? | body: - | answer: ResponseEntity<Map<String, Object>>
 DELETE /api/canvases/{canvasId}/export | path: canvasId | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
 DELETE /api/iam/groups/{groupId} | path: groupId | params: - | body: - | answer: ResponseEntity<?>
+DELETE /api/iam/tokens/{name} | path: name | params: - | body: - | answer: ResponseEntity<?>
 DELETE /api/iam/users/{username} | path: username | params: - | body: - | answer: ResponseEntity<?>
 DELETE /api/jobs/logs/{logFileName} | path: logFileName | params: - | body: - | answer: Mono<ResponseEntity<Void>>
 DELETE /api/jobs/quarantine | path: - | params: - | body: - | answer: Mono<ResponseEntity<Void>>
@@ -52,6 +53,7 @@ GET /api/iam/dashboards | path: - | params: - | body: - | answer: List<Published
 GET /api/iam/groups | path: - | params: tenantCode? | body: - | answer: List<GroupDto>
 GET /api/iam/reports | path: - | params: - | body: - | answer: List<CatalogReport>
 GET /api/iam/tenants | path: - | params: - | body: - | answer: List<Tenant>
+GET /api/iam/tokens | path: - | params: - | body: - | answer: List<MachineToken>
 GET /api/iam/users | path: - | params: tenantCode? | body: - | answer: List<TenantUserDto>
 GET /api/jobs | path: - | params: status?, limit? | body: - | answer: ResponseEntity<List<Map<String, Object>>>
 GET /api/jobs/logs | path: - | params: - | body: - | answer: Flux<FileInfo>
@@ -142,6 +144,7 @@ POST /api/canvases/demos/{demoId} | path: demoId | params: - | body: - | answer:
 POST /api/canvases/{canvasId}/export | path: canvasId | params: - | body: - | answer: ResponseEntity<Map<String, Object>>
 POST /api/iam/groups | path: - | params: - | body: GroupRequest {dashboards, defaultDashboard, name, reports, settings, tenantCode} | answer: ResponseEntity<?>
 POST /api/iam/tenants | path: - | params: - | body: TenantRequest {code, displayName, homeDir} | answer: ResponseEntity<?>
+POST /api/iam/tokens | path: - | params: - | body: MachineTokenRequest {name, role} | answer: ResponseEntity<?>
 POST /api/iam/users | path: - | params: - | body: CreateUserRequestDto {email, groupIds, password, role, tenantCode, username} | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/disable | path: username | params: - | body: - | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/enable | path: username | params: - | body: - | answer: ResponseEntity<?>

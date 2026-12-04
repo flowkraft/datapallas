@@ -194,8 +194,9 @@ public class IamDatabase {
 					    PRIMARY KEY (provider, subject)
 					)""");
 
-			// Machine callers: the Agora proxy, and any embedding app that needs a credential it can
-			// actually carry. Only the hash is stored — a lost token is reissued, never recovered.
+			// Machine tokens (MachineTokens): one per machine caller, a portal, an agent or a script, named
+			// (label) with its one role (scopes). Only the hash is stored — a lost token is reissued, never
+			// recovered.
 			st.execute("""
 					CREATE TABLE IF NOT EXISTS api_token (
 					    id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -304,6 +305,10 @@ public class IamDatabase {
 			// Who created the link: the one person besides an administrator who may revoke it. A link
 			// stored before this column has none, so only an administrator revokes it.
 			addColumnIfMissing(conn, "share_token", "created_by", "TEXT");
+
+			// When a machine token last signed a caller in, for the administrator's list of tokens: one
+			// that is never used is one to revoke. A token issued before the column has none yet.
+			addColumnIfMissing(conn, "api_token", "last_used_at", "TEXT");
 
 			// Where a person is and what they read in. A dashboard filtered on ${dp_today} has to mean
 			// the caller's today, and a Tokyo viewer's today is not a Lisbon viewer's today, so the zone

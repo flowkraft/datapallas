@@ -85,7 +85,7 @@ public class EmbedController {
 	 *
 	 * @return {@code {"token": "...", "expiresInSeconds": 3600, "lockedParams": {...}, "attributes": {...}}}
 	 */
-	@PreAuthorize("hasRole('JOB_OPERATOR')")
+	@PreAuthorize("hasRole('JOB_OPERATOR') or hasRole('EMBED_ISSUER')")
 	@Operation(summary = "Mints an embed token for one report")
 	@PostMapping("/token")
 	public ResponseEntity<?> mintToken(@RequestBody EmbedTokenRequest request) {

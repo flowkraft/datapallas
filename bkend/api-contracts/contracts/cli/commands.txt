@@ -103,6 +103,16 @@ DataPallas system license deactivate | command
 DataPallas system license deactivate --json | option | flag | optional
 DataPallas system license check | command
 DataPallas system license check --json | option | flag | optional
+DataPallas system token | command
+DataPallas system token issue | command
+DataPallas system token issue --name | option | <name> String | required
+DataPallas system token issue --role | option | <role> String | required
+DataPallas system token issue --json | option | flag | optional
+DataPallas system token list | command
+DataPallas system token list --json | option | flag | optional
+DataPallas system token revoke | command
+DataPallas system token revoke --name | option | <name> String | required
+DataPallas system token revoke --json | option | flag | optional
 DataPallas system feature-request | command
 DataPallas system feature-request -f, --file | option | <featureRequestFile> File | required
 DataPallas system feature-request --json | option | flag | optional

@@ -12,7 +12,8 @@
 # and a row that changes without being read is how a door opens quietly. (Same rule, and for the same
 # reason, as the golden lines in NorthwindFrozenTest.)
 #
-# ROLE is the weakest role admitted; every stronger role is admitted too (see Role.includes).
+# ROLE is the weakest role admitted; every stronger role is admitted too (see Role.includes). "+ EMBED_ISSUER" marks a
+# door a portal's machine token also opens: that role is held by machine tokens only (MachineTokens), outside the line.
 # "(none)" means no annotation, which is itself a decision - the door is opened by SecurityConfig
 # or narrowed by a data check inside the handler. Each of those carries, on the comment line
 # directly above it, the reason it is open; the spec refuses a "(none)" line without one.
@@ -24,6 +25,7 @@ DELETE /api/embed/share-link/{linkId} -> REPORT_AUTHOR
 DELETE /api/canvases/{canvasId} -> REPORT_AUTHOR
 DELETE /api/canvases/{canvasId}/export -> REPORT_AUTHOR
 DELETE /api/iam/groups/{groupId} -> ADMIN
+DELETE /api/iam/tokens/{name} -> ADMIN
 DELETE /api/iam/users/{username} -> ADMIN
 DELETE /api/jobs/logs/{logFileName} -> JOB_OPERATOR
 DELETE /api/jobs/quarantine -> JOB_OPERATOR
@@ -74,6 +76,7 @@ GET /api/iam/dashboards -> ADMIN
 GET /api/iam/groups -> ADMIN
 GET /api/iam/reports -> ADMIN
 GET /api/iam/tenants -> ADMIN
+GET /api/iam/tokens -> ADMIN
 GET /api/iam/users -> ADMIN
 GET /api/jobs -> JOB_OPERATOR
 GET /api/jobs/logs -> JOB_OPERATOR
@@ -194,12 +197,13 @@ POST /api/dsl/{type}/serialize -> REPORT_AUTHOR
 POST /api/embed/share-link -> REPORT_AUTHOR
 # and then by data: reportAccess.assertReportRunnable - a token may only be minted for a report
 # the person minting it could run.
-POST /api/embed/token -> JOB_OPERATOR
+POST /api/embed/token -> JOB_OPERATOR + EMBED_ISSUER
 POST /api/canvases -> REPORT_AUTHOR
 POST /api/canvases/demos/{demoId} -> REPORT_AUTHOR
 POST /api/canvases/{canvasId}/export -> REPORT_AUTHOR
 POST /api/iam/groups -> ADMIN
 POST /api/iam/tenants -> ADMIN
+POST /api/iam/tokens -> ADMIN
 POST /api/iam/users -> ADMIN
 POST /api/iam/users/{username}/disable -> ADMIN
 POST /api/iam/users/{username}/enable -> ADMIN

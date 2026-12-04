@@ -1,4 +1,4 @@
-> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T13:09:48Z, tmux kraft-dp-api-contracts): RUNNING — TODO 35 in progress: sign-in and callers contracts, their tests
+> **KRAFT-KEEP-WORKING STATUS** (2026-12-04T13:32:34Z, tmux kraft-dp-api-contracts): RUNNING — TODO 35 ticked (sign-in contract, 24368b24); TODO 36 next (machine tokens)
 
 # DataPallas API contracts: guard every API between the components and make them read as one designed whole
 
@@ -1295,6 +1295,9 @@ endpoints with no command are their areas' own, listed by area on the contracts 
 | `system license activate` | `POST /api/system/license/activate` | the same activation |
 | `system license deactivate` | `POST /api/system/license/deactivate` | the same deactivation |
 | `system license check` | `GET /api/system/license/status` | the licence's state |
+| `system token issue` | `POST /api/iam/tokens` | the CLI asks the server this installation names |
+| `system token list` | `GET /api/iam/tokens` | the CLI asks the server this installation names |
+| `system token revoke` | `DELETE /api/iam/tokens/{name}` | the CLI asks the server this installation names |
 | `system feature-request` | `POST /api/system/feedback/feature-request` | the same request |
 | `system service` | `POST /api/system/services/execute` | the same words: family, command, service name, arguments |
 | `system service status` | `GET /api/system/services/status` | the same health status |
@@ -2587,7 +2590,7 @@ Decided: test_sign_in.py lives in python/chat2db/, next to the conftest that loa
 Checks: SignInSpec 7 of 7. TS: sign-in 5 of 5, callers 17 of 17, agora routes 2 of 2, agents routes 2 of 2. pytest test_sign_in.py 3 of 3. eslint and tsc clean, ruff clean. Each mutation, in the scratch copy, failed its test. /api/me/dashboards was permitAll in SecurityConfig: SignInSpec's no-credential feature named it, answering 200. /api/config was added to the middleware's ALWAYS_PUBLIC: agora routes.test.ts and sign-in.test.ts failed. The proxy's XSRF echo was removed: sign-in.test.ts failed. The key was dropped from Chat2DB's /api/ask: two test_sign_in.py tests failed. A first try, /api/connections permitAll, was still refused by its @PreAuthorize, so the endpoint was swapped for one the URL rule alone guards. The copy was restored and the server reinstalled clean.
 Lint closed: none. No product code changed; the new test files are clean under eslint, tsc and ruff.
 UI specs touched: none. No UI changed, so none would have failed.
-- [ ] 36. Machine tokens on the server. Starts only when the plan named in Rules and approvals says DONE. Use the
+- [x] 36. Machine tokens on the server. Starts only when the plan named in Rules and approvals says DONE. Use the
   existing `api_token` table (`IamDatabase.java:187`): an admin issues a named token with the roles it needs, lists
   the tokens (name, roles, created, last used; never the token itself) and revokes one; the token is shown once and
   stored hashed. A role that can only mint embed tokens, for portals. `ApiKeyAuthenticationFilter` accepts a named
@@ -2596,6 +2599,12 @@ UI specs touched: none. No UI changed, so none would have failed.
   refuse an unknown token (new code that no test covers, so they are meaningfully missing; next to the tests in
   `bkend/server/src/test/java/com/flowkraft/security/`); `rest/endpoints.txt`, `rest/roles.txt` and `cli/commands.txt`
   show the new endpoints and commands.
+Ticked 2026-12-04. Machine tokens on the server.
+MachineTokens (security/) uses the existing api_token table: `label` is the token's name, `scopes` its one role, and a new `last_used_at` column is added when missing. An admin issues a named token with one role, lists the tokens (name, role, created, last used; never the token itself), and revokes one. The token (`dpt_` + 256 random bits) is shown once and stored as its SHA-256 hash, as share links are. Issued at REST `/api/iam/tokens` (GET, POST, DELETE /{name}; ADMIN) and on the CLI with `system token issue|list|revoke` (open question 6's default). The CLI asks the installation's server through ServerCall, as `job status` does, so the token logic lives once. ApiKeyAuthenticationFilter accepts a token as X-API-Key (or ?access_token= on the websocket) and signs its caller in as `token:<name>` with exactly its role's authorities. The installation key is unchanged; TODO 37 leaves it to the desktop shell.
+Decided: one role per token, since the roles form a line. A token may hold ADMIN, REPORT_AUTHOR, JOB_OPERATOR, or EMBED_ISSUER. EMBED_ISSUER mints embed tokens and nothing else: it is held by tokens only and sits outside the person roles' line, and POST /api/embed/token reads `hasRole('JOB_OPERATOR') or hasRole('EMBED_ISSUER')`. A token caller is its own Authentication class (MachineTokens.Caller), and LimitsService treats it as administrative for the groups' limits and report grants. A token is not a person in groups, so its role is the whole decision about it; without this, a portal's token was refused every report (403, found by SignInSpec). The class, not the name, decides: a person named `token:x` gets no such exemption, and a unit test proves it. A revoked name can be issued again with a new token. Names are 1 to 64 letters, digits, dots, dashes or underscores. Last used is written at most once a minute per token.
+Checks: MachineTokensTest 9 of 9: issue and accept with exactly the role, EMBED_ISSUER alone, refused after revoke, unknown token or other key refused, the list shows no token, the store holds the hash only, name and role rules, the token caller versus a lookalike name, reissue after revoke. All new code with no test before, through the real filter on a real IAM store. WebSocketAccessTest 5 and ShareTokenServiceTest 18 still pass. SignInSpec 8: new feature, a portal's EMBED_ISSUER token mints (200), is refused /api/connections (403), is revoked (204), then refused (401). RolesSpec, with a new feature: an EMBED_ISSUER holder opens exactly the doors roles.txt marks "+ EMBED_ISSUER", asked of the real authorization manager. EndpointsSpec, CommandsSpec, swagger, areas and sign-in.test.ts pass. Contracts: rest/endpoints.txt, rest/roles.txt (3 token doors, the embed door marked), cli/commands.txt (system token), common/areas.txt (the three pairs), security/sign-in.txt (the machine-token line; the websocket line says "or a machine token").
+Lint closed: ApiKeyAuthenticationFilter.doFilterInternal's CyclomaticComplexity and NPathComplexity (PMD), split into isStaticFile, keyOf and callerOf. The stale "per-user token ... api_token table" comments in the filter and IamDatabase now describe what exists. LimitsService's four NullAway warnings (limitsFor, currentLimits, effectiveLimitsFor and combine return null for "unlimited" and now say @Nullable). The server compile has 676 NullAway warnings, down from 680, none new; the new code has none. The README's CLI to REST pairs gained the three token rows (areas.test.ts reads them).
+UI specs touched: none. No screen changed; the e2e specs mint with the installation key, which is unchanged, so none would have failed.
 - [ ] 37. Each machine caller its own token, per `security/callers.txt`. The desktop shell keeps the installation key
   (same computer only). The portal samples use a token that can only mint embed tokens, read from their own setting
   instead of `config/_internal`, and their READMEs say how to get one. The Agora's machine calls, Chat2DB, each agent

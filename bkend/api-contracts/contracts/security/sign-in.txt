@@ -11,6 +11,7 @@
 
 rest | person | session cookie from POST /api/auth/login (or OIDC, SAML), with X-XSRF-TOKEN from the XSRF-TOKEN cookie on a write | /api/**
 rest | machine | X-API-Key: the installation key, which signs in as ADMIN, REPORT_AUTHOR and JOB_OPERATOR | /api/**
+rest | machine | X-API-Key: a machine token an administrator issued (POST /api/iam/tokens), which signs in as token:<name> with its one role: ADMIN, REPORT_AUTHOR, JOB_OPERATOR, or EMBED_ISSUER (minting embed tokens only) | /api/**
 rest | page visitor | X-Embed-Token: a short-lived token for one report, minted by POST /api/embed/token | /api/reports/*/config, /api/reports/*/data, /api/reports/*/pivot, /api/reports/*/parameter-options, /api/reports/*/cube/*/meta, /api/reports/*/cube/*/query, /api/reports/*/cube/*/filter-options, /api/reports/*/cube/*/drill, /api/reports/*/cube/*/sql
 rest | page visitor | ?token= a share link, made by POST /api/embed/share-link and revocable | /api/reports/*/config, /api/reports/*/data, /api/reports/*/pivot, /api/reports/*/parameter-options, /api/reports/*/cube/*/meta, /api/reports/*/cube/*/query, /api/reports/*/cube/*/filter-options, /api/reports/*/cube/*/drill, /api/reports/*/cube/*/sql, /dashboard/*
 rest | page visitor | ?token= an embed token, on its dashboard page (the desktop's Try it) | /dashboard/*
@@ -26,7 +27,7 @@ rest | anyone | none | /rb-webcomponents/**, /geojson/**
 # The desktop app's own page and its static files: its folders, and any path ending in a static file's extension.
 rest | anyone | none | /, /index.html, /favicon.ico, /assets/**, /lib/frend/**, /.well-known/**, /**/*.css, /**/*.js, /**/*.map, /**/*.png, /**/*.svg, /**/*.jpg, /**/*.jpeg, /**/*.gif, /**/*.woff, /**/*.woff2, /**/*.eot, /**/*.ttf, /**/*.ico
 websocket | person | session cookie | /api/ws/**
-websocket | machine | X-API-Key, or ?access_token= with the installation key | /api/ws/**
+websocket | machine | X-API-Key, or ?access_token=, with the installation key or a machine token | /api/ws/**
 agora | person | the DataPallas session cookie, which the Agora asks /api/auth/me about | every route agora/routes.txt and agents/routes.txt do not mark open
 agora | Kilo Code | the installation key as Authorization: Bearer, which the Agora asks /api/auth/me about as X-API-Key | /api/openai/**
 # The Agora's sign-in goes through its proxy to /api/auth, and its health answers the container's check.

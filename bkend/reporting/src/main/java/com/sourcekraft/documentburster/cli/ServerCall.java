@@ -72,8 +72,16 @@ public final class ServerCall {
 
 	/** Sends {@code verb path} (a path under the API, e.g. {@code /jobs/42}) and answers the server's answer. */
 	public HttpResponse<String> send(String verb, String path) throws IOException, InterruptedException {
+		return send(verb, path, null);
+	}
+
+	/** The same, with a JSON body ({@code null} for none). */
+	public HttpResponse<String> send(String verb, String path, String json) throws IOException, InterruptedException {
 		HttpRequest.Builder request = HttpRequest.newBuilder().uri(URI.create(backendUrl + path))
-				.header("Accept", "application/json").method(verb, HttpRequest.BodyPublishers.noBody());
+				.header("Accept", "application/json").method(verb, json == null ? HttpRequest.BodyPublishers.noBody()
+						: HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
+		if (json != null)
+			request.header("Content-Type", "application/json");
 		if (!apiKey.isEmpty())
 			request.header("X-API-Key", apiKey);
 		return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());

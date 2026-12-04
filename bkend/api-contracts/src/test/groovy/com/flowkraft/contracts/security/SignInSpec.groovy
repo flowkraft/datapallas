@@ -108,6 +108,22 @@ class SignInSpec extends StartedServerSpec {
 		[asHeader, websocket, restAsParameter] == [200, 200, 401]
 	}
 
+	def "a machine token signs its caller in with exactly its role, until it is revoked"() {
+		given: "the line, and a portal's token, issued with the installation's key"
+		hasLine('rest | machine | X-API-Key: a machine token')
+		String token = issuedToken('contract-portal', 'EMBED_ISSUER')
+		String mint = JsonOutput.toJson([reportId: REPORT])
+
+		when:
+		int minted = send('POST', '/api/embed/token', ['X-API-Key': token], mint).statusCode()
+		int connections = send('GET', '/api/connections', ['X-API-Key': token]).statusCode()
+		int revoked = send('DELETE', '/api/iam/tokens/contract-portal', ['X-API-Key': apiKey]).statusCode()
+		int afterRevoke = send('POST', '/api/embed/token', ['X-API-Key': token], mint).statusCode()
+
+		then: "it mints embed tokens and is refused anything else, and nothing once revoked"
+		[minted, connections, revoked, afterRevoke] == [200, 403, 204, 401]
+	}
+
 	// the person
 
 	def "a person signs in with a password, and the session's writes need the XSRF token"() {
@@ -193,6 +209,14 @@ class SignInSpec extends StartedServerSpec {
 		HttpResponse<String> answer = send('POST', door, ['X-API-Key': apiKey], JsonOutput.toJson([reportId: REPORT]))
 		assert answer.statusCode() == 200, "POST $door answered ${answer.statusCode()}: ${answer.body()}"
 		new JsonSlurper().parseText(answer.body())[field]
+	}
+
+	/** A machine token issued with the installation's key, as an administrator issues one. */
+	private String issuedToken(String name, String role) {
+		HttpResponse<String> answer = send('POST', '/api/iam/tokens', ['X-API-Key': apiKey],
+				JsonOutput.toJson([name: name, role: role]))
+		assert answer.statusCode() == 201, "POST /api/iam/tokens answered ${answer.statusCode()}: ${answer.body()}"
+		new JsonSlurper().parseText(answer.body())['token']
 	}
 
 	/** The cookies of a fresh session of {@link #PERSON}, made first if this run has not made them yet. */

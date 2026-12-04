@@ -13,6 +13,7 @@ import org.springframework.security.core.Authentication
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 
 import com.flowkraft.iam.Role
+import com.flowkraft.security.MachineTokens
 
 /**
  * Who a door admits, asked of {@link PreAuthorizeAuthorizationManager}: the component Spring's method security asks at
@@ -27,6 +28,12 @@ final class DoorKeeper {
 
 	/** No annotation: the door is decided by SecurityConfig, or by a data check inside the handler. */
 	static final String NO_ANNOTATION = '(none)'
+
+	/**
+	 * How rest/roles.txt marks a door a portal's machine token also opens ({@code ... or hasRole('EMBED_ISSUER')}):
+	 * the weakest person role, then this.
+	 */
+	static final String EMBED_ISSUER_TOO = " + ${MachineTokens.EMBED_ISSUER}"
 
 	/** The four roles somebody signs in as; PLATFORM_ADMIN is not one of them. */
 	static final List<Role> SIGN_IN_ROLES = [Role.ADMIN, Role.REPORT_AUTHOR, Role.JOB_OPERATOR, Role.DASHBOARD_VIEWER]
@@ -62,6 +69,12 @@ final class DoorKeeper {
 		if (plain != null) {
 			return plain.name()
 		}
+		Role withPortals = Role.values().find { Role role ->
+			expression == "hasRole('${role.name()}') or hasRole('${MachineTokens.EMBED_ISSUER}')"
+		}
+		if (withPortals != null) {
+			return withPortals.name() + EMBED_ISSUER_TOO
+		}
 		throw new AssertionError("unrecognised @PreAuthorize on ${endpoint.method()}: $expression; "
 				+ 'teach DoorKeeper.roleOf what it means first')
 	}
@@ -81,6 +94,16 @@ final class DoorKeeper {
 	/** The sign-in roles a door admits, strongest first. */
 	static List<Role> admittedTo(RegisteredEndpoint endpoint) {
 		SIGN_IN_ROLES.findAll { Role who -> admits(endpoint, who) }
+	}
+
+	/** Whether the door admits a machine token holding only {@code EMBED_ISSUER}, a portal's. */
+	static boolean admitsEmbedIssuer(RegisteredEndpoint endpoint) {
+		Method method = endpoint.method()
+		AuthorizationResult result = new PreAuthorizeAuthorizationManager().authorize({ ->
+			new UsernamePasswordAuthenticationToken('a-portal', null,
+					MachineTokens.authoritiesOf(MachineTokens.EMBED_ISSUER))
+		}, invocationOf(method, new Object[method.parameterCount]))
+		result != null && result.granted
 	}
 
 	/** The role names a person holding {@code role} has: their own and every weaker one. */

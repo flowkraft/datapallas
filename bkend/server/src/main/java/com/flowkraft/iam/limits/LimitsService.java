@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,6 +22,7 @@ import com.flowkraft.iam.Slugs;
 import com.flowkraft.iam.model.AppUser;
 import com.flowkraft.iam.model.Tenant;
 import com.flowkraft.iam.model.UserGroup;
+import com.flowkraft.security.MachineTokens;
 
 /**
  * Groups, and the limits an admin sets on the members of them.
@@ -79,7 +81,7 @@ public class LimitsService {
 	 * <p>Roles are hierarchical — an ADMIN also holds ROLE_REPORT_AUTHOR — which is why the admin
 	 * check comes first and is the only role check left.
 	 */
-	public LimitSettings limitsFor(Authentication authentication) {
+	public @Nullable LimitSettings limitsFor(Authentication authentication) {
 
 		if (isAdministrativePrincipal(authentication))
 			return null;
@@ -107,6 +109,10 @@ public class LimitsService {
 		if (API_KEY_PRINCIPAL.equals(authentication.getName()))
 			return true;
 
+		// A machine token: its one role is the administrator's whole decision about that caller (MachineTokens).
+		if (authentication instanceof MachineTokens.Caller)
+			return true;
+
 		return hasAuthority(authentication, Role.ADMIN) || hasAuthority(authentication, Role.PLATFORM_ADMIN);
 	}
 
@@ -117,7 +123,7 @@ public class LimitsService {
 	 * question {@link #limitsFor(Authentication)} asks and the column cannot say one thing while the
 	 * server does another.
 	 */
-	public LimitSettings effectiveLimitsFor(long userId, Role role) {
+	public @Nullable LimitSettings effectiveLimitsFor(long userId, Role role) {
 		if (role == Role.ADMIN || role == Role.PLATFORM_ADMIN)
 			return null;
 		return combine(repository.findGroupsOfUser(userId));
@@ -130,6 +136,7 @@ public class LimitsService {
 	 * members reach. The alternative — the narrowest limit wins — would mean adding somebody to a group
 	 * could silently take away access they already had, which is the surprise this design avoids.
 	 */
+	@Nullable
 	LimitSettings combine(List<UserGroup> groups) {
 
 		List<LimitSettings> limiting = groups.stream().map(group -> LimitSettings.parse(group.settingsJson()))
@@ -305,7 +312,7 @@ public class LimitsService {
 	// ============================================================
 
 	/** The limits that apply to whoever is making the request being served, or {@code null}. */
-	public LimitSettings currentLimits() {
+	public @Nullable LimitSettings currentLimits() {
 		return limitsFor(SecurityContextHolder.getContext().getAuthentication());
 	}
 
