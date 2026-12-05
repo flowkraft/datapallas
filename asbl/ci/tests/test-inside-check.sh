@@ -157,7 +157,7 @@ sandbox() {
   echo "$(cd "$(git rev-parse --git-common-dir)" && pwd)/objects" > "$1.origin.git/objects/info/alternates"
   git -C "$1.origin.git" update-ref refs/heads/main "$C"
   git clone -q --shared --no-checkout "$1.origin.git" "$1"
-  git -C "$1" sparse-checkout set --no-cone /asbl/ci/ /pom.xml /bkend/server/pom.xml /frend/reporting/package.json \
+  git -C "$1" sparse-checkout set --no-cone /asbl/ci/ /pom.xml /bkend/server/pom.xml /argus/api-contracts/pom.xml /frend/reporting/package.json \
     /frend/reporting/package-lock.json /frend/reporting/app/package.json /frend/reporting/app/package-lock.json \
     /bkend/reporting/src/main/external-resources/template/config/burst/settings.xml
   git -C "$1" checkout -q main

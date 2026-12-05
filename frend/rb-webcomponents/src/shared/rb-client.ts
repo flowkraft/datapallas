@@ -3,7 +3,7 @@
  * credential its page carries (the `embed-token`; without one, the browser's own session, whose
  * writes carry the CSRF token), one cache for a report's config, and one shape for a refusal.
  *
- * <p>Each request names its whole URL here, so `CallerUrlsSpec` (bkend/api-contracts) checks every
+ * <p>Each request names its whole URL here, so `CallerUrlsSpec` (argus/api-contracts) checks every
  * one of them against `rest/endpoints.txt`.
  */
 import { refusalMessage, withCsrfHeader } from './session-request.ts';

@@ -68,7 +68,7 @@ ARG TRIVY_VERSION=0.75.0
 RUN curl -fsSL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin v${TRIVY_VERSION} \
  && trivy --version | grep -q "${TRIVY_VERSION}"
 
-# The Python lane of bkend/api-contracts makes its own environment (python3 -m venv target/venv), and Debian's
+# The Python lane of argus/api-contracts makes its own environment (python3 -m venv target/venv), and Debian's
 # python3 has no venv (ensurepip) without this package. Its own layer at the end, so the layers above stay cached.
 RUN apt-get update && apt-get install -y --no-install-recommends python3-venv \
  && rm -rf /var/lib/apt/lists/* \

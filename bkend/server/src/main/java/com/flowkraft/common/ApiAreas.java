@@ -6,7 +6,7 @@ import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
- * The areas of the REST API (bkend/api-contracts/contracts/common/areas.txt), as Swagger groups its endpoints: one
+ * The areas of the REST API (argus/api-contracts/contracts/common/areas.txt), as Swagger groups its endpoints: one
  * OpenAPI tag per area, in the file's order, described by the area's use cases. A controller names its area with
  * one of these names; a controller that serves two areas names it on each endpoint. The server's pages are no area
  * of the API: Swagger leaves them out.

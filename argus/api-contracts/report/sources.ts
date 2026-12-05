@@ -139,7 +139,7 @@ function untypedBodyWarnings(): Warning[] {
     if (!/^(Map<.*>|Object|JsonNode|Map)$/.test(body)) return [];
     return [{ api: 'rest', what: `${text.split(' | ')[0]} takes an untyped body (${body})`,
       why: 'its keys are neither documented nor checked: a typed DTO names them (Phase 3)',
-      where: `bkend/api-contracts/contracts/rest/endpoints.txt:${at}` }];
+      where: `argus/api-contracts/contracts/rest/endpoints.txt:${at}` }];
   });
 }
 
@@ -154,7 +154,7 @@ function cliOldNameWarnings(): Warning[] {
     return old.filter(({ name }) => names.includes(name)).map(({ name, instead, concept }) => ({
       api: 'cli', what: `${command} uses ${name}`,
       why: `glossary: ${instead} (${concept}); ${name} is its old name. TODO 24 renames it`,
-      where: `bkend/api-contracts/contracts/cli/commands.txt:${at}`,
+      where: `argus/api-contracts/contracts/cli/commands.txt:${at}`,
     }));
   });
 }

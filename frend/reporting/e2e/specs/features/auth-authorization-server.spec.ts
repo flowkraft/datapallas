@@ -5757,7 +5757,7 @@ test.describe('Auth — Server: the shipped credentials stop being the default',
 
 /**
  * The capability table says what the product believes each role can do; the matrix in
- * bkend/api-contracts (RolesSpec, contracts/rest/roles.txt) says what the annotations allow. Both can be right about themselves and
+ * argus/api-contracts (RolesSpec, contracts/rest/roles.txt) says what the annotations allow. Both can be right about themselves and
  * still disagree with each other, and only a running server can say which one the user meets. These
  * two tests are that meeting: every capability reported true is called and must be admitted, every
  * capability reported false is called and must be refused, both driven off the same map so a

@@ -26,6 +26,7 @@ cd "$(dirname "$0")/../.." || exit 1          # repo root (asbl/ci/.. /..)
 FILES='
 pom.xml|pom
 bkend/server/pom.xml|pom
+argus/api-contracts/pom.xml|pom
 frend/reporting/package.json|pkg
 frend/reporting/package-lock.json|lock
 frend/reporting/app/package.json|pkg

@@ -75,7 +75,7 @@ export const APIS: Api[] = [
       { what: 'the glossary names', test: 'rest/GlossaryNamesSpec', level: 'text' },
       { what: 'common/areas.txt', test: 'common/areas.test.ts', level: 'text' },
     ],
-    examples: ['bkend/api-contracts/contracts/rest/answers/rep-employee-payslip.txt'],
+    examples: ['argus/api-contracts/contracts/rest/answers/rep-employee-payslip.txt'],
   },
   {
     id: 'cli',
@@ -202,7 +202,7 @@ export const APIS: Api[] = [
       { what: 'chat2db/samples/', test: 'chat2db/test_stream.py', level: 'executed' },
       { what: "the Agora's side", test: 'chat2db/agora-side.test.ts', level: 'executed' },
     ],
-    examples: ['bkend/api-contracts/contracts/chat2db/samples/ask-stream.txt'],
+    examples: ['argus/api-contracts/contracts/chat2db/samples/ask-stream.txt'],
   },
   {
     id: 'websocket',

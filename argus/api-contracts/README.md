@@ -18,6 +18,9 @@ the JSON widget options and the data scripts (TODOs 28-34), and at 15:19 the web
 **living plan**: every run ticks its TODOs, writes what it found into "Findings", and keeps "Conventions" up to date.
 New TODOs go at the end, only when they are needed.
 
+On 2026-12-05 the module moved from `bkend/api-contracts` to `argus/api-contracts`, a Maven project of its own,
+outside the product's build. The owner's quoted words and the ticked TODOs keep the path they had then.
+
 ## AI AGENTS NEVER CHANGE THE CONTRACTS ON THEIR OWN (the owner, 2026-12-04; binding)
 
 The owner's words, 2026-12-04 21:28Z: "I believe I need a rule like AI Agents to never be allowed to modify
@@ -118,7 +121,7 @@ owner's words").
 The plan is implemented fast and accurately: the code is written to a high standard, every test is kept up to date,
 and only fast runs are made, often and on purpose: compilation, linting and the fast tests. The UI tests (Playwright,
 Robot Framework) are never run while this plan is implemented; their full set runs before the release. Nothing that
-works today stops working. The module `bkend/api-contracts` is made of tests, one for every contract; elsewhere a new
+works today stops working. The module `argus/api-contracts` is made of tests, one for every contract; elsewhere a new
 test is written only when one is meaningfully missing, which overrides any habit of "a new test for every change".
 
 - **Update every test the change touches, the slow ones included, in the same run.** When a name, path, option,
@@ -131,7 +134,7 @@ test is written only when one is meaningfully missing, which overrides any habit
 - **Only fast runs, and as many of them as help** (the owner, 19:19: "only fast tests should be run and are
   encouraged"; 15:33: "they are not so slow"): compilation (Maven on the changed modules, `tsc --noEmit`, `npm run
   check` in `frend/rb-webcomponents`), linting (`npm run lint` in `frend/reporting` and in the Agora), the unit tests,
-  the contract tests of `bkend/api-contracts`, the Java tests one class at a time (those that start Spring,
+  the contract tests of `argus/api-contracts`, the Java tests one class at a time (those that start Spring,
   Testcontainers or a database included), the updater's upgrade tests (`npm run custom:test-jasmine` in
   `frend/reporting`), and a build of a changed module when a TODO's Done when needs it. Each run is the narrowest that
   proves the change (one class or file: Maven `-Dtest=<Class>`, `node --experimental-strip-types --test <file>`, `npx
@@ -171,9 +174,9 @@ test is written only when one is meaningfully missing, which overrides any habit
   field set once and final, a type that cannot be null), that is the fix; where no fix would make the code better, the
   finding is not one of the ten. Ten is a ceiling, not a quota: fewer when fewer are worth it, never a trivial fix to
   reach the number. The TODO's note lists what it closed and why each mattered.
-- **New and changed code is lint-clean before each commit, `bkend/api-contracts` included** (the owner, 17:50): the
+- **New and changed code is lint-clean before each commit, `argus/api-contracts` included** (the owner, 17:50): the
   code this plan writes adds no lint finding, and whatever a linter reports on it is fixed in the same meaningful way.
-- **`bkend/api-contracts` is made of tests: write every test its contracts need.** The owner, 15:34: the module is
+- **`argus/api-contracts` is made of tests: write every test its contracts need.** The owner, 15:34: the module is
   "the heart of everything", and its implementation is a set of fast tests that prove the API contracts exist and are
   checked; 16:31: slow means the UI tests' "tens of minutes of hours", and "starting servers once which take only few
   tens of seconds I am perfectly fine with". Every API contract gets its test there. The tests run against the real
@@ -184,7 +187,7 @@ test is written only when one is meaningfully missing, which overrides any habit
   BDD style, in all three languages (the owner, 17:24, a hard requirement; "How each test is written" in "How the
   contract tests work"), and "fast" is meant in its spirit: the server started once is fine, mocking the API under
   test is not (the owner, 17:24: "where fast must be understood in spirtit and not in word by word").
-- **Outside `bkend/api-contracts`, no new test unless one is meaningfully missing.** Even a fast test is written only
+- **Outside `argus/api-contracts`, no new test unless one is meaningfully missing.** Even a fast test is written only
   when it guards something real that no existing test guards, and it is worth keeping; first extend an existing test.
   A new test follows the naming and conventions of the tests next to it (Java: `<Name>Test` in the package of the
   class it tests; `<name>.test.ts` next to the file in the web components and the Agora), executes the real code and
@@ -205,7 +208,7 @@ test is written only when one is meaningfully missing, which overrides any habit
   repo works with the new API. The full set of UI tests, every Playwright spec and every Robot Framework test, runs
   before the release and never while this plan is implemented (TESTS), so each change is written with special care not
   to break what works, never leaving that to the release run.
-- Every important API contract between DataPallas components is written down in one place, `bkend/api-contracts`, and
+- Every important API contract between DataPallas components is written down in one place, `argus/api-contracts`, and
   guarded by fast tests that execute the real code (the real DataPallas server, started once for the whole run, the
   real parsers, the real Svelte compiler, the real web component bundle) and mock only what is outside DataPallas
   (language models, Letta, outside web services). A pass means the contract holds in the real code; a failure means a
@@ -425,16 +428,16 @@ test is written only when one is meaningfully missing, which overrides any habit
 > let them run they are not so slow what I actually want to exclude ar ethe UI tests playwrightg and Robot Framework
 > (I will run these separately before the release but I dont wnat to run them while implementing this plan)
 
-15:34, `bkend/api-contracts` is made of tests (the section TESTS; "[...]" is the rule "No new test unless one is
+15:34, `argus/api-contracts` is made of tests (the section TESTS; "[...]" is the rule "No new test unless one is
 meaningfully missing", pasted from Claude's reply):
 
-> '[...]' this rule should not apply to our new project [`bkend/api-contracts`] in fact our new project is the heart
+> '[...]' this rule should not apply to our new project [`argus/api-contracts`] in fact our new project is the heart
 > of everything its implementation itself should be a set of fast unit tests (mocked external services) to proove the
 > api contracts exists and are checked -
 
 15:41, one folder per API (the section "How the contract tests work"):
 
-> now lets speak a bit the folder structure how to organize [`bkend/api-contracts`] I suggest a subfolder per each API
+> now lets speak a bit the folder structure how to organize [`argus/api-contracts`] I suggest a subfolder per each API
 > we need to cover rest, web-components, cli (much of the code shared helper with API even if separate interfaces they
 > must follow the sanme naming etc but each one with rest or cli specifics), dsl, agora, chat2db, agents etc
 
@@ -453,7 +456,7 @@ meaningfully missing", pasted from Claude's reply):
 
 > 'Java tests: under <folder>/java/, named <What>ContractTest. One plugin in the pom (build-helper-maven-plugin) adds
 > each folder's java/ to Maven.' why we need this? we have a single java project with few package folder subfolders -
-> show the proposed folder structure for [`bkend/api-contracts`]
+> show the proposed folder structure for [`argus/api-contracts`]
 
 15:59, on the next proposed tree:
 
@@ -479,7 +482,7 @@ meaningfully missing", pasted from Claude's reply):
 16:25, can tests that mock what is outside prove the real thing? (the section "How the contract tests work", "What
 makes a pass true"):
 
-> what I want to ask you I did ask you write all tests in [`bkend/api-contracts`] as fast unit test and mock all
+> what I want to ask you I did ask you write all tests in [`argus/api-contracts`] as fast unit test and mock all
 > external interfaces (to make them fast) but in the same time I asked you 'these test must actually test the real
 > meat' give me confidence if the pass things are working if they failed they were really executed over real targets
 > and it means I broke a real API - doest that make sense? is it impossible to meaningfully acheive what I asked for
@@ -583,7 +586,7 @@ install files in `other/`):
 work", "How each test is written"; "[...]" is three words pointing back to the chat above):
 
 > next thing - [...] the core of it are the new unit tests which are supposed to write here
-> [`bkend/api-contracts`] + the needed API refactorings to make sure the APIs meet what we discussed and we write them
+> [`argus/api-contracts`] + the needed API refactorings to make sure the APIs meet what we discussed and we write them
 > as 'contracts' to be automatically unit tested and checked - and these automatic unit tests checks must be fast -
 > where fast must be understood in spirtit and not in word by word (I will stupidly mock everything becuase he told me
 > fast unit tests - for instance starting real spring boot datapallas server is accepatable it takes only few seconds
@@ -627,7 +630,7 @@ quota; failing tests and broken tools always fixed; TODO 3), and how a finding i
 > linting error - 'it makes sense given the context which I took the effort to understand' is of tremendous importance
 > + the linting errors must be fixed in a meaningfully way - like a human would - not robotically without making much
 > sense - and fix the 'TOP n' linting errors which are most relevant for humans - not for robots - and, of course,
-> linting errors must be fixed (before committing) for the new code you'll be writting also [`bkend/api-contracts`]
+> linting errors must be fixed (before committing) for the new code you'll be writting also [`argus/api-contracts`]
 
 17:53, the plan checklist, points 5 and 6 (pasted; Rules, Commits; open question 1; the section TESTS):
 
@@ -1165,7 +1168,7 @@ bkend/common,bkend/update,bkend/reporting,bkend/server` and PMD `mvn -fae pmd:pm
 install -DskipTests` (as `dp-ci.sh quality`); Angular `npx ng lint` in `frend/reporting` (after `npm install --force`,
 the project's install); the Agora `npx eslint .` in `_ai-hub/ui-startpage`; `npm run check` in
 `frend/rb-webcomponents` (`svelte-check`, then `tsc` of the Vite config, which has 0); ruff `npm run
-lint:ai-hub-python` in `bkend/api-contracts`. The module's own `npm run lint` (ESLint, `tsc`, ruff) has 0 and its
+lint:ai-hub-python` in `argus/api-contracts`. The module's own `npm run lint` (ESLint, `tsc`, ruff) has 0 and its
 Groovy compiles with 0 warnings. "Not linted" below: files outside the tsconfigs `.eslintrc.json` names
 (`parserOptions.project`: stories, environments, the empty-web barrels, the screenshot specs), which ESLint skips with
 an error each; the TODO that changes them closes them. `svelte-check` has no rule ids: its count is per file.
@@ -1521,7 +1524,7 @@ contract file is named by its path under `contracts/` (`rest/endpoints.txt`), a 
 in its language's tree (`rest/EndpointsSpec`, `agora/routes.test.ts`, `chat2db/test_routes.py`).
 
 ```
-bkend/api-contracts/
+argus/api-contracts/
   README.md  pom.xml  package.json  tsconfig.json  requirements.txt (pytest and -r Chat2DB's own, pinned)
 
   contracts/                              the contracts themselves, one folder per API
@@ -1757,7 +1760,7 @@ server).
 - **No backward compatibility; one protected area.** The section "NO BACKWARD COMPATIBILITY" at the top is binding:
   keep nothing for compatibility outside the protected area it lists, and even there keep nothing twice.
 - **Tests:** the section "TESTS" at the top is binding: update every test the change touches, run what the change
-  needs except the UI tests (Playwright, Robot Framework), give every contract its test in `bkend/api-contracts`, and
+  needs except the UI tests (Playwright, Robot Framework), give every contract its test in `argus/api-contracts`, and
   elsewhere write a new test only when one is meaningfully missing. Installing the module's pinned npm and Python
   packages is allowed.
 - **Commits: one after each TODO** (the owner's checklist, 17:53), once its Done when holds, with what it changed, the

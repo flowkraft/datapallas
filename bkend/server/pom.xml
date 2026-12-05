@@ -554,7 +554,7 @@
 					</compilerArgs>
 				</configuration>
 			</plugin>
-			<!-- Two jars: rb-server.jar, the plain classes other modules can depend on (bkend/api-contracts), and
+			<!-- Two jars: rb-server.jar, the plain classes other modules can depend on (argus/api-contracts), and
 			     rb-server-exec.jar, the executable one the package ships as lib/server/rb-server.jar. -->
 			<plugin>
 				<groupId>org.springframework.boot</groupId>

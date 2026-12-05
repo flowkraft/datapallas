@@ -1018,8 +1018,6 @@
 				<module>bkend/update</module>
 				<module>bkend/reporting</module>
 				<module>bkend/server</module>
-				<!-- the API contracts: its tests start the server and run the TypeScript and Python lanes (its README) -->
-				<module>bkend/api-contracts</module>
 				<module>asbl</module>
 			</modules>
 		</profile>

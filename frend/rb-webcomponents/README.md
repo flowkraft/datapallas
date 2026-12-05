@@ -24,7 +24,7 @@ The component:
 ## Available Components
 
 Every component, with its purpose in one line, its attributes, events and methods, is listed in
-`bkend/api-contracts/contracts/web-components/custom-elements.json`, written from the components' sources.
+`argus/api-contracts/contracts/web-components/custom-elements.json`, written from the components' sources.
 The ones most pages use:
 
 | Component | Purpose |

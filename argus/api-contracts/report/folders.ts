@@ -2,7 +2,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** bkend/api-contracts. */
+/** argus/api-contracts. */
 export const moduleDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Where the report and the specs it embeds are written. */
