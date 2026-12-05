@@ -1,4 +1,4 @@
-import { Browser, BrowserContext, ElectronApplication, Page } from 'playwright';
+import { Browser, BrowserContext, ElectronApplication, Page, Request } from 'playwright';
 import { expect, PlaywrightTestArgs, PlaywrightTestOptions, PlaywrightWorkerArgs, PlaywrightWorkerOptions, TestInfo, TestType, test as playwrightTest } from '@playwright/test';
 import type { Suite, TestCase } from '@playwright/test/reporter';
 import * as fs from 'fs';
@@ -475,14 +475,38 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
-  /**
-   * The page, once React has hydrated it and its layout's keys listen (HubWindowHost marks <html data-hub-keys="on">):
-   * before that, a key a user presses (Alt+2, the chat box) or a click is lost. Round 6 (2026-12-04): Alt+2 0.1 s after
-   * the page's DOM had loaded opened nothing.
-   */
+  /** The page, once React has hydrated it and its layout's keys listen (gotoAgoraPage). */
   private async doGotoAgora(urlPath: string): Promise<void> {
-    await this.window.goto(`${AI_HUB_BASE_URL}${urlPath}`, { waitUntil: 'domcontentloaded', timeout: UI_TIMEOUT });
-    await this.window.locator('html[data-hub-keys="on"]').waitFor({ state: 'attached', timeout: UI_TIMEOUT });
+    await gotoAgoraPage(this.window, urlPath);
+  }
+}
+
+/**
+ * Opens a page of the Agora and waits until React has hydrated it and its layout's keys listen (HubWindowHost marks
+ * <html data-hub-keys="on">): before that, a key a user presses (Alt+2, the chat box) or a click is lost. Round 6
+ * (2026-12-04): Alt+2 0.1 s after the page's DOM had loaded opened nothing.
+ * Reloaded once only when the browser dropped a request of the page because the network changed under it
+ * (`net::ERR_NETWORK_CHANGED`): the test browser is on the host's network, where containers start every few seconds;
+ * round 8 (2026-12-05) lost Turbopack's runtime chunk so, and the page was never hydrated. The DataPallas pages'
+ * helper reloads once the same way (`Helpers.waitForAppToBootstrap`).
+ */
+async function gotoAgoraPage(page: Page, urlPath: string): Promise<void> {
+  const dropped: string[] = [];
+  const onFailed = (r: Request) => { if (r.failure()?.errorText === 'net::ERR_NETWORK_CHANGED') dropped.push(r.url()); };
+  const keys = page.locator('html[data-hub-keys="on"]');
+  page.on('requestfailed', onFailed);
+  try {
+    await page.goto(`${AI_HUB_BASE_URL}${urlPath}`, { waitUntil: 'domcontentloaded', timeout: UI_TIMEOUT });
+    try {
+      await keys.waitFor({ state: 'attached', timeout: UI_TIMEOUT });
+    } catch (e) {
+      if (!dropped.length) throw e;
+      console.warn(`gotoAgoraPage ${urlPath}: the network changed under the page (${dropped.join(', ')}), reloading it once`);
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: UI_TIMEOUT });
+      await keys.waitFor({ state: 'attached', timeout: UI_TIMEOUT });
+    }
+  } finally {
+    page.off('requestfailed', onFailed);
   }
 }
 
@@ -583,7 +607,7 @@ export class AgoraStart {
       // the Agora reaches DataPallas with the user's own session (its /api/dp proxy): the browser signs in like a person
       await Helpers.signInBrowserContext(context);
       await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
-      await page.goto(`${AI_HUB_BASE_URL}/agents`, { waitUntil: 'domcontentloaded' });
+      await gotoAgoraPage(page, '/agents');
       if (!(await openSettingsDialog(page))) throw new Error('Team & AI Settings did not open on /agents.');
       await configureAiProvider(page, AgoraStart.MODEL, {
         account: 'other',
