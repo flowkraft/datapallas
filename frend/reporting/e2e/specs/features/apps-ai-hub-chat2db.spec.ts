@@ -82,7 +82,8 @@ test.describe('Agora: Chat2DB (Athena)', () => {
       .scriptShouldHaveAnswered('er-diagram')
       .chatPageAnswerShouldContain('Customers place Orders')
       .elementAttributeShouldHaveValue('#chat-last-plantuml [data-testid="plantuml-diagram"]', 'data-state', 'drawn')
-      .waitOnElementToBecomeVisible('#chat-last-plantuml svg')
+      // the drawn diagram (its Full screen button has an icon of its own)
+      .waitOnElementToBecomeVisible('#chat-last-plantuml [data-testid="plantuml-diagram"] svg')
       .waitOnElementToBecomeVisible('#btn-chat-plantuml-fullscreen')
       .noOutsideCallsSoFar();
   });
