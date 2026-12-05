@@ -16,6 +16,8 @@ const AGENTS_API = /\/api\/agents-lc(\?|$)/;
 const count = (agent: string, column: string) => `#agent-card-${agent}-board [data-testid="board-count"][data-column="${column}"]`;
 const kbCard = (title: string) => `[data-testid="kb-card"]:has-text("${title}")`;
 const teamPlan = (country: string) => `[data-testid="team-plan"][data-path="${planPath(country)}"]`;
+/** A call's bar, in its agent's chat (data-status: connecting, on, ended). */
+const CALL_BAR = '[data-testid="hub-call-bar"]';
 
 /** Removes what the agents wrote for this file: Athena's plans and both boards (none ship with the Agora). */
 function removeTheirFiles(): void {
@@ -152,13 +154,13 @@ test.describe('Agora: Data Greeks (AI Crew), The Team', () => {
       .openAgentsTab('team')
       .click('#agent-talk-hermes')
       .elementAttributeShouldHaveValue('#agents-tab-meetings', 'aria-selected', 'true')
-      .waitOnElementToBecomeVisible('#meeting-live')
-      .waitOnElementToBecomeVisible('#meeting-tile-hermes')
-      .elementAttributeShouldHaveValue('#meeting-state', 'data-state', 'on')
-      .click('#meeting-end')
-      .elementAttributeShouldHaveValue('#meeting-state', 'data-state', 'over')
-      .click('#meeting-close')
-      .elementShouldNotBeVisible('#meeting-live')
+      // a call with one agent: his chat with the call's bar on top (not a meeting's view), on once the browser is in its room
+      .waitOnElementToContainText(CALL_BAR, 'In a call with Hermes')
+      .elementAttributeShouldHaveValue(CALL_BAR, 'data-status', 'on')
+      .click('[data-testid="hub-call-end"]')
+      .elementAttributeShouldHaveValue(CALL_BAR, 'data-status', 'ended')
+      .click('[data-testid="hub-call-clear"]')
+      .elementShouldNotBeVisible(CALL_BAR)
       .noOutsideCallsSoFar();
   });
 

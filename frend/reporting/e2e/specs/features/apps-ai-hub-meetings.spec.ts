@@ -13,20 +13,29 @@ const DETAILS = '[data-testid="history-details"]';
 /** A line of the transcript said by `who`, with this text (several lines are on screen at once). */
 const line = (who: string, text: string) => `[data-testid="meeting-line"][data-who="${who}"]:has-text("${text}")`;
 const NEW_NAME = 'Invoices page: the stack';
+/** A call with one agent is that agent's chat with the call's bar on top (data-status: connecting, on, ended), not a meeting's view. */
+const CALL_BAR = '[data-testid="hub-call-bar"]';
 
 test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
   const theAgora = new AgoraFile(MEETINGS_SCRIPTS);
   const agora = (): FluentTesterAgora => theAgora.agora();
-  /** New call on the Meetings tab: these agents, a topic, a facilitator if given, typed from the start; it is on. */
-  const startTyped = (agents: string[], topic: string, facilitator?: string) => {
-    let steps = agora().gotoAgora('/agents').openAgentsTab('meetings').click('#meetings-tab-new');
-    for (const a of agents) steps = steps.click(`#meetings-pick-${a}`).elementAttributeShouldHaveValue(`#meetings-pick-${a}`, 'aria-pressed', 'true');
+  /**
+   * New call on the Meetings tab with these agents and a topic, typed from the start. Athena is picked when it opens (New
+   * call's default): she is unpicked when she is not one of `agents`, the others are picked in their order.
+   */
+  const newTyped = (agents: string[], topic: string, facilitator?: string) => {
+    let steps = agora().gotoAgora('/agents').openAgentsTab('meetings').click('#meetings-tab-new')
+      .elementAttributeShouldHaveValue('#meetings-pick-athena', 'aria-pressed', 'true');
+    if (!agents.includes('athena')) steps = steps.click('#meetings-pick-athena').elementAttributeShouldHaveValue('#meetings-pick-athena', 'aria-pressed', 'false');
+    for (const a of agents.filter((k) => k !== 'athena')) steps = steps.click(`#meetings-pick-${a}`).elementAttributeShouldHaveValue(`#meetings-pick-${a}`, 'aria-pressed', 'true');
     steps = steps.setValue('#meetings-topic', topic);
     if (facilitator) steps = steps.dropDownSelectOptionHavingValue('#meetings-facilitator', facilitator);
-    steps = steps
-      .setCheckboxState('#meetings-text-start', true)
-      .click('#meetings-start')
+    return steps.setCheckboxState('#meetings-text-start', true).click('#meetings-start');
+  };
+  /** A typed meeting (two to four agents, a facilitator if given): its view, on once the browser has joined its room. */
+  const startTyped = (agents: string[], topic: string, facilitator?: string) => {
+    let steps = newTyped(agents, topic, facilitator)
       .waitOnElementToBecomeVisible('#meeting-live')
       .elementAttributeShouldHaveValue('#meeting-state', 'data-state', 'on')
       .waitOnElementToContainText('#meeting-mode', 'text mode')
@@ -49,10 +58,21 @@ test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
   });
 
   test('A user starts a typed call with Hermes from the Meetings tab, asks him, and ends it', async () => {
-    const steps = say(startTyped(['hermes'], 'Where the invoices are'), SAY.call)
+    await newTyped(['hermes'], 'Where the invoices are')
+      .waitOnElementToContainText(CALL_BAR, 'In a call with Hermes')
+      .elementAttributeShouldHaveValue(CALL_BAR, 'data-status', 'on')
+      .elementAttributeShouldHaveValue(CALL_BAR, 'data-mode', 'text')
+      .askInChatBox(SAY.call)
       .scriptShouldHaveAnswered('hermes-call-invoices')
-      .waitOnElementToBecomeVisible(line('hermes', 'Invoices page of the customer portal'));
-    await endAndClose(steps).waitOnElementToBecomeVisible('#meetings-new-call').noOutsideCallsSoFar();
+      .chatBoxAnswerShouldContain('Invoices page of the customer portal')
+      .click('[data-testid="hub-call-end"]')
+      .elementAttributeShouldHaveValue(CALL_BAR, 'data-status', 'ended')
+      .click('[data-testid="hub-call-clear"]')
+      .elementShouldNotBeVisible(CALL_BAR)
+      // the History, the call on it (the file starts with none)
+      .elementAttributeShouldHaveValue('#meetings-tab-history', 'aria-selected', 'true')
+      .waitOnElementToContainText('[data-testid="history-row"]', 'Where the invoices are')
+      .noOutsideCallsSoFar();
   });
 
   test('A user holds a typed meeting chaired by Athena: she hands the question to Hermes, everyone adds a word, she makes the to-do list and writes the minutes', async () => {
