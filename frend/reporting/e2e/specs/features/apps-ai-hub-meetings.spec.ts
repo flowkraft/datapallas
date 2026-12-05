@@ -152,15 +152,14 @@ test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
       .click(`${DETAILS} [data-testid="minutes"] [data-testid="sure-yes"]`)
       .waitOnElementToBecomeVisible('[data-testid="minutes-edit"]')
       .waitOnInputValueToContainText('[data-testid="minutes-text"]', 'by Friday')
-      // renamed: Enter, then Yes
-      .click('[data-testid="history-title-edit"]')
+      .pressKey('Escape')
+      .elementShouldNotBeVisible(DETAILS)
+      // renamed in its History row (the pencil by its name): Enter, then Yes
+      .click('[data-testid="history-row"] [data-testid="history-title-edit"]')
       .setValue('[data-testid="history-title-input"]', NEW_NAME)
       .pressKey('Enter')
       .click(`[data-testid="history-title-editor"] [data-testid="sure-yes"]`)
-      .waitOnElementToContainText('[data-testid="history-title-text"]', NEW_NAME)
-      .pressKey('Escape')
-      .elementShouldNotBeVisible(DETAILS)
-      .waitOnElementToContainText('[data-testid="history-row"]', NEW_NAME)
+      .waitOnElementToContainText('[data-testid="history-row"] [data-testid="history-title-text"]', NEW_NAME)
       // its to-do list, from its row
       .waitOnElementToContainText('[data-testid="history-todo"]', '0/2')
       .click('[data-testid="history-todo"]')
