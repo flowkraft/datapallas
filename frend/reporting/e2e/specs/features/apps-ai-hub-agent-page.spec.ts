@@ -13,6 +13,8 @@ const AGORA_TEST_MS = 15 * 60_000;
 const BOX = '[data-testid="hub-chat-box"]';
 const OTHER_MODEL = 'scripted-model-03';
 const HIS_NOTE = `#agent-memory-files [data-testid="agent-memory-file"][data-file="${NOTE}"]`;
+/** His persona among his memory files (his role file starts "I am Hermes" too). */
+const HIS_PERSONA = '#agent-memory-files [data-testid="agent-memory-file"][data-file="persona.md"]';
 
 test.describe('Agora: an agent\'s page (Hermes)', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
@@ -69,7 +71,7 @@ test.describe('Agora: an agent\'s page (Hermes)', () => {
       .elementShouldNotBeVisible('#agent-skill-open')
       // his tools, read from his last request to the model
       .waitOnElementToBecomeVisible('#agent-tools [data-testid="agent-tool"][data-tool="Bash"]')
-      .waitOnElementToBecomeVisible('#agent-memory-files [data-testid="agent-memory-file"]:has-text("I am Hermes")')
+      .waitOnElementToContainText(HIS_PERSONA, 'I am Hermes')
       .waitOnElementToBecomeVisible('#agent-memory-history [data-testid="agent-memory-commit"]:first-child')
       .noOutsideCallsSoFar();
   });
@@ -128,7 +130,7 @@ test.describe('Agora: an agent\'s page (Hermes)', () => {
       .click('[data-testid="reset-memory-done-close"]')
       .elementShouldNotBeVisible('[data-testid="reset-memory-done"]')
       .openAgentPage('hermes', 'details')
-      .waitOnElementToBecomeVisible('#agent-memory-files [data-testid="agent-memory-file"]:has-text("I am Hermes")')
+      .waitOnElementToContainText(HIS_PERSONA, 'I am Hermes')
       .elementShouldNotBeVisible(HIS_NOTE);
   });
 });
