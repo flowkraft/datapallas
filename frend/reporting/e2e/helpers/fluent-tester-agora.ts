@@ -367,10 +367,13 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
-  /** A frame of the page (a preview) shows this text. */
+  /**
+   * A frame of the page (a preview) shows this text, in its document's root: <html> for a page, <svg> for a diagram (the
+   * PlantUML preview's frame is kroki's SVG itself, a document with no <body>: round 6, 2026-12-04, found none).
+   */
   public frameShouldContainText(frame: string, text: string): FluentTesterAgora {
     return this.step(async () => {
-      await expect(this.window.frameLocator(frame).locator('body')).toContainText(text, { timeout: UI_TIMEOUT });
+      await expect(this.window.frameLocator(frame).locator(':root')).toContainText(text, { timeout: UI_TIMEOUT });
     });
   }
 
