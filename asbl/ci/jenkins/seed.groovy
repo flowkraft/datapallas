@@ -20,7 +20,6 @@ folder('datapallas') {
     '\n\nWhich job, and when (each job\'s own description says how, with examples):' +
     '\n  dp-ci-release-steps-0-3-rehearsal: a release in one press: steps 0 to 3 as a rehearsal, a fix round after a red run, until ready to upload (the upload stays a separate press)' +
     '\n  dp-ci-dev-junit: after a Java change: one test class or method, or all' +
-    '\n  dp-ci-dev-quality-report: any time: lint, bug finder, format, complexity; never blocks anything' +
     '\n  dp-ci-dev-server: to look at a change in a browser: start, restart or stop a dev server: dp-dev (live or pinned) or dp-kate' +
     '\n  dp-ci-e2e-nightly-or-by-hand: the e2e of main. By hand, any time: after a fix, one spec file or some of its tests, or a quarter of the full set, on any target, dev or production-packaged. By itself every night while NIGHTLY_ON is ticked (Configure): one quarter a night on a packaged lane, production-packaged. Never counts for a release' +
     '\n  dp-ci-release-step0-set-version: a release starts here: the new version committed (left as it is: nothing done)' +
@@ -258,19 +257,6 @@ def jobs = [
       JUNIT_MODULE: [choices: ['', 'bkend/server', 'bkend/common', 'bkend/reporting'], text: 'WHICH MODULE: the Maven module whose tests run. Empty (the default) = all three modules; with JUNIT_TEST empty too, the full gate, about 24 min.\nUse it: nearly every time, the module of the code you changed.\nPair it with JUNIT_TEST below to run only the class you touched.'],
       JUNIT_TEST  : [text: 'WHICH TESTS inside the module: a Maven Surefire -Dtest pattern. Empty (the default) = every test of the module (slow).\nUse it: nearly every time, to run only the class or method you touched. With JUNIT_MODULE empty, the pattern runs in all three modules.\nExamples:\n  ReportsServiceTest   -> one test class (bkend/server)\n  ReportsServiceTest#aFolderHoldingOnlyOneTemplateNeedsNoInference   -> one test method of it\n  Jasper*Test   -> every class that starts with Jasper and ends with Test\n  FooTest,BarTest   -> two classes'],
     ],
-  ],
-  'dp-ci-dev-quality-report': [
-    about: describe(
-      WHAT: 'The quality tools (dp-ci.sh quality) on the CI host\'s checkout as it is: lint (ESLint), bug finder (SpotBugs with find-sec-bugs), format (Prettier, Spotless), complexity and duplicates (PMD, CPD, ESLint complexity) and the documentation sites (Javadoc, Compodoc). It compiles the Java modules without tests and installs the npm dependencies first. Each tool shows a report on the build page. Never gating: a tool that fails is recorded and the run goes on; nothing waits for this job and it never blocks anything.',
-      WHEN: 'any time, to look at the code\'s quality.',
-      ORDER: 'any time.',
-      NEEDS: needsDocker,
-      TIME: 'not measured yet: it has not run yet.',
-      EXAMPLES: ['the report of the checkout: nothing to set (it has no parameters)'],
-      LOG: 'what each tool reported: quality: ; the summary: QUALITY_RESULT tools=N ok=N failed=N <tool>=<ok|rcN> ...',
-      MORE: guide('dp-ci-dev-quality-report', 'asbl/ci/dp-ci.sh quality')
-    ),
-    params: [:],
   ],
   'dp-ci-dev-server': [
     about: describe(

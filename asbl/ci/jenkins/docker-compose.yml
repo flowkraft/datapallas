@@ -5,7 +5,7 @@
 # no build runs (asbl/ci/jenkins/jenkins.md, "Setting it up").
 # - image: pinned, so a restart never upgrades Jenkins by itself;
 # - the two time files: the build times and the timer (cron) in the host's time zone;
-# - JAVA_OPTS: the CSP that lets the published HTML reports (Playwright, Javadoc, Compodoc, Swagger UI) run their
+# - JAVA_OPTS: the CSP that lets the published HTML reports (Playwright, Swagger UI) run their
 #   scripts (jenkins.md, "One-time steps for the owner", step 2);
 # - the network: the host's bridge, so jobs reach the host over SSH at its gateway 172.19.0.1.
 services:

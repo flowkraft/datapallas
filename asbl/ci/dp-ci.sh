@@ -10,7 +10,7 @@
 #   e2e                                    the real e2e (web, electron-linux, docker-server): dp-ci-release-step1-e2e-prerelease
 #   e2e-loop                               the fix-and-retry loop, one spec file: dp-ci-e2e-nightly-or-by-hand (by hand)
 #   junit                                  the Java unit tests: dp-ci-dev-junit
-#   quality                                Argus, the quality page (argus/), never gating: dp-ci-dev-quality-report
+#   quality                                Argus, the quality page (argus/), never gating: by hand only (no job runs it)
 #   dev [--live | --pinned <sha> | --refresh-content [--pinned]]
 #                                          the dev web server: dp-ci-dev-server (start, stop; --refresh-content by hand)
 #   publish-demo-datapallas.com <TAG> [--reset]

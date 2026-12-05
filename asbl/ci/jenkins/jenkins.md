@@ -35,7 +35,7 @@ The jobs are in the Jenkins folder `datapallas` (https://jenkins.bkstg.flowkraft
 | Make a version public directly, no rehearsal run before | the same two jobs | `MODE=public UPLOAD=yes`: it finds no passed, uploaded rehearsal of the version, says `rehearsing first`, rehearses and uploads, and copies only when that is green |
 | Release without step 1's two lanes counting for the commit, on the owner's decision | the same two jobs | `E2E_APPROVAL` with the words `owner approved` and what the decision rests on (the owner only): the step-1 check is not made; the log and the release record say who, when, the text and what the two lanes were |
 | The public demo, after a release went public | `dp-ci-release-step4-demo-public` | nothing to change; `RESET_DEMO_DATA=yes` when the release changed the dashboards |
-| The code-quality report | `dp-ci-dev-quality-report` | no parameters |
+| The code-quality report: Argus, the API contracts and every quality tool on one page | none: on this host | `bash asbl/ci/dp-ci.sh quality` (or `npm run all` in `argus/`); the page is `argus/target/argus-report/index.html` (`argus/README.md`) |
 | A job says `PREREQUISITES MISSING` | the same job, again, once fixed | each `MISSING <what>: <what to do>` line says what to do; nothing was started. Lists: "What each job needs before it starts" and "Before the first release"; by hand: `bash asbl/ci/dp-ci.sh prereq <check...>`, `bash asbl/ci/release-publish.sh preflight docker\|files [public]` |
 
 ## What it gives
@@ -98,13 +98,6 @@ The times below are measured from the CI logs and Jenkins' build durations, unle
 - **Needs:** this host's Docker engine; no other `dp-ci` run.
 - **Time:** one class 1 to 4 min; everything about 24 min.
 - **Log:** `TOTAL classes:` per module; `Tests run:.*(Failures: [1-9]|Errors: [1-9])` for the failing classes.
-
-### dp-ci-dev-quality-report
-
-- **What:** the quality tools, `dp-ci.sh quality` (lint, bug finder, format, complexity, documentation; see "Quality reports"). Never gating.
-- **When:** any time. **Parameters:** none. **Needs:** this host's Docker engine; no other `dp-ci` run.
-- **Time:** not measured yet (it has not run yet).
-- **Log:** `QUALITY_RESULT tools=N ok=N failed=N ...`.
 
 ### dp-ci-dev-server
 
@@ -251,7 +244,7 @@ scripts wraps each in `job-step.sh "JOB STEP n/N" "<what>" <command...>`, so its
 
 **What each job needs before it starts.** Each job checks it first, within seconds, before anything slow: one line per check, `OK <what>` or `MISSING <what>: <what to do>`, then `PREREQUISITES OK` or `PREREQUISITES MISSING (<n>): nothing was started. Fix what is listed above, then run the job again.` By hand, on this host: `bash asbl/ci/dp-ci.sh prereq <check...>` (`docker`, `vm`, `vm-docker`, `vm-java`, `vm-mvn`, `vm-free`, `publish-target <task>`) or `bash asbl/ci/dp-ci.sh win prereq e2e|docker-e2e|server-e2e|release` (a Windows lane's set). The checks only read. The jobs with a build label (steps 0, 2 and 3) then show `prerequisites missing: see the log`.
 
-- Every job that runs `dp-ci.sh` on this host (`dp-ci-dev-junit`, `dp-ci-dev-quality-report`, `dp-ci-dev-server`, `dp-ci-e2e-nightly-or-by-hand`, step 1's `web`, `electron-linux` and `docker-server`, the builds in steps 1 and 2): the Docker engine on this host (`docker`): `MISSING a running Docker engine on this host: start it (systemctl start docker), then run the job again`.
+- Every job that runs `dp-ci.sh` on this host (`dp-ci-dev-junit`, `dp-ci-dev-server`, `dp-ci-e2e-nightly-or-by-hand`, step 1's `web`, `electron-linux` and `docker-server`, the builds in steps 1 and 2): the Docker engine on this host (`docker`): `MISSING a running Docker engine on this host: start it (systemctl start docker), then run the job again`.
 - Step 1's job, the Windows targets, at the start of the lane (before the VM's sync and package rebuild); `windows-vm-docker` also before its build, with no other Windows run going (`vm-free`: `MISSING a free Windows VM: another Windows run is going ...`):
   - all three: the VM (`vm`): `MISSING WIN_HOST, ... in <win-ci.env>: the Windows VM's settings ...` or `MISSING an answer from the Windows VM over SSH ...: start the VM, or repair its SSH, ...`; its Docker Desktop (`vm-docker`): `MISSING Docker Desktop running on the Windows VM: start it in the VM's desktop session, wait until docker info answers, ...`;
   - `windows-vm-electron`: Java 17 and Maven on the VM's PATH as the registry has it, the test gulp makes before it starts the server (`vm-java`, `vm-mvn`): `MISSING Java 17 on the Windows VM: ...`, `MISSING Maven (mvn) on the Windows VM: ...` (without them gulp tests the Install screen instead of the app);
@@ -668,33 +661,22 @@ the first-run checklist is at the end. Jenkins folder `datapallas`, each job's b
 | Robot Framework UAT | `dp-ci-release-step3-release-windows-vm` | "Robot Results"; the sha256 of the accepted files are the archived `release-files.txt` |
 | springdoc OpenAPI + Swagger UI | `dp-ci-release-step1-e2e-prerelease` with `E2E_TARGET=docker-server` | "Swagger UI (OpenAPI)" and the archived `openapi.json` |
 | Trivy (image CVEs, HIGH and CRITICAL)  | `dp-ci-release-step1-e2e-prerelease` (`docker-server`, `windows-vm-docker`) and `dp-ci-release-step2-release-docker` | "Trivy" warnings table of the newest build; the same table is in that build's own log |
-| Javadoc | `dp-ci-dev-quality-report` | "Javadoc" |
-| Compodoc | `dp-ci-dev-quality-report` | "Compodoc" |
-| ESLint (Angular, Agora) | `dp-ci-dev-quality-report` | "ESLint Angular", "ESLint Agora" |
-| Prettier (Angular, Agora) | `dp-ci-dev-quality-report` | "Prettier Angular", "Prettier Agora" tables; the full file list is in the console and `QUALITY_RESULT` (`unformatted-<app>=N`) |
-| SpotBugs + find-sec-bugs | `dp-ci-dev-quality-report` | "SpotBugs" |
-| Spotless | `dp-ci-dev-quality-report` | "Spotless" (table per Java file; the raw output is an archived artifact) |
-| PMD complexity, CPD | `dp-ci-dev-quality-report` | "PMD complexity", "Duplicated code" |
-| ESLint complexity (Angular, Agora) | `dp-ci-dev-quality-report` | "Complexity Angular", "Complexity Agora" |
+| Argus: the API contracts, JaCoCo, SpotBugs + find-sec-bugs, PMD complexity, CPD, Error Prone + NullAway, Spotless, ESLint, ESLint complexity and Prettier (Angular, Agora), Javadoc, Compodoc | none: on this host, `bash asbl/ci/dp-ci.sh quality` (or `npm run all` in `argus/`) | not in Jenkins: Argus's own page, `argus/target/argus-report/index.html`, a left menu with one entry per tool and Java module or app (`argus/README.md`) |
 | Dependabot, CodeQL | GitHub, not Jenkins | see "GitHub: Dependabot and CodeQL" |
 
-`dp-ci-dev-quality-report` ends its console log with a `QUALITY_RESULT` line: how many tools ran, which ended with a non-zero code (`<tool>=rcN`) and some counts.
+Argus's run ends with an `ARGUS_RESULT` line: how many parts (a tool on a Java module or an app) ran, which ended with a non-zero code (`<tool>/<part>=rcN`) and each part's count of findings.
 
 ### First-run checklist for the owner
 
 1. The one-time Jenkins steps below, in order: install the plugins, relax the CSP, restart Jenkins, run `seed` (and approve the new `seed.groovy`).
 2. Run **`dp-ci-dev-junit`** first: JaCoCo and Error Prone change the Java compile, so this is where a mistake shows first. If the compile breaks, remove the block marked "Error Prone + NullAway" in the poms.
-3. Run **`dp-ci-dev-quality-report`**, then **`dp-ci-release-step1-e2e-prerelease`** (Playwright; with `E2E_TARGET=docker-server` it builds first, so it also shows Trivy and the OpenAPI page).
+3. Run **`dp-ci-release-step1-e2e-prerelease`** (Playwright; with `E2E_TARGET=docker-server` it builds first, so it also shows Trivy and the OpenAPI page). Argus is not a Jenkins job: its first run is `bash asbl/ci/dp-ci.sh quality` on this host (`argus/README.md`).
 4. Open each table above once. An empty table next to a fine console log means the parser does not fit that tool's output: the raw output is archived or in the console, tell an agent which.
 
 ### The least certain changes (never run)
 
-- **Error Prone + NullAway**: touches every Java compile (Linux and the Windows package build); the `-J` flags, the forked javac of the server and the Maven-console parser are all unproven.
-- **The Spotless converter** (`spotless-to-checkstyle.py`): written from the documented message format, tried only on a hand-written sample.
-- **The Agora ESLint flat configs** (lint, Prettier, complexity) and the checkstyle formatter installed in the CI scratch copy; also the `sonarjs` plugin version in each app.
 - **Trivy**: the install in the CI image and the Warnings Next Generation `trivy` parser fit the JSON.
 - **The Robot pull**: `dp-ci.sh win release` copies the UAT results to the host and step 3 shows them; the first rehearsal (16.6.0, 2026-10-25) brought them down cut short by the stall guard, and the failure report now reads such a file test by test; a complete pull on Jenkins is still unproven.
-- **The PMD plugin version** (3.26.0, PMD 7) and the rule names, and the CPD parser.
 - **OpenAPI / Swagger UI**: `/v3/api-docs` may need a login on the secured backend; the page needs the CSP relaxation, and the Playwright trace viewer may not open from Jenkins.
 
 ## One-time steps for the owner (Jenkins side of the quality plan)
@@ -706,13 +688,13 @@ at a moment when no build is running or queued:
    `warnings-ng` (Warnings Next Generation), `robot` (Robot Framework), `parameter-separator` (Parameter Separator), `uno-choice` (Active Choices). (By command line instead:
    `docker cp asbl/ci/jenkins/plugins.txt ints-jenkins:/tmp/plugins.txt && docker exec ints-jenkins jenkins-plugin-cli --plugin-file /tmp/plugins.txt --plugin-download-directory /var/jenkins_home/plugins`.)
 2. **Let Jenkins show JavaScript in published HTML reports.** By default Jenkins serves workspace and published HTML with a strict Content-Security-Policy that blocks scripts, which breaks
-   the Playwright report, the Javadoc and Compodoc sites and Swagger UI. Decision (an agent's design, the owner may change it): relax the policy for the whole Jenkins, because it sits behind Authelia and
+   the Playwright report and Swagger UI. Decision (an agent's design, the owner may change it): relax the policy for the whole Jenkins, because it sits behind Authelia and
    every report is produced by our own CI. In `/var/kraft-internalsystems/apps/program-files/custom-jenkins/docker-compose.yml` add to the Jenkins `JAVA_OPTS` (or create it under `environment`):
    `-Dhudson.model.DirectoryBrowserSupport.CSP="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob:; worker-src 'self' blob:"`.
    Instead of this, the reports could be served as static files by nginx behind Authelia; that is more work and not needed to start. Not verified: the Playwright *trace viewer* may still not open from a Jenkins-served
    report, because it needs a service worker; the report itself, the screenshots and the error text do.
 3. **Restart Jenkins** (this applies steps 1 and 2): `docker compose up -d --force-recreate` in the folder of that compose file, or Manage Jenkins -> Restart safely.
-4. **Run `seed`** (see "The seed job"; it creates `dp-ci-dev-quality-report` with the other jobs), and approve the new `seed.groovy` in In-process Script Approval.
+4. **Run `seed`** (see "The seed job"), and approve the new `seed.groovy` in In-process Script Approval.
 
 ## GitHub: Dependabot and CodeQL
 
@@ -822,7 +804,7 @@ New: `dp-ci-release-step0-set-version`, step 0 of a release, sets the version (b
 
 ## Job renames and removals (2026-10-22, the CI explains itself)
 
-The name says the moment: `dp-ci-dev-...` any time while developing, `dp-ci-release-stepN-...` a release, in that order. `dp-ci-dev-live` is now `dp-ci-dev-server`, `dp-ci-e2e-loop` is now `dp-ci-dev-e2e-one-spec`, `dp-ci-junit` is now `dp-ci-dev-junit`, `dp-ci-quality` is now `dp-ci-dev-quality-report`. `dp-ci-release-demos` is now two jobs: `dp-ci-dev-demo-preview-bkstg` (dp-demo.bkstg) and `dp-ci-release-step4-demo-public` (demo.datapallas.com, step 4 of a release); `DEMO=both` is gone. The `dp-ci.sh` subcommands keep their names. Every job's description in Jenkins now has the same blocks (what, when, order, needs, time, examples, log, more). `seed` never deletes a job: once it had created the new ones, the six old jobs still in Jenkins (`dp-ci-dev-live`, `dp-ci-e2e-loop`, `dp-ci-junit`, `dp-ci-quality`, and `dp-ci-e2e-release` and `dp-ci-package` of the first renames that day) were deleted there by hand on 2026-10-22, each archived first with its build history (`/var/kraft-internalsystems/logs/datapallas-ci/deleted-jenkins-jobs/`). `dp-ci-release-demos` and the other names of `c3d1c29c` were never created (its seed was not applied).
+The name says the moment: `dp-ci-dev-...` any time while developing, `dp-ci-release-stepN-...` a release, in that order. `dp-ci-dev-live` is now `dp-ci-dev-server`, `dp-ci-e2e-loop` is now `dp-ci-dev-e2e-one-spec`, `dp-ci-junit` is now `dp-ci-dev-junit`, `dp-ci-quality` is now the code-quality report job (removed on 2026-12-05: "Job removals (2026-12-05, Argus)"). `dp-ci-release-demos` is now two jobs: `dp-ci-dev-demo-preview-bkstg` (dp-demo.bkstg) and `dp-ci-release-step4-demo-public` (demo.datapallas.com, step 4 of a release); `DEMO=both` is gone. The `dp-ci.sh` subcommands keep their names. Every job's description in Jenkins now has the same blocks (what, when, order, needs, time, examples, log, more). `seed` never deletes a job: once it had created the new ones, the six old jobs still in Jenkins (`dp-ci-dev-live`, `dp-ci-e2e-loop`, `dp-ci-junit`, `dp-ci-quality`, and `dp-ci-e2e-release` and `dp-ci-package` of the first renames that day) were deleted there by hand on 2026-10-22, each archived first with its build history (`/var/kraft-internalsystems/logs/datapallas-ci/deleted-jenkins-jobs/`). `dp-ci-release-demos` and the other names of `c3d1c29c` were never created (its seed was not applied).
 
 ## Job removals (2026-10-22, dp-demo.bkstg retired)
 
@@ -831,4 +813,8 @@ The name says the moment: `dp-ci-dev-...` any time while developing, `dp-ci-rele
 ## Job merge (2026-11-14): dp-ci-e2e-nightly-or-by-hand
 
 `dp-ci-dev-e2e-one-spec` and `dp-ci-dev-scheduled-e2e` are now one job, `dp-ci-e2e-nightly-or-by-hand` (its name has no `dev`: by hand it runs dev or production-packaged, and the nightly is always production-packaged). Everything the two did is in it: one-spec's spec-and-grep loop with `E2E_PACKAGE`, its packaged lanes, its reports (Test Result, the Playwright HTML report, `reports/`) and its review pause; the nightly's rotation, its following, its reports, its review pause and its Abort. New: `WHAT_TO_RUN` (a quarter of the full set by hand, or the nightly's next pair now), the quarter's files, tests and time drawn on the form, and `NIGHTLY_ON`, the nightly's on/off saved in Configure without a build (Disable, used for a few hours that day, blocked the presses by hand too). `one-spec.sh` is now `e2e-by-hand.sh` (its lines `BY_HAND_*`, its red folders `<UTC>-e2e-by-hand`, `run_kind=by-hand`); `test-one-spec.sh` is now `test-e2e-by-hand.sh`. The same day, the owner's form: `E2E_MODE` first (`dev` = web; `production-packaged` = the four packages named as users download them, `datapallas.zip (windows)`, `datapallas-server.zip (windows)`, `datapallas-server-docker.zip (windows)`, `datapallas-server-docker.zip (linux)`), the other mode's rows hidden, `NIGHTLY_ON` last; `electron-linux` and dev mode on the packaged lanes left by-hand (the packaged lanes run as shipped only). The two old jobs were archived with their build history (`/var/kraft-internalsystems/logs/datapallas-ci/deleted-jenkins-jobs/`) and deleted in Jenkins by hand, as `seed` never deletes a job.
+
+## Job removals (2026-12-05, Argus)
+
+The code-quality report job is gone, with its Jenkinsfile and its entry in `seed.groovy`: Argus (`argus/`, `argus/README.md`) is DataPallas's quality page, run on this host by `bash asbl/ci/dp-ci.sh quality` (or `npm run all` in `argus/`), and its page opens without Jenkins. The job never ran. `seed` never deletes a job (`removedJobAction` IGNORE): after the next seed run the job is still in the folder `datapallas`, with no builds, until it is deleted there by hand.
 
