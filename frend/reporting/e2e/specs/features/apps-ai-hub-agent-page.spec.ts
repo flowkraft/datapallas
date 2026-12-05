@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import { Constants } from '../../utils/constants';
 import { AgoraFile, AgoraStart, FluentTesterAgora, agentsHqFile, agoraTest as test } from '../../helpers/fluent-tester-agora';
-import { AGENT_PAGE_SCRIPTS, ASK, BOARD_IN_HQ, CARDS, NOTE } from './apps-ai-hub-agent-page.scripts';
+import { AGENT_PAGE_SCRIPTS, ASK, BOARD_IN_HQ, CARDS, NOTE, NOTE_INDEX } from './apps-ai-hub-agent-page.scripts';
 
 /**
  * An agent's page (/agents/hermes): its Kanban board, Details (skills, tools, memory files and their history, the model),
@@ -121,7 +121,8 @@ test.describe('Agora: an agent\'s page (Hermes)', () => {
       .waitOnElementToContainText(HIS_NOTE, 'GSP view')
       .openAgentPage('hermes', 'debug')
       .click('[data-testid="reset-memory"]')
-      .waitOnElementToContainText('[data-testid="reset-memory-plan"]', `removed: ${NOTE}`)
+      // his note and its folder's index, all he added on top of his definition
+      .waitOnElementToContainText('[data-testid="reset-memory-plan"]', `2 removed: ${NOTE_INDEX}, ${NOTE}`)
       .click('[data-testid="reset-memory-yes"]')
       .waitOnElementToContainText('[data-testid="reset-memory-done"]', 'Done:')
       .click('[data-testid="reset-memory-done-close"]')

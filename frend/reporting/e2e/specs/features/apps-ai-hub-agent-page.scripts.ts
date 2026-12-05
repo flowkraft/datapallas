@@ -20,9 +20,16 @@ const board = [
   '',
 ].join('\n');
 
-/** A note he keeps in his own memory (a git repository; $MEMORY_DIR in his shell), as its page lists it. */
+/**
+ * A note he keeps in his own memory (a git repository; $MEMORY_DIR in his shell), as its page lists it, and the index of
+ * its folder. His memory is MemFS v2 (a root MEMORY.md): Letta Code refuses a commit with a file in a folder that has no
+ * MEMORY.md index, or a file without a name and a description (round 6: refused, the note was left staged and the reset's
+ * own commit was refused for it).
+ */
 export const NOTE = 'reference/e2e-invoices-page.md';
-const note = ['---', 'description: Where the invoices page is', '---', 'The invoices page is a GSP view next to the invoices controller.', ''].join('\n');
+export const NOTE_INDEX = 'reference/MEMORY.md';
+const note = ['---', 'name: e2e-invoices-page', 'description: Where the invoices page is', '---', 'The invoices page is a GSP view next to the invoices controller.', ''].join('\n');
+const noteIndexLine = '- [e2e-invoices-page](e2e-invoices-page.md): where the invoices page is';
 
 export const ASK = {
   board: 'Hermes, put the invoices page on your Kanban board.',
@@ -48,7 +55,10 @@ export const AGENT_PAGE_SCRIPTS: ScriptBook = {
         {
           text: 'I note it in my memory.',
           tools: [{
-            shell: `cd "$MEMORY_DIR" && mkdir -p reference && cat > ${NOTE} <<'NOTE'\n${note}NOTE\ngit add ${NOTE} && git commit -q -m "Where the invoices page is"`,
+            shell: `cd "$MEMORY_DIR" && mkdir -p reference && cat > ${NOTE} <<'NOTE'\n${note}NOTE\n`
+              + `[ -f ${NOTE_INDEX} ] || printf '# Reference\\n\\n' > ${NOTE_INDEX}\n`
+              + `grep -qF '(e2e-invoices-page.md)' ${NOTE_INDEX} || echo '${noteIndexLine}' >> ${NOTE_INDEX}\n`
+              + 'git add reference && git commit -q -m "Where the invoices page is"',
             description: 'Keep the note in my memory',
           }],
         },
