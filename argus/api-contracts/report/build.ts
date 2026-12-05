@@ -1,6 +1,6 @@
 // The static HTML report of the contracts (TODO 17): target/contracts-report/index.html and the pages of the tools it
-// embeds (views/), with the tools copied into vendor/. `npm run report` and the module's Maven package phase run it
-// (report/report.ts); it reads what the other report steps wrote (springdoc's spec, the CLI help) when they are there.
+// embeds (views/), with the tools copied into vendor/. `npm run report` (report/report.ts) and Argus's command run
+// it; it reads what the other report steps wrote (springdoc's spec, the CLI help) when they are there.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 

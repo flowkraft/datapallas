@@ -47,9 +47,9 @@ npmi() { (cd frend/rb-webcomponents && npm ci --force) && (cd frend/reporting &&
 assemble() {
   mvn -B test -pl asbl -Dtest=AssemblerTest#prepareForE2E; local rc=$?
   echo "--- JUnit summary ---"
-  cat bkend/*/target/surefire-reports/*.txt 2>/dev/null | grep -h "^Tests run:" |
+  cat bkend/*/target/surefire-reports/*.txt argus/*/target/surefire-reports/*.txt 2>/dev/null | grep -h "^Tests run:" |
     awk -F'[:,]' '{r+=$2; f+=$4; e+=$6; s+=$8} END {printf "Tests run: %d, Failures: %d, Errors: %d, Skipped: %d\n", r, f, e, s}'
-  grep -l -E "FAILURE|ERROR" bkend/*/target/surefire-reports/*.txt 2>/dev/null | sed 's/^/FAILED: /'
+  grep -l -E "FAILURE|ERROR" bkend/*/target/surefire-reports/*.txt argus/*/target/surefire-reports/*.txt 2>/dev/null | sed 's/^/FAILED: /'
   [ -d asbl/target/package/verified-db-noexe ] || { echo "no verified-db-noexe package"; return 1; }
   echo "$SHA" > "$STAMP"
   return $rc

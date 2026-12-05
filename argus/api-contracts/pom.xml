@@ -142,11 +142,10 @@
 					</arguments>
 				</configuration>
 				<executions>
-					<!-- `npm run report:cli`: picocli's help of every CLI command, for the contracts report; the package
-						phase runs it, then the report. Neither fails the build: the report says what it lacks. -->
+					<!-- `npm run report:cli`: picocli's help of every CLI command, for the contracts report. Bound to no
+						phase: the build never runs it, Argus's command does. It never fails: the report says what it lacks. -->
 					<execution>
 						<id>cli-help</id>
-						<phase>package</phase>
 						<goals>
 							<goal>exec</goal>
 						</goals>
@@ -160,26 +159,6 @@
 								<classpath />
 								<argument>com.flowkraft.contracts.cli.CliHelp</argument>
 								<argument>${project.build.directory}/contracts-report/cli</argument>
-							</arguments>
-						</configuration>
-					</execution>
-					<!-- `npm run report`: target/contracts-report/index.html -->
-					<execution>
-						<id>contracts-report</id>
-						<phase>package</phase>
-						<goals>
-							<goal>exec</goal>
-						</goals>
-						<configuration>
-							<executable>node</executable>
-							<successCodes>
-								<successCode>0</successCode>
-								<successCode>1</successCode>
-							</successCodes>
-							<arguments>
-								<argument>--import</argument>
-								<argument>tsx</argument>
-								<argument>report/report.ts</argument>
 							</arguments>
 						</configuration>
 					</execution>

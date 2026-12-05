@@ -1576,8 +1576,9 @@ argus/api-contracts/
                                           agents/routes.txt
 
   report/                                 the report's scripts (Phase 2), output in target/contracts-report/:
-                                          npm run report (and mvn package) writes index.html, which opens
-                                          offline; npm run report:openapi adds springdoc's spec first
+                                          npm run report writes index.html, which opens offline (Argus's
+                                          command builds it into Argus's page); npm run report:openapi adds
+                                          springdoc's spec first
 ```
 
 | API | What its tests check | Language |
@@ -1705,8 +1706,10 @@ commit; the failure message says exactly which file and lines. An AI agent stops
 changes the contract only once the owner says OK (the first section). `known-departures.json` lets today's code pass while
 it is not yet aligned; each alignment TODO removes the entries it fixes, and the report shows the rest as warnings.
 
-Who runs them: the build, automatically (the module is in the root `pom.xml`; its test run starts the server once,
-runs the specs, `npm run test:typescript` and `npm run test:python` against it, and stops it), and anyone by hand
+Who runs them: the pack, automatically (after the product's build, `NoExeAssembler` runs `mvn clean install` in
+`argus/api-contracts`, a Maven project of its own; the test run starts the server once, runs the specs, `npm run
+test:typescript` and `npm run test:python` against it, and stops it); Argus's command, which also builds the
+contracts report into Argus's page (the module's build no longer writes the report); and anyone by hand
 (`npm test` in the module runs everything; `mvn test -Dtest=<Spec>` one spec; `npx --yes tsx@4.21.0 --test
 src/test/typescript/<folder>/<file>.test.ts` one TypeScript file; `python3 -m pytest
 src/test/python/<folder>/<file>.py` one Python file; with `npm run server` running for the files that need the

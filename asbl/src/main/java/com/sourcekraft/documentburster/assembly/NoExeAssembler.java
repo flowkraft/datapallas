@@ -51,6 +51,13 @@ public class NoExeAssembler extends AbstractAssembler {
 		System.out.println(
 				"------------------------------------- DONE_01:NoExeAssembler Utils.runMaven(Utils.getTopProjectFolderPath(), mvn clean install) ... -------------------------------------");
 
+		// the API contracts (argus/api-contracts) are a Maven project of their own, outside the reactor above: their
+		// tests start the server just installed and run the TypeScript and Python lanes; a failure stops the pack, as above
+		Utils.runMaven(Utils.getTopProjectFolderPath() + "/argus/api-contracts", "mvn clean install");
+
+		System.out.println(
+				"------------------------------------- DONE_01b:NoExeAssembler Utils.runMaven(argus/api-contracts, mvn clean install) ... -------------------------------------");
+
 	}
 
 	protected void preparePackage() throws Exception {

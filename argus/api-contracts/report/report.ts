@@ -1,5 +1,5 @@
-// `npm run report`, also run by the module's Maven package phase: writes target/contracts-report/index.html
-// (report/build.ts). It never fails the build: what it cannot do, it says, and it exits 0.
+// `npm run report`: the contracts report alone, in target/contracts-report/index.html (report/build.ts); Argus's
+// command builds it into Argus's page. It never fails: what it cannot do, it says, and it exits 0.
 import { join } from 'node:path';
 
 import { buildReport } from './build.ts';

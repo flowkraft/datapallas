@@ -71,7 +71,7 @@ function example(path: string): string {
 function cliView(cliHelp: Map<string, string>): string {
   if (cliHelp.size === 0) {
     return '<p class="note">The help of each command is not in this report yet: <code>npm run report:cli</code> writes '
-      + "it (the Maven package phase runs it). The command tree below is picocli's, from cli/commands.txt.</p>";
+      + "it (Argus's command runs it). The command tree below is picocli's, from cli/commands.txt.</p>";
   }
   // each file: the command's full name, then its help (CliHelp)
   const commands = [...cliHelp.values()].map((text) => ({

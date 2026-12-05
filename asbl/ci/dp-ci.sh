@@ -3645,9 +3645,9 @@ if [ "${1:-}" = "--inside" ]; then
     mvn -B test -pl asbl -Dtest=AssemblerTest#assembleDataPallasServerLinux
     local rc=$?
     echo "--- JUnit summary (surefire reports) ---"
-    cat bkend/*/target/surefire-reports/*.txt 2>/dev/null | grep -h "^Tests run:" |
+    cat bkend/*/target/surefire-reports/*.txt argus/*/target/surefire-reports/*.txt 2>/dev/null | grep -h "^Tests run:" |
       awk -F'[:,]' '{r+=$2; f+=$4; e+=$6; s+=$8} END {printf "Tests run: %d, Failures: %d, Errors: %d, Skipped: %d\n", r, f, e, s}'
-    grep -l -E "FAILURE|ERROR" bkend/*/target/surefire-reports/*.txt 2>/dev/null | sed 's/^/FAILED: /'
+    grep -l -E "FAILURE|ERROR" bkend/*/target/surefire-reports/*.txt argus/*/target/surefire-reports/*.txt 2>/dev/null | sed 's/^/FAILED: /'
     [ $rc -ne 0 ] || image_package_check || rc=1
     return $rc
   }
