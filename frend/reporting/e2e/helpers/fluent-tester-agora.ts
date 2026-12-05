@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { FluentTester } from './fluent-tester';
+import { Constants } from '../utils/constants';
 import { electronBeforeAfterAllTest } from '../utils/common-setup';
 import { Helpers } from '../utils/helpers';
 import { SelfServicePortalsTestHelper } from './areas/self-service-portals-test-helper';
@@ -92,6 +93,18 @@ export class FluentTesterAgora extends FluentTesterBase {
   public override elementShouldNotBeVisible = (selector: string): FluentTesterAgora =>
     this.step(async () => {
       await expect(this.window.locator(selector)).toHaveCount(0, { timeout: UI_TIMEOUT });
+    });
+
+  /**
+   * The input's value contains this text, as written: FluentTester's own reads the text as a pattern, and the Agora's
+   * texts are SQL and minutes ("date_trunc('week'": round 7, 2026-12-05, an unterminated group). Case ignored and the
+   * same wait, as there.
+   */
+  public override waitOnInputValueToContainText = (selector: string, text: string, waitTime?: number): FluentTesterAgora =>
+    this.step(async () => {
+      await expect(this.window.locator(selector)).toHaveValue(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), {
+        timeout: Constants.capWait(waitTime ?? Constants.DELAY_FIVE_THOUSANDS_SECONDS),
+      });
     });
 
   // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
