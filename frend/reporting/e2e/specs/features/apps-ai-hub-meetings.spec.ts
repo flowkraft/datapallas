@@ -141,7 +141,8 @@ test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
       .waitOnElementToContainText('#meetings-history-total', '1 call(s) and meeting(s)')
       .click('[data-testid="history-row"]')
       .waitOnElementToContainText('#history-info', 'Athena (facilitator)')
-      .waitOnElementToContainText(`${DETAILS} [data-testid="history-line"][data-who="hermes"]`, 'invoices controller')
+      // his answer on the stack among his lines (he said a word on what to add too)
+      .waitOnElementToBecomeVisible(`${DETAILS} [data-testid="history-line"][data-who="hermes"]:has-text("invoices controller")`)
       // the minutes Athena wrote, corrected by hand
       .click('#history-tab-minutes')
       .waitOnInputValueToContainText('[data-testid="minutes-text"]', MINUTES_DECISION)
