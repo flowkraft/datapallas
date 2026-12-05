@@ -55,6 +55,11 @@ ENV NODE_ENV=development
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 EXPOSE 3000
+# The folders of the hub's volumes, its user's as in the runner below (uid 1001: whoever runs this stage runs it as that
+# user, the runner's nextjs): an empty volume takes the owner of the folder it is mounted on, and the hub writes its
+# database and the key-proxy's files there (a fresh e2e Agora, 2026-12-05)
+RUN mkdir -p /key-proxy /code-server-key-proxy /voice-worker-key-proxy && \
+    chown -R 1001:1001 ./data /key-proxy /code-server-key-proxy /voice-worker-key-proxy
 # /app/data is a volume, and an empty one has no schema in it yet: drizzle's push is idempotent and
 # costs under a second once the tables are there.
 CMD ["sh", "-c", "npm run db:push && exec npm run dev"]

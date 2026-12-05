@@ -499,11 +499,14 @@ export class AgoraStart {
     return page;
   }
 
-  /** Starts the Agora from DataPallas' Apps screen and the scripted provider with these scripts, then connect(). */
+  /**
+   * Starts the Agora from DataPallas' Apps screen and the scripted provider with these scripts, then connect(), with every
+   * agent's message history emptied and no call or meeting in the History: a file's journeys start from the same state.
+   */
   static async start(firstPage: Page, book: ScriptBook | string): Promise<AgoraRun> {
     await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
     await ScriptedAiProvider.start(book);
-    return AgoraStart.connect();
+    return AgoraStart.connect(true);
   }
 
   /**
@@ -524,9 +527,10 @@ export class AgoraStart {
 
   /**
    * A browser signed in to DataPallas, on the Agora: connects the provider as the Other account, makes MODEL the main
-   * model, and waits for the agents.
+   * model, and waits for the agents; `fresh`: then empties every agent's message history (cleanHistories()) and deletes
+   * the calls and meetings (deleteMeetingsAndCalls()).
    */
-  private static async connect(): Promise<AgoraRun> {
+  private static async connect(fresh = false): Promise<AgoraRun> {
     // a fake microphone (a tone), allowed: the screens that record (Speech to Text's Try them) and the calls need one;
     // the clipboard, for the Copy buttons a user pastes from
     const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT }, {
@@ -546,7 +550,11 @@ export class AgoraStart {
         baseUrl: ScriptedAiProvider.BASE_URL,
       });
       await page.keyboard.press('Escape');
-      await waitForAgentsSetUp(page);
+      const agents = await waitForAgentsSetUp(page);
+      if (fresh) {
+        await AgoraStart.cleanHistories(page, agents.cards.map((c) => c.key));
+        await AgoraStart.deleteMeetingsAndCalls(page);
+      }
       return { browser, context, page, agora: new FluentTesterAgora(page, outside), outside };
     } catch (e) {
       // Playwright traces this browser too (trace: 'on'), and keeps a context's trace when the context is closed: a
@@ -555,6 +563,38 @@ export class AgoraStart {
       await browser.close().catch(() => {});
       throw e;
     }
+  }
+
+  /**
+   * Empties these agents' message histories, one after the other, as Agents Events & Debug's Clean The Message History does
+   * (the same API, in each agent's queue). The Agora's volumes keep the agents' conversations from file to file (a run's
+   * files share its Agora; the loop lane starts each run's afresh, asbl/ci/dp-ci.sh aihub_e2e_state): kept, they grow until
+   * Letta Code compacts an agent's context in the middle of a journey, and the journey's question is gone from its Debug
+   * tab (round 6, 2026-12-04: Athena, 213 messages).
+   */
+  private static async cleanHistories(page: Page, agents: string[]): Promise<void> {
+    for (const agent of agents) {
+      const r = await page.request.post(`${AI_HUB_BASE_URL}/api/agents-debug/system-clean`, {
+        data: { action: 'history', agent, apply: true },
+        timeout: 120_000,
+      });
+      const body = await r.text();
+      let row: { error?: string } | undefined;
+      try { row = (JSON.parse(body) as { agents?: { error?: string }[] }).agents?.[0]; } catch { row = undefined; }
+      if (!r.ok() || !row || row.error) {
+        throw new Error(`Emptying ${agent}'s message history failed (${r.status()}): ${row?.error ?? body.slice(0, 300)}`);
+      }
+    }
+  }
+
+  /**
+   * Deletes every call and meeting of the History, as Agents Events & Debug's Delete All Meetings and Calls does (the same
+   * API; none is on at a start). The History is kept from file to file like the agents' conversations: an earlier file's
+   * call is a second row where a journey finds its own one in the History.
+   */
+  private static async deleteMeetingsAndCalls(page: Page): Promise<void> {
+    const r = await page.request.post(`${AI_HUB_BASE_URL}/api/agents-debug/meetings-clean`, { timeout: 60_000 });
+    if (!r.ok()) throw new Error(`Deleting the calls and meetings failed (${r.status()}): ${(await r.text()).slice(0, 300)}`);
   }
 
   /** Closes the browser, stops the provider and the Agora; then fails if the browser asked a host outside the Agora. */

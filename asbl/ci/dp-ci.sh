@@ -3324,6 +3324,26 @@ PY
   fi
 }
 
+# The compose project of the Agora the e2e loop lane starts (aihub_e2e_state): its volumes (ai-hub-e2e_*) and its
+# images (ai-hub-e2e-*) are its own. dp-dev's Agora runs from the same testground folder (ai_hub_dev) as "ai-hub".
+AIHUB_E2E_PROJECT=ai-hub-e2e
+# aihub_compose_project on|off: names the testground Agora's compose project AIHUB_E2E_PROJECT (a `name:` line first in
+# its compose file), or takes that name out again (the project is then the folder's, "ai-hub", as on any installation).
+aihub_compose_project() {
+  local f="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub/docker-compose.yml"
+  [ -f "$f" ] || return 0
+  python3 - "$f" "$1" "$AIHUB_E2E_PROJECT" <<'AIHUBNAME'
+import sys
+f, how, name = sys.argv[1:4]
+s = open(f, newline='').read()
+line = "name: %s\n" % name
+if how == "on" and not s.startswith(line): s = line + s
+elif how == "off" and s.startswith(line): s = s[len(line):]
+else: sys.exit(0)
+open(f, "w", newline='').write(s)
+AIHUBNAME
+}
+
 # dp-dev runs in its own container on the reverse-proxy network (like www-datapallas-com-dev), NOT on the
 # host network: the reverse proxy cannot reach host-network ports (ufw drops them).
 start_dev_container() {
@@ -3337,6 +3357,12 @@ start_dev_container() {
   docker network inspect "$APPS_NETWORK" >/dev/null 2>&1 ||
     docker network create --label com.docker.compose.network=default "$APPS_NETWORK" >/dev/null || return 1
   docker rm -f "$DEV_CONTAINER" >/dev/null 2>&1
+  # dp-dev's Agora is the project "ai-hub" again, on its own volumes: an e2e run of the loop lane named the testground's
+  # Agora its own (aihub_e2e_state), and a run that was stopped can leave that Agora's containers, which have the same
+  # fixed names; with no run on, they go (as e2e_stacks_down takes them down at a run's start)
+  aihub_compose_project off || echo "dp-dev: the testground's Agora still names the e2e's compose project"
+  docker ps -q --filter "name=^dp-ci\$" | grep -q . ||
+    docker ps -aq --filter "label=com.docker.compose.project=$AIHUB_E2E_PROJECT" | xargs -r docker rm -f >/dev/null
   docker run -d --rm --name "$DEV_CONTAINER" --network "$DEV_NETWORK" --ulimit core=0 \
     -v "$REPO":"$REPO" -w "$REPO" \
     -v /var/run/docker.sock:/var/run/docker.sock \
@@ -3759,6 +3785,24 @@ AIHUBPY
     echo "AI_HUB_IMAGES_BUILT in $((SECONDS - t0)) s"
   }
 
+  # aihub_e2e_state: the loop lane's Agora has a state of its own, fresh at every run, as a new installation's.
+  # dp-dev's Agora runs from this same testground folder (ai_hub_dev): both were the compose project "ai-hub" and shared
+  # its volumes, those of a person's Agora (dp-dev's AI accounts, its agents' conversations, its meetings) and the e2e's.
+  # Every e2e start connected dp-dev's Other account to the scripted provider and made the scripted model the agents'
+  # main model, and dp-dev's OpenCode Go account and its agents' long conversations failed the Agora e2e (2026-12-04,
+  # round 6). The testground's compose file (clean-testground renews it at every run) names the project
+  # AIHUB_E2E_PROJECT; start_dev_container takes the name out again. The project's volumes go here, after
+  # e2e_stacks_down took its containers down: only volumes compose made for that project.
+  aihub_e2e_state() {
+    local v
+    aihub_compose_project on || { echo "!!! ai-hub: could not name the e2e's compose project $AIHUB_E2E_PROJECT"; return 1; }
+    v=$(docker volume ls -q --filter "label=com.docker.compose.project=$AIHUB_E2E_PROJECT") ||
+      { echo "!!! ai-hub: could not list the volumes of $AIHUB_E2E_PROJECT"; return 1; }
+    # shellcheck disable=SC2086  # volume names, one word each
+    [ -z "$v" ] || docker volume rm $v >/dev/null || { echo "!!! ai-hub: could not remove the e2e's Agora volumes:" $v; return 1; }
+    echo "AI_HUB_E2E_STATE=fresh (compose project $AIHUB_E2E_PROJECT, $(wc -w <<< "$v") volume(s) removed)"
+  }
+
   # app_image_current_in_runner <compose folder> <folder under _apps>: in a runner (E2E_RUNNER), the app's images are
   # there and its key record (LOG_DIR/app-images, as app_images_refresh keeps them) is the key of its sources now.
   # Why: asbl/ci/e2e-runners.sh copies this host's images in with docker save | docker load, which keeps the ids but no
@@ -3844,7 +3888,7 @@ print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v an
       # is what tells the two lanes apart: the task dispatch at the bottom sets it on the loop lane and
       # empties it on the release lane, which proves the image DataPallas ships. A failure here stops
       # the run rather than quietly testing whatever image happens to be on the host.
-      if [ -n "${E2E_PACKAGE:-}" ]; then { aihub_from_sources && aihub_images_build; } || return 1; else app_images_build || return 1; fi
+      if [ -n "${E2E_PACKAGE:-}" ]; then { aihub_from_sources && aihub_e2e_state && aihub_images_build; } || return 1; else app_images_build || return 1; fi
     fi
     # stuck tests cost tens of minutes, not hours (plan §4 D0); read by e2e/utils/constants.ts,
     # fluent-tester.ts, utils/helpers.ts and playwright.config.ts. Unset outside this script, so
