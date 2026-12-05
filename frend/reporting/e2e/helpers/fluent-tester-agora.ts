@@ -85,6 +85,15 @@ export class FluentTesterAgora extends FluentTesterBase {
       await expect(this.window.locator(selector)).toHaveAttribute(attribute, value, { timeout: UI_TIMEOUT });
     });
 
+  /**
+   * No element matches, once none does: FluentTester's own counts once, and the Agora changes what it shows by itself (its
+   * Debug messages' search filters 0.3 s after the last key: round 7, 2026-12-05, counted the message before it went).
+   */
+  public override elementShouldNotBeVisible = (selector: string): FluentTesterAgora =>
+    this.step(async () => {
+      await expect(this.window.locator(selector)).toHaveCount(0, { timeout: UI_TIMEOUT });
+    });
+
   // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
   /** Opens a page of the Agora by its path ("/agents", "/workspaces", ...). */
