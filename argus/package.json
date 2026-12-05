@@ -5,7 +5,7 @@
   "description": "Argus, DataPallas's quality page: the API contracts and every quality tool's report under one menu (README.md)",
   "scripts": {
     "page": "tsx page/build-page.ts",
-    "test": "tsx --test test/argus-page.test.ts",
+    "test": "tsx --test test/argus-page.test.ts test/tool-pages.test.ts",
     "lint": "eslint . && tsc --noEmit"
   },
   "devDependencies": {

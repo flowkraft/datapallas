@@ -903,6 +903,7 @@
 						<effort>Default</effort>
 						<threshold>Medium</threshold>
 						<xmlOutput>true</xmlOutput>
+						<htmlOutput>true</htmlOutput>
 						<failOnError>false</failOnError>
 						<maxHeap>2048</maxHeap>
 						<plugins>

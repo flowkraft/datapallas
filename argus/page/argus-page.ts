@@ -66,7 +66,8 @@ var asked = decodeURIComponent(location.hash.slice(1));
 if (links.some(function (a) { return a.getAttribute('href') === asked; })) { view.src = asked; choose(asked); }
 `;
 
-const page = (title: string, body: string) => `<!DOCTYPE html>
+/** One of Argus's own pages, in its look: `body` is HTML, with everything from outside escaped. */
+export const page = (title: string, body: string) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
