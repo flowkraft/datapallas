@@ -1,6 +1,6 @@
-// The report's index.html: a left menu, one entry per API (the public APIs first) and the pages Areas, Glossary,
-// Warnings and "What these tests do not prove"; a click shows the entry in the right area. All data is inlined; the
-// tools' pages (views/) are embedded in iframes.
+// The report's index.html: a page per API (the public APIs first) and the pages Areas, Glossary, Warnings and "What
+// these tests do not prove"; the address's #<id> shows one. Its menu is in Argus's left menu (contractsMenu). All
+// data is inlined; the tools' pages (views/) are embedded in iframes.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -208,12 +208,6 @@ sources read as text.</p></section>`;
 const STYLE = `
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.45 system-ui, sans-serif; color: #1d232b; display: flex; height: 100vh; }
-nav { width: 260px; flex: none; overflow-y: auto; background: #f3f5f8; border-right: 1px solid #d8dde5; padding: 12px 0; }
-nav h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #5b6573; margin: 14px 16px 4px; }
-nav a { display: flex; justify-content: space-between; padding: 5px 16px; color: inherit; text-decoration: none; }
-nav a:hover, nav a.current { background: #e2e8f0; }
-nav .count { color: #8a5a00; font-size: 12px; }
-nav .count.failed { color: #b42318; font-weight: 600; }
 main { flex: 1; overflow-y: auto; padding: 8px 28px 40px; }
 .page { display: none; } .page.shown { display: block; }
 h1 { font-size: 22px; } h2 { font-size: 16px; margin-top: 26px; }
@@ -241,23 +235,47 @@ ul.warnings { list-style: none; padding: 0; } li.warning { margin: 4px 0; }
 .why { color: #5b6573; } .note { color: #5b6573; } .warn-note { color: #8a5a00; }
 `;
 
+/** The look of Argus's left menu, whose first group is contractsMenu. */
+export const MENU_STYLE = `
+nav { width: 260px; flex: none; overflow-y: auto; background: #f3f5f8; border-right: 1px solid #d8dde5; padding: 12px 0; }
+nav h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #5b6573; margin: 14px 16px 4px; }
+nav a { display: flex; justify-content: space-between; padding: 5px 16px; color: inherit; text-decoration: none; }
+nav a:hover, nav a.current { background: #e2e8f0; }
+nav .count { color: #8a5a00; font-size: 12px; }
+nav .count.failed { color: #b42318; font-weight: 600; }
+`;
+
 const SCRIPT = `
 function show() {
   var id = location.hash.slice(1) || 'overview';
   if (!document.getElementById(id)) id = 'overview';
   document.querySelectorAll('.page').forEach(function (page) { page.classList.toggle('shown', page.id === id); });
-  document.querySelectorAll('nav a').forEach(function (a) { a.classList.toggle('current', a.hash === '#' + id); });
 }
 addEventListener('hashchange', show); show();
 `;
 
-export function indexHtml(inputs: Inputs): string {
+/** The contracts' entries of Argus's left menu: Overview, the public APIs, the internal ones, then the pages across
+ * the APIs. `link` makes each entry's address from its page's id. */
+export function contractsMenu(inputs: Pick<Inputs, 'results' | 'warnings'>, link: (id: string) => string): string {
   const entry = (api: Api) => {
     const count = inputs.warnings.filter((warning) => warning.api === api.id).length;
     const failed = worst(api, inputs.results) === 'failed';
-    return `<a href="#${api.id}">${escape(api.title)}<span class="count${failed ? ' failed' : ''}">${failed ? 'failing'
-      : count || ''}</span></a>`;
+    return `<a href="${escape(link(api.id))}">${escape(api.title)}<span class="count${failed ? ' failed' : ''}">`
+      + `${failed ? 'failing' : count || ''}</span></a>`;
   };
+  return `<a href="${escape(link('overview'))}">Overview</a>
+<h2>Public APIs</h2>
+${APIS.filter((api) => api.isPublic).map(entry).join('\n')}
+<h2>Internal APIs</h2>
+${APIS.filter((api) => !api.isPublic).map(entry).join('\n')}
+<h2>Across the APIs</h2>
+<a href="${escape(link('areas'))}">Areas (CLI &lt;-&gt; REST)</a>
+<a href="${escape(link('glossary'))}">Glossary</a>
+<a href="${escape(link('warnings'))}">Warnings<span class="count">${inputs.warnings.length}</span></a>
+<a href="${escape(link('not-proven'))}">What these tests do not prove</a>`;
+}
+
+export function indexHtml(inputs: Inputs): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -266,18 +284,6 @@ export function indexHtml(inputs: Inputs): string {
 <style>${STYLE}</style>
 </head>
 <body>
-<nav>
-<a href="#overview">Overview</a>
-<h2>Public APIs</h2>
-${APIS.filter((api) => api.isPublic).map(entry).join('\n')}
-<h2>Internal APIs</h2>
-${APIS.filter((api) => !api.isPublic).map(entry).join('\n')}
-<h2>Across the APIs</h2>
-<a href="#areas">Areas (CLI &lt;-&gt; REST)</a>
-<a href="#glossary">Glossary</a>
-<a href="#warnings">Warnings<span class="count">${inputs.warnings.length}</span></a>
-<a href="#not-proven">What these tests do not prove</a>
-</nav>
 <main>
 ${overview(inputs)}
 ${APIS.map((api) => apiSection(api, inputs)).join('\n')}

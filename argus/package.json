@@ -1,0 +1,21 @@
+{
+  "name": "datapallas-argus",
+  "private": true,
+  "type": "module",
+  "description": "Argus, DataPallas's quality page: the API contracts and every quality tool's report under one menu (README.md)",
+  "scripts": {
+    "page": "tsx page/build-page.ts",
+    "test": "tsx --test test/argus-page.test.ts",
+    "lint": "eslint . && tsc --noEmit"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "@types/node": "20.19.43",
+    "eslint": "9.39.5",
+    "globals": "17.15.0",
+    "happy-dom": "21.0.4",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

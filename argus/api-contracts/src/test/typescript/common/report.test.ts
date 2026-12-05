@@ -1,6 +1,6 @@
-// The contracts report (report/build.ts), written into a temporary folder without its tools: its menu lists every API
-// of contracts/, the public ones first; every warning shows with what, why and where; a failing contract shows red;
-// nothing loads from the network, so it opens offline; and it shows what these tests do not prove.
+// The contracts report (report/build.ts), written into a temporary folder without its tools: its entries in Argus's
+// menu list every API of contracts/, the public ones first; every warning shows with what, why and where; a failing
+// contract shows red; nothing loads from the network, so it opens offline; and it shows what these tests do not prove.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,17 +12,20 @@ import { Window } from 'happy-dom';
 import { buildReport } from '../../../../report/build.ts';
 import { APIS } from '../../../../report/catalogue.ts';
 import { moduleDir } from '../../../../report/folders.ts';
-import { notProven, stateOf } from '../../../../report/page.ts';
+import { contractsMenu, notProven, stateOf } from '../../../../report/page.ts';
 import type { Warning } from '../../../../report/sources.ts';
 
 describe('the contracts report', () => {
   const out = mkdtempSync(join(tmpdir(), 'contracts-report-'));
   const window = new Window();
   let warnings: Warning[] = [];
+  let menu = '';
   let html = '';
 
   before(async () => {
-    warnings = (await buildReport(out, false)).warnings;
+    const inputs = await buildReport(out, false);
+    warnings = inputs.warnings;
+    menu = contractsMenu(inputs, (id) => `#${id}`);
     html = readFileSync(join(out, 'index.html'), 'utf8');
   });
 
@@ -33,14 +36,15 @@ describe('the contracts report', () => {
 
   const page = () => new window.DOMParser().parseFromString(html, 'text/html');
 
-  it('lists every API of contracts/ in its menu, the public APIs first', () => {
+  it("lists every API of contracts/ in Argus's menu, the public APIs first", () => {
     // given
     const folders = readdirSync(join(moduleDir, 'contracts'), { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && entry.name !== 'common').map((entry) => entry.name);
 
     // when
-    const menu = [...page().querySelectorAll('nav a')].map((link) => link.getAttribute('href'));
-    const listed = APIS.filter((api) => menu.includes(`#${api.id}`));
+    const links = [...new window.DOMParser().parseFromString(menu, 'text/html').querySelectorAll('a')]
+      .map((link) => link.getAttribute('href'));
+    const listed = APIS.filter((api) => links.includes(`#${api.id}`));
 
     // then
     assert.deepEqual(folders.filter((folder) => !listed.some((api) => api.folders.includes(folder))), []);
