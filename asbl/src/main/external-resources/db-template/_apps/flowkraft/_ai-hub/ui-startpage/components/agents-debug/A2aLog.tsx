@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AgentFace, Modal, clip, getJson, nameOf, when } from "./common";
+import { searchToRun } from "@/lib/agents-debug/tableSearch";
 
 /*
  * Agent2Agent Communication: the agents' messages to each other (src/services/a2a/a2a.ts), newest first, 10 a page, searchable
@@ -52,7 +53,7 @@ export default function A2aLog() {
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Message | null>(null);
 
-  useEffect(() => { const t = setTimeout(() => { setQ(typed.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [typed]);
+  useEffect(() => { const next = searchToRun(typed, q); if (next === null) return; const t = setTimeout(() => { setQ(next); setPage(1); }, 300); return () => clearTimeout(t); }, [typed, q]);
   useEffect(() => {
     let stop = false;
     const load = () => getJson<{ items: Message[]; total: number; pages: number; page: number }>(`/api/a2a?page=${page}&size=10&q=${encodeURIComponent(q)}`)

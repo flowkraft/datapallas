@@ -5,6 +5,7 @@ import { CHIP, ClearStuckRun, SOURCE, StatusDetail, useLive } from "./AgentsGlan
 import { CopyBlock, Modal, Sure, YesNoFooter, ago, getJson, postJson, short, when } from "./common";
 import EventsTable from "./EventsTable";
 import { ModelPicker, ThinkingEffort } from "@/components/agents-lc/AgentModelPickers";
+import { searchToRun } from "@/lib/agents-debug/tableSearch";
 
 /*
  * The Debug tab of an agent's page (/agents/<key>?tab=debug; Agents Events & Debug's agent names open it): its model (any connected
@@ -78,7 +79,7 @@ function Messages({ d, onChanged }: { d: Debug; onChanged: () => void }) {
   const [clean, setClean] = useState(false);
   const load = useCallback(() => getJson<NonNullable<typeof data>>(`/api/agents-debug/${d.key}/messages?q=${encodeURIComponent(q)}&page=${page}&pageSize=5`).then((j) => { setData(j); setError(""); }).catch((e) => setError(e.message)), [d.key, q, page]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { const t = setTimeout(() => { setQ(typed.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [typed]);
+  useEffect(() => { const next = searchToRun(typed, q); if (next === null) return; const t = setTimeout(() => { setQ(next); setPage(1); }, 300); return () => clearTimeout(t); }, [typed, q]);
   const remove = async (id: string) => {
     setRemoving(null);
     try { await postJson(`/api/agents-debug/${d.key}/messages`, { remove: id }); await load(); onChanged(); } catch (e) { setError((e as Error).message); }

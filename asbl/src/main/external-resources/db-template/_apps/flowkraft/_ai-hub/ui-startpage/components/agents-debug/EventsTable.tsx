@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { AgentFace, CopyBlock, Modal, clip, getJson, nameOf, short, when } from "./common";
+import { searchToRun } from "@/lib/agents-debug/tableSearch";
 
 /*
  * A server-side paged, %like%-searchable table of the agents' events, newest first.
@@ -68,7 +69,7 @@ export default function EventsTable({ mode, agent, active = true, testId }: { mo
   const [open, setOpen] = useState<EventItem | null>(null);
   const types = mode === "tools" ? "Tool call" : mode === "compactions" ? "Compaction" : "Compaction,Tool call";
 
-  useEffect(() => { const t = setTimeout(() => { setQ(typed.trim()); setPage(1); }, 300); return () => clearTimeout(t); }, [typed]);
+  useEffect(() => { const next = searchToRun(typed, q); if (next === null) return; const t = setTimeout(() => { setQ(next); setPage(1); }, 300); return () => clearTimeout(t); }, [typed, q]);
   useEffect(() => {
     if (!active) return;
     let stop = false;
