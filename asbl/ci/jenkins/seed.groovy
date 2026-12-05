@@ -239,7 +239,7 @@ def jobs = [
   ],
   'dp-ci-dev-junit': [
     about: describe(
-      WHAT: 'The Java unit tests (dp-ci.sh junit) of the CI host\'s checkout as it is: one module and test pattern, or every test of the three modules when both are empty. No package, no e2e. The build page shows the test results, the JaCoCo coverage and the Error Prone warnings (reports only: they never change the result).',
+      WHAT: 'The Java unit tests (dp-ci.sh junit) of the CI host\'s checkout as it is: one module and test pattern, or every test of the three modules when both are empty. No package, no e2e. The build page shows the test results (a report only: it never changes the result); the JaCoCo pages the run writes and the Error Prone warnings are on Argus\'s page (bash asbl/ci/dp-ci.sh quality, argus/README.md).',
       WHEN: 'after a Java change: the class or method you touched; everything (both empty) before you call wide Java changes done.',
       ORDER: 'any time.',
       NEEDS: needsDocker,

@@ -92,7 +92,7 @@ The times below are measured from the CI logs and Jenkins' build durations, unle
 
 ### dp-ci-dev-junit
 
-- **What:** the Java unit tests, `dp-ci.sh junit`, on the checkout as it is: one module and test pattern, or all three modules when both are empty. It shows the test results, JaCoCo and the Error Prone warnings (reports only).
+- **What:** the Java unit tests, `dp-ci.sh junit`, on the checkout as it is: one module and test pattern, or all three modules when both are empty. It shows the test results (a report only); the JaCoCo pages the run writes and the Error Prone warnings are on Argus's page (`bash asbl/ci/dp-ci.sh quality`, `argus/README.md`).
 - **When:** after a Java change.
 - **Parameters:** `JUNIT_MODULE` (empty = all three, `bkend/server`, `bkend/common`, `bkend/reporting`), `JUNIT_TEST` (a Surefire `-Dtest` pattern: `ReportsServiceTest`, `ReportsServiceTest#aFolderHoldingOnlyOneTemplateNeedsNoInference`, `Jasper*Test`; empty = every test of the module).
 - **Needs:** this host's Docker engine; no other `dp-ci` run.
@@ -615,7 +615,7 @@ dashboard, a *List View* that includes all jobs, or `seed` appears again in any 
 | `release-label.sh` | on the host: the label of a step 0, 2 or 3 build in the build list, read from the run's output (`release-run.out` in the job's workspace), set by the Jenkinsfile's `post { always }` |
 | `release-demos.sh` | on the host: job `dp-ci-release-step4-demo-public` (`DEMO=demo.datapallas.com`: `asbl/ci/demo-public/install-release.sh`), masked |
 | `follow-ci.sh` | on the host: runs a launcher and follows its log until the run ends (`run`), or follows the current one (`attach`) |
-| `plugins.txt` | the plugins needed beyond a standard install: `job-dsl`, the report publishers of the quality plan (`htmlpublisher`, `coverage`, `warnings-ng`, `robot`), `parameter-separator` (the group lines of the release round's form) and `uno-choice` (Active Choices: the live estimate under the form's Advanced choices) |
+| `plugins.txt` | the plugins needed beyond a standard install: `job-dsl`, the report publishers of the quality plan (`htmlpublisher`, `warnings-ng`, `robot`), `parameter-separator` (the group lines of the release round's form) and `uno-choice` (Active Choices: the live estimate under the form's Advanced choices) |
 | `docker-compose.yml` | the Jenkins container itself (`ints-jenkins`: the pinned image, the time files, the CSP for the HTML reports, the host's bridge network); its live copy is `apps/program-files/custom-jenkins/docker-compose.yml` on the host (see "Setting it up") |
 | `init.groovy.d/location.groovy` | a Jenkins startup script, copied once into the Jenkins home's `init.groovy.d/` (see "Setting it up"): sets the Jenkins URL `https://jenkins.bkstg.flowkraft.com/` at every start, so build links and redirects use the public address behind the proxy |
 | `pull-reports.sh` | on the host: streams the report files of a run as a tar.gz, which the `Reports` stage of a Jenkinsfile unpacks into the build's workspace (see "Reports") |
@@ -626,7 +626,7 @@ by hand (except the copy of `init.groovy.d/location.groovy` in it).
 
 ## Reports
 
-The CI runs on the host in a detached container, so its reports (test XML, coverage, lint results, HTML sites) are files on the host.
+The CI runs on the host in a detached container, so its reports (test XML, scan results, HTML reports) are files on the host.
 A Jenkins build only has its own workspace, so every job that has reports ends with a `Reports` stage:
 
 1. `Run on the host` runs the script as before. A red run is recorded (`catchError`), not thrown, so the next stage still runs.
@@ -634,7 +634,7 @@ A Jenkins build only has its own workspace, so every job that has reports ends w
    The paths come from `REPORT_PATHS` in the Jenkinsfile (space-separated, globs allowed, relative to the repository root, e.g. `bkend/*/target/surefire-reports`).
    A missing path is skipped. It never fails the build. Two more forms: an absolute path is packed flat under its own name, and `@run/<suffix>` is the file
    `<newest run log without .log><suffix>` in the log folder (the e2e's `@run/-playwright.xml` is the JUnit XML named after that run's log).
-3. The publisher steps of the tools (`junit`, Coverage, Warnings Next Generation, HTML Publisher, Robot Framework) read from `reports/`.
+3. The publisher steps of the tools (`junit`, Warnings Next Generation, HTML Publisher, Robot Framework) read from `reports/`.
    They are added one tool at a time by the quality-tools work. Every tool is non-gating: it shows a report, it never fails a build.
 
 The plugins are listed in `plugins.txt`. `pull-reports.sh` is read from the host checkout like `dp-ci.sh`, so a change to it needs no Jenkins step; a change to `seed.groovy`, `release-estimate-block.groovy` or `e2e-quarters-block.groovy` (which the seed reads) needs `seed`.
@@ -655,13 +655,11 @@ the first-run checklist is at the end. Jenkins folder `datapallas`, each job's b
 | Tool | Job | Where to click on the build page |
 |---|---|---|
 | JUnit (Surefire XML of every Java module) | `dp-ci-dev-junit` | "Test Result" (counts, failed tests, trend) |
-| JaCoCo coverage | `dp-ci-dev-junit` | "Coverage" (percentages, trend); "JaCoCo common / reporting / server" (HTML with the source of each class) |
-| Error Prone + NullAway (javac warnings) | `dp-ci-dev-junit` | "Error Prone" warnings table |
 | Playwright | `dp-ci-release-step1-e2e-prerelease` | "Test Result" (JUnit XML) and "Playwright report" (HTML: steps, screenshots, trace) |
 | Robot Framework UAT | `dp-ci-release-step3-release-windows-vm` | "Robot Results"; the sha256 of the accepted files are the archived `release-files.txt` |
 | springdoc OpenAPI + Swagger UI | `dp-ci-release-step1-e2e-prerelease` with `E2E_TARGET=docker-server` | "Swagger UI (OpenAPI)" and the archived `openapi.json` |
 | Trivy (image CVEs, HIGH and CRITICAL)  | `dp-ci-release-step1-e2e-prerelease` (`docker-server`, `windows-vm-docker`) and `dp-ci-release-step2-release-docker` | "Trivy" warnings table of the newest build; the same table is in that build's own log |
-| Argus: the API contracts, JaCoCo, SpotBugs + find-sec-bugs, PMD complexity, CPD, Error Prone + NullAway, Spotless, ESLint, ESLint complexity and Prettier (Angular, Agora), Javadoc, Compodoc | none: on this host, `bash asbl/ci/dp-ci.sh quality` (or `npm run all` in `argus/`) | not in Jenkins: Argus's own page, `argus/target/argus-report/index.html`, a left menu with one entry per tool and Java module or app (`argus/README.md`) |
+| Argus: the API contracts, JaCoCo (the pages the last `dp-ci-dev-junit` run wrote), SpotBugs + find-sec-bugs, PMD complexity, CPD, Error Prone + NullAway, Spotless, ESLint, ESLint complexity and Prettier (Angular, Agora), Javadoc, Compodoc | none: on this host, `bash asbl/ci/dp-ci.sh quality` (or `npm run all` in `argus/`) | not in Jenkins: Argus's own page, `argus/target/argus-report/index.html`, a left menu with one entry per tool and Java module or app (`argus/README.md`) |
 | Dependabot, CodeQL | GitHub, not Jenkins | see "GitHub: Dependabot and CodeQL" |
 
 Argus's run ends with an `ARGUS_RESULT` line: how many parts (a tool on a Java module or an app) ran, which ended with a non-zero code (`<tool>/<part>=rcN`) and each part's count of findings.
@@ -684,7 +682,7 @@ Argus's run ends with an `ARGUS_RESULT` line: how many parts (a tool on a Java m
 The quality plan only writes files in the repository. These steps change the running Jenkins and are done by the owner, once, in this order,
 at a moment when no build is running or queued:
 
-1. **Install the plugins** listed at the end of `plugins.txt`: Manage Jenkins -> Plugins -> Available -> `htmlpublisher` (HTML Publisher), `coverage` (Coverage),
+1. **Install the plugins** listed at the end of `plugins.txt`: Manage Jenkins -> Plugins -> Available -> `htmlpublisher` (HTML Publisher),
    `warnings-ng` (Warnings Next Generation), `robot` (Robot Framework), `parameter-separator` (Parameter Separator), `uno-choice` (Active Choices). (By command line instead:
    `docker cp asbl/ci/jenkins/plugins.txt ints-jenkins:/tmp/plugins.txt && docker exec ints-jenkins jenkins-plugin-cli --plugin-file /tmp/plugins.txt --plugin-download-directory /var/jenkins_home/plugins`.)
 2. **Let Jenkins show JavaScript in published HTML reports.** By default Jenkins serves workspace and published HTML with a strict Content-Security-Policy that blocks scripts, which breaks
@@ -816,5 +814,5 @@ The name says the moment: `dp-ci-dev-...` any time while developing, `dp-ci-rele
 
 ## Job removals (2026-12-05, Argus)
 
-The code-quality report job is gone, with its Jenkinsfile and its entry in `seed.groovy`: Argus (`argus/`, `argus/README.md`) is DataPallas's quality page, run on this host by `bash asbl/ci/dp-ci.sh quality` (or `npm run all` in `argus/`), and its page opens without Jenkins. The job never ran. `seed` never deletes a job (`removedJobAction` IGNORE): after the next seed run the job is still in the folder `datapallas`, with no builds, until it is deleted there by hand.
+The code-quality report job is gone, with its Jenkinsfile and its entry in `seed.groovy`: Argus (`argus/`, `argus/README.md`) is DataPallas's quality page, run on this host by `bash asbl/ci/dp-ci.sh quality` (or `npm run all` in `argus/`), and its page opens without Jenkins. The job never ran. `seed` never deletes a job (`removedJobAction` IGNORE): after the next seed run the job is still in the folder `datapallas`, with no builds, until it is deleted there by hand. `dp-ci-dev-junit` keeps only its test results: the JaCoCo pages its run writes and the Error Prone warnings are on Argus's page, and `coverage`, the plugin only its JaCoCo table used, left `plugins.txt` (it stays installed in Jenkins until it is uninstalled there; nothing uses it).
 

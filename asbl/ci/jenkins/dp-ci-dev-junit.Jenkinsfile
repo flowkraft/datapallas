@@ -17,7 +17,7 @@ pipeline {
     DP_HOST = 'root@172.19.0.1'
     DP_REPO = '/var/kraft-internalsystems/projects/all-repos/src/products/reportburster'
     // space-separated paths (globs allowed), relative to DP_REPO, pulled into ./reports by the Reports stage; see jenkins.md, "Reports"
-    REPORT_PATHS = 'bkend/*/target/surefire-reports bkend/*/target/site/jacoco'
+    REPORT_PATHS = 'bkend/*/target/surefire-reports'
   }
 
   stages {
@@ -44,14 +44,8 @@ ssh -o BatchMode=yes "$DP_HOST" "cd $(q "$DP_REPO") && set -f && bash asbl/ci/je
         // JUnit (J9): Surefire's XML of every module = the test counts, the failed tests and the trend graph on the build page.
         // skipMarkingBuildUnstable: the report is shown, it never changes the result (the run's own result stands).
         junit testResults: 'reports/bkend/*/target/surefire-reports/TEST-*.xml', allowEmptyResults: true, skipMarkingBuildUnstable: true
-        // JaCoCo (J12): coverage per module (percentages and trend, no quality gate = never changes the result), and the JaCoCo HTML with the source of each class.
-        recordCoverage(tools: [[parser: 'JACOCO', pattern: 'reports/bkend/*/target/site/jacoco/jacoco.xml']], sourceCodeRetention: 'NEVER')
-        publishHTML(target: [reportName: 'JaCoCo common', reportDir: 'reports/bkend/common/target/site/jacoco', reportFiles: 'index.html', keepAll: false, allowMissing: true, alwaysLinkToLastBuild: false])
-        publishHTML(target: [reportName: 'JaCoCo reporting', reportDir: 'reports/bkend/reporting/target/site/jacoco', reportFiles: 'index.html', keepAll: false, allowMissing: true, alwaysLinkToLastBuild: false])
-        // Error Prone + NullAway (J17): their javac warnings are in this run's console log (the compile is here; the compile of dp-ci.sh build is not published again).
-        // The Maven console format is parsed; the filter keeps the two enabled checks only. Warnings only, never changes the result.
-        recordIssues(tool: mavenConsole(id: 'errorprone', name: 'Error Prone'), filters: [includeMessage('.*\\[(DefaultCharset|NullAway)\\].*')], enabledForFailure: true, skipBlames: true)
-        publishHTML(target: [reportName: 'JaCoCo server', reportDir: 'reports/bkend/server/target/site/jacoco', reportFiles: 'index.html', keepAll: false, allowMissing: true, alwaysLinkToLastBuild: false])
+        // The JaCoCo pages this run writes (bkend/*/target/site/jacoco) and the Error Prone warnings of the compile are shown by
+        // Argus, DataPallas's quality page (bash asbl/ci/dp-ci.sh quality, argus/README.md), not here.
       }
     }
   }

@@ -7,7 +7,6 @@
 job-dsl:latest
 # Added by the quality plan (plan-quality-code.md), to show the quality reports in the build pages:
 htmlpublisher:latest
-coverage:latest
 warnings-ng:latest
 robot:latest
 # Added by the one-job release plan (16.6.2): the separator lines with a header between the groups of the release round's form
