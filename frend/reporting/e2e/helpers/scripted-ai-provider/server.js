@@ -22,9 +22,12 @@
 //              "error": { "status": 500, "message": "..." }?, "pieces": n?, "delayMs": n?, "waitMs": n? }
 // A script matches a request when a user message contains every `when` (case ignored; the user's words arrive wrapped in
 // chat2db's prompt and Letta Code's reminders) and the system messages contain its `system`, if given. The newest user message
-// that matches decides, and in it the script whose words end last: the user's newest words (the hub puts its feedback on earlier
-// messages, which quotes them, in front); the assistant messages after it say which turn comes next (none yet: the first). No script matches, or
-// its turns are used up, or a turn calls a tool the request does not offer: the default answer (compaction included).
+// that matches decides; the assistant messages after it say which turn comes next (none yet: the first). Several scripts in that
+// message: the hub quotes the conversation so far around the user's new words (its feedback in front of them; a meeting's
+// transcript after a /todolist or the request for the minutes), so a script that answered before is mostly that conversation:
+// the script that answered this very message before (its next turn) goes first, then those that have not answered yet, and among
+// those the one whose words end last (on a tie, the first in the book). No script matches, or its turns are used up, or a turn
+// calls a tool the request does not offer: the default answer (compaction included).
 // A { shell } call runs the command with the shell tool the request offers (Letta Code's toolset decides which: Bash for most
 // models), its arguments as that tool takes them.
 // A turn: its thinking, its text and its tool calls (finish_reason tool_calls; Letta Code runs them and asks again), or an error.
@@ -72,8 +75,27 @@ function callFor(c, offered) {
   return { name, arguments: { command } };
 }
 
-/** Which turn answers a request: { script, turn, index } or { turn: default, why }. */
-function pick(book, body) {
+const nameOf = (s) => s.name || asList(s.when).join(' + ');
+
+/** What a server answered before: which script answered each user message (its words), and the scripts that answered. */
+const newPast = () => ({ by: new Map(), done: new Set() });
+
+/**
+ * Of several scripts that fit one user message (`said`, lower case): the one that answered it before (its next turn), else those
+ * that have not answered yet (the others' words are mostly the conversation the hub quotes), and of those the one whose words end
+ * last (on a tie, the first in the book).
+ */
+function choose(fits, said, past) {
+  const again = past.by.get(said);
+  const same = again !== undefined && fits.find((s) => nameOf(s) === again);
+  if (same) return same;
+  const fresh = fits.filter((s) => !past.done.has(nameOf(s)));
+  const end = (s) => Math.max(...asList(s.when).map((w) => said.lastIndexOf(w.toLowerCase()) + w.length));
+  return (fresh.length ? fresh : fits).reduce((a, b) => (end(b) > end(a) ? b : a));
+}
+
+/** Which turn answers a request: { script, turn, index, said } or { turn: default, why }; `past`: what the server answered before. */
+function pick(book, body, past = newPast()) {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const system = messages.filter((m) => m && (m.role === 'system' || m.role === 'developer')).map((m) => textOf(m.content)).join('\n').toLowerCase();
   const offered = new Set(asList(body.tools).map((t) => t && t.function && t.function.name).filter(Boolean));
@@ -85,16 +107,14 @@ function pick(book, body) {
     const fits = asList(book.scripts).filter((s) => asList(s.when).every((w) => said.includes(w.toLowerCase()))
       && (!s.system || system.includes(String(s.system).toLowerCase())));
     if (!fits.length) continue;
-    // several in one message: the one whose words end last (on a tie, the first in the book)
-    const end = (s) => Math.max(...asList(s.when).map((w) => said.lastIndexOf(w.toLowerCase()) + w.length));
-    const script = fits.reduce((a, b) => (end(b) > end(a) ? b : a));
+    const script = choose(fits, said, past);
     const index = messages.slice(i + 1).filter((x) => x && x.role === 'assistant').length;
     if (index >= script.turns.length) return fallback(`${script.name || script.when}: its ${script.turns.length} turn(s) are used up`);
     const turn = script.turns[index].tools === undefined ? script.turns[index]
       : { ...script.turns[index], tools: asList(script.turns[index].tools).map((c) => callFor(c, offered)) };
     const missing = asList(turn.tools).map((c) => c.name).filter((n) => !offered.has(n));
     if (missing.length) return fallback(`${script.name || script.when}: turn ${index + 1} calls ${missing.join(', ')}, not offered`);
-    return { script, turn, index };
+    return { script, turn, index, said };
   }
   return fallback('no script matches');
 }
@@ -129,6 +149,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The server; `book()` gives the current scripts (or throws). Returns the http server and its log. */
 function create({ book }) {
   const log = [];
+  const past = newPast();
   let seq = 0;
   const server = http.createServer((req, res) => {
     const json = (status, obj) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -150,8 +171,9 @@ function create({ book }) {
       let body;
       try { body = JSON.parse(raw || '{}'); } catch { return json(400, { error: { message: 'the body is not JSON', type: 'invalid_request_error' } }); }
       const n = ++seq;
-      const chosen = pick(b, body);
+      const chosen = pick(b, body, past);
       const turn = chosen.turn;
+      if (chosen.script) { past.by.set(chosen.said, nameOf(chosen.script)); past.done.add(nameOf(chosen.script)); }
       const users = (body.messages || []).filter((m) => m && m.role === 'user');
       const entry = {
         n, at: new Date().toISOString(), model: body.model, stream: body.stream === true,

@@ -150,7 +150,7 @@ test('no match, a tool not offered, a compaction call without tools: the default
   });
 });
 
-test('several scripts in one message: the one whose words end last, the user\'s newest (the hub\'s feedback in front quotes earlier ones)', async () => {
+test('several scripts in one message, none answered yet: the one whose words end last (the hub\'s feedback in front quotes earlier words)', async () => {
   const book = checkBook({ scripts: [
     { name: 'best', when: 'five best customers', turns: [{ text: 'The five best.', delayMs: 0 }] },
     { name: 'discount', when: 'average discount', turns: [{ text: 'The discounts.', delayMs: 0 }] },
@@ -163,6 +163,46 @@ test('several scripts in one message: the one whose words end last, the user\'s 
     const plain = await readStream(await post(base, lettaRequest([{ role: 'user', content: wrapped('Who are our five best customers?') }])));
     assert.strictEqual(plain.text, 'The five best.');
     assert.deepStrictEqual(log.map((e) => e.script), ['discount', 'best']);
+  });
+});
+
+test('several scripts in one message: one that has not answered yet goes first (a meeting quotes its conversation after the user\'s words)', async () => {
+  const book = checkBook({ scripts: [
+    { name: 'adds', when: 'anything to add', turns: [{ text: 'Nothing from me.', delayMs: 0 }] },
+    { name: 'todos', when: 'make todos for what we decided', turns: [{ text: 'Two todos.', delayMs: 0 }] },
+    { name: 'minutes', when: 'writes the minutes', turns: [{ text: '** Summary', delayMs: 0 }] },
+  ] });
+  const said = 'the user (the human) said [typed]: Everyone, anything to add?';
+  await withServer(book, async (base, log) => {
+    assert.strictEqual((await readStream(await post(base, lettaRequest([{ role: 'user', content: said }])))).text, 'Nothing from me.');
+    // the hub's /todolist note: the user's words first, then the meeting so far (which holds the words of 'adds')
+    const todolist = 'The user typed in the meeting: /todolist --wait-for-go make todos for what we decided\n\n'
+      + '(From the meeting, not from the user: this is about the todo list you keep.)\n\nThe conversation so far:\n\n'
+      + 'the user: Everyone, anything to add?\nAthena: Nothing from me.';
+    assert.strictEqual((await readStream(await post(base, lettaRequest([{ role: 'user', content: todolist }])))).text, 'Two todos.');
+    const minutes = `Athena writes the minutes of the meeting.\n\nThe meeting:\n${todolist}\nAthena: Two todos.`;
+    assert.strictEqual((await readStream(await post(base, lettaRequest([{ role: 'user', content: minutes }])))).text, '** Summary');
+    // asked again, with nothing new: the script that fits answers again
+    assert.strictEqual((await readStream(await post(base, lettaRequest([{ role: 'user', content: said }])))).text, 'Nothing from me.');
+    assert.deepStrictEqual(log.map((e) => e.script), ['adds', 'todos', 'minutes', 'adds']);
+  });
+});
+
+test('a script that answered a message keeps its next turn there, though another that fits has not answered yet', async () => {
+  const book = checkBook({ scripts: [
+    { name: 'plan', when: 'implement the plan', turns: [{ tools: [{ name: 'Bash', arguments: { command: 'tick' } }] }, { text: 'All ticked.', delayMs: 0 }] },
+    { name: 'todos', when: 'open todos', turns: [{ text: 'The open todos.', delayMs: 0 }] },
+  ] });
+  const ask = { role: 'user', content: 'Work through its open todos: implement the plan' };
+  await withServer(book, async (base, log) => {
+    const first = await readStream(await post(base, lettaRequest([ask])));
+    assert.strictEqual(first.calls[0].name, 'Bash');
+    const second = await readStream(await post(base, lettaRequest([ask,
+      { role: 'assistant', content: null, tool_calls: [{ id: first.calls[0].id, type: 'function', function: { name: 'Bash', arguments: first.calls[0].arguments } }] },
+      { role: 'tool', tool_call_id: first.calls[0].id, content: 'ticked' },
+    ])));
+    assert.strictEqual(second.text, 'All ticked.');
+    assert.deepStrictEqual(log.map((e) => [e.script, e.turn]), [['plan', 1], ['plan', 2]]);
   });
 });
 
