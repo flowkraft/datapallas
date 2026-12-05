@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Sure } from "@/components/shared/Sure";
+import { titleKey, type TitleMode } from "@/lib/voice/historyTitle";
 
 /*
  * The name of a call or meeting in the History list, renamed in place.
@@ -9,14 +10,14 @@ import { Sure } from "@/components/shared/Sure";
  *  - Press and hold the name (HOLD_MS) to edit it: a thin bar fills under the name while you hold; letting go early, or moving away, is only a
  *    click or a scroll. The pencil next to the name does the same for a keyboard.
  *  - Editing: Enter asks "Save the new name? Yes No"; Yes saves (an empty name takes the original back), No goes back to the text, Esc leaves
- *    without saving. Nothing is saved before the Yes.
+ *    without saving. Nothing is saved before the Yes. The field's Enter and Esc stay in the field (titleKey): the row's Enter opens the transcript.
  */
 export const HOLD_MS = 600;
 const MOVE_PX = 8;
 const MAX = 200;
 
 export function HistoryTitle({ room, title, onSaved, onError }: { room: string; title: string; onSaved: () => void; onError: (m: string) => void }) {
-  const [mode, setMode] = useState<"show" | "edit" | "sure" | "saving">("show");
+  const [mode, setMode] = useState<TitleMode>("show");
   const [holding, setHolding] = useState(false);
   const [draft, setDraft] = useState(title);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,9 +74,10 @@ export function HistoryTitle({ room, title, onSaved, onError }: { room: string; 
       <input ref={field} className="input input-bordered input-xs" style={{ width: "min(34ch, 60vw)" }} data-testid="history-title-input" maxLength={MAX} value={draft} readOnly={mode !== "edit"}
         placeholder="Name (empty: the original name)" aria-label="New name" title="Enter to save, Esc to leave" onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === "Enter") { e.preventDefault(); if (mode === "edit") asked(); }
-          else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (mode === "sure") setMode("edit"); else if (mode === "edit") setMode("show"); }
+          const k = titleKey(e.key, mode, e.nativeEvent.isComposing);
+          if (!k.own) return;
+          e.preventDefault(); e.stopPropagation();
+          if (k.to === "ask") asked(); else setMode(k.to);
         }} />
       {mode === "edit" && <button type="button" className="btn btn-outline btn-xs" data-testid="history-title-cancel" onClick={() => setMode("show")}>Cancel</button>}
       {mode === "sure" && <Sure text={draft.trim() ? "Save the new name?" : "Go back to the original name?"} onYes={() => void save()} onNo={() => setMode("edit")} />}
