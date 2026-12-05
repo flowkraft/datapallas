@@ -75,6 +75,16 @@ export class FluentTesterAgora extends FluentTesterBase {
     return this;
   }
 
+  /**
+   * The element's attribute has this value, once it gets it: FluentTester's own reads it once, and the Agora's states change
+   * by themselves (a call is "connecting" until the browser has joined its LiveKit room, then "on"; a prompts file is "Not
+   * saved yet" for 0.6 s, then saved with its errors). Round 6 (2026-12-04) read them before they got there.
+   */
+  public override elementAttributeShouldHaveValue = (selector: string, attribute: string, value: string): FluentTesterAgora =>
+    this.step(async () => {
+      await expect(this.window.locator(selector)).toHaveAttribute(attribute, value, { timeout: UI_TIMEOUT });
+    });
+
   // ── Pages ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
   /** Opens a page of the Agora by its path ("/agents", "/workspaces", ...). */
