@@ -137,6 +137,8 @@ test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
       .openAgentsTab('meetings')
       .click('#meetings-tab-history')
       .setValue('#meetings-history-search', 'Grails or Next.js')
+      // the search asks the Agora 0.25 s after the last key: its answer, the one meeting that said it
+      .waitOnElementToContainText('#meetings-history-total', '1 call(s) and meeting(s)')
       .click('[data-testid="history-row"]')
       .waitOnElementToContainText('#history-info', 'Athena (facilitator)')
       .waitOnElementToContainText(`${DETAILS} [data-testid="history-line"][data-who="hermes"]`, 'invoices controller')
