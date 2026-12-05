@@ -164,7 +164,7 @@ export function OffersChooser({ source, onClose }: { source: ChooserSource; onCl
         {working ? <span className="text-sm" data-testid="gpu-renting"><Spin /> Renting ...</span>
           : asking && pick ? <Sure text={`Rent this ${times}${pick.gpu} at ${rate(pick.dph)}?`} onYes={() => void rent()} onNo={() => setAsking(false)} />
             : <>
-              <button type="button" className="btn btn-sm btn-ghost" data-testid="gpu-offers-close" onClick={onClose}>Close</button>
+              <button type="button" className="btn btn-sm btn-ghost" data-testid="gpu-offers-footer-close" onClick={onClose}>Close</button>
               <button type="button" className="btn btn-sm btn-primary" data-testid="gpu-rent" disabled={!pick} onClick={() => setAsking(true)}>{pick ? `Rent: ${times}${pick.gpu}, ${pick.geolocation || pick.country}, ${rate(pick.dph)}` : "Pick a machine"}</button>
             </>}
       </div>
