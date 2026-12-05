@@ -4,13 +4,17 @@
   "type": "module",
   "description": "Argus, DataPallas's quality page: the API contracts and every quality tool's report under one menu (README.md)",
   "scripts": {
+    "all": "tsx run/run-all.ts",
     "page": "tsx page/build-page.ts",
-    "test": "tsx --test test/argus-page.test.ts test/tool-pages.test.ts",
+    "serve": "tsx page/serve-page.ts",
+    "test": "tsx --test test/argus-page.test.ts test/tool-pages.test.ts test/argus-run.test.ts",
     "lint": "eslint . && tsc --noEmit"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
+    "@types/cross-spawn": "6.0.6",
     "@types/node": "20.19.43",
+    "cross-spawn": "7.1.2",
     "eslint": "9.39.5",
     "globals": "17.15.0",
     "happy-dom": "21.0.4",
