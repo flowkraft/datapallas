@@ -64,7 +64,9 @@ export function HubWindowHost() {
       else windowKeys.current?.(a);
     };
     window.addEventListener("keydown", f, true);
-    return () => window.removeEventListener("keydown", f, true);
+    // <html data-hub-keys="on">: the keys work from now on (an e2e waits for it before its first key: earlier, a key is lost)
+    document.documentElement.dataset.hubKeys = "on";
+    return () => { window.removeEventListener("keydown", f, true); delete document.documentElement.dataset.hubKeys; };
   }, [on]);
 
   if (!on) return null;

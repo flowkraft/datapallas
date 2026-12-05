@@ -440,8 +440,14 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
+  /**
+   * The page, once React has hydrated it and its layout's keys listen (HubWindowHost marks <html data-hub-keys="on">):
+   * before that, a key a user presses (Alt+2, the chat box) or a click is lost. Round 6 (2026-12-04): Alt+2 0.1 s after
+   * the page's DOM had loaded opened nothing.
+   */
   private async doGotoAgora(urlPath: string): Promise<void> {
     await this.window.goto(`${AI_HUB_BASE_URL}${urlPath}`, { waitUntil: 'domcontentloaded', timeout: UI_TIMEOUT });
+    await this.window.locator('html[data-hub-keys="on"]').waitFor({ state: 'attached', timeout: UI_TIMEOUT });
   }
 }
 
