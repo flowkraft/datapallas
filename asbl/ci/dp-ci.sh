@@ -3746,6 +3746,19 @@ AIHUBPY
     echo "AI_HUB_FROM_SOURCES=$u (image ai-hub-ai-hub-frend:dev, stage devserver, user 1001)"
   }
 
+  # aihub_images_build: the loop lane's Agora images, from the testground's _ai-hub (the package's, with the changed files
+  # E2E_PACKAGE copied in), as app_images_build builds every app on the release lane. The product's `compose up` builds only
+  # a missing image, so an image left by an earlier run hides every change to its sources: the Agora e2e (2026-12-04) ran
+  # the key-proxy, letta-code, voice-worker, chat2db and code-server images of 2026-11-30 under sources changed since.
+  # The layer cache answers in seconds when nothing changed; the hub's own image is the dev one aihub_from_sources built
+  # (cached here); the tools profile is not built.
+  aihub_images_build() {
+    local d="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub" t0=$SECONDS
+    echo "ai-hub: building the Agora's images from the testground (cached unless their sources changed)"
+    (cd "$d" && timeout 3600 docker compose build -q) || { echo "!!! ai-hub: docker compose build failed in $d"; return 1; }
+    echo "AI_HUB_IMAGES_BUILT in $((SECONDS - t0)) s"
+  }
+
   # app_image_current_in_runner <compose folder> <folder under _apps>: in a runner (E2E_RUNNER), the app's images are
   # there and its key record (LOG_DIR/app-images, as app_images_refresh keeps them) is the key of its sources now.
   # Why: asbl/ci/e2e-runners.sh copies this host's images in with docker save | docker load, which keeps the ids but no
@@ -3831,7 +3844,7 @@ print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v an
       # is what tells the two lanes apart: the task dispatch at the bottom sets it on the loop lane and
       # empties it on the release lane, which proves the image DataPallas ships. A failure here stops
       # the run rather than quietly testing whatever image happens to be on the host.
-      if [ -n "${E2E_PACKAGE:-}" ]; then aihub_from_sources || return 1; else app_images_build || return 1; fi
+      if [ -n "${E2E_PACKAGE:-}" ]; then { aihub_from_sources && aihub_images_build; } || return 1; else app_images_build || return 1; fi
     fi
     # stuck tests cost tens of minutes, not hours (plan §4 D0); read by e2e/utils/constants.ts,
     # fluent-tester.ts, utils/helpers.ts and playwright.config.ts. Unset outside this script, so
