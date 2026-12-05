@@ -90,19 +90,20 @@ test.describe('Agora: an agent\'s page (Hermes)', () => {
   });
 
   test('In Debug a user reads his model and context, finds and pages through his messages, and opens the tool call that wrote his board', async () => {
-    // one more exchange: more messages than a page holds (5)
-    await askHim(withHisCard('debug'), ASK.model, 'hermes-on-model')
+    // one more exchange, more messages than a page holds (5); its own question: the one before asked him his model (round 6: the
+    // same question twice on the page)
+    await askHim(withHisCard('debug'), ASK.context, 'hermes-on-context')
       .click('[data-testid="debug-refresh"]')
       .waitOnElementToContainText('[data-testid="debug-model"]', AgoraStart.MODEL)
       .waitOnElementToContainText('[data-testid="debug-context-size"]', 'Actual')
-      .waitOnElementToBecomeVisible(`[data-testid="debug-message"]:has-text("${ASK.model}")`)
+      .waitOnElementToBecomeVisible(`[data-testid="debug-message"]:has-text("${ASK.context}")`)
       .waitOnElementToContainText('[data-testid="messages-page"]', 'Page 1 of')
       .click('[data-testid="messages-next"]')
       .waitOnElementToContainText('[data-testid="messages-page"]', 'Page 2 of')
       .click('[data-testid="messages-prev"]')
       .setValue('[data-testid="messages-search"]', 'Kanban board')
       .waitOnElementToBecomeVisible(`[data-testid="debug-message"]:has-text("${ASK.board}")`)
-      .elementShouldNotBeVisible(`[data-testid="debug-message"]:has-text("${ASK.model}")`)
+      .elementShouldNotBeVisible(`[data-testid="debug-message"]:has-text("${ASK.context}")`)
       // the call that wrote his board, with its command
       .waitOnElementToBecomeVisible('[data-testid="debug-tool-calls-table-row"]:has-text("Bash")')
       .click('[data-testid="debug-tool-calls-table-row"]:has-text("Bash") [data-testid="debug-tool-calls-table-open"]')
