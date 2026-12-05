@@ -263,9 +263,9 @@ test.describe('Agora: the Agora window, the board and the plans', () => {
       .elementAttributeShouldHaveValue('[data-testid="hub-window"]', 'data-tab', 'plans')
       .pressOutsideFields('n')
       .elementAttributeShouldHaveValue('[data-testid="hub-window"]', 'data-tab', 'athena')
-      // minimized to its bar, and back
+      // minimized to its bar (the window stays on the page, hidden: its tab and place come back), and back
       .pressKey('Alt+1')
-      .elementShouldNotBeVisible('[data-testid="hub-window"]')
+      .waitOnElementToBecomeInvisible('[data-testid="hub-window"]')
       .waitOnElementToContainText('[data-testid="hub-window-bar"]', 'DataPallas & Data Modelling')
       .click('[data-testid="hub-window-bar"]')
       .waitOnElementToBecomeVisible('[data-testid="hub-window"]')
