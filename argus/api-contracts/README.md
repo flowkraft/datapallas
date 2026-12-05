@@ -844,8 +844,8 @@ The components and their APIs:
   `node:test`'s `describe` and `test` (e.g. `src/shared/auto-refresh.test.ts`).
 - **The linters today** (measured on 2026-12-03, Claude's chat; TODO 3 writes the full baseline). Java: Error Prone
   with NullAway runs in `bkend/server`'s compile only (`bkend/server/pom.xml:528`); the CI build of 2026-12-02 printed
-  734 warnings there, 731 of them NullAway, 2 DefaultCharset, 1 removal. SpotBugs and PMD run on demand in the quality
-  stage (`asbl/ci/dp-ci.sh quality`, :4344, also ESLint, Prettier, complexity, Spotless, Javadoc). Angular: `ng lint`
+  734 warnings there, 731 of them NullAway, 2 DefaultCharset, 1 removal. SpotBugs and PMD run on demand in Argus's
+  command (`npm run all` in `argus/`, also ESLint, Prettier, complexity, Spotless, Javadoc). Angular: `ng lint`
   cannot run: ESLint 8.20.0 stops at the first template, inline or HTML, with "Error while loading rule
   '@angular-eslint/template/eqeqeq': Cannot read properties of undefined (reading 'parserServices')". The Agora
   (`eslint.config.mjs`): 71 errors and 96 warnings in 434 files, mostly unused variables (58), `setState` inside
@@ -1165,7 +1165,7 @@ Linters, the baseline (TODO 3, measured 2026-12-03 in `datapallas-ci` on a scrat
 hand-over counts again with the same commands). Commands, from the repo root unless said: the Java compile `mvn -pl
 bkend/server clean compile` (javac now prints every warning, not the first 100); SpotBugs `mvn spotbugs:spotbugs -pl
 bkend/common,bkend/update,bkend/reporting,bkend/server` and PMD `mvn -fae pmd:pmd` over the same modules, after `mvn
-install -DskipTests` (as `dp-ci.sh quality`); Angular `npx ng lint` in `frend/reporting` (after `npm install --force`,
+install -DskipTests` (as Argus's prepare step); Angular `npx ng lint` in `frend/reporting` (after `npm install --force`,
 the project's install); the Agora `npx eslint .` in `_ai-hub/ui-startpage`; `npm run check` in
 `frend/rb-webcomponents` (`svelte-check`, then `tsc` of the Vite config, which has 0); ruff `npm run
 lint:ai-hub-python` in `argus/api-contracts`. The module's own `npm run lint` (ESLint, `tsc`, ruff) has 0 and its

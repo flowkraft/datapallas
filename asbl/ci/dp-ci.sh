@@ -10,7 +10,7 @@
 #   e2e                                    the real e2e (web, electron-linux, docker-server): dp-ci-release-step1-e2e-prerelease
 #   e2e-loop                               the fix-and-retry loop, one spec file: dp-ci-e2e-nightly-or-by-hand (by hand)
 #   junit                                  the Java unit tests: dp-ci-dev-junit
-#   quality                                the quality tools, never gating: dp-ci-dev-quality-report
+#   quality                                Argus, the quality page (argus/), never gating: dp-ci-dev-quality-report
 #   dev [--live | --pinned <sha> | --refresh-content [--pinned]]
 #                                          the dev web server: dp-ci-dev-server (start, stop; --refresh-content by hand)
 #   publish-demo-datapallas.com <TAG> [--reset]
@@ -164,11 +164,11 @@
 #       kept.
 #
 #   bash asbl/ci/dp-ci.sh quality
-#       The quality tools (lint, bug finder, format check, complexity, docs). Compiles the Java modules without tests and
-#       installs the npm dependencies of the two frontends (the Agora in a scratch copy, never in the tree), then runs each
-#       tool one after the other. No package, no tests. Never gating: a tool that fails is recorded and the run goes on.
-#       Each tool leaves its report as <log>-quality-<tool> next to the run log. Ends with one parsable line:
-#       QUALITY_RESULT tools=N ok=N failed=N <tool>=<ok|rcN> ... exit=0
+#       Argus (argus/README.md), the quality page: `npm run all` in argus/, in the CI container. It compiles the Java
+#       modules without their tests, runs the API contracts' tests and the quality tools (lint, bug finder, format check,
+#       complexity, docs) one after the other, and writes its page, argus/target/argus-report/index.html in this
+#       checkout. Never gating: a tool that fails is recorded and the run goes on. Ends with one parsable line:
+#       ARGUS_RESULT parts=N ok=N failed=N <tool>/<part>=<ok|rcN>[:<count>] ... exit=0
 #
 #   bash asbl/ci/dp-ci.sh dev [--live | --pinned <sha> | --refresh-content [--pinned]]
 #       --live [the default]: the dev web server (`npm run custom:start-server-and-ui-web`) in frend/reporting/testground/e2e,
@@ -4413,146 +4413,14 @@ HTML
     return 1
   }
 
-  # ---- quality: the tools of the quality plan, one `quality_tool <name> <command...>` line each in quality_tools ----
-  QUALITY_STATES=""
-  QUALITY_COUNTS=""   # numbers a tool reports, e.g. unformatted-<app>=N, appended to the QUALITY_RESULT line
-  quality_count() { QUALITY_COUNTS="$QUALITY_COUNTS $1=$2"; }
-  # where a tool leaves its report: <run log without .log>-quality-<tool>, which Jenkins pulls (asbl/ci/jenkins/pull-reports.sh, @run/)
-  quality_out() { local d="${LOG%.log}-quality-$1"; mkdir -p "$d" && printf '%s\n' "$d"; }
-  # runs one tool and never fails the run: the state is recorded for the QUALITY_RESULT line (reports are shown, not enforced)
-  quality_tool() {
-    local name="$1" rc; shift
-    echo ""; echo "--- quality: $name ---"
-    "$@"; rc=$?
-    if [ "$rc" -eq 0 ]; then QUALITY_STATES="$QUALITY_STATES $name=ok"
-    else echo "quality: $name ended with rc=$rc (recorded, not gating)"; QUALITY_STATES="$QUALITY_STATES $name=rc$rc"; fi
-    return 0
-  }
-  # SpotBugs and Javadoc need the compiled classes of the four Java modules; ESLint, Prettier and Compodoc need node_modules.
-  # The Agora app is copied to a scratch folder first, so no node_modules or lock file ever lands in the tree
-  # (db-template is packaged); QUALITY_AIHUB is that copy.
-  QUALITY_AIHUB=/tmp/dp-quality/ai-hub
-  quality_prepare() {
-    mvn -B install -pl bkend/common,bkend/update,bkend/reporting,bkend/server -am -DskipTests || return 1
-    npm_install || return 1
-    local src=asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage
-    rm -rf "$QUALITY_AIHUB" && mkdir -p "$QUALITY_AIHUB" &&
-    tar -C "$src" --exclude=./node_modules --exclude=./.next -cf - . | tar -C "$QUALITY_AIHUB" -xf - &&
-    (cd "$QUALITY_AIHUB" && npm install --no-save --no-package-lock --force eslint-formatter-checkstyle eslint-plugin-prettier prettier eslint-plugin-sonarjs @typescript-eslint/parser)
-  }
-  # Javadoc (J18) of the two library modules: the site of each module under one index page. Comments with doclint errors do not stop it.
-  quality_javadoc() {
-    local out m; out=$(quality_out javadoc) || return 1
-    mvn -B javadoc:javadoc -pl bkend/common,bkend/reporting || return 1
-    { echo '<!doctype html><meta charset="utf-8"><title>DataPallas Javadoc</title><h1>DataPallas Javadoc</h1><ul>'
-      for m in common reporting; do
-        if [ -d "bkend/$m/target/site/apidocs" ]; then
-          mkdir -p "$out/$m" && cp -a "bkend/$m/target/site/apidocs/." "$out/$m/" && echo "<li><a href=\"$m/index.html\">$m</a></li>"
-        else echo "<li>$m: no Javadoc was generated</li>"; fi
-      done
-      echo '</ul>'; } > "$out/index.html"
-  }
-  # Compodoc (J18): the documentation site of the Angular app (modules, components, services, routes, doc coverage). The package.json
-  # script `compodoc` does the same into frend/reporting/documentation (git-ignored); here the site goes next to the run log instead.
-  quality_compodoc() {
-    local out; out=$(quality_out compodoc) || return 1
-    (cd frend/reporting && npx compodoc -p src/tsconfig.app.json -d "$out" --silent)
-  }
-  # ESLint (J13): problems only, written as checkstyle XML, which Warnings Next Generation reads. ESLint exits 1 when it finds problems, so the
-  # test of success is a complete XML, not the exit code. The Angular app keeps ESLint 8 and its .eslintrc.json (package.json script lint:report);
-  # the Agora (ESLint 9, eslint.config.mjs) runs in the scratch copy, where the checkstyle formatter (removed from ESLint 9) is installed.
-  quality_eslint() {  # quality_eslint <name> <folder> <command...>
-    local name="$1" dir="$2" out; shift 2
-    out=$(quality_out "$name") || return 1
-    (cd "$dir" && "$@" > "$out/eslint.xml" 2> "$out/eslint.err"; true)
-    grep -q '</checkstyle>' "$out/eslint.xml" && return 0
-    echo "quality: $name produced no complete checkstyle XML; its stderr:"; tail -5 "$out/eslint.err"; return 1
-  }
-  quality_eslint_angular() { quality_eslint eslint-angular frend/reporting npm run --silent lint:report; }
-  quality_eslint_aihub() { quality_eslint eslint-aihub "$QUALITY_AIHUB" npx eslint -f checkstyle .; }
-  # Prettier (formatter), report only, never --write. Two views of the same fact, per app:
-  #   - the table: the differences as ESLint warnings (rule prettier/prettier, eslint-plugin-prettier) in checkstyle XML, shown by Warnings NG as
-  #     its own source, separate from the lint problems; only the files ESLint can parse (TypeScript, JavaScript, Angular templates);
-  #   - the safety net: `prettier --check` over the whole app (it also sees CSS, SCSS, JSON, Markdown ...): the list goes to the console and to
-  #     prettier-check.txt, the number into QUALITY_RESULT as unformatted-<app>=N.
-  quality_prettier_check() {  # quality_prettier_check <name> <folder> <prettier path/glob...>
-    local name="$1" dir="$2" out n; shift 2
-    out=$(quality_out "$name") || return 1
-    (cd "$dir" && npx prettier --check "$@" > "$out/prettier-check.txt" 2>&1; true)
-    grep -q -E 'Checking formatting|Code style issues|All matched files' "$out/prettier-check.txt" ||
-      { echo "quality: $name: prettier did not run; its output:"; tail -5 "$out/prettier-check.txt"; return 1; }
-    grep -E '^\[warn\] ' "$out/prettier-check.txt" | grep -v 'Code style issues' || true
-    n=$(grep -E '^\[warn\] ' "$out/prettier-check.txt" | grep -vc 'Code style issues')
-    quality_count "unformatted-${name#prettier-}" "$n"
-    echo "quality: $name: $n file(s) not formatted"
-  }
-  quality_prettier_angular() {
-    local rc=0
-    quality_eslint prettier-angular frend/reporting npx eslint --no-eslintrc -c .eslintrc.prettier.json -f checkstyle "src/**/*.ts" "src/**/*.html" || rc=1
-    quality_prettier_check prettier-angular frend/reporting "src/**/*.{ts,html,scss,css,json}" || rc=1
-    return $rc
-  }
-  quality_prettier_aihub() {
-    local rc=0
-    quality_eslint prettier-aihub "$QUALITY_AIHUB" npx eslint -c eslint.prettier.config.mjs -f checkstyle . || rc=1
-    quality_prettier_check prettier-aihub "$QUALITY_AIHUB" . || rc=1
-    return $rc
-  }
-  # ESLint complexity rules (own result, separate from the lint problems): complexity, max-depth, max-lines-per-function, max-params and
-  # sonarjs/cognitive-complexity as warnings, defaults, in checkstyle XML (same helper and shape as the Prettier table).
-  quality_complexity_angular() { quality_eslint complexity-angular frend/reporting npx eslint --no-eslintrc -c .eslintrc.complexity.json -f checkstyle "src/**/*.ts"; }
-  quality_complexity_aihub() { quality_eslint complexity-aihub "$QUALITY_AIHUB" npx eslint -c eslint.complexity.config.mjs -f checkstyle .; }
-  # SpotBugs + find-sec-bugs (J16) over the four Java modules (classes from quality_prepare): report only, the goal is `spotbugs`, never `check`.
-  # Each module's target/spotbugsXml.xml is copied as <module>.xml next to the run log.
-  quality_spotbugs() {
-    local out m rc=0; out=$(quality_out spotbugs) || return 1
-    mvn -B spotbugs:spotbugs -pl bkend/common,bkend/update,bkend/reporting,bkend/server || rc=1
-    for m in common update reporting server; do
-      if [ -f "bkend/$m/target/spotbugsXml.xml" ]; then cp "bkend/$m/target/spotbugsXml.xml" "$out/$m.xml"
-      else echo "quality: spotbugs: no report for $m"; rc=1; fi
-    done
-    return $rc
-  }
-  # Spotless (J17) over the four Java modules: `spotless:check` only, never `apply`. Spotless prints its violations in the Maven console, so
-  # spotless-to-checkstyle.py (stdlib python, runs here in the container) turns that output into checkstyle XML for Jenkins. The console list and the
-  # count in QUALITY_RESULT are the fallback if the converter does not match the real output.
-  quality_spotless() {
-    local out txt; out=$(quality_out spotless) || return 1; txt="$out/spotless-check.txt"
-    mvn -B -fae spotless:check -pl bkend/common,bkend/update,bkend/reporting,bkend/server > "$txt" 2>&1
-    grep -E 'format violations|^\[ERROR\]\s+\S.*\.java\s*$' "$txt" || true
-    quality_count spotless-files "$(grep -cE '^\[ERROR\]\s+\S.*\.java\s*$' "$txt")"
-    python3 asbl/ci/jenkins/spotless-to-checkstyle.py "$txt" "$out/spotless.xml" "$REPO"
-    grep -q 'spotless-maven-plugin' "$txt" || { echo "quality: spotless: the plugin did not run; its output:"; tail -5 "$txt"; return 1; }
-  }
-  # PMD complexity + CPD copy-paste detection (J17) over the four Java modules (classes from quality_prepare): report only, pmd.xml and cpd.xml
-  # of each module are copied as <module>.xml into the pmd and cpd folders.
-  quality_pmd() {
-    local pout cout m rc=0; pout=$(quality_out pmd) || return 1; cout=$(quality_out cpd) || return 1
-    mvn -B -fae pmd:pmd pmd:cpd -pl bkend/common,bkend/update,bkend/reporting,bkend/server || rc=1
-    for m in common update reporting server; do
-      if [ -f "bkend/$m/target/pmd.xml" ]; then cp "bkend/$m/target/pmd.xml" "$pout/$m.xml"; else echo "quality: pmd: no pmd.xml for $m"; rc=1; fi
-      if [ -f "bkend/$m/target/cpd.xml" ]; then cp "bkend/$m/target/cpd.xml" "$cout/$m.xml"; else echo "quality: pmd: no cpd.xml for $m"; rc=1; fi
-    done
-    return $rc
-  }
-  # the tools of the quality plan, one line each, in this order; each adds its report under quality_out and never fails the run
-  quality_tools() {
-    quality_tool javadoc quality_javadoc
-    quality_tool compodoc quality_compodoc
-    quality_tool eslint-angular quality_eslint_angular
-    quality_tool eslint-aihub quality_eslint_aihub
-    quality_tool prettier-angular quality_prettier_angular
-    quality_tool prettier-aihub quality_prettier_aihub
-    quality_tool spotbugs quality_spotbugs
-    quality_tool spotless quality_spotless
-    quality_tool pmd quality_pmd
-    quality_tool complexity-angular quality_complexity_angular
-    quality_tool complexity-aihub quality_complexity_aihub
-  }
-  quality_result() {
-    local n=0 ok=0 s
-    for s in $QUALITY_STATES; do n=$((n + 1)); case "$s" in *=ok) ok=$((ok + 1)) ;; esac; done
-    echo "QUALITY_RESULT tools=$n ok=$ok failed=$((n - ok))$QUALITY_STATES$QUALITY_COUNTS exit=0"
+  # ---- quality: Argus (argus/README.md), DataPallas's quality page: the API contracts and every quality tool ----
+  # Argus's own command runs them one after the other in this container (JDK, Maven, Node, Python), never gating: a tool
+  # that fails is recorded on the page and the run goes on. The page: argus/target/argus-report/index.html (open it by
+  # double-click, or with `npm run serve` in argus/). Its last line: ARGUS_RESULT parts=N ok=N failed=N
+  # <tool>/<part>=<ok|rcN>[:<count>] ... exit=0; Argus exits 1 only when its page could not be written.
+  # npm ci in both folders first: the page uses the contracts report's code (argus/api-contracts/report/).
+  argus_all() {
+    (cd argus/api-contracts && npm ci) && (cd argus && npm ci && npm run all)
   }
 
   echo "PIPELINE_START $(date -u +%Y-%m-%dT%H:%M:%SZ)  task=$TASK  commit=$SHA  version=$VERSION"
@@ -4571,10 +4439,8 @@ HTML
   esac
   step 1 maven_setup
   if [ "$TASK" = "quality" ]; then
-    step 2 quality_prepare
-    step 3 quality_tools
+    step 2 argus_all
     echo ""
-    quality_result
     echo "PIPELINE_RESULT=SUCCESS  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     exit 0
   fi

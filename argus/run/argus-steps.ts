@@ -1,8 +1,8 @@
-// The steps of Argus's command (`npm run all`), in their order, ported from `dp-ci.sh quality` (its quality_prepare and
-// quality_* functions): JaCoCo's pages of the last JUnit run, the prepare step, the API contracts, then each quality
-// tool. Each step records one result per part (a Java module, an app): `ok` when the tool left a complete report,
-// `rc<N>` when it did not (N its exit code, 1 when it gave none). A step never stops the run; it only reports, it never
-// fixes (no `spotless:apply`, no `prettier --write`, no `eslint --fix`).
+// The steps of Argus's command (`npm run all`), in their order, ported from the recipe `dp-ci.sh quality` ran before
+// Argus (its prepare step and one function per tool): JaCoCo's pages of the last JUnit run, the prepare step, the API
+// contracts, then each quality tool. Each step records one result per part (a Java module, an app): `ok` when the tool
+// left a complete report, `rc<N>` when it did not (N its exit code, 1 when it gave none). A step never stops the run;
+// it only reports, it never fixes (no `spotless:apply`, no `prettier --write`, no `eslint --fix`).
 //
 // Why this order: JaCoCo first, because the prepare's `mvn clean install` removes the pages the last JUnit run left in
 // target/site/jacoco; `clean`, so javac compiles every class again and prints every Error Prone warning (javac skips

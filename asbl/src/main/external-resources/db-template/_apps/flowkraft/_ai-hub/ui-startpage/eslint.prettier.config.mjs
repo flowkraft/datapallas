@@ -1,5 +1,5 @@
-// Formatting differences as ESLint warnings (rule prettier/prettier), so Jenkins can show them as a table (asbl/ci/dp-ci.sh quality).
-// Report only: never `eslint --fix` or `prettier --write`. eslint-plugin-prettier and prettier are installed by that CI step into a
+// Formatting differences as ESLint warnings (rule prettier/prettier), shown on ESLint's page in Argus (argus/README.md).
+// Report only: never `eslint --fix` or `prettier --write`. eslint-plugin-prettier and prettier are installed by Argus's prepare step into a
 // scratch copy of this app, they are not dependencies of the shipped app; to run it by hand: npm i --no-save eslint-plugin-prettier prettier
 import prettierPlugin from "eslint-plugin-prettier";
 import tsParser from "@typescript-eslint/parser";
