@@ -22,7 +22,8 @@
 //              "error": { "status": 500, "message": "..." }?, "pieces": n?, "delayMs": n?, "waitMs": n? }
 // A script matches a request when a user message contains every `when` (case ignored; the user's words arrive wrapped in
 // chat2db's prompt and Letta Code's reminders) and the system messages contain its `system`, if given. The newest user message
-// that matches decides; the assistant messages after it say which turn comes next (none yet: the first). No script matches, or
+// that matches decides, and in it the script whose words end last: the user's newest words (the hub puts its feedback on earlier
+// messages, which quotes them, in front); the assistant messages after it say which turn comes next (none yet: the first). No script matches, or
 // its turns are used up, or a turn calls a tool the request does not offer: the default answer (compaction included).
 // A { shell } call runs the command with the shell tool the request offers (Letta Code's toolset decides which: Bash for most
 // models), its arguments as that tool takes them.
@@ -81,9 +82,12 @@ function pick(book, body) {
     const m = messages[i];
     if (!m || m.role !== 'user') continue;
     const said = textOf(m.content).toLowerCase();
-    const script = asList(book.scripts).find((s) => asList(s.when).every((w) => said.includes(w.toLowerCase()))
+    const fits = asList(book.scripts).filter((s) => asList(s.when).every((w) => said.includes(w.toLowerCase()))
       && (!s.system || system.includes(String(s.system).toLowerCase())));
-    if (!script) continue;
+    if (!fits.length) continue;
+    // several in one message: the one whose words end last (on a tie, the first in the book)
+    const end = (s) => Math.max(...asList(s.when).map((w) => said.lastIndexOf(w.toLowerCase()) + w.length));
+    const script = fits.reduce((a, b) => (end(b) > end(a) ? b : a));
     const index = messages.slice(i + 1).filter((x) => x && x.role === 'assistant').length;
     if (index >= script.turns.length) return fallback(`${script.name || script.when}: its ${script.turns.length} turn(s) are used up`);
     const turn = script.turns[index].tools === undefined ? script.turns[index]

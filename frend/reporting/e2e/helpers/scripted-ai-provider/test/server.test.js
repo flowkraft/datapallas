@@ -150,6 +150,22 @@ test('no match, a tool not offered, a compaction call without tools: the default
   });
 });
 
+test('several scripts in one message: the one whose words end last, the user\'s newest (the hub\'s feedback in front quotes earlier ones)', async () => {
+  const book = checkBook({ scripts: [
+    { name: 'best', when: 'five best customers', turns: [{ text: 'The five best.', delayMs: 0 }] },
+    { name: 'discount', when: 'average discount', turns: [{ text: 'The discounts.', delayMs: 0 }] },
+  ] });
+  const feedback = '[Feedback since your last turn, on earlier messages named by their opening words.]\n'
+    + '- Edited: the user corrected their earlier message «Who are our five best customers»; it now reads «Who are our five best customers, all time?».\n\n';
+  await withServer(book, async (base, log) => {
+    const after = await readStream(await post(base, lettaRequest([{ role: 'user', content: wrapped(`${feedback}What is the average discount per shipper?`) }])));
+    assert.strictEqual(after.text, 'The discounts.');
+    const plain = await readStream(await post(base, lettaRequest([{ role: 'user', content: wrapped('Who are our five best customers?') }])));
+    assert.strictEqual(plain.text, 'The five best.');
+    assert.deepStrictEqual(log.map((e) => e.script), ['discount', 'best']);
+  });
+});
+
 test('a { shell } call runs with the shell tool offered: Bash (its description), exec_command (cmd), shell (a list)', async () => {
   const book = checkBook({ scripts: [{ name: 'tick', when: 'tick it', turns: [{ tools: [{ shell: 'sed -i s/a/b/ plan.md', description: 'Tick the TODO' }] }] }] });
   const offering = (names) => names.map((name) => ({ type: 'function', function: { name, parameters: { type: 'object', properties: {} } } }));
