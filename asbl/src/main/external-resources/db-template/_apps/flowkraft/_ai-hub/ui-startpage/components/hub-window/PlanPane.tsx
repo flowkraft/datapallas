@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MutableRefObject, type ReactNode } from "react";
 import { toast } from "sonner";
 import { KIND_COLOR, editText, parse, slidesOf, withEdit, type Part, type Slide } from "@/lib/hub-window/planSlides";
-import type { PlanFile, TodoCard } from "@/lib/hub-window/planView";
+import { planRead, type PlanFile, type TodoCard } from "@/lib/hub-window/planView";
 import { COLUMN_LOOK } from "@/lib/hub-window/boardSlides";
 import type { KeyAction } from "@/lib/hub-window/windowKeys";
 import { slideAfter } from "@/lib/hub-window/windowKeys";
@@ -76,6 +76,9 @@ export function PlanPane({ path, todo, ask, agent, agentName, cards, keysRef, ac
   const [asking, setAsking] = useState(false);
   const [seenAsk, setSeenAsk] = useState<number | undefined>(undefined);
   const box = useRef<HTMLDivElement>(null);
+  // the plan as shown, for the reads below: they tell the user once when it changed, not inside setFile (React may call that twice)
+  const fileNow = useRef(file);
+  useEffect(() => { fileNow.current = file; }, [file]);
 
   // the plan, read now; then again every few seconds while shown and not edited: an agent's change shows
   const editing = !!edit;
@@ -88,11 +91,8 @@ export function PlanPane({ path, todo, ask, agent, agentName, cards, keysRef, ac
         if (!live) return;
         if (!r.ok) { if (first || r.status === 404) { setFile(null); setErr(j.error || `the Agora answered ${r.status}`); if (r.status === 404 && !first) onGone(); } return; }
         setErr("");
-        setFile((f) => {
-          if (f && f.version === j.version) return f;
-          if (f && !first) toast.info("The plan changed: shown as it is now");
-          return j as PlanFile;
-        });
+        if (planRead(fileNow.current, j as PlanFile, first).changed) toast.info("The plan changed: shown as it is now");
+        setFile((f) => planRead(f, j as PlanFile, first).file);
       } catch { if (live && first) { setFile(null); setErr("Could not reach the Agora."); } }
     };
     const t0 = setTimeout(() => void read(true), 0);

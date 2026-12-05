@@ -64,6 +64,14 @@ export function cardsByTodo(boards: Boards | null | undefined, path: string): Ma
   return out;
 }
 
+/** A plan read again while it is shown (PlanPane reads it every few seconds): the plan to show (the one shown when its version is the
+ * same) and whether it changed under the user (a later read found another version: an agent's change), which the pane tells once. Pure:
+ * React may call the pane's state update with it more than once (Strict Mode does), so the pane tells it outside that update. */
+export function planRead(shown: PlanFile | null | undefined, read: PlanFile, first: boolean): { file: PlanFile; changed: boolean } {
+  if (shown && shown.version === read.version) return { file: shown, changed: false };
+  return { file: read, changed: !!shown && !first };
+}
+
 /** "Implement": what the plan's agent is asked (decision 39: it works through the open TODOs itself). */
 export function implementLine(path: string, open: number): string {
   return `Implement the plan ${path}: work through its ${open === 1 ? "open TODO" : `${open} open TODOs`} in order, doing the work yourself; tick each `
