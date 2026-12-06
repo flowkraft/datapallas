@@ -19,7 +19,7 @@ The owner, 2026-12-05:
 argus/
   README.md  package.json  tsconfig.json  eslint.config.mjs
   api-contracts/   the API contracts: a Maven project of its own, its tests and its report (its README.md)
-  run/             the command: run-all.ts (npm run all), argus-run.ts, argus-steps.ts (the steps, in order),
+  run/             the command: run-all.ts (npm run all, all-without-junit), argus-run.ts, argus-steps.ts (the steps),
                    tool-starters.ts (how a step starts Maven, npm, npx and ESLint)
   page/            the page: argus-page.ts (the menu, the overview, Argus's status pages), quality-tools.ts (the
                    tools and their parts, in the menu's order), run-summary.ts, build-page.ts (npm run page),
@@ -33,17 +33,26 @@ argus/
 
 ## Run it
 
-It needs a JDK 17, Maven, Node 20 with npm, and Python 3 with venv (the contracts' Python tests). The CI image
-(`asbl/ci/Dockerfile`) has them all.
+Argus's npm scripts are the one way to run it, the same on a laptop (Linux, Windows, macOS) and in CI:
 
-On the CI host, from the repo folder:
+- `npm run all`: every step, the Java unit tests among them, then the page.
+- `npm run all-without-junit`: the same without the unit tests; JaCoCo then shows the last pages there are.
+- `npm run all -- <step> ...` runs only those steps, for example `npm run all -- prepare spotbugs`, and
+  `npm run all -- --without <step>` leaves a step out. The steps, in their order: `jacoco prepare junit api-contracts
+  error-prone javadoc compodoc eslint prettier spotbugs spotless pmd cpd complexity`. The tools read what the `prepare`
+  step left, so after a change of the code `prepare` goes first. The steps that did not run keep their last results on
+  the page. An unknown step exits 2 and lists the steps.
+- `npm run page` writes the page again from what the last run left.
+- The page is `argus/target/argus-report/index.html`. It opens offline, by double-click. `npm run serve` serves it on
+  `http://127.0.0.1:8046/` (`npm run serve -- <port>` for another port), on this machine only; VS Code's Remote SSH
+  forwards the port to the browser.
+- The run ends with one line, also in the console log:
+  `ARGUS_RESULT parts=N ok=N failed=N <tool>/<part>=<ok|rcN>[:count] ... exit=<0|1>`. A part is a tool on a Java
+  module or an app; `rcN` is the exit code it ended with, `count` its number of findings (for `junit`, the failed
+  tests). The run exits 1 only when the page could not be written.
 
-```
-bash asbl/ci/dp-ci.sh quality
-```
-
-It sets up Maven as every `dp-ci.sh` task does, runs `npm ci` in `argus/api-contracts` and in `argus/` (the page uses
-the contracts report's code), then `npm run all`. By hand, the same:
+On a laptop with the tools (a JDK 17, Maven, Node 20 with npm, and Python 3 with venv for the contracts' Python
+tests), from the repo folder:
 
 ```
 cd argus/api-contracts && npm ci
@@ -51,31 +60,38 @@ cd .. && npm ci
 npm run all
 ```
 
-- `npm run all -- <step> ...` runs only those steps, for example `npm run all -- prepare spotbugs`. The steps, in their
-  order: `jacoco prepare api-contracts error-prone javadoc compodoc eslint prettier spotbugs spotless pmd cpd
-  complexity`. The tools read what the `prepare` step left, so after a change of the code `prepare` goes first. The
-  steps that did not run keep their last results on the page. An unknown step exits 2 and lists the steps.
-- `npm run page` writes the page again from what the last run left.
-- The page is `argus/target/argus-report/index.html`. It opens offline, by double-click. `npm run serve` serves it on
-  `http://127.0.0.1:8046/` (`npm run serve -- <port>` for another port), on this machine only; VS Code's Remote SSH
-  forwards the port to the browser.
-- The run ends with one line, also in the console log:
-  `ARGUS_RESULT parts=N ok=N failed=N <tool>/<part>=<ok|rcN>[:count] ... exit=<0|1>`. A part is a tool on a Java
-  module or an app; `rcN` is the exit code it ended with, `count` its number of findings. The run exits 1 only when
-  the page could not be written.
+On a laptop with Docker only: build the CI image once, then run Argus in it, from the repo folder (in PowerShell,
+`${PWD}` for `$PWD`). The two volumes keep Maven's and npm's downloads for the next run. The container runs as root,
+so on Linux the files it writes in the repo are root's.
+
+```
+docker build -t datapallas-ci asbl/ci
+docker run --rm -v "$PWD":/repo -w /repo -v datapallas-m2:/root/.m2 -v datapallas-npm:/root/.npm datapallas-ci \
+  bash -c "cd argus/api-contracts && npm ci && cd .. && npm ci && npm run all"
+```
+
+On the CI host, from the repo folder: `bash asbl/ci/dp-ci.sh quality`, with the same arguments as `npm run all`
+(`dp-ci.sh quality --without junit`, `dp-ci.sh quality prepare spotbugs`). It runs the CI container (`dp-ci`, the one
+the Jenkins jobs use), sets up Maven as every `dp-ci.sh` task does, runs `npm ci` in both folders (the page uses the
+contracts report's code), then `npm run all` with those arguments.
 
 The order of the steps:
 
-1. `jacoco` copies the JaCoCo pages the last JUnit run left (`bkend/<module>/target/site/jacoco`), before `prepare`
-   cleans them away. Argus does not run the product's tests: `bash asbl/ci/dp-ci.sh junit` writes these pages. A
-   module without one shows "No coverage yet".
-2. `prepare`: `mvn clean install -DskipTests` of the four Java modules (`clean`, so javac compiles every class again
-   and prints every Error Prone warning), the Angular app's npm packages (`npm install --force --no-save`; the log
-   says WARN if npm rewrote its `package*.json`), and the Agora copied to `target/agora-copy` with its ESLint plugins
-   installed there, so no `node_modules` or lock file lands in `db-template`, which is packaged.
-3. `api-contracts`: the module's tests (`mvn clean test`; they start the server `prepare` installed), springdoc's spec
+1. `jacoco` copies the JaCoCo pages the last test run left (`bkend/<module>/target/site/jacoco`), before `prepare`
+   cleans them away: `npm run all-without-junit` shows these. A module without one shows "No coverage yet".
+2. `prepare`: the Maven setup every DataPallas build needs (the parent POMs, and the jars that are not on Maven
+   Central, by the lines of `xtra-tools/bild/common-scripts/maven/lib-repository/install-jars.cmd`), then
+   `mvn clean install -DskipTests` of the four Java modules (`clean`, so javac compiles every class again and prints
+   every Error Prone warning), the Angular app's npm packages (`npm install --force --no-save`; the log says WARN if
+   npm rewrote its `package*.json`), and the Agora copied to `target/agora-copy` with its ESLint plugins installed
+   there, so no `node_modules` or lock file lands in `db-template`, which is packaged.
+3. `junit`: the unit tests of bkend/common, bkend/reporting and bkend/server (the modules `dp-ci.sh junit` runs),
+   `mvn test` on what `prepare` compiled, so nothing is compiled again. JaCoCo writes its pages as they run, and they
+   replace the copied ones. A failed test is counted, never a stop: `junit/<module>=ok:<failed tests>`; `rcN` means
+   the module has no test results.
+4. `api-contracts`: the module's tests (`mvn clean test`; they start the server `prepare` installed), springdoc's spec
    (`npm run report:openapi`) and the CLI's help (`npm run report:cli`) for its report.
-4. Then each quality tool.
+5. Then each quality tool.
 
 What a run writes, in `target/argus-report/`: `index.html` (the menu), `overview.html`, `api-contracts/` (the
 contracts report), `tools/<tool>/<part>/` (each part's page), `status/` (Argus's page for a part that has not run or
@@ -97,7 +113,7 @@ each part ends).
 
 | Tool | What it checks | Parts | The page |
 |---|---|---|---|
-| JaCoCo | what the last JUnit run covered | common, update, reporting, server | JaCoCo's own, copied from `target/site/jacoco` |
+| JaCoCo | what the Java unit tests cover (the `junit` step runs them; bkend/update has none that run) | common, update, reporting, server | JaCoCo's own, copied from `target/site/jacoco` |
 | SpotBugs | bug patterns, and the find-sec-bugs security rules | the four modules | SpotBugs' own (`target/spotbugs.html`); the count from `spotbugsXml.xml` |
 | PMD | the complexity rules of `quality/pmd-complexity.xml` | the four modules | PMD's own (`target/reports/pmd.html`); the count from `pmd.xml` |
 | CPD | copied and pasted code | the four modules | CPD's own (`target/reports/cpd.html`); the count from `cpd.xml` |

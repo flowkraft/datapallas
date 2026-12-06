@@ -10,7 +10,7 @@
 #   e2e                                    the real e2e (web, electron-linux, docker-server): dp-ci-release-step1-e2e-prerelease
 #   e2e-loop                               the fix-and-retry loop, one spec file: dp-ci-e2e-nightly-or-by-hand (by hand)
 #   junit                                  the Java unit tests: dp-ci-dev-junit
-#   quality                                Argus, the quality page (argus/), never gating: by hand only (no job runs it)
+#   quality [--without <step>] [<step>...] Argus, the quality page (argus/), never gating: by hand only (no job runs it)
 #   dev [--live | --pinned <sha> | --refresh-content [--pinned]]
 #                                          the dev web server: dp-ci-dev-server (start, stop; --refresh-content by hand)
 #   publish-demo-datapallas.com <TAG> [--reset]
@@ -163,11 +163,13 @@
 #       about 24 min. asbl only with JUNIT_TEST: its AssemblerTest holds the four full packs, and its target/ (the package) is
 #       kept.
 #
-#   bash asbl/ci/dp-ci.sh quality
-#       Argus (argus/README.md), the quality page: `npm run all` in argus/, in the CI container. It compiles the Java
-#       modules without their tests, runs the API contracts' tests and the quality tools (lint, bug finder, format check,
-#       complexity, docs) one after the other, and writes its page, argus/target/argus-report/index.html in this
-#       checkout. Never gating: a tool that fails is recorded and the run goes on. Ends with one parsable line:
+#   bash asbl/ci/dp-ci.sh quality [--without <step>] [<step>...]
+#       Argus (argus/README.md), the quality page: `npm run all` in argus/, in the CI container, with these arguments as
+#       they are (`--without junit`: no unit tests; step names: only those steps; the same on a laptop). It compiles the
+#       Java modules without their tests, runs their unit tests (JaCoCo's coverage), the API contracts' tests and the
+#       quality tools (lint, bug finder, format check, complexity, docs) one after the other, and writes its page,
+#       argus/target/argus-report/index.html in this checkout. Never gating: a tool or test that fails is recorded and
+#       the run goes on. Ends with one parsable line:
 #       ARGUS_RESULT parts=N ok=N failed=N <tool>/<part>=<ok|rcN>[:<count>] ... exit=0
 #
 #   bash asbl/ci/dp-ci.sh dev [--live | --pinned <sha> | --refresh-content [--pinned]]
@@ -4413,14 +4415,17 @@ HTML
     return 1
   }
 
-  # ---- quality: Argus (argus/README.md), DataPallas's quality page: the API contracts and every quality tool ----
+  # ---- quality: Argus (argus/README.md), DataPallas's quality page: the unit tests, the API contracts, every quality tool ----
   # Argus's own command runs them one after the other in this container (JDK, Maven, Node, Python), never gating: a tool
   # that fails is recorded on the page and the run goes on. The page: argus/target/argus-report/index.html (open it by
   # double-click, or with `npm run serve` in argus/). Its last line: ARGUS_RESULT parts=N ok=N failed=N
   # <tool>/<part>=<ok|rcN>[:<count>] ... exit=0; Argus exits 1 only when its page could not be written.
-  # npm ci in both folders first: the page uses the contracts report's code (argus/api-contracts/report/).
+  # npm ci in both folders first: the page uses the contracts report's code (argus/api-contracts/report/). ARGUS_ARGS:
+  # the launcher's arguments after `quality`, given to `npm run all` as they are (Argus checks the step names).
   argus_all() {
-    (cd argus/api-contracts && npm ci) && (cd argus && npm ci && npm run all)
+    local args=()
+    read -r -a args <<< "${ARGUS_ARGS:-}"
+    (cd argus/api-contracts && npm ci) && (cd argus && npm ci && npm run all -- "${args[@]}")
   }
 
   echo "PIPELINE_START $(date -u +%Y-%m-%dT%H:%M:%SZ)  task=$TASK  commit=$SHA  version=$VERSION"
@@ -4500,8 +4505,18 @@ fi
 case "$TASK" in
   build|build-if-needed|e2e|junit|quality|dev|win|prereq|light-set|publish-demo-datapallas.com) ;;
   # release: reserved for the real software release (plan §3 O7)
-  *) echo "usage: $0 build|build-if-needed|e2e|e2e-loop|junit|quality|dev|win <check|ssh|ps|run|poll|stop|e2e|docker-e2e|server-e2e|release|sync|prepare|prereq>|prereq <check...>|light-set [<lane>...]|publish-demo-datapallas.com <TAG> [--reset]"; exit 2 ;;
+  *) echo "usage: $0 build|build-if-needed|e2e|e2e-loop|junit|quality [--without <step>] [<step>...]|dev|win <check|ssh|ps|run|poll|stop|e2e|docker-e2e|server-e2e|release|sync|prepare|prereq>|prereq <check...>|light-set [<lane>...]|publish-demo-datapallas.com <TAG> [--reset]"; exit 2 ;;
 esac
+
+# quality [--without <step>] [<step>...]: given to Argus's `npm run all` in the container as they are (Argus checks the
+# step names); only words reach it, nothing the shell would read
+ARGUS_ARGS=""
+if [ "$TASK" = quality ]; then
+  for a in "${@:2}"; do
+    [[ "$a" =~ ^(--without|[a-z][a-z-]*)$ ]] || { echo "FAIL  quality takes step names and --without <step> (got '$a'): argus/README.md"; exit 2; }
+  done
+  ARGUS_ARGS="${*:2}"
+fi
 
 # light-set [<lane>...]: the light set each lane runs (asbl/ci/light-set.txt), printed; nothing started
 if [ "$TASK" = light-set ]; then
@@ -4797,7 +4812,7 @@ docker run -d --rm --name "$CONTAINER" $E2E_FLAGS $PUBLISH_FLAGS $DOCS_FLAGS --u
   -v "$LOG_DIR":"$LOG_DIR" \
   -e REPO="$REPO" -e TASK="$TASK" -e SHA="$SHA" -e LOG="$LOG" -e RESTART_DEV="$RESTART_DEV" \
   -e LICENSE_CURL_TIMEOUT_SECS=15 -e LICENSE_CURL_ATTEMPTS=1 \
-  -e JUNIT_MODULE="${JUNIT_MODULE:-}" -e JUNIT_TEST="${JUNIT_TEST:-}" \
+  -e JUNIT_MODULE="${JUNIT_MODULE:-}" -e JUNIT_TEST="${JUNIT_TEST:-}" -e ARGUS_ARGS="$ARGUS_ARGS" \
   -e E2E_SPEC="${E2E_SPEC:-}" -e E2E_GREP="${E2E_GREP:-}" -e E2E_TIMEOUT_SECS="${E2E_TIMEOUT_SECS:-}" -e E2E_RETRIES="${E2E_RETRIES:-}" \
   -e E2E_TARGET="${E2E_TARGET:-web}" -e E2E_MODE="${E2E_MODE:-}" \
   -e E2E_MAX_WAIT_MS="${E2E_MAX_WAIT_MS:-}" -e E2E_MAX_TEST_MS="${E2E_MAX_TEST_MS:-}" -e E2E_ACTION_TIMEOUT_MS="${E2E_ACTION_TIMEOUT_MS:-}" \

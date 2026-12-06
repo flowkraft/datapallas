@@ -5,6 +5,7 @@
   "description": "Argus, DataPallas's quality page: the API contracts and every quality tool's report under one menu (README.md)",
   "scripts": {
     "all": "tsx run/run-all.ts",
+    "all-without-junit": "tsx run/run-all.ts --without junit",
     "page": "tsx page/build-page.ts",
     "serve": "tsx page/serve-page.ts",
     "test": "tsx --test test/argus-page.test.ts test/tool-pages.test.ts test/argus-run.test.ts",

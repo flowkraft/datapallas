@@ -1,7 +1,7 @@
 // Argus's command: the steps (run/argus-steps.ts) one after the other, never stopping at a failed one, then the page,
 // also when steps failed. Each result goes into the summary file (target/argus-report/summary.json) as the step
-// records it; the run ends with one ARGUS_RESULT line. With step names, only those steps run, and the summary keeps
-// the other steps' results of the last run.
+// records it; the run ends with one ARGUS_RESULT line. With step names, only those steps run; `without` leaves steps
+// out; either way the summary keeps the last run's results of the steps that did not run.
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -15,6 +15,8 @@ import { TOOL_STARTERS, type ToolStarters } from './tool-starters.ts';
 export interface ArgusRunOptions {
   /** The steps to run, by id; all of them, in their order, when empty. */
   only?: string[];
+  /** The steps left out, by id (`npm run all-without-junit`). */
+  without?: string[];
   repo?: string;
   out?: string;
   agoraCopy?: string;
@@ -54,13 +56,16 @@ export async function runArgus(options: ArgusRunOptions = {}): Promise<ArgusRun>
   const { repo = repoDir, out = argusReportDir, agoraCopy = agoraCopyDir, start = TOOL_STARTERS, copyTools = true,
     print = console.log } = options;
   const only = options.only ?? [];
-  const unknown = unknownSteps(only);
+  const without = options.without ?? [];
+  const unknown = unknownSteps([...only, ...without]);
   if (unknown.length) throw new Error(`Not Argus's steps: ${unknown.join(', ')}`);
-  const steps: ArgusStep[] = only.length ? ARGUS_STEPS.filter((step) => only.includes(step.id)) : ARGUS_STEPS;
+  const steps: ArgusStep[] = ARGUS_STEPS
+    .filter((step) => (!only.length || only.includes(step.id)) && !without.includes(step.id));
   mkdirSync(join(out, 'logs'), { recursive: true });
 
   const running = new Set(steps.map((step) => step.id));
-  const kept = only.length ? (readSummary(out)?.results ?? []).filter((result) => !running.has(result.tool)) : [];
+  const kept = steps.length < ARGUS_STEPS.length
+    ? (readSummary(out)?.results ?? []).filter((result) => !running.has(result.tool)) : [];
   const summary: RunSummary = { started: now(), results: kept };
   const commit = await start.command('git', ['rev-parse', '--short=8', 'HEAD'], { cwd: repo });
   if (commit.code === 0) summary.commit = commit.output.split('\n').map((line) => line.trim()).filter(Boolean).pop();
@@ -74,12 +79,12 @@ export async function runArgus(options: ArgusRunOptions = {}): Promise<ArgusRun>
     rmSync(log, { force: true });
     rmSync(join(out, 'tools', step.id), { recursive: true, force: true });
     const note = (text: string) => appendFileSync(log, `${text}\n`);
-    const record = (part: string, result: PartState, count?: number) => {
-      const recorded: PartResult = { tool: step.id, part, result, ...(count === undefined ? {} : { count }) };
+    const record = (part: string, result: PartState, count?: number, tool = step.id) => {
+      const recorded: PartResult = { tool, part, result, ...(count === undefined ? {} : { count }) };
       for (const list of [summary.results, results]) {
-        const at = list.findIndex((one) => one.tool === step.id && one.part === part);
-        if (at >= 0) list.splice(at, 1);
-        list.push(recorded);
+        const at = list.findIndex((one) => one.tool === tool && one.part === part);
+        if (at >= 0) list[at] = recorded;
+        else list.push(recorded);
       }
       save();
       print(`argus: ${resultWords(recorded)}`);

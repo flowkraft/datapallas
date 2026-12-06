@@ -22,7 +22,7 @@ const ANGULAR: Part = { id: 'angular', label: 'Angular app (frend/reporting)' };
 const AGORA: Part = { id: 'agora', label: 'The Agora (ui-startpage)' };
 
 export const QUALITY_TOOLS: QualityTool[] = [
-  { id: 'jacoco', title: 'JaCoCo', checks: 'what the last JUnit run covered', parts: JAVA_MODULES },
+  { id: 'jacoco', title: 'JaCoCo', checks: "what the Java unit tests cover (Argus's junit step)", parts: JAVA_MODULES },
   { id: 'spotbugs', title: 'SpotBugs', checks: 'bug patterns, and find-sec-bugs', parts: JAVA_MODULES },
   { id: 'pmd', title: 'PMD', checks: 'complexity rules (pmd-complexity.xml)', parts: JAVA_MODULES },
   { id: 'cpd', title: 'CPD', checks: 'copied and pasted code', parts: JAVA_MODULES },

@@ -1,14 +1,19 @@
 // The steps of Argus's command (`npm run all`), in their order, ported from the recipe `dp-ci.sh quality` ran before
-// Argus (its prepare step and one function per tool): JaCoCo's pages of the last JUnit run, the prepare step, the API
-// contracts, then each quality tool. Each step records one result per part (a Java module, an app): `ok` when the tool
-// left a complete report, `rc<N>` when it did not (N its exit code, 1 when it gave none). A step never stops the run;
-// it only reports, it never fixes (no `spotless:apply`, no `prettier --write`, no `eslint --fix`).
+// Argus (its prepare step and one function per tool): JaCoCo's pages as they are, the prepare step, the Java unit tests
+// (which write JaCoCo's pages again), the API contracts, then each quality tool. Each step records one result per part
+// (a Java module, an app): `ok` when the tool left a complete report, `rc<N>` when it did not (N its exit code, 1 when
+// it gave none). A step never stops the run; it only reports, it never fixes (no `spotless:apply`, no `prettier
+// --write`, no `eslint --fix`).
 //
-// Why this order: JaCoCo first, because the prepare's `mvn clean install` removes the pages the last JUnit run left in
-// target/site/jacoco; `clean`, so javac compiles every class again and prints every Error Prone warning (javac skips
-// the classes that are up to date). The API contracts after the prepare, because their tests start the rb-server the
-// prepare installs. The Java tools run with `--fail-never`, so a module that fails does not skip the modules after it;
-// a part's result is whether its report is there.
+// The prepare step starts with the Maven setup every DataPallas build needs (dp-ci.sh's maven_setup does it in CI too),
+// so `npm run all` works the same on a laptop, in a plain container and in CI.
+//
+// Why this order: JaCoCo first, because the prepare's `mvn clean install` removes the pages the last test run left in
+// target/site/jacoco, and `npm run all-without-junit` shows those; `clean`, so javac compiles every class again and
+// prints every Error Prone warning (javac skips the classes that are up to date). The unit tests right after the
+// prepare: they compile nothing again, and their JaCoCo pages replace the copied ones. The API contracts after the
+// prepare, because their tests start the rb-server the prepare installs. The Java tools run with `--fail-never`, so a
+// module that fails does not skip the modules after it; a part's result is whether its report is there.
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -18,7 +23,7 @@ import { QUALITY_TOOLS, toolLog, toolPage } from '../page/quality-tools.ts';
 import type { PartResult, PartState } from '../page/run-summary.ts';
 import { errorProneWarnings, javacWarningsPage } from '../tool-pages/javac-warnings.ts';
 import { prettierCheckPage, unformattedFiles } from '../tool-pages/prettier-check.ts';
-import { cpdDuplications, pmdViolations, spotbugsBugs } from '../tool-pages/report-counts.ts';
+import { cpdDuplications, pmdViolations, spotbugsBugs, surefireCounts } from '../tool-pages/report-counts.ts';
 import { spotlessDifferences, spotlessPage } from '../tool-pages/spotless-console.ts';
 import type { CommandResult, ToolStarters } from './tool-starters.ts';
 
@@ -35,14 +40,15 @@ export interface StepContext {
   log: string;
   /** Appends a line to the step's log. */
   note(text: string): void;
-  /** The step's result on `part`; `count` is the number of findings, when the tool counts them. */
-  record(part: string, result: PartState, count?: number): void;
+  /** The step's result on `part`; `count` is the number of findings, when the tool counts them. `tool` records it for
+   * another tool than the step's own (the unit tests write JaCoCo's pages). */
+  record(part: string, result: PartState, count?: number, tool?: string): void;
   /** A result of this run, or of the last run when this one has not run that step. */
   resultOf(tool: string, part: string): PartResult | undefined;
 }
 
 export interface ArgusStep {
-  /** Its name for `npm run all -- <name>`: the tool's id, or `prepare`, or `api-contracts`. */
+  /** Its name for `npm run all -- <name>`: the tool's id, or `prepare`, `junit` or `api-contracts`. */
   id: string;
   what: string;
   /** The parts it records a result for. */
@@ -51,7 +57,11 @@ export interface ArgusStep {
 }
 
 const JAVA_MODULES = ['common', 'update', 'reporting', 'server'];
+/** The modules whose unit tests run: those of `dp-ci.sh junit` (bkend/update has no unit tests that run). */
+const JUNIT_MODULES = ['common', 'reporting', 'server'];
 const JAVADOC_MODULES = ['common', 'reporting'];
+/** The parent POM of the root POM; its lib-repository holds the jars that are not on Maven Central. */
+const MAVEN_CONFIG = 'xtra-tools/bild/common-scripts/maven';
 const ANGULAR_APP = 'frend/reporting';
 const ANGULAR_SOURCES = ['src/**/*.ts', 'src/**/*.html'];
 const AGORA_APP = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage';
@@ -167,6 +177,33 @@ const angularPackageFiles = (context: StepContext) => ['package.json', 'package-
   .map((file) => join(context.repo, ANGULAR_APP, file))
   .map((file) => (existsSync(file) ? readFileSync(file, 'utf8') : '')).join('\0');
 
+/**
+ * What every DataPallas build needs in the local Maven repository first, as dp-ci.sh's maven_setup installs it in CI:
+ * the parent POMs (a module built outside the reactor, as argus/api-contracts uses them, resolves them there) and the
+ * jars that are not on Maven Central, by the `mvn install:install-file` lines of install-jars.cmd. Quick when they are
+ * there.
+ */
+async function mavenSetup(context: StepContext): Promise<CommandResult> {
+  for (const pom of [`${MAVEN_CONFIG}/pom.xml`, 'pom.xml']) {
+    const install = await run(context, 'mvn', ['-B', 'install', '-N', '-f', pom]);
+    if (install.code !== 0) return install;
+  }
+  const lib = join(context.repo, MAVEN_CONFIG, 'lib-repository');
+  const script = join(lib, 'install-jars.cmd');
+  if (!existsSync(script)) {
+    context.note(`prepare: no ${script}, so no jars to install`);
+    return { code: 1, output: '' };
+  }
+  const jars = readFileSync(script, 'utf8').split('\n')
+    .map((line) => /^call mvn (install:install-file\s.+)$/.exec(line.trim())?.[1])
+    .filter((jar): jar is string => jar !== undefined);
+  for (const jar of jars) {
+    const install = await run(context, 'mvn', ['-B', ...jar.split(/\s+/)], lib);
+    if (install.code !== 0) return install;
+  }
+  return { code: 0, output: '' };
+}
+
 /** dp-ci.sh's npm_install: rb-webcomponents installs its lock file exactly; the Angular app gets `npm install --force
  * --no-save` (its lock file is behind its package.json, which `npm ci` refuses), and git stays untouched. */
 async function installAngularApp(context: StepContext): Promise<PartState> {
@@ -190,40 +227,83 @@ async function copyAgora(context: StepContext): Promise<PartState> {
   return install.code === 0 ? 'ok' : failed(install.code);
 }
 
+/** A module's JaCoCo page as its last test run left it (target/site/jacoco), or Argus's page saying there is none. */
+function copyJacocoPage(context: StepContext, module: string): void {
+  const site = moduleTarget(context, module, 'site/jacoco');
+  rmSync(join(context.out, dirname(toolPage('jacoco', module))), { recursive: true, force: true });
+  const dir = partDir(context, 'jacoco', module);
+  if (existsSync(join(site, 'index.html'))) {
+    cpSync(site, dir, { recursive: true });
+    context.note(`jacoco: bkend/${module}: ${site} copied`);
+    return;
+  }
+  const title = titleOf('jacoco', module);
+  const why = JUNIT_MODULES.includes(module)
+    ? `No coverage yet. JaCoCo writes this page when the module's unit tests run
+(<code>bkend/${escape(module)}/target/site/jacoco</code>): Argus's <code>junit</code> step runs them in
+<code>npm run all</code>; <code>npm run all-without-junit</code> leaves them out and shows the last page there is.`
+    : `No coverage: Argus's <code>junit</code> step runs the unit tests of bkend/${JUNIT_MODULES.join(', bkend/')}, the
+modules <code>dp-ci.sh junit</code> runs, and not this module's.`;
+  writeFileSync(join(dir, 'index.html'), page(title, `<h1>${escape(title)}</h1>\n<p class="not-run">${why}</p>`));
+  context.note(`jacoco: bkend/${module}: no ${site}`);
+}
+
 export const ARGUS_STEPS: ArgusStep[] = [
   {
     id: 'jacoco',
-    what: "the JaCoCo pages the last JUnit run left (Argus does not run the product's tests)",
+    what: "the JaCoCo pages the last test run left (the junit step writes them again after the prepare's clean)",
     parts: partsOf('jacoco'),
     async run(context) {
       for (const module of JAVA_MODULES) {
-        const site = moduleTarget(context, module, 'site/jacoco');
-        const dir = partDir(context, 'jacoco', module);
-        if (existsSync(join(site, 'index.html'))) {
-          cpSync(site, dir, { recursive: true });
-          context.note(`jacoco: bkend/${module}: ${site} copied`);
-        } else {
-          const title = titleOf('jacoco', module);
-          writeFileSync(join(dir, 'index.html'), page(title, `<h1>${escape(title)}</h1>
-<p class="not-run">No coverage yet: run <code>bash asbl/ci/dp-ci.sh junit</code>. JaCoCo writes this page when the
-module's JUnit tests run (<code>bkend/${escape(module)}/target/site/jacoco</code>); Argus shows the last one and does not
-run the tests itself.</p>`));
-          context.note(`jacoco: bkend/${module}: no ${site}`);
-        }
+        copyJacocoPage(context, module);
         context.record(module, 'ok');
       }
     },
   },
   {
     id: 'prepare',
-    what: "the Java modules compiled and installed without tests, the apps' npm packages, the Agora's scratch copy",
+    what: "DataPallas's Maven setup, the Java modules compiled and installed without tests, the apps' npm packages, the "
+      + "Agora's scratch copy",
     parts: ['java', 'angular', 'agora'],
     async run(context) {
-      const maven = await run(context, 'mvn', ['-B', 'clean', 'install', '-pl', modulesArgument(JAVA_MODULES), '-am',
-        '-DskipTests']);
+      const setup = await mavenSetup(context);
+      const maven = setup.code !== 0 ? setup : await run(context, 'mvn', ['-B', 'clean', 'install', '-pl',
+        modulesArgument(JAVA_MODULES), '-am', '-DskipTests']);
       context.record('java', maven.code === 0 ? 'ok' : failed(maven.code));
       context.record('angular', await installAngularApp(context));
       context.record('agora', await copyAgora(context));
+    },
+  },
+  {
+    id: 'junit',
+    what: "the Java unit tests of the modules dp-ci.sh junit runs, which write JaCoCo's pages; a failed test is counted",
+    parts: JUNIT_MODULES,
+    async run(context) {
+      for (const module of JUNIT_MODULES) {
+        for (const path of ['surefire-reports', 'site/jacoco', 'jacoco.exec']) {
+          rmSync(moduleTarget(context, module, path), { recursive: true, force: true });
+        }
+      }
+      // `test` on what the prepare step compiled and installed: nothing is compiled again; JaCoCo's report is bound to
+      // the test phase. A failed test does not stop Maven (maven.test.failure.ignore), so the page is written anyway.
+      const maven = await run(context, 'mvn', ['-B', '--fail-never', '-Dmaven.test.failure.ignore=true', 'test', '-pl',
+        modulesArgument(JUNIT_MODULES)]);
+      for (const module of JUNIT_MODULES) {
+        const reports = moduleTarget(context, module, 'surefire-reports');
+        const files = existsSync(reports) ? readdirSync(reports).filter((file) => /^TEST-.+\.xml$/.test(file)) : [];
+        if (files.length) {
+          const counts = files.map((file) => surefireCounts(readFileSync(join(reports, file), 'utf8')));
+          const tests = counts.reduce((sum, one) => sum + one.tests, 0);
+          const failedTests = counts.reduce((sum, one) => sum + one.failed, 0);
+          context.note(`junit: bkend/${module}: ${tests} test(s), ${failedTests} failed or in error`);
+          context.record(module, 'ok', failedTests);
+        } else {
+          context.note(`junit: bkend/${module} has no test results in target/surefire-reports`);
+          context.record(module, failed(maven.code));
+        }
+        copyJacocoPage(context, module);
+        context.record(module, 'ok', undefined, 'jacoco');
+      }
     },
   },
   {

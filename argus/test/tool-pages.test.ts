@@ -1,6 +1,6 @@
 // The readers of the tools that have no page of their own (tool-pages/), each on a short sample of what the tool prints:
 // Spotless's documented check output, prettier --check's lines, javac's Error Prone warnings; ESLint run through its
-// API on a sample folder (one run, its own HTML page and the count); the counts of PMD's, CPD's and SpotBugs' XML.
+// API on a sample folder (one run, its own HTML page and the count); the counts of PMD's, CPD's, SpotBugs' and surefire's XML.
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,7 @@ import { ESLint } from 'eslint';
 import { type EslintClass, eslintRun } from '../tool-pages/eslint-run.ts';
 import { errorProneWarnings, javacWarningsPage } from '../tool-pages/javac-warnings.ts';
 import { prettierCheckPage, unformattedFiles } from '../tool-pages/prettier-check.ts';
-import { cpdDuplications, pmdViolations, spotbugsBugs } from '../tool-pages/report-counts.ts';
+import { cpdDuplications, pmdViolations, spotbugsBugs, surefireCounts } from '../tool-pages/report-counts.ts';
 import { spotlessDifferences, spotlessPage } from '../tool-pages/spotless-console.ts';
 
 describe("the tools' pages Argus writes", () => {
@@ -107,7 +107,7 @@ describe("the tools' pages Argus writes", () => {
     }
   });
 
-  it("counts PMD's violations, CPD's duplications and SpotBugs' bugs from their XML", () => {
+  it("counts PMD's violations, CPD's duplications, SpotBugs' bugs and surefire's tests from their XML", () => {
     // given
     const pmdXml = '<pmd><file name="A.java"><violation beginline="1" rule="NPathComplexity">x</violation>'
       + '<violation beginline="9" rule="CyclomaticComplexity">y</violation></file></pmd>';
@@ -115,11 +115,15 @@ describe("the tools' pages Argus writes", () => {
       + '</duplication></pmd-cpd>';
     const spotbugsXml = '<BugCollection><BugInstance type="DM_DEFAULT_ENCODING"/><BugInstance type="EI_EXPOSE_REP"/>'
       + '<BugInstance type="SQL_INJECTION"/></BugCollection>';
+    const surefireXml = '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite xmlns:xsi="x" name="a.ATest" time="1.2" '
+      + 'tests="12" errors="1" skipped="2" failures="3">\n<testcase name="one" classname="a.ATest" time="0.1"/>';
 
     // then
     assert.equal(pmdViolations(pmdXml), 2);
     assert.equal(cpdDuplications(cpdXml), 1);
     assert.equal(spotbugsBugs(spotbugsXml), 3);
     assert.equal(pmdViolations('<pmd></pmd>'), 0);
+    assert.deepEqual(surefireCounts(surefireXml), { tests: 12, failed: 4 });
+    assert.deepEqual(surefireCounts('<testsuite name="b.BTest" tests="5">'), { tests: 5, failed: 0 });
   });
 });
