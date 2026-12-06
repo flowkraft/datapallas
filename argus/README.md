@@ -109,6 +109,7 @@ each part ends).
   an entry per Java module or app. The group shows the sum of its findings, or "failed"; an entry shows its count or
   `rcN`, grey when it has not run yet. A click shows the tool's own page. A part that failed, or has not run yet, shows
   Argus's page instead: its result and the end of the tool's log.
+- The groups start closed; a reopened page opens the group of the entry it shows (the address keeps it after `#`).
 
 ## The tools
 

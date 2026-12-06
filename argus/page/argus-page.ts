@@ -49,12 +49,17 @@ th { background: #f3f5f8; } .failed { color: #b42318; font-weight: 600; } .not-r
 .ok { color: #166534; }
 `;
 
-/** Selects the clicked entry, keeps it in the address (#<its page>) and shows it again when the page is reopened. */
+/** Selects the clicked entry, keeps it in the address (#<its page>) and shows it again when the page is reopened, its
+ * group opened (the groups start closed). */
 const SCRIPT = `
 var links = Array.prototype.slice.call(document.querySelectorAll('nav a'));
 var view = document.querySelector('iframe');
 function choose(href) {
-  links.forEach(function (a) { a.classList.toggle('current', a.getAttribute('href') === href); });
+  links.forEach(function (a) {
+    var current = a.getAttribute('href') === href;
+    a.classList.toggle('current', current);
+    if (current && a.closest('details')) a.closest('details').open = true;
+  });
 }
 links.forEach(function (a) {
   a.addEventListener('click', function () {
@@ -131,7 +136,7 @@ function groupHtml({ tool, entries }: Group): string {
   const failed = entries.some((entry) => stateCss(entry.result) === 'failed');
   const counts = entries.flatMap((entry) => entry.result?.count === undefined ? [] : [entry.result.count]);
   const total = failed ? 'failed' : counts.length ? String(counts.reduce((sum, count) => sum + count, 0)) : '';
-  return `<details open><summary>${escape(tool.title)}<span class="count${failed ? ' failed' : ''}">${total}</span>`
+  return `<details><summary>${escape(tool.title)}<span class="count${failed ? ' failed' : ''}">${total}</span>`
     + `</summary>
 ${entries.map((entry) => `<a href="${escape(entry.href)}" class="${stateCss(entry.result)}"`
     + ` title="${escape(`${tool.title}, ${entry.part.label}: ${stateWords(entry.result)}`)}">${escape(entry.part.label)}`
@@ -169,7 +174,7 @@ function indexPage(inputs: Inputs, groups: Group[]): string {
 <body>
 <nav>
 <a href="overview.html" class="top current">Overview</a>
-<details open><summary>API contracts</summary>
+<details><summary>API contracts</summary>
 ${contractsMenu(inputs, (id) => `api-contracts/index.html#${id}`)}
 </details>
 ${groups.map(groupHtml).join('\n')}

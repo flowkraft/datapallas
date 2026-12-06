@@ -52,7 +52,7 @@ describe("Argus's page", () => {
     rmSync(out, { recursive: true, force: true });
   });
 
-  it('shows the API contracts first, then one group per quality tool, and every entry has its page', () => {
+  it('shows the API contracts first, then one group per quality tool, closed, and every entry has its page', () => {
     // when
     const groups = [...parse('index.html').querySelectorAll('nav details > summary')]
       .map((summary) => summary.firstChild?.textContent ?? '');
@@ -64,6 +64,7 @@ describe("Argus's page", () => {
     // then
     assert.deepEqual(groups, ['API contracts', ...QUALITY_TOOLS.map((tool) => tool.title)]);
     assert.ok(groups.includes('JaCoCo (Code Coverage)'));
+    assert.deepEqual([...parse('index.html').querySelectorAll('nav details[open]')], []);
     for (const tool of QUALITY_TOOLS) assert.match(tool.title, /^\S.* \([A-Z]\w*( [A-Z]\w*)?\)$/, tool.title);
     assert.deepEqual(missing, []);
     assert.ok(menu().some((link) => link.getAttribute('href') === 'api-contracts/index.html#rest'));
