@@ -10,6 +10,7 @@ export interface Part {
 
 export interface QualityTool {
   id: string;
+  /** Its name in the menu: the tool, and in brackets one or two words saying what it is for (the owner, 2026-12-06). */
   title: string;
   /** What it checks, in a few words. */
   checks: string;
@@ -22,25 +23,28 @@ const ANGULAR: Part = { id: 'angular', label: 'Angular app (frend/reporting)' };
 const AGORA: Part = { id: 'agora', label: 'The Agora (ui-startpage)' };
 
 export const QUALITY_TOOLS: QualityTool[] = [
-  { id: 'jacoco', title: 'JaCoCo', checks: "what the Java unit tests cover (Argus's junit step)", parts: JAVA_MODULES },
-  { id: 'spotbugs', title: 'SpotBugs', checks: 'bug patterns, and find-sec-bugs', parts: JAVA_MODULES },
-  { id: 'pmd', title: 'PMD', checks: 'complexity rules (pmd-complexity.xml)', parts: JAVA_MODULES },
-  { id: 'cpd', title: 'CPD', checks: 'copied and pasted code', parts: JAVA_MODULES },
-  { id: 'error-prone', title: 'Error Prone + NullAway', checks: "javac's [DefaultCharset] and [NullAway] warnings",
+  { id: 'jacoco', title: 'JaCoCo (Code Coverage)', checks: "what the Java unit tests cover (Argus's junit step)",
     parts: JAVA_MODULES },
-  { id: 'spotless', title: 'Spotless', checks: 'Java formatting (checked, never applied)', parts: JAVA_MODULES },
-  { id: 'eslint', title: 'ESLint', checks: "the apps' own lint rules", parts: [ANGULAR, AGORA] },
-  { id: 'complexity', title: 'ESLint complexity', checks: 'complexity, depth, length, parameters, cognitive complexity',
-    parts: [ANGULAR, AGORA] },
-  { id: 'prettier', title: 'Prettier', checks: 'formatting (checked, never written)', parts: [
+  { id: 'spotbugs', title: 'SpotBugs (Bug Finder)', checks: 'bug patterns, and find-sec-bugs', parts: JAVA_MODULES },
+  { id: 'pmd', title: 'PMD (Java Complexity)', checks: 'complexity rules (pmd-complexity.xml)', parts: JAVA_MODULES },
+  { id: 'cpd', title: 'CPD (Duplicate Code)', checks: 'copied and pasted code', parts: JAVA_MODULES },
+  { id: 'error-prone', title: 'Error Prone + NullAway (Compiler Checks)',
+    checks: "javac's [DefaultCharset] and [NullAway] warnings", parts: JAVA_MODULES },
+  { id: 'spotless', title: 'Spotless (Java Formatting)', checks: 'Java formatting (checked, never applied)',
+    parts: JAVA_MODULES },
+  { id: 'eslint', title: 'ESLint (Frontend Lint)', checks: "the apps' own lint rules", parts: [ANGULAR, AGORA] },
+  { id: 'complexity', title: 'ESLint (Frontend Complexity)',
+    checks: 'complexity, depth, length, parameters, cognitive complexity', parts: [ANGULAR, AGORA] },
+  { id: 'prettier', title: 'Prettier (Frontend Formatting)', checks: 'formatting (checked, never written)', parts: [
     { id: 'angular-rule', label: `${ANGULAR.label}, as ESLint warnings` },
     { id: 'angular-check', label: `${ANGULAR.label}, prettier --check` },
     { id: 'agora-rule', label: `${AGORA.label}, as ESLint warnings` },
     { id: 'agora-check', label: `${AGORA.label}, prettier --check` },
   ] },
-  { id: 'javadoc', title: 'Javadoc', checks: "the library modules' API documentation",
+  { id: 'javadoc', title: 'Javadoc (API Docs)', checks: "the library modules' API documentation",
     parts: ['common', 'reporting'].map(javaModule) },
-  { id: 'compodoc', title: 'Compodoc', checks: "the Angular app's documentation and its coverage", parts: [ANGULAR] },
+  { id: 'compodoc', title: 'Compodoc (Angular Docs)', checks: "the Angular app's documentation and its coverage",
+    parts: [ANGULAR] },
 ];
 
 /** A part's page, as the tool's step of Argus's command writes it. */

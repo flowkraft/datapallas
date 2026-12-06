@@ -24,8 +24,9 @@ describe("Argus's page", () => {
     writeFileSync(join(out, file), text);
   };
   const menu = () => [...parse('index.html').querySelectorAll('nav a')];
-  /** The entry of the part labelled `label` in the group titled `group`. */
-  const entry = (label: string, group: string) => {
+  /** The entry of the part labelled `label` in the group of the tool `toolId`. */
+  const entry = (label: string, toolId: string) => {
+    const group = QUALITY_TOOLS.find((tool) => tool.id === toolId)?.title;
     const details = [...parse('index.html').querySelectorAll('nav details')]
       .find((one) => one.querySelector('summary')?.firstChild?.textContent === group);
     return [...details?.querySelectorAll('a') ?? []].find((link) => link.firstChild?.textContent?.startsWith(label));
@@ -62,6 +63,8 @@ describe("Argus's page", () => {
 
     // then
     assert.deepEqual(groups, ['API contracts', ...QUALITY_TOOLS.map((tool) => tool.title)]);
+    assert.ok(groups.includes('JaCoCo (Code Coverage)'));
+    for (const tool of QUALITY_TOOLS) assert.match(tool.title, /^\S.* \([A-Z]\w*( [A-Z]\w*)?\)$/, tool.title);
     assert.deepEqual(missing, []);
     assert.ok(menu().some((link) => link.getAttribute('href') === 'api-contracts/index.html#rest'));
     assert.equal(parse('index.html').querySelector('iframe')?.getAttribute('name'), 'view');
@@ -70,7 +73,7 @@ describe("Argus's page", () => {
 
   it("shows a tool's own page once it ran, with its count", () => {
     // when
-    const spotbugs = entry('bkend/common', 'SpotBugs');
+    const spotbugs = entry('bkend/common', 'spotbugs');
 
     // then
     assert.equal(spotbugs?.getAttribute('href'), toolPage('spotbugs', 'common'));
@@ -79,7 +82,7 @@ describe("Argus's page", () => {
 
   it('says "not run yet" for a tool that has not run', () => {
     // when
-    const eslint = entry('Angular app', 'ESLint');
+    const eslint = entry('Angular app', 'eslint');
     const status = parse(eslint?.getAttribute('href') ?? '');
 
     // then
@@ -89,9 +92,9 @@ describe("Argus's page", () => {
 
   it("shows the end of a failed tool's log, escaped, and says when a tool wrote no page", () => {
     // when
-    const pmd = entry('bkend/server', 'PMD');
+    const pmd = entry('bkend/server', 'pmd');
     const status = parse(pmd?.getAttribute('href') ?? '');
-    const spotless = parse(entry('bkend/server', 'Spotless')?.getAttribute('href') ?? '');
+    const spotless = parse(entry('bkend/server', 'spotless')?.getAttribute('href') ?? '');
 
     // then
     assert.equal(pmd?.querySelector('.count')?.textContent, 'rc1');

@@ -105,25 +105,26 @@ each part ends).
 - **API contracts**: the contracts report's entries, each opening the report at its place: Overview, the public APIs,
   the internal APIs, and across the APIs (Areas, Glossary, Warnings, What these tests do not prove). The report shows
   each contract's last test result, red when it failed (`api-contracts/README.md`).
-- **One group per quality tool**, with an entry per Java module or app. The group shows the sum of its findings, or
-  "failed"; an entry shows its count or `rcN`, grey when it has not run yet. A click shows the tool's own page. A part
-  that failed, or has not run yet, shows Argus's page instead: its result and the end of the tool's log.
+- **One group per quality tool**, named by the tool and, in brackets, what it is for (`JaCoCo (Code Coverage)`), with
+  an entry per Java module or app. The group shows the sum of its findings, or "failed"; an entry shows its count or
+  `rcN`, grey when it has not run yet. A click shows the tool's own page. A part that failed, or has not run yet, shows
+  Argus's page instead: its result and the end of the tool's log.
 
 ## The tools
 
 | Tool | What it checks | Parts | The page |
 |---|---|---|---|
-| JaCoCo | what the Java unit tests cover (the `junit` step runs them; bkend/update has none that run) | common, update, reporting, server | JaCoCo's own, copied from `target/site/jacoco` |
-| SpotBugs | bug patterns, and the find-sec-bugs security rules | the four modules | SpotBugs' own (`target/spotbugs.html`); the count from `spotbugsXml.xml` |
-| PMD | the complexity rules of `quality/pmd-complexity.xml` | the four modules | PMD's own (`target/reports/pmd.html`); the count from `pmd.xml` |
-| CPD | copied and pasted code | the four modules | CPD's own (`target/reports/cpd.html`); the count from `cpd.xml` |
-| Error Prone + NullAway | javac's `[DefaultCharset]` and `[NullAway]` warnings | the four modules | Argus's: the warnings read from the `prepare` step's compile (`logs/prepare.log`) |
-| Spotless | Java formatting | the four modules | Argus's: the files `spotless:check` lists, read from its console |
-| ESLint | the apps' own lint rules | the Angular app, the Agora | ESLint's own HTML, from a run through ESLint's API with the app's own ESLint |
-| ESLint complexity | complexity, depth, length, parameters, cognitive complexity | the Angular app, the Agora | ESLint's own HTML |
-| Prettier | formatting | each app twice: as ESLint warnings (`prettier/prettier`, TS and HTML), and `prettier --check` (also SCSS, CSS, JSON) | ESLint's own HTML; Argus's list of the files `prettier --check` would change |
-| Javadoc | the library modules' API documentation | common, reporting | Javadoc's own site (`target/reports/apidocs`) |
-| Compodoc | the Angular app's documentation and its coverage | the Angular app | Compodoc's own site, written into Argus's folder |
+| JaCoCo (Code Coverage) | what the Java unit tests cover (the `junit` step runs them; bkend/update has none that run) | common, update, reporting, server | JaCoCo's own, copied from `target/site/jacoco` |
+| SpotBugs (Bug Finder) | bug patterns, and the find-sec-bugs security rules | the four modules | SpotBugs' own (`target/spotbugs.html`); the count from `spotbugsXml.xml` |
+| PMD (Java Complexity) | the complexity rules of `quality/pmd-complexity.xml` | the four modules | PMD's own (`target/reports/pmd.html`); the count from `pmd.xml` |
+| CPD (Duplicate Code) | copied and pasted code | the four modules | CPD's own (`target/reports/cpd.html`); the count from `cpd.xml` |
+| Error Prone + NullAway (Compiler Checks) | javac's `[DefaultCharset]` and `[NullAway]` warnings | the four modules | Argus's: the warnings read from the `prepare` step's compile (`logs/prepare.log`) |
+| Spotless (Java Formatting) | Java formatting | the four modules | Argus's: the files `spotless:check` lists, read from its console |
+| ESLint (Frontend Lint) | the apps' own lint rules | the Angular app, the Agora | ESLint's own HTML, from a run through ESLint's API with the app's own ESLint |
+| ESLint (Frontend Complexity) | complexity, depth, length, parameters, cognitive complexity | the Angular app, the Agora | ESLint's own HTML |
+| Prettier (Frontend Formatting) | formatting | each app twice: as ESLint warnings (`prettier/prettier`, TS and HTML), and `prettier --check` (also SCSS, CSS, JSON) | ESLint's own HTML; Argus's list of the files `prettier --check` would change |
+| Javadoc (API Docs) | the library modules' API documentation | common, reporting | Javadoc's own site (`target/reports/apidocs`) |
+| Compodoc (Angular Docs) | the Angular app's documentation and its coverage | the Angular app | Compodoc's own site, written into Argus's folder |
 
 The tools' settings stay where the tools read them: the plugin blocks of the root `pom.xml` and `bkend/server/pom.xml`
 (Javadoc, SpotBugs with find-sec-bugs, PMD and CPD, Spotless, Error Prone with NullAway: the versions are there), the
