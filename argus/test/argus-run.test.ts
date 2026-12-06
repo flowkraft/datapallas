@@ -70,7 +70,7 @@ function stubTools({ repo, out, agoraCopy }: Sample, { failing = [], spotlessMod
     if (line === 'run report:openapi') write(join(cwd, 'target/contracts-report/openapi/rest.json'), '{}');
     if (line === 'run report:cli') write(join(cwd, 'target/contracts-report/cli/datapallas.txt'), 'Usage: datapallas');
     if (line.includes('javadoc:javadoc')) {
-      for (const module of ['common', 'reporting']) write(target(module, 'site/apidocs/index.html'), 'Javadoc');
+      for (const module of ['common', 'reporting']) write(target(module, 'reports/apidocs/index.html'), 'Javadoc');
     }
     if (line.includes('compodoc')) write(join(args[args.indexOf('-d') + 1], 'index.html'), 'Compodoc');
     if (line.includes('prettier --check')) {

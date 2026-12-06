@@ -22,7 +22,7 @@
 
 		<revision>16.7.2</revision>
 
-		<!-- JaCoCo (coverage, shown in Jenkins). argLine is empty here so the surefire argLine of the shared pom can say
+		<!-- JaCoCo (coverage, shown by Argus). argLine is empty here so the surefire argLine of the shared pom can say
 		     @{argLine}: JaCoCo's prepare-agent fills it with the agent, and without JaCoCo it stays empty. -->
 		<jacoco.version>0.8.13</jacoco.version>
 		<!-- overrides the shared parent's 3.8, which cannot read Java 17 (PMD 7 inside) -->

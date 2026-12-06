@@ -18,7 +18,7 @@
         <revision>16.7.2</revision>
         <!-- Spring Boot's managed Log4j version, kept equal to log4j.version in the shared pom (xtra-tools/bild/common-scripts/maven/pom.xml) -->
         <log4j2.version>2.26.1</log4j2.version>
-        <!-- JaCoCo (coverage, shown in Jenkins): same version and bindings as the root pom, which this module does not inherit -->
+        <!-- JaCoCo (coverage, shown by Argus): same version and bindings as the root pom, which this module does not inherit -->
         <jacoco.version>0.8.13</jacoco.version>
     </properties>
 

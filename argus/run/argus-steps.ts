@@ -267,9 +267,10 @@ run the tests itself.</p>`));
     id: 'javadoc',
     what: "the library modules' Javadoc",
     parts: partsOf('javadoc'),
-    run: (context) => mavenReports(context, 'javadoc', JAVADOC_MODULES, 'javadoc:javadoc', ['site/apidocs'],
-      'site/apidocs/index.html', (module, dir) => {
-        cpSync(moduleTarget(context, module, 'site/apidocs'), dir, { recursive: true });
+    // Run on its own (not by `mvn site`), maven-javadoc-plugin 3.11.2 writes into target/reports/apidocs.
+    run: (context) => mavenReports(context, 'javadoc', JAVADOC_MODULES, 'javadoc:javadoc', ['reports/apidocs'],
+      'reports/apidocs/index.html', (module, dir) => {
+        cpSync(moduleTarget(context, module, 'reports/apidocs'), dir, { recursive: true });
         return undefined;
       }),
   },
