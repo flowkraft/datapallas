@@ -2,7 +2,7 @@
 // `npx --yes tsx@4.21.0 --test lib/chat/datazeus-databases.test.ts`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DATAZEUS_DATABASES, listedConnections } from "./datazeus-databases";
+import { DATAZEUS_DATABASES, isDatazeusDataset, listedConnections } from "./datazeus-databases";
 import type { DbConnection } from "./types";
 
 const db = (code: string): DbConnection => ({ code, name: code, db_type: "sqlite", is_default: false });
@@ -32,4 +32,12 @@ test("never the same code twice", () => {
 
 test("a page with nothing always listed shows the backend's list as it is", () => {
   assert.deepEqual(listedConnections([], [db("db-sales")]).map((c) => c.code), ["db-sales"]);
+});
+
+test("only the DataZeus datasets have the reset", () => {
+  assert.equal(isDatazeusDataset("rbt-datazeus-northwind-co-small-duckdb"), true);
+  assert.equal(isDatazeusDataset("rbt-datazeus-northwind-tiny-duckdb"), true);
+  assert.equal(isDatazeusDataset("db-sales"), false);
+  assert.equal(isDatazeusDataset(""), false);
+  assert.equal(isDatazeusDataset(undefined), false);
 });

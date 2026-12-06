@@ -201,6 +201,24 @@ export async function fetchSchema(connectionId: string): Promise<SchemaInfo> {
   return res.json();
 }
 
+/** A DataZeus dataset's working copy: made yet, and whether an update brought other shipped data since. */
+export type WorkingCopyState = { workingCopy: boolean; shippedChanged: boolean };
+
+export async function fetchWorkingCopy(connectionId: string): Promise<WorkingCopyState> {
+  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/working-copy`);
+  if (!res.ok) throw new Error("Failed to read the dataset's working copy");
+  return res.json();
+}
+
+/** Puts a DataZeus dataset back as it shipped, for everyone: views, tables, changed rows and temporary tables go. */
+export async function resetWorkingCopy(connectionId: string): Promise<WorkingCopyState> {
+  const res = await fetch(`${RB_BASE}/connections/${encodeURIComponent(connectionId)}/working-copy/reset`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error(`The reset failed (${res.status})`);
+  return res.json();
+}
+
 // The data's today, per connection: the day a `{dataToday}` filter default is read against
 // (`CubeDataToday` on the server), so a relative date filter of the Visual tab counts from the same
 // day. Null for a connection whose data has no day of its own. One fetch per connection per page

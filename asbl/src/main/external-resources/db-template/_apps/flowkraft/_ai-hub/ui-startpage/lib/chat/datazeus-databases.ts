@@ -11,6 +11,11 @@ export const DATAZEUS_DATABASES: DbConnection[] = [
   { code: "rbt-datazeus-northwind-co-small-duckdb", name: "DataZeus Northwind Co, Small (10,000 orders)", db_type: "duckdb", is_default: false },
 ];
 
+/** Whether the code is one of the DataZeus datasets, which the learner can put back as they shipped. */
+export function isDatazeusDataset(code: string | null | undefined): boolean {
+  return !!code && DATAZEUS_DATABASES.some((c) => c.code === code);
+}
+
 /** The databases a page lists: the ones it always shows, first, then the backend's, never the same code twice. */
 export function listedConnections(always: DbConnection[], fetched: DbConnection[]): DbConnection[] {
   return [...always, ...fetched.filter((c) => !always.some((a) => a.code === c.code))];

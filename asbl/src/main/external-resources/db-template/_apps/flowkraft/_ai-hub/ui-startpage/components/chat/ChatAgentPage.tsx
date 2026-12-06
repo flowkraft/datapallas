@@ -23,6 +23,10 @@
  * Mnemosyne); on another agent's page the bar shows while the panel is open, for that choice alone.
  * The line between the panel and the chat is dragged to make the panel wider or narrower (ResizeHandle).
  *
+ * A DataZeus dataset chosen in Mnemosyne's bar has "Reset to shipped data" beside Connect: after a confirm, the
+ * dataset is put back as it shipped, for everyone (/api/connections/{id}/working-copy/reset), and a line says when an
+ * update brought other shipped data than the learner's copy was made from.
+ *
  * Up / Down in the input bring back the messages sent before, to send again as they are or changed
  * (lib/chat/useSentHistory.ts: kept in the browser per agent, shared with the Agora window's chat box).
  *
@@ -56,7 +60,7 @@ import {
   PromptInputSubmit,
 } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
-import { fetchConnections, fetchSchema } from "@/lib/rb-api";
+import { fetchConnections, fetchSchema, fetchWorkingCopy, resetWorkingCopy, type WorkingCopyState } from "@/lib/rb-api";
 import type { SchemaInfo } from "@/lib/explore-data/types";
 
 import { markdownComponents } from "@/components/chat/MarkdownCode";
@@ -77,7 +81,7 @@ import { PANE, paneWidth } from "@/lib/chat/sql-panel";
 import { useSentHistory } from "@/lib/chat/useSentHistory";
 import { tutorTurn } from "@/lib/chat/db-context";
 import type { DbConnection } from "@/lib/chat/types";
-import { listedConnections } from "@/lib/chat/datazeus-databases";
+import { isDatazeusDataset, listedConnections } from "@/lib/chat/datazeus-databases";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
 import { GalleryIcon } from "@/components/hub-window/ChatPanel";
 
@@ -115,6 +119,10 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
   const gallery = useRef<HTMLInputElement>(null);
 
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  // ── A DataZeus dataset's working copy: its state for the line in the bar, and the reset's confirm ──
+  const [copyState, setCopyState] = useState<WorkingCopyState | null>(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // ── SQL panel: closed until asked for; once opened it stays mounted, so its editor keeps its text ──
@@ -186,6 +194,45 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
     },
     [connectedCode],
   );
+
+  // ── A DataZeus dataset chosen: whether an update brought other shipped data than the learner's copy ──
+  const datasetChosen = !!cfg.showDbConnection && isDatazeusDataset(selectedCode);
+  useEffect(() => {
+    setShowResetConfirm(false);
+    setCopyState(null);
+    if (!datasetChosen) return;
+    let current = true;
+    fetchWorkingCopy(selectedCode)
+      .then((state) => current && setCopyState(state))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [datasetChosen, selectedCode]);
+
+  // ── Reset the chosen DataZeus dataset to its shipped data ──
+  const handleResetDataset = useCallback(async () => {
+    const code = selectedCode;
+    setResetting(true);
+    try {
+      setCopyState(await resetWorkingCopy(code));
+      // her view of the tables: the learner's own views and tables are gone
+      if (code === connectedCode && !cfg.chat2db) setConnectedSchema(await fetchSchema(code));
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: nextId(),
+          role: "system",
+          content: `${code} is back as it shipped: the views, tables, changed rows and temporary tables made on it are gone.`,
+        },
+      ]);
+    } catch (e) {
+      setMessages((prev) => [...prev, { id: nextId(), role: "system", content: (e as Error)?.message || "The reset failed" }]);
+    } finally {
+      setResetting(false);
+      setShowResetConfirm(false);
+    }
+  }, [cfg.chat2db, selectedCode, connectedCode, setMessages, nextId]);
 
   // ── Connect ──
   const handleConnect = useCallback(async () => {
@@ -363,6 +410,34 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                   &#9432;
                 </span>
               </label>
+
+              {datasetChosen &&
+                (showResetConfirm ? (
+                  <span className="flex items-center gap-1.5">
+                    <span className="text-red-500">Reset {selectedCode} to the shipped data, for everyone?</span>
+                    <Button id="btn-reset-dataset-confirm" size="sm" variant="destructive" onClick={handleResetDataset} disabled={resetting}>
+                      {resetting ? "Resetting..." : "Yes, reset"}
+                    </Button>
+                    <Button id="btn-reset-dataset-cancel" size="sm" variant="outline" onClick={() => setShowResetConfirm(false)} disabled={resetting}>
+                      Cancel
+                    </Button>
+                  </span>
+                ) : (
+                  <Button
+                    id="btn-reset-dataset"
+                    size="sm"
+                    variant="ghost"
+                    title="Puts this dataset back as it shipped: the views, tables, changed rows and temporary tables made on it go"
+                    onClick={() => setShowResetConfirm(true)}
+                  >
+                    Reset to shipped data
+                  </Button>
+                ))}
+              {datasetChosen && copyState?.shippedChanged && (
+                <span id="dataset-shipped-changed" className="text-xs text-amber-600">
+                  An update brought newer shipped data: Reset takes it
+                </span>
+              )}
 
               <div id="connection-status" data-state={connStatus} className="ml-auto flex items-center gap-1.5 text-sm truncate">
                 {connStatus === "connected" && (
