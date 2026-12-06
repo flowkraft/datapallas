@@ -2,8 +2,9 @@ import type { DbConnection } from "./types";
 
 /**
  * The DataZeus datasets DataPallas ships in db/datazeus, as Mnemosyne's database bar lists them (/chat2mnemo): always and first,
- * whatever "Show sample connections" says; no other page lists them. Read-only DuckDB, which the backend serves under these codes
- * (bkend/common/.../common/db/DatazeusDatasets.java): Connect, her review and the SQL panel work on them as on any database.
+ * whatever "Show sample connections" says; no other page lists them. DuckDB, which the backend serves under these codes
+ * (bkend/common/.../common/db/DatazeusDatasets.java) from a working copy of each shipped file, so what the SQL panel
+ * creates or changes stays: Connect, her review and the SQL panel work on them as on any database.
  */
 export const DATAZEUS_DATABASES: DbConnection[] = [
   { code: "rbt-datazeus-northwind-tiny-duckdb", name: "DataZeus Northwind, Tiny (79 orders)", db_type: "duckdb", is_default: false },

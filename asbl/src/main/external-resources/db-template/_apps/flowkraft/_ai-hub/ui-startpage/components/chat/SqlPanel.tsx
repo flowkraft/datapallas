@@ -9,8 +9,11 @@
  * in the chat box; the person decides whether to send it, and rows never go.
  *
  * The SQL goes where Explore Data's does (`executeQuery` → /api/queries/run-sql), so DataPallas's own
- * rules apply: the report author role, the connections the plan allows, one plain SELECT/WITH
- * (AdHocSqlGuard), a read-only transaction that is always rolled back, the row cap, the audit log.
+ * rules apply: the report author role, the connections the plan allows, the row cap, the audit log. On most
+ * databases that is one plain SELECT/WITH (AdHocSqlGuard) in a read-only transaction that is always rolled back.
+ * On a DataZeus dataset the SQL runs on the installation's working copy of it (DatazeusSessions): views, tables and
+ * changed rows stay there, a temporary table lasts from one Run to the next for the same person, and the shipped
+ * file is never written.
  * Run (or Ctrl/Cmd+Enter in the editor) takes the selection, or else the statement the cursor is in, so a paste of
  * several queries runs one at a time (lib/chat/sql-panel.ts). <rb-tabulator> shows the rows, and only
  * the rows. The line between the tables and the editor is dragged to make the tables wider (ResizeHandle), the line
