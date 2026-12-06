@@ -19,6 +19,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.sourcekraft.documentburster.common.db.DatabaseConnectionManager;
+import com.sourcekraft.documentburster.common.db.DatazeusDatasets;
 import com.sourcekraft.documentburster.common.db.SqlExecutor;
 import com.sourcekraft.documentburster.common.settings.Settings;
 
@@ -98,6 +99,31 @@ public class DatazeusSessions implements DisposableBean {
 			close(e.getValue());
 			return true;
 		});
+	}
+
+	/**
+	 * Puts the dataset back as it shipped, for everyone: every user's connection to it is closed (their temporary tables
+	 * go with them), the working copy is made again from the shipped file, and the next run opens it. A query of another
+	 * screen running at that very moment can keep the old copy alive until it ends.
+	 */
+	public void reset(String code) throws java.io.IOException {
+		synchronized (sessions) { // no session opens on the copy while it is replaced
+			closeAll(code);
+			DatazeusDatasets.resetWorkingCopy(DatazeusDatasets.shippedPathOf(code),
+					DatazeusDatasets.workingCopyPathOf(code));
+		}
+	}
+
+	/**
+	 * What the learner is told next to the reset action: whether the dataset has a working copy yet, and whether an update
+	 * brought a shipped file other than the one the copy was made from (the copy is kept; the reset would take the new one).
+	 */
+	public Map<String, Object> workingCopyOf(String code) throws java.io.IOException {
+		java.nio.file.Path copy = DatazeusDatasets.workingCopyPathOf(code);
+		Map<String, Object> state = new LinkedHashMap<>();
+		state.put("workingCopy", java.nio.file.Files.isRegularFile(copy));
+		state.put("shippedChanged", DatazeusDatasets.shippedChangedSince(DatazeusDatasets.shippedPathOf(code), copy));
+		return state;
 	}
 
 	/** Closes the connections nobody used for {@link #IDLE_MILLIS}; every 5 minutes, and before each run. */

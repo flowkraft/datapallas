@@ -86,7 +86,8 @@ public final class DatazeusDatasets {
 	 * The working copy, made from the shipped file if it is not there yet; an existing copy is kept as it is (the learner's
 	 * views, tables and changed rows). The copy is written under a temporary name in the same folder and then renamed, so no
 	 * opener ever finds half a file; two first opens at once (one lock for the process, the only one that writes copies)
-	 * make it once. Without the shipped file nothing is made and null comes back.
+	 * make it once. Beside it, {@link #ORIGIN_SUFFIX} records which shipped file it was made from. Without the shipped file
+	 * nothing is made and null comes back.
 	 */
 	public static synchronized Path ensureWorkingCopy(Path shipped, Path copy) throws IOException {
 		if (Files.isRegularFile(copy))
@@ -97,9 +98,11 @@ public final class DatazeusDatasets {
 		Path partial = Files.createTempFile(copy.getParent(), copy.getFileName() + ".", ".partial");
 		try {
 			Files.copy(shipped, partial, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			String origin = sha256Of(partial);
 			try {
 				// a rename in one folder, and refused when the copy is there (never replaced: it may be open already)
 				Files.move(partial, copy);
+				Files.writeString(originOf(copy), origin);
 			} catch (FileAlreadyExistsException e) {
 				// made meanwhile: that one is kept
 			}
@@ -109,23 +112,79 @@ public final class DatazeusDatasets {
 		return copy;
 	}
 
+	/** Beside a working copy: the SHA-256 of the shipped file it was made from. */
+	public static final String ORIGIN_SUFFIX = ".shipped-sha256";
+
+	private static Path originOf(Path copy) {
+		return copy.resolveSibling(copy.getFileName() + ORIGIN_SUFFIX);
+	}
+
+	/**
+	 * Is the shipped file now another than the one the working copy was made from (an update brought a new one)? The copy
+	 * is kept all the same: it is the learner's work, and only the learner's reset ({@link #resetWorkingCopy}) replaces it.
+	 * False when there is no copy, no shipped file, or no record of the copy's origin.
+	 */
+	public static boolean shippedChangedSince(Path shipped, Path copy) throws IOException {
+		Path origin = originOf(copy);
+		if (!Files.isRegularFile(copy) || !Files.isRegularFile(shipped) || !Files.isRegularFile(origin))
+			return false;
+		return !Files.readString(origin).trim().equals(sha256Of(shipped));
+	}
+
+	/**
+	 * Puts the dataset back as it shipped: the working copy (with DuckDB's write-ahead log beside it) is deleted and made
+	 * again from the shipped file. Whoever holds the copy open must have let go of it first (DatazeusSessions.reset);
+	 * Windows refuses to delete an open file, and then this fails and the copy stays. Fails too without a shipped file:
+	 * a dataset is never left without its copy.
+	 */
+	public static synchronized Path resetWorkingCopy(Path shipped, Path copy) throws IOException {
+		if (!Files.isRegularFile(shipped))
+			throw new java.io.FileNotFoundException("The shipped dataset is missing, so its copy is kept: " + shipped);
+		Files.deleteIfExists(copy.resolveSibling(copy.getFileName() + ".wal"));
+		Files.deleteIfExists(copy);
+		Files.deleteIfExists(originOf(copy));
+		return ensureWorkingCopy(shipped, copy);
+	}
+
+	private static String sha256Of(Path file) throws IOException {
+		try (java.io.InputStream in = Files.newInputStream(file)) {
+			java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+			byte[] buffer = new byte[1 << 16];
+			for (int n; (n = in.read(buffer)) > 0;)
+				digest.update(buffer, 0, n);
+			return java.util.HexFormat.of().formatHex(digest.digest());
+		} catch (java.security.NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	/** The dataset's shipped file in this installation, absolute; null for another code. */
+	public static Path shippedPathOf(String code) {
+		String shipped = fileOf(code);
+		return shipped == null ? null : Paths.get(Utils.resolvePathAgainstPortableDir(shipped)).toAbsolutePath();
+	}
+
+	/** The dataset's working copy in this installation, absolute (made or not); null for another code. */
+	public static Path workingCopyPathOf(String code) {
+		String copy = workingCopyOf(code);
+		return copy == null ? null : Paths.get(Utils.resolvePathAgainstPortableDir(copy)).toAbsolutePath();
+	}
+
 	/**
 	 * The file this process opens for the dataset, absolute: the working copy when this process uses them (made now if
 	 * needed), else, or when the installation has no shipped file to copy, the shipped file; null for another code.
 	 */
 	public static String openedFileOf(String code) {
-		String shipped = fileOf(code);
-		if (shipped == null)
+		Path shippedPath = shippedPathOf(code);
+		if (shippedPath == null)
 			return null;
-		Path shippedPath = Paths.get(Utils.resolvePathAgainstPortableDir(shipped)).toAbsolutePath();
 		if (!workingCopies)
 			return shippedPath.toString();
 		try {
-			Path copy = ensureWorkingCopy(shippedPath,
-					Paths.get(Utils.resolvePathAgainstPortableDir(workingCopyOf(code))).toAbsolutePath());
+			Path copy = ensureWorkingCopy(shippedPath, workingCopyPathOf(code));
 			return (copy == null ? shippedPath : copy).toString();
 		} catch (IOException e) {
-			throw new UncheckedIOException("Could not make the working copy of " + shipped, e);
+			throw new UncheckedIOException("Could not make the working copy of " + fileOf(code), e);
 		}
 	}
 

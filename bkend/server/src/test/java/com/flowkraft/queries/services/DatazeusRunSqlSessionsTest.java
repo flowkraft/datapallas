@@ -132,6 +132,29 @@ class DatazeusRunSqlSessionsTest {
 		}
 	}
 
+	/** The reset, with learners' sessions open on the copy: their work is gone, the shipped data back, the next Run works. */
+	@Test
+	void reset_closesTheSessions_andPutsTheDatasetBackAsItShipped() throws Exception {
+		as("ana");
+		run("CREATE TEMP TABLE mine AS SELECT 1 AS n");
+		run("CREATE VIEW france_orders AS SELECT * FROM \"Orders\" WHERE \"ShipCountry\" = 'France'");
+		run("UPDATE \"Orders\" SET \"ShipCountry\" = 'France'");
+		as("bob");
+		assertEquals(3L, number(run("SELECT count(*) AS n FROM france_orders")));
+		assertEquals(Map.of("workingCopy", true, "shippedChanged", false), sessions.workingCopyOf(CO));
+
+		sessions.reset(CO);
+
+		as("ana");
+		assertTrue(assertThrows(Exception.class, () -> run("SELECT * FROM mine")).getMessage().contains("mine"));
+		assertTrue(assertThrows(Exception.class, () -> run("SELECT * FROM france_orders")).getMessage()
+				.contains("france_orders"));
+		assertEquals(2L, number(run("SELECT count(*) AS n FROM \"Orders\" WHERE \"ShipCountry\" = 'Germany'")),
+				"the shipped rows");
+		as("bob");
+		assertEquals(3L, number(run("SELECT count(*) AS n FROM \"Orders\"")));
+	}
+
 	@Test
 	void whatTheLessonsDoNotNeed_staysRefused() throws Exception {
 		as("ana");
