@@ -102,16 +102,12 @@ public class DatabaseConnectionManager implements AutoCloseable {
 		} catch (Exception e) {
 			log.warn("Failed to decrypt database password for JDBC connection: {}", e.getMessage());
 		}
-		// DuckDB: open read-only so we don't take an exclusive file lock that blocks other
-		// processes (e.g. the Agora's chat2db) already holding the same .duckdb file open.
-		// Read-only is safe here (query/schema reads) and DuckDB shares read-only openers.
+		// DuckDB: read-only, so other processes (e.g. the Agora's chat2db) can hold the same file open
+		// too; a learner's working copy of a DataZeus dataset read-write. The same properties as every
+		// other opener of the file in this process (DatazeusDatasets.duckDbProperties).
 		if ("duckdb".equalsIgnoreCase(settings.databaseserver.type)) {
-			java.util.Properties props = new java.util.Properties();
-			if (StringUtils.isNotBlank(settings.databaseserver.userid))
-				props.setProperty("user", settings.databaseserver.userid);
-			if (StringUtils.isNotBlank(decryptedPassword))
-				props.setProperty("password", decryptedPassword);
-			props.setProperty("duckdb.read_only", "true");
+			java.util.Properties props = DatazeusDatasets.duckDbProperties(settings.databaseserver.url,
+					settings.databaseserver.userid, decryptedPassword);
 			// A DataZeus dataset: its tables by their plain names (DatazeusDatasets.sessionSqlOf).
 			return DatazeusDatasets.prepare(cCode, DriverManager.getConnection(settings.databaseserver.url, props));
 		}
@@ -228,23 +224,26 @@ public class DatabaseConnectionManager implements AutoCloseable {
 			config.addDataSourceProperty("prepStmtCacheSize", "250");
 			config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
 		}
-		// DuckDB: open the pool read-only so it doesn't take an exclusive file lock that
-		// blocks other processes (chat2db) already holding the same .duckdb file open.
+		// DuckDB: the pool opens the file as every other opener in this process does
+		// (DatazeusDatasets.duckDbProperties): read-only, so it doesn't take an exclusive file
+		// lock that blocks other processes (chat2db) holding the same .duckdb file open; a
+		// learner's working copy of a DataZeus dataset read-write, as the server is its one writer.
 		// HikariCP forwards dataSource properties to DriverManager.getConnection(url, props).
 		if ("duckdb".equals(dbType)) {
-			config.addDataSourceProperty("duckdb.read_only", "true");
-			// The connection opens read-only (property above). Mark the Hikari pool
-			// read-only too, otherwise Hikari's connection setup calls setReadOnly(false)
-			// to normalize state and DuckDB rejects it ("Can't change read-only status on
-			// connection level" — DuckDB fixes read-only at open time). Matching the value
-			// makes Hikari's call a no-op instead of a failed state change.
-			config.setReadOnly(true);
-			// DuckDB requires EVERY connection to a given file (in-process AND across
-			// processes) to share IDENTICAL config. The schema fetcher and chat2db open with
-			// ONLY duckdb.read_only and no credentials; if Hikari also sends username/password
-			// (even ""), DuckDB rejects the shared file with "Can't open a connection to same
-			// database file with a different configuration than existing connections". Null
-			// the credentials so DriverDataSource omits them and the config matches exactly.
+			DatazeusDatasets.duckDbProperties(connSettings.databaseserver.url, null, null)
+					.forEach((name, value) -> config.addDataSourceProperty((String) name, value));
+			// A read-only connection: mark the Hikari pool read-only too, otherwise Hikari's
+			// connection setup calls setReadOnly(false) to normalize state and DuckDB rejects it
+			// ("Can't change read-only status on connection level" — DuckDB fixes read-only at
+			// open time). Matching the value makes Hikari's call a no-op instead of a failed
+			// state change.
+			config.setReadOnly(!DatazeusDatasets.isWorkingCopyUrl(connSettings.databaseserver.url));
+			// DuckDB requires EVERY connection to a given file in the process to share
+			// IDENTICAL config. The other openers send no credentials when none are set; if
+			// Hikari also sends username/password (even ""), DuckDB rejects the shared file with
+			// "Can't open a connection to same database file with a different configuration
+			// than existing connections". Null the credentials so DriverDataSource omits them
+			// and the config matches exactly.
 			config.setUsername(null);
 			config.setPassword(null);
 			// A DataZeus dataset: every pooled connection finds its tables by their plain names, as the

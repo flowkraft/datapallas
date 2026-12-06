@@ -36,6 +36,9 @@ public class ServerApplication implements ExitCodeGenerator {
             exitCode = SpringApplication.exit(appBuilder.run(args));
         } else {
             appBuilder.web(WebApplicationType.SERVLET);
+            // The server is the one process that writes the learners' working copies of the DataZeus
+            // datasets (DuckDB lets one process hold a file read-write); every other keeps the shipped files.
+            com.sourcekraft.documentburster.common.db.DatazeusDatasets.useWorkingCopies(true);
             appBuilder.properties(listenDefaults(
                     System.getProperty("ELECTRON_PID", System.getenv("ELECTRON_PID"))));
             appBuilder.listeners(event -> {

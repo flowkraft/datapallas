@@ -767,6 +767,20 @@ public class Settings extends DumpToString {
 			connDatabaseSettings = (DocumentBursterConnectionDatabaseSettings) ur.unmarshal(fis);
 		}
 
+		// A DataZeus dataset's file in config/connections (written on its first use, by this version or an older one,
+		// whose file names the shipped dataset): the connection is the one this process opens for the dataset, the
+		// learner's working copy in the server, as when it is loaded by its code.
+		if (connDatabaseSettings != null && connDatabaseSettings.connection != null) {
+			String code = connDatabaseSettings.connection.code;
+			if (StringUtils.isBlank(code))
+				code = new File(connectionFilePath).getAbsoluteFile().getParentFile().getName();
+			DocumentBursterConnectionDatabaseSettings datazeus = DatazeusDatasets.settingsOf(code);
+			if (datazeus != null) {
+				datazeus.connection.databaseserver.ensureDriverAndUrl();
+				return datazeus;
+			}
+		}
+
 		if (connDatabaseSettings != null && connDatabaseSettings.connection != null
 				&& connDatabaseSettings.connection.databaseserver != null) {
 			connDatabaseSettings.connection.databaseserver.ensureDriverAndUrl();

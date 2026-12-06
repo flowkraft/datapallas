@@ -289,16 +289,13 @@ public class DatabaseSchemaFetcher {
             // DuckDB takes an EXCLUSIVE file lock when opened read-write, which fails if
             // another process (e.g. the Agora's chat2db) already holds the same .duckdb
             // file open. Schema introspection only reads, so open read-only — DuckDB allows
-            // many concurrent read-only openers across processes. Mirrors chat2db's
-            // duckdb.read_only=true.
+            // many concurrent read-only openers across processes. A learner's working copy of
+            // a DataZeus dataset, which the server holds read-write, is opened as the server's
+            // other openers open it: one configuration per file in the process
+            // (DatazeusDatasets.duckDbProperties).
             if ("duckdb".equalsIgnoreCase(settings.type)) {
-                java.util.Properties props = new java.util.Properties();
-                if (StringUtils.isNotBlank(settings.userid))
-                    props.setProperty("user", settings.userid);
-                if (StringUtils.isNotBlank(decryptedPassword))
-                    props.setProperty("password", decryptedPassword);
-                props.setProperty("duckdb.read_only", "true");
-                return DriverManager.getConnection(settings.url, props);
+                return DriverManager.getConnection(settings.url,
+                        DatazeusDatasets.duckDbProperties(settings.url, settings.userid, decryptedPassword));
             }
             return DriverManager.getConnection(settings.url, settings.userid, decryptedPassword);
         } catch (SQLException e) {

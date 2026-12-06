@@ -104,8 +104,10 @@ public class ScriptedReporter extends AbstractReporter {
 					// config the schema fetcher, the query pool, and chat2db use so all four
 					// share one read-only instance. Sql.newInstance(url, props, driver) loads
 					// the driver but sends ONLY duckdb.read_only to DriverManager.
-					java.util.Properties duckProps = new java.util.Properties();
-					duckProps.setProperty("duckdb.read_only", "true");
+					// (DatazeusDatasets.duckDbProperties: a DataZeus dataset's working copy, which the
+					// server holds read-write, read-write like its other openers.)
+					java.util.Properties duckProps = com.sourcekraft.documentburster.common.db.DatazeusDatasets
+							.duckDbProperties(dbs.url, null, null);
 					dbSql = Sql.newInstance(dbs.url, duckProps, dbs.driver);
 				} else {
 					dbSql = Sql.newInstance(dbs.url, dbs.userid, decryptedPassword, dbs.driver);

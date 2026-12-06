@@ -48,10 +48,14 @@ public class DatabaseConnectionTester {
 			log.warn("Failed to decrypt database password for connection test: {}", e.getMessage());
 		}
 
-		try (Connection connection = java.sql.DriverManager.getConnection(
-				dbSettings.connection.databaseserver.url,
-				dbSettings.connection.databaseserver.userid,
-				decryptedPassword)) {
+		// A DataZeus dataset is open in the server already (the query pool, the schema fetcher): it is
+		// tested with their DuckDB configuration, which DuckDB requires of every connection to the file.
+		String url = dbSettings.connection.databaseserver.url;
+		try (Connection connection = DatazeusDatasets.isDatazeusCode(dbSettings.connection.code)
+				? java.sql.DriverManager.getConnection(url,
+						DatazeusDatasets.duckDbProperties(url, dbSettings.connection.databaseserver.userid, decryptedPassword))
+				: java.sql.DriverManager.getConnection(url, dbSettings.connection.databaseserver.userid,
+						decryptedPassword)) {
 			try (Statement stmt = connection.createStatement()) {
 				String testSql = getTestQueryForDatabase(dbSettings.connection.databaseserver.type);
 				stmt.executeQuery(testSql);

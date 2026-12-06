@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Properties;
 
 import com.sourcekraft.documentburster.common.settings.model.ConnectionDatabaseSettings;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionDatabaseSettings;
@@ -141,6 +142,31 @@ public final class DatazeusDatasets {
 	public static String fileOf(String code) {
 		String[] d = DATASETS.get(key(code));
 		return d == null ? null : d[1];
+	}
+
+	/** Is this the JDBC URL of a learner's working copy (DuckDB, in {@link #WORKING_COPIES_FOLDER})? */
+	public static boolean isWorkingCopyUrl(String url) {
+		return url != null && url.toLowerCase().startsWith("jdbc:duckdb:")
+				&& url.replace('\\', '/').contains("/" + WORKING_COPIES_FOLDER.substring("db/".length()));
+	}
+
+	/**
+	 * What DataPallas gives DuckDB when it opens a file: read-only, except a learner's working copy, which the server holds
+	 * read-write; the user and password only when set. Every opener in the process uses this one set, because DuckDB
+	 * refuses a second connection to a file open in the process with another configuration ("different configuration
+	 * than existing connections"): the query pool, the manager's own connection, the schema fetcher, the scripted
+	 * reporter, the connection test. Read-only keeps DuckDB's file lock shared, so other processes (chat2db) open the same
+	 * file read-only beside it.
+	 */
+	public static Properties duckDbProperties(String url, String user, String password) {
+		Properties properties = new Properties();
+		if (user != null && !user.isBlank())
+			properties.setProperty("user", user);
+		if (password != null && !password.isBlank())
+			properties.setProperty("password", password);
+		if (!isWorkingCopyUrl(url))
+			properties.setProperty("duckdb.read_only", "true");
+		return properties;
 	}
 
 	/**

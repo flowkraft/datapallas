@@ -772,12 +772,18 @@ public class CliJob {
 			}
 
 			List<Map<String, Object>> rows = new java.util.ArrayList<>();
-			// A DataZeus dataset: its tables by their plain names, as in the SQL panel (DatazeusDatasets.sessionSqlOf).
+			// A DataZeus dataset: its tables by their plain names, as in the SQL panel (DatazeusDatasets.sessionSqlOf),
+			// and opened as DataPallas opens it (read-only here: the command line reads the shipped file, while the
+			// server may hold the learner's working copy).
+			String url = dbSettings.connection.databaseserver.url;
+			boolean datazeus = com.sourcekraft.documentburster.common.db.DatazeusDatasets
+					.isDatazeusCode(dbSettings.connection.code);
 			try (java.sql.Connection conn = com.sourcekraft.documentburster.common.db.DatazeusDatasets.prepare(
-					dbSettings.connection.code, java.sql.DriverManager.getConnection(
-					dbSettings.connection.databaseserver.url,
-					dbSettings.connection.databaseserver.userid,
-					decryptedPassword));
+					dbSettings.connection.code, datazeus
+							? java.sql.DriverManager.getConnection(url, com.sourcekraft.documentburster.common.db.DatazeusDatasets
+									.duckDbProperties(url, dbSettings.connection.databaseserver.userid, decryptedPassword))
+							: java.sql.DriverManager.getConnection(url, dbSettings.connection.databaseserver.userid,
+									decryptedPassword));
 					java.sql.Statement stmt = conn.createStatement();
 					java.sql.ResultSet rs = stmt.executeQuery(sql)) {
 				java.sql.ResultSetMetaData meta = rs.getMetaData();
