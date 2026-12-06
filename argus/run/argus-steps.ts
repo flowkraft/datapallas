@@ -68,6 +68,9 @@ const AGORA_APP = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/
 /** What the Agora's ESLint configs need besides its own packages (eslint.{prettier,complexity}.config.mjs). */
 const AGORA_ESLINT_PACKAGES = ['eslint-plugin-prettier', 'prettier', 'eslint-plugin-sonarjs', '@typescript-eslint/parser'];
 const PRETTIER_RAN = /Checking formatting|Code style issues|All matched files/;
+/** `npx --no -- <tool>`: without the `--`, npm 10's npx reads the tool's flags as its own (`-p` its package, `--check`
+ * lost: Prettier then prints the formatted code), as the first run on 2026-12-06 showed. */
+const npxTool = (tool: string, args: string[]) => ['--no', '--', tool, ...args];
 
 const modulesArgument = (modules: string[]) => modules.map((module) => `bkend/${module}`).join(',');
 const moduleTarget = (context: StepContext, module: string, path: string) =>
@@ -161,7 +164,7 @@ async function eslintApps(context: StepContext, tool: string, angular: { config?
 
 /** `prettier --check` in `cwd`: the files it would format differently, on Argus's page. */
 async function prettierCheck(context: StepContext, part: string, cwd: string, patterns: string[]): Promise<void> {
-  const check = await run(context, 'npx', ['--no', 'prettier', '--check', ...patterns], cwd);
+  const check = await run(context, 'npx', npxTool('prettier', ['--check', ...patterns]), cwd);
   if (!PRETTIER_RAN.test(check.output)) {
     context.note(`prettier ${part}: Prettier did not run`);
     context.record(part, failed(check.code));
@@ -360,8 +363,8 @@ export const ARGUS_STEPS: ArgusStep[] = [
     parts: partsOf('compodoc'),
     async run(context) {
       const dir = partDir(context, 'compodoc', 'angular');
-      const compodoc = await run(context, 'npx', ['--no', 'compodoc', '-p', 'src/tsconfig.app.json', '-d', dir,
-        '--silent'], join(context.repo, ANGULAR_APP));
+      const compodoc = await run(context, 'npx', npxTool('compodoc', ['-p', 'src/tsconfig.app.json', '-d', dir,
+        '--silent']), join(context.repo, ANGULAR_APP));
       context.record('angular', existsSync(join(dir, 'index.html')) ? 'ok' : failed(compodoc.code));
     },
   },
