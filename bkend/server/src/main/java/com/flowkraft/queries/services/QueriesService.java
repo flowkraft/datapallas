@@ -19,6 +19,7 @@ import com.flowkraft.queries.WidgetLimits;
 import com.sourcekraft.documentburster.common.db.DatabaseConnectionManager;
 import com.sourcekraft.documentburster.common.db.DatabaseHelper;
 import com.sourcekraft.documentburster.common.db.DatabaseSchemaFetcher;
+import com.sourcekraft.documentburster.common.db.DatazeusDatasets;
 import com.sourcekraft.documentburster.common.db.SqlExecutor;
 import com.sourcekraft.documentburster.common.db.schema.SchemaInfo;
 import com.sourcekraft.documentburster.common.reportparameters.SqlParameterLines;
@@ -48,6 +49,9 @@ public class QueriesService {
 
 	@Autowired
 	private WidgetLimits widgetLimits = WidgetLimits.NONE;
+
+	@Autowired
+	private DatazeusSessions datazeusSessions;
 
 	private CubeDataToday cubeDataToday = new CubeDataToday();
 
@@ -93,6 +97,9 @@ public class QueriesService {
 	 * runs in a transaction that is always rolled back, and every call is written to the
 	 * {@code audit.run-sql} log. Report SQL, the Groovy {@code dbSql} proxy and the analytics
 	 * paths are unchanged: they are authored, reviewed and stored, not typed at a prompt.
+	 *
+	 * <p>A DataZeus dataset in the server, run by a person, is the exception: it is the learner's own working copy,
+	 * where the lessons create views and tables and change rows ({@link #executeOnWorkingCopy}).
 	 */
 	public List<Map<String, Object>> executeAdHocQuery(String connectionId, String sql, Map<String, Object> params)
 			throws Exception {
@@ -113,6 +120,12 @@ public class QueriesService {
 			audit(connectionId, sql, "refused", -1, startedAt, refused.getReason());
 			throw refused;
 		}
+
+		// A DataZeus dataset in the server, run by a person: the learner's own working copy, on the learner's own
+		// connection, where the lessons create views and tables and change rows (DatazeusSessions). A machine caller
+		// (Chat2DB, whose SQL a model writes) keeps the read-only rules below, on the same copy.
+		if (DatazeusDatasets.usesWorkingCopies() && DatazeusDatasets.isDatazeusCode(connectionId) && !machineCaller())
+			return executeOnWorkingCopy(connectionId, sql, startedAt);
 
 		try {
 			AdHocSqlGuard.check(sql);
@@ -180,6 +193,46 @@ public class QueriesService {
 	}
 
 	/** One line per ad-hoc call, on its own logger so it can be routed to its own file. */
+	/**
+	 * Ad-hoc SQL on a DataZeus dataset's working copy: what a lesson does may change the copy (views, tables, rows), so
+	 * {@link AdHocSqlGuard#checkOnWorkingCopy} instead of the read-only rules, no rollback, and the signed-in user's own
+	 * connection, kept between runs for the temporary tables. The same row cap, time limit and audit as any run-sql.
+	 * Parameters are not bound here: the SQL panel sends none, and no other screen lists these datasets.
+	 */
+	private List<Map<String, Object>> executeOnWorkingCopy(String connectionId, String sql, long startedAt)
+			throws Exception {
+		try {
+			AdHocSqlGuard.checkOnWorkingCopy(sql);
+		} catch (RuntimeException refused) {
+			audit(connectionId, sql, "refused", -1, startedAt, refused.getMessage());
+			throw refused;
+		}
+		try {
+			List<Map<String, Object>> rows = widgetLimits.held(datazeusSessions.run(signedInUser(), connectionId, sql,
+					widgetLimits.statementMaxRows(), widgetLimits.timeoutSeconds()));
+			audit(connectionId, sql, "ok", rows.size(), startedAt, null);
+			return rows;
+		} catch (Exception e) {
+			audit(connectionId, sql, "error", -1, startedAt, e.getMessage());
+			throw e;
+		}
+	}
+
+	/**
+	 * A caller signed in with a machine token (the AI Hub's Chat2DB, Kilo Code and agent skills, or a token an
+	 * administrator issued), not a person. The desktop's installation key is its one person, so it is not one.
+	 */
+	private static boolean machineCaller() {
+		return org.springframework.security.core.context.SecurityContextHolder.getContext()
+				.getAuthentication() instanceof com.flowkraft.security.MachineTokens.Caller;
+	}
+
+	private static String signedInUser() {
+		org.springframework.security.core.Authentication authentication = org.springframework.security.core.context.SecurityContextHolder
+				.getContext().getAuthentication();
+		return authentication != null ? authentication.getName() : "anonymous";
+	}
+
 	private void audit(String connectionId, String sql, String outcome, int rows, long startedAt, String detail) {
 
 		org.springframework.security.core.Authentication authentication = org.springframework.security.core.context.SecurityContextHolder

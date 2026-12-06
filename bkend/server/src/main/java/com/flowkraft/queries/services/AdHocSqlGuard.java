@@ -94,6 +94,58 @@ public final class AdHocSqlGuard {
 		}
 	}
 
+	/**
+	 * What a statement on a learner's working copy of a DataZeus dataset may start with: the lessons read, create,
+	 * replace and drop views and tables (temporary ones too), and change rows.
+	 */
+	private static final Set<String> WORKING_COPY_STATEMENTS = new LinkedHashSet<>(Arrays.asList("SELECT", "WITH",
+			"FROM", "VALUES", "TABLE", "CREATE", "DROP", "ALTER", "INSERT", "UPDATE", "DELETE", "TRUNCATE", "DESCRIBE",
+			"SHOW", "SUMMARIZE", "EXPLAIN"));
+
+	/**
+	 * Words that may not appear bare in SQL on a working copy: what reaches outside the database (files, other databases,
+	 * extensions) or changes the connection's settings.
+	 */
+	private static final Set<String> WORKING_COPY_FORBIDDEN_WORDS = new LinkedHashSet<>(Arrays.asList("COPY", "CALL",
+			"EXEC", "EXECUTE", "ATTACH", "DETACH", "PRAGMA", "INSTALL", "LOAD", "EXPORT", "IMPORT", "SECRET"));
+
+	/**
+	 * The SQL a learner runs on the working copy of a DataZeus dataset (QueriesService, through DatazeusSessions): there
+	 * the lessons create views and tables and change rows, in the copy the server keeps for the learner, and may send
+	 * several statements at once. It may still not read files or other servers, attach databases, load extensions or
+	 * change settings ({@code SET} starts no allowed statement; {@code UPDATE ... SET} is fine).
+	 *
+	 * @throws IllegalArgumentException with a message naming the reason
+	 */
+	public static void checkOnWorkingCopy(String sql) {
+
+		if (sql == null || sql.trim().isEmpty())
+			throw new IllegalArgumentException("There is no SQL to run (it was empty)");
+
+		String scrubbed = blankOutLiterals(sql);
+
+		for (String statement : scrubbed.split(";")) {
+			String head = statement.replaceAll("^[\\s(]+", "");
+			if (head.isEmpty())
+				continue;
+			String firstWord = firstWordOf(head);
+			if (!WORKING_COPY_STATEMENTS.contains(firstWord))
+				throw new IllegalArgumentException("A " + (firstWord.isEmpty() ? "statement with no keyword" : firstWord
+						+ " statement") + " is not run on a DataZeus dataset: only reading, views, tables and their rows");
+		}
+
+		java.util.regex.Matcher words = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z_0-9]*").matcher(scrubbed);
+		while (words.find()) {
+			String word = words.group().toUpperCase(java.util.Locale.ROOT);
+			if (FORBIDDEN_CALLS.contains(word) && isCall(scrubbed, words.end()))
+				throw new IllegalArgumentException(
+						"Reading files or other servers from SQL is not allowed in run-sql (found " + words.group() + ")");
+			if (WORKING_COPY_FORBIDDEN_WORDS.contains(word))
+				throw new IllegalArgumentException("Not allowed on a DataZeus dataset (found " + word
+						+ "). If that is a column or table name, put it in quotes.");
+		}
+	}
+
 	/** True when the next non-blank character after a word is an opening bracket. */
 	private static boolean isCall(String sql, int afterWord) {
 		for (int i = afterWord; i < sql.length(); i++) {
