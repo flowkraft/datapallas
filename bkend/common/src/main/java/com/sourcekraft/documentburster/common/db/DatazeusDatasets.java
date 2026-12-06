@@ -1,6 +1,11 @@
 package com.sourcekraft.documentburster.common.db;
 
-import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -16,8 +21,10 @@ import com.sourcekraft.documentburster.utils.Utils;
  * The DataZeus datasets DataPallas ships in db/datazeus (the courses' Northwind data, fetched from the DataZeus repository at
  * package time). Mnemosyne's chat page (/chat2mnemo) always lists them, whatever "Show sample connections" says, so a learner can
  * talk with her about them and run SQL on them in its SQL panel; no other screen lists them. Like the Northwind samples they are
- * virtual connections: no file in config/connections until the first use writes one (ConnectionsService), read-only DuckDB (the
- * koans open copies of the same files, so they never collide), never saved nor deleted.
+ * virtual connections: no file in config/connections until the first use writes one (ConnectionsService), never saved nor
+ * deleted. The server opens each one as the learner's working copy in {@link #WORKING_COPIES_FOLDER}, made from the shipped
+ * file the first time, so lessons can create views and tables and change rows while the shipped file stays as it came (the
+ * koans open copies of their own, so they never collide).
  */
 public final class DatazeusDatasets {
 
@@ -36,7 +43,89 @@ public final class DatazeusDatasets {
 				"db/datazeus/datasets/northwind-co/northwind_co.duckdb", "northwind_co_s" });
 	}
 
+	/** The shipped datasets' folder, relative to the installation (DataZeus's own content: an update replaces it). */
+	private static final String SHIPPED_FOLDER = "db/datazeus/datasets/";
+
+	/**
+	 * The learner's working copies, relative to the installation: one per dataset, at its path under
+	 * {@link #SHIPPED_FOLDER}. Beside db/datazeus, never in it: an update replaces db/datazeus, and the shipped files stay
+	 * as they came. In db/, the folder of the installation's databases, which the Docker server mounts from the host
+	 * like the rest of its data.
+	 */
+	public static final String WORKING_COPIES_FOLDER = "db/datazeus-working-copies/";
+
+	/** Does this process open the working copies? See {@link #useWorkingCopies}. */
+	private static volatile boolean workingCopies;
+
 	private DatazeusDatasets() {
+	}
+
+	/**
+	 * From now on, in this process, a DataZeus dataset is the learner's working copy (made from the shipped file the first
+	 * time), not the shipped file. The server that serves the web UI turns this on (ServerApplication): it is the one
+	 * process that writes the copies, as DuckDB lets a file be held read-write by one process only. Every other process
+	 * (the command line, a job run) keeps the shipped file, read-only, so it never meets the server's lock.
+	 */
+	public static void useWorkingCopies(boolean on) {
+		workingCopies = on;
+	}
+
+	/** Does this process open the working copies (see {@link #useWorkingCopies})? */
+	public static boolean usesWorkingCopies() {
+		return workingCopies;
+	}
+
+	/** The dataset's working copy, relative to the installation; null for another code. */
+	public static String workingCopyOf(String code) {
+		String file = fileOf(code);
+		return file == null ? null : WORKING_COPIES_FOLDER + file.substring(SHIPPED_FOLDER.length());
+	}
+
+	/**
+	 * The working copy, made from the shipped file if it is not there yet; an existing copy is kept as it is (the learner's
+	 * views, tables and changed rows). The copy is written under a temporary name in the same folder and then renamed, so no
+	 * opener ever finds half a file; two first opens at once (one lock for the process, the only one that writes copies)
+	 * make it once. Without the shipped file nothing is made and null comes back.
+	 */
+	public static synchronized Path ensureWorkingCopy(Path shipped, Path copy) throws IOException {
+		if (Files.isRegularFile(copy))
+			return copy;
+		if (!Files.isRegularFile(shipped))
+			return null;
+		Files.createDirectories(copy.getParent());
+		Path partial = Files.createTempFile(copy.getParent(), copy.getFileName() + ".", ".partial");
+		try {
+			Files.copy(shipped, partial, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			try {
+				// a rename in one folder, and refused when the copy is there (never replaced: it may be open already)
+				Files.move(partial, copy);
+			} catch (FileAlreadyExistsException e) {
+				// made meanwhile: that one is kept
+			}
+		} finally {
+			Files.deleteIfExists(partial);
+		}
+		return copy;
+	}
+
+	/**
+	 * The file this process opens for the dataset, absolute: the working copy when this process uses them (made now if
+	 * needed), else, or when the installation has no shipped file to copy, the shipped file; null for another code.
+	 */
+	public static String openedFileOf(String code) {
+		String shipped = fileOf(code);
+		if (shipped == null)
+			return null;
+		Path shippedPath = Paths.get(Utils.resolvePathAgainstPortableDir(shipped)).toAbsolutePath();
+		if (!workingCopies)
+			return shippedPath.toString();
+		try {
+			Path copy = ensureWorkingCopy(shippedPath,
+					Paths.get(Utils.resolvePathAgainstPortableDir(workingCopyOf(code))).toAbsolutePath());
+			return (copy == null ? shippedPath : copy).toString();
+		} catch (IOException e) {
+			throw new UncheckedIOException("Could not make the working copy of " + shipped, e);
+		}
 	}
 
 	private static String key(String code) {
@@ -86,14 +175,14 @@ public final class DatazeusDatasets {
 	}
 
 	/**
-	 * The connection of a DataZeus dataset: DuckDB on its file in the installation (opened read-only by
-	 * DatabaseConnectionManager and DatabaseSchemaFetcher, as every DuckDB); null for another code.
+	 * The connection of a DataZeus dataset: DuckDB on the file this process opens for it ({@link #openedFileOf}: the
+	 * learner's working copy in the server, the shipped file elsewhere); null for another code.
 	 */
 	public static DocumentBursterConnectionDatabaseSettings settingsOf(String code) {
 		String[] d = DATASETS.get(key(code));
 		if (d == null)
 			return null;
-		String file = new File(Utils.resolvePathAgainstPortableDir(d[1])).getAbsolutePath();
+		String file = openedFileOf(code);
 		ServerDatabaseSettings server = new ServerDatabaseSettings();
 		server.type = "duckdb";
 		server.driver = "org.duckdb.DuckDBDriver";
