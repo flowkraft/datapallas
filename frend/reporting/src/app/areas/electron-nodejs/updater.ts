@@ -488,6 +488,21 @@ export class Updater {
         { overwrite: true },
       );
     }
+
+    // The learner's working copies of the DataZeus datasets (made by the server, beside db/datazeus): the views,
+    // tables and changed rows of the lessons come along. The new version's shipped datasets stay as it brings them;
+    // the server tells the learner a dataset changed, and a reset takes the new one.
+    const datazeusWorkingCopiesExist = await UtilitiesNodeJs.existsAsync(
+      `${updateInfo.updateSourceDirectoryPath}/db/datazeus-working-copies`,
+    );
+
+    if (datazeusWorkingCopiesExist) {
+      await UtilitiesNodeJs.copyAsync(
+        `${updateInfo.updateSourceDirectoryPath}/db/datazeus-working-copies`,
+        `${this.updateDestinationDirectoryPath}/db/datazeus-working-copies`,
+        { overwrite: true },
+      );
+    }
     // script files
     for (const scriptFile of updateInfo.migrateScriptFiles) {
       const scriptFilePath = scriptFile[1];
