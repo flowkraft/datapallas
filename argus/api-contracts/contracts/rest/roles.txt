@@ -89,6 +89,10 @@ GET /api/jobs/{jobId}/logs -> JOB_OPERATOR
 GET /api/me/dashboards -> (none)
 GET /api/queries/data-today/{connectionId} -> REPORT_AUTHOR
 GET /api/connections/{connectionId}/schema -> REPORT_AUTHOR
+# A DataZeus dataset's working copy, and its reset to the shipped data: the role of run-sql, which already lets the
+# same person drop or change anything in the copy; and then by data: limitsService.assertConnectionAllowed, as run-sql.
+# A machine token may look, never reset.
+GET /api/connections/{connectionId}/working-copy -> REPORT_AUTHOR
 # and then by data: visibleToCaller filters the list to the reports this caller could actually
 # run - the same question dispatch asks, so nothing is offered that would be refused on submit.
 GET /api/reports -> JOB_OPERATOR
@@ -185,6 +189,8 @@ POST /api/connections/{connectionId}/reveal-password -> ADMIN
 POST /api/connections/{connectionId}/test-database -> ADMIN
 POST /api/connections/{connectionId}/test-email -> ADMIN
 POST /api/connections/{connectionId}/test-sms -> ADMIN
+# The reset of a DataZeus dataset: see GET /api/connections/{connectionId}/working-copy.
+POST /api/connections/{connectionId}/working-copy/reset -> REPORT_AUTHOR
 POST /api/cubes -> REPORT_AUTHOR
 POST /api/cubes/sql -> REPORT_AUTHOR
 POST /api/cubes/parse-dsl -> REPORT_AUTHOR

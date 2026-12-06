@@ -65,6 +65,7 @@ GET /api/jobs/{jobId}/logs | path: jobId | params: - | body: - | answer: SseEmit
 GET /api/me/dashboards | path: - | params: - | body: - | answer: MyDashboardsDto
 GET /api/queries/data-today/{connectionId} | path: connectionId | params: - | body: - | answer: Mono<Map<String, Object>>
 GET /api/connections/{connectionId}/schema | path: connectionId | params: - | body: - | answer: Mono<SchemaInfo>
+GET /api/connections/{connectionId}/working-copy | path: connectionId | params: - | body: - | answer: Mono<Map<String, Object>>
 GET /api/reports | path: - | params: withDetails?, type? | body: - | answer: Flux<ConfigurationFileInfo>
 GET /api/reports/load-by-path | path: - | params: path | body: - | answer: Mono<DocumentBursterSettings>
 GET /api/reports/preview-template | path: - | params: path | body: - | answer: Mono<ResponseEntity<String>>
@@ -130,6 +131,7 @@ POST /api/connections/{connectionId}/reveal-password | path: connectionId | para
 POST /api/connections/{connectionId}/test-database | path: connectionId | params: - | body: Map? | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/connections/{connectionId}/test-email | path: connectionId | params: - | body: Map? | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/connections/{connectionId}/test-sms | path: connectionId | params: - | body: SmsTestRequest {fromNumber, reportId, toNumber} | answer: Mono<ResponseEntity<Map<String, Object>>>
+POST /api/connections/{connectionId}/working-copy/reset | path: connectionId | params: - | body: - | answer: Mono<Map<String, Object>>
 POST /api/cubes | path: - | params: - | body: Map | answer: Mono<ResponseEntity<Map<String, Object>>>
 POST /api/cubes/sql | path: - | params: - | body: Map | answer: Mono<Map<String, Object>>
 POST /api/cubes/parse-dsl | path: - | params: - | body: Map | answer: Mono<CubeOptions>
