@@ -48,8 +48,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "userPicked": true,
           "field": "billed_this_month",
@@ -99,8 +101,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "userPicked": true,
           "field": "collected_this_month",

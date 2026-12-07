@@ -49,8 +49,10 @@
         "displayConfig": {
           "widgetTitle": "Customer profile",
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "userPicked": true,
           "columnSettings": {
@@ -251,8 +253,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "total_amount_sum",
           "_auto_field": true,
@@ -323,8 +327,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "count",
           "_auto_field": true,
@@ -395,8 +401,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "count",
           "_auto_field": true,
@@ -448,8 +456,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "care_plan_mrr",
           "_auto_field": true,

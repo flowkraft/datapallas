@@ -48,8 +48,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "aov_here",
           "_auto_field": true,
@@ -115,8 +117,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "total_amount_avg",
           "_auto_field": true,

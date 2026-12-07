@@ -77,8 +77,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "amount_sum",
           "_auto_field": true,
@@ -168,8 +170,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "weighted_sum",
           "_auto_field": true,
@@ -221,8 +225,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "quota_attainment",
           "_auto_field": true,
@@ -288,8 +294,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "userPicked": true,
           "field": "next_quarter_cover",

@@ -166,8 +166,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "pct_of_target",
           "_auto_field": true,
@@ -219,8 +221,10 @@
         },
         "displayConfig": {
           "dslConfig": {
-            "layout": "fitColumns",
-            "autoColumns": true
+            "options": {
+              "layout": "fitColumns",
+              "autoColumns": true
+            }
           },
           "field": "reopened_rate",
           "_auto_field": true,
