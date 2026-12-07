@@ -152,6 +152,22 @@ export function inferColumnsFromRow(row: Record<string, unknown>): ColumnSchema[
  *  or no suitable columns exist).  Each seeded field carries an
  *  `_auto_<field>` flag so future UX can show a "picked for you" badge and
  *  distinguish auto-picked vs. user-picked values. */
+/** Which DSL a widget's stored `dslConfig` Map is, told by keys only that DSL has: since ec18bdf3 a
+ *  chart, a table and a pivot all have `options`, and a pivot has a `type` too. A pivot has its rows,
+ *  cols or values lists; a chart has a type or data and is no pivot; a table has columns, or options
+ *  with no type and no data. */
+function isPivotMap(m: Record<string, unknown>): boolean {
+  return Array.isArray(m.rows) || Array.isArray(m.cols) || Array.isArray(m.values);
+}
+function isChartMap(m: Record<string, unknown>): boolean {
+  return !isPivotMap(m) && !Array.isArray(m.columns) && (m.type !== undefined || m.data !== undefined);
+}
+function isTabulatorMap(m: Record<string, unknown>): boolean {
+  if (isPivotMap(m)) return false;
+  if (Array.isArray(m.columns)) return true;
+  return typeof m.options === "object" && m.options !== null && m.type === undefined && m.data === undefined;
+}
+
 export function seedDisplayConfigForType(
   type: WidgetType,
   currentConfig: WidgetDisplayConfig,
@@ -180,7 +196,9 @@ export function seedDisplayConfigForType(
           }
         : splitDimsAndMeasures(columns);
       const existing = (currentConfig.dslConfig ?? {}) as Record<string, unknown>;
-      const existingData = (existing.data ?? {}) as { labelField?: string; seriesField?: string; datasets?: { field: string; label?: string }[] };
+      // A table's or a pivot's Map (the widget was one before) is left behind, options and all.
+      const chartMap: Record<string, unknown> = isChartMap(existing) ? existing : {};
+      const existingData = (chartMap.data ?? {}) as { labelField?: string; seriesField?: string; datasets?: { field: string; label?: string }[] };
       // Carry forward only chart-canonical keys (type / data / options) from
       // any existing dslConfig. A blanket `{ ...existing }` would leak fields
       // from a prior widget-type era — e.g. tabulator's `layout`/`autoColumns`
@@ -188,11 +206,11 @@ export function seedDisplayConfigForType(
       // chart with how pivot/tabulator/slicer cases below already behave
       // (wholesale-replace) per DSLPrinciplesReadme Principle 4.
       const dslPatch: Record<string, unknown> = {};
-      if (existing.type !== undefined) dslPatch.type = existing.type;
-      if (existing.data !== undefined) dslPatch.data = existing.data;
-      if (existing.options !== undefined) dslPatch.options = existing.options;
+      if (chartMap.type !== undefined) dslPatch.type = chartMap.type;
+      if (chartMap.data !== undefined) dslPatch.data = chartMap.data;
+      if (chartMap.options !== undefined) dslPatch.options = chartMap.options;
       let dslChanged = false;
-      if (!existing.type) {
+      if (!chartMap.type) {
         const subtype = rankChartSubtypes(dims, measures, {
           cardinality: hints.cardinality,
           extractions: hints.extractions,
@@ -205,7 +223,7 @@ export function seedDisplayConfigForType(
       const hasLabelField = typeof existingData.labelField === "string" && existingData.labelField;
       const hasDatasets = Array.isArray(existingData.datasets) && existingData.datasets.length > 0;
       if (!hasLabelField && !hasDatasets) {
-        const chartType = (dslPatch.type ?? existing.type ?? "bar") as string;
+        const chartType = (dslPatch.type ?? chartMap.type ?? "bar") as string;
         const axes = pickDefaultAxes(dims, measures, chartType);
         const newData: { labelField?: string; seriesField?: string; datasets?: { field: string; label?: string }[] } = { ...existingData };
         if (axes.xFields.length > 0) {
@@ -219,7 +237,8 @@ export function seedDisplayConfigForType(
         }
         if (dslChanged) dslPatch.data = newData;
       }
-      if (dslChanged) {
+      const leftBehind = chartMap !== existing && Object.keys(existing).length > 0;
+      if (dslChanged || leftBehind) {
         next.dslConfig = dslPatch;
         changed = true;
       }
@@ -325,8 +344,8 @@ export function seedDisplayConfigForType(
       // Mirrors the Java emitter's empty fallback in DashboardFileGenerator.java:
       // `options { layout 'fitColumns'; autoColumns true }`.
       const existing = (currentConfig.dslConfig ?? {}) as Record<string, unknown>;
-      const hasCanonicalTabulator =
-        (typeof existing.options === "object" && existing.options !== null) || Array.isArray(existing.columns);
+      // A chart's Map has options too (ec18bdf3): only a table's own Map is kept.
+      const hasCanonicalTabulator = isTabulatorMap(existing);
       if (!hasCanonicalTabulator) {
         next.dslConfig = {
           options: { layout: "fitColumns", autoColumns: true },
