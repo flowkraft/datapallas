@@ -168,6 +168,8 @@ export class SelfServicePortalsTestHelper {
       console.log(`[startApp] app '${appId}' stopped — proceeding to start`);
     });
 
+    ft.actions.push(() => SelfServicePortalsTestHelper.giveAppItsDatapallasToken(appId));
+
     const startLines: ServicesLogMark = { offset: 0 };
     ft = ft
       .consoleLog(`Starting app '${appId}'...`)
@@ -188,6 +190,39 @@ export class SelfServicePortalsTestHelper {
       .waitOnElementToContainText(btnSel, 'Stop', timeout)
       .consoleLog(`App '${appId}' is running.`)
       .sleep(5000); // Give app time to fully initialize
+  }
+
+  /**
+   * The playground apps that mint their pages' embed tokens with their own DataPallas token (DATAPALLAS_TOKEN,
+   * role EMBED_ISSUER, 72f484db), and their folder under _apps. Each app's README asks its administrator to issue
+   * it once (`system token issue --name <folder name> --role EMBED_ISSUER`) into the .env beside its
+   * docker-compose.yml.
+   */
+  static readonly EMBED_ISSUER_APPS: Record<string, string> = {
+    [SelfServicePortalsTestHelper.APP_ID_GRAILS]: 'flowkraft/grails-playground',
+    [SelfServicePortalsTestHelper.APP_ID_NEXT]: 'flowkraft/next-playground',
+  };
+
+  /** What the app's README asks of its administrator before it starts: a fresh EMBED_ISSUER token, in its .env. */
+  static async giveAppItsDatapallasToken(appId: string): Promise<void> {
+    const folder = SelfServicePortalsTestHelper.EMBED_ISSUER_APPS[appId];
+    if (!folder) return;
+    const name = path.basename(folder);
+    const tokens = 'http://localhost:9090/api/iam/tokens';
+    const headers = { 'Content-Type': 'application/json', ...Helpers.apiKeyHeader() };
+    // a name is issued once: the token of an earlier start goes first
+    const revoked = await fetch(`${tokens}/${encodeURIComponent(name)}`, { method: 'DELETE', headers });
+    if (revoked.status !== 204 && revoked.status !== 404)
+      throw new Error(`revoking ${name}'s token: HTTP ${revoked.status} ${await revoked.text()}`);
+    const issued = await fetch(tokens, { method: 'POST', headers, body: JSON.stringify({ name, role: 'EMBED_ISSUER' }) });
+    if (issued.status !== 201) throw new Error(`issuing ${name}'s token: HTTP ${issued.status} ${await issued.text()}`);
+    const { token } = (await issued.json()) as { token: string };
+    const envFile = path.join(SelfServicePortalsTestHelper.appDir(folder), '.env');
+    const kept = fs.existsSync(envFile)
+      ? fs.readFileSync(envFile, 'utf8').split('\n').filter((line) => line && !line.startsWith('DATAPALLAS_TOKEN='))
+      : [];
+    fs.writeFileSync(envFile, [...kept, `DATAPALLAS_TOKEN=${token}`, ''].join('\n'));
+    console.log(`[startApp] ${name}: its EMBED_ISSUER token issued into ${envFile}`);
   }
 
   /**
