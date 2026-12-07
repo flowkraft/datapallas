@@ -78,7 +78,8 @@ function Messages({ d, onChanged }: { d: Debug; onChanged: () => void }) {
   const [error, setError] = useState("");
   const [clean, setClean] = useState(false);
   const load = useCallback(() => getJson<NonNullable<typeof data>>(`/api/agents-debug/${d.key}/messages?q=${encodeURIComponent(q)}&page=${page}&pageSize=5`).then((j) => { setData(j); setError(""); }).catch((e) => setError(e.message)), [d.key, q, page]);
-  useEffect(() => { void load(); }, [load]);
+  // d is new each time the debug data is read again (Refresh, a change): the list is read again with it.
+  useEffect(() => { void load(); }, [load, d]);
   useEffect(() => { const next = searchToRun(typed, q); if (next === null) return; const t = setTimeout(() => { setQ(next); setPage(1); }, 300); return () => clearTimeout(t); }, [typed, q]);
   const remove = async (id: string) => {
     setRemoving(null);
