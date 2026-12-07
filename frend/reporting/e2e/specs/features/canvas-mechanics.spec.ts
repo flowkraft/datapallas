@@ -5011,6 +5011,7 @@ function m65Expect(params: Record<string, any>): void {
   expect(params.channels.defaultValue, 'a multiselect with nothing picked starts with []').toEqual([]);
   expect(params.top_n).toMatchObject({
     type: 'integer',
+    control: 'select',
     defaultValue: 10,
     choices: [{ value: 5, label: '5' }, { value: 10, label: '10' }, { value: 20, label: '20' }],
   });
@@ -5052,10 +5053,12 @@ test('(canvas mechanics) M65 The filter form names a filter, and writes its valu
       { message: 'a value becomes a list of one', timeout: 20_000, intervals: [500] }).toEqual(['web']);
     await page.locator('#inputParamDefault-channels').fill('');
 
-    // An integer: its default and its choices' values are numbers, not text.
+    // An integer picked from a list: its default and its choices' values are numbers, not text. Choices
+    // belong to a select (the published form offers them only there), so the author picks one first.
     await page.locator('#btnAddParameter').click();
     await page.locator('#inputParamLabel-param3').fill('Top N');
     await page.locator('#selectParamType-top_n').selectOption('integer');
+    await page.locator('#selectParamWidget-top_n').selectOption('select');
     await page.locator('#inputParamDefault-top_n').fill('10');
     await page.locator('#inputParamOptions-top_n').fill('5, 10, 20');
 
