@@ -3146,7 +3146,7 @@
       <div id="cubeCardParamsBar" class="rb-card-params">
         <rb-parameters id="cubeCardParams"
                        parameters={cardParameters}
-                       lockedParameters={cardLocked}
+                       lockedParams={cardLocked}
                        on:valueChange={onCardParams}></rb-parameters>
       </div>
     {/if}
