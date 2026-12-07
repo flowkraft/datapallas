@@ -5204,14 +5204,14 @@ test.describe('Auth — Server: the Agora door', () => {
             timeout: 15_000,
           })
           .toBeGreaterThan(0);
-        const { canvas, state } = await stored();
+        const { state } = await stored();
         state.widgets[0].dataSource = { mode: 'sql', sql: ATTRIBUTE_SQL };
 
         // Back as the API holds it, a JSON string: the canvas page parses `state` as one, and an
-        // object here left the reloaded canvas on "Loading canvas..." for good.
+        // object here left the reloaded canvas on "Loading canvas..." for good. Only what a canvas
+        // update takes (name, description, connectionId, state): a field it does not take is refused.
         expect(
           await statusAs(author, 'PUT', `/api/canvases/${canvasId}`, {
-            ...canvas,
             state: JSON.stringify(state),
           }),
           'the canvas keeps the SQL that names the attribute',
