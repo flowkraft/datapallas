@@ -394,7 +394,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d1Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d1Ids, { number: 3, trend: 1, map: 1 });
+      await expectPublishedTiles(page, d1Ids, { value: 3, trend: 1, map: 1 });
 
       // total_revenue: Northwind carries substantial revenue across all order lines
       const d1RevId = (d1Ids['value'] ?? [])[0];
@@ -485,7 +485,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d2Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d2Ids, { number: 2, chart: 2, tabulator: 1 });
+      await expectPublishedTiles(page, d2Ids, { value: 2, chart: 2, tabulator: 1 });
 
       // total_products: Northwind ships at least 77 products
       const d2ProdId = (d2Ids['value'] ?? [])[0];
@@ -577,7 +577,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d3Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d3Ids, { number: 1, chart: 1, trend: 1, map: 1, tabulator: 1 });
+      await expectPublishedTiles(page, d3Ids, { value: 1, chart: 1, trend: 1, map: 1, tabulator: 1 });
 
       // Test fixture has 3 employees (see NorthwindDataGenerator.createEmployees)
       const d3NumId = (d3Ids['value'] ?? [])[0];
@@ -654,7 +654,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d4Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d4Ids, { number: 1, chart: 2, map: 1, sankey: 1 });
+      await expectPublishedTiles(page, d4Ids, { value: 1, chart: 2, map: 1, sankey: 1 });
 
       // Northwind has customers across multiple countries — total is positive
       const d4NumId = (d4Ids['value'] ?? [])[0];
@@ -728,7 +728,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d5Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d5Ids, { number: 2, chart: 1, map: 1, tabulator: 1 });
+      await expectPublishedTiles(page, d5Ids, { value: 2, chart: 1, map: 1, tabulator: 1 });
 
       // total_suppliers: Northwind sources from multiple countries
       const d5SupId = (d5Ids['value'] ?? [])[0];
@@ -854,7 +854,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d6Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { number: 2, chart: 1, trend: 1, map: 1 });
+      await expectPublishedTiles(page, rawIds, { value: 2, chart: 1, trend: 1, map: 1 });
 
       // All three inline-list shippers must return distinct, positive freight totals
       const speedyData = await page.evaluate(async ({ rc, cid }) => {
@@ -952,7 +952,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d7Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d7Ids, { number: 2, chart: 3, trend: 1, pivot: 1 });
+      await expectPublishedTiles(page, d7Ids, { value: 2, chart: 3, trend: 1, pivot: 1 });
 
       // total_revenue: Northwind has substantial revenue across all order lines.
       const d7RevId = (d7Ids['value'] ?? [])[0];
@@ -1053,7 +1053,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d8Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d8Ids, { number: 2, chart: 2, tabulator: 1 });
+      await expectPublishedTiles(page, d8Ids, { value: 2, chart: 2, tabulator: 1 });
 
       // total_stock: Northwind products carry inventory
       const d8StockId = (d8Ids['value'] ?? [])[0];
@@ -1133,7 +1133,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d9Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d9Ids, { number: 1, map: 1, chart: 1, tabulator: 1 });
+      await expectPublishedTiles(page, d9Ids, { value: 1, map: 1, chart: 1, tabulator: 1 });
 
       // Northwind ships to at least 10 countries
       const d9NumId = (d9Ids['value'] ?? [])[0];
@@ -1226,7 +1226,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d10Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { number: 2, trend: 1, chart: 1, tabulator: 1 });
+      await expectPublishedTiles(page, rawIds, { value: 2, trend: 1, chart: 1, tabulator: 1 });
 
       // startDate=2024-01-01 → trend contains only 2024 months
       const trendData = await page.evaluate(async ({ rc, cid }) => {
@@ -1327,7 +1327,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d11Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { number: 1, chart: 3, tabulator: 1 });
+      await expectPublishedTiles(page, rawIds, { value: 1, chart: 3, tabulator: 1 });
 
       // Beverages filter: all rows belong to Beverages
       const bevData = await page.evaluate(async ({ rc, cid }) => {
@@ -1432,7 +1432,7 @@ test.describe('Data Canvas Use Cases', () => {
 
       await page.goto(d12Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { number: 1, chart: 3, tabulator: 1 });
+      await expectPublishedTiles(page, rawIds, { value: 1, chart: 3, tabulator: 1 });
 
       // topN=5 → 5 rows
       const data5 = await page.evaluate(async ({ rc, cid }) => {
@@ -1519,7 +1519,7 @@ return data`,
 
       await page.goto(d13Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d13Ids, { number: 1, chart: 2, tabulator: 1, map: 1 });
+      await expectPublishedTiles(page, d13Ids, { value: 1, chart: 2, tabulator: 1, map: 1 });
 
       // top_performer_freight: the best employee moved positive freight
       const d13NumId = (d13Ids['value'] ?? [])[0];
@@ -1656,7 +1656,7 @@ return data`,
 
       await page.goto(d14Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { number: 3, chart: 2 });
+      await expectPublishedTiles(page, rawIds, { value: 3, chart: 2 });
 
       // 2023 total_revenue must be positive
       const revenueData = await page.evaluate(async ({ rc, cid }) => {
@@ -1764,7 +1764,7 @@ return data`,
 
       await page.goto(d15Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d15Ids, { number: 2, chart: 2, tabulator: 1 });
+      await expectPublishedTiles(page, d15Ids, { value: 2, chart: 2, tabulator: 1 });
 
       // total_products: test fixture has exactly 20 products
       const d15NumProdId = (d15Ids['value'] ?? [])[0];
@@ -1877,7 +1877,7 @@ return data`,
 
       await page.goto(d16Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d16Ids, { number: 1, chart: 2, map: 1, tabulator: 1 });
+      await expectPublishedTiles(page, d16Ids, { value: 1, chart: 2, map: 1, tabulator: 1 });
 
       const d16NumId = (d16Ids['value'] ?? [])[0];
       const d16NumData = await page.evaluate(async ({ rc, cid }) => {
@@ -1998,7 +1998,7 @@ return data`,
 
       await page.goto(d17Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d17Ids, { number: 1, trend: 1, chart: 2, tabulator: 1 });
+      await expectPublishedTiles(page, d17Ids, { value: 1, trend: 1, chart: 2, tabulator: 1 });
 
       // Busiest month KPI: exactly 1 row, month_num in 01–12, order_count positive
       const d17NumId = (d17Ids['value'] ?? [])[0];
@@ -2145,7 +2145,7 @@ return data`,
 
       await page.goto(d18Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { number: 1, map: 1, chart: 2, tabulator: 1 });
+      await expectPublishedTiles(page, rawIds, { value: 1, map: 1, chart: 2, tabulator: 1 });
 
       // countries_served: fixture orders ship to multiple distinct countries
       const d18NumData = await page.evaluate(async ({ rc, cid }) => {
@@ -2291,7 +2291,7 @@ return data`,
 
       await page.goto(d19Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d19Ids, { number: 2, chart: 1, trend: 1, tabulator: 1 });
+      await expectPublishedTiles(page, d19Ids, { value: 2, chart: 1, trend: 1, tabulator: 1 });
 
       // total_discount: positive impact across all order lines
       const d19NumDiscId = (d19Ids['value'] ?? [])[0];
@@ -2446,7 +2446,7 @@ return data`,
 
       await page.goto(d20Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d20Ids, { number: 3, chart: 1, map: 1 });
+      await expectPublishedTiles(page, d20Ids, { value: 3, chart: 1, map: 1 });
 
       // All three headline KPIs — exact fixture counts
       const d20RevId  = (d20Ids['value'] ?? [])[0];
@@ -2774,7 +2774,7 @@ return ctx.dbSql.rows(sql)`,
       // Published dashboard renders all expected widget types
       await page.goto(d21Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, rawIds, { number: 4, chart: 2, tabulator: 1, pivot: 1 });
+      await expectPublishedTiles(page, rawIds, { value: 4, chart: 2, tabulator: 1, pivot: 1 });
 
       // Germany: deep data validation — known customer names, revenue amounts, pivot rows
       await assertDashboardRendersCorrectly(page, d21ReportCode, 'Germany', d21ComponentIds);
@@ -2976,7 +2976,7 @@ return ctx.dbSql.rows(sql)`,
 
       await page.goto(d23Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d23Ids, { number: 1, chart: 2, tabulator: 1 });
+      await expectPublishedTiles(page, d23Ids, { value: 1, chart: 2, tabulator: 1 });
 
       // KPI — total revenue must be positive (Northwind has ~$1.3M in sales)
       const d23RevId = (d23Ids['value'] ?? [])[0];
@@ -3131,7 +3131,7 @@ return ctx.dbSql.rows(sql)`,
 
       await page.goto(d24Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d24Ids, { number: 1, tabulator: 1, chart: 1 });
+      await expectPublishedTiles(page, d24Ids, { value: 1, tabulator: 1, chart: 1 });
 
       // 1,200 rows in cube_demo.crm_deals
       const d24CountId = (d24Ids['value'] ?? [])[0];
@@ -3676,7 +3676,7 @@ return ctx.dbSql.rows(sql)`,
 
       await page.goto(d27Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d27Ids, { number: 2 });
+      await expectPublishedTiles(page, d27Ids, { value: 2 });
 
       const readCount = async (componentId: string): Promise<number> => {
         const payload = await page.evaluate(async ({ rc, cid }) => {
@@ -3905,7 +3905,7 @@ return ctx.dbSql.rows(sql)`,
 
       await page.goto(d29Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d29Ids, { number: 2 });
+      await expectPublishedTiles(page, d29Ids, { value: 2 });
 
       // The published dashboard's own answers, from the script the publisher
       // wrote - the path that converts through ParameterTypes.typed.
@@ -4038,7 +4038,7 @@ return ctx.dbSql.rows(sql)`,
 
       await page.goto(d30Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d30Ids, { number: 1 });
+      await expectPublishedTiles(page, d30Ids, { value: 1 });
 
       // ── the published dashboard, asked both ways through its own data door ──
       const [d30WidgetId] = d30Ids['value'] ?? [];
@@ -5867,7 +5867,7 @@ return ctx.dbSql.rows(sql)`,
 
       await page.goto(d41Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d41Ids, { number: 2 });
+      await expectPublishedTiles(page, d41Ids, { value: 2 });
       await expect(page.locator('[id^="widgetCube-"]'), 'the dashboard carries one live cube')
         .toHaveCount(1, { timeout: 20_000 });
 

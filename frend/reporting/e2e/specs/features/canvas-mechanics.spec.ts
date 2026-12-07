@@ -1467,7 +1467,7 @@ test.describe('Canvas mechanics', () => {
         await bAddSqlNumber(page, B_CHANNEL_COUNT_SQL, 'orders');
         const published = await publishDashboard(page);
         reportId = published.reportId;
-        const numberIds = (await getCanvasComponentIds(page, canvasId)).number;
+        const numberIds = (await getCanvasComponentIds(page, canvasId)).value;
 
         // The truth this link must show: the orders of the locked channel, asked as the signed-in author.
         const truth = bOnlyNumber(await bData(page, reportId, numberIds[0], { channel: B_CHANNEL }));
@@ -1596,7 +1596,7 @@ test.describe('Canvas mechanics', () => {
         // Publish and meet the dashboard as a reader.
         const published = await publishDashboard(page);
         reportId = published.reportId;
-        const numberIds = (await getCanvasComponentIds(page, canvasId)).number;
+        const numberIds = (await getCanvasComponentIds(page, canvasId)).value;
 
         const narrowed = bOnlyNumber(await bData(page, reportId, numberIds[0], { region: 'DE', channel: B_CHANNEL }));
         const literal = bOnlyNumber(await bData(page, reportId, numberIds[1], { region: 'DE' }));
@@ -2387,7 +2387,7 @@ test('(canvas mechanics) M11 Map settings', async () => {
     // The three types and their fields are what the server saved.
     const stored = await eStoredWidgets(page, canvasId, (w) => {
       const types = w.filter((x) => x.type === 'map').map((x) => x.displayConfig?.mapType);
-      return types.join() === 'region,pin,grid' && w.find((x) => x.displayConfig?.mapType === 'grid')?.displayConfig?.metric === 'cities';
+      return types.join() === 'region,pin,grid' && w.find((x) => x.displayConfig?.mapType === 'grid')?.displayConfig?.field === 'cities';
     });
     const maps = stored.filter((w) => w.type === 'map').map((w) => w.displayConfig);
     expect(maps.map((m) => m.mapType)).toEqual(['region', 'pin', 'grid']);
@@ -4336,7 +4336,7 @@ test('(canvas mechanics) M57 The same slicers on the published dashboard, and a 
           return (ids['slicer'] ?? []).join(',');
         }, { message: 'the saved canvas names both slicers after their fields', timeout: 30_000, intervals: [1_000] })
         .toMatch(/^slicer_channel_[^,]+,slicer_device_[^,]+$/);
-      const pubKpi = ids.number[0];
+      const pubKpi = ids.value[0];
       const pubTable = ids.tabulator[0];
       const pubChannelSlicer = ids['slicer'][0];
       const pubDeviceSlicer = ids['slicer'][1];
@@ -4522,11 +4522,11 @@ test('(canvas mechanics) M58 Clicks that filter the dashboard, in the Canvas and
       await expect
         .poll(async () => {
           ids = await getCanvasComponentIds(page, canvasId);
-          return (ids.number ?? []).length === 1 && (ids.tabulator ?? []).length === 1
+          return (ids.value ?? []).length === 1 && (ids.tabulator ?? []).length === 1
             && (ids.chart ?? []).length === 1;
         }, { message: 'the saved canvas names all three widgets', timeout: 30_000, intervals: [1_000] })
         .toBe(true);
-      const pubKpi = ids.number[0];
+      const pubKpi = ids.value[0];
       const pubTable = ids.tabulator[0];
       const pubChart = ids.chart[0];
 
@@ -5151,11 +5151,11 @@ test('(canvas mechanics) M66 A relative date filter counts from the data\'s toda
     let ids: Record<string, string[]> = {};
     await expect.poll(async () => {
       ids = await getCanvasComponentIds(page, canvasId);
-      return (ids.number ?? []).length;
+      return (ids.value ?? []).length;
     }, { message: 'the saved canvas holds the number widget', timeout: 30_000, intervals: [1_000] }).toBe(1);
     const published = await publishDashboard(page);
     await openPublished(page, published.reportId);
-    await pPublishedNumberIs(page, ids.number[0], september, 'published, this month is still the data\'s month');
+    await pPublishedNumberIs(page, ids.value[0], september, 'published, this month is still the data\'s month');
   });
 });
 
@@ -5771,19 +5771,19 @@ test('(canvas mechanics) M76 A date range: one control, two dates, presets from 
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length;
+        return (ids.value ?? []).length;
       }, { message: 'the saved canvas holds the number widget', timeout: 30_000, intervals: [1_000] }).toBe(1);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);
       const pubBar = page.locator('#parameterBarContainer');
       await expect(pubBar.locator('#dateFrom_range'), 'published, the same range control').toBeVisible({ timeout: 30_000 });
-      await pPublishedNumberIs(page, ids.number[0], between('2026-01-02', '2026-09-30'), 'published, the defaults');
+      await pPublishedNumberIs(page, ids.value[0], between('2026-01-02', '2026-09-30'), 'published, the defaults');
       await pubBar.locator('#dateFrom_preset').selectOption('quarter_to_date');
       await expect(pubBar.locator('#dateFrom')).toHaveValue('2026-07-01');
       await expect(pubBar.locator('#dateTo')).toHaveValue('2026-09-30');
       await reloadDashboard(pubBar);
-      await pPublishedNumberIs(page, ids.number[0], between('2026-07-01', '2026-09-30'),
+      await pPublishedNumberIs(page, ids.value[0], between('2026-07-01', '2026-09-30'),
         'published, the quarter to the data\'s today');
     });
   } finally {
@@ -5857,19 +5857,19 @@ test('(canvas mechanics) M77 Cascading filters: a city list that follows the cou
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length;
+        return (ids.value ?? []).length;
       }, { message: 'the saved canvas holds the number widget', timeout: 30_000, intervals: [1_000] }).toBe(1);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);
       const pubBar = page.locator('#parameterBarContainer');
       await expect.poll(async () => m77Offered(pubBar, 'city'), { timeout: 30_000 }).toEqual(citiesOf('DE'));
-      await pPublishedNumberIs(page, ids.number[0], 1, 'published, Berlin');
+      await pPublishedNumberIs(page, ids.value[0], 1, 'published, Berlin');
       await pubBar.locator('#country').selectOption('FR');
       await expect.poll(async () => m77Offered(pubBar, 'city'), { timeout: 30_000 }).toEqual(citiesOf('FR'));
       await pubBar.locator('#city').selectOption('Marseille');
       await reloadDashboard(pubBar);
-      await pPublishedNumberIs(page, ids.number[0], 1, 'published, Marseille');
+      await pPublishedNumberIs(page, ids.value[0], 1, 'published, Marseille');
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -5919,21 +5919,21 @@ test('(canvas mechanics) M78 A long select can be searched; Apply and Reset on t
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length;
+        return (ids.value ?? []).length;
       }, { message: 'the saved canvas holds the number widget', timeout: 30_000, intervals: [1_000] }).toBe(1);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);
       const pubBar = page.locator('#parameterBarContainer');
-      await pPublishedNumberIs(page, ids.number[0], cities.length, 'published, no city: every city');
+      await pPublishedNumberIs(page, ids.value[0], cities.length, 'published, no city: every city');
       await pubBar.locator('#city_search').fill('mar');
       await expect.poll(async () => m77Offered(pubBar, 'city'), { timeout: 10_000 }).toEqual(matching('mar'));
       await pubBar.locator('#city').selectOption('Marseille');
       await pubBar.locator('#btnReloadDashboard').click();
       await expect(pubBar.locator('#btnConfirmReload'), 'Apply asks nothing').toHaveCount(0);
-      await pPublishedNumberIs(page, ids.number[0], 1, 'published, Marseille');
+      await pPublishedNumberIs(page, ids.value[0], 1, 'published, Marseille');
       await pubBar.locator('#btnResetDashboard').click();
-      await pPublishedNumberIs(page, ids.number[0], cities.length, 'Reset: the default, every city');
+      await pPublishedNumberIs(page, ids.value[0], cities.length, 'Reset: the default, every city');
       await expect(pubBar.locator('#city_search'), 'and the search is cleared').toHaveValue('');
     });
   } finally {
@@ -6291,9 +6291,9 @@ test('(canvas mechanics) M83 A click still filters after Apply and after a tile\
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length === 1 && (ids.chart ?? []).length === 1;
+        return (ids.value ?? []).length === 1 && (ids.chart ?? []).length === 1;
       }, { message: 'the saved canvas names the KPI and the chart', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      const kpi = ids.number[0];
+      const kpi = ids.value[0];
       const chart = ids.chart[0];
       const published = await publishDashboard(page);
       reportId = published.reportId;
@@ -6357,7 +6357,7 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length === 1 && (ids.chart ?? []).length === 1;
+        return (ids.value ?? []).length === 1 && (ids.chart ?? []).length === 1;
       }, { message: 'the saved canvas names the KPI and the chart', timeout: 30_000, intervals: [1_000] }).toBe(true);
       await expect.poll(async () => {
         const response = await page.request.get(`http://localhost:9090/api/canvases/${canvasId}`);
@@ -6371,7 +6371,7 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await openPublished(page, reportId);
       await expect(page.locator(`[id="tileTitle-${ids.chart[0]}"]`)).toHaveText('Orders by channel');
       await expect(page.locator(`[id="tileSubtitle-${ids.chart[0]}"]`)).toHaveText('Every order, <b>as placed</b>');
-      await expect(page.locator(`[id="tileTitle-${ids.number[0]}"]`)).toHaveCount(0);
+      await expect(page.locator(`[id="tileTitle-${ids.value[0]}"]`)).toHaveCount(0);
       await expect(page.locator(`[id="widgetChart-${ids.chart[0]}"]`), 'and the chart under them').toBeVisible();
     });
   } finally {
@@ -6755,16 +6755,16 @@ test('(canvas mechanics) M90 The words a widget says when its query answers no r
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length === 1 && (ids.tabulator ?? []).length === 1;
+        return (ids.value ?? []).length === 1 && (ids.tabulator ?? []).length === 1;
       }, { message: 'the saved canvas names both widgets', timeout: 30_000, intervals: [1_000] }).toBe(true);
       await eStoredWidgets(page, canvasId, (w) => w.filter((x) => x.displayConfig?.noDataMessage === words).length === 2);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);
-      await pPublishedNumberIs(page, ids.number[0], pOrders.length, 'the published KPI counts every order');
+      await pPublishedNumberIs(page, ids.value[0], pOrders.length, 'the published KPI counts every order');
       await expect(page.locator(`[id="tileNoData-${ids.tabulator[0]}"]`), 'the published table says the words')
         .toHaveText(words, { timeout: 60_000 });
-      await expect(page.locator(`[id="tileNoData-${ids.number[0]}"]`)).toHaveCount(0);
+      await expect(page.locator(`[id="tileNoData-${ids.value[0]}"]`)).toHaveCount(0);
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -7146,7 +7146,7 @@ test('(canvas mechanics) M97 The Share dialog gives the embed code, with an embe
       await bAddSqlNumber(page, B_CHANNEL_COUNT_SQL, 'orders');
       const published = await publishDashboard(page);
       reportId = published.reportId;
-      const numberIds = (await getCanvasComponentIds(page, canvasId)).number;
+      const numberIds = (await getCanvasComponentIds(page, canvasId)).value;
       const truth = bOnlyNumber(await bData(page, reportId, numberIds[0], { channel: B_CHANNEL }));
       expect(truth, 'the locked channel has orders').toBeGreaterThan(0);
 
@@ -7469,20 +7469,20 @@ test('(canvas mechanics) M100 A date range chosen in the filter form, and its hi
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length;
+        return (ids.value ?? []).length;
       }, { message: 'the saved canvas holds the number widget', timeout: 30_000, intervals: [1_000] }).toBe(1);
       const published = await publishDashboard(page);
       reportId = published.reportId;
       await openPublished(page, reportId);
       const pubBar = page.locator('#parameterBarContainer');
       await expect(pubBar.locator('#order_date_from_range'), 'published, the same range control').toBeVisible({ timeout: 30_000 });
-      await pPublishedNumberIs(page, ids.number[0], between('2026-01-02', '2026-09-30'), 'published, the defaults');
+      await pPublishedNumberIs(page, ids.value[0], between('2026-01-02', '2026-09-30'), 'published, the defaults');
       await pubBar.locator('#order_date_from_preset').selectOption('this_month');
       await expect(pubBar.locator('#order_date_from')).toHaveValue('2026-09-01');
       await expect(pubBar.locator('#order_date_to')).toHaveValue('2026-09-30');
       await reloadDashboard(pubBar);
       // ... WHERE order_ts >= DATE '2026-09-01' AND order_ts < DATE '2026-10-01'  -> 938
-      await pPublishedNumberIs(page, ids.number[0], between('2026-09-01', '2026-09-30'),
+      await pPublishedNumberIs(page, ids.value[0], between('2026-09-01', '2026-09-30'),
         'published, this month is the data\'s month');
     });
   } finally {
@@ -7888,7 +7888,7 @@ test('(canvas mechanics) M104 A number tile shows the value field the author pic
       const stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.field === 'qty_sum');
       expect(stored[0].displayConfig.field, 'the canvas keeps the pick').toBe('qty_sum');
       let numbers: string[] = [];
-      await expect.poll(async () => (numbers = (await getCanvasComponentIds(page, canvasId)).number ?? []).length,
+      await expect.poll(async () => (numbers = (await getCanvasComponentIds(page, canvasId)).value ?? []).length,
         { message: 'the saved canvas names the tile', timeout: 30_000, intervals: [1_000] }).toBe(1);
       const published = await publishDashboard(page);
       reportId = published.reportId;
@@ -7983,7 +7983,7 @@ test('(canvas mechanics) M105 A map of US states', async () => {
 
       // The region, the location and the metric, as the canvas stores them.
       const stored = await eStoredWidgets(page, canvasId,
-        (w) => w[0]?.type === 'map' && w[0]?.displayConfig?.region === 'us_states' && w[0]?.displayConfig?.metric === 'orders');
+        (w) => w[0]?.type === 'map' && w[0]?.displayConfig?.region === 'us_states' && w[0]?.displayConfig?.field === 'orders');
       expect(stored[0].displayConfig).toMatchObject({ mapType: 'region', region: 'us_states', regionField: 'state', field: 'orders' });
 
       // + Published: the same US map, the same states with the same numbers.
@@ -8103,7 +8103,7 @@ test('(canvas mechanics) M106 A slicer picking one value at a time, with its lab
       }, { message: 'the saved canvas names the slicer after its field', timeout: 30_000, intervals: [1_000] })
         .toMatch(/^slicer_channel_[^,]+$/);
       const ids = await getCanvasComponentIds(page, canvasId);
-      const pubKpi = ids.number[0];
+      const pubKpi = ids.value[0];
       const pubSlicer = ids['slicer'][0];
 
       // ── The same slicer, published ────────────────────────────────────────
@@ -8393,9 +8393,9 @@ test('(canvas mechanics) M108 A table row and a map region filter the dashboard,
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
-        return (ids.number ?? []).length === 1 && (ids.tabulator ?? []).length === 1 && (ids.map ?? []).length === 1;
+        return (ids.value ?? []).length === 1 && (ids.tabulator ?? []).length === 1 && (ids.map ?? []).length === 1;
       }, { message: 'the saved canvas names the KPI, the table and the map', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      const pubKpi = ids.number[0];
+      const pubKpi = ids.value[0];
       const pubTable = ids.tabulator[0];
       const pubMap = ids.map[0];
       const published = await publishDashboard(page);

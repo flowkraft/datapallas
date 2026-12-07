@@ -305,7 +305,7 @@ export async function getCanvasComponentIds(
 
 /** The id a published tile of each widget type is drawn under: `<prefix>-<its component id>`. */
 export const PUBLISHED_TILE_ID: Record<string, string> = {
-  number: 'widgetValue',
+  value: 'widgetValue',
   trend: 'widgetTrend',
   gauge: 'widgetGauge',
   progress: 'widgetProgress',
