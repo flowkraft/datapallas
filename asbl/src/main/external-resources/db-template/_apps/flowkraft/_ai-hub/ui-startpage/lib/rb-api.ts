@@ -103,11 +103,11 @@ export async function fetchAiPromptText(promptId: string): Promise<string> {
 // --- DSL text ---
 
 /** A widget's options as DSL text (`POST /api/dsl/{kind}/serialize`). */
-export async function serializeDsl(kind: string, options: unknown, priorDslCode?: string): Promise<string> {
+export async function serializeDsl(kind: string, options: unknown): Promise<string> {
   const res = await fetch(`${RB_BASE}/dsl/${kind}/serialize`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(priorDslCode === undefined ? { options } : { options, priorDslCode }),
+    body: JSON.stringify({ options }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const answer = await res.json();

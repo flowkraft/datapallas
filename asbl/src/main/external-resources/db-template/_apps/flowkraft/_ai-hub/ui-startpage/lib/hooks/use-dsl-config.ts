@@ -85,7 +85,7 @@ export function useDslConfig<W extends DslWidgetType>(
 
   const getDslText = useCallback(async (): Promise<string> => {
     try {
-      const dslCode = await serializeDsl(widgetType, config, "");
+      const dslCode = await serializeDsl(widgetType, config);
       setError(null);
       return dslCode;
     } catch (e) {
