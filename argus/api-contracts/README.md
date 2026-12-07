@@ -865,6 +865,13 @@ CLI and REST:
   time caps in REST (`QueriesService:103-139`); the CLI's schema fetch writes the schema cache, REST's does not; the CLI
   can save an OAuth token, REST never does; inline test-email reuses the connection path segment as a report id
   (`ConnectionsService:149-161`); ~~a cancelled job is "failed" in REST and "cancelled" in the CLI~~ (fixed, TODO 18).
+- ~~A connection copied with Duplicate stored the mask `******` as its password (an email's OAuth2 refresh token too):
+  `PUT /api/connections/{connectionId}` put a masked secret back only from the file being saved, and a copy has none
+  (since f14c385d).~~ (fixed, the e2e loop before 16.7.3, the owner's OK of 2026-12-07 18:32Z: the PUT takes `copyOf?`,
+  the connection a new one is a copy of. A secret sent as the mask is the saved one, of the file being saved or else of
+  `copyOf`'s, only while the server it goes to (host, port, a JDBC URL; for an email's refresh token also its provider,
+  client, tenant and token URL) and the user stay the saved one's; else a 400 asks for it, and the mask is never stored.
+  An edit that points a connection at another server types its password again.)
 - ~~Three ways into the engine: `DocumentBurster.execute` (logs and log archive), `new MainProgram()` (services: no
   start or end line, no archive), a launcher process (feature-request).~~ (fixed, TODO 18: one, `DocumentBurster.execute`)
 - Job tracking lives only in REST, in memory, 100 jobs (`JobStore:25`). ~~Resumes and polling-folder bursts are not

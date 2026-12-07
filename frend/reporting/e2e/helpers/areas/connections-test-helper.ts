@@ -228,9 +228,18 @@ export class ConnectionsTestHelper {
       .typeText('777')
       .pageShouldContainText('Create Email Connection')
       .click('#btnOKConfirmationConnectionModal')
+      // the copy is on another server: its source's password (shown ******) is not carried over, the user types one
+      .waitOnToastToBecomeVisible('error', 'Type the password again')
+      .click('#smtpPassword')
+      .typeText('${var3} Duplicated')
+      .click('#btnOKConfirmationConnectionModal')
       .waitOnElementToHaveText(
         `#${newConnectionFileName} td:first-child`,
         `${newConnectionName}`,
+      )
+      .fileContentShouldContain(
+        `${process.env.PORTABLE_EXECUTABLE_DIR}/${PATHS.CONFIG_PATH}/connections/eml-${_.kebabCase(newConnectionName)}.xml`,
+        '<userpassword>${var3} Duplicated</userpassword>',
       )
       .gotoConnections()
       .waitOnElementToHaveText(
@@ -629,14 +638,17 @@ export class ConnectionsTestHelper {
           '/db/sample-northwind-duckdb-test/northwind-test.duckdb',
         );
     } else {
-      // For server-based databases (PostgreSQL, MySQL, ClickHouse, etc.), update host and port
+      // For server-based databases (PostgreSQL, MySQL, ClickHouse, etc.), update host and port; on another server
+      // the saved password is not kept, so it is typed again
       sequence = sequence
         .click('#dbHost')
         .typeText('')
         .typeText('db.example.com')
         .click('#dbPort')
         .typeText('')
-        .typeText('5433');
+        .typeText('5433')
+        .click('#dbPassword')
+        .typeText(ConnectionsTestHelper.dbServerConnDefaults(dbVendor).pass);
     }
 
     // Complete the update sequence
@@ -670,7 +682,7 @@ export class ConnectionsTestHelper {
     // This will be the code/ID of the newly created duplicated connection based on the new unique name.
     const newDuplicateConnectionCode = `db-${_.kebabCase(newNameForDuplicate)}-${dbVendor}`;
 
-    return (
+    const steps = (
       ft
         .gotoConnections()
         .clickAndSelectTableRow(`#${originalConnectionCode}\\.xml`)
@@ -710,6 +722,21 @@ export class ConnectionsTestHelper {
           '--not used--',
         )
     );
+    // the copy's server and user are its source's: it stores the source's saved password, never the mask
+    steps.actions.push(async () =>
+      ConnectionsTestHelper.databaseCopyShouldStoreItsSourcesPassword(originalConnectionCode, newDuplicateConnectionCode),
+    );
+    return steps;
+  }
+
+  /** The password a database connection's copy stores is its source's (as stored, encrypted), never the mask. */
+  private static databaseCopyShouldStoreItsSourcesPassword(sourceCode: string, copyCode: string): void {
+    const dir = `${process.env.PORTABLE_EXECUTABLE_DIR}/${PATHS.CONFIG_PATH}/connections`;
+    const stored = (code: string) =>
+      /<userpassword>([^<]*)<\/userpassword>/.exec(fs.readFileSync(`${dir}/${code}/${code}.xml`, 'utf8'))?.[1] ?? '';
+    const copy = stored(copyCode);
+    if (copy === '******' || copy !== stored(sourceCode))
+      throw new Error(`${copyCode} stores ${copy === '******' ? 'the mask' : 'another password'}, not the password of ${sourceCode}`);
   }
 
   /**

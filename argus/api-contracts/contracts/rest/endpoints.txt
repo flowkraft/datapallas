@@ -181,7 +181,7 @@ POST /api/system/test-email-server/start | path: - | params: - | body: - | answe
 POST /api/system/test-email-server/stop | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
 POST /api/system/uninstall/chocolatey | path: - | params: - | body: - | answer: Mono<ProcessOutputResultDto>
 POST /api/system/update/apply | path: - | params: - | body: UpdateRequestDto {jobFilePath} | answer: Mono<ProcessOutputResultDto>
-PUT /api/connections/{connectionId} | path: connectionId | params: - | body: Map | answer: Mono<ResponseEntity<Void>>
+PUT /api/connections/{connectionId} | path: connectionId | params: copyOf? | body: Map | answer: Mono<ResponseEntity<Void>>
 PUT /api/connections/{connectionId}/metadata/{type} | path: connectionId, type | params: - | body: Map | answer: Mono<ResponseEntity<Void>>
 PUT /api/cubes/{cubeId} | path: cubeId | params: - | body: Map | answer: Mono<Void>
 PUT /api/canvases/{canvasId} | path: canvasId | params: - | body: CanvasRequest {connectionId, description, name, state} | answer: ResponseEntity<Map<String, Object>>

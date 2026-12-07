@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,6 +45,8 @@ import com.sourcekraft.documentburster.common.settings.model.ConnectionFileInfo;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionDatabaseSettings;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionEmailSettings;
 import com.sourcekraft.documentburster.common.settings.model.DocumentBursterSettings;
+import com.sourcekraft.documentburster.common.settings.model.ServerDatabaseSettings;
+import com.sourcekraft.documentburster.common.settings.model.ServerEmailSettings;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -182,29 +185,41 @@ public class ConnectionsController {
 
 	// ========== SAVE CONNECTION (V3.2) ==========
 
-	/** Creates or overwrites a connection, credentials included — {@code ADMIN}. */
+	/**
+	 * Creates or overwrites a connection, credentials included — {@code ADMIN}.
+	 *
+	 * <p>A secret sent as the mask (the form shows it masked, and a field nobody touched comes back the same) is the
+	 * saved one: of the file being saved, or, for a new connection, of {@code copyOf}, the connection it is a copy of
+	 * (Duplicate). It is kept only while the server it goes to and the user stay the saved one's: a connection
+	 * pointed at another server, by an edit or in a copy, has to be given its password again, or anyone who may save
+	 * a connection could send the saved password to a server of their choice. Without a saved secret to keep, the
+	 * answer is a 400: the mask itself is never stored as a secret.
+	 */
 	@PreAuthorize("hasRole('ADMIN')")
 	@Operation(summary = "Creates or replaces a connection")
 	@PutMapping(value = "/{connectionId}", consumes = MediaType.APPLICATION_JSON_VALUE)
 	public Mono<ResponseEntity<Void>> saveConnection(
 			@PathVariable String connectionId,
+			@Parameter(description = "Duplicate: the connection this new one is a copy of; a secret sent masked is taken from it")
+			@RequestParam(required = false) @Nullable String copyOf,
 			@RequestBody Map<String, Object> body) throws Exception {
 		if (isSampleConnectionCode(connectionId)) {
 			log.warn("Refused to save sample connection (read-only): {}", connectionId);
 			return Mono.just(ResponseEntity.status(HttpStatus.FORBIDDEN).<Void>build());
 		}
+		if (copyOf != null && !CONNECTION_ID.matcher(copyOf).matches())
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "copyOf is a connection id, not " + copyOf);
 		if (connectionId.startsWith("db-")) {
 			log.info("Saving database connection: {}", connectionId);
 			DocumentBursterConnectionDatabaseSettings settings =
 					objectMapper.convertValue(body, DocumentBursterConnectionDatabaseSettings.class);
 			String fullPath = connectionsService.resolveDbConnectionPath(connectionId);
-			if (settings.connection != null && settings.connection.databaseserver != null
-					&& PASSWORD_MASK.equals(settings.connection.databaseserver.userpassword)
-					&& new File(fullPath).exists()) {
-				DocumentBursterConnectionDatabaseSettings existing = reportsService.loadSettingsConnectionDatabase(fullPath);
-				if (existing != null && existing.connection != null && existing.connection.databaseserver != null) {
-					settings.connection.databaseserver.userpassword = existing.connection.databaseserver.userpassword;
-				}
+			ServerDatabaseSettings server = settings.connection != null ? settings.connection.databaseserver : null;
+			if (server != null && PASSWORD_MASK.equals(server.userpassword)) {
+				ServerDatabaseSettings saved = savedDatabaseServer(fullPath, copyOf);
+				if (saved == null || !sameDatabaseServer(server, saved) || !isSavedSecret(saved.userpassword))
+					throw secretNotGiven("password", connectionId);
+				server.userpassword = saved.userpassword;
 			}
 			reportsService.saveSettingsConnectionDatabase(settings, fullPath);
 		} else {
@@ -212,23 +227,91 @@ public class ConnectionsController {
 			DocumentBursterConnectionEmailSettings settings =
 					objectMapper.convertValue(body, DocumentBursterConnectionEmailSettings.class);
 			String filePath = connectionsService.resolveEmailConnectionPath(connectionId);
-			if (settings.connection != null && settings.connection.emailserver != null
-					&& new File(filePath).exists()) {
-				boolean userPwdMasked = PASSWORD_MASK.equals(settings.connection.emailserver.userpassword);
-				boolean refreshTokenMasked = PASSWORD_MASK.equals(settings.connection.emailserver.oauth2refreshtoken);
-				if (userPwdMasked || refreshTokenMasked) {
-					DocumentBursterConnectionEmailSettings existing = reportsService.loadSettingsConnectionEmail(filePath);
-					if (existing != null && existing.connection != null && existing.connection.emailserver != null) {
-						if (userPwdMasked)
-							settings.connection.emailserver.userpassword = existing.connection.emailserver.userpassword;
-						if (refreshTokenMasked)
-							settings.connection.emailserver.oauth2refreshtoken = existing.connection.emailserver.oauth2refreshtoken;
-					}
+			ServerEmailSettings server = settings.connection != null ? settings.connection.emailserver : null;
+			boolean passwordMasked = server != null && PASSWORD_MASK.equals(server.userpassword);
+			boolean refreshTokenMasked = server != null && PASSWORD_MASK.equals(server.oauth2refreshtoken);
+			if (passwordMasked || refreshTokenMasked) {
+				ServerEmailSettings saved = savedEmailServer(filePath, copyOf);
+				boolean sameServer = saved != null && sameEmailServer(server, saved);
+				if (passwordMasked) {
+					if (!sameServer || !isSavedSecret(saved.userpassword))
+						throw secretNotGiven("password", connectionId);
+					server.userpassword = saved.userpassword;
+				}
+				if (refreshTokenMasked) {
+					// the token is spent at the provider's token URL, and the mail it signs in goes to the SMTP server
+					if (!sameServer || !sameOAuth2Client(server, saved) || !isSavedSecret(saved.oauth2refreshtoken))
+						throw secretNotGiven("OAuth2 sign-in", connectionId);
+					server.oauth2refreshtoken = saved.oauth2refreshtoken;
 				}
 			}
 			reportsService.saveSettingsConnectionEmail(settings, filePath);
 		}
 		return Mono.just(ResponseEntity.ok().<Void>build());
+	}
+
+	/** What a connection id looks like (copyOf names a file: no folders, no "..") */
+	private static final Pattern CONNECTION_ID = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9._-]*");
+
+	/** The saved database server a masked password is kept from: the file being saved, else copyOf's; null if none. */
+	private ServerDatabaseSettings savedDatabaseServer(String fullPath, @Nullable String copyOf) throws Exception {
+		String from = fullPath;
+		if (!new File(fullPath).exists()) {
+			if (copyOf == null || copyOf.contains("..") || !(copyOf.startsWith("db-") || isSampleConnectionCode(copyOf)))
+				return null;
+			limitsService.assertDatabaseConnectionAllowed(copyOf);
+			from = connectionsService.prepareConnectionFilePath(copyOf);
+			if (from == null || !new File(from).exists())
+				return null;
+		}
+		DocumentBursterConnectionDatabaseSettings saved = reportsService.loadSettingsConnectionDatabase(from);
+		return saved != null && saved.connection != null ? saved.connection.databaseserver : null;
+	}
+
+	/** The saved email server a masked secret is kept from: the file being saved, else copyOf's; null if none. */
+	private ServerEmailSettings savedEmailServer(String filePath, @Nullable String copyOf) throws Exception {
+		String from = filePath;
+		if (!new File(filePath).exists()) {
+			if (copyOf == null || copyOf.contains("..") || copyOf.startsWith("db-") || isSampleConnectionCode(copyOf))
+				return null;
+			from = connectionsService.resolveEmailConnectionPath(copyOf);
+			if (!new File(from).exists())
+				return null;
+		}
+		DocumentBursterConnectionEmailSettings saved = reportsService.loadSettingsConnectionEmail(from);
+		return saved != null && saved.connection != null ? saved.connection.emailserver : null;
+	}
+
+	/** The password goes where it went: the same host, port and URL (a JDBC URL names its host), the same user. */
+	private static boolean sameDatabaseServer(ServerDatabaseSettings sent, ServerDatabaseSettings saved) {
+		return trimmed(sent.host).equalsIgnoreCase(trimmed(saved.host)) && trimmed(sent.port).equals(trimmed(saved.port))
+				&& trimmed(sent.url).equals(trimmed(saved.url)) && trimmed(sent.userid).equals(trimmed(saved.userid));
+	}
+
+	private static boolean sameEmailServer(ServerEmailSettings sent, ServerEmailSettings saved) {
+		return trimmed(sent.host).equalsIgnoreCase(trimmed(saved.host)) && trimmed(sent.port).equals(trimmed(saved.port))
+				&& trimmed(sent.userid).equals(trimmed(saved.userid));
+	}
+
+	private static boolean sameOAuth2Client(ServerEmailSettings sent, ServerEmailSettings saved) {
+		return trimmed(sent.oauth2provider).equals(trimmed(saved.oauth2provider))
+				&& trimmed(sent.oauth2clientid).equals(trimmed(saved.oauth2clientid))
+				&& trimmed(sent.oauth2tenantid).equals(trimmed(saved.oauth2tenantid))
+				&& trimmed(sent.oauth2tokenurl).equals(trimmed(saved.oauth2tokenurl));
+	}
+
+	private static String trimmed(@Nullable String value) {
+		return value == null ? "" : value.trim();
+	}
+
+	/** A secret there is to keep: not empty, and not the mask a bad save stored before. */
+	private static boolean isSavedSecret(@Nullable String value) {
+		return value != null && !value.isEmpty() && !PASSWORD_MASK.equals(value);
+	}
+
+	private static ResponseStatusException secretNotGiven(String what, String connectionId) {
+		return new ResponseStatusException(HttpStatus.BAD_REQUEST, "The " + what + " of " + connectionId
+				+ " was not given: type it (a saved one is kept only for the same server and user)");
 	}
 
 	// ========== TEST CONNECTIONS (V3.3) ==========

@@ -105,14 +105,17 @@ export class ConnectionsService {
     return xmlConnectionSettings;
   }
 
+  /** copyOf: Duplicate's source, whose secrets the server copies where the copy's are left masked. */
   async saveConnection(
     connectionId: string,
     xmlConnectionSettings: {
       documentburster: {};
     },
+    copyOf?: string,
   ) {
+    const query = copyOf ? `?copyOf=${encodeURIComponent(copyOf)}` : '';
     return this.apiService.put(
-      `/connections/${encodeURIComponent(connectionId)}`,
+      `/connections/${encodeURIComponent(connectionId)}${query}`,
       xmlConnectionSettings.documentburster,
     );
   }

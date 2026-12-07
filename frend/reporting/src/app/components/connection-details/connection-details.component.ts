@@ -263,6 +263,9 @@ export class ConnectionDetailsComponent implements OnInit {
     connectionType: 'email-connection',
     crudMode: 'create',
     duplicate: false,
+    /** Duplicate: the connection the new one is a copy of. Its secrets stay masked in the form; the server copies
+     * them while the copy's server and user are the source's (else it asks for them). */
+    copyOf: '',
     modalTitle: 'Create Email Connection',
     //connectionCode: '',
     //connectionName: '',
@@ -1668,6 +1671,7 @@ export class ConnectionDetailsComponent implements OnInit {
       await this.connectionsService.saveConnection(
         this.getConnectionCode(savePath),
         connectionData,
+        this.modalConnectionInfo.crudMode === 'create' ? this.modalConnectionInfo.copyOf : '',
       );
 
       // After successful save, update application state
@@ -1725,6 +1729,7 @@ export class ConnectionDetailsComponent implements OnInit {
         // Update modal state to reflect we're now in "update" mode
         this.modalConnectionInfo.crudMode = 'update';
         this.modalConnectionInfo.duplicate = false;
+        this.modalConnectionInfo.copyOf = '';
         this.modalConnectionInfo.connectionSameFilePathAlreadyExists = '';
       } else {
         // In update mode, find and mark as selected the connection that was updated
@@ -1743,8 +1748,11 @@ export class ConnectionDetailsComponent implements OnInit {
       return true;
     } catch (err) {
       console.error('[saveCurrentConnection] Error saving connection:', err);
+      // a 400: a secret left masked (******) that the server may not keep, its server or user changed
       this.messagesService.showError(
-        err.message || 'Failed to save connection file.',
+        err === 400
+          ? 'Type the password again (or sign in again): a saved one is kept only for the same server and user.'
+          : err.message || 'Failed to save connection file.',
       );
       return false;
     }
@@ -2822,6 +2830,7 @@ export class ConnectionDetailsComponent implements OnInit {
   ) {
     this.modalConnectionInfo.connectionType = connectionType;
     this.modalConnectionInfo.crudMode = crudMode;
+    this.modalConnectionInfo.copyOf = duplicate ? connectionDetails?.connectionCode || '' : '';
 
     // Sample connections are read-only — Save button will be disabled.
     // Only relevant in CRUD mode; in AI helper contexts (sqlQuery/scriptQuery/
@@ -2882,10 +2891,6 @@ export class ConnectionDetailsComponent implements OnInit {
         {
           ...selectedConnection.emailserver,
         };
-        // Clear password for duplicates — force user to enter a new one
-        if (duplicate) {
-          this.modalConnectionInfo.email.documentburster.connection.emailserver.userpassword = '';
-        }
       } else {
         this.modalConnectionInfo.email.documentburster.connection.defaultConnection =
           false;
@@ -2980,10 +2985,6 @@ export class ConnectionDetailsComponent implements OnInit {
         {
           ...selectedConnection.dbserver, // use correct property
         };
-        // Clear password for duplicates — force user to enter a new one
-        if (duplicate) {
-          this.modalConnectionInfo.database.documentburster.connection.databaseserver.userpassword = '';
-        }
 
         // Trigger schema load for update.
         // Sample connections have no on-disk XML so filePath is null;
