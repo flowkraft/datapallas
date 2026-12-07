@@ -92,9 +92,10 @@ test.describe('Agora: an agent\'s page (Hermes)', () => {
   });
 
   test('In Debug a user reads his model and context, finds and pages through his messages, and opens the tool call that wrote his board', async () => {
-    // one more exchange, more messages than a page holds (5); its own question: the one before asked him his model (round 6: the
-    // same question twice on the page)
-    await askHim(withHisCard('debug'), ASK.context, 'hermes-on-context')
+    // the messages it pages through are its own, more than a page holds (5) without the tests before it: his board's exchange
+    // (3 listed: the question and his 2 answers) and two more of its own (2 each); its own questions: the test before asked
+    // him his model (round 6: the same question twice on the page)
+    await askHim(askHim(withHisCard('debug'), ASK.messages, 'hermes-on-messages'), ASK.context, 'hermes-on-context')
       .click('[data-testid="debug-refresh"]')
       .waitOnElementToContainText('[data-testid="debug-model"]', AgoraStart.MODEL)
       .waitOnElementToContainText('[data-testid="debug-context-size"]', 'Actual')

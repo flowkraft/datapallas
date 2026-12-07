@@ -35,6 +35,7 @@ export const ASK = {
   board: 'Hermes, put the invoices page on your Kanban board.',
   model: 'Hermes, which model are you on now?',
   context: 'Hermes, how full is your context now?',
+  messages: 'Hermes, where can I read our messages again?',
   note: 'Hermes, remember where the invoices page is.',
 };
 
@@ -67,5 +68,6 @@ export const AGENT_PAGE_SCRIPTS: ScriptBook = {
     },
     { name: 'hermes-on-model', when: 'which model are you on now', turns: [{ text: 'On the model chosen for me on my page.' }] },
     { name: 'hermes-on-context', when: 'how full is your context now', turns: [{ text: 'Far from full: my Debug tab shows how much.' }] },
+    { name: 'hermes-on-messages', when: 'where can i read our messages again', turns: [{ text: 'In my Debug tab, under Messages, the newest first.' }] },
   ],
 };
