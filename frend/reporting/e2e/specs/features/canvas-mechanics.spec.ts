@@ -6624,7 +6624,7 @@ test('(canvas mechanics) M88 Tables: a totals row, search, dragged columns, high
       await expect.poll(async () => (tables = (await getCanvasComponentIds(page, canvasId)).tabulator ?? []).length,
         { message: 'the saved canvas names the table', timeout: 30_000, intervals: [1_000] }).toBe(1);
       await eStoredWidgets(page, canvasId, (w) => {
-        const dsl = w[0]?.displayConfig?.dslConfig ?? {};
+        const dsl = w[0]?.displayConfig?.dslConfig?.options ?? {};
         return dsl.rbTotals === true && dsl.movableColumns === true && dsl.columnDefaults?.headerFilter === 'input'
           && dsl.rbHighlights?.[0]?.value === largest - 1;
       });
@@ -7797,8 +7797,8 @@ test('(canvas mechanics) M103 Table highlights: a colour scale, below a value in
         { field: 'total_amount_sum', kind: 'below', value: line, color: 'green' },
       ];
       const stored = await eStoredWidgets(page, canvasId,
-        (w) => JSON.stringify(w[0]?.displayConfig?.dslConfig?.rbHighlights ?? []).includes('"green"'));
-      expect(stored[0].displayConfig.dslConfig.rbHighlights, 'the stored rules').toEqual(both);
+        (w) => JSON.stringify(w[0]?.displayConfig?.dslConfig?.options?.rbHighlights ?? []).includes('"green"'));
+      expect(stored[0].displayConfig.dslConfig.options.rbHighlights, 'the stored rules').toEqual(both);
 
       // + Published: the same scale and the same two green totals.
       let tables: string[] = [];
@@ -7824,15 +7824,15 @@ test('(canvas mechanics) M103 Table highlights: a colour scale, below a value in
         { message: 'no count is coloured any more', timeout: 30_000, intervals: [1_000] }).toBe(true);
       await expect.poll(async () => belowIn('22,163,74')(await tHighlightCells(canvasTable, 'total_amount_sum')),
         { message: 'the green totals stay', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      let left = await eStoredWidgets(page, canvasId, (w) => (w[0]?.displayConfig?.dslConfig?.rbHighlights ?? []).length === 1);
-      expect(left[0].displayConfig.dslConfig.rbHighlights, 'only the totals rule is stored').toEqual([both[1]]);
+      let left = await eStoredWidgets(page, canvasId, (w) => (w[0]?.displayConfig?.dslConfig?.options?.rbHighlights ?? []).length === 1);
+      expect(left[0].displayConfig.dslConfig.options.rbHighlights, 'only the totals rule is stored').toEqual([both[1]]);
 
       // - and the last one: nothing coloured, and no rules stored at all.
       await page.locator('[id="btnRemoveTableHighlight-total_amount_sum"]').click();
       await expect.poll(async () => unmarked(await tHighlightCells(canvasTable, 'total_amount_sum')),
         { message: 'no total is coloured any more', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      left = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.rbHighlights === undefined);
-      expect(left[0].displayConfig.dslConfig.rbHighlights, 'the rules are gone from the canvas').toBeUndefined();
+      left = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.rbHighlights === undefined);
+      expect(left[0].displayConfig.dslConfig?.options?.rbHighlights, 'the rules are gone from the canvas').toBeUndefined();
 
       // - Published again, the dashboard colours nothing either; its rows are all still there.
       const again = await publishDashboard(page);
