@@ -322,7 +322,13 @@ export class ConnectionsTestHelper {
       .inputShouldHaveValue('#fromName', '${var0} Modified')
       .inputShouldHaveValue('#fromEmailAddress', '${var1} Modified')
       .inputShouldHaveValue('#userName', '${var2} Modified')
-      .inputShouldHaveValue('#smtpPassword', '${var3} Modified')
+      // a password that is not one whole ${...} reference is a secret: the screen shows the mask, the
+      // file keeps what was typed
+      .inputShouldHaveValue('#smtpPassword', '******')
+      .fileContentShouldContain(
+        `${process.env.PORTABLE_EXECUTABLE_DIR}/${PATHS.CONFIG_PATH}/connections/eml-${_.kebabCase(connectionName)}.xml`,
+        '<userpassword>${var3} Modified</userpassword>',
+      )
       .click('#btnCloseConnectionModal');
   }
 
