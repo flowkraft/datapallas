@@ -3889,8 +3889,10 @@ print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v an
       # The loop lane serves the start page from the sources (`aihub_from_sources` above). E2E_PACKAGE
       # is what tells the two lanes apart: the task dispatch at the bottom sets it on the loop lane and
       # empties it on the release lane, which proves the image DataPallas ships. A failure here stops
-      # the run rather than quietly testing whatever image happens to be on the host.
-      if [ -n "${E2E_PACKAGE:-}" ]; then { aihub_from_sources && aihub_e2e_state && aihub_images_build; } || return 1; else app_images_build || return 1; fi
+      # the run rather than quietly testing whatever image happens to be on the host. Both lanes give the e2e's
+      # Agora its own fresh state (aihub_e2e_state), never dp-dev's.
+      if [ -n "${E2E_PACKAGE:-}" ]; then { aihub_from_sources && aihub_e2e_state && aihub_images_build; } || return 1
+      else { aihub_e2e_state && app_images_build; } || return 1; fi
     fi
     # stuck tests cost tens of minutes, not hours (plan §4 D0); read by e2e/utils/constants.ts,
     # fluent-tester.ts, utils/helpers.ts and playwright.config.ts. Unset outside this script, so
