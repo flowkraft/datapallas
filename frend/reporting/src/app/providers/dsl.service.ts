@@ -90,10 +90,10 @@ export class DslService {
 
   async parseParameters(
     groovyDslCode: string,
-    connectionCode?: string,
+    connectionId?: string,
   ): Promise<import('./configuration-repository.service').ReportParameter[]> {
     const body: any = { dslCode: groovyDslCode };
-    if (connectionCode) body.connectionCode = connectionCode;
+    if (connectionId) body.connectionId = connectionId;
     const resp = await this.apiService.post(`/dsl/reportparameters/parse`, body);
     return resp?.parameters ?? resp;
   }
