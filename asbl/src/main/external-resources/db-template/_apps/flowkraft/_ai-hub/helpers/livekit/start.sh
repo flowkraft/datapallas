@@ -5,7 +5,7 @@
 # At every start: the config is written from the environment (the compose passes the Agora's .env values):
 #   LIVEKIT_NODE_IP   the address the browsers reach this machine at (a server's public IP); not set: 127.0.0.1, a desktop install
 # Signalling on 7880 (the browsers: LIVEKIT_PUBLIC_URL in the Agora, else ws(s)://<the Agora's host>:7880), the media on TCP 7881 and
-# UDP 50000-50100 (LIVEKIT_RTC_TCP_PORT, LIVEKIT_RTC_UDP_START, LIVEKIT_RTC_UDP_END), all published by the compose. TURN is off: the
+# UDP 24500-24600 (LIVEKIT_RTC_TCP_PORT, LIVEKIT_RTC_UDP_START, LIVEKIT_RTC_UDP_END), all published by the compose. TURN is off: the
 # UDP range on the host is enough.
 set -eu
 DIR=${LIVEKIT_KEYS_DIR:-/livekit-keys}
@@ -24,8 +24,8 @@ case "$NODE_IP" in
   *[!0-9a-fA-F.:]*) echo "livekit: LIVEKIT_NODE_IP is not an IP address" >&2; exit 1 ;;
 esac
 TCP_PORT=${LIVEKIT_RTC_TCP_PORT:-7881}
-UDP_START=${LIVEKIT_RTC_UDP_START:-50000}
-UDP_END=${LIVEKIT_RTC_UDP_END:-50100}
+UDP_START=${LIVEKIT_RTC_UDP_START:-24500}
+UDP_END=${LIVEKIT_RTC_UDP_END:-24600}
 for p in "$TCP_PORT" "$UDP_START" "$UDP_END"; do
   case "$p" in
     ''|*[!0-9]*) echo "livekit: LIVEKIT_RTC_TCP_PORT, LIVEKIT_RTC_UDP_START and LIVEKIT_RTC_UDP_END must be port numbers" >&2; exit 1 ;;
