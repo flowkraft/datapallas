@@ -4754,9 +4754,12 @@ E2E_FLAGS=""
 if [ "$TASK" = "e2e" ]; then
   # host network: specs start app containers whose published ports must answer on localhost.
   # The Agora's LiveKit media ports, away from its defaults (TCP 7881, UDP 50000-50100): another LiveKit on this
-  # machine may hold those, and then the Agora does not start. The server passes its environment on to the app's
-  # compose, which publishes the ports these name (_apps/flowkraft/_ai-hub/helpers/livekit/README.md).
-  E2E_FLAGS="--network host --shm-size=2g -e LIVEKIT_RTC_TCP_PORT=7891 -e LIVEKIT_RTC_UDP_START=50200 -e LIVEKIT_RTC_UDP_END=50300"
+  # machine may hold those, and then the Agora does not start. The UDP range sits below the ephemeral port ranges
+  # (Linux 32768-60999, Windows 49152-65535), where any process's unbound UDP socket may take one of its ports: the e2e
+  # server's own did (2026-12-08, 50256 of 50200-50300 'address already in use', every later Agora start failed). The
+  # server passes its environment on to the app's compose, which publishes the ports these name
+  # (_apps/flowkraft/_ai-hub/helpers/livekit/README.md).
+  E2E_FLAGS="--network host --shm-size=2g -e LIVEKIT_RTC_TCP_PORT=7891 -e LIVEKIT_RTC_UDP_START=31200 -e LIVEKIT_RTC_UDP_END=31300"
 fi
 # The "How it was built" pictures: the helpers write them next to the docs site checkout as it sits beside this
 # repo on a developer's machine (<parent of the repo>/kraft-src-company-biz/...); here that folder is the docs
