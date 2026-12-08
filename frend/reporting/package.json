@@ -104,7 +104,7 @@
     "custom:dev-watch-backend": "node scripts-dev/dev-watch-backend.js",
     "custom:dev-refresh-content": "node scripts-dev/dev-refresh-content.js",
     "custom:dev-watch-content": "node scripts-dev/dev-watch-content.js",
-    "custom:start-server": "cd ../../bkend/server && mvn spring-boot:run -Dspring-boot.run.workingDirectory=../../frend/reporting/testground/e2e -Dspring-boot.run.jvmArguments=\"-DSERVE_WEB=true -Dorg.springframework.boot.logging.LoggingSystem=org.springframework.boot.logging.log4j2.Log4J2LoggingSystem -DPORTABLE_EXECUTABLE_DIR=. -Dserver.port=9090\"",
+    "custom:start-server": "cd ../../bkend/server && mvn spring-boot:run -Dspring-boot.run.optimizedLaunch=false -Dspring-boot.run.workingDirectory=../../frend/reporting/testground/e2e -Dspring-boot.run.jvmArguments=\"-DSERVE_WEB=true -Dorg.springframework.boot.logging.LoggingSystem=org.springframework.boot.logging.log4j2.Log4J2LoggingSystem -DPORTABLE_EXECUTABLE_DIR=. -Dserver.port=9090\"",
     "_custom:start-server": "npx gulp e2e-package-javastuff-if-needed && npm run custom:compile-and-stage-backend-jars && npm run _custom:compile-server && npm run custom:start-server",
     "_custom:start-ui-web": "npm run _custom:ng:serve-open",
     "_custom:start-ui-electron": "cross-env NG_DEBUG=true ENABLE_DEVELOPMENT_FEATURES=true PORTABLE_EXECUTABLE_DIR=testground/e2e npm-run-all -p _custom:ng:serve:electron electron:serve",
