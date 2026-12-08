@@ -16,8 +16,13 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.AfterEach;
@@ -218,6 +223,38 @@ class MachineTokensTest {
 		// then
 		assertNull(signedInWith(first.token()));
 		assertEquals(List.of("ROLE_JOB_OPERATOR", "ROLE_DASHBOARD_VIEWER"), namesOf(signedInWith(second.token())));
+	}
+
+	@Test
+	void aBurstOfRequestsFromOneCallerIsAllSignedInWhileItsUseIsNoted() throws Exception {
+		// given: a page's components load at once and each calls with the portal's token, whose last use is old
+		// enough to be noted again
+		IssuedToken issued = tokens.issue("next-portal", "REPORT_AUTHOR");
+		ExecutorService callers = Executors.newFixedThreadPool(16);
+		try {
+			for (int burst = 0; burst < 20; burst++) {
+				try (Connection conn = database.getConnection(); Statement st = conn.createStatement()) {
+					st.executeUpdate("UPDATE api_token SET last_used_at = NULL");
+				}
+				CountDownLatch go = new CountDownLatch(1);
+				List<Future<Optional<MachineToken>>> calls = new ArrayList<>();
+				for (int i = 0; i < 16; i++)
+					calls.add(callers.submit(() -> {
+						go.await();
+						return tokens.accept(issued.token());
+					}));
+
+				// when
+				go.countDown();
+
+				// then
+				for (Future<Optional<MachineToken>> call : calls)
+					assertTrue(call.get().isPresent(), "a request of burst " + burst + " was refused");
+			}
+		} finally {
+			callers.shutdownNow();
+		}
+		assertNotNull(tokens.list().get(0).lastUsedAt());
 	}
 
 	/** Who the real filter signs in for a request sending this X-API-Key, or null for nobody. */

@@ -188,6 +188,8 @@ public class MachineTokens {
 		if (token == null || !token.startsWith(TOKEN_PREFIX))
 			return Optional.empty();
 
+		MachineToken found;
+		long id;
 		try (Connection conn = db.getConnection();
 				PreparedStatement ps = conn.prepareStatement("SELECT id, label, scopes, created_at, last_used_at "
 						+ "FROM api_token WHERE token_hash = ? AND revoked = 0 "
@@ -196,15 +198,20 @@ public class MachineTokens {
 			try (ResultSet rs = ps.executeQuery()) {
 				if (!rs.next())
 					return Optional.empty();
-				MachineToken found = tokenOf(rs);
-				if (noting && isStale(found.lastUsedAt()))
-					noteUse(conn, rs.getLong("id"));
-				return Optional.of(found);
+				found = tokenOf(rs);
+				id = rs.getLong("id");
 			}
 		} catch (SQLException e) {
 			log.error("Could not check a machine token", e);
 			return Optional.empty();
 		}
+		// The use is noted after the read has ended, in its own statement. Written while the read was still open, it
+		// turned that read into a write: when parallel requests of one caller came in, the first committed its note
+		// and SQLite refused the others at once (SQLITE_BUSY, the busy timeout does not apply), and a good token was
+		// refused. Noting a use is bookkeeping: if it fails, the caller is still signed in.
+		if (noting && isStale(found.lastUsedAt()))
+			noteUse(id, found.name());
+		return Optional.of(found);
 	}
 
 	/** The authorities a token's role grants: the role and every weaker person role, or {@link #EMBED_ISSUER} alone. */
@@ -242,11 +249,14 @@ public class MachineTokens {
 				.isBefore(LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(LAST_USED_MINUTES));
 	}
 
-	private static void noteUse(Connection conn, long id) throws SQLException {
-		try (PreparedStatement ps = conn.prepareStatement(
-				"UPDATE api_token SET last_used_at = datetime('now') WHERE id = ?")) {
+	private void noteUse(long id, String name) {
+		try (Connection conn = db.getConnection();
+				PreparedStatement ps = conn.prepareStatement(
+						"UPDATE api_token SET last_used_at = datetime('now') WHERE id = ?")) {
 			ps.setLong(1, id);
 			ps.executeUpdate();
+		} catch (SQLException e) {
+			log.warn("Could not note the use of the machine token '{}': {}", name, e.getMessage());
 		}
 	}
 
