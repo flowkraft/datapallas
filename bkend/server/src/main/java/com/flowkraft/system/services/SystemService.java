@@ -48,6 +48,7 @@ import com.sourcekraft.documentburster.utils.Utils;
 
 
 import io.netty.channel.ChannelOption;
+import io.netty.resolver.DefaultAddressResolverGroup;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.Marshaller;
 import jakarta.xml.bind.Unmarshaller;
@@ -294,11 +295,21 @@ public class SystemService {
 	 * that lands while the answer is arriving leaves the body's error with nobody to take it: Reactor logs it
 	 * as an ERROR ("Operator called default onErrorDropped", the body "released already due to
 	 * cancellation"), and a non-empty errors.log blocks the next job.
+	 *
+	 * <p>Names are looked up by the JVM, as for every other connection this server makes. Reactor Netty's own DNS
+	 * resolver keeps one UDP socket open per event loop (one per CPU core) for the life of the server, each on a
+	 * port the system picks from its ephemeral range: a port another program (the Agora's LiveKit) may then not
+	 * bind.
 	 */
 	static WebClient webClientTimingOutAfter(Duration timeout) {
-		HttpClient httpClient = HttpClient.create()
+		return WebClient.builder().clientConnector(new ReactorClientHttpConnector(httpClientTimingOutAfter(timeout)))
+				.build();
+	}
+
+	/** The HTTP client of {@link #webClientTimingOutAfter(Duration)}. */
+	static HttpClient httpClientTimingOutAfter(Duration timeout) {
+		return HttpClient.create().resolver(DefaultAddressResolverGroup.INSTANCE)
 				.option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) timeout.toMillis()).responseTimeout(timeout);
-		return WebClient.builder().clientConnector(new ReactorClientHttpConnector(httpClient)).build();
 	}
 
 	/**
