@@ -74,7 +74,10 @@ public class JobManScheduler {
 
 		messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS, execStatsMessageInfo);
 
+		// The count first, then the sizes: a push counting a clear measured the files after that clear.
+		long logFilesEmptied = logsService.logFilesEmptied();
 		execStatsMessageInfo = new WebSocketJobsExecutionStatsInfo("stats.logs", logsService.ls());
+		execStatsMessageInfo.setLogFilesEmptied(logFilesEmptied);
 		messagingTemplate.convertAndSend(Constants.WS_TOPIC_EXECUTION_STATS, execStatsMessageInfo);
 
 	}

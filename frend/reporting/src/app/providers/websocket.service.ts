@@ -282,15 +282,24 @@ export class WebSocketService extends WebSocketEndpoint {
     return this.logsSubjects.get(fileName).asObservable();
   }
 
+  // The server counts the log files it empties and every stats.logs push says how many it had emptied
+  // before measuring the files. A push measured before this app's own clear finished still carries the
+  // old sizes; it is dropped, so it cannot mark the logs dirty again after the clear.
+  private logFilesEmptiedSeen = 0;
+  private logFilesEmptiedByOwnClear = 0;
+
   async clearLogs(logFileName?: string) {
+    const emptiedBefore = this.logFilesEmptiedSeen;
     if (logFileName) {
       await this.apiService.delete(`/jobs/logs/${logFileName}`);
+      this.logFilesEmptiedByOwnClear = emptiedBefore + 1;
     } else {
       const logsFiles = ['errors.log', 'warnings.log', 'info.log'];
 
       for (const logFile of logsFiles) {
         await this.apiService.delete(`/jobs/logs/${logFile}`);
       }
+      this.logFilesEmptiedByOwnClear = emptiedBefore + logsFiles.length;
       await this.checkLogsFolder();
     }
 
@@ -565,7 +574,7 @@ export class WebSocketService extends WebSocketEndpoint {
     if (message.eventType === 'stats.jobs')
       this.handleExecutionStatsJobsEvent(message.filesPayload);
     else if (message.eventType === 'stats.logs')
-      this.handleExecutionStatsLogsEvent(message.filesPayload);
+      this.handleExecutionStatsLogsEvent(message.filesPayload, message.logFilesEmptied);
     else if (message.eventType.startsWith('on.process.'))
       this.handleExecutionStatsOnProcessEvent(
         message.exitValue,
@@ -578,7 +587,13 @@ export class WebSocketService extends WebSocketEndpoint {
       fileName: string;
       fileSize: number;
     }[],
+    logFilesEmptied: number,
   ) => {
+    // A smaller count than already seen: the server started again and counts from 0.
+    if (logFilesEmptied < this.logFilesEmptiedSeen) this.logFilesEmptiedByOwnClear = 0;
+    this.logFilesEmptiedSeen = logFilesEmptied;
+    // Measured before this app's own clear finished: the sizes are from before it.
+    if (logFilesEmptied < this.logFilesEmptiedByOwnClear) return;
     //console.log(`logsEventDetails 1 = ${JSON.stringify(logsEventDetails)}`);
     this.executionStatsService.logStats.foundDirtyLogFiles = false;
     const allLogFiles = logsEventDetails;

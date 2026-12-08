@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import org.apache.commons.lang3.StringUtils;
@@ -20,6 +21,17 @@ public class LogsService {
 
 	@Autowired
 	LogTailingService logTailingService;
+
+	/**
+	 * How many log files have been emptied since the server started. The statistics push reads it before it
+	 * reads the files' sizes, so a push whose count already includes a clear measured the files after it; the
+	 * app uses that to drop a push measured before its own clear finished.
+	 */
+	private final AtomicLong logFilesEmptied = new AtomicLong();
+
+	public long logFilesEmptied() {
+		return logFilesEmptied.get();
+	}
 
 	public Stream<FileInfo> ls() throws Exception {
 
@@ -72,6 +84,7 @@ public class LogsService {
 
 		logTailingService.stopTailer(logFileName);
 		Utils.emptyFile(AppPaths.LOGS_DIR_PATH + "/" + logFileName);
+		logFilesEmptied.incrementAndGet();
 		logTailingService.startTailer(logFileName);
 
 	}
