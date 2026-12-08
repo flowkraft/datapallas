@@ -57,31 +57,23 @@ quartz.autoStartup: true
 datapallas:
   embed:
     reports: charts-examples,dashboard-cfo,par-employee-hire-dates,piv-examples,piv-northwind-warehouse-browser,piv-northwind-warehouse-duckdb,piv-northwind-warehouse-clickhouse,rep-employee-payslip,tab-examples
+# Spring Liquibase configuration (enabled when ENABLE_LIQUIBASE_GROOVY_MIGRATIONS=true)
+ENABLE_LIQUIBASE_GROOVY_MIGRATIONS: false
+spring:
+  liquibase:
+    enabled: ${ENABLE_LIQUIBASE_GROOVY_MIGRATIONS:false}
+    change-log: classpath:db/migration/changelog.groovy
+
+# SQLite datasource configuration
+# DB_CREATE: 'none' when Liquibase handles migrations, 'update' for GORM auto-schema
 dataSource:
   driverClassName: org.sqlite.JDBC
-  dialect: org.hibernate.community.dialect.SQLiteDialect
-  username: sa
-  password: ''
-  pooled: true
-  jmxExport: true
-environments:
-  development:
-    dataSource:
-      dbCreate: update
-      url: jdbc:sqlite:./data/flowkraft-dev.db
-  test:
-    dataSource:
-      dbCreate: update
-      url: jdbc:sqlite:./data/flowkraft-test.db
-  production:
-    dataSource:
-      dbCreate: update
-      url: jdbc:sqlite:/app/data/flowkraft.db
+  dbCreate: ${DB_CREATE:update}
+  url: jdbc:sqlite:${DB_PATH:/app/db/sample-northwind-sqlite/northwind.db}
+  username:
+  password:
 hibernate:
-  cache:
-    queries: false
-    use_second_level_cache: false
-    use_query_cache: false
+  dialect: org.sqlite.hibernate.dialect.SQLiteDialect
 
 # ===================================================================
 # KEYCLOAK AUTHENTICATION (DISABLED BY DEFAULT)
