@@ -2846,7 +2846,7 @@ return ctx.dbSql.rows(sql)`,
 
       await page.goto(d22Url);
       await page.waitForLoadState('networkidle');
-      await expectPublishedTiles(page, d22Ids, { pivot: 1, map: 1, number: 1 });
+      await expectPublishedTiles(page, d22Ids, { pivot: 1, map: 1, value: 1 });
 
       // Total revenue KPI: the full Northwind order dataset drives a positive revenue total
       const d22NumId = (d22Ids['value'] ?? [])[0];
