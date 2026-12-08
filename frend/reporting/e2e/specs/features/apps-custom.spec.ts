@@ -869,6 +869,11 @@ for (const app of APPS) {
           await scaffoldCustomApp(firstPage, app.seedTemplateId);
           await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), app.id);
 
+          // Starting the portal filled the logs with its Docker build, and with dirty logs the app refuses
+          // to test the connection in the next scaffold ('Log files are not empty'): Clear Logs first, as
+          // burstPushReport does after the same start.
+          await new FluentTester(firstPage).gotoReportGenerationScreen().clearLogs();
+
           // Start the bkend (shares the dir; its cron marks overdue on startup + on schedule).
           await scaffoldCustomApp(firstPage, 'app-billing-portal-bkend');
           await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), 'billing-portal-bkend');

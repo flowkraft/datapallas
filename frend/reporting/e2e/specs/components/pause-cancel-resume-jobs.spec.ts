@@ -176,7 +176,7 @@ const _splitVerifyBigFile = (
       // Resume is refused while the logs are not empty: the information dialog
       // ("You need to press the Clear Logs button first"), whose OK is clicked next
       .waitOnInfoDialogToBecomeVisible()
-      .clickYesDoThis()
+      .clickOkOnInfoDialog()
       .click('#btnClearLogsBurstReportsTab')
       .clickYesDoThis()
       // Clear Logs has finished only when the logs viewer is gone: it shows exactly

@@ -1449,7 +1449,7 @@ export class ConnectionsTestHelper {
     if (!isFileBased) {
       ft = ft
         .infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .click('#btnClearLogsDbConnection')
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()

@@ -303,9 +303,23 @@ export class FluentTester implements PromiseLike<void> {
     return this;
   }
 
+  /**
+   * Answers Yes to the question on screen: the confirmation dialog's Yes, or the OK of a modal that asks
+   * (a new template, a variable). An information dialog is no question: when one is open instead, e.g. the
+   * refusal 'Log files are not empty', this fails with its text instead of pressing its OK and going on as
+   * if the action had been confirmed. An information dialog is closed with clickOkOnInfoDialog().
+   */
   public clickYesDoThis(): FluentTester {
+    const action = (): Promise<void> => this.doClickYesDoThis();
+
+    this.actions.push(action);
+    return this;
+  }
+
+  /** Closes the information dialog on screen with its OK. */
+  public clickOkOnInfoDialog(): FluentTester {
     const action = (): Promise<void> =>
-      this.doClick(Constants.BTN_CONFIRM_SELECTOR + ':visible');
+      this.doClick(Constants.BTN_INFO_DIALOG_OK_SELECTOR + ':visible');
 
     this.actions.push(action);
     return this;
@@ -2306,6 +2320,20 @@ export class FluentTester implements PromiseLike<void> {
     this.focusedElement = this.window.locator(selector);
 
     return this.focusedElement.click();
+  }
+
+  private async doClickYesDoThis(): Promise<void> {
+    const yesSelector = `${Constants.BTN_CONFIRM_SELECTOR}:not(${Constants.BTN_INFO_DIALOG_OK_SELECTOR}):visible`;
+    const yes = this.window.locator(yesSelector);
+    const infoDialogOk = this.window.locator(`${Constants.BTN_INFO_DIALOG_OK_SELECTOR}:visible`);
+    // Whichever shows first: the question, or an information dialog in its place.
+    await yes.or(infoDialogOk).first().waitFor({ state: 'visible' });
+    if ((await yes.count()) === 0) {
+      throw new Error(
+        `clickYesDoThis: there is no question to answer Yes, the app shows the information "${await this.openDialogText()}"`,
+      );
+    }
+    return this.doClick(yesSelector);
   }
 
   protected async doClickElementContainingText(text: string): Promise<void> {

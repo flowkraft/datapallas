@@ -615,7 +615,7 @@ test.describe('', async () => {
         .waitOnElementToBecomeVisible('#btnClearLogsConnection')
         .waitOnElementToBecomeEnabled('#btnClearLogsConnection')
         .infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .waitOnConfirmDialogToBecomeInvisible()
         .click('#btnClearLogsConnection')
         .clickYesDoThis()
@@ -979,7 +979,7 @@ test.describe('', async () => {
 
         if (!isFileBasedVendor(dbVendor)) {
           ft = ft.infoDialogShouldBeVisible()
-            .clickYesDoThis()
+            .clickOkOnInfoDialog()
             .click('#btnClearLogsDbConnection')
             .confirmDialogShouldBeVisible()
             .clickYesDoThis()
@@ -1160,7 +1160,7 @@ test.describe('', async () => {
 
         if (!isFileBasedVendor(dbVendor)) {
           ft = ft.infoDialogShouldBeVisible()
-            .clickYesDoThis()
+            .clickOkOnInfoDialog()
             .click('#btnClearLogsDbConnection')
             .confirmDialogShouldBeVisible()
             .clickYesDoThis()
@@ -1342,7 +1342,7 @@ test.describe('', async () => {
 
         if (!isFileBasedVendor(dbVendor)) {
           ft = ft.infoDialogShouldBeVisible()
-            .clickYesDoThis()
+            .clickOkOnInfoDialog()
             .click('#btnClearLogsDbConnection')
             .confirmDialogShouldBeVisible()
             .clickYesDoThis()
@@ -1537,7 +1537,7 @@ test.describe('', async () => {
 
         if (!isFileBasedVendor(dbVendor)) {
           ft = ft.infoDialogShouldBeVisible()
-            .clickYesDoThis()
+            .clickOkOnInfoDialog()
             .click('#btnClearLogsDbConnection')
             .confirmDialogShouldBeVisible()
             .clickYesDoThis()
@@ -1760,7 +1760,7 @@ test.describe('', async () => {
 
         if (!isFileBasedVendor(dbVendor)) {
           ft = ft.infoDialogShouldBeVisible()
-            .clickYesDoThis()
+            .clickOkOnInfoDialog()
             .click('#btnClearLogsDbConnection')
             .confirmDialogShouldBeVisible()
             .clickYesDoThis()

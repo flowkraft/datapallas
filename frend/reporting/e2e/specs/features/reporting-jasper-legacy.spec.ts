@@ -878,7 +878,7 @@ function createDbConnection(
     if (clearLogs) {
       ft = ft
         .infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .click('#btnClearLogsDbConnection')
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()

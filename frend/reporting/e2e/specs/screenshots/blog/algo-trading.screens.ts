@@ -679,7 +679,7 @@ electronBeforeAfterAllTest(
         .waitOnElementToBecomeEnabled('#btnTestDbConnection')
         .click('#btnTestDbConnection')
         .infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .click('#btnClearLogsDbConnection')
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()

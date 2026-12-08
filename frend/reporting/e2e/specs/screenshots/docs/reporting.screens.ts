@@ -2004,7 +2004,7 @@ electronBeforeAfterAllTest(
         .waitOnElementToBecomeVisible('#btnTestSqlQuery')
         .click('#btnTestSqlQuery')
         .infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .click('#btnClearLogs')
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()

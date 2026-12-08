@@ -35,6 +35,8 @@ export class Constants {
 
   static BTN_CONFIRM_SELECTOR = '.dburst-button-question-confirm';
   static BTN_DECLINE_SELECTOR = '.dburst-button-question-decline';
+  // The information dialog's OK; it has the confirm class too, but it answers no question.
+  static BTN_INFO_DIALOG_OK_SELECTOR = '#btnInfoDialogOK';
 
   static CHECK_PROCESSING_JAVA = 'check-java';
   static CHECK_PROCESSING_STATUS_BAR = 'check-status-bar';

@@ -547,7 +547,7 @@ test.describe('DataPallas - Dashboard Report E2E', async () => {
         .waitOnElementToBecomeVisible('#btnTestScript')
         .click('#btnTestScript')
         .infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .click('#btnClearLogs')
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()

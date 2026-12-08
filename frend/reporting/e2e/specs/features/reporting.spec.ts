@@ -1705,7 +1705,7 @@ function configureAndRunReportGeneration2(
 
           ft = ft.click('#btnTestDbConnection')
             .infoDialogShouldBeVisible()
-            .clickYesDoThis()
+            .clickOkOnInfoDialog()
             .click('#btnClearLogsDbConnection')
             .confirmDialogShouldBeVisible()
             .clickYesDoThis()
@@ -1932,7 +1932,7 @@ function configureAndRunReportGeneration2(
       .waitOnElementToBecomeVisible(ids.test)
       .click(ids.test)
       .infoDialogShouldBeVisible()
-      .clickYesDoThis()
+      .clickOkOnInfoDialog()
       .click('#btnClearLogs')
       .confirmDialogShouldBeVisible()
       .clickYesDoThis()
@@ -2239,7 +2239,7 @@ function createDbConnection(
     if (clearLogs) {
 
       ft = ft.infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .click('#btnClearLogsDbConnection')
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()

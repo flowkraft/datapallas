@@ -720,7 +720,7 @@ electronBeforeAfterAllTest(
       await ft
         .click('#btnTestDbConnection')
         .infoDialogShouldBeVisible()
-        .clickYesDoThis()
+        .clickOkOnInfoDialog()
         .click('#btnClearLogsDbConnection')
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()
