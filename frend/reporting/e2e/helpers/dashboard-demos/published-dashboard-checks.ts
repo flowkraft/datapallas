@@ -891,6 +891,9 @@ export async function assertChartsFillTheirTiles(root: Locator, context: string)
 /** A map tile, as rb-map asks OpenStreetMap for one. */
 const OSM_TILE = /^https:\/\/([a-c]\.)?tile\.openstreetmap\.org\//;
 
+/** Chromium's error for a request it dropped because the machine's network changed under it. */
+const NETWORK_CHANGED = 'net::ERR_NETWORK_CHANGED';
+
 /** What a page complained about while a test was using it. */
 export interface ErrorWatch {
   /** Nothing was logged as an error and nothing failed to load. */
@@ -902,7 +905,8 @@ export interface ErrorWatch {
 
 /**
  * Watch a page for the errors a reader would never see but a broken dashboard leaves behind: a
- * console error, an uncaught exception, a request that came back 4xx or 5xx.
+ * console error, an uncaught exception, a request that came back 4xx or 5xx, or that got no answer
+ * (one the network dropped and that was then asked again and answered excepted).
  *
  * A dialog is a failure too, and deliberately so: a value out of a URL must never become script
  * (TODO 5f), so a page that opens one has run something it was handed.
@@ -910,11 +914,31 @@ export interface ErrorWatch {
 export function watchForErrors(page: Page): ErrorWatch {
   const messages: string[] = [];
 
+  // A request the browser dropped because the machine's network changed under it is asked once more
+  // by the web components (rb-client's fetchOnceMoreIfUnanswered). When that same request is then
+  // answered, the reader saw the widget drawn and nothing failed: the drop, and the browser's own
+  // "Failed to load resource" line about it, are let go. A drop that is not answered afterwards stays
+  // a failure, and every other failure of that request too.
+  const droppedNotYetAnswered: string[] = [];
+  const answeredDropsAwaitingTheirConsoleLine: string[] = [];
+  const removeOne = (line: string): boolean => {
+    const at = messages.indexOf(line);
+    if (at >= 0) messages.splice(at, 1);
+    return at >= 0;
+  };
+
   // A console error carries where it came from: "Failed to load resource" names its URL nowhere
   // else, and a refusal a test asked for is forgiven by what was refused.
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     const where = message.location()?.url ?? '';
+    if (message.text() === `Failed to load resource: ${NETWORK_CHANGED}`) {
+      const answered = answeredDropsAwaitingTheirConsoleLine.indexOf(where);
+      if (answered >= 0) {
+        answeredDropsAwaitingTheirConsoleLine.splice(answered, 1);
+        return;
+      }
+    }
     messages.push(`console: ${message.text()}${where ? ` [${where}]` : ''}`);
   });
   page.on('pageerror', (error) => messages.push(`uncaught: ${error.message}`));
@@ -926,11 +950,21 @@ export function watchForErrors(page: Page): ErrorWatch {
     // A map tile the map stopped loading is the map's own doing: Leaflet cancels the tiles of a
     // zoom it has moved on from (its box settling to its size moves it), and nothing failed.
     if (OSM_TILE.test(request.url()) && request.failure()?.errorText === 'net::ERR_ABORTED') return;
+    if (request.failure()?.errorText === NETWORK_CHANGED)
+      droppedNotYetAnswered.push(`${request.method()} ${request.url()}`);
     messages.push(`failed: ${request.method()} ${request.url()} (${request.failure()?.errorText})`);
   });
   page.on('response', (response) => {
     if (response.status() >= 400)
       messages.push(`${response.status()}: ${response.request().method()} ${response.url()}`);
+    const asked = `${response.request().method()} ${response.url()}`;
+    const dropped = droppedNotYetAnswered.indexOf(asked);
+    if (response.status() < 400 && dropped >= 0) {
+      droppedNotYetAnswered.splice(dropped, 1);
+      removeOne(`failed: ${asked} (${NETWORK_CHANGED})`);
+      if (!removeOne(`console: Failed to load resource: ${NETWORK_CHANGED} [${response.url()}]`))
+        answeredDropsAwaitingTheirConsoleLine.push(response.url());
+    }
   });
 
   // A map tile asked without a Referer is refused by OpenStreetMap's tile policy, and the refusal is

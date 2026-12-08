@@ -16,7 +16,9 @@ interface Asked {
 
 const realFetch = globalThis.fetch;
 let asked: Asked[] = [];
-let answers: { status: number; body: unknown }[] = [];
+/** `DROPPED`: the request gets no answer at all, as the browser gives up on it when the network changes under it. */
+const DROPPED = 'dropped';
+let answers: ({ status: number; body: unknown } | typeof DROPPED)[] = [];
 
 /** A server that notes every request and answers the next answer queued (200 `{}` when none is). */
 function stubbedServer(): void {
@@ -29,8 +31,11 @@ function stubbedServer(): void {
       headers: { ...(init?.headers as Record<string, string> | undefined) },
       body: typeof init?.body === 'string' ? init.body : undefined,
     });
-    const { status, body } = answers.shift() ?? { status: 200, body: {} };
-    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+    if (init?.signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
+    const next = answers.shift() ?? { status: 200, body: {} };
+    // What Chromium's fetch does with net::ERR_NETWORK_CHANGED: no Response, a TypeError.
+    if (next === DROPPED) throw new TypeError('Failed to fetch');
+    return new Response(JSON.stringify(next.body), { status: next.status, headers: { 'Content-Type': 'application/json' } });
   }) as typeof fetch;
 }
 
@@ -188,6 +193,92 @@ describe('a cube is asked where its asker may ask', () => {
       'DELETE /api/reports/dash/cube/sales/my-view',
       'POST /api/cubes/orders/drill',
     ]);
+  });
+});
+
+describe('a read that got no answer at all is asked once more', () => {
+  test("a widget's data dropped once is asked again, and the second answer is the widget's", async () => {
+    // given
+    answers.push(DROPPED, { status: 200, body: { data: [{ a: 1 }] } });
+
+    // when
+    const answer = await rbClient('/api', 'tok-1').data('r', new URLSearchParams({ componentId: 'chart' }));
+
+    // then
+    assert.deepEqual(rowsOf(answer), [{ a: 1 }]);
+    assert.deepEqual(asked.map((one) => `${one.method} ${one.url}`), [
+      'GET /api/reports/r/data?componentId=chart',
+      'GET /api/reports/r/data?componentId=chart',
+    ]);
+  });
+
+  test("a POST that only asks, a live cube's query, is asked again with the same body", async () => {
+    // given
+    answers.push(DROPPED, { status: 200, body: { rows: [] } });
+
+    // when
+    await rbClient('/api').reportCube('dash', 'sales').query({ measures: ['m'] });
+
+    // then
+    assert.equal(asked.length, 2);
+    assert.deepEqual(asked.map((one) => one.body), [JSON.stringify({ measures: ['m'] }), JSON.stringify({ measures: ['m'] })]);
+  });
+
+  test('a read dropped twice fails as it would have, asked twice and no more', async () => {
+    // given
+    answers.push(DROPPED, DROPPED);
+
+    // when
+    const failed = await rbClient('/api').data('r').catch((error: unknown) => error);
+
+    // then
+    assert.ok(failed instanceof TypeError);
+    assert.equal(asked.length, 2);
+  });
+
+  test('a read the server answered is never asked again, whatever the status', async () => {
+    // given
+    answers.push({ status: 503, body: null });
+
+    // when
+    const failed = await rbClient('/api').data('r').catch((error: unknown) => error);
+
+    // then
+    assert.ok(failed instanceof RbRequestError);
+    assert.equal(failed.code, 503);
+    assert.equal(asked.length, 1);
+  });
+
+  test('a write, and run-sql (its SQL may write), are sent once only', async () => {
+    // given
+    answers.push(DROPPED, DROPPED, DROPPED);
+    const client = rbClient('/api');
+
+    // when
+    const failures = await Promise.all([
+      client.reportCube('dash', 'sales').saveMyView({ filters: {} }).catch((error: unknown) => error),
+      client.reportCube('dash', 'sales').forgetMyView().catch((error: unknown) => error),
+      client.runSql({ connectionId: 'c', sql: 'update t set a = 1' }).catch((error: unknown) => error),
+    ]);
+
+    // then
+    assert.ok(failures.every((failed) => failed instanceof TypeError));
+    assert.deepEqual(asked.map((one) => one.method), ['PUT', 'DELETE', 'POST']);
+  });
+
+  test('a read its caller called off while it waited to ask again is not asked again', async () => {
+    // given
+    answers.push(DROPPED);
+    const caller = new AbortController();
+
+    // when
+    const asking = rbClient('/api').pivot('r', { rows: ['a'] }, caller.signal).catch((error: unknown) => error);
+    caller.abort();
+    const failed = await asking;
+
+    // then
+    assert.ok(failed instanceof TypeError);
+    assert.equal(asked.length, 1);
   });
 });
 

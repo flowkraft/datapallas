@@ -33,12 +33,14 @@
 -->
 
 <script context="module" lang="ts">
+  import { fetchOnceMoreIfUnanswered } from '../shared/rb-client';
+
   const _geoJsonCache = new Map<string, Promise<any>>();
 
   function fetchGeoJsonCached(url: string): Promise<any> {
     let p = _geoJsonCache.get(url);
     if (p) return p;
-    p = fetch(url)
+    p = fetchOnceMoreIfUnanswered(url)
       .then(r => { if (!r.ok) throw new Error(`GeoJSON fetch failed: ${r.status}`); return r.json(); })
       .catch(e => { _geoJsonCache.delete(url); throw e; });
     _geoJsonCache.set(url, p);
