@@ -301,8 +301,11 @@ export class DockerLifecycleService {
       if (currentStatus === 'starting' && start && !start.done && !start.failed) {
         return { status: 'starting', clearInFlight: false };
       }
-      // docker compose down still running → container reports 'running' but we're mid-stop
-      if (currentStatus === 'stopping' && dockerStatus === 'running') {
+      // docker compose stop still running → the container is still up. Docker may report it running or
+      // starting (health: starting) on its way down; either way the card stays on Stopping. A stop that
+      // turned into Starting here was held on Starting for good once the container was gone (the branch
+      // above keeps an in-flight Starting while no container exists).
+      if (currentStatus === 'stopping' && (dockerStatus === 'running' || dockerStatus === 'starting')) {
         return { status: 'stopping', clearInFlight: false };
       }
       // Long startup (Oracle, etc.) → container not yet healthy → preserve 'starting'

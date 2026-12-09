@@ -1,4 +1,5 @@
-// Fast checks of how the Apps and Starter Packs cards end the wait of a start that failed, and say a start that first builds
+// Fast checks of how the Apps and Starter Packs cards end the wait of a start that failed, say a start that first builds,
+// and keep a stop on Stopping until its container is gone
 // (DockerLifecycleService and the progress the backend keeps for each start): a made-up backend and clock, no app, no server, no browser.
 // Named *.unit.ts so the sets (*.spec.ts) never pick it up; run it alone:
 //   cd frend/reporting && E2E_SPEC='apps-start-failure\.unit\.ts' npx playwright test --config e2e/playwright.config.ts
@@ -71,6 +72,16 @@ test('a failed start ends the wait, and its reason stays beside the Start button
     await tick(50);
     expect(lifecycle.startFailure('chat2db')).toBe('Failed to build (exit code 1)');
   }
+});
+
+test('a stop stays Stopping while its container is still up, even when Docker says its health is starting', async () => {
+  const { lifecycle } = setUp();
+  lifecycle.markCommandStart('postgres');
+  // The polls while docker compose stop runs: the container still listed, healthy or (health: starting)
+  expect(lifecycle.resolveNextStatus('postgres', 'stopping', 'running')).toEqual({ status: 'stopping', clearInFlight: false });
+  expect(lifecycle.resolveNextStatus('postgres', 'stopping', 'starting')).toEqual({ status: 'stopping', clearInFlight: false });
+  // The container gone: Stopped, the stop is over and the button says Start again
+  expect(lifecycle.resolveNextStatus('postgres', 'stopping', null)).toEqual({ status: 'stopped', clearInFlight: true });
 });
 
 test('a start that ended without failing leaves the wait to Docker', async () => {
