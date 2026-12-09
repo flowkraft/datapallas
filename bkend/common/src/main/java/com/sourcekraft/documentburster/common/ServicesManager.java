@@ -1011,6 +1011,7 @@ public class ServicesManager {
 				out().println(
 						"✗ Failed to run docker compose down for full mode. Exit code: " + downResult.getExitValue());
 			}
+			removeImagesBuiltUnderTheirOwnName(workingDir, composeFileName, env);
 		}
 
 		// If --no-cache is requested, run docker compose build --no-cache first
@@ -1023,9 +1024,9 @@ public class ServicesManager {
 			buildCommand.add(composeFileName);
 			buildCommand.add("build");
 			buildCommand.add("--no-cache");
-			// Build the requested service (let docker-compose handle service dependencies)
-			String buildTarget = serviceName;
-			buildCommand.add(buildTarget);
+			// The requested service and those it depends on that are built: an image a service names (the Agora's
+			// prebuilt ones) would otherwise be downloaded by the up below, not built from these sources
+			buildCommand.addAll(servicesToBuild(workingDir, composeFileName, startedService, serviceName, env));
 
 			ProcessExecutor buildExecutor = new ProcessExecutor().command(buildCommand).directory(workingDir.toFile())
 					.redirectOutput(StartProgress.lines(log))
@@ -1060,7 +1061,7 @@ public class ServicesManager {
 			out().println("✓ App '" + serviceName + "' started successfully.");
 			StartProgress.say("Containers are up, waiting for the app to answer");
 			if (CodeServerSetup.AGORA_SERVICE.equals(normalizedServiceName)) {
-				setUpCodeServer(workingDir, composeFileName, env, shouldBuild);
+				setUpCodeServer(workingDir, composeFileName, env, shouldBuild || noCache);
 			}
 		} else {
 			// Confirmed failure: escalate to ERROR with context so it surfaces in errors.log
@@ -1098,17 +1099,11 @@ public class ServicesManager {
 	 */
 	static boolean missesImages(Path workingDir, String composeFileName, String service, Map<String, String> env) {
 		try {
-			List<String> config = new ArrayList<>(List.of("docker", "compose"));
-			addHostProjectDirectory(config, workingDir);
-			config.addAll(List.of("-f", composeFileName, "config", "--format", "json"));
-			ProcessResult read = new ProcessExecutor().command(config).directory(workingDir.toFile()).environment(env)
-					.readOutput(true).redirectError(Slf4jStream.of(log).asDebug())
-					.timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
-			if (read.getExitValue() != 0) {
-				log.warn("Could not read the images of {} (exit code {})", composeFileName, read.getExitValue());
+			String config = composeConfig(workingDir, composeFileName, env);
+			if (config == null) {
 				return false;
 			}
-			List<String> images = ComposeImages.of(read.outputUTF8(), service);
+			List<String> images = ComposeImages.of(config, service);
 			if (images.isEmpty()) {
 				return false;
 			}
@@ -1127,6 +1122,64 @@ public class ServicesManager {
 			log.warn("Could not check the images of {}: {}", composeFileName, e.toString());
 			return false;
 		}
+	}
+
+	/**
+	 * What a start with --no-cache builds: the started service and those it depends on that are built. The service
+	 * alone when it is not one of the file (the whole file is started) or when the file cannot be read.
+	 */
+	private static List<String> servicesToBuild(Path workingDir, String composeFileName, String startedService,
+			String serviceName, Map<String, String> env) throws InterruptedException {
+		try {
+			String config = startedService == null ? null : composeConfig(workingDir, composeFileName, env);
+			List<String> built = config == null ? List.of() : ComposeImages.builtServices(config, startedService);
+			return built.isEmpty() ? List.of(serviceName) : built;
+		} catch (InterruptedException e) {
+			throw e;
+		} catch (Exception e) {
+			log.warn("Could not read the services of {}: {}", composeFileName, e.toString());
+			return List.of(serviceName);
+		}
+	}
+
+	/**
+	 * A start with --full builds everything again from the sources: after {@code down --rmi local}, which keeps the
+	 * images a service names, it removes those of them it builds (the Agora's prebuilt
+	 * flowkraft/datapallas-agora:&lt;version&gt;-&lt;service&gt;), so the build below makes them and none is downloaded.
+	 */
+	private static void removeImagesBuiltUnderTheirOwnName(Path workingDir, String composeFileName,
+			Map<String, String> env) throws InterruptedException {
+		try {
+			String config = composeConfig(workingDir, composeFileName, env);
+			List<String> images = config == null ? List.of() : ComposeImages.builtUnderTheirOwnName(config);
+			for (String image : images) {
+				ProcessResult removed = new ProcessExecutor().command("docker", "image", "rm", image)
+						.directory(workingDir.toFile()).environment(env).redirectOutput(Slf4jStream.of(log).asInfo())
+						.redirectError(Slf4jStream.of(log).asInfo()).timeout(120, TimeUnit.SECONDS)
+						.stopper(DestroyProcessStopper.INSTANCE).execute();
+				log.info("Full mode: image {} {}", image, removed.getExitValue() == 0 ? "removed" : "not removed (not here)");
+			}
+		} catch (InterruptedException e) {
+			throw e;
+		} catch (Exception e) {
+			log.warn("Could not remove the images of {}: {}", composeFileName, e.toString());
+		}
+	}
+
+	/** What {@code docker compose config --format json} prints for the file, or null when it cannot be read. */
+	private static String composeConfig(Path workingDir, String composeFileName, Map<String, String> env)
+			throws Exception {
+		List<String> config = new ArrayList<>(List.of("docker", "compose"));
+		addHostProjectDirectory(config, workingDir);
+		config.addAll(List.of("-f", composeFileName, "config", "--format", "json"));
+		ProcessResult read = new ProcessExecutor().command(config).directory(workingDir.toFile()).environment(env)
+				.readOutput(true).redirectError(Slf4jStream.of(log).asDebug())
+				.timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
+		if (read.getExitValue() != 0) {
+			log.warn("Could not read {} (exit code {})", composeFileName, read.getExitValue());
+			return null;
+		}
+		return read.outputUTF8();
 	}
 
 	/**

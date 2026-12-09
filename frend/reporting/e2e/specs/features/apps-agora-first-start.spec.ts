@@ -4,8 +4,8 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 
 /**
- * The Agora's first start says it takes a few minutes, below its Starting button, and only when the start first builds
- * its images (the server's image check: ServicesManager.missesImages, its units in ComposeImagesTest and
+ * The Agora's first start says it takes a few minutes, below its Starting button, and only when the start first downloads
+ * or builds its images (the server's image check: ServicesManager.missesImages, its units in ComposeImagesTest and
  * StartProgressTest). The Docker side is answered here, the page and its code are the real ones: the server's answer to
  * the Start click and its progress for that start, as the server gives them while it builds (needsBuild) or not. Nothing
  * is built or started, so each test takes seconds and leaves nothing behind.
@@ -60,9 +60,14 @@ async function whileTheAgoraStartIsAnswered(
   }
 }
 
-/** Clicks the Agora card's Start, answers its question Yes, and waits for its Starting button and the line beside it. */
+/** Opens the Apps tab and starts the Agora there (clickTheAgoraStart). */
 async function startTheAgora(page: Page, line: string): Promise<void> {
   await new FluentTester(page).gotoApps();
+  await clickTheAgoraStart(page, line);
+}
+
+/** Clicks the Agora card's Start, answers its question Yes, and waits for its Starting button and the line beside it. */
+async function clickTheAgoraStart(page: Page, line: string): Promise<void> {
   const button = page.locator(`#btnStartStop_${AGORA_CARD}`);
   await button.scrollIntoViewIfNeeded();
   await expect(button).toHaveText(/^\s*Start\s*$/, { timeout: Constants.DELAY_TEN_SECONDS });
@@ -104,6 +109,41 @@ test.describe('Agora first start notice', () => {
         await page.waitForTimeout(5 * Constants.DELAY_ONE_SECOND);
         await expect(page.locator(`#startProgress_${AGORA_CARD}`)).toContainText('Containers are up');
         await expect(page.locator(`#firstStartNotice_${AGORA_CARD}`)).toHaveCount(0);
+      });
+    },
+  );
+});
+
+/**
+ * The Agora's images are prebuilt (flowkraft/datapallas-agora:<version>-<service>, the compose file names them): a first
+ * start asks for no build, so Docker downloads them; --build asks the server to build them from the agora sources
+ * (ServicesManager: up --build; --no-cache and --full build every built service, --full after removing these images,
+ * their units in ComposeImagesTest). The server and Docker are answered here, as above: nothing is downloaded or built.
+ */
+test.describe('Agora prebuilt images', () => {
+  electronBeforeAfterAllTest(
+    'a first start asks for the Agora without a build, its prebuilt images are downloaded',
+    async ({ beforeAfterEach: page }) => {
+      await whileTheAgoraStartIsAnswered(page, { text: 'agora-frend Pulling', needsBuild: true }, async (startsAsked) => {
+        await startTheAgora(page, 'agora-frend Pulling');
+
+        await expect(page.locator(`#firstStartNotice_${AGORA_CARD}`)).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });
+        expect(startsAsked).toEqual(['system service app start agora-frend 8440']);
+      });
+    },
+  );
+
+  electronBeforeAfterAllTest(
+    'a start with --build asks the server to build the Agora from its sources',
+    async ({ beforeAfterEach: page }) => {
+      const progress = { text: 'Building agora-frend: step 2 of 5, copying the sources', needsBuild: true };
+      await whileTheAgoraStartIsAnswered(page, progress, async (startsAsked) => {
+        await new FluentTester(page).gotoApps();
+        const buildOption = page.locator(`#appPanel_${AGORA_CARD} label:has(code:text-is("--build")) input[type="checkbox"]`);
+        await buildOption.check();
+        await clickTheAgoraStart(page, progress.text);
+
+        expect(startsAsked).toEqual(['system service app start agora-frend 8440 --build']);
       });
     },
   );
