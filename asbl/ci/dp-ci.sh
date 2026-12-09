@@ -4835,8 +4835,9 @@ E2E_FLAGS=""
 if [ "$TASK" = "e2e" ]; then
   # host network: specs start app containers whose published ports must answer on localhost.
   # The Agora's LiveKit TCP media port, away from its default 7881: another LiveKit on this machine may hold it, and
-  # then the Agora does not start. Its UDP media ports stay the product's default (24500-24600), below the ephemeral
-  # port ranges, so the e2e runs what users get. The server passes its environment on to the app's compose, which
+  # then the Agora does not start. Its UDP media port stays the product's default (7882), below the ephemeral port
+  # ranges, and all its ports open on 127.0.0.1 (the default), so the e2e runs what users get on a desktop install,
+  # the browser on the host network. The server passes its environment on to the app's compose, which
   # publishes the port this names (_apps/flowkraft/agora/helpers/livekit/README.md).
   E2E_FLAGS="--network host --shm-size=2g -e LIVEKIT_RTC_TCP_PORT=7891"
 fi
