@@ -144,26 +144,26 @@ test('a new command for the item drops the earlier start; a late answer about th
 
 test('a start that first builds its images says so while it goes on; one that builds nothing does not', async () => {
   const { lifecycle, progress, tick } = setUp();
-  progress.p1 = { text: 'Asking Docker to start', ageMs: 0, done: false, failed: false, needsBuild: false };
+  progress.p1 = { text: 'Asking Docker to start', ageMs: 0, done: false, failed: false, downloadsOrBuildsImages: false };
   lifecycle.markCommandStart('flowkraft-data-canvas');
   lifecycle.followStart('flowkraft-data-canvas', 'p1');
   await settle();
-  expect(lifecycle.startNeedsBuild('flowkraft-data-canvas')).toBe(false);
+  expect(lifecycle.startDownloadsOrBuildsImages('flowkraft-data-canvas')).toBe(false);
 
   // The server found an image missing: the start builds first
-  progress.p1 = { text: 'Building chat2db: step 2 of 7, installing system packages', ageMs: 0, done: false, failed: false, needsBuild: true };
+  progress.p1 = { text: 'Building chat2db: step 2 of 7, installing system packages', ageMs: 0, done: false, failed: false, downloadsOrBuildsImages: true };
   await tick(3);
-  expect(lifecycle.startNeedsBuild('flowkraft-data-canvas')).toBe(true);
+  expect(lifecycle.startDownloadsOrBuildsImages('flowkraft-data-canvas')).toBe(true);
   // Compose is done, the app is still coming up: still the same start
-  progress.p1 = { text: 'Containers are up, waiting for the app to answer', ageMs: 0, done: true, failed: false, needsBuild: true };
+  progress.p1 = { text: 'Containers are up, waiting for the app to answer', ageMs: 0, done: true, failed: false, downloadsOrBuildsImages: true };
   await tick(3);
-  expect(lifecycle.startNeedsBuild('flowkraft-data-canvas')).toBe(true);
+  expect(lifecycle.startDownloadsOrBuildsImages('flowkraft-data-canvas')).toBe(true);
 
   // A new start of it, with every image there
-  progress.p2 = { text: 'Containers are up, waiting for the app to answer', ageMs: 0, done: false, failed: false, needsBuild: false };
+  progress.p2 = { text: 'Containers are up, waiting for the app to answer', ageMs: 0, done: false, failed: false, downloadsOrBuildsImages: false };
   lifecycle.markCommandStart('flowkraft-data-canvas');
   lifecycle.followStart('flowkraft-data-canvas', 'p2');
   await settle();
-  expect(lifecycle.startNeedsBuild('flowkraft-data-canvas')).toBe(false);
-  expect(lifecycle.startNeedsBuild('never-started')).toBe(false);
+  expect(lifecycle.startDownloadsOrBuildsImages('flowkraft-data-canvas')).toBe(false);
+  expect(lifecycle.startDownloadsOrBuildsImages('never-started')).toBe(false);
 });

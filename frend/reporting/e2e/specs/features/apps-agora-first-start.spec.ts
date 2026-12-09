@@ -7,8 +7,8 @@ import { FluentTester } from '../../helpers/fluent-tester';
  * The Agora's first start says it takes a few minutes, below its Starting button, and only when the start first downloads
  * or builds its images (the server's image check: ServicesManager.missesImages, its units in ComposeImagesTest and
  * StartProgressTest). The Docker side is answered here, the page and its code are the real ones: the server's answer to
- * the Start click and its progress for that start, as the server gives them while it builds (needsBuild) or not. Nothing
- * is built or started, so each test takes seconds and leaves nothing behind.
+ * the Start click and its progress for that start, as the server gives them while it downloads or builds images
+ * (downloadsOrBuildsImages) or not. Nothing is built or started, so each test takes seconds and leaves nothing behind.
  */
 
 const AGORA_CARD = 'flowkraft-data-canvas'; // the Agora's card on the Apps tab (compose service agora-frend)
@@ -16,7 +16,7 @@ const NOTICE =
   'First start of DataPallas Agora: setting everything up takes a few minutes, only this once. Later starts are much faster.';
 
 /** Answers the Agora's Start as the server does (pending, with a progress id), and its progress with `progress`. */
-async function answerTheAgoraStart(page: Page, progress: { text: string; needsBuild: boolean }): Promise<string[]> {
+async function answerTheAgoraStart(page: Page, progress: { text: string; downloadsOrBuildsImages: boolean }): Promise<string[]> {
   const startsAsked: string[] = [];
   await page.route('**/system/services/execute', async (route) => {
     const command: string = route.request().postDataJSON()?.command || '';
@@ -47,7 +47,7 @@ async function answerTheAgoraStart(page: Page, progress: { text: string; needsBu
  */
 async function whileTheAgoraStartIsAnswered(
   page: Page,
-  progress: { text: string; needsBuild: boolean },
+  progress: { text: string; downloadsOrBuildsImages: boolean },
   check: (startsAsked: string[]) => Promise<void>,
 ): Promise<void> {
   const startsAsked = await answerTheAgoraStart(page, progress);
@@ -83,7 +83,7 @@ test.describe('Agora first start notice', () => {
     async ({ beforeAfterEach: page }) => {
       await whileTheAgoraStartIsAnswered(page, {
         text: 'Building agora-frend: step 5 of 5, installing npm packages',
-        needsBuild: true,
+        downloadsOrBuildsImages: true,
       }, async (startsAsked) => {
         await startTheAgora(page, 'Building agora-frend: step 5 of 5, installing npm packages');
 
@@ -102,7 +102,7 @@ test.describe('Agora first start notice', () => {
   electronBeforeAfterAllTest(
     'a start with all the Agora images already there says nothing about a first start',
     async ({ beforeAfterEach: page }) => {
-      await whileTheAgoraStartIsAnswered(page, { text: 'Containers are up, waiting for the app to answer', needsBuild: false }, async () => {
+      await whileTheAgoraStartIsAnswered(page, { text: 'Containers are up, waiting for the app to answer', downloadsOrBuildsImages: false }, async () => {
         await startTheAgora(page, 'Containers are up, waiting for the app to answer');
 
         // The page has asked for the start's progress again by now (every few seconds): still no notice
@@ -124,7 +124,7 @@ test.describe('Agora prebuilt images', () => {
   electronBeforeAfterAllTest(
     'a first start asks for the Agora without a build, its prebuilt images are downloaded',
     async ({ beforeAfterEach: page }) => {
-      await whileTheAgoraStartIsAnswered(page, { text: 'agora-frend Pulling', needsBuild: true }, async (startsAsked) => {
+      await whileTheAgoraStartIsAnswered(page, { text: 'agora-frend Pulling', downloadsOrBuildsImages: true }, async (startsAsked) => {
         await startTheAgora(page, 'agora-frend Pulling');
 
         await expect(page.locator(`#firstStartNotice_${AGORA_CARD}`)).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });
@@ -136,7 +136,7 @@ test.describe('Agora prebuilt images', () => {
   electronBeforeAfterAllTest(
     'a start with --build asks the server to build the Agora from its sources',
     async ({ beforeAfterEach: page }) => {
-      const progress = { text: 'Building agora-frend: step 2 of 5, copying the sources', needsBuild: true };
+      const progress = { text: 'Building agora-frend: step 2 of 5, copying the sources', downloadsOrBuildsImages: true };
       await whileTheAgoraStartIsAnswered(page, progress, async (startsAsked) => {
         await new FluentTester(page).gotoApps();
         const buildOption = page.locator(`#appPanel_${AGORA_CARD} label:has(code:text-is("--build")) input[type="checkbox"]`);

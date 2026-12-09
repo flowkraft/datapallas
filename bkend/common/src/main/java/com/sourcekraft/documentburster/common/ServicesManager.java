@@ -915,12 +915,12 @@ public class ServicesManager {
 		command.add("--force-recreate");
 		//}
 
-		// A start that first builds (asked for, or images missing: the first start, an upgrade) takes minutes: the
-		// page says so while it starts
+		// A start that first downloads or builds images (a build asked for, or images missing: the first start, an
+		// upgrade) takes minutes: the page says so while it starts
 		String startedService = "cms-webportal-playground".equals(serviceName == null ? "" : serviceName.trim()) ? null
 				: serviceName;
 		if (shouldBuild || noCache || missesImages(workingDir, composeFileName, startedService, env)) {
-			StartProgress.needsBuild();
+			StartProgress.downloadsOrBuildsImages();
 		}
 
 		if (reprovision) {

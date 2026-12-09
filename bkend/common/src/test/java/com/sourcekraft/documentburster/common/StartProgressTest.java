@@ -180,21 +180,21 @@ public class StartProgressTest {
 	}
 
 	@Test
-	public void aStartThatFirstBuildsSaysSoAndOneThatDoesNotSaysNothing() {
+	public void aStartThatFirstDownloadsOrBuildsImagesSaysSoAndOneThatDoesNotSaysNothing() {
 		String building = StartProgress.begin("Asking Docker to start");
 		StartProgress.within(building, () -> {
-			StartProgress.needsBuild();
+			StartProgress.downloadsOrBuildsImages();
 			StartProgress.say("Building chat2db: step 2 of 7, installing system packages");
 		});
-		assertEquals(true, StartProgress.of(List.of(building)).get(building).get("needsBuild"));
+		assertEquals(true, StartProgress.of(List.of(building)).get(building).get("downloadsOrBuildsImages"));
 
 		String quick = StartProgress.begin("Asking Docker to start");
 		StartProgress.within(quick, () -> StartProgress.say("Containers are up, waiting for the app to answer"));
-		assertEquals(false, StartProgress.of(List.of(quick)).get(quick).get("needsBuild"));
+		assertEquals(false, StartProgress.of(List.of(quick)).get(quick).get("downloadsOrBuildsImages"));
 
 		// Outside a run it changes nothing
-		StartProgress.needsBuild();
-		assertEquals(false, StartProgress.of(List.of(quick)).get(quick).get("needsBuild"));
+		StartProgress.downloadsOrBuildsImages();
+		assertEquals(false, StartProgress.of(List.of(quick)).get(quick).get("downloadsOrBuildsImages"));
 	}
 
 	@Test

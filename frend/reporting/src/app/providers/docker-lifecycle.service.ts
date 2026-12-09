@@ -15,8 +15,8 @@ export function elapsedText(ms: number): string {
 
 /**
  * One start being followed: the backend's last text for it, and how old that text was when fetched. A start the
- * backend says failed keeps its text (the reason) for the card's Start button. needsBuild: the start first builds or
- * downloads images (the first start, an upgrade, a rebuild), so it takes minutes.
+ * backend says failed keeps its text (the reason) for the card's Start button. downloadsOrBuildsImages: the start
+ * first downloads or builds images (the first start, an upgrade, a rebuild), so it takes minutes.
  */
 interface FollowedStart {
   progressId: string;
@@ -28,7 +28,7 @@ interface FollowedStart {
   failed: boolean;
   failedAt: number;
   failureShown: boolean;
-  needsBuild: boolean;
+  downloadsOrBuildsImages: boolean;
 }
 
 /** How long a failure no card has shown yet is kept for one (the backend keeps an ended start as long). */
@@ -145,7 +145,7 @@ export class DockerLifecycleService {
       failed: false,
       failedAt: 0,
       failureShown: false,
-      needsBuild: false,
+      downloadsOrBuildsImages: false,
     });
     if (!this.followTimer) {
       this.followTimer = setInterval(() => this.followTick(), 1000);
@@ -179,11 +179,11 @@ export class DockerLifecycleService {
   }
 
   /** Whether the start of an item first builds or downloads images, so it takes minutes; false while nothing is known. */
-  startNeedsBuild(id: string): boolean {
+  startDownloadsOrBuildsImages(id: string): boolean {
     const start = this.followedStarts.get(id);
     if (!start) return false;
     start.askedAt = this.followNow;
-    return start.needsBuild;
+    return start.downloadsOrBuildsImages;
   }
 
   private followTick(): void {
@@ -244,7 +244,7 @@ export class DockerLifecycleService {
         start.ageMs = typeof progress.ageMs === 'number' ? progress.ageMs : 0;
         start.fetchedAt = fetchedAt;
         start.done = !!progress.done;
-        start.needsBuild = !!progress.needsBuild;
+        start.downloadsOrBuildsImages = !!progress.downloadsOrBuildsImages;
         if (progress.failed && !start.failed) {
           start.failed = true;
           start.failedAt = fetchedAt;

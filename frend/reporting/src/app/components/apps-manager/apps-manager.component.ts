@@ -148,11 +148,11 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   /**
-   * The Agora's first start (or one after an upgrade or a rebuild) builds its images first and takes a few minutes:
-   * said below its Starting button. Every card on the Agora's compose service (agora-frend) is the Agora.
+   * The Agora's first start (or one after an upgrade or a rebuild) downloads or builds its images first and takes a few
+   * minutes: said below its Starting button. Every card on the Agora's compose service (agora-frend) is the Agora.
    */
   isAgoraFirstStart(app: ManagedApp): boolean {
-    return app.service_name === 'agora-frend' && this.isAppStarting(app) && this.dockerLifecycle.startNeedsBuild(app.id);
+    return app.service_name === 'agora-frend' && this.isAppStarting(app) && this.dockerLifecycle.startDownloadsOrBuildsImages(app.id);
   }
 
   /** Why the last start of this app failed, beside its Start button again; '' when it did not fail. */

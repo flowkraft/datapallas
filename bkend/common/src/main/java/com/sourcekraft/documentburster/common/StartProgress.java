@@ -89,10 +89,10 @@ public final class StartProgress {
 	 * Marks the run bound to this thread as one that first builds or downloads images (the first start, an upgrade,
 	 * a rebuild): it takes minutes, and the page says so; does nothing outside a run.
 	 */
-	public static void needsBuild() {
+	public static void downloadsOrBuildsImages() {
 		Run run = CURRENT.get() == null ? null : RUNS.get(CURRENT.get());
 		if (run != null) {
-			run.needsBuild();
+			run.downloadsOrBuildsImages();
 		}
 	}
 
@@ -160,7 +160,10 @@ public final class StartProgress {
 		};
 	}
 
-	/** The current text of each known run: {id: {text, ageMs, done, failed, needsBuild}}; unknown ids are left out. */
+	/**
+	 * The current text of each known run: {id: {text, ageMs, done, failed, downloadsOrBuildsImages}}; unknown ids are
+	 * left out.
+	 */
 	public static Map<String, Map<String, Object>> of(Collection<String> ids) {
 		long now = System.currentTimeMillis();
 		Map<String, Map<String, Object>> out = new LinkedHashMap<>();
@@ -184,7 +187,7 @@ public final class StartProgress {
 		private long since;
 		private boolean failed;
 		private boolean done;
-		private boolean needsBuild;
+		private boolean downloadsOrBuildsImages;
 		private long endedAt;
 
 		Run(long now) {
@@ -214,8 +217,8 @@ public final class StartProgress {
 			failed = true;
 		}
 
-		synchronized void needsBuild() {
-			needsBuild = true;
+		synchronized void downloadsOrBuildsImages() {
+			downloadsOrBuildsImages = true;
 		}
 
 		synchronized void end(long now) {
@@ -233,7 +236,7 @@ public final class StartProgress {
 			v.put("ageMs", Math.max(0, now - since));
 			v.put("done", done);
 			v.put("failed", failed);
-			v.put("needsBuild", needsBuild);
+			v.put("downloadsOrBuildsImages", downloadsOrBuildsImages);
 			return v;
 		}
 	}

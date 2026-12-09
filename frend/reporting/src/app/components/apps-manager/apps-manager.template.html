@@ -307,7 +307,7 @@
                           [title]="line"
                           >{{ line }}</span>
                       }
-                      <!-- The Agora's first start builds its images: below the Starting button, say it takes a few minutes -->
+                      <!-- The Agora's first start downloads or builds its images: below the Starting button, say it takes a few minutes -->
                       @if (isAgoraFirstStart(app)) {
                         <div
                           [id]="'firstStartNotice_' + sanitizeAppId(app.id)"
