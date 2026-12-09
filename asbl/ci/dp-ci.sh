@@ -3396,10 +3396,12 @@ PY
 # images (datapallas-agora-e2e-*) are its own. dp-dev's Agora runs from the same testground folder (agora_dev) as "agora".
 AGORA_E2E_PROJECT=datapallas-agora-e2e
 # agora_compose_project on|off: names the testground Agora's compose project AGORA_E2E_PROJECT (the `name:` line first in
-# its compose file), or gives it its own name again ("datapallas-agora", as on any installation).
+# its compose file), or gives it its own name again ("datapallas-agora", as on any installation). `on` fails when the
+# file is missing or starts with neither name: a run's Agora that kept the installation's name would run on the volumes
+# of every run before it.
 agora_compose_project() {
   local f="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora/docker-compose.yml"
-  [ -f "$f" ] || return 0
+  [ -f "$f" ] || { [ "$1" = off ] && return 0; echo "!!! agora: no $f to name"; return 1; }
   python3 - "$f" "$1" "$AGORA_E2E_PROJECT" <<'AGORANAME'
 import sys
 f, how, name = sys.argv[1:4]
@@ -3407,6 +3409,7 @@ s = open(f, newline='').read()
 own, e2e = "name: datapallas-agora\n", "name: %s\n" % name
 if how == "on" and s.startswith(own): s = e2e + s[len(own):]
 elif how == "off" and s.startswith(e2e): s = own + s[len(e2e):]
+elif how == "on" and not s.startswith(e2e): sys.exit("!!! agora: %s starts with neither %r nor %r" % (f, own.strip(), e2e.strip()))
 else: sys.exit(0)
 open(f, "w", newline='').write(s)
 AGORANAME
@@ -3864,7 +3867,13 @@ AGORAPY
   # AGORA_E2E_PROJECT; start_dev_container takes the name out again. The project's volumes go here, after
   # e2e_stacks_down took its containers down: only volumes compose made for that project.
   agora_e2e_state() {
-    local v
+    local v f="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora/docker-compose.yml"
+    # The release lane comes here with the testground just emptied (clean-testground). Without the compose file nothing
+    # was named, and from 4a60dc66 on each such run's Agora was the project "datapallas-agora", on the volumes of every
+    # run before it ("0 volume(s) removed"; round 3 of 2026-12-09 met an earlier run's like on Athena's answer). So the
+    # testground is filled first, as agora_from_sources and app_images_build do (the gulp task is idempotent).
+    [ -f "$f" ] || (cd "$REPO/frend/reporting" && npx gulp e2e-package-javastuff-if-needed) ||
+      { echo "!!! agora: could not fill the testground from the package"; return 1; }
     agora_compose_project on || { echo "!!! agora: could not name the e2e's compose project $AGORA_E2E_PROJECT"; return 1; }
     v=$(docker volume ls -q --filter "label=com.docker.compose.project=$AGORA_E2E_PROJECT") ||
       { echo "!!! agora: could not list the volumes of $AGORA_E2E_PROJECT"; return 1; }
