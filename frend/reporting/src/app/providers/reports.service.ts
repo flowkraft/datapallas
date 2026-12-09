@@ -131,6 +131,25 @@ export class ReportsService {
   public apiService = inject(ApiService);
   private appPathsService = inject(AppPathsService);
 
+  /**
+   * A report's saves, in the order they were asked for. An editor saves at every change, and the server checks a
+   * script before writing it, so one save could overtake a later one and the older text was the one left in the file
+   * (e2e 2026-12-09: the parameters spec's first save took 4.5 s and landed after the five that followed it; the
+   * report then had no parameters). Each save of a report waits for the one asked for before it.
+   */
+  private readonly reportSaves = new Map<string, Promise<unknown>>();
+
+  private inReportOrder<T>(reportId: string, save: () => Promise<T>): Promise<T> {
+    const previous = this.reportSaves.get(reportId) ?? Promise.resolve();
+    const next = previous.catch(() => undefined).then(save);
+    this.reportSaves.set(reportId, next);
+    const forget = () => {
+      if (this.reportSaves.get(reportId) === next) this.reportSaves.delete(reportId);
+    };
+    next.then(forget, forget);
+    return next;
+  }
+
   constructor() {
     this.CONFIGURATION_FOLDER_PATH = `${APP_CONFIG.folders.config}`;
     this.INTERNAL_SETTINGS_FILE_PATH = `${this.CONFIGURATION_FOLDER_PATH}/_internal/settings.xml`;
@@ -262,9 +281,8 @@ export class ReportsService {
       },
     );
 
-    return this.apiService.put(
-      `/reports/${encodeURIComponent(reportId)}/settings`,
-      xmlSettings.documentburster,
+    return this.inReportOrder(reportId, () =>
+      this.apiService.put(`/reports/${encodeURIComponent(reportId)}/settings`, xmlSettings.documentburster),
     );
   }
 
@@ -278,9 +296,8 @@ export class ReportsService {
     reportId: string,
     xmlReporting: { documentburster: {} },
   ) {
-    return this.apiService.put(
-      `/reports/${encodeURIComponent(reportId)}/datasource`,
-      xmlReporting.documentburster,
+    return this.inReportOrder(reportId, () =>
+      this.apiService.put(`/reports/${encodeURIComponent(reportId)}/datasource`, xmlReporting.documentburster),
     );
   }
 
@@ -305,10 +322,12 @@ export class ReportsService {
   async saveReportTemplateByType(reportId: string, outputType: string, content: string, assetSourceDir?: string): Promise<{ documentpath?: string }> {
     const textHeaders = new Headers({ 'Content-Type': 'text/plain' });
     const assetParam = assetSourceDir ? `?assetSourceDir=${encodeURIComponent(assetSourceDir)}` : '';
-    return this.apiService.put(
-      `/reports/${encodeURIComponent(reportId)}/template/${encodeURIComponent(outputType)}${assetParam}`,
-      content,
-      textHeaders,
+    return this.inReportOrder(reportId, () =>
+      this.apiService.put(
+        `/reports/${encodeURIComponent(reportId)}/template/${encodeURIComponent(outputType)}${assetParam}`,
+        content,
+        textHeaders,
+      ),
     );
   }
 
@@ -352,19 +371,19 @@ export class ReportsService {
    */
   async saveReportScript(reportId: string, scriptType: string, content: string) {
     const textHeaders = new Headers({ 'Content-Type': 'text/plain' });
-    return this.apiService.put(
-      `/reports/${encodeURIComponent(reportId)}/script/${encodeURIComponent(scriptType)}`,
-      content,
-      textHeaders,
+    return this.inReportOrder(reportId, () =>
+      this.apiService.put(
+        `/reports/${encodeURIComponent(reportId)}/script/${encodeURIComponent(scriptType)}`,
+        content,
+        textHeaders,
+      ),
     );
   }
 
   async saveReportTemplate(reportId: string, content: string) {
     const textHeaders = new Headers({ 'Content-Type': 'text/plain' });
-    return this.apiService.put(
-      `/reports/${encodeURIComponent(reportId)}/template`,
-      content,
-      textHeaders,
+    return this.inReportOrder(reportId, () =>
+      this.apiService.put(`/reports/${encodeURIComponent(reportId)}/template`, content, textHeaders),
     );
   }
 
