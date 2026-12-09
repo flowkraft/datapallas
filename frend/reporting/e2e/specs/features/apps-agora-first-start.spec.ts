@@ -40,6 +40,26 @@ async function answerTheAgoraStart(page: Page, progress: { text: string; needsBu
   return startsAsked;
 }
 
+/**
+ * Runs `check` while the server's answers to the Agora's Start are those of answerTheAgoraStart, then removes them and
+ * loads the page again, also when `check` fails: the next test (on the same page) meets the card as the server sees it,
+ * stopped, and not still Starting.
+ */
+async function whileTheAgoraStartIsAnswered(
+  page: Page,
+  progress: { text: string; needsBuild: boolean },
+  check: (startsAsked: string[]) => Promise<void>,
+): Promise<void> {
+  const startsAsked = await answerTheAgoraStart(page, progress);
+  try {
+    await check(startsAsked);
+  } finally {
+    await page.unroute('**/system/services/execute');
+    await page.unroute('**/system/services/progress**');
+    await page.reload();
+  }
+}
+
 /** Clicks the Agora card's Start, answers its question Yes, and waits for its Starting button and the line beside it. */
 async function startTheAgora(page: Page, line: string): Promise<void> {
   await new FluentTester(page).gotoApps();
@@ -56,33 +76,35 @@ test.describe('Agora first start notice', () => {
   electronBeforeAfterAllTest(
     'a start that builds the Agora says below its Starting button that the first start takes a few minutes',
     async ({ beforeAfterEach: page }) => {
-      const startsAsked = await answerTheAgoraStart(page, {
+      await whileTheAgoraStartIsAnswered(page, {
         text: 'Building ai-hub-frend: step 5 of 5, installing npm packages',
         needsBuild: true,
-      });
-      await startTheAgora(page, 'Building ai-hub-frend: step 5 of 5, installing npm packages');
+      }, async (startsAsked) => {
+        await startTheAgora(page, 'Building ai-hub-frend: step 5 of 5, installing npm packages');
 
-      const notice = page.locator(`#firstStartNotice_${AGORA_CARD}`);
-      await expect(notice).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });
-      await expect(notice).toHaveText(new RegExp(`^\\s*⏳\\s*${NOTICE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`));
-      // Below the Starting button, not beside it
-      const buttonBox = await page.locator(`#btnStartStop_${AGORA_CARD}`).boundingBox();
-      const noticeBox = await notice.boundingBox();
-      expect(noticeBox!.y).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
-      expect(startsAsked).toHaveLength(1);
+        const notice = page.locator(`#firstStartNotice_${AGORA_CARD}`);
+        await expect(notice).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });
+        await expect(notice).toHaveText(new RegExp(`^\\s*⏳\\s*${NOTICE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`));
+        // Below the Starting button, not beside it
+        const buttonBox = await page.locator(`#btnStartStop_${AGORA_CARD}`).boundingBox();
+        const noticeBox = await notice.boundingBox();
+        expect(noticeBox!.y).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
+        expect(startsAsked).toHaveLength(1);
+      });
     },
   );
 
   electronBeforeAfterAllTest(
     'a start with all the Agora images already there says nothing about a first start',
     async ({ beforeAfterEach: page }) => {
-      await answerTheAgoraStart(page, { text: 'Containers are up, waiting for the app to answer', needsBuild: false });
-      await startTheAgora(page, 'Containers are up, waiting for the app to answer');
+      await whileTheAgoraStartIsAnswered(page, { text: 'Containers are up, waiting for the app to answer', needsBuild: false }, async () => {
+        await startTheAgora(page, 'Containers are up, waiting for the app to answer');
 
-      // The page has asked for the start's progress again by now (every few seconds): still no notice
-      await page.waitForTimeout(5 * Constants.DELAY_ONE_SECOND);
-      await expect(page.locator(`#startProgress_${AGORA_CARD}`)).toContainText('Containers are up');
-      await expect(page.locator(`#firstStartNotice_${AGORA_CARD}`)).toHaveCount(0);
+        // The page has asked for the start's progress again by now (every few seconds): still no notice
+        await page.waitForTimeout(5 * Constants.DELAY_ONE_SECOND);
+        await expect(page.locator(`#startProgress_${AGORA_CARD}`)).toContainText('Containers are up');
+        await expect(page.locator(`#firstStartNotice_${AGORA_CARD}`)).toHaveCount(0);
+      });
     },
   );
 });
