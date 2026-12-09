@@ -12,16 +12,16 @@ import org.junit.jupiter.api.Test;
  */
 public class ComposeImagesTest {
 
-	private static final String CONFIG = """
-			{"name": "ai-hub", "services": {
-			  "ai-hub-frend": {"build": {"context": "ui-startpage"},
-			    "depends_on": {"chat2db": {"condition": "service_started"}, "voice-worker": {"condition": "service_started"}},
-			    "environment": {"SOME_SETTING": "x"}},
-			  "chat2db": {"build": {"context": "helpers/chat2db"}},
-			  "voice-worker": {"build": {"context": "helpers/voice"}, "depends_on": {"livekit": {"condition": "service_started"}}},
-			  "livekit": {"image": "livekit/livekit-server:v1.13.7"},
-			  "code-server": {"build": {"context": "helpers/code-server"}}
-			}}""";
+	// the common module's tests are compiled as Java 8 sources: no text blocks
+	private static final String CONFIG = "{\"name\": \"ai-hub\", \"services\": {"
+			+ "\"ai-hub-frend\": {\"build\": {\"context\": \"ui-startpage\"},"
+			+ " \"depends_on\": {\"chat2db\": {\"condition\": \"service_started\"}, \"voice-worker\": {\"condition\": \"service_started\"}},"
+			+ " \"environment\": {\"SOME_SETTING\": \"x\"}},"
+			+ "\"chat2db\": {\"build\": {\"context\": \"helpers/chat2db\"}},"
+			+ "\"voice-worker\": {\"build\": {\"context\": \"helpers/voice\"}, \"depends_on\": {\"livekit\": {\"condition\": \"service_started\"}}},"
+			+ "\"livekit\": {\"image\": \"livekit/livekit-server:v1.13.7\"},"
+			+ "\"code-server\": {\"build\": {\"context\": \"helpers/code-server\"}}"
+			+ "}}";
 
 	@Test
 	public void aServiceNeedsItsImageAndThoseOfAllItDependsOn() throws Exception {
