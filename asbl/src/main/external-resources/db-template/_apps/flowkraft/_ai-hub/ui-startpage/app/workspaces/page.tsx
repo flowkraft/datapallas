@@ -7,8 +7,7 @@ import { Button } from '@/components/ui/button';
 import { CodeEditor } from '@/components/CodeEditor';
 import { PreviewPanel } from '@/components/PreviewPanel';
 import { toast } from 'sonner';
-import { appUrl } from '@/lib/app-url';
-import { codeServerWorkspace } from '@/lib/hub-window/tabs';
+import { codeServerWorkspace, whenCodeServerReady } from '@/lib/hub-window/tabs';
 
 type FileNode = {
   path: string;
@@ -422,7 +421,7 @@ export default function WorkspacesPage() {
                     Code Server &middot; {t.label}
                   </button>
                   {/* The same Code Server in its own browser tab, as big as the window (F11: the whole screen) */}
-                  <a id={`workspaces-open-${t.key}`} href={appUrl(codeServerWorkspace(t.workspace))} target="_blank"
+                  <a id={`workspaces-open-${t.key}`} href={whenCodeServerReady(codeServerWorkspace(t.workspace))} target="_blank"
                     rel="noopener noreferrer" title={`Open the Code Server on ${t.what} in its own browser tab`}
                     aria-label={`Open the Code Server on ${t.what} in its own browser tab`}
                     className="-ml-1 px-1 pb-2 border-b-2 border-transparent text-base-content/50 hover:text-base-content">
@@ -634,7 +633,7 @@ export default function WorkspacesPage() {
 
       {/* The Code Server tabs: each frame is made when its tab is first shown, then kept, so VS Code keeps its state */}
       {CODE_TABS.filter((t) => codeOpened.includes(t.key)).map((t) => (
-        <iframe key={t.key} id={`workspaces-code-frame-${t.key}`} src={appUrl(codeServerWorkspace(t.workspace))}
+        <iframe key={t.key} id={`workspaces-code-frame-${t.key}`} src={whenCodeServerReady(codeServerWorkspace(t.workspace))}
           title={`The Code Server on ${t.what}`} className="flex-1 min-h-0 w-full border-0"
           style={{ display: pageTab === t.key ? 'block' : 'none', background: '#1e1e1e' }} allow="clipboard-read; clipboard-write" />
       ))}

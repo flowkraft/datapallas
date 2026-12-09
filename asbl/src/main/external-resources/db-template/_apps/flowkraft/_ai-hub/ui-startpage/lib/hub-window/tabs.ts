@@ -35,6 +35,11 @@ export const PROJECTS: Record<string, string> = {
 export const codeServerOn = (folder: string) => `http://localhost:8442/?folder=${encodeURIComponent(folder)}`;
 /** The Code Server on a workspace file (it has ../__devcontainer/workspaces at /workspaces): its folder, in its colours. */
 export const codeServerWorkspace = (file: string) => `http://localhost:8442/?workspace=${encodeURIComponent(file)}`;
+/**
+ * How the Agora opens a Code Server address, in a tab or in a frame: through /code-server, which waits while the Code Server
+ * is not ready yet (it is set up in the background after the Agora starts) and then opens it (lib/code-server-state.ts).
+ */
+export const whenCodeServerReady = (url: string) => `/code-server?to=${encodeURIComponent(url)}`;
 export const officeFolder = (agent: string) => `${CODE_SERVER_HQ}/office-${agent}`;
 /** The folder the Code Server inner tab opens for an agent: a builder's project, Athena's office; none for the others. */
 export const codeFolderOf = (agent: string): string | undefined => PROJECTS[agent] ?? (agent === "athena" ? officeFolder(agent) : undefined);
@@ -44,7 +49,7 @@ export type HubLink = { url: string; label: string; note?: string };
 
 /** The links of a tab ("🔗 Links"). `app` turns an address of this machine into the viewer's (lib/app-url.ts appUrl). */
 export function linksOf(key: HubTabKey, agent: string | undefined, name: (k: string) => string, app: (u: string) => string = (u) => u): HubLink[] {
-  const code = (folder: string, label: string): HubLink => ({ url: app(codeServerOn(folder)), label, note: "Code Server" });
+  const code = (folder: string, label: string): HubLink => ({ url: app(whenCodeServerReady(codeServerOn(folder))), label, note: "Code Server" });
   if (key === "plans") return [code(CODE_SERVER_HQ, "The agents' headquarters")];
   if (!agent) return [];
   return [code(officeFolder(agent), `${name(agent)}'s office`), ...(PROJECTS[agent] ? [code(PROJECTS[agent], `${name(agent)}'s project`)] : [])];

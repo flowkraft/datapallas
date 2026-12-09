@@ -10,7 +10,7 @@ import { boardsFromResponse, bodyOf, windowLooking } from "@/lib/hub-window/wind
 import { setWindowLooking, type Looking } from "@/lib/hub-window/lookingAt";
 import { sendLine } from "@/lib/hub-window/chatSessions";
 import { implementLine } from "@/lib/hub-window/planView";
-import { BUILDER_LABEL, HUB_TABS, codeFolderOf, codeServerOn, linksOf, nextTab, tabOf, type HubTabKey } from "@/lib/hub-window/tabs";
+import { BUILDER_LABEL, HUB_TABS, codeFolderOf, codeServerOn, linksOf, nextTab, tabOf, whenCodeServerReady, type HubTabKey } from "@/lib/hub-window/tabs";
 import { slideAfter, type KeyAction } from "@/lib/hub-window/windowKeys";
 import { closeHubWindow, openPlanTodo, setBoardsOff, setBuilder, setFullScreen, setMinimized, showChat, showTab, tabAgent, toggleChat, useHubWindow } from "@/lib/hub-window/windowStore";
 import { callOn, lookingChanged, startCall, useCall } from "@/lib/voice/callStore";
@@ -167,7 +167,7 @@ export function HubWindow({ keysRef, block }: { keysRef: MutableRefObject<((a: K
             )}
             <div className="flex-1 min-h-0 flex flex-col" style={{ display: codeFront ? "flex" : "none" }}>
               {opened.map((p) => (
-                <iframe key={`${p}#${frameReloads[p] ?? 0}`} src={appUrl(codeServerOn(p))} title={`The Code Server on ${p}`} data-testid="hub-code-frame" data-folder={p}
+                <iframe key={`${p}#${frameReloads[p] ?? 0}`} src={whenCodeServerReady(codeServerOn(p))} title={`The Code Server on ${p}`} data-testid="hub-code-frame" data-folder={p}
                   className="border border-base-300 flex-1 min-h-0 w-full" style={{ display: codeFront && p === project ? "block" : "none", background: "#1e1e1e" }} allow="clipboard-read; clipboard-write" />
               ))}
             </div>

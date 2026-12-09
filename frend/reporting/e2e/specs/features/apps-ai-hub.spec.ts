@@ -24,6 +24,8 @@ import { configureAiProvider, E2E_AI_API_KEY, openSettingsDialog, waitForAgentsS
 const AI_HUB_APP_ID = 'flowkraft-data-canvas';
 const AI_HUB_BASE_URL = 'http://localhost:8440';
 const CODE_SERVER_URL = 'http://localhost:8442';  // VS Code Server (code-server)
+// Its background setup: seconds when its image is there, as in the e2e runs; a build of it takes minutes.
+const CODE_SERVER_SETUP_TIMEOUT = 15 * 60_000;
 // The Team's cards: every agent but Pythia (dormant, not shown).
 const SHOWN_AGENTS = ['athena', 'hephaestus', 'hermes', 'apollo', 'mnemosyne'];
 // One real answer of Athena on Letta Code (she may read her skills, then writes the SQL).
@@ -228,10 +230,16 @@ async function assertAgentsSetUp(page: Page): Promise<void> {
 // ============================================================
 
 async function assertCodeServer(page: Page): Promise<void> {
-  // Code Server HTTP check (VS Code in browser)
+  // Code Server HTTP check (VS Code in browser). The Agora no longer waits for it: DataPallas sets it up in the background
+  // right after the Agora starts (building it first when its image is missing), so it may still be starting here.
   console.log('[T17] Checking Code Server (VS Code web)...');
-  const codeServerResponse = await page.request.get(CODE_SERVER_URL);
-  expect(codeServerResponse.status()).toBe(200);
+  await expect
+    .poll(async () => (await page.request.get(CODE_SERVER_URL, { timeout: 10_000 }).catch(() => null))?.status() ?? 0, {
+      message: 'the Code Server answers (it is set up in the background after the Agora starts)',
+      timeout: CODE_SERVER_SETUP_TIMEOUT,
+      intervals: [2_000],
+    })
+    .toBe(200);
   console.log('[T17] Code Server HTTP 200 OK');
 }
 

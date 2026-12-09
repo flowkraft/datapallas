@@ -12,13 +12,13 @@ services:
     build:
       context: ./ui-startpage
       dockerfile: Dockerfile
-    # chat2db and code-server report health, so wait for the real thing: the hub proxies chat2db server-side and links straight
-    # into code-server. Letta Code and its key-proxy only need to be started: the hub waits for Letta Code itself (its /readyz)
-    # and sets the agents up when it is ready. The Apps card starts this service, so everything the Agora runs is listed here.
+    # chat2db reports health, so wait for the real thing: the hub proxies chat2db server-side. Letta Code and its key-proxy only
+    # need to be started: the hub waits for Letta Code itself (its /readyz) and sets the agents up when it is ready. The Apps card
+    # starts this service, so everything the Agora needs to open is listed here. Not code-server: right after this service is up,
+    # DataPallas starts it on its own, in the background (building it first when its image is missing, which takes minutes), and
+    # the Agora's links to it wait on /code-server until it answers (app/code-server/page.tsx).
     depends_on:
       chat2db:
-        condition: service_healthy
-      code-server:
         condition: service_healthy
       letta-code:
         condition: service_started

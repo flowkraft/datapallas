@@ -95,6 +95,7 @@ const AI_ROUTES = [
   '/agents',
   '/agents-debug',
   '/workspaces',
+  '/code-server',
 ];
 const AI_PAGE_PREFIX = '/chat2';
 

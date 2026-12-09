@@ -4221,6 +4221,8 @@ HTML
     # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
     (cd "$t" && docker compose rm -sfv ai-hub-frend >/dev/null 2>&1; docker compose up -d ai-hub-frend) ||
       { echo "ai-hub: docker compose up ai-hub-frend failed, not started"; return 0; }
+    # The hub no longer waits for code-server: DataPallas starts it after the Agora (CodeServerSetup), and so does this lane
+    (cd "$t" && docker compose up -d code-server >/dev/null 2>&1 || echo "ai-hub: docker compose up code-server failed") &
     tcp_forward "$AI_HUB_PORT" 3000 flowkraft-ai-hub-frend &
     echo "ai-hub: flowkraft-ai-hub-frend runs next dev from $u, at $AI_HUB_URL"
   }

@@ -354,6 +354,23 @@ export class FluentTesterAgora extends FluentTesterBase {
     });
   }
 
+  /** Answers the browser's calls to `route`, an app the Agora links to (not the hub itself), with this page; until unchangeAgoraApi. */
+  public fakeAppPage(route: RegExp, html: string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.context().route(route, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: html }));
+    });
+  }
+
+  /** The Agora's own page at `route`, changed by `change` (a state a running Agora cannot be put in by hand); until unchangeAgoraApi. */
+  public changeAgoraPage(route: RegExp, change: (html: string) => string): FluentTesterAgora {
+    return this.step(async () => {
+      await this.window.context().route(route, async (r) => {
+        const real = await r.fetch();
+        return r.fulfill({ response: real, body: change(await real.text()) });
+      });
+    });
+  }
+
   /** The Agora's own answer to `route`, changed by `change` (a state a running Agora cannot be put in by hand); until unchangeAgoraApi. */
   public changeAgoraApi(route: RegExp, change: (json: Record<string, unknown>) => unknown): FluentTesterAgora {
     return this.step(async () => {

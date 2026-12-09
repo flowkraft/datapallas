@@ -1059,6 +1059,9 @@ public class ServicesManager {
 		if (result.getExitValue() == 0) {
 			out().println("✓ App '" + serviceName + "' started successfully.");
 			StartProgress.say("Containers are up, waiting for the app to answer");
+			if (CodeServerSetup.AGORA_SERVICE.equals(normalizedServiceName)) {
+				setUpCodeServer(workingDir, composeFileName, env, shouldBuild);
+			}
 		} else {
 			// Confirmed failure: escalate to ERROR with context so it surfaces in errors.log
 			// and the Errors/Warnings indicator. The Docker output itself already streamed to
@@ -1069,6 +1072,23 @@ public class ServicesManager {
 			out().println("✗ Failed to start app '" + serviceName + "'. Exit code: " + result.getExitValue());
 			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
 		}
+	}
+
+	/**
+	 * The Agora is up: code-server, which it no longer waits for, is set up in the background (CodeServerSetup), built
+	 * first when its image is missing or a rebuild was asked for.
+	 */
+	private static void setUpCodeServer(Path workingDir, String composeFileName, Map<String, String> env, boolean rebuild) {
+		List<String> up = new ArrayList<>(List.of("docker", "compose"));
+		addHostProjectDirectory(up, workingDir);
+		up.addAll(List.of("-f", composeFileName, "up", "-d"));
+		if (rebuild) {
+			up.add("--build");
+		}
+		up.add(CodeServerSetup.SERVICE);
+		boolean building = rebuild || missesImages(workingDir, composeFileName, CodeServerSetup.SERVICE, env);
+		log.info("Setting up code-server in the background{}: {}", building ? " (building it first)" : "", up);
+		CodeServerSetup.start(workingDir, up, env, building);
 	}
 
 	/**
@@ -1203,6 +1223,11 @@ public class ServicesManager {
 					break;
 				}
 			}
+		}
+
+		// A code-server setup the Agora's start left going ends first: none comes up after the down below
+		if (CodeServerSetup.AGORA_SERVICE.equals(serviceName == null ? "" : serviceName.trim())) {
+			CodeServerSetup.stop(workingDir);
 		}
 
 		// Use 'docker compose down' to stop ALL containers in the compose file
