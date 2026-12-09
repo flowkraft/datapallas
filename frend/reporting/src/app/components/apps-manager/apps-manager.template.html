@@ -307,6 +307,18 @@
                           [title]="line"
                           >{{ line }}</span>
                       }
+                      <!-- The Agora's first start builds its images: below the Starting button, say it takes a few minutes -->
+                      @if (isAgoraFirstStart(app)) {
+                        <div
+                          [id]="'firstStartNotice_' + sanitizeAppId(app.id)"
+                          class="alert alert-warning text-sm"
+                          style="order: 99; flex: 0 0 100%; padding: 0.5rem 0.75rem; display: flex; align-items: center; gap: 0.5rem;"
+                          role="status"
+                          >
+                          <span class="animate-spin" style="display: inline-block; animation-duration: 3s;" aria-hidden="true">⏳</span>
+                          <span>First start of DataPallas Agora: setting everything up takes a few minutes, only this once. Later starts are much faster.</span>
+                        </div>
+                      }
                       <!-- After a failed start: why, beside the Start button again -->
                       @if (isAppStopped(app) && startFailure(app); as failure) {
                         <span

@@ -1,0 +1,43 @@
+package com.sourcekraft.documentburster.common;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * The images a start needs, from what {@code docker compose config --format json} prints (the shape of the Agora's
+ * compose file: built services, one pulled image, dependencies two levels deep).
+ */
+public class ComposeImagesTest {
+
+	private static final String CONFIG = """
+			{"name": "ai-hub", "services": {
+			  "ai-hub-frend": {"build": {"context": "ui-startpage"},
+			    "depends_on": {"chat2db": {"condition": "service_started"}, "voice-worker": {"condition": "service_started"}},
+			    "environment": {"SOME_SETTING": "x"}},
+			  "chat2db": {"build": {"context": "helpers/chat2db"}},
+			  "voice-worker": {"build": {"context": "helpers/voice"}, "depends_on": {"livekit": {"condition": "service_started"}}},
+			  "livekit": {"image": "livekit/livekit-server:v1.13.7"},
+			  "code-server": {"build": {"context": "helpers/code-server"}}
+			}}""";
+
+	@Test
+	public void aServiceNeedsItsImageAndThoseOfAllItDependsOn() throws Exception {
+		assertEquals(List.of("ai-hub-ai-hub-frend", "ai-hub-chat2db", "ai-hub-voice-worker", "livekit/livekit-server:v1.13.7"),
+				ComposeImages.of(CONFIG, "ai-hub-frend"));
+		assertEquals(List.of("livekit/livekit-server:v1.13.7"), ComposeImages.of(CONFIG, "livekit"));
+	}
+
+	@Test
+	public void noServiceMeansTheWholeFile() throws Exception {
+		assertEquals(5, ComposeImages.of(CONFIG, null).size());
+		assertEquals(5, ComposeImages.of(CONFIG, " ").size());
+	}
+
+	@Test
+	public void aServiceTheFileDoesNotHaveNeedsNothing() throws Exception {
+		assertEquals(List.of(), ComposeImages.of(CONFIG, "not-there"));
+	}
+}

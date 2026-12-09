@@ -85,6 +85,17 @@ public final class StartProgress {
 		}
 	}
 
+	/**
+	 * Marks the run bound to this thread as one that first builds or downloads images (the first start, an upgrade,
+	 * a rebuild): it takes minutes, and the page says so; does nothing outside a run.
+	 */
+	public static void needsBuild() {
+		Run run = CURRENT.get() == null ? null : RUNS.get(CURRENT.get());
+		if (run != null) {
+			run.needsBuild();
+		}
+	}
+
 	/** Like {@link #say(String)}, and nothing said afterwards replaces it: the first failure stays. */
 	public static void fail(String text) {
 		fail(CURRENT.get(), text);
@@ -149,7 +160,7 @@ public final class StartProgress {
 		};
 	}
 
-	/** The current text of each known run: {id: {text, ageMs, done, failed}}; unknown ids are left out. */
+	/** The current text of each known run: {id: {text, ageMs, done, failed, needsBuild}}; unknown ids are left out. */
 	public static Map<String, Map<String, Object>> of(Collection<String> ids) {
 		long now = System.currentTimeMillis();
 		Map<String, Map<String, Object>> out = new LinkedHashMap<>();
@@ -173,6 +184,7 @@ public final class StartProgress {
 		private long since;
 		private boolean failed;
 		private boolean done;
+		private boolean needsBuild;
 		private long endedAt;
 
 		Run(long now) {
@@ -202,6 +214,10 @@ public final class StartProgress {
 			failed = true;
 		}
 
+		synchronized void needsBuild() {
+			needsBuild = true;
+		}
+
 		synchronized void end(long now) {
 			done = true;
 			endedAt = now;
@@ -217,6 +233,7 @@ public final class StartProgress {
 			v.put("ageMs", Math.max(0, now - since));
 			v.put("done", done);
 			v.put("failed", failed);
+			v.put("needsBuild", needsBuild);
 			return v;
 		}
 	}

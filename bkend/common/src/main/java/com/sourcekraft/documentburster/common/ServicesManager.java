@@ -915,6 +915,14 @@ public class ServicesManager {
 		command.add("--force-recreate");
 		//}
 
+		// A start that first builds (asked for, or images missing: the first start, an upgrade) takes minutes: the
+		// page says so while it starts
+		String startedService = "cms-webportal-playground".equals(serviceName == null ? "" : serviceName.trim()) ? null
+				: serviceName;
+		if (shouldBuild || noCache || missesImages(workingDir, composeFileName, startedService, env)) {
+			StartProgress.needsBuild();
+		}
+
 		if (reprovision) {
 			log.info("Reprovision requested for {} in {}", serviceName, workingDir);
 
@@ -1060,6 +1068,44 @@ public class ServicesManager {
 					result.getExitValue(), composePath, workingDir);
 			out().println("✗ Failed to start app '" + serviceName + "'. Exit code: " + result.getExitValue());
 			StartProgress.fail("Failed to start (exit code " + result.getExitValue() + ")");
+		}
+	}
+
+	/**
+	 * Whether {@code up <service>} would first have to build or download an image: one of the images of the service
+	 * and of all it depends on ({@link ComposeImages}) is not on this Docker. False when Docker cannot tell: the start
+	 * then goes on as before and its own output says what is wrong.
+	 */
+	static boolean missesImages(Path workingDir, String composeFileName, String service, Map<String, String> env) {
+		try {
+			List<String> config = new ArrayList<>(List.of("docker", "compose"));
+			addHostProjectDirectory(config, workingDir);
+			config.addAll(List.of("-f", composeFileName, "config", "--format", "json"));
+			ProcessResult read = new ProcessExecutor().command(config).directory(workingDir.toFile()).environment(env)
+					.readOutput(true).redirectError(Slf4jStream.of(log).asDebug())
+					.timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
+			if (read.getExitValue() != 0) {
+				log.warn("Could not read the images of {} (exit code {})", composeFileName, read.getExitValue());
+				return false;
+			}
+			List<String> images = ComposeImages.of(read.outputUTF8(), service);
+			if (images.isEmpty()) {
+				return false;
+			}
+			List<String> inspect = new ArrayList<>(List.of("docker", "image", "inspect", "--format", "{{.Id}}"));
+			inspect.addAll(images);
+			ProcessResult found = new ProcessExecutor().command(inspect).directory(workingDir.toFile()).environment(env)
+					.readOutput(true).timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
+			boolean missing = found.getExitValue() != 0;
+			log.info("Images of {} {}: {}", service == null ? composeFileName : service,
+					missing ? "not all here, the start builds or downloads first" : "all here", images);
+			return missing;
+		} catch (Exception e) {
+			if (e instanceof InterruptedException) {
+				Thread.currentThread().interrupt();
+			}
+			log.warn("Could not check the images of {}: {}", composeFileName, e.toString());
+			return false;
 		}
 	}
 

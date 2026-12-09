@@ -1,0 +1,87 @@
+import { test, expect, Page } from '@playwright/test';
+import { electronBeforeAfterAllTest } from '../../utils/common-setup';
+import { Constants } from '../../utils/constants';
+import { FluentTester } from '../../helpers/fluent-tester';
+
+/**
+ * The Agora's first start says it takes a few minutes, below its Starting button, and only when the start first builds
+ * its images (the server's image check: ServicesManager.missesImages, its units in ComposeImagesTest and
+ * StartProgressTest). The Docker side is answered here, the page and its code are the real ones: the server's answer to
+ * the Start click and its progress for that start, as the server gives them while it builds (needsBuild) or not. Nothing
+ * is built or started, so each test takes seconds and leaves nothing behind.
+ */
+
+const AGORA_CARD = 'flowkraft-data-canvas'; // the Agora's card on the Apps tab (compose service ai-hub-frend)
+const NOTICE =
+  'First start of DataPallas Agora: setting everything up takes a few minutes, only this once. Later starts are much faster.';
+
+/** Answers the Agora's Start as the server does (pending, with a progress id), and its progress with `progress`. */
+async function answerTheAgoraStart(page: Page, progress: { text: string; needsBuild: boolean }): Promise<string[]> {
+  const startsAsked: string[] = [];
+  await page.route('**/system/services/execute', async (route) => {
+    const command: string = route.request().postDataJSON()?.command || '';
+    if (!command.startsWith('system service app start ai-hub-frend')) return route.continue();
+    startsAsked.push(command);
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ output: `Executing: ${command}`, status: 'pending', progressId: 'agora-first-start' }),
+    });
+  });
+  await page.route('**/system/services/progress**', async (route) => {
+    const ids = new URL(route.request().url()).searchParams.get('ids') || '';
+    if (!ids.split(',').includes('agora-first-start')) return route.continue();
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ 'agora-first-start': { ...progress, ageMs: 2000, done: false, failed: false } }),
+    });
+  });
+  return startsAsked;
+}
+
+/** Clicks the Agora card's Start and waits for its Starting button and the line beside it. */
+async function startTheAgora(page: Page, line: string): Promise<void> {
+  await new FluentTester(page).gotoApps();
+  const button = page.locator(`#btnStartStop_${AGORA_CARD}`);
+  await button.scrollIntoViewIfNeeded();
+  await expect(button).toHaveText(/^\s*Start\s*$/, { timeout: Constants.DELAY_TEN_SECONDS });
+  await button.click();
+  await expect(button).toHaveText(/Starting/, { timeout: Constants.DELAY_TEN_SECONDS });
+  await expect(page.locator(`#startProgress_${AGORA_CARD}`)).toContainText(line, { timeout: Constants.DELAY_TEN_SECONDS });
+}
+
+test.describe('Agora first start notice', () => {
+  electronBeforeAfterAllTest(
+    'a start that builds the Agora says below its Starting button that the first start takes a few minutes',
+    async ({ beforeAfterEach: page }) => {
+      const startsAsked = await answerTheAgoraStart(page, {
+        text: 'Building ai-hub-frend: step 5 of 5, installing npm packages',
+        needsBuild: true,
+      });
+      await startTheAgora(page, 'Building ai-hub-frend: step 5 of 5, installing npm packages');
+
+      const notice = page.locator(`#firstStartNotice_${AGORA_CARD}`);
+      await expect(notice).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });
+      await expect(notice).toHaveText(new RegExp(`^\\s*⏳\\s*${NOTICE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`));
+      // Below the Starting button, not beside it
+      const buttonBox = await page.locator(`#btnStartStop_${AGORA_CARD}`).boundingBox();
+      const noticeBox = await notice.boundingBox();
+      expect(noticeBox!.y).toBeGreaterThanOrEqual(buttonBox!.y + buttonBox!.height);
+      expect(startsAsked).toHaveLength(1);
+    },
+  );
+
+  electronBeforeAfterAllTest(
+    'a start with all the Agora images already there says nothing about a first start',
+    async ({ beforeAfterEach: page }) => {
+      await answerTheAgoraStart(page, { text: 'Containers are up, waiting for the app to answer', needsBuild: false });
+      await startTheAgora(page, 'Containers are up, waiting for the app to answer');
+
+      // The page has asked for the start's progress again by now (every few seconds): still no notice
+      await page.waitForTimeout(5 * Constants.DELAY_ONE_SECOND);
+      await expect(page.locator(`#startProgress_${AGORA_CARD}`)).toContainText('Containers are up');
+      await expect(page.locator(`#firstStartNotice_${AGORA_CARD}`)).toHaveCount(0);
+    },
+  );
+});
