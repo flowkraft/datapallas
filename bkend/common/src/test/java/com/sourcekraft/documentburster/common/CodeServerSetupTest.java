@@ -39,7 +39,7 @@ public class CodeServerSetupTest {
 
 	@Test
 	public void aSetupSaysItIsGoingAndThenThatCodeServerIsUp() throws Exception {
-		CodeServerSetup.start(agora, List.of("sh", "-c", "sleep 1; echo Container flowkraft-ai-hub-code-server Started"),
+		CodeServerSetup.start(agora, List.of("sh", "-c", "sleep 1; echo Container datapallas-agora-code-server Started"),
 				System.getenv(), true);
 		Map<?, ?> going = stateOf(agora);
 		assertEquals("setting-up", going.get("state"));
@@ -53,7 +53,7 @@ public class CodeServerSetupTest {
 	@Test
 	public void aFailedSetupSaysWhyInDockersLastLine() throws Exception {
 		CodeServerSetup.start(agora,
-				List.of("sh", "-c", "echo 'Image ai-hub-code-server Building'; echo 'failed to solve: process \"/bin/sh -c npm ci\" did not complete successfully: exit code: 1' >&2; exit 17"),
+				List.of("sh", "-c", "echo 'Image datapallas-agora-code-server Building'; echo 'failed to solve: process \"/bin/sh -c npm ci\" did not complete successfully: exit code: 1' >&2; exit 17"),
 				System.getenv(), false);
 		Map<?, ?> failed = settled(agora);
 		assertEquals("failed", failed.get("state"));

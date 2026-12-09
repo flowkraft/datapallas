@@ -32,7 +32,7 @@ export interface Api {
   examples: string[];
 }
 
-const AI_HUB = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub';
+const AGORA = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora';
 const SAMPLES = 'asbl/src/main/external-resources/db-template/config';
 
 export const APIS: Api[] = [
@@ -160,7 +160,7 @@ export const APIS: Api[] = [
     id: 'agora',
     title: "The Agora's routes",
     isPublic: false,
-    purpose: "The AI Hub's own HTTP routes (Next.js) and its client of the DataPallas API.",
+    purpose: "The Agora's own HTTP routes (Next.js) and its client of the DataPallas API.",
     callers: "The Agora's pages in the browser.",
     area: 'Its own routes; its calls to DataPallas use the REST areas.',
     signIn: "The Agora's session; its calls to DataPallas forward the signed-in person's session and XSRF token.",
@@ -186,7 +186,7 @@ export const APIS: Api[] = [
       { what: 'agents/routes.txt', test: 'agents/routes.test.ts', level: 'text' },
       { what: "the skills' calls", test: 'agents/test_skills.py', level: 'started-server' },
     ],
-    examples: [`${AI_HUB}/helpers/key-proxy/server.js`],
+    examples: [`${AGORA}/helpers/key-proxy/server.js`],
   },
   {
     id: 'chat2db',
@@ -234,7 +234,7 @@ export const APIS: Api[] = [
     title: 'Sign-in and machine callers',
     isPublic: false,
     purpose: 'How each kind of caller proves who it is on each surface, what is open without a credential, and every machine caller with its own token and the roles it needs.',
-    callers: 'Every caller: people in a browser, the desktop shell, the portals, the AI Hub (the Agora, Chat2DB, the agents, Kilo Code), scripts.',
+    callers: 'Every caller: people in a browser, the desktop shell, the portals, the Agora (its web app, Chat2DB, the agents, Kilo Code), scripts.',
     area: 'Sign-in (`/api/auth`, `/api/me`); machine tokens are issued under users and groups (`/api/iam/tokens`, `system token`).',
     signIn: 'A person: a session with its XSRF token; a machine: its own named token as `X-API-Key`; a visitor of an embedded page: an embed token.',
     folders: ['security'],

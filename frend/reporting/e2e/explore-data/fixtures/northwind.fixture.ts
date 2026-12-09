@@ -14,9 +14,9 @@
 // corresponding constant here. The shape + sample data are the contract
 // between backend and smart-defaults.
 
-import type { ColumnSchema, TableSchema, QueryResult } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/explore-data/types";
-import type { WidgetType } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/stores/canvas-store";
-import { ALL_WIDGETS } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/explore-data/smart-defaults/widget-sensibility";
+import type { ColumnSchema, TableSchema, QueryResult } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/types";
+import type { WidgetType } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store";
+import { ALL_WIDGETS } from "../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/smart-defaults/widget-sensibility";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // TABLE SCHEMAS — what the user sees when they click a table in the left panel

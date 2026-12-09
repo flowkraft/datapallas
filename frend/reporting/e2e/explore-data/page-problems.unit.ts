@@ -3,8 +3,8 @@
 //   cd frend/reporting && E2E_SPEC='page-problems\.unit\.ts' npx playwright test --config e2e/playwright.config.ts
 import { test, expect } from '@playwright/test';
 
-import { MAX_SAID, ProblemLog, addressOf, consoleText, requestText } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/hub-window/pageProblems';
-import { lookingAt } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/hub-window/lookingAt';
+import { MAX_SAID, ProblemLog, addressOf, consoleText, requestText } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/hub-window/pageProblems';
+import { lookingAt } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/hub-window/lookingAt';
 
 const HEAD = "Errors on this page since it opened (the browser's console and network):";
 const here = 'https://hub.example/explore-data/c1';

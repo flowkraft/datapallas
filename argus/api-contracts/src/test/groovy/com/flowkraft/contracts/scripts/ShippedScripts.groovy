@@ -31,8 +31,8 @@ final class ShippedScripts {
 
 	/** The texts that show {@code ctx} to a model or a user: prompts, the configuration screen's help, the skills. */
 	private static final List<String> PROMPT_FOLDERS = ['bkend/server/src/main/java/com/flowkraft/ai/prompts',
-		'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/.skills',
-		'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/src/agents-lc']
+		'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/.skills',
+		'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/src/agents-lc']
 	private static final List<String> PROMPT_FILES = ['frend/reporting/src/app/areas/_configuration/configuration.component.ts']
 	private static final List<String> PROMPT_ENDINGS = ['.java', '.md']
 

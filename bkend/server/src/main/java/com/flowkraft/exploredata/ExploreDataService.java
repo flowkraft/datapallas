@@ -19,7 +19,7 @@ import java.util.*;
 /**
  * Canvas persistence service — stores canvas state in SQLite.
  *
- * <p>DB location: {@code {PORTABLE_EXECUTABLE_DIR}/data/ai-hub.db}
+ * <p>DB location: {@code {PORTABLE_EXECUTABLE_DIR}/data/agora.db}
  * resolved via {@link Utils#resolvePathAgainstPortableDir(String)} so it
  * always lands in the correct directory regardless of CWD (avoids the
  * CWD-anchored fallback bug class documented in project memory).
@@ -35,7 +35,7 @@ import java.util.*;
 public class ExploreDataService {
 
     private static final Logger log = LoggerFactory.getLogger(ExploreDataService.class);
-    private static final String DB_RELATIVE = "data/ai-hub.db";
+    private static final String DB_RELATIVE = "data/agora.db";
 
     /** Lazy-initialized on first canvas operation. */
     private SQLiteDataSource dataSource;

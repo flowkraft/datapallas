@@ -308,7 +308,7 @@ class CubeConditionTest {
 	void ansi_condition_theOperatorsAreTheSameListOnBothSides() throws Exception {
 
 		Path operators = Path.of("../../asbl/src/main/external-resources/db-template/_apps/flowkraft/"
-				+ "_ai-hub/ui-startpage/lib/explore-data/filter-operators.ts");
+				+ "agora/ui-startpage/lib/explore-data/filter-operators.ts");
 		assertTrue(Files.exists(operators), "The page's operator names live at " + operators);
 
 		String mapping = between(Files.readString(operators), "CUBE_QUERY_OPERATORS", "};");
@@ -832,7 +832,7 @@ class CubeConditionTest {
 	void everyChipOperatorMeansTheSameThingOnBothSides() throws Exception {
 
 		String text = Files.readString(Path.of("../../asbl/src/main/external-resources/db-template/"
-				+ "_apps/flowkraft/_ai-hub/ui-startpage/lib/explore-data/filter-operators.ts"));
+				+ "_apps/flowkraft/agora/ui-startpage/lib/explore-data/filter-operators.ts"));
 
 		Map<String, String> onThePage = new LinkedHashMap<>();
 		Matcher pair = Pattern.compile("([a-z_]+): \"([a-zA-Z]+)\",")

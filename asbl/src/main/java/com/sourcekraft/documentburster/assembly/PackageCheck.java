@@ -71,7 +71,7 @@ public final class PackageCheck {
 			Pattern.compile("samples/reports/(cubes|dashboard-demos|northwind)/.+"),
 			// files the assemblers copy from elsewhere in the repo or rename
 			Pattern.compile("log4j2\\.xml"), Pattern.compile("scripts/batch/schedules\\.groovy\\.example"),
-			Pattern.compile("_apps/flowkraft/_ai-hub/\\.skills/datapallas-cookbook/ai-prompts-reference\\.ts"),
+			Pattern.compile("_apps/flowkraft/agora/\\.skills/datapallas-cookbook/ai-prompts-reference\\.ts"),
 			Pattern.compile("_apps/cms-webportal-playground/wp-plugins/datapallas-portal/resources/views/"
 					+ "(page-my-documents\\.php|single-paystub\\.php|content-type-paystub\\.png)"),
 			// the desktop launcher; the Docker zip's compose file and README

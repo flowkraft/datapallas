@@ -17,7 +17,7 @@
 //
 //   chat2db-ai.mdx — Chat2DB setup screens (THIS spec, BLOCK A) under artificial-intelligence/:
 //     000_00 / 000_01 goto-chat2db-app · 000_02 start-chat2db-app · 000_03 api_key ·
-//     000_20 flowkrafts-ai-crew · 000_02a ai-hub-launched · 000_02b chat2db-initial ·
+//     000_20 flowkrafts-ai-crew · 000_02a agora-launched · 000_02b chat2db-initial ·
 //     000_02c llm-providers (AI Providers). No 000_05 / 000_10 any more: the agents are set up
 //     by the Agora itself (no Update Agents tab, no provisioning log).
 //
@@ -78,8 +78,8 @@ import {
 // and askAthena stay LOCAL below.
 import {
   CHAT_ERROR_BOXES,
-  AI_HUB_APP_ID,
-  AI_HUB_BASE_URL,
+  AGORA_APP_ID,
+  AGORA_BASE_URL,
   CHAT2DB_URL,
   AGENTS_URL,
   VIEWPORT,
@@ -92,7 +92,7 @@ import {
   type Settle,
 } from '../../../helpers/chat-capture-helper';
 
-// Agora constants (AI_HUB_APP_ID, AI_HUB_BASE_URL, CHAT2DB_URL, AGENTS_URL,
+// Agora constants (AGORA_APP_ID, AGORA_BASE_URL, CHAT2DB_URL, AGENTS_URL,
 // VIEWPORT), the AI account config (E2E_AI_ACCOUNT/MODEL/API_KEY) and dp() are
 // imported from chat-capture-helper above (shared with chat2agents.screens.ts).
 
@@ -102,7 +102,7 @@ import {
 const AI_DIR = path.join(DOCS_IMAGES_DIR, 'artificial-intelligence');
 
 // ── Canvas (Act 2 of the two-act video) constants ──────────────────────────────
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 // Both Chat (Act 1) and Canvas (Act 2) run on the bundled read-only DuckDB Northwind sample
 // (ships with DataPallas — no create/delete). Its one bundled cube is `northwind-warehouse`
 // (OLAP star schema over the view vw_sales_detail: pre-computed NetRevenue/GrossRevenue,
@@ -200,12 +200,12 @@ electronBeforeAfterAllTest(
       //    point). Ring the tab + the app card + the Start button.
       await new FluentTester(firstPage)
         .gotoDataCanvas() // top menu → Processing → Explore Data tab
-        .waitOnElementToBecomeVisible(`#appName_${AI_HUB_APP_ID}`);
+        .waitOnElementToBecomeVisible(`#appName_${AGORA_APP_ID}`);
       await hideToastsForScreenshots(firstPage);
       await captureDocsScreenshotWithHighlights(firstPage, dp('000_00_goto-chat2db-app'), [
         { selector: '#tab-btn-cmsWebPortalTab', inset: true },
-        `#appName_${AI_HUB_APP_ID}`,
-        `#btnStartStop_${AI_HUB_APP_ID}`,
+        `#appName_${AGORA_APP_ID}`,
+        `#btnStartStop_${AGORA_APP_ID}`,
       ], AI_DIR);
       console.log(`[A] artificial-intelligence/${dp('000_00_goto-chat2db-app')}`);
       // 000_01 is a second framing of the same entry point — same tab, capture plain
@@ -216,9 +216,9 @@ electronBeforeAfterAllTest(
       // ── Start the Agora (boots the container; waits "running") ──────────────
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
-      await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AI_HUB_APP_ID}`);
+      await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AGORA_APP_ID}`);
       await hideToastsForScreenshots(firstPage);
       // 000_02 — the running app card (Electron). The Agora's own Chat2DB tab is
       // captured from the browser below.
@@ -231,14 +231,14 @@ electronBeforeAfterAllTest(
       });
       externalBrowser = ext.browser;
       const page = ext.page;
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
 
       // ── 000_02a — how the Agora looks the instant it opens: the landing page with the top
       //    menu (Explore Data · Chat2DB · Data Greeks) — the reader's first view of the app.
-      await page.goto(AI_HUB_BASE_URL, { waitUntil: 'networkidle' });
+      await page.goto(AGORA_BASE_URL, { waitUntil: 'networkidle' });
       await page.waitForTimeout(1200);
-      await captureDocsScreenshot(page, dp('000_02a_ai-hub-launched'), AI_DIR);
-      console.log(`[A] artificial-intelligence/${dp('000_02a_ai-hub-launched')}`);
+      await captureDocsScreenshot(page, dp('000_02aagora-launched'), AI_DIR);
+      console.log(`[A] artificial-intelligence/${dp('000_02aagora-launched')}`);
 
       // ── 000_02b — the Chat2DB screen as it first appears: pick the bundled DuckDB sample in
       //    the connection dropdown but do NOT connect yet, so the reader sees the initial screen
@@ -414,7 +414,7 @@ electronBeforeAfterAllTest(
       externalBrowser = null;
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(firstPage).gotoApps(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
     } finally {
       // ── CLEANUP ──────────────────────────────────────────────────────────────
@@ -453,15 +453,15 @@ electronBeforeAfterAllTest(
     try {
       await new FluentTester(firstPage)
         .gotoDataCanvas()
-        .waitOnElementToBecomeVisible(`#appName_${AI_HUB_APP_ID}`);
-      await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage), AI_HUB_APP_ID);
-      await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AI_HUB_APP_ID}`);
+        .waitOnElementToBecomeVisible(`#appName_${AGORA_APP_ID}`);
+      await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage), AGORA_APP_ID);
+      await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AGORA_APP_ID}`);
 
       const ext = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT });
       externalBrowser = ext.browser;
       const context: BrowserContext = ext.context;
       const chat = ext.page;
-      await SelfServicePortalsTestHelper.waitForServerReady(chat, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(chat, AGORA_BASE_URL);
 
       // Athena's main model is set ONCE by the first test (Data Exploration setup) and reused across
       // this ordered suite — the three tests share a single Agora — so we go straight to the
@@ -730,15 +730,15 @@ electronBeforeAfterAllTest(
       await canvas.close().catch(() => {});
       await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser);
       externalBrowser = null;
-      await SelfServicePortalsTestHelper.stopApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
+      await SelfServicePortalsTestHelper.stopApp(new FluentTester(firstPage).gotoApps(), AGORA_APP_ID);
     } finally {
       if (externalBrowser) {
         await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser).catch((e) =>
           console.error('[CLEANUP] close browser:', e));
       }
       try {
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
-      } catch (e) { console.error('[CLEANUP] nuclear docker down _ai-hub:', e); }
+        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
+      } catch (e) { console.error('[CLEANUP] nuclear docker down agora:', e); }
       // No DB connection to delete — the test uses the bundled DuckDB sample.
     }
   },
@@ -807,14 +807,14 @@ electronBeforeAfterAllTest(
     try {
       await new FluentTester(firstPage)
         .gotoDataCanvas()
-        .waitOnElementToBecomeVisible(`#appName_${AI_HUB_APP_ID}`);
-      await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage), AI_HUB_APP_ID);
-      await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AI_HUB_APP_ID}`);
+        .waitOnElementToBecomeVisible(`#appName_${AGORA_APP_ID}`);
+      await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage), AGORA_APP_ID);
+      await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AGORA_APP_ID}`);
 
       const ext = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT });
       externalBrowser = ext.browser;
       const chat = ext.page;
-      await SelfServicePortalsTestHelper.waitForServerReady(chat, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(chat, AGORA_BASE_URL);
 
       // ── Set up Athena (lifted from the setup test, WITHOUT the 000_* screenshots) ──
       await chat.goto(AGENTS_URL, { waitUntil: 'networkidle' });
@@ -904,7 +904,7 @@ electronBeforeAfterAllTest(
 
       await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser);
       externalBrowser = null;
-      await SelfServicePortalsTestHelper.stopApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
+      await SelfServicePortalsTestHelper.stopApp(new FluentTester(firstPage).gotoApps(), AGORA_APP_ID);
     } finally {
       if (externalBrowser) {
         await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser).catch((e) =>

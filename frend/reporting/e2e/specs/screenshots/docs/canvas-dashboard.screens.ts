@@ -62,9 +62,9 @@ import { captureDocsScreenshot } from '../../../utils/docs-screenshot-helper';
 
 // ── CONSTANTS ─────────────────────────────────────────────────────────────────
 
-const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 const VIEWPORT = { width: 1500, height: 900 };
 
 /** Bundled SQLite Northwind connection — single connection per canvas, so all
@@ -577,12 +577,12 @@ electronBeforeAfterAllTest(
       console.log('[SETUP] Starting Agora from cmsWebPortalTab');
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage).gotoDataCanvas(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
       const { browser, page } = await SelfServicePortalsTestHelper.createExternalBrowser();
       externalBrowser = browser;
       await page.setViewportSize(VIEWPORT);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
       console.log('[SETUP] external browser ready at Agora');
 
       // ───────────────────────────────────────────────────────────────────────
@@ -956,12 +956,12 @@ electronBeforeAfterAllTest(
         console.log('[CLEANUP] Stopping Agora');
         await SelfServicePortalsTestHelper.stopApp(
           new FluentTester(firstPage).gotoDataCanvas(),
-          AI_HUB_APP_ID,
+          AGORA_APP_ID,
         );
       } catch (e) { console.error('Failed to stop Agora:', e); }
       try {
-        console.log('[CLEANUP] docker compose down — flowkraft/_ai-hub');
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
+        console.log('[CLEANUP] docker compose down — flowkraft/agora');
+        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
       } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
     }
   },

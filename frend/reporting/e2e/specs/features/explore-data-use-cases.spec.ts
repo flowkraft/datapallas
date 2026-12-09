@@ -66,9 +66,9 @@ const adminFetch: AdminFetch = (url, init = {}) =>
 
 // ── Constants ──────────────────────────────────────────────────────────────────
 
-const AI_HUB_APP_ID   = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID   = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 const DB_VENDOR       = 'sqlite';
 const CONNECTION_NAME = `UseCase-${DB_VENDOR}`;
 
@@ -324,12 +324,12 @@ test.describe('Data Canvas Use Cases', () => {
     }
     await SelfServicePortalsTestHelper.startApp(
       new FluentTester(electronPage).gotoApps(),
-      AI_HUB_APP_ID,
+      AGORA_APP_ID,
     );
     const result = await SelfServicePortalsTestHelper.createExternalBrowser();
     externalBrowser = result.browser;
     await Helpers.signInBrowserContext(result.context);
-    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AI_HUB_BASE_URL);
+    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AGORA_BASE_URL);
     page = result.page;
   });
 
@@ -341,7 +341,7 @@ test.describe('Data Canvas Use Cases', () => {
     if (electronPage) {
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(electronPage).gotoApps(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
     }
   });
@@ -2912,7 +2912,7 @@ return ctx.dbSql.rows(sql)`,
     // Enable the "show sample connections & cubes" preference so the shipped
     // Northwind sample appears in the connection dropdown + its bound cubes
     // appear in the SchemaBrowser.
-    await page.goto(AI_HUB_BASE_URL);
+    await page.goto(AGORA_BASE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(async () => {
       // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.
@@ -3047,7 +3047,7 @@ return ctx.dbSql.rows(sql)`,
   //   • the generated SQL quotes the reference per part —
   //     `"cube_demo"."crm_deals"`, never `"cube_demo.crm_deals"`;
   //   • a table in the default schema is still unqualified: `FROM "Orders"`;
-  //   • the numbers are `ai-hub-sql-cases.json`'s own truths (case a3):
+  //   • the numbers are `agora-sql-cases.json`'s own truths (case a3):
   //     1,200 deals, Closed Won 402, Closed Lost 244.
   //
   // The canvas has no row-count label and the grid renders virtualised rows,
@@ -3216,7 +3216,7 @@ return ctx.dbSql.rows(sql)`,
 
     // Same preference as D23: the shipped sample connection and its bound cubes
     // are hidden from the canvas until it is on.
-    await page.goto(AI_HUB_BASE_URL);
+    await page.goto(AGORA_BASE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(async () => {
       // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.
@@ -3464,7 +3464,7 @@ return ctx.dbSql.rows(sql)`,
 
     // Same preference as D23: the shipped sample connection and its bound cubes
     // are hidden from the canvas until it is on.
-    await page.goto(AI_HUB_BASE_URL);
+    await page.goto(AGORA_BASE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(async () => {
       // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.
@@ -3606,7 +3606,7 @@ return ctx.dbSql.rows(sql)`,
   //     deals (before this, 0);
   //   • `stage` starts with `%` finds none, because the `%` is a character the
   //     data does not hold (before this, all 1,200 - `%` matched everything).
-  // The numbers are `ai-hub-sql-cases.json`'s own truths (cases a18 and a21).
+  // The numbers are `agora-sql-cases.json`'s own truths (cases a18 and a21).
   //
   // Same shape as D24: a temporary duckdb connection pointed at a COPY of the
   // shipped `northwind.duckdb`, which carries the `cube_demo` schema, so no
@@ -3715,7 +3715,7 @@ return ctx.dbSql.rows(sql)`,
   //
   // What the query answers: the three biggest stages by deal count, the count
   // descending, a limit of 3 - Closed Won 402, Closed Lost 244, Negotiation 189,
-  // `ai-hub-sql-cases.json`'s own truths (case a27; the fourth stage, Proposal,
+  // `agora-sql-cases.json`'s own truths (case a27; the fourth stage, Proposal,
   // has 148, so the cut is a real one). The sort key is written as the aggregate
   // expression `COUNT("deal_id")` and never as the alias, which PostgreSQL
   // rejects inside an ORDER BY expression.
@@ -3820,7 +3820,7 @@ return ctx.dbSql.rows(sql)`,
   //
   // What the query answers: 425 of the 500 deals of `cube_demo.crm_deals` close
   // on or before 2026-01-31, and 394 of them are over 31999.99 - the truths of
-  // `truths-ai-hub.out` (cases p1a and p1d), which the vendor loop runs on every
+  // `truths-agora.out` (cases p1a and p1d), which the vendor loop runs on every
   // vendor from the committed SQL. Here the same two numbers are asked of the
   // product itself: on the canvas, and again on the published dashboard, whose
   // script is a different path to the same conversion.
@@ -3948,7 +3948,7 @@ return ctx.dbSql.rows(sql)`,
   // answer every row.
   //
   // What the query answers: 425 of the deals of `cube_demo.crm_deals` close on
-  // or before 2026-01-31 (`truths-ai-hub.out`, case p1a), and all 1,200 of them
+  // or before 2026-01-31 (`truths-agora.out`, case p1a), and all 1,200 of them
   // are deals (`crm_deals.psv`). So 425 with the date picker filled in, 1,200
   // with it cleared - asked of the canvas path (`/api/dp/queries/run-sql`, what
   // a widget calls) and of the published dashboard's own data endpoint.
@@ -4372,7 +4372,7 @@ return ctx.dbSql.rows(sql)`,
   //
   // What this proves that the text cannot: `cube_demo.erp_invoices` is frozen
   // demo data, and 18 invoices are issued from 2025-01-01 to 2025-01-08, two of
-  // them on the 8th itself (`truths-ai-hub.out`, cases p1e and p1f):
+  // them on the 8th itself (`truths-agora.out`, cases p1e and p1f):
   //
   //   the range as the generator writes it, ${to__next_day}    18   the week
   //   the same range stopping at ${to}                         16   the 8th lost
@@ -4542,7 +4542,7 @@ return ctx.dbSql.rows(sql)`,
   // What the text specs cannot prove, and this does: the arithmetic answers the
   // truth. `cube_demo.erp_invoice_lines` is frozen demo data whose `amount`
   // column IS unit_price × qty, so the computed column has something exact to be
-  // right against (`truths-ai-hub.out`, cases A35 and A36):
+  // right against (`truths-agora.out`, cases A35 and A36):
   //
   //   the lines, SUM(unit_price × qty), SUM(amount)   5500 | 20411515.04 | 20411515.04
   //   the top item by computed revenue                Server Hardware | 1155157.35
@@ -4742,7 +4742,7 @@ return ctx.dbSql.rows(sql)`,
   // a dashboard built here would have run on SQLite and MySQL and failed on the
   // other four.
   //
-  // What the text specs cannot prove, and this does (`truths-ai-hub.out`, A37
+  // What the text specs cannot prove, and this does (`truths-agora.out`, A37
   // and A38, over the frozen `cube_demo.crm_deals`):
   //
   //   the stages of more than 150 deals   Closed Won 402, Closed Lost 244, Negotiation 189
@@ -4892,7 +4892,7 @@ return ctx.dbSql.rows(sql)`,
   // a condition the user adds later, or a parameter bound into the slicer, would
   // bind tighter than the OR and quietly answer something else.
   //
-  // What the text specs cannot prove, and this does (`truths-ai-hub.out`, A39,
+  // What the text specs cannot prove, and this does (`truths-agora.out`, A39,
   // over the frozen `cube_demo.crm_deals`):
   //
   //   Closed Won OR above 80000, by stage   Closed Won 402, Closed Lost 22, Proposal 20
@@ -5044,7 +5044,7 @@ return ctx.dbSql.rows(sql)`,
   // list does not hold, and PostgreSQL, Oracle, Db2 and SQL Server refuse such
   // an ORDER BY for a SELECT DISTINCT outright.
   //
-  // What the text specs cannot prove, and this does (`truths-ai-hub.out`, A40,
+  // What the text specs cannot prove, and this does (`truths-agora.out`, A40,
   // over the frozen `cube_demo.crm_deals`):
   //
   //   the stages there are   Closed Lost, Closed Won, Negotiation, Proposal, Prospecting, Qualification
@@ -5185,7 +5185,7 @@ return ctx.dbSql.rows(sql)`,
   // vendor allows a window function in a HAVING, and the total is one number for
   // the whole result, so the order the shares make is the order the money makes.
   //
-  // What the text specs cannot prove, and this does (`truths-ai-hub.out`, A41,
+  // What the text specs cannot prove, and this does (`truths-agora.out`, A41,
   // over the frozen `cube_demo.crm_deals`):
   //
   //   Closed Won     11,971,500   29.12%
@@ -5336,7 +5336,7 @@ return ctx.dbSql.rows(sql)`,
   // not closed - which have no month - are one bucket at the END of the series
   // (T6) instead of a step that lifts the whole line before it starts.
   //
-  // What the text specs cannot prove, and this does (`truths-ai-hub.out`, A42,
+  // What the text specs cannot prove, and this does (`truths-agora.out`, A42,
   // over the frozen `cube_demo.crm_deals`):
   //
   //   2025-01     1 closed,     1 so far
@@ -5744,7 +5744,7 @@ return ctx.dbSql.rows(sql)`,
     const sampleConnectionCode = 'rbt-sample-northwind-duckdb-4f2';
 
     // The shipped sample connection and its cubes are hidden until asked for.
-    await page.goto(AI_HUB_BASE_URL);
+    await page.goto(AGORA_BASE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(async () => {
       const res = await fetch('/api/dp/system/preferences', {

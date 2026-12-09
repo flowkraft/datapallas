@@ -37,7 +37,7 @@ bkend/reporting/src/main/external-resources/template/config/burst/settings.xml|s
 # --- files that contain the same digits for an UNRELATED reason. Never edited. ----------------
 # Listed explicitly so the post-check below can tell "known and fine" from "new file, look at it".
 KEEP='
-asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/package.json
+asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/package.json
 bkend/server/src/main/java/com/flowkraft/iam/Role.java
 asbl/docker/README-dockerhub.md
 asbl/src/main/external-resources/db-template/CHANGELOG.md

@@ -194,6 +194,6 @@ class ServerArgumentsSpec extends StartedServerSpec {
 
 		where:
 		command << ['database start northwind postgres 5432', 'system service database stop northwind',
-				'  app start flowkraft-ai-hub --build ']
+				'  app start flowkraft-agora --build ']
 	}
 }

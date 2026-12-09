@@ -14,7 +14,9 @@
 #   6. the merge: a real report cut into N parts by the lists, each with its runner's log, merges back to its counts, its
 #      summary lines (the E2E_RESULT line, the Playwright result block, PIPELINE_RESULT) and its flaky.txt lines; a red
 #      runner, and one that never ran, make the lane red and are named; an existing merged log is refused.
-# Real data, read only (each report's log is beside it, <report without -playwright.json>.log):
+# Real data, read only (each report's log is beside it, <report without -playwright.json>.log), from runner-lists-data: copies
+# of those reports with the Agora's spec files and test titles under their names since 16.7.3 (the rename to agora,
+# made with the rename's own rules on 2026-12-09), so the lists of today find every test of them:
 #   RUNNER_LISTS_WEB_REPORT            [the 16.6.2 release's web full set]
 #   RUNNER_LISTS_DOCKER_SERVER_REPORT  [the 16.6.1 release's docker-server full set]
 #   RUNNER_LISTS_AUTH_REPORT           [the 16.6.2 release's auth file]
@@ -26,9 +28,9 @@ set -uo pipefail
 cd "$(dirname "$0")/../../.." || exit 2
 REPO_ROOT=$PWD
 LOG_DIR=/var/kraft-internalsystems/logs/datapallas-ci
-WEB_REPORT="${RUNNER_LISTS_WEB_REPORT:-$LOG_DIR/20261104T001318Z-e2e-39198f4d-playwright.json}"
-DS_REPORT="${RUNNER_LISTS_DOCKER_SERVER_REPORT:-$LOG_DIR/20261031T195753Z-e2e-bc6ee866-playwright.json}"
-AUTH_REPORT="${RUNNER_LISTS_AUTH_REPORT:-$LOG_DIR/20261103T235343Z-e2e-39198f4d-playwright.json}"
+WEB_REPORT="${RUNNER_LISTS_WEB_REPORT:-$LOG_DIR/runner-lists-data/20261104T001318Z-e2e-39198f4d-playwright.json}"
+DS_REPORT="${RUNNER_LISTS_DOCKER_SERVER_REPORT:-$LOG_DIR/runner-lists-data/20261031T195753Z-e2e-bc6ee866-playwright.json}"
+AUTH_REPORT="${RUNNER_LISTS_AUTH_REPORT:-$LOG_DIR/runner-lists-data/20261103T235343Z-e2e-39198f4d-playwright.json}"
 for f in "$WEB_REPORT" "$DS_REPORT" "$AUTH_REPORT" "${WEB_REPORT%-playwright.json}.log" "${DS_REPORT%-playwright.json}.log"; do
   [ -f "$f" ] || { echo "FAIL  the real data $f is missing (the settings in this file's header)"; exit 1; }
 done
@@ -312,7 +314,7 @@ M="$SCRATCH/red/notrun-e2e.log"
 check "6: runner 2 never ran: the lane red, its 7 files NOT_RUN in the log and in the report's errors" \
   bash -c '[ "$1" = 1 ] && grep -q "^E2E_RUNNER 2 log=none result=NOT_RUN (never ran) files=7: specs/" "$2" &&
     grep -q "^E2E_RESULT .* exit=1 target=web$" "$2" && grep -q "^E2E_RUNNERS_RED 2 (never ran)$" "$2" &&
-    python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"errors\"]; sys.exit(0 if len(e) == 1 and \"runner 2 of 4 never ran\" in e[0][\"message\"] and \"apps-ai-hub.spec.ts\" in e[0][\"message\"] else 1)" "${2%.log}-playwright.json"' _ "$RC" "$M"
+    python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"errors\"]; sys.exit(0 if len(e) == 1 and \"runner 2 of 4 never ran\" in e[0][\"message\"] and \"apps-agora.spec.ts\" in e[0][\"message\"] else 1)" "${2%.log}-playwright.json"' _ "$RC" "$M"
 OUT=$($TOOL merge 4 "$SCRATCH/red/merged-e2e.log" "${RL[@]}" 2>&1); RC=$?
 check "6: a merged log there already: refused, nothing written" same "2 REFUSED" "$RC $(echo "$OUT" | cut -c1-7)"
 OUT=$($TOOL merge 4 "$SCRATCH/red/three-e2e.log" "${RL[0]}" "${RL[1]}" "${RL[2]}" 2>&1); RC=$?

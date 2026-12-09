@@ -76,45 +76,45 @@ left() { cut -d'|' -f4 "$STUB/containers" | sort | tr '\n' ' '; }
 
 # 1. this checkout's leftovers go; the others stay
 set_containers \
-  "a1|ai-hub|$TG/e2e/_apps/flowkraft/_ai-hub|flowkraft-ai-hub-frend" \
-  "a2|ai-hub|$TG/e2e/_apps/flowkraft/_ai-hub|flowkraft-ai-hub-code-server" \
+  "a1|datapallas-agora|$TG/e2e/_apps/flowkraft/agora|datapallas-agora-frend" \
+  "a2|datapallas-agora|$TG/e2e/_apps/flowkraft/agora|datapallas-agora-code-server" \
   "g1|grails-playground|$TG/e2e/_apps/grails-playground|grails-playground-app" \
-  "k1|ai-hub|/srv/another-checkout/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub|another-ai-hub-frend" \
+  "k1|datapallas-agora|/srv/another-checkout/frend/reporting/testground/e2e/_apps/flowkraft/agora|another-agora-frend" \
   "x1|||some-other-container" \
   "o1|old|$TG-old/e2e/_apps/x|old-app"
 run_it
 check "1. status 0" same 0 "$RC"
 check "1. this checkout's three containers are gone, the others stay" \
-  same "another-ai-hub-frend old-app some-other-container " "$(left)"
+  same "another-agora-frend old-app some-other-container " "$(left)"
 check "1. one line per project, with its containers" same \
-  "E2E_LEFTOVER_STACK=ai-hub taken down: flowkraft-ai-hub-frend flowkraft-ai-hub-code-server
+  "E2E_LEFTOVER_STACK=datapallas-agora taken down: datapallas-agora-frend datapallas-agora-code-server
 E2E_LEFTOVER_STACK=grails-playground taken down: grails-playground-app" "$OUT"
 check "1. stopped before removed, only its own ids" same "stop a1 a2 g1|rm a1 a2 g1" \
   "$(grep -E '^(stop|rm) ' "$STUB/calls" | tr '\n' '|' | sed 's/|$//')"
 
 # 2. nothing left
-set_containers "k1|ai-hub|/srv/another-checkout/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub|another-ai-hub-frend"
+set_containers "k1|datapallas-agora|/srv/another-checkout/frend/reporting/testground/e2e/_apps/flowkraft/agora|another-agora-frend"
 run_it
 check "2. status 0, nothing printed" same "0|" "$RC|$OUT"
 check "2. no stop, no removal" same "" "$(grep -E '^(stop|rm) ' "$STUB/calls")"
 
 # 3. one went away meanwhile
 set_containers \
-  "a1|ai-hub|$TG/e2e/_apps/flowkraft/_ai-hub|flowkraft-ai-hub-frend" \
-  "a2|ai-hub|$TG/e2e/_apps/flowkraft/_ai-hub|flowkraft-ai-hub-code-server"
+  "a1|datapallas-agora|$TG/e2e/_apps/flowkraft/agora|datapallas-agora-frend" \
+  "a2|datapallas-agora|$TG/e2e/_apps/flowkraft/agora|datapallas-agora-code-server"
 echo a1 > "$STUB/vanish"
 run_it
 check "3. status 0, the other one taken down" same "0|" "$RC|$(left)"
 
 # 4. one stays
 set_containers \
-  "a1|ai-hub|$TG/e2e/_apps/flowkraft/_ai-hub|flowkraft-ai-hub-frend" \
-  "a2|ai-hub|$TG/e2e/_apps/flowkraft/_ai-hub|flowkraft-ai-hub-code-server"
+  "a1|datapallas-agora|$TG/e2e/_apps/flowkraft/agora|datapallas-agora-frend" \
+  "a2|datapallas-agora|$TG/e2e/_apps/flowkraft/agora|datapallas-agora-code-server"
 echo a2 > "$STUB/stuck"
 run_it
 check "4. status 1" same 1 "$RC"
 check "4. the run is told which containers" same \
-  "!!! apps: could not take down the containers left in $TG/: flowkraft-ai-hub-frend flowkraft-ai-hub-code-server " "$OUT"
+  "!!! apps: could not take down the containers left in $TG/: datapallas-agora-frend datapallas-agora-code-server " "$OUT"
 
 # 5. e2e_web: before clean-testground
 E2E_WEB=$(sed -n '/^  e2e_web() {/,/^  }/p' "$DP_CI")

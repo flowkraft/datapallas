@@ -57,8 +57,8 @@ assemble() {
 
 # The Agora start page, built the production way (the pinned site is meant to look like the product).
 # The tools image carries make/g++/python3 because better-sqlite3 compiles here.
-aihub() {
-  cd asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage &&
+agora() {
+  cd asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage &&
   npm install --legacy-peer-deps --no-package-lock && npm run build
 }
 
@@ -69,7 +69,7 @@ else
   s 2-npm-install npmi
   s 3-mvn-build mvn -B clean install -pl asbl -am -DskipTests -U
   s 4-assemble-with-junit assemble
-  s 5-ai-hub-build aihub
+  s 5-agora-build agora
 fi
 
 echo "PINNED_BUILD_DONE $(date -u +%FT%TZ): starting the dev server"

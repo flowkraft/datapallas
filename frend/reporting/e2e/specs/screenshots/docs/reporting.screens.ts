@@ -155,13 +155,13 @@ const CONNECTION_CODE = `db-${_.kebabCase(CONNECTION_NAME)}-${DB_VENDOR}`;
 const REPORT_NAME = 'Northwind Sales Dashboard';
 const REPORT_CODE = _.kebabCase(REPORT_NAME); // northwind-sales-dashboard
 
-// ── AI HUB / EXPLORE DATA (BLOCK 2) ───────────────────────────────────────────
+// ── AGORA / EXPLORE DATA (BLOCK 2) ───────────────────────────────────────────
 // Same constants as canvas-dashboard.screens.ts — the Explore Data Canvas app
 // served by the Agora on :8440; VIEWPORT matches so the landing shot frames
 // consistently with the 300_2x..300_90 canvas-build series.
-const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 const CANVAS_VIEWPORT = { width: 1500, height: 900 };
 
 // ── PAYLOAD FIXTURES ──────────────────────────────────────────────────────────
@@ -1003,12 +1003,12 @@ electronBeforeAfterAllTest(
       console.log('[SETUP] Starting Agora from cmsWebPortalTab');
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage).gotoDataCanvas(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
       const { browser, page } = await SelfServicePortalsTestHelper.createExternalBrowser();
       externalBrowser = browser;
       await page.setViewportSize(CANVAS_VIEWPORT);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
       console.log('[SETUP] external browser ready at Agora');
 
       // ── CAPTURE 300_07: the landing page ────────────────────────────────────
@@ -1043,16 +1043,16 @@ electronBeforeAfterAllTest(
         console.log('[CLEANUP] Stopping Agora');
         await SelfServicePortalsTestHelper.stopApp(
           new FluentTester(firstPage).gotoDataCanvas(),
-          AI_HUB_APP_ID,
+          AGORA_APP_ID,
         );
       } catch (e) {
         cleanupErrors.push(`stop Agora app: ${e}`);
       }
       try {
-        console.log('[CLEANUP] docker compose down — flowkraft/_ai-hub');
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
+        console.log('[CLEANUP] docker compose down — flowkraft/agora');
+        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
       } catch (e) {
-        cleanupErrors.push(`docker compose down flowkraft/_ai-hub: ${e}`);
+        cleanupErrors.push(`docker compose down flowkraft/agora: ${e}`);
       }
 
       if (cleanupErrors.length > 0) {

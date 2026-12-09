@@ -1,0 +1,386 @@
+name: datapallas-agora
+# AI Crew Development Stack
+# This is a development helper service, not part of the main production apps
+# Run separately from the main flowkraft services (keycloak, admin, etc.)
+
+services:
+  # ============================================
+  # Frontend Applications
+  # ============================================
+
+  agora-frend:
+    container_name: datapallas-agora-frend
+    build:
+      context: ./ui-startpage
+      dockerfile: Dockerfile
+    # chat2db reports health, so wait for the real thing: the hub proxies chat2db server-side. Letta Code and its key-proxy only
+    # need to be started: the hub waits for Letta Code itself (its /readyz) and sets the agents up when it is ready. The Apps card
+    # starts this service, so everything the Agora needs to open is listed here. Not code-server: right after this service is up,
+    # DataPallas starts it on its own, in the background (building it first when its image is missing, which takes minutes), and
+    # the Agora's links to it wait on /code-server until it answers (app/code-server/page.tsx).
+    depends_on:
+      chat2db:
+        condition: service_healthy
+      letta-code:
+        condition: service_started
+      key-proxy:
+        condition: service_started
+      livekit:
+        condition: service_started
+      voice-worker:
+        condition: service_started
+    # The Agora now reaches the DataPallas backend from its own server side (the /api/dp proxy)
+    # instead of from the user's browser, so the CONTAINER has to be able to resolve the host.
+    # Docker Desktop provides host.docker.internal automatically; plain Linux Docker does not, and
+    # without this line Explore Data would simply stop loading there.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - NODE_ENV=production
+      - CODE_SERVER_URL=http://localhost:8442
+      - CHAT2DB_URL=http://datapallas-agora-chat2db:8888
+      # Where the DataPallas backend is, AS SEEN FROM THIS CONTAINER — a container's own localhost
+      # is the container, not the host. The Agora holds no credential of its own and forwards the
+      # caller's session instead.
+      - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
+      # Where a page OUTSIDE the Agora reaches DataPallas, for the share links and the embed code the
+      # Share dialog writes (e.g. https://reports.acme.com). Empty: the browser's own host name with
+      # DP_API_URL's port, right whenever DataPallas and the Agora are opened at the same name.
+      - DP_PUBLIC_URL=${DP_PUBLIC_URL:-}
+      # Letta Code's App Server (the agents): its address and the token file from the letta-code-token volume.
+      - LETTA_APP_SERVER_URL=http://datapallas-agora-letta-code:4500
+      - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token
+      # AI Providers writes the key-proxy's config.json and keys.json here (helpers/key-proxy/README.md).
+      - KEY_PROXY_DIR=/key-proxy
+      # ...and code-server's token for the key-proxy here, while the Anthropic account is connected (Claude Code in code-server).
+      - CODE_SERVER_KEY_PROXY_DIR=/code-server-key-proxy
+      # The key-proxy's usage log (Agents Events & Debug), read with the hub's own token from keys.json.
+      - KEY_PROXY_URL=http://datapallas-agora-letta-code:8080
+      # Letta Code's data (the volume below): the agents' conversation files, read and edited by Agents Events & Debug.
+      - LETTA_DATA_DIR=/letta-data
+      # The agents' Kanban boards on the screens (the Agents cards, the Kanban View, each agent's Kanban board tab): on.
+      # AGENTS_KANBAN_BOARDS=off in this folder's .env hides them from the next start; the agents keep their boards anyway.
+      - AGENTS_KANBAN_BOARDS=${AGENTS_KANBAN_BOARDS:-on}
+      # The sensitive-data pad of calls and meetings (ui-startpage/src/services/sensitive/pad.ts): off. AGENTS_SENSITIVE_PAD=on in this
+      # folder's .env lets an agent run a read-only query whose rows only the user sees (the db-query skill's --private, through the key-proxy).
+      - AGENTS_SENSITIVE_PAD=${AGENTS_SENSITIVE_PAD:-off}
+      # Voice calls (helpers/livekit, helpers/voice-worker): the hub signs the call tokens with LiveKit's per-install keys (read-only volume)
+      # and runs every utterance and typed line of a call through the agent's queue. LIVEKIT_PUBLIC_URL is the address the browsers reach
+      # LiveKit at; empty: ws(s)://<the address the Agora was opened at>:7880.
+      - LIVEKIT_KEYS_FILE=/livekit-keys/livekit.env
+      - LIVEKIT_INTERNAL_URL=http://datapallas-agora-livekit:7880
+      - LIVEKIT_PUBLIC_URL=${LIVEKIT_PUBLIC_URL:-}
+      - VOICE_AGENT_NAME=agora-voice
+      - VOICE_SAY_URL=http://datapallas-agora-voice-worker:8082/say
+      # ...and the voice worker's token for the key-proxy here, while an account that serves speech is connected (AI Providers).
+      - VOICE_WORKER_KEY_PROXY_DIR=/voice-worker-key-proxy
+    ports:
+      - "8440:3000"  # Agora Dashboard UI
+    volumes:
+      # Persist SQLite database across container restarts
+      - agora-data:/app/data
+      # The agents' offices and the shared lobby, browsed by the Workspaces page
+      - ./agents-headquarter:/app/workspace/agents-headquarter
+      # agora/ read-only: the agents' definitions (ui-startpage/src/agents-lc) and skills (.skills) the sync gives Letta Code
+      - .:/agora:ro
+      # Letta Code's App Server token, read-only (written by helpers/letta-code/start.sh for this container's user).
+      - letta-code-token:/run/letta:ro
+      # The key-proxy's files; the hub is the only writer, no agent container mounts this volume.
+      - key-proxy-files:/key-proxy
+      # code-server's token for the key-proxy (written by the hub, read by code-server only)
+      - code-server-key-proxy:/code-server-key-proxy
+      # Letta Code's data, for Agents Events & Debug: the hub's user reads and edits the conversations, the agent records, the memory
+      # repositories and the transcripts there (helpers/letta-code/patches/agent-perms.sh gives it those folders only; the rest stays
+      # root's). Its backups of what it removes go into agora-data.
+      - letta-code-data:/letta-data
+      # LiveKit's keys (made by the livekit service at its first start), read-only
+      - livekit-keys:/livekit-keys:ro
+      # Chat2DB's key (made by the chat2db service at its first start), read-only: sent on connect and on questions
+      - chat2db-key:/chat2db-key:ro
+      # the voice worker's token for the key-proxy (written by the hub, read by the voice worker only)
+      - voice-worker-key-proxy:/voice-worker-key-proxy
+    restart: unless-stopped
+    networks:
+      - agora-network
+      - default
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/', (r) => process.exit(r.statusCode >= 200 && r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
+  agora-tools:
+    build:
+      context: ./ui-startpage
+      dockerfile: Dockerfile
+      target: builder
+    container_name: datapallas-agora-tools
+    working_dir: /app
+    environment:
+      - LETTA_APP_SERVER_URL=http://datapallas-agora-letta-code:4500
+      - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token
+    volumes:
+      - letta-code-token:/run/letta:ro
+      - agora-data:/app/data
+    # No entrypoint - for running CLI commands like: docker compose run --rm agora-tools npm run agents-lc:list
+    #
+    # Which is also why this one gets no healthcheck: it is a CLI toolbox, not a service. There is
+    # nothing to probe and nothing depends on it. `profiles` keeps it out of a plain
+    # `docker compose up`, where it only ever sat idle at a node prompt holding a container open,
+    # while `docker compose run --rm agora-tools ...` keeps working unchanged - run enables a
+    # service own profiles automatically.
+    profiles: ["tools"]
+    tty: true
+    stdin_open: true
+    networks:
+      - agora-network
+      - default
+
+  # ============================================
+  # AI Backend Services
+  # ============================================
+
+  # Letta Code App Server: the agents (helpers/letta-code).
+  letta-code:
+    build:
+      context: .
+      dockerfile: helpers/letta-code/Dockerfile
+    container_name: datapallas-agora-letta-code
+    # In the key-proxy's network namespace (its networks, its names: datapallas-agora-letta-code is an alias of it, its extra_hosts):
+    # for every connection from in here the kernel tells the proxy which uid opened it, Letta Code's own process from an agent's user.
+    # The key-proxy owns the namespace, so a crash or restart of this container never touches the proxy; when the proxy's container is
+    # started again, start.sh ends Letta Code and Docker starts this container again in the new namespace (init: Letta Code is not PID 1).
+    network_mode: "service:key-proxy"
+    depends_on:
+      - key-proxy
+    init: true
+    environment:
+      - DISABLE_AUTOUPDATER=1
+      # Provider calls go through the key-proxy in this container's network namespace; no provider key here. This one is the
+      # openai-compatible provider's (Other, the agents' own GPU); the providers below are called at their own addresses.
+      - LETTA_LLM_BASE_URL=${LETTA_LLM_BASE_URL:-http://127.0.0.1:8080/llm}
+      # The DataPallas backend the agents' scripts call (explore-data-canvases and the other skills), the same as the hub's.
+      - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
+    volumes:
+      # Letta Code's state: agents, memory, conversations, provider settings.
+      - letta-code-data:/root/.letta
+      # The App Server token, generated at first start; the hub mounts this volume read-only.
+      - letta-code-token:/run/letta
+      # DataPallas installation root: every agent reads and writes the whole installation, as before.
+      - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
+      # The agents' offices (each agent's workdir is /agents-hq/office-<agent>).
+      - ./agents-headquarter:/agents-hq
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4500/readyz -o /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  # Holds the provider keys (helpers/key-proxy/README.md): Letta Code's model calls go through it, and it refuses every agent's user.
+  # letta-code runs in this container's network namespace (its network_mode): the networks, the names and the hosts below are both's.
+  # The proxy's process is started again inside the container when it ends, so the namespace stays (server.js, supervise).
+  key-proxy:
+    build:
+      context: helpers/key-proxy
+    container_name: datapallas-agora-key-proxy
+    networks:
+      agora-network:
+        aliases:
+          - datapallas-agora-letta-code
+      default:
+        aliases:
+          - datapallas-agora-letta-code
+    # The agents' browser (agent-browser skill) opens the DataPallas web UI on the host at
+    # http://host.docker.internal:9090; plain Linux Docker needs this line for that name.
+    # The providers' own addresses lead to the key-proxy (443 in this namespace): Letta Code calls each connected account with its own
+    # provider, the proxy swaps the placeholder key for the real one (helpers/key-proxy/README.md). Anyone else's connection to these
+    # names (an agent's user) is passed through to the real address untouched; the proxy itself asks DNS for the real addresses.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "opencode.ai:127.0.0.1"
+      - "openrouter.ai:127.0.0.1"
+      - "api.openai.com:127.0.0.1"
+      - "api.anthropic.com:127.0.0.1"
+      - "generativelanguage.googleapis.com:127.0.0.1"
+      - "api.z.ai:127.0.0.1"
+    environment:
+      # Listens on the networks too (until config.json says otherwise), for the callers in other containers with their
+      # token (code-server); in the namespace the kernel still names every caller's uid, so an agent stays refused.
+      - KEY_PROXY_LISTEN_HOSTS=0.0.0.0
+      # root in this namespace is letta-code's own process (the model calls); its agents' users are refused (helpers/key-proxy/README.md)
+      - KEY_PROXY_NAMESPACE_CALLER=letta-code
+    volumes:
+      # config.json and keys.json, written by the hub (AI Providers); no agent container mounts this volume
+      - key-proxy-files:/etc/key-proxy:ro
+      # the installation's own CA (made at the first start; Letta Code trusts it for the providers' addresses), the proxy's only
+      - key-proxy-tls:/var/lib/key-proxy
+      # whose Linux user is which agent (the private query of the sensitive-data pad names the agent by the uid the kernel gives)
+      - ./helpers/letta-code/patches/agent-users.conf:/etc/agent-users.conf:ro
+    restart: unless-stopped
+
+  # LiveKit, the calls' media server (helpers/livekit/start.sh): its key pair is made per install at the first start, its config from
+  # LIVEKIT_NODE_IP (the address the browsers reach this machine at; not set: 127.0.0.1, a desktop install). The browsers reach it on 7880
+  # (signalling), TCP 7881 and UDP 24500-24600 (the media). The media ports move with LIVEKIT_RTC_TCP_PORT, LIVEKIT_RTC_UDP_START and
+  # LIVEKIT_RTC_UDP_END when something else on the machine holds them: the same port inside and out, LiveKit tells the browsers. The UDP
+  # range sits below the systems' ephemeral ports (Linux 32768-60999, Windows 49152-65535), which any program may be given.
+  livekit:
+    image: livekit/livekit-server:v1.13.7
+    container_name: datapallas-agora-livekit
+    entrypoint: ["/bin/sh", "/helpers/start.sh"]
+    environment:
+      - LIVEKIT_NODE_IP=${LIVEKIT_NODE_IP:-}
+      - LIVEKIT_RTC_TCP_PORT=${LIVEKIT_RTC_TCP_PORT:-7881}
+      - LIVEKIT_RTC_UDP_START=${LIVEKIT_RTC_UDP_START:-24500}
+      - LIVEKIT_RTC_UDP_END=${LIVEKIT_RTC_UDP_END:-24600}
+    volumes:
+      - ./helpers/livekit:/helpers:ro
+      - livekit-keys:/livekit-keys
+    ports:
+      - "7880:7880"
+      - "${LIVEKIT_RTC_TCP_PORT:-7881}:${LIVEKIT_RTC_TCP_PORT:-7881}"
+      - "${LIVEKIT_RTC_UDP_START:-24500}-${LIVEKIT_RTC_UDP_END:-24600}:${LIVEKIT_RTC_UDP_START:-24500}-${LIVEKIT_RTC_UDP_END:-24600}/udp"
+    restart: unless-stopped
+    networks:
+      - agora-network
+      - default
+
+  # The voice worker (helpers/voice-worker): in each call it hears (voice detection, speech to text through the key-proxy's stt service), speaks
+  # in each agent's voice (espeak, Piper, or the cloud through the key-proxy's tts service) and stops when the user cuts in; the hub does the
+  # rest. Also "Read it aloud" (say, port 8082, for the hub only). No provider key here: its own token for the key-proxy only.
+  voice-worker:
+    build:
+      context: ./helpers/voice-worker
+    container_name: datapallas-agora-voice-worker
+    depends_on:
+      - livekit
+    environment:
+      - LIVEKIT_URL=ws://datapallas-agora-livekit:7880
+      - LIVEKIT_KEYS_FILE=/livekit-keys/livekit.env
+      - VOICE_AGENT_NAME=agora-voice
+      - VOICE_APP_URL=http://datapallas-agora-frend:3000
+      - VOICE_STT_URL=http://datapallas-agora-letta-code:8080/stt
+      - VOICE_TTS_URL=http://datapallas-agora-letta-code:8080/tts
+      - VOICE_KEY_PROXY_TOKEN_FILE=/run/key-proxy/voice-worker.token
+    volumes:
+      - livekit-keys:/livekit-keys:ro
+      - voice-worker-key-proxy:/run/key-proxy:ro
+      # Piper's voices, downloaded on first use
+      - voice-worker-piper:/models/piper
+    restart: unless-stopped
+    networks:
+      - agora-network
+      - default
+
+  code-server:
+    container_name: datapallas-agora-code-server
+    build:
+      context: ../__devcontainer
+      dockerfile: Dockerfile.code-server
+    # Git commits made here carry CODE_SERVER_GIT_USER_NAME / CODE_SERVER_GIT_USER_EMAIL from the Agora's .env (neutral defaults).
+    command: >-
+      bash -c ". /etc/profile.d/claude-key-proxy.sh &&
+               git config --global user.name \"$${CODE_SERVER_GIT_USER_NAME}\" &&
+               git config --global user.email \"$${CODE_SERVER_GIT_USER_EMAIL}\" &&
+               code-server --bind-addr 0.0.0.0:8443 --auth none"
+    # No provider key here (any terminal of this code-server could print it): Claude Code reaches Anthropic through the
+    # key-proxy with this install's token while the Anthropic account is connected in AI Providers, else it uses a Claude login
+    # (../__devcontainer/code-server/claude-key-proxy.sh, sourced above for the Claude Code extension and in every terminal).
+    environment:
+      - CODE_SERVER_GIT_USER_NAME=${CODE_SERVER_GIT_USER_NAME:-flowkraft}
+      - CODE_SERVER_GIT_USER_EMAIL=${CODE_SERVER_GIT_USER_EMAIL:-code-server@localhost}
+    volumes:
+      # DataPallas project (full repo)
+      - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
+
+      # Workspace files with color configurations
+      - ../__devcontainer/workspaces:/workspaces
+
+      # Claude Code's login and settings: a named volume (survives a recreate; `docker compose down -v` removes it), out of the
+      # agents' reach. CODE_SERVER_CLAUDE_DIR in the Agora's .env puts it in a folder of your own instead.
+      - ${CODE_SERVER_CLAUDE_DIR:-code-server-claude}:/root/.claude
+
+      # The token Claude Code shows the key-proxy (see environment above), read-only
+      - code-server-key-proxy:/run/key-proxy:ro
+    # This machine only: code-server runs with --auth none (an editor and a terminal in this container), and the
+    # Agora links to it at http://localhost:8442 (CODE_SERVER_URL above).
+    ports:
+      - "127.0.0.1:8442:8443"  # Code Server (VS Code in browser)
+    restart: unless-stopped
+    networks:
+      - agora-network
+      - default
+    # code-server answers /healthz with {"status":"alive",...} and --auth none above means no
+    # credential is involved. The port is the one this service binds, not the published one. curl
+    # comes from the Playwright Noble base image. Endpoint confirmed on 2026-09-22.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8443/healthz -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 180s
+
+  # ============================================
+  # Chat2DB - Data Analysis Lab (Natural Language SQL via FastAPI)
+  # ============================================
+  chat2db:
+    build:
+      context: ./helpers/chat2db
+      dockerfile: Dockerfile
+    container_name: datapallas-agora-chat2db
+    # DataPallas runs Chat2DB's SQL (py/datapallas.py); plain Linux Docker needs this name for the host.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      # Athena through the hub's OpenAI-compatible endpoint (agora-frend, the agents on Letta Code)
+      - OPENAI_API_BASE=http://datapallas-agora-frend:3000/api/openai/athena/v1
+      - OPENAI_MODEL=letta:athena
+      # Where the DataPallas backend is, as seen from this container: Chat2DB asks it what a connection is, which
+      # tables it has, and runs its SQL there (POST /api/queries/run-sql), with its own machine token (chat2db)
+      - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
+    volumes:
+      # The DataPallas installation, read-only: Chat2DB's machine token (config/_internal/tokens/chat2db.txt, which
+      # DataPallas writes at each start) and the connections' schema files Athena reads
+      - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas:ro
+      # The key connect and questions ask for (made here at the first start; the Agora reads it)
+      - chat2db-key:/chat2db-key
+    # No port exposed — accessed only by agora-frend via Docker network
+    restart: unless-stopped
+    networks:
+      - agora-network
+      - default
+    # FastAPI on 8888. /api/health is a real route (helpers/chat2db/py/api.py) that answers without
+    # a database having been connected first, so it reports "uvicorn is serving" rather than "a
+    # database happens to be attached" - the right question here, since agora-frend proxies its
+    # Athena calls through this service. curl is installed by the image.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8888/api/health -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+networks:
+  # One network for everything DataPallas runs, so the DataPallas server reaches this app by container
+  # name instead of through a published host port, which any host firewall may block (plan §4 F2n). The
+  # app keeps its own network above for its own services. Not 'external': compose creates it when missing.
+  default:
+    name: datapallas
+  agora-network:
+    driver: bridge
+
+volumes:
+  agora-data:
+  letta-code-data:
+  letta-code-token:
+  key-proxy-files:
+  key-proxy-tls:
+  code-server-claude:
+  code-server-key-proxy:
+  livekit-keys:
+  chat2db-key:
+  voice-worker-key-proxy:
+  voice-worker-piper:
+

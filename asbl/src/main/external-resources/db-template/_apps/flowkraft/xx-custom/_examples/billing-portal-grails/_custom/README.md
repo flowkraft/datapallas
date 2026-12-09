@@ -104,7 +104,7 @@ at `_apps/flowkraft/xx-custom/_examples/<your-app-id>/_custom/`.
 
 In `app-seed.groovy` set **`BASE_PATH`**: `'flowkraft/xx-custom/'` for a user app, or
 `'flowkraft/xx-custom/_examples/'` for another shipped example. Ports already taken by the billing
-examples: 8500 (grails), 8501 (next), 8502 (bkend); plus 8080 (cms-webportal), 8440 (ai-hub),
+examples: 8500 (grails), 8501 (next), 8502 (bkend); plus 8080 (cms-webportal), 8440 (agora),
 8978 (cloudbeaver).
 
 ### 3. Pick your blueprint in `app-seed.groovy`

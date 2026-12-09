@@ -23,7 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * code-server, the Agora's editor, set up in the background: the Agora opens without waiting for it. Right after the
  * Agora's service is up, its start runs {@code docker compose up -d code-server} on its own thread (Compose builds the
  * image first when it is missing: the first start, an upgrade, which takes minutes). How it goes is written to
- * {@value #STATE_FILE} in the Agora's folder, which the Agora reads (mounted at /ai-hub) to say why its links to the
+ * {@value #STATE_FILE} in the Agora's folder, which the Agora reads (mounted at /agora) to say why its links to the
  * Code Server wait, and why they stop waiting when the setup failed:
  * {@code {"state": "setting-up" | "started" | "failed", "building": true | false, "reason": "..."}}.
  *
@@ -33,7 +33,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 final class CodeServerSetup {
 
 	/** The Agora's own service: its start is what sets code-server up. */
-	static final String AGORA_SERVICE = "ai-hub-frend";
+	static final String AGORA_SERVICE = "agora-frend";
 	static final String SERVICE = "code-server";
 	static final String STATE_FILE = ".code-server-setup.json";
 

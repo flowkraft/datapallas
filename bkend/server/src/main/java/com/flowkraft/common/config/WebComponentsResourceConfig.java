@@ -47,7 +47,7 @@ public class WebComponentsResourceConfig implements WebMvcConfigurer {
         // be served identically on port 8440 (canvas editor) and port 9090
         // (published /dashboard/{reportId} pages).
         String geojsonPath = Utils.resolvePathAgainstPortableDir(
-                "_apps/flowkraft/_ai-hub/ui-startpage/public/geojson/");
+                "_apps/flowkraft/agora/ui-startpage/public/geojson/");
 
         // The same rule as the bundle: one name per file whatever its version.
         registry.addResourceHandler("/geojson/**")

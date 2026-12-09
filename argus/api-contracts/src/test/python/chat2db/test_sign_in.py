@@ -43,7 +43,7 @@ class TestChat2DBsDoorsAgainstSignIn:
         assert {door: sorted(paths) for door, paths in served.items()} == \
             {door: sorted(paths) for door, paths in written.items()}, (
             "Chat2DB's doors changed (left: the app, right: the chat2db lines of contracts/security/sign-in.txt). "
-            "A route that asks for no key is open on the AI Hub's network: if that is meant, list it with its reason.")
+            "A route that asks for no key is open on the Agora's network: if that is meant, list it with its reason.")
 
     def test_a_request_without_the_key_or_with_another_is_refused_on_every_keyed_door(self):
         # given

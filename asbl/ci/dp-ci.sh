@@ -154,7 +154,7 @@
 #       The old values reuse and content are refused, naming the new one. The log names the package it ran on: an
 #       `E2E_PACKAGE mode=... built_from=... commit_under_test=... files_copied=<n>` line. The loop also serves the Agora
 #       start page from the `ui-startpage` sources (`next dev`, the Dockerfile's devserver stage, image
-#       ai-hub-ai-hub-frend:dev; line AI_HUB_FROM_SOURCES=<path>): a Canvas change needs no image build. `e2e` keeps the
+#       datapallas-agora-frend:dev; line AGORA_FROM_SOURCES=<path>): a Canvas change needs no image build. `e2e` keeps the
 #       production image. Every variable of `e2e` above applies (E2E_RETRIES: 0, a targeted run).
 #
 #   JUNIT_MODULE=<bkend/common|bkend/reporting|bkend/server|asbl> JUNIT_TEST=<surefire -Dtest pattern> bash asbl/ci/dp-ci.sh junit
@@ -176,15 +176,15 @@
 #       --live [the default]: the dev web server (`npm run custom:start-server-and-ui-web`) in frend/reporting/testground/e2e,
 #       from this checkout as it is saved, hot-reloading, in container datapallas-dev: https://dp-dev-live.bkstg.flowkraft.com
 #       (https://dp-dev.bkstg.flowkraft.com is an alias). It also runs the Agora as `next dev` from its sources, hot-reloading,
-#       in the app's own container flowkraft-ai-hub-frend (Letta Code, the key-proxy, the voice keys: the agents work there):
-#       https://dp-dev-aihub.bkstg.flowkraft.com. build, e2e and junit stop it while they run (they rebuild the backend and
+#       in the app's own container datapallas-agora-frend (Letta Code, the key-proxy, the voice keys: the agents work there):
+#       https://dp-dev-agora.bkstg.flowkraft.com. build, e2e and junit stop it while they run (they rebuild the backend and
 #       reset testground/e2e) and start it again when they end.
 #       --pinned <sha>: a separate clone parked at that commit (asbl/ci/dp-dev-pinned.sh), so a test session cannot move;
 #       <sha> must be a commit this checkout has; no hot reload; container datapallas-pinned: https://dp-dev-pinned.bkstg.flowkraft.com.
 #       --refresh-content [--pinned]: content is served from a copy of the package. In --live an edited db-template file
 #       that the site already has is mirrored onto it at once (dev-watch-content); a new sample or dataset is not, and a
 #       pinned site mirrors nothing: this packages the content again on the built jars (about 3 min) and copies it in.
-#       A private dev site of one agent: DP_DEV_CONTAINER, DP_DEV_URL, DP_DEV_M2, DP_AIHUB_URL (below, next to DEV_URL).
+#       A private dev site of one agent: DP_DEV_CONTAINER, DP_DEV_URL, DP_DEV_M2, DP_AGORA_URL (below, next to DEV_URL).
 #       Log <LOG_DIR>/dev-latest.log; stop: docker stop datapallas-dev (datapallas-pinned).
 #
 #   bash asbl/ci/dp-ci.sh publish-demo-datapallas.com <TAG> [--reset]
@@ -336,11 +336,11 @@ APPS_NETWORK=datapallas                               # the apps' own network (t
 RPROXY_CONTAINER=ints-rproxy-gateway-bkstg            # the bkstg reverse proxy; its per-host files:
 RPROXY_CONF_DIR=/var/kraft-internalsystems/rproxy-gateway-bkstg/config/nginx/reverse-proxy-confs/bkstg.flowkraft.com
 DEV_PORT=14201                                        # TCP forwarder to `ng serve` (localhost:4201) in that container
-AI_HUB_PORT=3000                                      # the Agora (ai_hub_dev), in --live only
-# The route to that dev Agora: nginx file dp-dev-aihub.subdomain.conf on this host sends it to
-# $DEV_CONTAINER:$AI_HUB_PORT, behind the same Authelia login as dp-dev itself. A private dev site
-# passes its own (DP_AIHUB_URL, and its own nginx file pointing at its own container).
-AI_HUB_URL=${DP_AIHUB_URL:-https://dp-dev-aihub.bkstg.flowkraft.com}
+AGORA_PORT=3000                                      # the Agora (agora_dev), in --live only
+# The route to that dev Agora: nginx file dp-dev-agora.subdomain.conf on this host sends it to
+# $DEV_CONTAINER:$AGORA_PORT, behind the same Authelia login as dp-dev itself. A private dev site
+# passes its own (DP_AGORA_URL, and its own nginx file pointing at its own container).
+AGORA_URL=${DP_AGORA_URL:-https://dp-dev-agora.bkstg.flowkraft.com}
 PINNED_CONTAINER=datapallas-pinned                    # dp-dev-pinned; the reverse proxy reaches it by this name
 PINNED_REPO=/var/kraft-internalsystems/projects/dp-pinned/reportburster  # the pinned clone, never this checkout
 SERVER_IMAGE_REPO=flowkraft/datapallas-server
@@ -1406,7 +1406,7 @@ win_package_from_pack() {
 }
 
 # Docker Desktop is a hard prerequisite of both Windows lanes, not an optional extra: every containerised
-# app the specs start (analytics-olap, apps-ai-hub, apps-cms-wordpress, apps-custom and the
+# app the specs start (analytics-olap, apps-agora, apps-cms-wordpress, apps-custom and the
 # grails/nextjs family) goes through e2e/helpers/docker-test-helper.ts. With the daemon down they
 # do NOT fail fast - each one walks into "Please start Docker before - Docker is NEEDED to run
 # this", gets retried, and the run carries on for hours collecting failures that mean nothing.
@@ -1565,7 +1565,7 @@ win_prereq() {
 
 # A build killed at its cap (win_run_stop only ends the step's process tree) leaves the app stacks its tests
 # started running, and Docker Desktop's bind mounts keep their files open: after the killed run-all C #29,
-# nine flowkraft-ai-hub-* containers held testground\e2e\_apps\...\synapse\homeserver.log, and #30's
+# nine datapallas-agora-* containers held testground\e2e\_apps\...\synapse\homeserver.log, and #30's
 # clean-testground retried for 20+ minutes until they were stopped by hand. Linux unlinks open files (its web
 # and electron lanes take leftovers down for another reason: e2e_stacks_down), and its docker-server lane
 # takes its stacks down itself. Only compose projects whose working directory is inside this checkout's
@@ -1646,7 +1646,7 @@ APPS_ASSEMBLED_FROM="cms-webportal-playground bkend/reporting/src/main/external-
 # app_sources_key <commit> <folder>: one hash of what the app's images are built from at <commit>: its folder, the build
 # contexts its compose file names (the Agora's code-server: ../__devcontainer) and what the assembler copies into it;
 # "-" when one of them is not in <commit>. The paths are sorted with LC_ALL=C, so every caller gets the same key: under
-# en_US.UTF-8 (Jenkins) sort ignores the underscores of _ai-hub and __devcontainer, under C (a shell, an agent) it does
+# en_US.UTF-8 (Jenkins) sort ignores the underscores of agora and __devcontainer, under C (a shell, an agent) it does
 # not, and the Agora's key differed by caller; 16.6.2's Windows Docker proof then rebuilt its unchanged images (32 min)
 app_sources_key() {
   local commit=$1 folder=$2 path object key=""
@@ -2465,7 +2465,7 @@ win_server_e2e() {
     sha=$(kept_windows_zip_sha "$kept" datapallas-server.zip) || return 2
     from="the pack kept in $kept (built from $(sed -n 's/^commit=//p' "$kept/MANIFEST.txt" | cut -c1-8))"
   fi
-  # what the lane needs, in seconds, before the sync: the VM, its Docker Desktop (apps-ai-hub starts apps through it, as
+  # what the lane needs, in seconds, before the sync: the VM, its Docker Desktop (apps-agora starts apps through it, as
   # it does for a user) and the machine's Java 17 (startServer.bat)
   prereq vm vm-docker vm-java || return 2
   mark_start "windows-vm-server STEP 1/2" "install: datapallas-server.zip extracted, startServer.bat on the machine's Java, :9090 answers"
@@ -3326,24 +3326,24 @@ PY
   fi
 }
 
-# The compose project of the Agora the e2e loop lane starts (aihub_e2e_state): its volumes (ai-hub-e2e_*) and its
-# images (ai-hub-e2e-*) are its own. dp-dev's Agora runs from the same testground folder (ai_hub_dev) as "ai-hub".
-AIHUB_E2E_PROJECT=ai-hub-e2e
-# aihub_compose_project on|off: names the testground Agora's compose project AIHUB_E2E_PROJECT (a `name:` line first in
-# its compose file), or takes that name out again (the project is then the folder's, "ai-hub", as on any installation).
-aihub_compose_project() {
-  local f="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub/docker-compose.yml"
+# The compose project of the Agora the e2e loop lane starts (agora_e2e_state): its volumes (datapallas-agora-e2e_*) and its
+# images (datapallas-agora-e2e-*) are its own. dp-dev's Agora runs from the same testground folder (agora_dev) as "agora".
+AGORA_E2E_PROJECT=datapallas-agora-e2e
+# agora_compose_project on|off: names the testground Agora's compose project AGORA_E2E_PROJECT (the `name:` line first in
+# its compose file), or gives it its own name again ("datapallas-agora", as on any installation).
+agora_compose_project() {
+  local f="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora/docker-compose.yml"
   [ -f "$f" ] || return 0
-  python3 - "$f" "$1" "$AIHUB_E2E_PROJECT" <<'AIHUBNAME'
+  python3 - "$f" "$1" "$AGORA_E2E_PROJECT" <<'AGORANAME'
 import sys
 f, how, name = sys.argv[1:4]
 s = open(f, newline='').read()
-line = "name: %s\n" % name
-if how == "on" and not s.startswith(line): s = line + s
-elif how == "off" and s.startswith(line): s = s[len(line):]
+own, e2e = "name: datapallas-agora\n", "name: %s\n" % name
+if how == "on" and s.startswith(own): s = e2e + s[len(own):]
+elif how == "off" and s.startswith(e2e): s = own + s[len(e2e):]
 else: sys.exit(0)
 open(f, "w", newline='').write(s)
-AIHUBNAME
+AGORANAME
 }
 
 # dp-dev runs in its own container on the reverse-proxy network (like www-datapallas-com-dev), NOT on the
@@ -3359,12 +3359,12 @@ start_dev_container() {
   docker network inspect "$APPS_NETWORK" >/dev/null 2>&1 ||
     docker network create --label com.docker.compose.network=default "$APPS_NETWORK" >/dev/null || return 1
   docker rm -f "$DEV_CONTAINER" >/dev/null 2>&1
-  # dp-dev's Agora is the project "ai-hub" again, on its own volumes: an e2e run of the loop lane named the testground's
-  # Agora its own (aihub_e2e_state), and a run that was stopped can leave that Agora's containers, which have the same
+  # dp-dev's Agora is the project "datapallas-agora" again, on its own volumes: an e2e run of the loop lane named the testground's
+  # Agora its own (agora_e2e_state), and a run that was stopped can leave that Agora's containers, which have the same
   # fixed names; with no run on, they go (as e2e_stacks_down takes them down at a run's start)
-  aihub_compose_project off || echo "dp-dev: the testground's Agora still names the e2e's compose project"
+  agora_compose_project off || echo "dp-dev: the testground's Agora still names the e2e's compose project"
   docker ps -q --filter "name=^dp-ci\$" | grep -q . ||
-    docker ps -aq --filter "label=com.docker.compose.project=$AIHUB_E2E_PROJECT" | xargs -r docker rm -f >/dev/null
+    docker ps -aq --filter "label=com.docker.compose.project=$AGORA_E2E_PROJECT" | xargs -r docker rm -f >/dev/null
   docker run -d --rm --name "$DEV_CONTAINER" --network "$DEV_NETWORK" --ulimit core=0 \
     -v "$REPO":"$REPO" -w "$REPO" \
     -v /var/run/docker.sock:/var/run/docker.sock \
@@ -3377,7 +3377,7 @@ start_dev_container() {
   docker network connect --alias datapallas-server "$APPS_NETWORK" "$DEV_CONTAINER" || return 1
   dev_app_proxies "${host%%.*}" "${host#*.}" || echo "dp-dev apps: the app hosts are not in place"
   echo "dp-dev:  $DEV_CONTAINER started, $DEV_URL answers once the backend and UI have compiled (a few minutes)"
-  echo "ai-hub:  $AI_HUB_URL - the Agora start page and the Canvas, from the sources, hot-reloading"
+  echo "agora:  $AGORA_URL - the Agora start page and the Canvas, from the sources, hot-reloading"
   echo "log:     $log   (also $LOG_DIR/$DEV_LOG_LINK)"
 }
 
@@ -3707,7 +3707,7 @@ if [ "${1:-}" = "--inside" ]; then
   }
 
   # The Agora start page served from the ui-startpage SOURCES instead of from the
-  # ai-hub-ai-hub-frend image. What it changes, and why:
+  # datapallas-agora-frend image. What it changes, and why:
   #   - the start page is a Next app, and `next dev` compiles the page that is asked for from the
   #     files as they are. The sources are bind-mounted over /app, so a Canvas change costs that
   #     page's recompile and no image build at all - and a run can no longer test an image somebody
@@ -3726,26 +3726,26 @@ if [ "${1:-}" = "--inside" ]; then
   #     volume the image fills as root.
   # Docker creates the mount points of the nested mounts (config/_internal, workspace, data) inside
   # the bind-mounted folder, so a few empty untracked directories appear under ui-startpage.
-  aihub_from_sources() {
-    local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
-    local f="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub/docker-compose.yml"
+  agora_from_sources() {
+    local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage"
+    local f="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora/docker-compose.yml"
     if [ ! -f "$f" ]; then
       # The testground is emptied before every run and filled from the package by this gulp task,
       # which is the first thing the e2e chain does. It is idempotent (it looks for datapallas.bat
       # and does nothing when the content is there), so running it here only means the app's compose
       # file exists before it is pointed at the sources; the chain then finds nothing left to do.
       (cd "$REPO/frend/reporting" && npx gulp e2e-package-javastuff-if-needed) ||
-        { echo "!!! ai-hub: could not fill the testground from the package"; return 1; }
+        { echo "!!! agora: could not fill the testground from the package"; return 1; }
     fi
-    [ -f "$f" ] || { echo "!!! ai-hub: $f is missing even with the testground filled from the package"; return 1; }
-    echo "ai-hub: building the dev image from the sources (cached after the first time)"
-    timeout 3600 docker build --target devserver -t ai-hub-ai-hub-frend:dev "$u" >/dev/null ||
-      { echo "!!! ai-hub: docker build --target devserver failed"; return 1; }
-    python3 - "$f" "$u" <<'AIHUBPY' || { echo "!!! ai-hub: could not point the app's compose file at the sources"; return 1; }
+    [ -f "$f" ] || { echo "!!! agora: $f is missing even with the testground filled from the package"; return 1; }
+    echo "agora: building the dev image from the sources (cached after the first time)"
+    timeout 3600 docker build --target devserver -t datapallas-agora-frend:dev "$u" >/dev/null ||
+      { echo "!!! agora: docker build --target devserver failed"; return 1; }
+    python3 - "$f" "$u" <<'AGORAPY' || { echo "!!! agora: could not point the app's compose file at the sources"; return 1; }
 import sys
 f, u = sys.argv[1], sys.argv[2]
 s = open(f, newline='').read()
-i, j = s.index("\n  ai-hub-frend:\n"), s.index("\n  ai-hub-tools:\n")
+i, j = s.index("\n  agora-frend:\n"), s.index("\n  agora-tools:\n")
 blk = s[i:j]
 # already pointed at the sources: dev --live starting again on the same testground (an e2e run starts from a fresh one)
 if "      target: devserver\n" in blk:
@@ -3760,49 +3760,49 @@ one("      context: ./ui-startpage\n      dockerfile: Dockerfile\n",
     "      context: %s\n      dockerfile: Dockerfile\n      target: devserver\n" % u)
 # its own tag, so the production image of this app is never overwritten; the production image's user and group
 # (nextjs, nogroup), so every file the hub writes is the one it writes in production
-one("    container_name: flowkraft-ai-hub-frend\n",
-    '    container_name: flowkraft-ai-hub-frend\n    image: ai-hub-ai-hub-frend:dev\n    user: "1001:65533"\n')
+one("    container_name: datapallas-agora-frend\n",
+    '    container_name: datapallas-agora-frend\n    image: datapallas-agora-frend:dev\n    user: "1001:65533"\n')
 # `next dev` compiles what is asked for; that uid has no home in the dev image, npm and next keep their few files there
 one("      - NODE_ENV=production\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
 # the modules stay in the container; next dev writes into the sources' .next, given to that user below
 one("    volumes:\n",
     "    volumes:\n      - %s:/app\n      - /app/node_modules\n" % u)
 open(f, "w", newline='').write(s[:i] + blk + s[j:])
-AIHUBPY
+AGORAPY
     mkdir -p "$u/.next" && chown -R 1001:65533 "$u/.next" ||
-      { echo "!!! ai-hub: could not give $u/.next to the hub's user"; return 1; }
-    echo "AI_HUB_FROM_SOURCES=$u (image ai-hub-ai-hub-frend:dev, stage devserver, user 1001)"
+      { echo "!!! agora: could not give $u/.next to the hub's user"; return 1; }
+    echo "AGORA_FROM_SOURCES=$u (image datapallas-agora-frend:dev, stage devserver, user 1001)"
   }
 
-  # aihub_images_build: the loop lane's Agora images, from the testground's _ai-hub (the package's, with the changed files
+  # agora_images_build: the loop lane's Agora images, from the testground's agora (the package's, with the changed files
   # E2E_PACKAGE copied in), as app_images_build builds every app on the release lane. The product's `compose up` builds only
   # a missing image, so an image left by an earlier run hides every change to its sources: the Agora e2e (2026-12-04) ran
   # the key-proxy, letta-code, voice-worker, chat2db and code-server images of 2026-11-30 under sources changed since.
-  # The layer cache answers in seconds when nothing changed; the hub's own image is the dev one aihub_from_sources built
+  # The layer cache answers in seconds when nothing changed; the hub's own image is the dev one agora_from_sources built
   # (cached here); the tools profile is not built.
-  aihub_images_build() {
-    local d="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub" t0=$SECONDS
-    echo "ai-hub: building the Agora's images from the testground (cached unless their sources changed)"
-    (cd "$d" && timeout 3600 docker compose build -q) || { echo "!!! ai-hub: docker compose build failed in $d"; return 1; }
-    echo "AI_HUB_IMAGES_BUILT in $((SECONDS - t0)) s"
+  agora_images_build() {
+    local d="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora" t0=$SECONDS
+    echo "agora: building the Agora's images from the testground (cached unless their sources changed)"
+    (cd "$d" && timeout 3600 docker compose build -q) || { echo "!!! agora: docker compose build failed in $d"; return 1; }
+    echo "AGORA_IMAGES_BUILT in $((SECONDS - t0)) s"
   }
 
-  # aihub_e2e_state: the loop lane's Agora has a state of its own, fresh at every run, as a new installation's.
-  # dp-dev's Agora runs from this same testground folder (ai_hub_dev): both were the compose project "ai-hub" and shared
+  # agora_e2e_state: the loop lane's Agora has a state of its own, fresh at every run, as a new installation's.
+  # dp-dev's Agora runs from this same testground folder (agora_dev): both were the compose project "datapallas-agora" and shared
   # its volumes, those of a person's Agora (dp-dev's AI accounts, its agents' conversations, its meetings) and the e2e's.
   # Every e2e start connected dp-dev's Other account to the scripted provider and made the scripted model the agents'
   # main model, and dp-dev's OpenCode Go account and its agents' long conversations failed the Agora e2e (2026-12-04,
   # round 6). The testground's compose file (clean-testground renews it at every run) names the project
-  # AIHUB_E2E_PROJECT; start_dev_container takes the name out again. The project's volumes go here, after
+  # AGORA_E2E_PROJECT; start_dev_container takes the name out again. The project's volumes go here, after
   # e2e_stacks_down took its containers down: only volumes compose made for that project.
-  aihub_e2e_state() {
+  agora_e2e_state() {
     local v
-    aihub_compose_project on || { echo "!!! ai-hub: could not name the e2e's compose project $AIHUB_E2E_PROJECT"; return 1; }
-    v=$(docker volume ls -q --filter "label=com.docker.compose.project=$AIHUB_E2E_PROJECT") ||
-      { echo "!!! ai-hub: could not list the volumes of $AIHUB_E2E_PROJECT"; return 1; }
+    agora_compose_project on || { echo "!!! agora: could not name the e2e's compose project $AGORA_E2E_PROJECT"; return 1; }
+    v=$(docker volume ls -q --filter "label=com.docker.compose.project=$AGORA_E2E_PROJECT") ||
+      { echo "!!! agora: could not list the volumes of $AGORA_E2E_PROJECT"; return 1; }
     # shellcheck disable=SC2086  # volume names, one word each
-    [ -z "$v" ] || docker volume rm $v >/dev/null || { echo "!!! ai-hub: could not remove the e2e's Agora volumes:" $v; return 1; }
-    echo "AI_HUB_E2E_STATE=fresh (compose project $AIHUB_E2E_PROJECT, $(wc -w <<< "$v") volume(s) removed)"
+    [ -z "$v" ] || docker volume rm $v >/dev/null || { echo "!!! agora: could not remove the e2e's Agora volumes:" $v; return 1; }
+    echo "AGORA_E2E_STATE=fresh (compose project $AGORA_E2E_PROJECT, $(wc -w <<< "$v") volume(s) removed)"
   }
 
   # app_image_current_in_runner <compose folder> <folder under _apps>: in a runner (E2E_RUNNER), the app's images are
@@ -3886,13 +3886,13 @@ print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v an
       export DATAPALLAS_TEST_EMAIL_SERVER_CONTAINER="${DATAPALLAS_TEST_EMAIL_SERVER_CONTAINER:-dp-e2e-mailhog}"
       e2e_stacks_down || return 1
       (cd frend/reporting && npm run custom:clean-testground) || return 1
-      # The loop lane serves the start page from the sources (`aihub_from_sources` above). E2E_PACKAGE
+      # The loop lane serves the start page from the sources (`agora_from_sources` above). E2E_PACKAGE
       # is what tells the two lanes apart: the task dispatch at the bottom sets it on the loop lane and
       # empties it on the release lane, which proves the image DataPallas ships. A failure here stops
       # the run rather than quietly testing whatever image happens to be on the host. Both lanes give the e2e's
-      # Agora its own fresh state (aihub_e2e_state), never dp-dev's.
-      if [ -n "${E2E_PACKAGE:-}" ]; then { aihub_from_sources && aihub_e2e_state && aihub_images_build; } || return 1
-      else { aihub_e2e_state && app_images_build; } || return 1; fi
+      # Agora its own fresh state (agora_e2e_state), never dp-dev's.
+      if [ -n "${E2E_PACKAGE:-}" ]; then { agora_from_sources && agora_e2e_state && agora_images_build; } || return 1
+      else { agora_e2e_state && app_images_build; } || return 1; fi
     fi
     # stuck tests cost tens of minutes, not hours (plan §4 D0); read by e2e/utils/constants.ts,
     # fluent-tester.ts, utils/helpers.ts and playwright.config.ts. Unset outside this script, so
@@ -4055,7 +4055,7 @@ HTML
     # a user's machine has no copy of it: compose pulls the release's (--pull always below)
     [ "$pull" = always ] && { docker image rm "$DOCKER_SERVER_IMAGE" >/dev/null 2>&1 || true; }
 
-    # The apps the tests start (next-playground, grails-playground, ai-hub, …) are built by compose from the
+    # The apps the tests start (next-playground, grails-playground, agora, …) are built by compose from the
     # bundle's _apps sources, and compose reuses an image that already exists: an image left by an earlier run
     # would hide every change to those sources, so an app's images go when its sources changed.
     app_images_refresh "$DOCKER_SERVER_DIR/_apps" "$SHA"
@@ -4196,47 +4196,47 @@ HTML
     if [ "${DEV_MODE:-live}" = live ]; then
       (cd frend/reporting && npm run custom:dev-watch-backend) &
       (cd frend/reporting && npm run custom:dev-watch-content) &
-      ai_hub_dev &
+      agora_dev &
     fi
     (cd frend/reporting && npm run custom:start-server-and-ui-web)
   }
 
-  # The Agora of dp-dev: the app's own container, flowkraft-ai-hub-frend, running `next dev` from the sources of this
-  # checkout (aihub_from_sources above), so it hot-reloads like the rest of the UI AND is wired as an installation's is:
+  # The Agora of dp-dev: the app's own container, datapallas-agora-frend, running `next dev` from the sources of this
+  # checkout (agora_from_sources above), so it hot-reloads like the rest of the UI AND is wired as an installation's is:
   # its compose service mounts Letta Code's token, the key-proxy's files, Letta Code's data and the voice keys. (It was
   # `next dev` inside this container, which had none of them, so every agent showed "not on Letta Code yet".)
-  # The route stays $DEV_CONTAINER:$AI_HUB_PORT: tcp_forward passes it on to the container.
+  # The route stays $DEV_CONTAINER:$AGORA_PORT: tcp_forward passes it on to the container.
   # It runs as the hub's user, uid 1001, with next dev's output in the sources' .next, as the e2e loop lane does
-  # (aihub_from_sources). node_modules comes from the image just built: the old container's anonymous volume goes
+  # (agora_from_sources). node_modules comes from the image just built: the old container's anonymous volume goes
   # with it (compose rm -v), or it would outlive a package.json change.
   # The Agora's containers have fixed names, one set per host, and they belong to dp-dev: a private dev site
-  # (DP_DEV_CONTAINER) keeps `next dev` in its own container (ai_hub_next_dev), as before.
+  # (DP_DEV_CONTAINER) keeps `next dev` in its own container (agora_next_dev), as before.
   # Packaging still builds the hub the production way; this is only the dev lane. Never fatal: a dev server
   # without the Agora is still a usable dev server.
-  ai_hub_dev() {
-    [ "$DEV_CONTAINER" = datapallas-dev ] || { ai_hub_next_dev; return 0; }
-    local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
-    local t="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/_ai-hub"
-    aihub_from_sources || { echo "ai-hub: not started"; return 0; }
+  agora_dev() {
+    [ "$DEV_CONTAINER" = datapallas-dev ] || { agora_next_dev; return 0; }
+    local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage"
+    local t="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora"
+    agora_from_sources || { echo "agora: not started"; return 0; }
     # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
-    (cd "$t" && docker compose rm -sfv ai-hub-frend >/dev/null 2>&1; docker compose up -d ai-hub-frend) ||
-      { echo "ai-hub: docker compose up ai-hub-frend failed, not started"; return 0; }
+    (cd "$t" && docker compose rm -sfv agora-frend >/dev/null 2>&1; docker compose up -d agora-frend) ||
+      { echo "agora: docker compose up agora-frend failed, not started"; return 0; }
     # The hub no longer waits for code-server: DataPallas starts it after the Agora (CodeServerSetup), and so does this lane
-    (cd "$t" && docker compose up -d code-server >/dev/null 2>&1 || echo "ai-hub: docker compose up code-server failed") &
-    tcp_forward "$AI_HUB_PORT" 3000 flowkraft-ai-hub-frend &
-    echo "ai-hub: flowkraft-ai-hub-frend runs next dev from $u, at $AI_HUB_URL"
+    (cd "$t" && docker compose up -d code-server >/dev/null 2>&1 || echo "agora: docker compose up code-server failed") &
+    tcp_forward "$AGORA_PORT" 3000 datapallas-agora-frend &
+    echo "agora: datapallas-agora-frend runs next dev from $u, at $AGORA_URL"
   }
 
-  # A private dev site's Agora: `next dev` in its own container, on port $AI_HUB_PORT. It has no Letta Code token
+  # A private dev site's Agora: `next dev` in its own container, on port $AGORA_PORT. It has no Letta Code token
   # and no key-proxy, so its agents do not answer; the pages and the Canvas work.
-  ai_hub_next_dev() {
-    local d="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage"
-    [ -d "$d" ] || { echo "ai-hub: no sources at $d, next dev not started"; return 0; }
+  agora_next_dev() {
+    local d="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage"
+    [ -d "$d" ] || { echo "agora: no sources at $d, next dev not started"; return 0; }
     cd "$d" || return 0
     # better-sqlite3 has no prebuilt binary for this image and compiles here; the tools image carries
     # make/g++/python3 for exactly that.
     npm install --legacy-peer-deps --no-package-lock ||
-      { echo "ai-hub: npm install failed, next dev not started"; return 0; }
+      { echo "agora: npm install failed, next dev not started"; return 0; }
     # Where the DataPallas backend is, as seen from HERE. The shipped default names
     # host.docker.internal, which is what a container started by an installation needs; this dev
     # server runs in the same container as the backend, and that name resolves to nothing here, so
@@ -4247,8 +4247,8 @@ HTML
     export HOSTNAME=0.0.0.0
     # The SQLite file the start page keeps its own state in: the production image is built with the
     # schema already pushed, a dev run has to push it once. Idempotent, under a second afterwards.
-    npm run db:push >/dev/null 2>&1 || echo "ai-hub: db:push failed, the start page may have no state of its own"
-    echo "ai-hub: next dev on port $AI_HUB_PORT, at $AI_HUB_URL"
+    npm run db:push >/dev/null 2>&1 || echo "agora: db:push failed, the start page may have no state of its own"
+    echo "agora: next dev on port $AGORA_PORT, at $AGORA_URL"
     npm run dev
   }
 
@@ -4758,7 +4758,7 @@ if [ "$TASK" = "e2e" ]; then
   # The Agora's LiveKit TCP media port, away from its default 7881: another LiveKit on this machine may hold it, and
   # then the Agora does not start. Its UDP media ports stay the product's default (24500-24600), below the ephemeral
   # port ranges, so the e2e runs what users get. The server passes its environment on to the app's compose, which
-  # publishes the port this names (_apps/flowkraft/_ai-hub/helpers/livekit/README.md).
+  # publishes the port this names (_apps/flowkraft/agora/helpers/livekit/README.md).
   E2E_FLAGS="--network host --shm-size=2g -e LIVEKIT_RTC_TCP_PORT=7891"
 fi
 # The "How it was built" pictures: the helpers write them next to the docs site checkout as it sits beside this

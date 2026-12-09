@@ -511,7 +511,7 @@ export class Helpers {
    * by a later test got no key, no embed token, and every embedded component rendered empty
    * (analytics-olap "Demo Pivot [DuckDB]": grand total 0; plan §4 D5).
    *
-   * `tokens/` is kept for the same reason: AiHubCallerTokens writes the AI Hub callers' machine tokens
+   * `tokens/` is kept for the same reason: AgoraCallerTokens writes the Agora callers' machine tokens
    * there at boot, and Chat2DB, Kilo Code and the agents' skills read them from there.
    */
   static emptyConfigFolderKeepingIamStore = async (configPath: string) => {

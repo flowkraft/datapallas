@@ -8,7 +8,7 @@ import ts from 'typescript';
 
 const moduleDir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 export const agoraDir = join(moduleDir, '..', '..', 'asbl', 'src', 'main', 'external-resources', 'db-template', '_apps',
-  'flowkraft', '_ai-hub', 'ui-startpage');
+  'flowkraft', 'agora', 'ui-startpage');
 const apiDir = join(agoraDir, 'app', 'api');
 
 /** The methods Next.js routes to a route file's exports of the same name. */

@@ -277,7 +277,7 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper, DB_VENDORS_SUPPORTED } from '../../helpers/areas/connections-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
-import type { WidgetType } from '../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/stores/canvas-store';
+import type { WidgetType } from '../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store';
 import {
   BRANCH_SHAPE_RAW_GEO,
   BRANCH_SHAPE_RAW_NO_GEO,
@@ -297,9 +297,9 @@ import {
 } from '../../helpers/explore-data-test-helper';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 
 // ── DEV OVERRIDES ──────────────────────────────────────────────────────────────
 // Uncomment ONE line to force all branches on a single vendor.
@@ -992,14 +992,14 @@ test.describe('Smart Defaults E2E', () => {
           // ── SETUP 2: Start Agora (same Next.js app as /data-canvas) ─────
           await SelfServicePortalsTestHelper.startApp(
             new FluentTester(firstPage).gotoApps(),
-            AI_HUB_APP_ID,
+            AGORA_APP_ID,
           );
 
           // ── SETUP 3: Open external browser ───────────────────────────────
           const { browser, page } = await SelfServicePortalsTestHelper.createExternalBrowser();
           externalBrowser = browser;
 
-          await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+          await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
           console.log(`[SETUP] DONE — ${dbVendor} connection ready, Agora running, external browser connected`);
 
           // ── RUN SELECTED BRANCHES ────────────────────────────────────────
@@ -1073,12 +1073,12 @@ test.describe('Smart Defaults E2E', () => {
           try {
             await SelfServicePortalsTestHelper.stopApp(
               new FluentTester(firstPage).gotoApps(),
-              AI_HUB_APP_ID,
+              AGORA_APP_ID,
             );
           } catch (e) { console.error('Failed to stop Agora:', e); }
 
           try {
-            SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
+            SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
           } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
 
           try {

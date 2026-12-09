@@ -219,7 +219,7 @@ public class QueriesService {
 	}
 
 	/**
-	 * A caller signed in with a machine token (the AI Hub's Chat2DB, Kilo Code and agent skills, or a token an
+	 * A caller signed in with a machine token (the Agora's Chat2DB, Kilo Code and agent skills, or a token an
 	 * administrator issued), not a person. The desktop's installation key is its one person, so it is not one.
 	 */
 	private static boolean machineCaller() {

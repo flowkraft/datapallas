@@ -4372,10 +4372,10 @@ test.describe('Auth — Server: the dashboard viewer', () => {
 //
 // NEEDS DOCKER — this block boots the Agora container.
 //
-const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-const AI_HUB_URL = 'http://localhost:8440';
+const AGORA_APP_ID = 'flowkraft-data-canvas';
+const AGORA_URL = 'http://localhost:8440';
 /** Not in the middleware's ALWAYS_PUBLIC list, so the decision is actually exercised. */
-const AI_HUB_GUARDED_PATH = '/api/explorations';
+const AGORA_GUARDED_PATH = '/api/explorations';
 
 /**
  * The smallest complete piece of work the Agora exists for, done end to end and cleaned up after.
@@ -4407,7 +4407,7 @@ async function exploreAndPublishAs(
     await openApp(page);
     await signInThroughTheUi(new FluentTester(page), user);
 
-    await createFreshCanvas(page, `${AI_HUB_URL}/explore-data`, canvasName);
+    await createFreshCanvas(page, `${AGORA_URL}/explore-data`, canvasName);
     canvasId = new URL(page.url()).pathname.split('/').filter(Boolean).pop();
 
     await selectConnection(page, EXPLORE_CONNECTION_NAME, 'sqlite');
@@ -4448,7 +4448,7 @@ test.describe('Auth — Server: the Agora door', () => {
     // time on a machine — which means docker BUILDING letta-code, key-proxy, chat2db, code-server and the
     // frontend before a single container starts. That is minutes, not seconds, and when the hook
     // times out mid-build teardown tears down a half-started stack: the run this replaces died with
-    // `dependency failed to start: container flowkraft-ai-hub-letta exited (137)` (the old Letta server).
+    // `dependency failed to start: container datapallas-agora-letta exited (137)` (the old Letta server).
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     const page = await browser.newPage();
@@ -4477,8 +4477,8 @@ test.describe('Auth — Server: the Agora door', () => {
         'sqlite',
       );
 
-      await SelfServicePortalsTestHelper.startApp(ft.gotoApps(), AI_HUB_APP_ID);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_URL);
+      await SelfServicePortalsTestHelper.startApp(ft.gotoApps(), AGORA_APP_ID);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_URL);
     } finally {
       await page.close();
     }
@@ -4515,7 +4515,7 @@ test.describe('Auth — Server: the Agora door', () => {
         console.error('Failed to remove the exploration database connection:', e);
       }
 
-      await SelfServicePortalsTestHelper.stopApp(ft.gotoApps(), AI_HUB_APP_ID);
+      await SelfServicePortalsTestHelper.stopApp(ft.gotoApps(), AGORA_APP_ID);
     } catch (e) {
       console.error('Failed to stop the Agora through the UI:', e);
     } finally {
@@ -4529,48 +4529,48 @@ test.describe('Auth — Server: the Agora door', () => {
     // The backstop. `down -v` rather than `down -v --rmi local`: this suite only needs the
     // containers gone, and dropping the built image would make every subsequent run rebuild it.
     try {
-      SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/_ai-hub');
+      SelfServicePortalsTestHelper.dockerComposeDownKeepImage('flowkraft/agora');
     } catch (e) {
       console.error('Failed to take the Agora stack down:', e);
     }
   });
 
-  test('(aihub) nobody signed in is turned away', async () => {
-    const res = await fetch(`${AI_HUB_URL}${AI_HUB_GUARDED_PATH}`);
+  test('(agora) nobody signed in is turned away', async () => {
+    const res = await fetch(`${AGORA_URL}${AGORA_GUARDED_PATH}`);
 
     expect(res.status, 'the Agora has no anonymous mode').toBe(401);
   });
 
-  test('(aihub) an ADMIN is let in', async () => {
+  test('(agora) an ADMIN is let in', async () => {
     const admin = await login(ADMIN.username, ADMIN.password);
 
-    const res = await fetch(`${AI_HUB_URL}${AI_HUB_GUARDED_PATH}`, { headers: { Cookie: admin } });
+    const res = await fetch(`${AGORA_URL}${AGORA_GUARDED_PATH}`, { headers: { Cookie: admin } });
 
     expect([401, 403], 'an administrator authors').not.toContain(res.status);
   });
 
-  test('(aihub) a REPORT_AUTHOR is let in', async () => {
+  test('(agora) a REPORT_AUTHOR is let in', async () => {
     const author = await login(AUTHOR.username, AUTHOR.password);
 
-    const res = await fetch(`${AI_HUB_URL}${AI_HUB_GUARDED_PATH}`, { headers: { Cookie: author } });
+    const res = await fetch(`${AGORA_URL}${AGORA_GUARDED_PATH}`, { headers: { Cookie: author } });
 
     expect([401, 403], 'authoring is exactly what this app is for').not.toContain(res.status);
   });
 
-  test('(aihub) the shipped burst / burst account is let in', async () => {
+  test('(agora) the shipped burst / burst account is let in', async () => {
     const shipped = await login(SHIPPED.username, SHIPPED.password);
 
-    const res = await fetch(`${AI_HUB_URL}${AI_HUB_GUARDED_PATH}`, { headers: { Cookie: shipped } });
+    const res = await fetch(`${AGORA_URL}${AGORA_GUARDED_PATH}`, { headers: { Cookie: shipped } });
 
     expect([401, 403], 'the account a fresh Server ships with administers everything').not.toContain(
       res.status,
     );
   });
 
-  test('(aihub) a JOB_OPERATOR is turned away at the door', async () => {
+  test('(agora) a JOB_OPERATOR is turned away at the door', async () => {
     const operator = await login(OPERATOR.username, OPERATOR.password);
 
-    const res = await fetch(`${AI_HUB_URL}${AI_HUB_GUARDED_PATH}`, {
+    const res = await fetch(`${AGORA_URL}${AGORA_GUARDED_PATH}`, {
       headers: { Cookie: operator },
     });
 
@@ -4583,21 +4583,21 @@ test.describe('Auth — Server: the Agora door', () => {
   // through (NextResponse.next()) and lets the app explain itself, so what a person actually meets
   // is a screen — and a screen is what these two assert.
 
-  test('(aihub) somebody not signed in meets a sign-in form', async ({ page }) => {
+  test('(agora) somebody not signed in meets a sign-in form', async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
 
     // No DataPallas sign-in first: this context carries no session cookie at all.
-    await page.goto(AI_HUB_URL);
+    await page.goto(AGORA_URL);
 
     await new FluentTester(page)
       .waitOnElementToBecomeVisible('#dp-username')
       .elementShouldBeVisible('#dp-password')
       // Not signed in is not the same as signed in under the wrong role, and the screen must not
       // confuse the two.
-      .elementShouldNotBeVisible('#aiHubRoleNotice');
+      .elementShouldNotBeVisible('#agoraRoleNotice');
   });
 
-  test('(aihub) an ADMIN gets the app itself, not the sign-in form', async ({ page }) => {
+  test('(agora) an ADMIN gets the app itself, not the sign-in form', async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
 
     // The administrator's counterpart of the author test below. Both are let in for the same
@@ -4606,14 +4606,14 @@ test.describe('Auth — Server: the Agora door', () => {
     await openApp(page);
     await signInThroughTheUi(new FluentTester(page), ADMIN);
 
-    await page.goto(AI_HUB_URL);
+    await page.goto(AGORA_URL);
 
     await new FluentTester(page)
       .waitOnElementToBecomeInvisible('#dp-username')
-      .elementShouldNotBeVisible('#aiHubRoleNotice');
+      .elementShouldNotBeVisible('#agoraRoleNotice');
   });
 
-  test('(aihub) a REPORT_AUTHOR gets the app itself, not the sign-in form', async ({ page }) => {
+  test('(agora) a REPORT_AUTHOR gets the app itself, not the sign-in form', async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
 
     // The positive counterpart of the two refusals below it. Without this, "an author may explore
@@ -4622,14 +4622,14 @@ test.describe('Auth — Server: the Agora door', () => {
     await openApp(page);
     await signInThroughTheUi(new FluentTester(page), AUTHOR);
 
-    await page.goto(AI_HUB_URL);
+    await page.goto(AGORA_URL);
 
     await new FluentTester(page)
       .waitOnElementToBecomeInvisible('#dp-username')
-      .elementShouldNotBeVisible('#aiHubRoleNotice');
+      .elementShouldNotBeVisible('#agoraRoleNotice');
   });
 
-  test('(aihub) an ADMIN explores real data and publishes a dashboard', async ({ page }) => {
+  test('(agora) an ADMIN explores real data and publishes a dashboard', async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     // Both roles the middleware admits get the same test, because they are admitted by the same
@@ -4638,7 +4638,7 @@ test.describe('Auth — Server: the Agora door', () => {
     await exploreAndPublishAs(page, ADMIN, 'e2e-admin-canvas');
   });
 
-  test('(aihub) a REPORT_AUTHOR explores real data, publishes a dashboard and shares it', async ({
+  test('(agora) a REPORT_AUTHOR explores real data, publishes a dashboard and shares it', async ({
     page,
   }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
@@ -4687,7 +4687,7 @@ test.describe('Auth — Server: the Agora door', () => {
     });
   });
 
-  test('(aihub) a JOB_OPERATOR is told which roles the app needs', async ({ page }) => {
+  test('(agora) a JOB_OPERATOR is told which roles the app needs', async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
 
     // Sign in to DataPallas first. The session cookie is scoped to the host, not the port, so the
@@ -4695,10 +4695,10 @@ test.describe('Auth — Server: the Agora door', () => {
     await openApp(page);
     await signInThroughTheUi(new FluentTester(page), OPERATOR);
 
-    await page.goto(AI_HUB_URL);
+    await page.goto(AGORA_URL);
 
     await new FluentTester(page)
-      .waitOnElementToBecomeVisible('#aiHubRoleNotice')
+      .waitOnElementToBecomeVisible('#agoraRoleNotice')
       // …and the way out is offered straight away: sign in as somebody who may author.
       .elementShouldBeVisible('#dp-username');
   });
@@ -4727,13 +4727,13 @@ test.describe('Auth — Server: the Agora door', () => {
     const admin = await login(ADMIN.username, ADMIN.password);
     await setUserGroups(admin, VIEWER.username, []);
     for (const group of await listGroups(admin))
-      if (group.name.startsWith('e2e-aihub-')) await deleteGroup(admin, group.id);
+      if (group.name.startsWith('e2e-agora-')) await deleteGroup(admin, group.id);
   }
 
-  test('(aihub) a DASHBOARD_VIEWER is let in to /view, and any other page sends them to /view', async () => {
+  test('(agora) a DASHBOARD_VIEWER is let in to /view, and any other page sends them to /view', async () => {
     const viewer = await login(VIEWER.username, VIEWER.password);
     const ask = (path: string) =>
-      fetch(`${AI_HUB_URL}${path}`, { headers: { Cookie: viewer }, redirect: 'manual' });
+      fetch(`${AGORA_URL}${path}`, { headers: { Cookie: viewer }, redirect: 'manual' });
 
     const view = await ask('/view');
     expect(view.status, 'their own page is served, not redirected and not refused').toBe(200);
@@ -4745,7 +4745,7 @@ test.describe('Auth — Server: the Agora door', () => {
     expect(explore.headers.get('location'), 'and it goes to their dashboards').toContain('/view');
 
     // The app's own API is the authoring tool, and is refused exactly as it is for an operator.
-    expect((await ask(AI_HUB_GUARDED_PATH)).status).toBe(403);
+    expect((await ask(AGORA_GUARDED_PATH)).status).toBe(403);
 
     // The proxy is the one API they must keep: every call through it is authorised by the backend as
     // this very person, dashboard grants included, so a second copy of those rules here could only
@@ -4756,16 +4756,16 @@ test.describe('Auth — Server: the Agora door', () => {
     ).not.toContain((await ask('/api/dp/auth/me')).status);
   });
 
-  test('(aihub) a DASHBOARD_VIEWER lands on their default dashboard', async ({ page }) => {
+  test('(agora) a DASHBOARD_VIEWER lands on their default dashboard', async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    await grantViewer('e2e-aihub-default', [SAMPLE_DASHBOARD], SAMPLE_DASHBOARD);
+    await grantViewer('e2e-agora-default', [SAMPLE_DASHBOARD], SAMPLE_DASHBOARD);
 
     try {
       await openApp(page);
       await signInThroughTheUi(new FluentTester(page), VIEWER);
 
       // The bare address, the way a bookmark or a link from an administrator would arrive.
-      await page.goto(AI_HUB_URL);
+      await page.goto(AGORA_URL);
       await page.waitForURL(/\/view/, { timeout: 60_000 });
 
       await expect(
@@ -4792,7 +4792,7 @@ test.describe('Auth — Server: the Agora door', () => {
     }
   });
 
-  test('(aihub) the switcher lists every dashboard from all their groups once, and switches', async ({
+  test('(agora) the switcher lists every dashboard from all their groups once, and switches', async ({
     page,
   }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
@@ -4800,11 +4800,11 @@ test.describe('Auth — Server: the Agora door', () => {
     // Two groups that overlap, which is the only interesting case: the switcher is built from the
     // union, and a dashboard granted twice must not be offered twice.
     const admin = await login(ADMIN.username, ADMIN.password);
-    const first = await createGroup(admin, 'e2e-aihub-a-finance', {
+    const first = await createGroup(admin, 'e2e-agora-a-finance', {
       dashboards: [SAMPLE_DASHBOARD],
       defaultDashboard: SAMPLE_DASHBOARD,
     });
-    const second = await createGroup(admin, 'e2e-aihub-b-sales', {
+    const second = await createGroup(admin, 'e2e-agora-b-sales', {
       dashboards: [SAMPLE_DASHBOARD, PIVOT_DASHBOARD],
       defaultDashboard: PIVOT_DASHBOARD,
     });
@@ -4816,7 +4816,7 @@ test.describe('Auth — Server: the Agora door', () => {
 
       await openApp(page);
       await signInThroughTheUi(new FluentTester(page), VIEWER);
-      await page.goto(`${AI_HUB_URL}/view`);
+      await page.goto(`${AGORA_URL}/view`);
 
       const switcher = page.locator('#dashboardSwitcher');
       await expect(switcher).toBeVisible({ timeout: 60_000 });
@@ -4846,16 +4846,16 @@ test.describe('Auth — Server: the Agora door', () => {
     }
   });
 
-  test('(aihub) a DASHBOARD_VIEWER sees no nav links and no settings gear, and signs out', async ({
+  test('(agora) a DASHBOARD_VIEWER sees no nav links and no settings gear, and signs out', async ({
     page,
   }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    await grantViewer('e2e-aihub-navbar', [SAMPLE_DASHBOARD], SAMPLE_DASHBOARD);
+    await grantViewer('e2e-agora-navbar', [SAMPLE_DASHBOARD], SAMPLE_DASHBOARD);
 
     try {
       await openApp(page);
       await signInThroughTheUi(new FluentTester(page), VIEWER);
-      await page.goto(`${AI_HUB_URL}/view`);
+      await page.goto(`${AGORA_URL}/view`);
 
       const ft = new FluentTester(page);
       await ft
@@ -4875,7 +4875,7 @@ test.describe('Auth — Server: the Agora door', () => {
     }
   });
 
-  test('(aihub) a DASHBOARD_VIEWER with no dashboards is told so', async ({ page }) => {
+  test('(agora) a DASHBOARD_VIEWER with no dashboards is told so', async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     // An account made before anybody shared anything — the first thing a new viewer meets. Silence
@@ -4884,7 +4884,7 @@ test.describe('Auth — Server: the Agora door', () => {
 
     await openApp(page);
     await signInThroughTheUi(new FluentTester(page), VIEWER);
-    await page.goto(`${AI_HUB_URL}/view`);
+    await page.goto(`${AGORA_URL}/view`);
 
     await new FluentTester(page)
       .waitOnElementToBecomeVisible('#viewNoDashboards')
@@ -4892,11 +4892,11 @@ test.describe('Auth — Server: the Agora door', () => {
       .elementShouldNotBeVisible('#dashboardSwitcher');
   });
 
-  test('(aihub) a viewer asking for a dashboard they were not granted is not shown it', async ({
+  test('(agora) a viewer asking for a dashboard they were not granted is not shown it', async ({
     page,
   }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
-    await grantViewer('e2e-aihub-one-only', [SAMPLE_DASHBOARD], SAMPLE_DASHBOARD);
+    await grantViewer('e2e-agora-one-only', [SAMPLE_DASHBOARD], SAMPLE_DASHBOARD);
 
     try {
       await openApp(page);
@@ -4904,7 +4904,7 @@ test.describe('Auth — Server: the Agora door', () => {
 
       // A stale link, or a guess. Not an error worth a screen of its own — their own dashboard is a
       // better answer than a refusal they cannot act on — but it must not be the other dashboard.
-      await page.goto(`${AI_HUB_URL}/view?d=${PIVOT_DASHBOARD}`);
+      await page.goto(`${AGORA_URL}/view?d=${PIVOT_DASHBOARD}`);
 
       await expect(page.locator(`[id="dashboard-${SAMPLE_DASHBOARD}"]`)).toBeVisible({
         timeout: 60_000,
@@ -4923,15 +4923,15 @@ test.describe('Auth — Server: the Agora door', () => {
     }
   });
 
-  test("(aihub) an ADMIN's Agora is unchanged", async ({ page }) => {
+  test("(agora) an ADMIN's Agora is unchanged", async ({ page }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
     // The other half of every test above: nothing the viewer page added may take anything away from
     // the people this app was built for. The operator's side of that is already covered by
-    // "(aihub) a JOB_OPERATOR is turned away at the door".
+    // "(agora) a JOB_OPERATOR is turned away at the door".
     await openApp(page);
     await signInThroughTheUi(new FluentTester(page), ADMIN);
-    await page.goto(AI_HUB_URL);
+    await page.goto(AGORA_URL);
 
     await new FluentTester(page)
       .waitOnElementToBecomeInvisible('#dp-username')

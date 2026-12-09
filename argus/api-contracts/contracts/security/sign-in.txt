@@ -41,7 +41,7 @@ agents | the voice worker | x-api-key: the worker key, made from the LiveKit sec
 chat2db | the Agora | X-Chat2DB-Key: this installation's Chat2DB key, sent after DataPallas said the person may use the connection | /api/connect, /api/ask, /api/ask/stream
 # The container's health check.
 chat2db | anyone | none | /api/health
-# The agents' db-query skill, on the AI Hub's own network only (Chat2DB publishes no port): it reads a connection the
+# The agents' db-query skill, on the Agora's own network only (Chat2DB publishes no port): it reads a connection the
 # Agora opened after DataPallas allowed it. Its own credential comes with the machine tokens (TODOs 37 and 39).
 chat2db | the agents' db-query skill | none | /api/sql
 web-components | page visitor | X-Embed-Token, from the embed-token attribute | /api/reports/**

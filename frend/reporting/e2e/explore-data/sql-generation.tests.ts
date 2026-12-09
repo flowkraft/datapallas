@@ -15,7 +15,7 @@
 //
 // What the text cannot prove - that the SQL runs, and answers the truth - is
 // proven by the Agora cases in GeneratedSqlAllVendorsTest, which run the
-// committed SQL of `_resources/ai-hub-sql/ai-hub-sql.generated.json` on a throwaway database
+// committed SQL of `_resources/agora-sql/agora-sql.generated.json` on a throwaway database
 // of each vendor. Block 10 below is the tie between the two: it fails when that
 // file no longer matches what the generator writes today.
 
@@ -118,11 +118,11 @@ import * as path from "path";
 import { buildAiPrompt, vendorNameFor } from "@/lib/explore-data/ai-prompt-builder";
 
 import {
-  buildAiHubCaseSql,
-  readAiHubCases,
-  readGeneratedAiHubSql,
+  buildAgoraCaseSql,
+  readAgoraCases,
+  readGeneratedAgoraSql,
   VENDOR_KEYS,
-} from "./ai-hub-sql";
+} from "./agora-sql";
 
 /** Every vendor key, in one place: a table that misses one fails below. */
 const EVERY_VENDOR: SqlDialect[] = VENDOR_KEYS;
@@ -981,11 +981,11 @@ describe("VENDOR LAYER — date buckets and date parts", () => {
 
 describe("the committed Agora SQL is current", () => {
 
-  const { cases } = readAiHubCases();
-  const generated = readGeneratedAiHubSql();
+  const { cases } = readAgoraCases();
+  const generated = readGeneratedAgoraSql();
   const rewrite = "Rewrite it with: docker run --rm -v <repo>:/x -w /x/frend/reporting node:20-slim"
     + " npx ts-node -r tsconfig-paths/register --project e2e/tsconfig.e2e.json"
-    + " e2e/explore-data/write-ai-hub-sql.ts";
+    + " e2e/explore-data/write-agora-sql.ts";
 
   it("holds every case, and only the cases", () => {
     expect(Object.keys(generated).sort()).withContext(rewrite).toEqual(cases.map((one) => one.id).sort());
@@ -995,7 +995,7 @@ describe("the committed Agora SQL is current", () => {
     for (const one of cases) {
       for (const vendor of EVERY_VENDOR) {
         expect(generated[one.id]?.[vendor]).withContext(`${one.id} | ${vendor}. ${rewrite}`)
-          .toBe(buildAiHubCaseSql(one, vendor));
+          .toBe(buildAgoraCaseSql(one, vendor));
       }
     }
   });

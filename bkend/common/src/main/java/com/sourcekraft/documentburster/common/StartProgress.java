@@ -246,7 +246,7 @@ public final class StartProgress {
 	static final class Condenser {
 
 		private static final Pattern ANSI = Pattern.compile("\u001B\\[[0-9;?]*[A-Za-z]|\\[\\d+[KG]");
-		// #12 [ai-hub-frend runner  2/14] RUN addgroup ...   |   #9 [code-server  1/19] FROM mcr...
+		// #12 [agora-frend runner  2/14] RUN addgroup ...   |   #9 [code-server  1/19] FROM mcr...
 		private static final Pattern STEP = Pattern
 				.compile("^#(\\d+) \\[([\\w.-]+)(?:\\s+[\\w.-]+)?\\s+(\\d+)/(\\d+)\\]\\s+([A-Z]+)\\s*(.*)$");
 		// #20 [key-proxy] exporting to image   |   #4 [chat2db internal] load build context
@@ -255,9 +255,9 @@ public final class StartProgress {
 		private static final Pattern STEP_OUTPUT = Pattern.compile("^#(\\d+) (.*)$");
 		// the classic builder: Step 3/10 : RUN npm ci
 		private static final Pattern CLASSIC_STEP = Pattern.compile("^Step (\\d+)/(\\d+) : ([A-Z]+)\\s*(.*)$");
-		// Container flowkraft-ai-hub-chat2db  Creating
+		// Container datapallas-agora-chat2db  Creating
 		private static final Pattern CONTAINER = Pattern.compile("^Container (\\S+)\\s+(\\w+)\\b.*$");
-		// Image ai-hub-chat2db Building   |   Image postgres:16 Pulling
+		// Image datapallas-agora-chat2db Building   |   Image postgres:16 Pulling
 		private static final Pattern IMAGE = Pattern.compile("^Image (\\S+)\\s+(\\w+)\\b.*$");
 		// older Compose: "postgres Pulling"
 		private static final Pattern OLD_PULL = Pattern.compile("^([\\w./:@-]+)\\s+Pulling$");

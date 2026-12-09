@@ -29,14 +29,14 @@ public class PackageCheckTest {
 	public TemporaryFolder temp = new TemporaryFolder();
 
 	private static final Set<String> TRACKED = new HashSet<>(
-			Arrays.asList("config/burst/settings.xml", "_apps/flowkraft/_ai-hub/ui-startpage/package.json",
+			Arrays.asList("config/burst/settings.xml", "_apps/flowkraft/agora/ui-startpage/package.json",
 					// a key that was committed by mistake is still never allowed
 					"config/_internal/.master-key"));
 
 	@Test
 	public void trackedFilesAndWhatTheBuildMakesPass() {
 		PackageCheck.Result result = PackageCheck.check(Arrays.asList("config/burst/settings.xml",
-				"_apps/flowkraft/_ai-hub/ui-startpage/package.json", "lib/burst/rb-reporting.jar",
+				"_apps/flowkraft/agora/ui-startpage/package.json", "lib/burst/rb-reporting.jar",
 				"lib/server/rb-server.jar", "lib/frend/main-ABC123.js", "tools/rb-webcomponents/rb-webcomponents.umd.js",
 				"db/datazeus/courses/01/README.md", "db/sample-northwind-sqlite/northwind.db",
 				"config/samples/g-dashboard/settings.xml", "config/_defaults/settings.xml",
@@ -51,16 +51,16 @@ public class PackageCheckTest {
 	public void keysCredentialsRuntimeStateCachesAndLogsAreNeverAllowedTrackedOrNot() {
 		PackageCheck.Result result = PackageCheck.check(Arrays.asList("config/_internal/.master-key",
 				"config/_internal/api-key.txt", "config/_internal/.embed-key", "config/_internal/iam.db",
-				"_apps/flowkraft/_ai-hub/custom-tools/__pycache__/db_query.cpython-311.pyc",
-				"_apps/flowkraft/_ai-hub/ui-startpage/.next/build-manifest.json",
+				"_apps/flowkraft/agora/custom-tools/__pycache__/db_query.cpython-311.pyc",
+				"_apps/flowkraft/agora/ui-startpage/.next/build-manifest.json",
 				"lib/frend/node_modules/left-pad/index.js", "logs/datapallas.log"), TRACKED);
 
 		assertThat(result.neverAllowed).hasSize(8);
 		assertThat(result.neitherTrackedNorMadeByTheBuild).isEmpty();
 		assertThat(result.passes()).isFalse();
 		assertThat(result.report("a pack", false)).contains("config/_internal/.master-key")
-				.contains("_apps/flowkraft/_ai-hub/ui-startpage/.next/")
-				.contains("_apps/flowkraft/_ai-hub/custom-tools/__pycache__/").endsWith("PACKAGE_CHECK=FAIL extra=8");
+				.contains("_apps/flowkraft/agora/ui-startpage/.next/")
+				.contains("_apps/flowkraft/agora/custom-tools/__pycache__/").endsWith("PACKAGE_CHECK=FAIL extra=8");
 	}
 
 	@Test

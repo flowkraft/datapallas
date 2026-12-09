@@ -23,7 +23,7 @@ import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
  *
  * <p>{@link ScriptAssemblerTest} says what the assembler writes and what reaches JDBC; this says
  * what the database then answers, on the two legs that need no container. The rows are the frozen
- * demo data of {@code cube_demo}, and the answers are the ones {@code truths-ai-hub.out} states for
+ * demo data of {@code cube_demo}, and the answers are the ones {@code truths-agora.out} states for
  * the Agora cases p1a and p1d — the same two questions the canvas path asks through
  * {@code QueriesService}, so the two paths are held to one answer.
  *
@@ -33,7 +33,7 @@ import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
  */
 class PublishedScriptParameterTypesTest {
 
-	/** 425 of the 500 deals close on or before this date (truths-ai-hub.out, case p1a). */
+	/** 425 of the 500 deals close on or before this date (truths-agora.out, case p1a). */
 	private static final int DEALS_BY_DATE = 425;
 
 	/**
@@ -66,7 +66,7 @@ class PublishedScriptParameterTypesTest {
 	}
 
 	/**
-	 * 18 invoices are issued in the first week of January 2025, the 8th included (truths-ai-hub.out,
+	 * 18 invoices are issued in the first week of January 2025, the 8th included (truths-agora.out,
 	 * cases p1e and p1f). Two of them are issued on the 8th, so an upper bound that stops at the
 	 * parameter itself answers 16.
 	 */

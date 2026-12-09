@@ -11,7 +11,7 @@ import { FluentTester } from '../../helpers/fluent-tester';
  * is built or started, so each test takes seconds and leaves nothing behind.
  */
 
-const AGORA_CARD = 'flowkraft-data-canvas'; // the Agora's card on the Apps tab (compose service ai-hub-frend)
+const AGORA_CARD = 'flowkraft-data-canvas'; // the Agora's card on the Apps tab (compose service agora-frend)
 const NOTICE =
   'First start of DataPallas Agora: setting everything up takes a few minutes, only this once. Later starts are much faster.';
 
@@ -20,7 +20,7 @@ async function answerTheAgoraStart(page: Page, progress: { text: string; needsBu
   const startsAsked: string[] = [];
   await page.route('**/system/services/execute', async (route) => {
     const command: string = route.request().postDataJSON()?.command || '';
-    if (!command.startsWith('system service app start ai-hub-frend')) return route.continue();
+    if (!command.startsWith('system service app start agora-frend')) return route.continue();
     startsAsked.push(command);
     return route.fulfill({
       status: 200,
@@ -77,10 +77,10 @@ test.describe('Agora first start notice', () => {
     'a start that builds the Agora says below its Starting button that the first start takes a few minutes',
     async ({ beforeAfterEach: page }) => {
       await whileTheAgoraStartIsAnswered(page, {
-        text: 'Building ai-hub-frend: step 5 of 5, installing npm packages',
+        text: 'Building agora-frend: step 5 of 5, installing npm packages',
         needsBuild: true,
       }, async (startsAsked) => {
-        await startTheAgora(page, 'Building ai-hub-frend: step 5 of 5, installing npm packages');
+        await startTheAgora(page, 'Building agora-frend: step 5 of 5, installing npm packages');
 
         const notice = page.locator(`#firstStartNotice_${AGORA_CARD}`);
         await expect(notice).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });

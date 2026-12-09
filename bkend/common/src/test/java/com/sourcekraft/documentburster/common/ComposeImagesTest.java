@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 public class ComposeImagesTest {
 
 	// the common module's tests are compiled as Java 8 sources: no text blocks
-	private static final String CONFIG = "{\"name\": \"ai-hub\", \"services\": {"
-			+ "\"ai-hub-frend\": {\"build\": {\"context\": \"ui-startpage\"},"
+	private static final String CONFIG = "{\"name\": \"datapallas-agora\", \"services\": {"
+			+ "\"agora-frend\": {\"build\": {\"context\": \"ui-startpage\"},"
 			+ " \"depends_on\": {\"chat2db\": {\"condition\": \"service_started\"}, \"voice-worker\": {\"condition\": \"service_started\"}},"
 			+ " \"environment\": {\"SOME_SETTING\": \"x\"}},"
 			+ "\"chat2db\": {\"build\": {\"context\": \"helpers/chat2db\"}},"
@@ -25,8 +25,8 @@ public class ComposeImagesTest {
 
 	@Test
 	public void aServiceNeedsItsImageAndThoseOfAllItDependsOn() throws Exception {
-		assertEquals(List.of("ai-hub-ai-hub-frend", "ai-hub-chat2db", "ai-hub-voice-worker", "livekit/livekit-server:v1.13.7"),
-				ComposeImages.of(CONFIG, "ai-hub-frend"));
+		assertEquals(List.of("datapallas-agora-agora-frend", "datapallas-agora-chat2db", "datapallas-agora-voice-worker", "livekit/livekit-server:v1.13.7"),
+				ComposeImages.of(CONFIG, "agora-frend"));
 		assertEquals(List.of("livekit/livekit-server:v1.13.7"), ComposeImages.of(CONFIG, "livekit"));
 	}
 

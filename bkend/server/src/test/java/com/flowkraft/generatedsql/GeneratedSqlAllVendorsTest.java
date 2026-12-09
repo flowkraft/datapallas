@@ -105,8 +105,8 @@ import com.sourcekraft.documentburster.common.db.northwind.NorthwindFixture;
  * exception is printed with the run summary.
  *
  * <p><b>Agora's own SQL is looped here too.</b> The same throwaway database answers the Agora
- * cases of {@code frend/reporting/e2e/_resources/ai-hub-sql/ai-hub-sql-cases.json}, run from the
- * SQL its generator wrote for each vendor and committed in {@code ai-hub-sql.generated.json}.
+ * cases of {@code frend/reporting/e2e/_resources/agora-sql/agora-sql-cases.json}, run from the
+ * SQL its generator wrote for each vendor and committed in {@code agora-sql.generated.json}.
  * Group A names every table {@code cube_demo.<table>} and runs on all nine vendors, so the loop is
  * itself the proof that Agora reaches a schema outside the default one; groups B and C read
  * Northwind and the star schema by their bare names and run on the two legs that have them, group C
@@ -130,13 +130,13 @@ class GeneratedSqlAllVendorsTest {
 
 	/** The page these checks are the truths of: every card on it is one of the shipped cubes. */
 	private static final String STORIES_DASHBOARD = "g-cube-stories";
-	private static final String AI_HUB_CASES = "../../frend/reporting/e2e/_resources/ai-hub-sql/ai-hub-sql-cases.json";
-	private static final String AI_HUB_SQL = "../../frend/reporting/e2e/_resources/ai-hub-sql/ai-hub-sql.generated.json";
+	private static final String AGORA_CASES = "../../frend/reporting/e2e/_resources/agora-sql/agora-sql-cases.json";
+	private static final String AGORA_SQL = "../../frend/reporting/e2e/_resources/agora-sql/agora-sql.generated.json";
 
 	/** How the committed per-vendor SQL is written again, named by every complaint about it. */
-	private static final String WRITE_AI_HUB_SQL = "Write it again with: docker run --rm -v <repo>:/x"
+	private static final String WRITE_AGORA_SQL = "Write it again with: docker run --rm -v <repo>:/x"
 			+ " -w /x/frend/reporting node:20-slim npx ts-node -r tsconfig-paths/register"
-			+ " --project e2e/tsconfig.e2e.json e2e/explore-data/write-ai-hub-sql.ts";
+			+ " --project e2e/tsconfig.e2e.json e2e/explore-data/write-agora-sql.ts";
 	private static final String DB_TEMPLATE_DB = "../../asbl/src/main/external-resources/db-template/db";
 
 	private static final String COMPOSE_PROJECT = "generated-sql-vendors";
@@ -153,14 +153,14 @@ class GeneratedSqlAllVendorsTest {
 	@TempDir
 	Path tempDir;
 
-	/** {@code {caseId: {vendor: sql}}}, read once by {@link #readAiHubCases()}. */
-	private Map<String, Map<String, String>> aiHubSql = Map.of();
+	/** {@code {caseId: {vendor: sql}}}, read once by {@link #readAgoraCases()}. */
+	private Map<String, Map<String, String>> agoraSql = Map.of();
 
 	@Test
 	void theGeneratedSqlRunsOnEveryVendorAndAnswersTheHintsTruths() throws Exception {
 
 		List<Ask> asks = readAsks();
-		List<AiHubCase> aiHubCases = readAiHubCases();
+		List<AgoraCase> agoraCases = readAgoraCases();
 		List<String> vendors = askedVendors();
 
 		List<String> failures = new ArrayList<>();
@@ -219,15 +219,15 @@ class GeneratedSqlAllVendorsTest {
 
 					// Agora's own SQL, on the same database, after the stories.
 					Jdbi jdbi = jdbiOn(connection);
-					for (AiHubCase one : aiHubCases) {
-						String why = whyNotAiHub(one, vendor);
+					for (AgoraCase one : agoraCases) {
+						String why = whyNotAgora(one, vendor);
 						if (why != null) {
 							String line = vendor + " | Agora " + one.id + ": " + why;
 							if (!notAsked.contains(line)) notAsked.add(line);
 							continue;
 						}
 						casesChecked++;
-						String problem = runAiHubCase(jdbi, vendor, one);
+						String problem = runAgoraCase(jdbi, vendor, one);
 						if (problem != null) {
 							casesFailed++;
 							failures.add(problem);
@@ -2337,13 +2337,13 @@ class GeneratedSqlAllVendorsTest {
 	/**
 	 * One Agora question: its committed SQL runs, and answers this.
 	 *
-	 * <p>The case lives in {@code ai-hub-sql-cases.json} - the query or probe, and the rows - and
-	 * its SQL in {@code ai-hub-sql.generated.json}, written by the generator itself
-	 * ({@code write-ai-hub-sql.ts}) for each of the nine vendor keys. Nothing here builds SQL: the
+	 * <p>The case lives in {@code agora-sql-cases.json} - the query or probe, and the rows - and
+	 * its SQL in {@code agora-sql.generated.json}, written by the generator itself
+	 * ({@code write-agora-sql.ts}) for each of the nine vendor keys. Nothing here builds SQL: the
 	 * generator is TypeScript, exactly as in production, where Agora builds the SQL and the backend
 	 * runs it.
 	 */
-	private static final class AiHubCase {
+	private static final class AgoraCase {
 
 		private final String id;
 		private final String group;
@@ -2380,7 +2380,7 @@ class GeneratedSqlAllVendorsTest {
 		 */
 		private final Map<String, String> excluded;
 
-		private AiHubCase(String id, String group, List<List<Object>> rows, Integer rowCount, boolean ordered,
+		private AgoraCase(String id, String group, List<List<Object>> rows, Integer rowCount, boolean ordered,
 				Object columns, List<?> vendors, Map<String, String> session, Map<String, Object> params,
 				Map<String, String> paramTypes, Map<String, String> excluded) {
 			this.id = id;
@@ -2405,13 +2405,13 @@ class GeneratedSqlAllVendorsTest {
 	 * committed, so it can be older than the generator. Jasmine block 10 is the other half of that
 	 * tie: it fails when the file no longer matches what the generator writes today.
 	 */
-	private List<AiHubCase> readAiHubCases() throws Exception {
+	private List<AgoraCase> readAgoraCases() throws Exception {
 
-		Path casesFile = Paths.get(AI_HUB_CASES);
-		Path sqlFile = Paths.get(AI_HUB_SQL);
+		Path casesFile = Paths.get(AGORA_CASES);
+		Path sqlFile = Paths.get(AGORA_SQL);
 		if (!Files.exists(casesFile) || !Files.exists(sqlFile)) {
 			throw new IllegalStateException("The Agora cases are missing: " + casesFile.toAbsolutePath() + " and "
-					+ sqlFile.toAbsolutePath() + ". " + WRITE_AI_HUB_SQL);
+					+ sqlFile.toAbsolutePath() + ". " + WRITE_AGORA_SQL);
 		}
 
 		Map<String, Object> file = JSON.readValue(casesFile.toFile(), new TypeReference<Map<String, Object>>() {
@@ -2422,10 +2422,10 @@ class GeneratedSqlAllVendorsTest {
 			throw new IllegalStateException(casesFile.getFileName() + " holds no cases.");
 		}
 
-		aiHubSql = JSON.readValue(sqlFile.toFile(), new TypeReference<Map<String, Map<String, String>>>() {
+		agoraSql = JSON.readValue(sqlFile.toFile(), new TypeReference<Map<String, Map<String, String>>>() {
 		});
 
-		List<AiHubCase> read = new ArrayList<>();
+		List<AgoraCase> read = new ArrayList<>();
 		Set<String> seen = new LinkedHashSet<>();
 		for (Map<String, Object> one : cases) {
 
@@ -2434,14 +2434,14 @@ class GeneratedSqlAllVendorsTest {
 				throw new IllegalStateException(casesFile.getFileName() + " holds two cases called '" + id
 						+ "'. One case, one id.");
 			}
-			Map<String, String> perVendorSql = aiHubSql.get(id);
+			Map<String, String> perVendorSql = agoraSql.get(id);
 			if (perVendorSql == null) {
-				throw new IllegalStateException("No generated SQL for case '" + id + "'. " + WRITE_AI_HUB_SQL);
+				throw new IllegalStateException("No generated SQL for case '" + id + "'. " + WRITE_AGORA_SQL);
 			}
 			for (String vendor : EVERY_VENDOR) {
 				if (!perVendorSql.containsKey(vendor)) {
 					throw new IllegalStateException("The generated SQL of case '" + id + "' has no " + vendor
-							+ " form. " + WRITE_AI_HUB_SQL);
+							+ " form. " + WRITE_AGORA_SQL);
 				}
 			}
 			@SuppressWarnings("unchecked")
@@ -2458,7 +2458,7 @@ class GeneratedSqlAllVendorsTest {
 			Map<String, String> paramTypes = (Map<String, String>) one.get("paramTypes");
 			@SuppressWarnings("unchecked")
 			Map<String, String> excluded = (Map<String, String>) one.get("excluded");
-			read.add(new AiHubCase(id, Objects.toString(one.get("group"), ""), rows,
+			read.add(new AgoraCase(id, Objects.toString(one.get("group"), ""), rows,
 					rowCount instanceof Number ? ((Number) rowCount).intValue() : null,
 					Boolean.TRUE.equals(one.get("ordered")), one.get("columns"),
 					(List<?>) one.get("vendors"), session, params, paramTypes, excluded));
@@ -2480,7 +2480,7 @@ class GeneratedSqlAllVendorsTest {
 	 * case may name the vendors it belongs to ({@code fact_sales} is built only by the DuckDB and
 	 * ClickHouse warehouse creators, and ClickHouse has no {@code main} schema here).
 	 */
-	private static String whyNotAiHub(AiHubCase one, String vendor) {
+	private static String whyNotAgora(AgoraCase one, String vendor) {
 		if (one.vendors != null && !one.vendors.contains(vendor)) {
 			return "the case runs on " + one.vendors + " only";
 		}
@@ -2505,9 +2505,9 @@ class GeneratedSqlAllVendorsTest {
 	 * vendor and every later case runs on it. This is test code: nothing here builds SQL, and the
 	 * generator knows nothing about sessions - that is the point, its forms cannot be moved by one.
 	 */
-	private String runAiHubCase(Jdbi jdbi, String vendor, AiHubCase one) {
+	private String runAgoraCase(Jdbi jdbi, String vendor, AgoraCase one) {
 
-		String problem = askAiHubCase(jdbi, vendor, one);
+		String problem = askAgoraCase(jdbi, vendor, one);
 		if (problem != null) return problem;
 
 		String hostile = one.session == null ? null : one.session.get(vendor);
@@ -2517,15 +2517,15 @@ class GeneratedSqlAllVendorsTest {
 		try {
 			restore = sessionSettingOf(jdbi, vendor);
 		} catch (Exception broken) {
-			return reportAiHub(vendor, one, aiHubSql.get(one.id).get(vendor),
+			return reportAgora(vendor, one, agoraSql.get(one.id).get(vendor),
 					"the session setting could not be read back, so `" + hostile + "` was not applied: " + broken);
 		}
 		try {
 			jdbi.useHandle(handle -> handle.execute(hostile));
-			String underHostile = askAiHubCase(jdbi, vendor, one);
+			String underHostile = askAgoraCase(jdbi, vendor, one);
 			return underHostile == null ? null : "\n  (asked again under `" + hostile + "`)" + underHostile;
 		} catch (Exception broken) {
-			return reportAiHub(vendor, one, aiHubSql.get(one.id).get(vendor),
+			return reportAgora(vendor, one, agoraSql.get(one.id).get(vendor),
 					"`" + hostile + "` was refused: " + broken);
 		} finally {
 			jdbi.useHandle(handle -> handle.execute(restore));
@@ -2555,9 +2555,9 @@ class GeneratedSqlAllVendorsTest {
 	}
 
 	/** The case asked once, in whatever session the connection is in. */
-	private String askAiHubCase(Jdbi jdbi, String vendor, AiHubCase one) {
+	private String askAgoraCase(Jdbi jdbi, String vendor, AgoraCase one) {
 
-		String generated = aiHubSql.get(one.id).get(vendor);
+		String generated = agoraSql.get(one.id).get(vendor);
 
 		// A case with parameters is asked the way the canvas asks it: the generated SQL holds
 		// `${to}`, and QueriesService - the production path, not a copy of it - rewrites that to
@@ -2574,7 +2574,7 @@ class GeneratedSqlAllVendorsTest {
 		Map<String, Object> binds = prepared == null || prepared.params() == null ? Map.of()
 				: prepared.params();
 		if ("D".equals(one.group) && !generated.equals(sql)) {
-			return reportAiHub(vendor, one, sql,
+			return reportAgora(vendor, one, sql,
 					"QueriesService.prepare changed the user's own SQL on its way to the database");
 		}
 
@@ -2602,7 +2602,7 @@ class GeneratedSqlAllVendorsTest {
 				}).list();
 			});
 		} catch (Exception broken) {
-			return reportAiHub(vendor, one, sql, "the database refused it: " + broken
+			return reportAgora(vendor, one, sql, "the database refused it: " + broken
 					+ (binds.isEmpty() ? "" : " (parameters " + binds + ")"));
 		}
 
@@ -2611,7 +2611,7 @@ class GeneratedSqlAllVendorsTest {
 			List<String> labels = answered.isEmpty() ? List.of() : new ArrayList<>(answered.get(0).keySet());
 			if (!wantedColumns.equals(labels)) {
 				// Oracle and Db2 fold an unquoted alias to upper case, and Agora would not find it.
-				return reportAiHub(vendor, one, sql,
+				return reportAgora(vendor, one, sql,
 						"the columns came back as " + labels + " instead of " + wantedColumns);
 			}
 		}
@@ -2623,14 +2623,14 @@ class GeneratedSqlAllVendorsTest {
 
 		if (one.rowCount != null) {
 			return one.rowCount == actual.size() ? null
-					: reportAiHub(vendor, one, sql, "expected " + one.rowCount + " rows, got " + actual.size());
+					: reportAgora(vendor, one, sql, "expected " + one.rowCount + " rows, got " + actual.size());
 		}
 
 		String difference = difference(one.rows, actual, one.ordered);
-		return difference == null ? null : reportAiHub(vendor, one, sql, difference);
+		return difference == null ? null : reportAgora(vendor, one, sql, difference);
 	}
 
-	private String reportAiHub(String vendor, AiHubCase one, String sql, String problem) {
+	private String reportAgora(String vendor, AgoraCase one, String sql, String problem) {
 		return "\n=== " + vendor + " | Agora | " + one.id + " (group " + one.group + ") ===\n  " + problem
 				+ "\n  SQL: " + sql;
 	}

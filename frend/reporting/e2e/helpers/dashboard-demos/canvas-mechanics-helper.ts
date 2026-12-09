@@ -19,16 +19,16 @@ import { E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH } from '../../utils/paths';
 import { createFreshCanvas } from '../explore-data-test-helper';
 import { DASH_DEMO_CONNECTION } from './demo-catalog';
 
-export const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-export const AI_HUB_BASE_URL = 'http://localhost:8440';
-export const CANVAS_LIST_URL = `${AI_HUB_BASE_URL}/explore-data`;
+export const AGORA_APP_ID = 'flowkraft-data-canvas';
+export const AGORA_BASE_URL = 'http://localhost:8440';
+export const CANVAS_LIST_URL = `${AGORA_BASE_URL}/explore-data`;
 export const SERVER_URL = 'http://localhost:9090';
 
 // ── The sample connections ────────────────────────────────────────────────────
 
 /** The `showsamples` preference as it is now, read through the app's /api/dp proxy (session + CSRF). */
 export async function readShowSamples(page: Page): Promise<boolean> {
-  await page.goto(AI_HUB_BASE_URL);
+  await page.goto(AGORA_BASE_URL);
   await page.waitForLoadState('networkidle');
   return page.evaluate(async () => {
     const res = await fetch('/api/dp/system/preferences');
@@ -43,7 +43,7 @@ export async function readShowSamples(page: Page): Promise<boolean> {
  * demos live on is hidden from `#selectConnection` while it is off.
  */
 export async function setShowSamples(page: Page, on: boolean): Promise<void> {
-  await page.goto(AI_HUB_BASE_URL);
+  await page.goto(AGORA_BASE_URL);
   await page.waitForLoadState('networkidle');
   await page.evaluate(async (value) => {
     const res = await fetch('/api/dp/system/preferences', {

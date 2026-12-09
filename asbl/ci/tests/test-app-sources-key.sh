@@ -1,11 +1,11 @@
 #!/bin/bash
 # The app images' key (app_sources_key in asbl/ci/dp-ci.sh) is the same whoever computes it, whatever their language
 # setting. The key hashes the paths an app's images are built from, in sorted order; `sort` follows the caller's locale,
-# and under en_US.UTF-8 it ignores underscores, so the Agora (_ai-hub, with the build context ../__devcontainer) got
+# and under en_US.UTF-8 it ignores underscores, so the Agora (agora, with the build context ../__devcontainer) got
 # another key from Jenkins (LANG=en_US.UTF-8) than from a shell under C: 16.6.2's Windows Docker proof read "changed" and
 # rebuilt its unchanged images (about 32 min).
 # The case runs in a scratch git repository: an app flowkraft/_x whose compose file names the build contexts . and ../__y
-# (as the Agora's _ai-hub and __devcontainer), and the function and its two settings read from dp-ci.sh. Its key must be
+# (as the Agora's agora and __devcontainer), and the function and its two settings read from dp-ci.sh. Its key must be
 # one key under LC_ALL=C, LC_ALL=C.UTF-8, LC_ALL=en_US.UTF-8 and LANG=en_US.UTF-8 alone (no LC_ variable); a locale this
 # machine does not have is skipped, with a note. It fails on the function before the fix (plain `sort -u`).
 # Nothing outside the scratch folder is read or written. Takes a second.

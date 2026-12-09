@@ -17,7 +17,7 @@ public class ContainerAddressesTest {
 			"dp-northwind-mariadb\t0.0.0.0:3307->3306/tcp, [::]:3307->3306/tcp\tdatapallas",
 			"datapallas-server\t0.0.0.0:9090->9090/tcp, [::]:9090->9090/tcp\tdatapallas",
 			"someone-elses-postgres\t0.0.0.0:6543->5432/tcp\tbridge",
-			"an-app-on-two-networks\t0.0.0.0:8440->8440/tcp\tai-hub-network,datapallas",
+			"an-app-on-two-networks\t0.0.0.0:8440->8440/tcp\tagora-network,datapallas",
 			"some-container-without-ports\t\tdatapallas");
 
 	@Test

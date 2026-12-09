@@ -67,10 +67,10 @@ export class AppsManagerService {
           { label: 'Explore Data', url: 'http://localhost:8440/explore-data', icon: 'th-large' },
           { label: 'Chat2DB', url: 'http://localhost:8440/chat2db', icon: 'flask' },
         ],
-        entrypoint: 'flowkraft/_ai-hub/docker-compose.yml',
-        service_name: 'ai-hub-frend',
-        startCmd: 'system service app start ai-hub-frend 8440',
-        stopCmd: 'system service app stop ai-hub-frend',
+        entrypoint: 'flowkraft/agora/docker-compose.yml',
+        service_name: 'agora-frend',
+        startCmd: 'system service app start agora-frend 8440',
+        stopCmd: 'system service app stop agora-frend',
         tags: ['bi', 'charts', 'analytics', 'olap', 'visualization', 'data-warehouse', 'dashboards', 'flowkraft-data-canvas', 'explore-data', 'DataPallas\'s App'],
         visible: true,
         tutorialLink: { label: 'See how to (quickly) build dashboards →', url: 'https://datapallas.com/docs/bi-analytics/dashboards' },
@@ -470,7 +470,7 @@ export class AppsManagerService {
       }
 
       // Sync state across apps that share the same service_name (e.g. data-canvas and
-      // flowkraft-ai-hub both run as 'ai-hub-frend'). The per-app loop above only preserves
+      // flowkraft-agora both run as 'agora-frend'). The per-app loop above only preserves
       // transitional state for the in-flight app; sibling apps sharing the same service_name
       // would otherwise be wrongly reset to 'stopped'.
       // Priority: running > starting > stopping > error > unknown > stopped

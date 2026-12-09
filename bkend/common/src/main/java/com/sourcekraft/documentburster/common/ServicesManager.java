@@ -1274,7 +1274,7 @@ public class ServicesManager {
 	 * dependent is only (re)started AFTER its dependencies are up again — exactly like a manual
 	 * whole-app restart. --force-recreate replaces ONLY the listed containers; already running
 	 * dependencies are left running because we do not pass --always-recreate-deps. So the Agora's
-	 * UI (ai-hub-frend) keeps running — only the named services cycle, in dependency order.
+	 * UI (agora-frend) keeps running — only the named services cycle, in dependency order.
 	 *
 	 * Used by the Agora's AI Providers as 'app restart letta-code' when connecting Letta Code
 	 * again after a model change did not work.
@@ -1338,16 +1338,16 @@ public class ServicesManager {
 		if ("next-playground".equals(serviceName)) {
 			return appsFolderPath + "flowkraft/next-playground/docker-compose.yml";
 		}
-		// Agora frontend lives in flowkraft/_ai-hub subdirectory
-		if ("ai-hub-frend".equals(serviceName)) {
-			return appsFolderPath + "flowkraft/_ai-hub/docker-compose.yml";
+		// Agora frontend lives in flowkraft/agora subdirectory
+		if ("agora-frend".equals(serviceName)) {
+			return appsFolderPath + "flowkraft/agora/docker-compose.yml";
 		}
-		// Agora internal services (letta-code, key-proxy, chat2db) share the _ai-hub
+		// Agora internal services (letta-code, key-proxy, chat2db) share the agora
 		// compose — used by AI Providers' 'app restart letta-code'.
-		if ("letta-code".equals(serviceName) || "ai-hub-letta-code".equals(serviceName)
-				|| "key-proxy".equals(serviceName) || "ai-hub-key-proxy".equals(serviceName)
-				|| "chat2db".equals(serviceName) || "ai-hub-chat2db".equals(serviceName)) {
-			return appsFolderPath + "flowkraft/_ai-hub/docker-compose.yml";
+		if ("letta-code".equals(serviceName) || "datapallas-agora-letta-code".equals(serviceName)
+				|| "key-proxy".equals(serviceName) || "datapallas-agora-key-proxy".equals(serviceName)
+				|| "chat2db".equals(serviceName) || "datapallas-agora-chat2db".equals(serviceName)) {
+			return appsFolderPath + "flowkraft/agora/docker-compose.yml";
 		}
 		// Built-in apps (matomo, rundeck, metabase, cloudbeaver, docuseal, cms-webportal-playground, ...)
 		// live directly under _apps/. That's where they've always lived, so probe it first.

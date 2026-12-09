@@ -1,4 +1,4 @@
-"""The agents' skill scripts that call DataPallas or the agents (_ai-hub/.skills: canvases.py, db_query.py, a2a.py),
+"""The agents' skill scripts that call DataPallas or the agents (agora/.skills: canvases.py, db_query.py, a2a.py),
 each run as an agent runs it, every URL it calls checked against the contract of the API it calls: the started
 server's (rest/endpoints.txt), Chat2DB's (chat2db/routes.txt) or the key-proxy's doors to the Agora
 (other/key-proxy.txt, written here from the key-proxy's and the Agora's sources). canvases.py runs against the started
@@ -20,9 +20,9 @@ from common.server import started_server
 
 MODULE = Path(__file__).resolve().parents[4]
 CONTRACTS = MODULE / "contracts"
-AI_HUB = MODULE.parents[1] / "asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub"
-KEY_PROXY = AI_HUB / "helpers/key-proxy/server.js"
-A2A_ROUTE = AI_HUB / "ui-startpage/app/api/a2a-agent/route.ts"
+AGORA = MODULE.parents[1] / "asbl/src/main/external-resources/db-template/_apps/flowkraft/agora"
+KEY_PROXY = AGORA / "helpers/key-proxy/server.js"
+A2A_ROUTE = AGORA / "ui-startpage/app/api/a2a-agent/route.ts"
 
 
 def contract_lines(name: str) -> list:
@@ -32,7 +32,7 @@ def contract_lines(name: str) -> list:
 
 def skill(folder: str, script: str):
     """A skill script as a module, loaded from its file (its folder's name is not a Python name)."""
-    spec = importlib.util.spec_from_file_location(script, AI_HUB / ".skills" / folder / "scripts" / f"{script}.py")
+    spec = importlib.util.spec_from_file_location(script, AGORA / ".skills" / folder / "scripts" / f"{script}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

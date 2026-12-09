@@ -59,8 +59,8 @@ import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 import { LOW_CODE_RECIPES } from '../../dashboard-demos/recipes';
 import {
-  AI_HUB_APP_ID,
-  AI_HUB_BASE_URL,
+  AGORA_APP_ID,
+  AGORA_BASE_URL,
   SERVER_URL,
   canvasIdOf,
   deleteReportAsAdmin,
@@ -95,11 +95,11 @@ test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
 
     await reseedDashDemoData(adminFetch, SERVER_URL);
 
-    await SelfServicePortalsTestHelper.startApp(new FluentTester(electronPage!).gotoApps(), AI_HUB_APP_ID);
+    await SelfServicePortalsTestHelper.startApp(new FluentTester(electronPage!).gotoApps(), AGORA_APP_ID);
     const result = await SelfServicePortalsTestHelper.createExternalBrowser();
     externalBrowser = result.browser;
     await Helpers.signInBrowserContext(result.context);
-    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AI_HUB_BASE_URL);
+    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AGORA_BASE_URL);
     page = result.page;
 
     showedSamplesBefore = await readShowSamples(page);
@@ -111,7 +111,7 @@ test.describe('Dashboard Demos (low-code) twins rebuilt in the Canvas', () => {
     if (page && !showedSamplesBefore) await setShowSamples(page, false);
     if (externalBrowser) await externalBrowser.close();
     if (electronPage) {
-      await SelfServicePortalsTestHelper.stopApp(new FluentTester(electronPage).gotoApps(), AI_HUB_APP_ID);
+      await SelfServicePortalsTestHelper.stopApp(new FluentTester(electronPage).gotoApps(), AGORA_APP_ID);
     }
   });
 

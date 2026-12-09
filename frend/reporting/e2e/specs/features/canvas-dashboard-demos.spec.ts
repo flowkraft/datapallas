@@ -43,8 +43,8 @@ import { createBuildShots } from '../../helpers/dashboard-demos/build-shots';
 import type { Recipe } from '../../helpers/dashboard-demos/recipe';
 import { RECIPES } from '../../dashboard-demos/recipes';
 import {
-  AI_HUB_APP_ID,
-  AI_HUB_BASE_URL,
+  AGORA_APP_ID,
+  AGORA_BASE_URL,
   SERVER_URL,
   canvasIdOf,
   deleteReportAsAdmin,
@@ -89,11 +89,11 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
     // The data first: every check is a row of the demo data seeded for one fixed day.
     await reseedDashDemoData(adminFetch, SERVER_URL);
 
-    await SelfServicePortalsTestHelper.startApp(new FluentTester(electronPage!).gotoApps(), AI_HUB_APP_ID);
+    await SelfServicePortalsTestHelper.startApp(new FluentTester(electronPage!).gotoApps(), AGORA_APP_ID);
     const result = await SelfServicePortalsTestHelper.createExternalBrowser();
     externalBrowser = result.browser;
     await Helpers.signInBrowserContext(result.context);
-    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AI_HUB_BASE_URL);
+    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AGORA_BASE_URL);
     page = result.page;
 
     // The sample connection the demos live on is hidden until this preference is on.
@@ -106,7 +106,7 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
     if (page && !showedSamplesBefore) await setShowSamples(page, false);
     if (externalBrowser) await externalBrowser.close();
     if (electronPage) {
-      await SelfServicePortalsTestHelper.stopApp(new FluentTester(electronPage).gotoApps(), AI_HUB_APP_ID);
+      await SelfServicePortalsTestHelper.stopApp(new FluentTester(electronPage).gotoApps(), AGORA_APP_ID);
     }
   });
 
@@ -167,7 +167,7 @@ test.describe('Dashboard Demos rebuilt in the Canvas', () => {
 
   /** Change the canvas' title, publish again: the same report id. */
   async function rePublishKeepsTheReport(canvasId: string, reportId: string, canvasName: string): Promise<void> {
-    await page.goto(`${AI_HUB_BASE_URL}/explore-data/${canvasId}`);
+    await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
     await page.locator('#btnCanvasName').waitFor({ state: 'visible', timeout: 30_000 });
     await renameCanvas(`${canvasName}, renamed`);
     const again = await publishDashboard(page);

@@ -16,7 +16,7 @@ import { ARGUS_STEPS } from '../run/argus-steps.ts';
 import type { ToolStarters } from '../run/tool-starters.ts';
 
 const JAVA_MODULES = ['common', 'update', 'reporting', 'server'];
-const AGORA_APP = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage';
+const AGORA_APP = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage';
 const LIB_REPOSITORY = 'xtra-tools/bild/common-scripts/maven/lib-repository';
 const MODULES = '-pl bkend/common,bkend/update,bkend/reporting,bkend/server';
 const JUNIT_MODULES = ['common', 'reporting', 'server'];

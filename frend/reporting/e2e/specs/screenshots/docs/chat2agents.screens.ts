@@ -49,8 +49,8 @@ import { electronBeforeAfterAllTest } from '../../../utils/common-setup';
 import { Constants } from '../../../utils/constants';
 import { DOCS_IMAGES_DIR } from '../../../utils/docs-screenshot-helper';
 import {
-  bootAiHubWithAgents,
-  teardownAiHub,
+  bootAgoraWithAgents,
+  teardownAgora,
   windowChatUrl,
   WINDOW_QA,
   connectChat2db,
@@ -250,9 +250,9 @@ electronBeforeAfterAllTest(
   async ({ beforeAfterEach: firstPage }) => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
-    let externalBrowser: Awaited<ReturnType<typeof bootAiHubWithAgents>>['externalBrowser'] | null = null;
+    let externalBrowser: Awaited<ReturnType<typeof bootAgoraWithAgents>>['externalBrowser'] | null = null;
     try {
-      const boot = await bootAiHubWithAgents(firstPage);
+      const boot = await bootAgoraWithAgents(firstPage);
       externalBrowser = boot.externalBrowser;
       const page = boot.page;
 
@@ -283,7 +283,7 @@ electronBeforeAfterAllTest(
 
       console.log('[chat2agents] DONE — captured all requested agent Q/A pairs.');
     } finally {
-      await teardownAiHub(firstPage, externalBrowser);
+      await teardownAgora(firstPage, externalBrowser);
     }
   },
 );

@@ -140,9 +140,9 @@ import {
 const test = electronBeforeAfterAllTest as any;
 
 // ── Constants ──────────────────────────────────────────────────────────────────
-const AI_HUB_APP_ID  = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID  = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 const DB_VENDOR = 'sqlite';
 const connectionName = `VizTest-${DB_VENDOR}`;
 
@@ -255,14 +255,14 @@ test.describe('Data Canvas Visualizations', () => {
     // ── SETUP: Start Agora ──────────────────────────────────────────────────
     await SelfServicePortalsTestHelper.startApp(
       new FluentTester(electronPage!).gotoApps(),
-      AI_HUB_APP_ID,
+      AGORA_APP_ID,
     );
 
     // ── SETUP: Open external browser ─────────────────────────────────────────
     const result = await SelfServicePortalsTestHelper.createExternalBrowser();
     externalBrowser = result.browser;
     await Helpers.signInBrowserContext(result.context);
-    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AI_HUB_BASE_URL);
+    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AGORA_BASE_URL);
     page = result.page;
     console.log('[SETUP] DONE — connection created, Agora running, external browser connected');
 
@@ -286,7 +286,7 @@ test.describe('Data Canvas Visualizations', () => {
     try {
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(electronPage).gotoApps(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
     } catch (e) { console.error('Failed to stop Agora:', e); }
 
@@ -1074,7 +1074,7 @@ test.describe('Data Canvas Visualizations', () => {
     await page.waitForTimeout(3_000);
 
     // Navigate away to canvas list, then back to the same canvas
-    await page.goto(`${AI_HUB_BASE_URL}/explore-data`);
+    await page.goto(`${AGORA_BASE_URL}/explore-data`);
     await waitNetworkQuiet(page);
     await page.goto(canvasUrl);
     await waitNetworkQuiet(page);
@@ -1131,7 +1131,7 @@ test.describe('Data Canvas Visualizations', () => {
     await page.waitForTimeout(3_000);
 
     // Navigate away/back
-    await page.goto(`${AI_HUB_BASE_URL}/explore-data`);
+    await page.goto(`${AGORA_BASE_URL}/explore-data`);
     await waitNetworkQuiet(page);
     await page.goto(canvasUrl);
     await waitNetworkQuiet(page);
@@ -1187,7 +1187,7 @@ test.describe('Data Canvas Visualizations', () => {
     await page.waitForTimeout(3_000);
 
     // Navigate away/back
-    await page.goto(`${AI_HUB_BASE_URL}/explore-data`);
+    await page.goto(`${AGORA_BASE_URL}/explore-data`);
     await waitNetworkQuiet(page);
     await page.goto(canvasUrl);
     await waitNetworkQuiet(page);
@@ -1252,7 +1252,7 @@ test.describe('Data Canvas Visualizations', () => {
     await page.waitForTimeout(3_000);
 
     // Navigate away/back
-    await page.goto(`${AI_HUB_BASE_URL}/explore-data`);
+    await page.goto(`${AGORA_BASE_URL}/explore-data`);
     await waitNetworkQuiet(page);
     await page.goto(canvasUrl);
     await waitNetworkQuiet(page);
@@ -1380,9 +1380,9 @@ test.describe('Data Canvas Visualizations', () => {
     expect(await drawnColumn(), 'drawn in the column it was saved in').toBe(moved.x);
 
     // + Saved, not just drawn: leave the canvas, open it again, and it stands in the same column.
-    await page.goto(`${AI_HUB_BASE_URL}/explore-data`);
+    await page.goto(`${AGORA_BASE_URL}/explore-data`);
     await waitNetworkQuiet(page);
-    await page.goto(`${AI_HUB_BASE_URL}/explore-data/${canvasId}`);
+    await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
     await waitNetworkQuiet(page);
     await assertWidgetRenders(page, 'detail');
     expect(await storedPlace()).toEqual(moved);

@@ -23,15 +23,15 @@ import { FluentTester } from './fluent-tester';
 import { SelfServicePortalsTestHelper } from './areas/self-service-portals-test-helper';
 import { captureDocsScreenshotOfElement } from '../utils/docs-screenshot-helper';
 
-// ── AI HUB ────────────────────────────────────────────────────────────────────
-export const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-export const AI_HUB_BASE_URL = 'http://localhost:8440';
-export const CHAT2DB_URL = `${AI_HUB_BASE_URL}/chat2db`;
-export const AGENTS_URL = `${AI_HUB_BASE_URL}/agents`;
+// ── AGORA ────────────────────────────────────────────────────────────────────
+export const AGORA_APP_ID = 'flowkraft-data-canvas';
+export const AGORA_BASE_URL = 'http://localhost:8440';
+export const CHAT2DB_URL = `${AGORA_BASE_URL}/chat2db`;
+export const AGENTS_URL = `${AGORA_BASE_URL}/agents`;
 /** URL of an agent's own chat page in the Agora, e.g. agentChatUrl('mnemo'). */
-export const agentChatUrl = (slug: string) => `${AI_HUB_BASE_URL}/chat2${slug}`;
+export const agentChatUrl = (slug: string) => `${AGORA_BASE_URL}/chat2${slug}`;
 /** URL that opens an agent's chat box (Athena, Hephaestus, Hermes, Apollo), e.g. windowChatUrl('hermes'). */
-export const windowChatUrl = (agent: string) => `${AI_HUB_BASE_URL}/agents?chat=${agent}`;
+export const windowChatUrl = (agent: string) => `${AGORA_BASE_URL}/agents?chat=${agent}`;
 /** The newest Q/A pair of the Agora window's chat box (components/hub-window/ChatPanel.tsx), for captureQAPair. */
 export const WINDOW_QA = {
   user: '[data-testid="hub-chat"] [data-testid="hub-chat-line"][data-role="user"][data-last="true"]',
@@ -198,7 +198,7 @@ export async function waitForAgentsSetUp(page: Page, timeoutMs = 300_000): Promi
   const until = Date.now() + timeoutMs;
   let last: AgentsOverview | null = null;
   while (Date.now() < until) {
-    const r = await page.request.get(`${AI_HUB_BASE_URL}/api/agents-lc`).catch(() => null);
+    const r = await page.request.get(`${AGORA_BASE_URL}/api/agents-lc`).catch(() => null);
     if (r?.ok()) {
       last = (await r.json()) as AgentsOverview;
       if (last.sync?.phase === 'failed') {
@@ -218,7 +218,7 @@ export async function waitForAgentsSetUp(page: Page, timeoutMs = 300_000): Promi
  * model and wait for the agents. Returns the external browser + the :8440 page. Requires E2E_AI_API_KEY and E2E_AI_MODEL.
  * Does NOT capture the 000_* setup shots — those already come from chat2db.screens.ts.
  */
-export async function bootAiHubWithAgents(
+export async function bootAgoraWithAgents(
   firstPage: Page,
 ): Promise<{ externalBrowser: Browser; page: Page }> {
   if (!E2E_AI_API_KEY || !E2E_AI_MODEL) {
@@ -231,13 +231,13 @@ export async function bootAiHubWithAgents(
   // Start the Agora app from the DataPallas desktop UI (Apps screen).
   await SelfServicePortalsTestHelper.startApp(
     new FluentTester(firstPage).gotoApps(),
-    AI_HUB_APP_ID,
+    AGORA_APP_ID,
   );
-  await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AI_HUB_APP_ID}`);
+  await new FluentTester(firstPage).waitOnElementToBecomeVisible(`#btnLaunch_${AGORA_APP_ID}`);
 
   const ext = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT });
   const page = ext.page;
-  await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+  await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
 
   await page.goto(AGENTS_URL, { waitUntil: 'networkidle' });
   await page.locator('#agents-page-heading').waitFor({ state: 'visible', timeout: 15_000 }).catch(() => {});
@@ -253,7 +253,7 @@ export async function bootAiHubWithAgents(
 }
 
 /** Close the external browser + stop the Agora app. Best-effort (for finally blocks). */
-export async function teardownAiHub(firstPage: Page, externalBrowser: Browser | null): Promise<void> {
+export async function teardownAgora(firstPage: Page, externalBrowser: Browser | null): Promise<void> {
   if (externalBrowser) {
     await SelfServicePortalsTestHelper.closeExternalBrowser(externalBrowser).catch((e) =>
       console.error('[CLEANUP] close browser:', e));
@@ -261,7 +261,7 @@ export async function teardownAiHub(firstPage: Page, externalBrowser: Browser | 
   try {
     await SelfServicePortalsTestHelper.stopApp(
       new FluentTester(firstPage).gotoApps(),
-      AI_HUB_APP_ID,
+      AGORA_APP_ID,
     );
   } catch (e) {
     console.error('[CLEANUP] stop Agora:', e);

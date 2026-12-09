@@ -64,7 +64,7 @@ const JAVADOC_MODULES = ['common', 'reporting'];
 const MAVEN_CONFIG = 'xtra-tools/bild/common-scripts/maven';
 const ANGULAR_APP = 'frend/reporting';
 const ANGULAR_SOURCES = ['src/**/*.ts', 'src/**/*.html'];
-const AGORA_APP = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage';
+const AGORA_APP = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage';
 /** What the Agora's ESLint configs need besides its own packages (eslint.{prettier,complexity}.config.mjs). */
 const AGORA_ESLINT_PACKAGES = ['eslint-plugin-prettier', 'prettier', 'eslint-plugin-sonarjs', '@typescript-eslint/parser'];
 const PRETTIER_RAN = /Checking formatting|Code style issues|All matched files/;

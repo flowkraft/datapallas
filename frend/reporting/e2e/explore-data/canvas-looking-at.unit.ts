@@ -3,7 +3,7 @@
 //   cd frend/reporting && E2E_SPEC='canvas-looking-at\.unit\.ts' npx playwright test --config e2e/playwright.config.ts
 import { test, expect } from '@playwright/test';
 
-import { canvasAbout, queryTookMs, type CanvasView } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/explore-data/canvas-door';
+import { canvasAbout, queryTookMs, type CanvasView } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/canvas-door';
 
 const sql = { mode: 'sql' };
 const orders = { mode: 'visual', visualQuery: { table: 'orders', tableSchema: 'public' } };

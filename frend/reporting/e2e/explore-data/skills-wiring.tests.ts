@@ -15,7 +15,7 @@ import type { AgentDef } from "@/src/agents-lc/common";
 
 const HUB_DIR = path.resolve(
   __dirname,
-  "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub",
+  "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora",
 );
 const SKILLS_DIR = path.join(HUB_DIR, ".skills");
 const AGENTS_DIR = path.join(HUB_DIR, "ui-startpage/src/agents-lc");

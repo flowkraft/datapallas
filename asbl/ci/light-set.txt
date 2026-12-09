@@ -62,7 +62,7 @@ jasper legacy | all | specs/features/reporting-jasper-legacy.spec.ts | should mi
 # Every upload command and the email, as Quality Assurance's evidence files (no server needed).
 output targets | all | specs/features/split-send-emails-upload.spec.ts | should upload Payslips.pdf to ftp, sftp, fileshare, ftps and http and should also send emails (My Report)
 # Its only test: a connection, the app started, the agents on Letta Code, Code Server and Chat2DB.
-app: Agora | all | specs/features/apps-ai-hub.spec.ts |
+app: Agora | all | specs/features/apps-agora.spec.ts |
 # Its only test: WordPress started, admin and front pages, stopped.
 app: CMS | all | specs/features/apps-cms-wordpress.spec.ts |
 # Six front pages (parameters, a report, three pivot engines), then admin statistics, two CRUDs and settings saved.

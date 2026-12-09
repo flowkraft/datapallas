@@ -8,7 +8,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": [
-        "../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/*"
+        "../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/*"
       ]
     }
   },

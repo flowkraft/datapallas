@@ -44,9 +44,9 @@ const test = electronBeforeAfterAllTest as any;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const AI_HUB_APP_ID   = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID   = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -129,12 +129,12 @@ test.describe('Cube widgets — the two publishing modes', () => {
     // No connection is created: this spec runs on the shipped sample one.
     await SelfServicePortalsTestHelper.startApp(
       new FluentTester(electronPage!).gotoApps(),
-      AI_HUB_APP_ID,
+      AGORA_APP_ID,
     );
     const result = await SelfServicePortalsTestHelper.createExternalBrowser();
     externalBrowser = result.browser;
     await Helpers.signInBrowserContext(result.context);
-    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AI_HUB_BASE_URL);
+    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AGORA_BASE_URL);
     page = result.page;
   });
 
@@ -144,7 +144,7 @@ test.describe('Cube widgets — the two publishing modes', () => {
     if (electronPage) {
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(electronPage).gotoApps(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
     }
   });
@@ -172,7 +172,7 @@ test.describe('Cube widgets — the two publishing modes', () => {
 
     // As in D23 and D25: the shipped sample connection and its bound cubes are
     // hidden from the canvas until this preference is on.
-    await page.goto(AI_HUB_BASE_URL);
+    await page.goto(AGORA_BASE_URL);
     await page.waitForLoadState('networkidle');
     await page.evaluate(async () => {
       // Through the app's /api/dp proxy, as the app itself does: it carries the session + CSRF token.

@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 MODULE = Path(__file__).resolve().parents[4]
-CHAT2DB = MODULE.parents[1] / "asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/helpers/chat2db/py"
+CHAT2DB = MODULE.parents[1] / "asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/helpers/chat2db/py"
 
 FILES = Path(tempfile.mkdtemp(prefix="chat2db-contracts-"))
 (FILES / "chat2db-token.txt").write_text("dummy-chat2db-token", encoding="utf-8")

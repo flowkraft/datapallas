@@ -713,7 +713,7 @@ stop_pidfile_process_since() {
 # vm_of_entry <name of a vm entry>: the VM it names (windows-vm: VM a; windows-vm-<name>: that VM)
 vm_of_entry() { case "$1" in windows-vm-*) echo "${1#windows-vm-}" ;; *) echo a ;; esac; }
 # containers_of_compose_folder <folder>: the running containers of the compose stack in that folder and of the stacks
-# below it. The bundle's server starts each app from the app's own folder (_apps/flowkraft/_ai-hub), so an exact match on
+# below it. The bundle's server starts each app from the app's own folder (_apps/flowkraft/agora), so an exact match on
 # the working dir misses them: the Agora of a stopped run stayed up, unhealthy, and failed the next run's first start
 # of it.
 containers_of_compose_folder() {

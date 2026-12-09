@@ -1615,7 +1615,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		String aiPromptsSource = Utils.getTopProjectFolderPath()
 				+ "/frend/reporting/src/app/components/ai-manager/ai-manager.service.ts";
 		String aiPromptsDest = packageDirPath + "/" + topFolderName
-				+ "/_apps/flowkraft/_ai-hub/.skills/datapallas-cookbook/ai-prompts-reference.ts";
+				+ "/_apps/flowkraft/agora/.skills/datapallas-cookbook/ai-prompts-reference.ts";
 		FileUtils.copyFile(new File(aiPromptsSource), new File(aiPromptsDest));
 
 		// WebPortal samples - copy paystub templates to plugin views folder

@@ -11,18 +11,18 @@ import { Helpers } from '../utils/helpers';
 import { SelfServicePortalsTestHelper } from './areas/self-service-portals-test-helper';
 import { ScriptBook, ScriptedAiProvider } from './scripted-ai-provider';
 import {
-  AI_HUB_APP_ID,
-  AI_HUB_BASE_URL,
+  AGORA_APP_ID,
+  AGORA_BASE_URL,
   VIEWPORT,
   configureAiProvider,
   connectChat2db,
   openSettingsDialog,
-  teardownAiHub,
+  teardownAgora,
   waitForAgentsSetUp,
 } from './chat-capture-helper';
 
 /*
- * The testing language of the Agora (the AI Hub's start page): the steps a user takes there, in the pattern of
+ * The testing language of the Agora (its start page): the steps a user takes there, in the pattern of
  * fluent-tester.ts (a public step queues an action, a private do* step waits with expect), and chainable with its steps
  * in one chain. Agora steps live here only, never in fluent-tester.ts.
  *
@@ -44,7 +44,7 @@ import {
 const UI_TIMEOUT = 30_000;
 /** A scripted answer is quick, but the first turn of an agent waits for Letta Code. */
 const ANSWER_TIMEOUT = 180_000;
-const AGORA_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', new URL(AI_HUB_BASE_URL).hostname]);
+const AGORA_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', new URL(AGORA_BASE_URL).hostname]);
 const DIAGRAM_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="48" data-e2e="scripted-diagram">' +
   '<rect width="160" height="48" fill="#eef"/><text x="10" y="29" font-size="13">scripted diagram</text></svg>';
@@ -52,7 +52,7 @@ const MERMAID_LOCAL = path.join(__dirname, '..', '..', 'node_modules', 'mermaid'
 
 /** A file below the Agora's agents-headquarter on this machine (the agents see it at /agents-hq). */
 export const agentsHqFile = (...parts: string[]): string =>
-  path.join(process.env.PORTABLE_EXECUTABLE_DIR as string, '_apps', 'flowkraft', '_ai-hub', 'agents-headquarter', ...parts);
+  path.join(process.env.PORTABLE_EXECUTABLE_DIR as string, '_apps', 'flowkraft', 'agora', 'agents-headquarter', ...parts);
 
 /** An element named by its id or its data-testid (each Agora file keeps its own choice). */
 export const named = (name: string): string => `[id="${name}"], [data-testid="${name}"]`;
@@ -513,7 +513,7 @@ async function gotoAgoraPage(page: Page, urlPath: string): Promise<void> {
   const keys = page.locator('html[data-hub-keys="on"]');
   page.on('requestfailed', onFailed);
   try {
-    await page.goto(`${AI_HUB_BASE_URL}${urlPath}`, { waitUntil: 'domcontentloaded', timeout: UI_TIMEOUT });
+    await page.goto(`${AGORA_BASE_URL}${urlPath}`, { waitUntil: 'domcontentloaded', timeout: UI_TIMEOUT });
     try {
       await keys.waitFor({ state: 'attached', timeout: UI_TIMEOUT });
     } catch (e) {
@@ -586,7 +586,7 @@ export class AgoraStart {
    * agent's message history emptied and no call or meeting in the History: a file's journeys start from the same state.
    */
   static async start(firstPage: Page, book: ScriptBook | string): Promise<AgoraRun> {
-    await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID);
+    await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AGORA_APP_ID);
     await ScriptedAiProvider.start(book);
     return AgoraStart.connect(true);
   }
@@ -603,7 +603,7 @@ export class AgoraStart {
   /** Whether the scripted provider and the Agora still answer. */
   static async isUp(firstPage: Page): Promise<boolean> {
     if (!ScriptedAiProvider.answers()) return false;
-    const r = await firstPage.request.get(AI_HUB_BASE_URL, { maxRedirects: 0, timeout: 10_000 }).catch(() => null);
+    const r = await firstPage.request.get(AGORA_BASE_URL, { maxRedirects: 0, timeout: 10_000 }).catch(() => null);
     return !!r && r.status() < 500;
   }
 
@@ -623,7 +623,7 @@ export class AgoraStart {
       const outside = await OutsideCalls.install(context);
       // the Agora reaches DataPallas with the user's own session (its /api/dp proxy): the browser signs in like a person
       await Helpers.signInBrowserContext(context);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
       await gotoAgoraPage(page, '/agents');
       if (!(await openSettingsDialog(page))) throw new Error('Team & AI Settings did not open on /agents.');
       await configureAiProvider(page, AgoraStart.MODEL, {
@@ -650,13 +650,13 @@ export class AgoraStart {
   /**
    * Empties these agents' message histories, one after the other, as Agents Events & Debug's Clean The Message History does
    * (the same API, in each agent's queue). The Agora's volumes keep the agents' conversations from file to file (a run's
-   * files share its Agora; the loop lane starts each run's afresh, asbl/ci/dp-ci.sh aihub_e2e_state): kept, they grow until
+   * files share its Agora; the loop lane starts each run's afresh, asbl/ci/dp-ci.sh agora_e2e_state): kept, they grow until
    * Letta Code compacts an agent's context in the middle of a journey, and the journey's question is gone from its Debug
    * tab (round 6, 2026-12-04: Athena, 213 messages).
    */
   private static async cleanHistories(page: Page, agents: string[]): Promise<void> {
     for (const agent of agents) {
-      const r = await page.request.post(`${AI_HUB_BASE_URL}/api/agents-debug/system-clean`, {
+      const r = await page.request.post(`${AGORA_BASE_URL}/api/agents-debug/system-clean`, {
         data: { action: 'history', agent, apply: true },
         timeout: 120_000,
       });
@@ -675,14 +675,14 @@ export class AgoraStart {
    * call is a second row where a journey finds its own one in the History.
    */
   private static async deleteMeetingsAndCalls(page: Page): Promise<void> {
-    const r = await page.request.post(`${AI_HUB_BASE_URL}/api/agents-debug/meetings-clean`, { timeout: 60_000 });
+    const r = await page.request.post(`${AGORA_BASE_URL}/api/agents-debug/meetings-clean`, { timeout: 60_000 });
     if (!r.ok()) throw new Error(`Deleting the calls and meetings failed (${r.status()}): ${(await r.text()).slice(0, 300)}`);
   }
 
   /** Closes the browser, stops the provider and the Agora; then fails if the browser asked a host outside the Agora. */
   static async stop(firstPage: Page, run: AgoraRun | null): Promise<void> {
     try {
-      await teardownAiHub(firstPage, run?.browser ?? null);
+      await teardownAgora(firstPage, run?.browser ?? null);
     } finally {
       ScriptedAiProvider.stop();
     }

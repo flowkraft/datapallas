@@ -86,8 +86,8 @@ import {
   waitForWidgetData,
 } from '../../helpers/explore-data-test-helper';
 import {
-  AI_HUB_APP_ID,
-  AI_HUB_BASE_URL,
+  AGORA_APP_ID,
+  AGORA_BASE_URL,
   CANVAS_LIST_URL,
   canvasIdOf,
   deleteCanvasViaUI,
@@ -720,7 +720,7 @@ async function fSetColumnViewAs(page: Page, gearId: string, viewAs: string): Pro
 
 /** Open a saved canvas again, as a person does with the address bar, and wait for its widgets. */
 async function fReopenCanvas(page: Page, canvasId: string, widgetId: string): Promise<void> {
-  await page.goto(`${AI_HUB_BASE_URL}/explore-data/${canvasId}`);
+  await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
   await page.locator('#btnCanvasName').waitFor({ state: 'visible', timeout: 30_000 });
   await page.locator(`[id="widgetHeader-${widgetId}"]`).waitFor({ state: 'visible', timeout: 30_000 });
 }
@@ -1163,11 +1163,11 @@ test.describe('Canvas mechanics', () => {
     // The data first: every number a test asserts is a row of the demo data seeded for one fixed day.
     await reseedDashDemoData(adminFetch, SERVER_URL);
 
-    await SelfServicePortalsTestHelper.startApp(new FluentTester(electronPage!).gotoApps(), AI_HUB_APP_ID);
+    await SelfServicePortalsTestHelper.startApp(new FluentTester(electronPage!).gotoApps(), AGORA_APP_ID);
     const result = await SelfServicePortalsTestHelper.createExternalBrowser();
     externalBrowser = result.browser;
     await Helpers.signInBrowserContext(result.context);
-    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AI_HUB_BASE_URL);
+    await SelfServicePortalsTestHelper.waitForServerReady(result.page, AGORA_BASE_URL);
     page = result.page;
 
     // The sample connection the tests live on is hidden until this preference is on.
@@ -1180,7 +1180,7 @@ test.describe('Canvas mechanics', () => {
     if (page && !showedSamplesBefore) await setShowSamples(page, false);
     if (externalBrowser) await externalBrowser.close();
     if (electronPage) {
-      await SelfServicePortalsTestHelper.stopApp(new FluentTester(electronPage).gotoApps(), AI_HUB_APP_ID);
+      await SelfServicePortalsTestHelper.stopApp(new FluentTester(electronPage).gotoApps(), AGORA_APP_ID);
     }
   });
 
@@ -1204,7 +1204,7 @@ test.describe('Canvas mechanics', () => {
 
       // − Escape does NOT cancel a rename (CanvasToolbar.tsx: the box writes the store on every key, and only
       //   Enter and blur are handled): the box stays open with what was typed, and Enter keeps it.
-      await page.goto(`${AI_HUB_BASE_URL}/explore-data/${canvasId}`);
+      await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
       await page.locator('#btnCanvasName').click();
       await page.locator('#txtDashboardName').fill('Typed then Escape');
       await page.keyboard.press('Escape');
@@ -1474,7 +1474,7 @@ test.describe('Canvas mechanics', () => {
         expect(truth, 'the locked channel has orders').toBeGreaterThan(0);
 
         // Publish, then Share: lock the channel, expire in 7 days, create, copy.
-        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AI_HUB_BASE_URL });
+        await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AGORA_BASE_URL });
         await page.locator('#btnShareDashboard').click();
         await page.locator('#shareDialog').waitFor({ state: 'visible', timeout: 10_000 });
         await page.locator('#shareLockParam-channel').check();
@@ -2474,7 +2474,7 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
       await expect(progress).toContainText(`${((completed / orders.length) * 100).toFixed(1)}%`);
 
       // − Reset brings the gauge bands back to the defaults.
-      await page.goto(`${AI_HUB_BASE_URL}/explore-data/${canvasId}`);
+      await page.goto(`${AGORA_BASE_URL}/explore-data/${canvasId}`);
       await page.locator(`[id="widgetHeader-${gaugeId}"]`).waitFor({ state: 'visible', timeout: 30_000 });
       await page.locator(`[id="widgetHeader-${gaugeId}"]`).click();
       await page.locator('#btnDisplayTab').click();
@@ -2570,7 +2570,7 @@ test('(canvas mechanics) M23 Visual filter operators', async () => {
 test('(canvas mechanics) M24 AI help prompt builders', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M24 AI help', async () => {
-    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AI_HUB_BASE_URL });
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AGORA_BASE_URL });
 
     // SQL: the prompt carries the table and its columns; a second table joins it; Copy fills the clipboard.
     await addTableToCanvas(page, 'dash_demo.orders');
@@ -3431,7 +3431,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
   test('(canvas mechanics) M40 DSL help and example dialogs', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M40 DSL dialogs', async () => {
-      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AI_HUB_BASE_URL });
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AGORA_BASE_URL });
       await addTableToCanvas(page, 'dash_demo.products');
       await switchToWidget(page, 'tabulator');
       await page.locator('#btnDisplayTab').click();
@@ -7154,7 +7154,7 @@ test('(canvas mechanics) M97 The Share dialog gives the embed code, with an embe
       expect(truth, 'the locked channel has orders').toBeGreaterThan(0);
 
       // Share: lock the channel, then ask for the embed code.
-      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AI_HUB_BASE_URL });
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: AGORA_BASE_URL });
       await page.locator('#btnShareDashboard').click();
       await page.locator('#shareDialog').waitFor({ state: 'visible', timeout: 10_000 });
       await page.locator('#shareLockParam-channel').check();

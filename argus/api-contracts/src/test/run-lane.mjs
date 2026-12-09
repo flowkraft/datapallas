@@ -24,7 +24,7 @@ const npmPackages = [
   { dir: componentsDir, install: ['ci'] },
   {
     // no lock file: its Dockerfile installs it this way
-    dir: join(repoDir, 'asbl', 'src', 'main', 'external-resources', 'db-template', '_apps', 'flowkraft', '_ai-hub', 'ui-startpage'),
+    dir: join(repoDir, 'asbl', 'src', 'main', 'external-resources', 'db-template', '_apps', 'flowkraft', 'agora', 'ui-startpage'),
     install: ['install', '--legacy-peer-deps'],
   },
 ];

@@ -30,7 +30,7 @@ import com.sourcekraft.documentburster.common.reportparameters.SqlParameterLines
  * path; the published path is the script {@link ScriptAssembler} writes, run as the server runs a
  * data script ({@link PublishedDataScript}) on the same connection. The three answers - 1,200 with nothing filled in, 394 and 425 with one
  * filter filled in - are the frozen data's own (the Agora cases p1d and p1a of
- * {@code truths-ai-hub.out}, and the 1,200 rows of {@code crm_deals.psv}), and both paths are held
+ * {@code truths-agora.out}, and the 1,200 rows of {@code crm_deals.psv}), and both paths are held
  * to all three.
  */
 class EmptyParameterMeansNoFilterTest {

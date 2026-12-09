@@ -3,7 +3,7 @@
 # Without the token Claude Code uses a Claude login (`claude`, then /login). Sourced by code-server's start (the Claude Code
 # extension) and by every terminal (/etc/bash.bashrc), so a terminal opened after the account changed follows it.
 KEY_PROXY_TOKEN_FILE=/run/key-proxy/code-server.token
-KEY_PROXY_ANTHROPIC_URL=http://flowkraft-ai-hub-letta-code:8080/anthropic
+KEY_PROXY_ANTHROPIC_URL=http://datapallas-agora-letta-code:8080/anthropic
 if [ -s "$KEY_PROXY_TOKEN_FILE" ]; then
   ANTHROPIC_API_KEY=$(cat "$KEY_PROXY_TOKEN_FILE") && export ANTHROPIC_API_KEY
   export ANTHROPIC_BASE_URL="$KEY_PROXY_ANTHROPIC_URL"

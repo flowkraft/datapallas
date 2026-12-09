@@ -123,8 +123,8 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   // Match an app by direct id OR by shared `service_name` with any app in the id list.
-  // Lets sibling cards that alias the same Docker service (e.g. data-canvas ↔ flowkraft-ai-hub
-  // both on `ai-hub-frend`) share flag visibility without a maintenance burden on the allowlist.
+  // Lets sibling cards that alias the same Docker service (e.g. data-canvas ↔ flowkraft-agora
+  // both on `agora-frend`) share flag visibility without a maintenance burden on the allowlist.
   private matchesByIdOrSiblingService(app: ManagedApp | undefined, idList: string[]): boolean {
     if (!app) return false;
     if (idList.includes(app.id)) return true;
@@ -149,10 +149,10 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
 
   /**
    * The Agora's first start (or one after an upgrade or a rebuild) builds its images first and takes a few minutes:
-   * said below its Starting button. Every card on the Agora's compose service (ai-hub-frend) is the Agora.
+   * said below its Starting button. Every card on the Agora's compose service (agora-frend) is the Agora.
    */
   isAgoraFirstStart(app: ManagedApp): boolean {
-    return app.service_name === 'ai-hub-frend' && this.isAppStarting(app) && this.dockerLifecycle.startNeedsBuild(app.id);
+    return app.service_name === 'agora-frend' && this.isAppStarting(app) && this.dockerLifecycle.startNeedsBuild(app.id);
   }
 
   /** Why the last start of this app failed, beside its Start button again; '' when it did not fail. */

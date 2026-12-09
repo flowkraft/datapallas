@@ -13,7 +13,7 @@
 # the same commit.
 # They follow the REST conventions (nouns, plural collections, {agentId}, the error shape {error, message} through
 # lib/error-answer.ts, status codes); openai and a2a/a2a-agent keep the outside protocol's own names. Next, with the
-# Agora e2e specs that fake them (apps-ai-hub-*): /api/agents-lc becomes /api/agents and /api/voice-lc joins
+# Agora e2e specs that fake them (apps-agora-*): /api/agents-lc becomes /api/agents and /api/voice-lc joins
 # /api/voice, whose answers then take the error shape too.
 
 DELETE /api/voice-lc/history -> useAi | person

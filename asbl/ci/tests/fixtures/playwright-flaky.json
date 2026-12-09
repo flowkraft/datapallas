@@ -228,18 +228,18 @@
    ]
   },
   {
-   "title": "specs\\features\\apps-ai-hub.spec.ts",
-   "file": "specs/features/apps-ai-hub.spec.ts",
+   "title": "specs\\features\\apps-agora.spec.ts",
+   "file": "specs/features/apps-agora.spec.ts",
    "line": 0,
    "suites": [
     {
      "title": "Agora Tests",
-     "file": "specs/features/apps-ai-hub.spec.ts",
+     "file": "specs/features/apps-agora.spec.ts",
      "line": 28,
      "specs": [
       {
        "title": "Agora: Full test suite (home, provisioning, Matrix, Chat2DB)",
-       "file": "specs/features/apps-ai-hub.spec.ts",
+       "file": "specs/features/apps-agora.spec.ts",
        "line": 30,
        "ok": true,
        "tests": [

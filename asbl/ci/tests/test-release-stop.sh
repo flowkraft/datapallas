@@ -135,7 +135,7 @@ created=$(date -u +%Y-%m-%dT%H:%M:%S.123456789Z); older=$(date -u -d '1 hour ago
 if [ -n "${STUB_RUNNERS:-}" ]; then run_container="dp-ci-runner-2|$created|"; else run_container="dp-ci|$created|"; fi
 printf '%s\n' "ended-part-container|$created|" "$run_container" "bundle-datapallas-1|$created|$STUB/bundle" \
   "dp-ci-one-command|$older|" "dry-run-container|$created|" "someone-elses-container|$created|" \
-  "someone-elses-bundle-1|$created|$STUB/other-bundle" "app-stack-of-the-bundle-1|$created|$STUB/bundle/_apps/flowkraft/_ai-hub" \
+  "someone-elses-bundle-1|$created|$STUB/other-bundle" "app-stack-of-the-bundle-1|$created|$STUB/bundle/_apps/flowkraft/agora" \
   "older-app-stack-1|$older|$STUB/bundle/_apps/flowkraft/_older" "folder-with-a-longer-name-1|$created|$STUB/bundle-longer" \
   > "$STUB/containers"
 setsid sleep 300 > /dev/null 2>&1 < /dev/null & echo $! > "$LOG_DIR/win-e2e.pid"   # its own session, as win-e2e.sh's driver

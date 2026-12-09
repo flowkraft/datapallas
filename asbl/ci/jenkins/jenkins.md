@@ -330,7 +330,7 @@ scripts wraps each in `job-step.sh "JOB STEP n/N" "<what>" <command...>`, so its
                                     round starts no app on the engine this host's own apps share; only the build runs
                                     there. Its first lane starts it, and it stops after the Linux proof.
         ... runner 1                2 spec files: canvas-dashboard-demos, explore-data-use-cases.
-        ... runner 2                7 spec files: cube-modes-parity, apps-ai-hub, apps-third-party,
+        ... runner 2                7 spec files: cube-modes-parity, apps-agora, apps-third-party,
                                     canvas-dashboard-demos-low-code, canvas-mechanics, explore-data-smart-defaults,
                                     explore-data-visualizations.
         ... runner 3                8 spec files: connections, analytics-olap, apps-grails-nextjs-charts,

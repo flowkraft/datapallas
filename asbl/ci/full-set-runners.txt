@@ -36,7 +36,7 @@
 4 2 specs/features/canvas-dashboard-demos-low-code.spec.ts
 4 2 specs/features/explore-data-visualizations.spec.ts
 4 2 specs/features/apps-third-party.spec.ts
-4 2 specs/features/apps-ai-hub.spec.ts
+4 2 specs/features/apps-agora.spec.ts
 4 2 specs/features/explore-data-smart-defaults.spec.ts
 4 2 specs/areas/cube-modes-parity.spec.ts
 # runner 3: reporting, the connections, OLAP and the Grails and Next.js apps
@@ -60,7 +60,7 @@
 3 2 specs/features/canvas-dashboard-demos-low-code.spec.ts
 3 2 specs/features/explore-data-visualizations.spec.ts
 3 2 specs/features/apps-third-party.spec.ts
-3 2 specs/features/apps-ai-hub.spec.ts
+3 2 specs/features/apps-agora.spec.ts
 3 2 specs/features/explore-data-smart-defaults.spec.ts
 3 2 specs/areas/cube-modes-parity.spec.ts
 3 2 specs/features/apps-custom.spec.ts
@@ -86,7 +86,7 @@
 2 2 specs/features/canvas-dashboard-demos-low-code.spec.ts
 2 2 specs/features/explore-data-visualizations.spec.ts
 2 2 specs/features/apps-third-party.spec.ts
-2 2 specs/features/apps-ai-hub.spec.ts
+2 2 specs/features/apps-agora.spec.ts
 2 2 specs/features/explore-data-smart-defaults.spec.ts
 2 2 specs/areas/cube-modes-parity.spec.ts
 2 2 specs/features/reporting.spec.ts

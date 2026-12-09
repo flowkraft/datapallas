@@ -41,7 +41,7 @@ final class CallerUrls {
 		}
 	}
 
-	static final String AGORA = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage'
+	static final String AGORA = 'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage'
 	static final String APPS = 'asbl/src/main/external-resources/db-template/_apps/flowkraft'
 
 	/** The Angular app: every service and component. */

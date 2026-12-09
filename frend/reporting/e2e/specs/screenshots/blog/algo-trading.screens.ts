@@ -304,9 +304,9 @@ const CONNECTION_NAME = 'AlgoTrader DB';
 const TIMESCALE_CONN_CODE = `db-${_.kebabCase(CONNECTION_NAME)}-${DB_VENDOR}`;
 const TIMESCALE_CONN_FILE_SEL = `#${TIMESCALE_CONN_CODE}\\.xml`;
 
-const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 const VIEWPORT = { width: 1500, height: 900 };
 
 // Full algo trader seed script — verbatim Appendix B from the blog post,
@@ -767,8 +767,8 @@ electronBeforeAfterAllTest(
       // (lines 116-123 of self-service-portals-test-helper.ts): visible →
       // enabled → click → confirm → Yes → disabled → state contains 'starting'.
       console.log('[Block 1] Starting Agora for "Starting"-state capture');
-      const aiHubBtn = `#btnStartStop_${AI_HUB_APP_ID}`;
-      const aiHubState = `#appState_${AI_HUB_APP_ID}`;
+      const agoraBtn = `#btnStartStop_${AGORA_APP_ID}`;
+      const agoraState = `#appState_${AGORA_APP_ID}`;
 
       // Navigate + wait for the button to be ready, then inline-probe the
       // current state. If Agora was left running by a prior interrupted run
@@ -777,44 +777,44 @@ electronBeforeAfterAllTest(
       // case, then fall through to the normal start chain.
       await new FluentTester(firstPage)
         .gotoDataCanvas()
-        .waitOnElementToBecomeVisible(aiHubBtn)
-        .waitOnElementToBecomeEnabled(aiHubBtn);
+        .waitOnElementToBecomeVisible(agoraBtn)
+        .waitOnElementToBecomeEnabled(agoraBtn);
 
-      const currentAiHubState = (
+      const currentAgoraState = (
         (await firstPage
-          .locator(aiHubState)
+          .locator(agoraState)
           .textContent({ timeout: 5_000 })
           .catch(() => '')) || ''
       ).toLowerCase().trim();
-      if (!currentAiHubState.includes('stopped')) {
-        console.log(`[Block 1] Agora is '${currentAiHubState}'; stopping first to avoid toggle ambiguity.`);
-        await AppsTestHelper.stopApp(new FluentTester(firstPage), AI_HUB_APP_ID);
+      if (!currentAgoraState.includes('stopped')) {
+        console.log(`[Block 1] Agora is '${currentAgoraState}'; stopping first to avoid toggle ambiguity.`);
+        await AppsTestHelper.stopApp(new FluentTester(firstPage), AGORA_APP_ID);
       }
 
       await new FluentTester(firstPage)
-        .click(aiHubBtn)
+        .click(agoraBtn)
         .confirmDialogShouldBeVisible()
         .clickYesDoThis()
-        .waitOnElementToBecomeDisabled(aiHubBtn)
-        .waitOnElementToContainText(aiHubState, 'starting', Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+        .waitOnElementToBecomeDisabled(agoraBtn)
+        .waitOnElementToContainText(agoraState, 'starting', Constants.DELAY_FIVE_THOUSANDS_SECONDS);
       await hideToastsForScreenshots(firstPage);
       // Highlight the Launch button (dropdown trigger for Agora's 2
       // launchLinks: "Explore Data" + "Chat2DB") so the reader's eye lands
       // on it. It's disabled while the state shows "Starting" — the
       // highlight points to where they'll click once the state flips to
       // "Stop" / "running".
-      await captureDocsScreenshotWithHighlight(firstPage, '011_starting-ai-hub.png', {
-        target: firstPage.locator(`#btnLaunch_${AI_HUB_APP_ID}`),
+      await captureDocsScreenshotWithHighlight(firstPage, '011_starting-agora.png', {
+        target: firstPage.locator(`#btnLaunch_${AGORA_APP_ID}`),
       });
-      console.log('[capture] 011_starting-ai-hub.png');
+      console.log('[capture] 011_starting-agora.png');
 
       // Wait for Agora to finish starting — then LEAVE IT RUNNING for the
       // shared-state group (Blocks 2-5). They all need Agora + TimescaleDB up;
       // starting/stopping per block costs ~30-60s × N start cycles. Block 5
       // is responsible for the final stop on its happy path + finally.
       await new FluentTester(firstPage)
-        .waitOnElementToBecomeEnabled(aiHubBtn, Constants.DELAY_FIVE_THOUSANDS_SECONDS)
-        .waitOnElementToContainText(aiHubState, 'running', Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+        .waitOnElementToBecomeEnabled(agoraBtn, Constants.DELAY_FIVE_THOUSANDS_SECONDS)
+        .waitOnElementToContainText(agoraState, 'running', Constants.DELAY_FIVE_THOUSANDS_SECONDS);
 
       console.log('[DONE] Seed Data screenshot captured. Agora + TimescaleDB left running for Blocks 2-5.');
     } finally {
@@ -894,7 +894,7 @@ electronBeforeAfterAllTest(
       );
       externalBrowser = browser;
       await page.setViewportSize(VIEWPORT);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
 
       // ── Open a fresh canvas and bind the TimescaleDB connection. ──────────
       // Naming it "Algo Trader — Strategy Performance" matches the blog
@@ -1252,7 +1252,7 @@ electronBeforeAfterAllTest(
       );
       externalBrowser = browser;
       await page.setViewportSize(VIEWPORT);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
 
       await createFreshCanvas(page, DATA_CANVAS_URL, 'Algo Trader — Live Positions & Exposure');
       const d2CanvasId = page.url().split('/').pop()!;
@@ -1509,7 +1509,7 @@ electronBeforeAfterAllTest(
       );
       externalBrowser = browser;
       await page.setViewportSize(VIEWPORT);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
 
       await createFreshCanvas(page, DATA_CANVAS_URL, 'Algo Trader — Execution Quality');
       const d3CanvasId = page.url().split('/').pop()!;
@@ -1813,7 +1813,7 @@ electronBeforeAfterAllTest(
       // the on-screen state correctly flips to "stopped".
       console.log('[Block 5] Happy-path stop — Agora then TimescaleDB');
       await SelfServicePortalsTestHelper.stopApp(
-        new FluentTester(firstPage).gotoApps(), AI_HUB_APP_ID,
+        new FluentTester(firstPage).gotoApps(), AGORA_APP_ID,
       );
       await ConnectionsTestHelper.setStarterPackStateForVendor(
         new FluentTester(firstPage), 'timescaledb', 'stop',
@@ -1830,7 +1830,7 @@ electronBeforeAfterAllTest(
       // the first compose file above it, which on the shipped Docker server is the DataPallas server's
       // own - see DockerTestHelper.composeDown().
       DockerTestHelper.composeDown(
-        path.join(process.env.PORTABLE_EXECUTABLE_DIR as string, '_apps', 'flowkraft', '_ai-hub'),
+        path.join(process.env.PORTABLE_EXECUTABLE_DIR as string, '_apps', 'flowkraft', 'agora'),
       );
       ConnectionsTestHelper.dockerComposeDownInDbFolder(
         Constants.DELAY_FIVE_THOUSANDS_SECONDS, false,

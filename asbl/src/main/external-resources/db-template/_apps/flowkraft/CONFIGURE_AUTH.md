@@ -131,7 +131,7 @@ the server after any change**:
   folder is the one mounted into the container).
 
 > **DataPallas desktop answers this computer only.** Started from the desktop window, the server
-> listens on `127.0.0.1`: the window, and the AI Hub and portal containers on this computer (through
+> listens on `127.0.0.1`: the window, and the Agora and portal containers on this computer (through
 > `host.docker.internal`), reach it; other machines do not. To open it to the network, add
 > `server.address=0.0.0.0` to this file and restart. DataPallas Server and the Docker image listen on
 > every interface as before.
@@ -340,7 +340,7 @@ to the value the provider gives you.
 
 ## 8. The Agora
 
-The Agora (`_ai-hub/ui-startpage`, port 8440) has no user list and no identity-provider settings of
+The Agora (`agora/ui-startpage`, port 8440) has no user list and no identity-provider settings of
 its own. It asks DataPallas Server who is calling, so whatever you configured in §6 applies to it too:
 no second registration, no second redirect URI.
 
@@ -356,7 +356,7 @@ no second registration, no second redirect URI.
   it. The AI features — chats, agents, Chat2DB, the language-model settings — are for ADMIN only.
 - **Desktop.** No sign-in at all.
 
-The Agora has two settings, both in `_ai-hub/docker-compose.yml`. `DP_API_URL` is where DataPallas
+The Agora has two settings, both in `agora/docker-compose.yml`. `DP_API_URL` is where DataPallas
 Server lives, which the installer sets (`http://host.docker.internal:9090/api`); change it only if the
 Agora runs somewhere else. `DP_PUBLIC_URL` is the address people use to reach DataPallas, which the
 share links and embed snippets the Agora hands out start with; leave it empty and they start with the
@@ -382,7 +382,7 @@ datapallas.sh system token issue --name grails-playground --role EMBED_ISSUER
 ```
 
 `system token list` shows the tokens and when each was last used; `system token revoke --name <name>`
-withdraws one, and its portal is refused from its next request. The AI Hub's own callers (Chat2DB,
+withdraws one, and its portal is refused from its next request. The Agora's own callers (Chat2DB,
 Kilo Code, the agents' skills) need nothing from you: DataPallas writes a token for each, with only the
 role it needs, every time it starts.
 

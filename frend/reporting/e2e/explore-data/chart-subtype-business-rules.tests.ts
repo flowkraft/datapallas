@@ -9,7 +9,7 @@ import {
   isSensibleChartSubtype,
 } from "@/lib/explore-data/smart-defaults";
 
-import type { ColumnSchema } from "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/explore-data/types";
+import type { ColumnSchema } from "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/types";
 
 const productName: ColumnSchema = { columnName: "ProductName", typeName: "VARCHAR", isNullable: true };
 const category:    ColumnSchema = { columnName: "CategoryName", typeName: "VARCHAR", isNullable: true };

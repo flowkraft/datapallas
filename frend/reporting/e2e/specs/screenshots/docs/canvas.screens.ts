@@ -34,9 +34,9 @@ import { captureDocsScreenshot } from '../../../utils/docs-screenshot-helper';
 
 // ── CONSTANTS ─────────────────────────────────────────────────────────────────
 
-const AI_HUB_APP_ID = 'flowkraft-data-canvas';
-const AI_HUB_BASE_URL = 'http://localhost:8440';
-const DATA_CANVAS_URL = `${AI_HUB_BASE_URL}/explore-data`;
+const AGORA_APP_ID = 'flowkraft-data-canvas';
+const AGORA_BASE_URL = 'http://localhost:8440';
+const DATA_CANVAS_URL = `${AGORA_BASE_URL}/explore-data`;
 
 /** Viewport dimensions matching the `<Image width=.../>` declared in the docs MDX. */
 const VIEWPORT = { width: 1500, height: 900 };
@@ -86,7 +86,7 @@ electronBeforeAfterAllTest(
       console.log('[SETUP] Starting Agora from cmsWebPortalTab');
       await SelfServicePortalsTestHelper.startApp(
         new FluentTester(firstPage).gotoDataCanvas(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
 
       // ── CAPTURE 0 (300_05): cmsWebPortalTab showing running app + Launch ───
@@ -101,7 +101,7 @@ electronBeforeAfterAllTest(
       const { browser, page } = await SelfServicePortalsTestHelper.createExternalBrowser();
       externalBrowser = browser;
       await page.setViewportSize(VIEWPORT);
-      await SelfServicePortalsTestHelper.waitForServerReady(page, AI_HUB_BASE_URL);
+      await SelfServicePortalsTestHelper.waitForServerReady(page, AGORA_BASE_URL);
       console.log('[SETUP] DONE — external browser ready at Agora');
 
       // ── CAPTURE 1 (300_10): empty canvas with left panel populated ─────────
@@ -298,7 +298,7 @@ electronBeforeAfterAllTest(
       externalBrowser = null;
       await SelfServicePortalsTestHelper.stopApp(
         new FluentTester(firstPage).gotoDataCanvas(),
-        AI_HUB_APP_ID,
+        AGORA_APP_ID,
       );
     } finally {
       // ── CLEANUP ────────────────────────────────────────────────────────────
@@ -312,8 +312,8 @@ electronBeforeAfterAllTest(
       // stack, so it can NEVER be left running — on the happy path OR any thrown/hung
       // error above. No DB-connection cleanup needed (bundled Northwind SQLite).
       try {
-        console.log('[CLEANUP] docker compose down — flowkraft/_ai-hub');
-        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/_ai-hub');
+        console.log('[CLEANUP] docker compose down — flowkraft/agora');
+        SelfServicePortalsTestHelper.dockerComposeDownRmi('flowkraft/agora');
       } catch (e) { console.error('Failed to docker-compose down Agora:', e); }
     }
   },

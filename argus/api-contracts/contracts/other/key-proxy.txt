@@ -1,7 +1,7 @@
 # AI agents never change this file on their own (the owner, 2026-12-04). When a check fails: if the change was not
 # meant, undo it; if it was, stop and show the owner the failing lines, and once the owner says OK, update this file.
 #
-# The key-proxy's own doors (_ai-hub/helpers/key-proxy/server.js), besides the services it passes calls on to:
+# The key-proxy's own doors (agora/helpers/key-proxy/server.js), besides the services it passes calls on to:
 # `METHODS /path`, the methods its check allows (ANY: it checks none), and for /_a2a/<op> the ops the Agora's
 # POST /api/a2a-agent takes. The agents' skills call /_a2a/<op> and /_private-query (agents/test_skills.py checks
 # their calls against this file); the hub calls the others. agents/test_skills.py reads these lines from the sources

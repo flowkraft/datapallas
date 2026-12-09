@@ -32,15 +32,15 @@ import * as path from 'path';
 
 const REPORTING = path.resolve(process.cwd());
 const ROOT = path.resolve(REPORTING, '../..');
-const AI_HUB = path.join(ROOT, 'asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage');
+const AGORA = path.join(ROOT, 'asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage');
 const WC = path.join(ROOT, 'frend/rb-webcomponents/src/wc');
 const E2E = path.join(REPORTING, 'e2e');
 const PLAN = path.join(ROOT, '.docs/plan-dashboard-patterns-and-stories');
 const OUT = process.env.CANVAS_ID_COVERAGE_OUT ?? path.join(PLAN, 'canvas-id-coverage.md');
 
 const UI_ROOTS: Array<{ dir: string; only?: string[]; exts: string[] }> = [
-  { dir: path.join(AI_HUB, 'app/explore-data'), exts: ['.tsx', '.ts'] },
-  { dir: path.join(AI_HUB, 'components/explore-data'), exts: ['.tsx', '.ts'] },
+  { dir: path.join(AGORA, 'app/explore-data'), exts: ['.tsx', '.ts'] },
+  { dir: path.join(AGORA, 'components/explore-data'), exts: ['.tsx', '.ts'] },
   {
     dir: WC,
     exts: ['.svelte'],
@@ -201,7 +201,7 @@ function idExpression(body: string): string | null {
 
 /** A source path as the table shows it: from the Agora's `ui-startpage/` or from the repo root. */
 function display(file: string): string {
-  return file.startsWith(AI_HUB) ? path.relative(AI_HUB, file) : path.relative(ROOT, file);
+  return file.startsWith(AGORA) ? path.relative(AGORA, file) : path.relative(ROOT, file);
 }
 
 function uiIds(): UiId[] {
@@ -496,9 +496,9 @@ function main(): void {
   // 4b. every id Phase C's code reaches exists in the UI source (a typo in an id is a test that waits for nothing)
   const wide: string[] = [];
   for (const f of [
-    ...walk(path.join(AI_HUB, 'app'), ['.tsx', '.ts']),
-    ...walk(path.join(AI_HUB, 'components'), ['.tsx', '.ts']),
-    ...walk(path.join(AI_HUB, 'lib'), ['.tsx', '.ts']),
+    ...walk(path.join(AGORA, 'app'), ['.tsx', '.ts']),
+    ...walk(path.join(AGORA, 'components'), ['.tsx', '.ts']),
+    ...walk(path.join(AGORA, 'lib'), ['.tsx', '.ts']),
     ...walk(path.join(ROOT, 'frend/rb-webcomponents/src'), ['.svelte', '.ts']),
     ...walk(path.join(ROOT, 'asbl/src/main/external-resources/db-template/config/samples'), ['.html']),
   ]) {

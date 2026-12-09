@@ -11,7 +11,7 @@
       "name": "DataPallas Agora agents",
       "npm": "@ai-sdk/openai-compatible",
       "options": {
-        "baseURL": "http://flowkraft-ai-hub-frend:3000/api/openai/kilo/v1",
+        "baseURL": "http://datapallas-agora-frend:3000/api/openai/kilo/v1",
         "apiKey": "{file:/datapallas/config/_internal/tokens/kilo-code.txt}",
         "headers": { "X-Client": "kilo" }
       },

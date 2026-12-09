@@ -30,7 +30,7 @@ import {
   totalFreightKpiColumns,
 } from "./fixtures/northwind.fixture";
 
-import type { ColumnSchema } from "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/explore-data/types";
+import type { ColumnSchema } from "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/types";
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // pickGaugeField — first non-ID numeric → the field the Gauge widget displays

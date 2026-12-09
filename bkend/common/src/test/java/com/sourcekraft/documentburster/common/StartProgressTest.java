@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.zeroturnaround.exec.stream.LogOutputStream;
 
 /**
- * The line next to a Starting button: real Docker Compose / BuildKit output lines (taken from an AI Hub
+ * The line next to a Starting button: real Docker Compose / BuildKit output lines (taken from an Agora
  * start) in, short texts out; how a run keeps its text and time; and how a start that broke says so and why.
  */
 public class StartProgressTest {
@@ -22,20 +22,20 @@ public class StartProgressTest {
 	@Test
 	public void buildStepsBecomeShortTexts() {
 		StartProgress.Condenser c = new StartProgress.Condenser();
-		assertEquals("Building ai-hub-frend: step 1 of 5, getting the base image node:22-alpine",
-				c.next("#7 [ai-hub-frend 1/5] FROM docker.io/library/node:22-alpine"));
+		assertEquals("Building agora-frend: step 1 of 5, getting the base image node:22-alpine",
+				c.next("#7 [agora-frend 1/5] FROM docker.io/library/node:22-alpine"));
 		assertEquals("Building code-server: step 1 of 19, getting the base image mcr.microsoft.com/playwright:v1.58.0-noble",
 				c.next("#9 [code-server  1/19] FROM mcr.microsoft.com/playwright:v1.58.0-noble@sha256:35c7d48b4ccaf3aca5018f5f1bf7f50c7da7d"));
-		assertEquals("Building ai-hub-frend: step 3 of 14, creating the app user",
-				c.next("#12 [ai-hub-frend runner  3/14] RUN addgroup --system --gid 1001 nodejs"));
+		assertEquals("Building agora-frend: step 3 of 14, creating the app user",
+				c.next("#12 [agora-frend runner  3/14] RUN addgroup --system --gid 1001 nodejs"));
 		assertEquals("Building key-proxy: step 2 of 5, installing system packages",
 				c.next("#14 [key-proxy 2/5] RUN apk add --no-cache openssl libcap-utils  && setcap cap_net_bind_service=+ep \"$(readlink -f /usr/local/bin/node)\""));
-		assertEquals("Building ai-hub-frend: step 5 of 5, installing npm packages",
-				c.next("#30 [ai-hub-frend deps 5/5] RUN --mount=type=cache,target=/root/.npm,sharing=locked npm install --legacy-peer-deps"));
+		assertEquals("Building agora-frend: step 5 of 5, installing npm packages",
+				c.next("#30 [agora-frend deps 5/5] RUN --mount=type=cache,target=/root/.npm,sharing=locked npm install --legacy-peer-deps"));
 		assertEquals("Building chat2db: step 6 of 7, installing Python packages",
 				c.next("#41 [chat2db 6/7] RUN python -m pip install --no-cache-dir --upgrade pip     && python -m pip install --no-cache-dir -r requirements.txt"));
-		assertEquals("Building ai-hub-frend: step 8 of 8, building the app",
-				c.next("#60 [ai-hub-frend builder 8/8] RUN npm run build"));
+		assertEquals("Building agora-frend: step 8 of 8, building the app",
+				c.next("#60 [agora-frend builder 8/8] RUN npm run build"));
 		assertEquals("Building voice-worker: step 5 of 8, copying files", c.next("#33 [voice-worker 5/8] COPY package.json ./"));
 		assertNull(c.next("#20 [key-proxy 3/5] WORKDIR /app"));
 	}
@@ -65,7 +65,7 @@ public class StartProgressTest {
 	@Test
 	public void outputOfALongStepBringsItsTextBack() {
 		StartProgress.Condenser c = new StartProgress.Condenser();
-		String npm = c.next("#30 [ai-hub-frend deps 5/5] RUN npm install --legacy-peer-deps");
+		String npm = c.next("#30 [agora-frend deps 5/5] RUN npm install --legacy-peer-deps");
 		String apt = c.next("#63 [chat2db 2/7] RUN apt-get update && apt-get install -y openjdk-21-jre-headless");
 		assertEquals(apt, c.next("#63 48.70 Creating user 'systemd-network' (systemd Network Management) with UID 998 and GID 998."));
 		assertEquals(npm, c.next("#30 112.4 added 1214 packages in 1m"));
@@ -77,8 +77,8 @@ public class StartProgressTest {
 	@Test
 	public void composeLinesBecomeShortTexts() {
 		StartProgress.Condenser c = new StartProgress.Condenser();
-		assertEquals("Building ai-hub-chat2db", c.next(" Image ai-hub-chat2db Building "));
-		assertNull(c.next(" Image ai-hub-chat2db Built "));
+		assertEquals("Building datapallas-agora-chat2db", c.next(" Image datapallas-agora-chat2db Building "));
+		assertNull(c.next(" Image datapallas-agora-chat2db Built "));
 		assertEquals("Building key-proxy: saving the image", c.next("#70 [key-proxy] exporting to image"));
 		assertEquals("Building key-proxy: saving the image", c.next("#70 exporting layers 2.1s done"));
 		assertNull(c.next("#71 [key-proxy] resolving provenance for metadata file"));
@@ -87,15 +87,15 @@ public class StartProgressTest {
 				c.next("#3 [chat2db internal] load metadata for docker.io/library/python:3.11-slim"));
 		assertNull(c.next("#1 [internal] load local bake definitions"));
 		assertNull(c.next("#2 [chat2db internal] load .dockerignore"));
-		assertNull(c.next(" Network ai-hub_ai-hub-network Creating "));
-		assertEquals("Creating container flowkraft-ai-hub-chat2db", c.next(" Container flowkraft-ai-hub-chat2db Creating "));
-		assertEquals("Starting container flowkraft-ai-hub-chat2db", c.next(" Container flowkraft-ai-hub-chat2db Started "));
-		assertEquals("Waiting for flowkraft-ai-hub-code-server to be ready",
-				c.next(" Container flowkraft-ai-hub-code-server Waiting "));
-		assertEquals("flowkraft-ai-hub-code-server is ready", c.next(" Container flowkraft-ai-hub-code-server Healthy "));
-		assertEquals("Removing container flowkraft-ai-hub-frend", c.next(" Container flowkraft-ai-hub-frend Removed "));
-		assertEquals("Building ai-hub-letta-code",
-				c.next("\u001B[2K\u001B[1G Image ai-hub-letta-code Building "));
+		assertNull(c.next(" Network datapallas-agora_agora-network Creating "));
+		assertEquals("Creating container datapallas-agora-chat2db", c.next(" Container datapallas-agora-chat2db Creating "));
+		assertEquals("Starting container datapallas-agora-chat2db", c.next(" Container datapallas-agora-chat2db Started "));
+		assertEquals("Waiting for datapallas-agora-code-server to be ready",
+				c.next(" Container datapallas-agora-code-server Waiting "));
+		assertEquals("datapallas-agora-code-server is ready", c.next(" Container datapallas-agora-code-server Healthy "));
+		assertEquals("Removing container datapallas-agora-frend", c.next(" Container datapallas-agora-frend Removed "));
+		assertEquals("Building datapallas-agora-letta-code",
+				c.next("\u001B[2K\u001B[1G Image datapallas-agora-letta-code Building "));
 		assertEquals("Building code-server", c.next("[2K[1G Image code-server Building "));
 		assertNull(c.next("npm warn deprecated inflight@1.0.6"));
 		assertNull(c.next(""));
@@ -116,14 +116,14 @@ public class StartProgressTest {
 	public void aTextKeepsTheMomentItWasFirstSeen() {
 		StartProgress.Run run = new StartProgress.Run(1_000);
 		run.say("Getting ready", 1_000);
-		run.line("#30 [ai-hub-frend deps 5/5] RUN npm install", 2_000);
+		run.line("#30 [agora-frend deps 5/5] RUN npm install", 2_000);
 		run.line("#63 [chat2db 2/7] RUN apt-get update", 3_000);
 		run.line("#30 40.1 added 12 packages", 50_000);
 		Map<String, Object> v = run.view(52_000);
-		assertEquals("Building ai-hub-frend: step 5 of 5, installing npm packages", v.get("text"));
+		assertEquals("Building agora-frend: step 5 of 5, installing npm packages", v.get("text"));
 		assertEquals(50_000L, v.get("ageMs"));
 		run.line("#30 DONE 49.0s", 53_000);
-		assertEquals("Building ai-hub-frend: step 5 of 5, installing npm packages", run.view(53_000).get("text"));
+		assertEquals("Building agora-frend: step 5 of 5, installing npm packages", run.view(53_000).get("text"));
 		assertEquals(false, run.view(53_000).get("done"));
 	}
 

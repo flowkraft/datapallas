@@ -4,7 +4,7 @@
 //   cd frend/reporting && E2E_SPEC='tab-shot\.unit\.ts' npx playwright test --config e2e/playwright.config.ts
 import { test, expect } from '@playwright/test';
 
-import { cropOf, offerPageShot, pageShot, showsThisTab, subscribePageShot } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/hub-window/tabShot';
+import { cropOf, offerPageShot, pageShot, showsThisTab, subscribePageShot } from '../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/hub-window/tabShot';
 
 const page = { w: 1400, h: 900 };
 

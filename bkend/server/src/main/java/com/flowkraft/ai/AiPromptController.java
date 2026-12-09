@@ -48,10 +48,10 @@ import io.swagger.v3.oas.annotations.tags.Tag;
  *
  * The Agora's prompts live in JSON files, one per agent and one for everyone (the hub's Prompts tab
  * edits them, and each agent its own when asked):
- *   _apps/flowkraft/_ai-hub/agents-headquarter/office-&lt;agent&gt;/prompts/prompts-&lt;agent&gt;.json
- *   _apps/flowkraft/_ai-hub/agents-headquarter/shared-lobby/prompts/prompts-everyone.json
+ *   _apps/flowkraft/agora/agents-headquarter/office-&lt;agent&gt;/prompts/prompts-&lt;agent&gt;.json
+ *   _apps/flowkraft/agora/agents-headquarter/shared-lobby/prompts/prompts-everyone.json
  * A file not written yet (the hub has not run) is read from the starter the hub ships, under
- * _apps/flowkraft/_ai-hub/ui-startpage/src/agents-lc/ (&lt;agent&gt;/prompts/ and _shared/prompts/); the
+ * _apps/flowkraft/agora/ui-startpage/src/agents-lc/ (&lt;agent&gt;/prompts/ and _shared/prompts/); the
  * agents are the ones with a starter file. Read-only here, so they work while the hub is stopped.
  * Each prompt shows in category "Ask &lt;Agent&gt;" ("Ask Any Agent" for everyone's), with the id
  * "&lt;agent&gt;:&lt;prompt id&gt;".
@@ -64,7 +64,7 @@ public class AiPromptController {
 
     private static final Logger log = LoggerFactory.getLogger(AiPromptController.class);
 
-    private static final String AI_HUB = "_apps/flowkraft/_ai-hub";
+    private static final String AGORA = "_apps/flowkraft/agora";
     private static final String EVERYONE = "everyone";
     /** The team's order (the hub's registry); an agent not named here comes after, by name. */
     private static final List<String> TEAM_ORDER = List.of("athena", "hephaestus", "hermes", "apollo", "mnemosyne");
@@ -118,7 +118,7 @@ public class AiPromptController {
     /** Every prompt of the Agora's files, as this endpoint gives them (with their text). A broken file or prompt is left out. */
     private static List<Map<String, Object>> hubPrompts() {
         List<Map<String, Object>> out = new ArrayList<>();
-        Path hub = Paths.get(Utils.resolvePathAgainstPortableDir(AI_HUB));
+        Path hub = Paths.get(Utils.resolvePathAgainstPortableDir(AGORA));
         Path starters = hub.resolve("ui-startpage").resolve("src").resolve("agents-lc");
         Path hq = hub.resolve("agents-headquarter");
         for (String owner : hubOwners(starters)) {

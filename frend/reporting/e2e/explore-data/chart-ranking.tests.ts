@@ -19,7 +19,7 @@
 //           Reason: grouped-distribution view is a natural pick for 2D shapes.
 
 import { rankChartSubtypes } from "@/lib/explore-data/smart-defaults";
-import type { ColumnSchema } from "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/_ai-hub/ui-startpage/lib/explore-data/types";
+import type { ColumnSchema } from "../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/types";
 
 const orderDate: ColumnSchema    = { columnName: "OrderDate",    typeName: "DATE",    isNullable: true };
 const orderMonth: ColumnSchema   = { columnName: "order_month",  typeName: "DATE",    isNullable: true };
