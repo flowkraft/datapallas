@@ -4,6 +4,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -78,9 +79,14 @@ public class ConnectionsService {
 	 *       the demo canvases use the sample connections either way.</li>
 	 *   <li>Idempotent: if the XML already exists, returns immediately
 	 *       without overwriting (samples are read-only).</li>
+	 *   <li>One request at a time, and the XML appears whole: two requests for a
+	 *       sample on a fresh installation come at once (the Agora's Chat2DB asks
+	 *       GET /api/connections/{id} while the schema is fetched), and one that
+	 *       found the file while the other was still writing it read half a file
+	 *       ("Premature end of file").</li>
 	 *   <li>Side effect: creates the parent directory and writes the XML
 	 *       via the standard {@link ReportsService#saveSettingsConnectionDatabase}
-	 *       path. The materialized folder name starts with {@code rbt-sample-}
+	 *       path, beside its place first, then moved in. The materialized folder name starts with {@code rbt-sample-}
 	 *       so it is invisible to {@link ReportsService#loadSettingsConnectionDatabaseAll()},
 	 *       which only enumerates folders prefixed with {@code db-}. The
 	 *       canonical entry in the connections list remains the synthesized
@@ -88,7 +94,7 @@ public class ConnectionsService {
 	 *       purely backend plumbing.</li>
 	 * </ul>
 	 */
-	private void materializeSampleIfNeeded(String connectionId) throws Exception {
+	private synchronized void materializeSampleIfNeeded(String connectionId) throws Exception {
 		if (!isSampleConnectionCode(connectionId)) {
 			return;
 		}
@@ -102,7 +108,10 @@ public class ConnectionsService {
 			throw new IllegalStateException(
 					"Unknown sample connection: " + connectionId);
 		}
-		reportsService.saveSettingsConnectionDatabase(dto, xmlPath);
+		Path target = Paths.get(xmlPath);
+		Path partial = target.resolveSibling(target.getFileName() + ".part");
+		reportsService.saveSettingsConnectionDatabase(dto, partial.toString());
+		Files.move(partial, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 		log.info("Materialized sample connection {} → {}", connectionId, xmlPath);
 	}
 
