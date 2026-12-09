@@ -8,25 +8,25 @@ const answers = (yes: boolean) => async () => yes;
 const setupFile = (json: object | null) => async () => (json ? JSON.stringify(json) : null);
 
 test("the Code Server that answers is ready, whatever the file says", async () => {
-  assert.deepEqual(await codeServerState(answers(true), setupFile({ state: "failed", building: true, reason: "old" })), { ready: true, building: false });
+  assert.deepEqual(await codeServerState(answers(true), setupFile({ state: "failed", downloadsOrBuildsImage: true, reason: "old" })), { ready: true, downloadsOrBuildsImage: false });
 });
 
 test("not answering yet: being built (minutes) or only starting", async () => {
-  assert.deepEqual(await codeServerState(answers(false), setupFile({ state: "setting-up", building: true })), { ready: false, building: true });
-  assert.deepEqual(await codeServerState(answers(false), setupFile({ state: "started", building: false })), { ready: false, building: false });
+  assert.deepEqual(await codeServerState(answers(false), setupFile({ state: "setting-up", downloadsOrBuildsImage: true })), { ready: false, downloadsOrBuildsImage: true });
+  assert.deepEqual(await codeServerState(answers(false), setupFile({ state: "started", downloadsOrBuildsImage: false })), { ready: false, downloadsOrBuildsImage: false });
   // No file (DataPallas has not started it, or a dev run started it by hand), or a file being written: just not ready
-  assert.deepEqual(await codeServerState(answers(false), setupFile(null)), { ready: false, building: false });
-  assert.deepEqual(await codeServerState(answers(false), async () => "{\"state\": \"sett"), { ready: false, building: false });
+  assert.deepEqual(await codeServerState(answers(false), setupFile(null)), { ready: false, downloadsOrBuildsImage: false });
+  assert.deepEqual(await codeServerState(answers(false), async () => "{\"state\": \"sett"), { ready: false, downloadsOrBuildsImage: false });
   // A probe that throws (no such host while the container is being created) is a no
-  assert.deepEqual(await codeServerState(async () => { throw new Error("getaddrinfo ENOTFOUND"); }, setupFile(null)), { ready: false, building: false });
+  assert.deepEqual(await codeServerState(async () => { throw new Error("getaddrinfo ENOTFOUND"); }, setupFile(null)), { ready: false, downloadsOrBuildsImage: false });
 });
 
 test("a failed setup says why, and is never waited for", async () => {
   assert.deepEqual(
-    await codeServerState(answers(false), setupFile({ state: "failed", building: true, reason: "failed to solve: npm ci (docker compose ended with exit code 17)" })),
-    { ready: false, building: true, failed: "failed to solve: npm ci (docker compose ended with exit code 17)" },
+    await codeServerState(answers(false), setupFile({ state: "failed", downloadsOrBuildsImage: true, reason: "failed to solve: npm ci (docker compose ended with exit code 17)" })),
+    { ready: false, downloadsOrBuildsImage: true, failed: "failed to solve: npm ci (docker compose ended with exit code 17)" },
   );
-  assert.deepEqual(await codeServerState(answers(false), setupFile({ state: "failed" })), { ready: false, building: false, failed: "unknown error" });
+  assert.deepEqual(await codeServerState(answers(false), setupFile({ state: "failed" })), { ready: false, downloadsOrBuildsImage: false, failed: "unknown error" });
 });
 
 test("only the Code Server's own addresses are opened from the wait page", () => {
@@ -39,13 +39,13 @@ test("only the Code Server's own addresses are opened from the wait page", () =>
 });
 
 test("the wait page carries its texts, its target and the state the server found", () => {
-  const page = waitPage("http://localhost:8442/?folder=%2Fdatapallas", { ready: false, building: true });
+  const page = waitPage("http://localhost:8442/?folder=%2Fdatapallas", { ready: false, downloadsOrBuildsImage: true });
   assert.match(page, /⏳/);
   assert.ok(page.includes(JSON.stringify(NOT_READY_FIRST_TIME)));
   assert.ok(page.includes(JSON.stringify(NOT_READY_STARTING)));
   assert.ok(page.includes(JSON.stringify(failedText(""))));
   assert.ok(page.includes('"http://localhost:8442/?folder=%2Fdatapallas"'));
-  assert.ok(page.includes('<script id="code-server-state" type="application/json">{"ready":false,"building":true}</script>'));
+  assert.ok(page.includes('<script id="code-server-state" type="application/json">{"ready":false,"downloadsOrBuildsImage":true}</script>'));
   // while it may still come, the page asks again by loading itself again
   assert.match(page, /window\.location\.reload\(\)/);
   assert.equal(
@@ -55,7 +55,7 @@ test("the wait page carries its texts, its target and the state the server found
 });
 
 test("a reason with markup in it cannot end the page's script", () => {
-  const page = waitPage("http://localhost:8442/", { ready: false, building: false, failed: "</script><script>alert(1)</script>" });
+  const page = waitPage("http://localhost:8442/", { ready: false, downloadsOrBuildsImage: false, failed: "</script><script>alert(1)</script>" });
   assert.ok(!page.includes("</script><script>alert(1)"));
   assert.ok(page.includes("\\u003c/script>\\u003cscript>alert(1)\\u003c/script>"));
 });

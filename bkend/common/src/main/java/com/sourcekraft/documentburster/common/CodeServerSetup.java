@@ -21,11 +21,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * code-server, the Agora's editor, set up in the background: the Agora opens without waiting for it. Right after the
- * Agora's service is up, its start runs {@code docker compose up -d code-server} on its own thread (Compose builds the
- * image first when it is missing: the first start, an upgrade, which takes minutes). How it goes is written to
+ * Agora's service is up, its start runs {@code docker compose up -d code-server} on its own thread (Compose downloads
+ * or builds the image first when it is missing: the first start, an upgrade, which takes minutes). How it goes is written to
  * {@value #STATE_FILE} in the Agora's folder, which the Agora reads (mounted at /agora) to say why its links to the
  * Code Server wait, and why they stop waiting when the setup failed:
- * {@code {"state": "setting-up" | "started" | "failed", "building": true | false, "reason": "..."}}.
+ * {@code {"state": "setting-up" | "started" | "failed", "downloadsOrBuildsImage": true | false, "reason": "..."}}.
  *
  * <p>Stopping the Agora ends a setup still going ({@link #stop}) before its {@code docker compose down}, so no
  * code-server comes up after the Agora is down.
@@ -47,12 +47,12 @@ final class CodeServerSetup {
 	/**
 	 * Runs {@code command} (the {@code docker compose ... up -d code-server}) in {@code folder} on its own thread and
 	 * writes how it goes into the folder's {@value #STATE_FILE}; returns at once. A setup of the same folder still
-	 * going is ended first. building: the image is missing (or a rebuild was asked for), so it takes minutes.
+	 * going is ended first. downloadsOrBuildsImage: the image is missing (or a rebuild was asked for), so it takes minutes.
 	 */
-	static void start(Path folder, List<String> command, Map<String, String> env, boolean building) {
+	static void start(Path folder, List<String> command, Map<String, String> env, boolean downloadsOrBuildsImage) {
 		Path key = folder.toAbsolutePath().normalize();
 		end(key);
-		write(key, state("setting-up", building, null));
+		write(key, state("setting-up", downloadsOrBuildsImage, null));
 		// docker compose writes its progress and its errors to stderr: why it failed is stderr's last line (stdout's
 		// only when stderr said nothing). Each stream keeps its own, as the two are read by threads of their own.
 		AtomicReference<String> lastOut = new AtomicReference<>("");
@@ -67,17 +67,17 @@ final class CodeServerSetup {
 					if (RUNNING.remove(key, started)) {
 						if (exit == 0) {
 							log.info("code-server is up in {}", key);
-							write(key, state("started", building, null));
+							write(key, state("started", downloadsOrBuildsImage, null));
 						} else {
 							String why = lastErr.get().isEmpty() ? lastOut.get() : lastErr.get();
 							log.error("Could not set up code-server in {} (exit code {}): {}", key, exit, why);
-							write(key, state("failed", building, reason(exit, why)));
+							write(key, state("failed", downloadsOrBuildsImage, reason(exit, why)));
 						}
 					}
 				} catch (Exception e) {
 					if (RUNNING.remove(key, started)) {
 						log.error("Could not set up code-server in {}: {}", key, e.toString());
-						write(key, state("failed", building, StartProgress.reason(e)));
+						write(key, state("failed", downloadsOrBuildsImage, StartProgress.reason(e)));
 					}
 				}
 			}, "code-server-setup");
@@ -85,7 +85,7 @@ final class CodeServerSetup {
 			waiter.start();
 		} catch (Exception e) {
 			log.error("Could not start setting up code-server in {}: {}", key, e.toString());
-			write(key, state("failed", building, StartProgress.reason(e)));
+			write(key, state("failed", downloadsOrBuildsImage, StartProgress.reason(e)));
 		}
 	}
 
@@ -140,10 +140,10 @@ final class CodeServerSetup {
 				: why + " (docker compose ended with exit code " + exit + ")";
 	}
 
-	static Map<String, Object> state(String state, boolean building, String reason) {
+	static Map<String, Object> state(String state, boolean downloadsOrBuildsImage, String reason) {
 		Map<String, Object> v = new LinkedHashMap<>();
 		v.put("state", state);
-		v.put("building", building);
+		v.put("downloadsOrBuildsImage", downloadsOrBuildsImage);
 		if (reason != null) {
 			v.put("reason", reason);
 		}

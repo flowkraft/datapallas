@@ -1,14 +1,14 @@
 /*
  * Is the Code Server ready? The Agora opens without waiting for it: right after the Agora is up, DataPallas sets it up in
- * the background (building its image first when it is missing, which takes minutes) and writes how that goes into the
- * Agora's folder, .code-server-setup.json (CodeServerSetup.java): {"state": "setting-up" | "started" | "failed",
- * "building": bool, "reason": "..."}. Every link and frame of the Agora that opens the Code Server goes through
+ * the background (downloading or building its image first when it is missing, which takes minutes) and writes how that
+ * goes into the Agora's folder, .code-server-setup.json (CodeServerSetup.java): {"state": "setting-up" | "started" | "failed",
+ * "downloadsOrBuildsImage": bool, "reason": "..."}. Every link and frame of the Agora that opens the Code Server goes through
  * /code-server (app/code-server/route.ts), which says why it waits and opens it by itself once this says ready.
  */
 import { readFile } from "node:fs/promises";
 
-/** ready: it answers. Else building (set up for the first time: minutes) and failed (why the setup failed, it never comes). */
-export type CodeServerState = { ready: boolean; building: boolean; failed?: string };
+/** ready: it answers. Else downloadsOrBuildsImage (its image comes first: minutes) and failed (why the setup failed, it never comes). */
+export type CodeServerState = { ready: boolean; downloadsOrBuildsImage: boolean; failed?: string };
 
 /** Where the Code Server answers inside the Agora's network, and DataPallas's file about its setup (the Agora's folder is /agora). */
 const HEALTH_URL = () => process.env.CODE_SERVER_HEALTH_URL || "http://datapallas-agora-code-server:8443/healthz";
@@ -21,18 +21,18 @@ export async function codeServerState(
   probe: () => Promise<boolean> = answers,
   setup: () => Promise<string | null> = () => readFile(SETUP_FILE(), "utf8").catch(() => null),
 ): Promise<CodeServerState> {
-  if (await probe().catch(() => false)) return { ready: true, building: false };
-  let written: { state?: unknown; building?: unknown; reason?: unknown } = {};
+  if (await probe().catch(() => false)) return { ready: true, downloadsOrBuildsImage: false };
+  let written: { state?: unknown; downloadsOrBuildsImage?: unknown; reason?: unknown } = {};
   try {
     written = JSON.parse((await setup()) ?? "{}") ?? {};
   } catch {
     written = {};
   }
-  const building = written.building === true;
+  const downloadsOrBuildsImage = written.downloadsOrBuildsImage === true;
   if (written.state === "failed") {
-    return { ready: false, building, failed: typeof written.reason === "string" && written.reason ? written.reason : "unknown error" };
+    return { ready: false, downloadsOrBuildsImage, failed: typeof written.reason === "string" && written.reason ? written.reason : "unknown error" };
   }
-  return { ready: false, building };
+  return { ready: false, downloadsOrBuildsImage };
 }
 
 async function answers(): Promise<boolean> {
@@ -89,7 +89,7 @@ export function waitPage(to: string, state: CodeServerState): string {
     text.textContent = texts.failed + state.failed;
     return;
   }
-  text.textContent = state.building ? texts.firstTime : texts.starting;
+  text.textContent = state.downloadsOrBuildsImage ? texts.firstTime : texts.starting;
   setTimeout(function () { window.location.reload(); }, 2000);
 })();
 </script>

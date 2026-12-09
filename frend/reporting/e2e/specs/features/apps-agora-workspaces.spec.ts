@@ -104,7 +104,7 @@ test.describe('Agora: The Agents\' Offices', () => {
       .waitOnElementToContainText('#code-editor-content', `<h1>${MOCKUP_TITLE}</h1>`);
   });
 
-  // The Code Server is set up in the background after the Agora starts (built first when its image is missing): its tabs
+  // The Code Server is set up in the background after the Agora starts (its image downloaded or built first when missing): its tabs
   // say so while it is not ready and open it by themselves once it is. The Agora's waiting page (/code-server) and its
   // script are the real ones, given the Code Server's state by the test (the state its server found, which a running
   // Agora cannot be put in by hand); the Code Server itself is answered by the test.
@@ -118,7 +118,7 @@ test.describe('Agora: The Agents\' Offices', () => {
     const frame = '#workspaces-code-frame-code-flowkraft-apps';
     try {
       await agora()
-        .changeAgoraPage(CODE_SERVER_PAGE, withState({ ready: false, building: true }))
+        .changeAgoraPage(CODE_SERVER_PAGE, withState({ ready: false, downloadsOrBuildsImage: true }))
         .fakeAppPage(CODE_SERVER, STAND_IN)
         .gotoAgora('/workspaces')
         .click('#workspaces-tab-code-flowkraft-apps')
@@ -126,7 +126,7 @@ test.describe('Agora: The Agents\' Offices', () => {
         .frameShouldContainText(frame,
           'Code Server is not ready yet. It is being set up for the first time, which takes a few minutes. This page opens it by itself as soon as it\'s ready.')
         .unchangeAgoraApi(CODE_SERVER_PAGE)
-        .changeAgoraPage(CODE_SERVER_PAGE, withState({ ready: true, building: false }))
+        .changeAgoraPage(CODE_SERVER_PAGE, withState({ ready: true, downloadsOrBuildsImage: false }))
         .frameShouldContainText(frame, 'The Code Server, answered by the test');
     } finally {
       await agora().unchangeAgoraApi(CODE_SERVER_PAGE).unchangeAgoraApi(CODE_SERVER);
@@ -138,7 +138,7 @@ test.describe('Agora: The Agents\' Offices', () => {
     const why = 'failed to solve: process "/bin/sh -c npm ci" did not complete successfully (docker compose ended with exit code 17)';
     try {
       await agora()
-        .changeAgoraPage(CODE_SERVER_PAGE, withState({ ready: false, building: true, failed: why }))
+        .changeAgoraPage(CODE_SERVER_PAGE, withState({ ready: false, downloadsOrBuildsImage: true, failed: why }))
         .fakeAppPage(CODE_SERVER, STAND_IN)
         .gotoAgora('/workspaces')
         .click('#workspaces-tab-code-datapallas')

@@ -43,7 +43,7 @@ public class CodeServerSetupTest {
 				System.getenv(), true);
 		Map<?, ?> going = stateOf(agora);
 		assertEquals("setting-up", going.get("state"));
-		assertEquals(true, going.get("building"));
+		assertEquals(true, going.get("downloadsOrBuildsImage"));
 
 		Map<?, ?> done = settled(agora);
 		assertEquals("started", done.get("state"));
@@ -57,7 +57,7 @@ public class CodeServerSetupTest {
 				System.getenv(), false);
 		Map<?, ?> failed = settled(agora);
 		assertEquals("failed", failed.get("state"));
-		assertEquals(false, failed.get("building"));
+		assertEquals(false, failed.get("downloadsOrBuildsImage"));
 		assertEquals("failed to solve: process \"/bin/sh -c npm ci\" did not complete successfully: exit code: 1 "
 				+ "(docker compose ended with exit code 17)", failed.get("reason"));
 	}

@@ -1076,8 +1076,8 @@ public class ServicesManager {
 	}
 
 	/**
-	 * The Agora is up: code-server, which it no longer waits for, is set up in the background (CodeServerSetup), built
-	 * first when its image is missing or a rebuild was asked for.
+	 * The Agora is up: code-server, which it no longer waits for, is set up in the background (CodeServerSetup), its
+	 * image downloaded or built first when it is missing, or built when a rebuild was asked for.
 	 */
 	private static void setUpCodeServer(Path workingDir, String composeFileName, Map<String, String> env, boolean rebuild) {
 		List<String> up = new ArrayList<>(List.of("docker", "compose"));
@@ -1087,9 +1087,10 @@ public class ServicesManager {
 			up.add("--build");
 		}
 		up.add(CodeServerSetup.SERVICE);
-		boolean building = rebuild || missesImages(workingDir, composeFileName, CodeServerSetup.SERVICE, env);
-		log.info("Setting up code-server in the background{}: {}", building ? " (building it first)" : "", up);
-		CodeServerSetup.start(workingDir, up, env, building);
+		boolean downloadsOrBuildsImage = rebuild || missesImages(workingDir, composeFileName, CodeServerSetup.SERVICE, env);
+		log.info("Setting up code-server in the background{}: {}",
+				downloadsOrBuildsImage ? " (downloading or building its image first)" : "", up);
+		CodeServerSetup.start(workingDir, up, env, downloadsOrBuildsImage);
 	}
 
 	/**
