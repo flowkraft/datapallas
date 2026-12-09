@@ -2,6 +2,35 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.7.3 - 2026-12-10
+
+### Added
+
+- **API tokens for scripts and integrations** — Give each script or program its own named token with its own role. Create, list and revoke tokens with `system token` on the command line or through the REST API. A token is shown once and stored only as a hash.
+- **Your own copy of the DataZeus practice datasets** — When you learn SQL with Mnemosyne, you work on your own copy of each dataset: create tables, change rows, keep temporary tables between runs. Reset a dataset to its original data at any time; updates keep your copy.
+
+### Changed
+
+- **The Agora starts faster the first time** — It downloads ready-made images instead of building them, and no longer waits for the code editor, which is set up in the background. The Starting line says that the first start takes a few minutes.
+- **Safer by default** — The desktop app's server, the Agora's voice calls and the apps that have no sign-in of their own (code-server, Jupyter, Supabase Studio) are reachable only from the same computer, unless you open them up. Voice calls now need 3 network ports instead of 103.
+- **One consistent API** — The REST API, the command line and the web components use the same names everywhere, and Swagger shows the API grouped by area. Scripts and pages that call DataPallas may need updating: the command line takes `--report-id` and `--connection-id` (instead of `-c`/`--config` and `--id`), `rb-dashboard` is now `rb-report`, and every data widget offers `reload(params)` and the same events.
+- Data scripts hand over their rows with `ctx.reportData = rows`; ending the script with the rows still works.
+- The AI Hub's folder and Docker names are now `agora` and `datapallas-agora`.
+- In the Agora's SQL panel, a query that ends in an error now says **error**, not **failed**.
+
+### Fixed
+
+- A report's settings are saved in the order you change them. A slow save could leave an older version in place, and a report could lose its parameters.
+- **Duplicate** on a connection keeps its password and email sign-in token, so the copy can connect.
+- Stopping a starter pack's database no longer leaves its card stuck on **Starting**.
+- Embedded reports and dashboards try again when the network blinks (a Wi-Fi or VPN switch, a laptop waking up, a container starting) instead of staying empty.
+- A shared dashboard link stops working when it expires, even after it was opened, and only its creator or an administrator can revoke it.
+- Single sign-on (OpenID Connect) and LDAP users are linked to their DataPallas account by their sign-in identity.
+- The desktop window stays on DataPallas; links to other sites open in your browser.
+- Chat2DB runs only read-only queries.
+- In Agora dashboards, switching a chart to a table (or back) no longer breaks the widget.
+- After **Clear Logs**, Generate, View Data and Test are no longer refused with "Log files are not empty".
+
 ## 16.7.2 - 2026-12-02
 
 ### Fixed
