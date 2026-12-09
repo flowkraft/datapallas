@@ -99,6 +99,22 @@ test("the protocol lines an agent writes for it", () => {
   assert.deepEqual(s.found.map((p) => p.kind), ["react", "junk"]);
 });
 
+test("an agent's history cleaned takes its chat's marks, corrections and untold feedback; nobody else's", () => {
+  const answer = "Here are the five customers with the most revenue, from their orders' lines.";
+  F.setReact("chat:athena", "user", answer, "athena", "👍", ["athena"]);
+  F.setEdit("chat:athena", "Who are our five best customers by revenue?", "Who are our five best customers by revenue, all time?", false, ["athena"]);
+  F.setReact("chat:hermes", "user", "The dashboard is ready.", "hermes", "😀", ["hermes"]);
+  assert.ok(F.feedbackOf("chat:athena").marks.length && F.feedbackOf("chat:athena").edits.length);
+  F.forgetChatFeedback("athena");
+  assert.deepEqual(F.feedbackOf("chat:athena"), { marks: [], edits: [] });
+  assert.equal(block("athena"), "", "nothing left to tell");
+  assert.equal(F.feedbackOf("chat:hermes").marks.length, 1, "another agent's chat keeps its marks");
+  assert.match(block("hermes"), /- 😀 from the user/);
+  // the same reaction after the clean is a new one, not a take-back
+  F.setReact("chat:athena", "user", answer, "athena", "👍", ["athena"]);
+  assert.equal(F.feedbackOf("chat:athena").marks[0]?.reacts.user, "👍");
+});
+
 test("a meeting's marks go with the meeting", () => {
   F.setReact("room:voice-3-cccccccc", "user", "Good idea, let us do that.", "hermes", "👍", ["hermes"]);
   assert.equal(F.feedbackOf("room:voice-3-cccccccc").marks.length, 1);

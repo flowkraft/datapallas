@@ -117,6 +117,19 @@ export function tellEdit(agents: string[], from: string, to: string, whisper: bo
   tell(agents, { kind: "edit", by: USER, on: USER, excerpt: excerptOf(from, 300), ref: refOf(from), at: now, to: excerptOf(to, 1000), ...(whisper ? { whisper: true } : {}) });
 }
 
+/**
+ * Clean The Message History of an agent (systemClean.ts cleanAgent, "history"): its chat's marks and corrections go with the
+ * messages they were on, and so does all it was never told, as a meeting's marks go with the meeting (lib/db deleteVoiceRooms).
+ * Left behind, a mark met the same words again in the cleaned chat: a reaction given again took the old one back.
+ */
+export function forgetChatFeedback(agent: string): void {
+  dbTx(() => {
+    dbRun("DELETE FROM feedback_mark WHERE scope = ?", `chat:${agent}`);
+    dbRun("DELETE FROM feedback_edit WHERE scope = ?", `chat:${agent}`);
+    dbRun("DELETE FROM feedback_pending WHERE agent = ?", agent);
+  });
+}
+
 /** What the agent has not been told yet, taken (it is no longer waiting). */
 export function takeFeedback(agent: string): Pending[] {
   try {

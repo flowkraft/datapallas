@@ -1,4 +1,5 @@
 import { getAgentDef } from "../../agents-lc/registry";
+import { forgetChatFeedback } from "../feedback/feedback";
 import { forgetNewborn } from "./context";
 import { forgetTranscriptFacts } from "./events";
 import { deleteHelpers } from "./helperAgents";
@@ -13,7 +14,7 @@ import { withAgentTurn } from "./queue";
  * agent, so it can show its progress and no request runs long). apply=false only counts; apply=true does it, inside the agent's
  * queue, never beside a turn:
  *   history: every conversation of the agent is emptied (messages and compaction summaries, nothing left in context), and the
- *            long tool outputs Letta Code saved for it go too (never its office);
+ *            long tool outputs Letta Code saved for it go too (never its office), with its chat's feedback (forgetChatFeedback);
  *   memory:  its memory files go back to its definition; wipe also deletes the git history, the transcripts and the backups;
  *   helpers: the helper agents it started (reflection and other subagents) are deleted with their conversations; a working one is left alone.
  * Delete All Meetings and Calls is not per agent: /api/agents-debug/meetings-clean empties the History of calls and meetings at once (never while
@@ -42,7 +43,7 @@ export async function cleanAgent(action: CleanAction, key: string, apply: boolea
       if (action === "helpers") return { key, ...(await deleteHelpers(a.id, apply, apply && wipe)) };
       const r = wipeAllConversations(a.id, apply);
       const toolOutputs = cleanToolOutputs(key, apply);
-      if (apply) { forgetTranscriptFacts(); forgetNewborn(key); forgetTruth(); }
+      if (apply) { forgetTranscriptFacts(); forgetNewborn(key); forgetTruth(); forgetChatFeedback(key); }
       return { key, total: r.messages, summaries: r.summaries, conversations: r.conversations, oldest: r.oldest, removed: apply ? r.messages : 0, toolOutputs };
     };
     return apply ? await withAgentTurn(key, "system", work, { label: action === "history" ? "cleaning its history" : "deleting its helper agents" }) : await work();
