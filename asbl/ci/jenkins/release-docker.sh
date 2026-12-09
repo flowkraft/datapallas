@@ -36,13 +36,17 @@
 #                            the same zip in Docker Desktop, the light set
 #   Parts 3 and 4 both run, so one run shows every problem. Both run in E2E_MODE=production-packaged: each test's clean
 #   state comes from the installed zip itself, no e2e package (asbl/ci/dp-ci.sh, E2E_MODE).
-#   DOCKER RELEASE STEP 5/6  keep, red or green: the zip and the image (asbl/ci/release-keep.sh keep docker): the zip copied to
+#   DOCKER RELEASE STEP 5/6  keep, red or green: the zip, the image and the Agora's images (the build made them beside it,
+#                            each the one proven: asbl/ci/release-agora-images.sh; kept as datapallas-agora-images.tar)
+#                            (asbl/ci/release-keep.sh keep docker): the zip copied to
 #                            <artifacts>/<version>-<commit>/ (the same sha256 already there = reused; another = the earlier
 #                            set moved to replaced/, never deleted), the image tagged <repo>:<version>, the manifest lines
 #   DOCKER RELEASE STEP 6/6  a red proof: rehearsal.docker FAIL, nothing pushed or staged. Green: the guard (origin/main still
 #                            this commit, or moved since by never-shipped files only: release-state.sh moved-main; the step
 #                            1 guard as in part 1; the image and the zip still the ones proven: image id, sha256), then
-#                            the upload (release-publish.sh stage-docker): UPLOAD=yes: :<version> pushed (never :latest)
+#                            the upload (release-publish.sh stage-docker): UPLOAD=yes: :<version> pushed (never :latest),
+#                            the Agora's <version>-<service> tags of flowkraft/datapallas-agora pushed (the repository made
+#                            public through Docker Hub's API on the first release)
 #                            and the docker zip in rehearsal/<version>-<commit>/, both checked, then
 #                            rehearsal.docker PASS (upload=yes), which MODE=public copies. UPLOAD=no (the default): the
 #                            exact commands it would run, nothing written to Docker Hub or the bucket, no credential read;
@@ -170,7 +174,8 @@ newest_log() {
 # rehearse <version> <commit>: DOCKER RELEASE STEP 2/6 .. 6/6: build, prove on Linux and Windows, keep, then the upload
 rehearse() {
   local v="$1" c="$2" dry=0 out rc tag image_id zip=asbl/dist/datapallas-server-docker.zip zip_sha light rehearsal url
-  local res_linux=NOT_RUN res_windows=NOT_RUN res_keep=NOT_RUN t0 log json folder image_tar
+  local res_linux=NOT_RUN res_windows=NOT_RUN res_keep=NOT_RUN t0 log json folder image_tar agora_ids agora_tar
+  local agora=asbl/ci/release-agora-images.sh
   [ "$DRY" = yes ] && dry=1
   out=$(mktemp) || return 1
   if [ -z "$PART" ] || [ "$PART" = linux ] || [ "$PART" = build ]; then
@@ -211,10 +216,10 @@ rehearse() {
     fi
     [ "$PART" != keep ] || echo "dry run: would take the two proofs' verdicts from the kept folder (release-keep.sh step-verdict)"
     mark_next "DOCKER RELEASE STEP 5/6" "keep (dry run)"
-    echo "dry run: would keep the zip in ${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}/$v-${c:0:8}/ and tag the image $RELEASE_IMAGE_REPO:$v, with the manifest lines, red or green"
+    echo "dry run: would keep the zip and the Agora's images ($(bash "$agora" list "$v" | tr '\n' ' ')as datapallas-agora-images.tar) in ${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}/$v-${c:0:8}/ and tag the image $RELEASE_IMAGE_REPO:$v, with the manifest lines, red or green"
     mark_next "DOCKER RELEASE STEP 6/6" "the guard and the upload (dry run, UPLOAD=$UPLOAD)"
     echo "dry run: would check that origin/main is still ${c:0:8} (or moved by never-shipped files only; under RELEASE_PIN: that this run tested the pinned commit), step 1 still green, the image and the zip still the proven ones"
-    if [ "$UPLOAD" = yes ]; then echo "dry run: would push the build's image as :$v (never :latest), stage datapallas-server-docker.zip in rehearsal/$v-${c:0:8}/ and record rehearsal.docker"
+    if [ "$UPLOAD" = yes ]; then echo "dry run: would push the build's image as :$v (never :latest) and the Agora's images (each <version>-<service> of flowkraft/datapallas-agora, created public through Docker Hub's API when it is not there), stage datapallas-server-docker.zip in rehearsal/$v-${c:0:8}/ and record rehearsal.docker"
     else echo "dry run: UPLOAD=no: would print the push and the upload it skips, write nothing, and record rehearsal.docker upload=no"; fi
     echo "dry run: then would write the failure report and the summary beside the manifest"
     mark_end 0; return 0
@@ -233,13 +238,20 @@ rehearse() {
     { echo "FAILED: the build's image $RELEASE_IMAGE_REPO:$tag is not on this host"; finish_red "$v" "$c" "the build's image is missing"; return 1; }
   [ -s "$zip" ] || { echo "FAILED: $zip is missing (the build's)"; finish_red "$v" "$c" "the build's zip is missing"; return 1; }
   zip_sha=$(sha256sum "$zip" | cut -d' ' -f1)
+  # the Agora's prebuilt images the build made beside it (dp-ci.sh agora_images): proven with it, kept and pushed as they are
+  agora_tar="$folder/.incoming-datapallas-agora-images.tar"
+  if [ -z "$PART" ] || [ "$PART" = linux ] || [ "$PART" = build ]; then
+    agora_ids=$(bash "$agora" ids "$v") ||
+      { echo "FAILED: the build's Agora images: $agora_ids"; finish_red "$v" "$c" "the build's Agora images are missing"; return 1; }
+  fi
   # In parts, the artifact under proof is the one the linux part built and proved: it writes its image id and zip sha256
   # into the folder, the later parts prove and keep exactly that (another one = a build ran meanwhile: refused, as below)
   if [ "$PART" = linux ] || [ "$PART" = build ]; then
-    printf 'image_id=%s\nzip_sha256=%s\n' "$image_id" "$zip_sha" > "$folder/.docker-proven"
+    printf 'image_id=%s\nzip_sha256=%s\nagora_ids=%s\n' "$image_id" "$zip_sha" "$agora_ids" > "$folder/.docker-proven"
   elif [ -n "$PART" ]; then
     [ -s "$folder/.docker-proven" ] || { echo "FAILED: no build recorded by the linux or build part in $folder/.docker-proven"; finish_red "$v" "$c" "no proven build"; return 1; }
     image_id=$(sed -n 's/^image_id=//p' "$folder/.docker-proven"); zip_sha=$(sed -n 's/^zip_sha256=//p' "$folder/.docker-proven")
+    agora_ids=$(sed -n 's/^agora_ids=//p' "$folder/.docker-proven")
     if { [ "$PART" = windows ] || [ "$PART" = linux-proof ]; } && { [ "$(docker image inspect "$RELEASE_IMAGE_REPO:$tag" --format '{{.Id}}' 2>/dev/null)" != "$image_id" ] || [ "$(sha256sum "$zip" | cut -d' ' -f1)" != "$zip_sha" ]; }; then
       echo "FAILED: the image or the zip is not the one recorded in $folder/.docker-proven (a build ran meanwhile?): no $([ "$PART" = windows ] && echo Windows || echo Linux) proof"; finish_red "$v" "$c" "the image or the zip changed"; return 1
     fi
@@ -252,6 +264,8 @@ rehearse() {
   # (the linux-proof, windows and keep parts keep the file the linux or build part saved, when there is one)
   { [ "$PART" = linux-proof ] || [ "$PART" = windows ] || [ "$PART" = keep ]; } && [ -s "$image_tar" ] || docker save -o "$image_tar" "$RELEASE_IMAGE_REPO:$tag" ||
     { echo "FAILED: docker save $RELEASE_IMAGE_REPO:$tag"; rm -f "$image_tar"; finish_red "$v" "$c" "the image could not be saved as a file"; return 1; }
+  { [ "$PART" = linux-proof ] || [ "$PART" = windows ] || [ "$PART" = keep ]; } && [ -s "$agora_tar" ] || bash "$agora" save "$v" "$agora_tar" ||
+    { echo "FAILED: the Agora's images were not saved as a file (above)"; rm -f "$agora_tar"; finish_red "$v" "$c" "the Agora's images could not be saved as a file"; return 1; }
   if [ "$PART" = build ]; then
     mark_end 0   # 2/6: the build there, the folder begun, the image saved as a file
     echo "DOCKER_RELEASE_RESULT commit=${c:0:8} version=$v part=build build=PASS (then DOCKER_RELEASE_PART=linux-proof on this host, windows on the VM, and keep)"
@@ -309,7 +323,7 @@ rehearse() {
     mark_end 0
   fi
 
-  mark_start "DOCKER RELEASE STEP 5/6" "keep, red or green: $zip and $RELEASE_IMAGE_REPO:$tag into $folder (asbl/ci/release-keep.sh)"
+  mark_start "DOCKER RELEASE STEP 5/6" "keep, red or green: $zip, $RELEASE_IMAGE_REPO:$tag and the Agora's images into $folder (asbl/ci/release-keep.sh)"
   # the step's own log, so the failure report quotes why a keep failed (it said "(no log)" for chain b's)
   {
     if ! docker image inspect "$RELEASE_IMAGE_REPO:$tag" >/dev/null 2>&1; then
@@ -317,15 +331,16 @@ rehearse() {
       docker load -q -i "$image_tar" || echo "FAILED: docker load -i $image_tar"
     fi
     if [ "$(docker image inspect "$RELEASE_IMAGE_REPO:$tag" --format '{{.Id}}' 2>/dev/null)" = "$image_id" ] && [ "$(sha256sum "$zip" | cut -d' ' -f1)" = "$zip_sha" ] &&
-       $KEEP keep docker "$v" "$c" "datapallas-server-docker.zip=$zip" "image=$RELEASE_IMAGE_REPO:$tag" "image-file=$image_tar"; then res_keep=PASS
+       bash "$agora" check "$v" "$agora_ids" "$agora_tar" &&
+       $KEEP keep docker "$v" "$c" "datapallas-server-docker.zip=$zip" "datapallas-agora-images.tar=$agora_tar" "image=$RELEASE_IMAGE_REPO:$tag" "image-file=$image_tar"; then res_keep=PASS
     else
-      echo "FAILED: not kept: the image or the zip changed since the proofs (a build ran meanwhile?), or the copy failed (above)"; res_keep=FAIL
+      echo "FAILED: not kept: the image, the Agora's images or the zip changed since the proofs (a build ran meanwhile?), or the copy failed (above)"; res_keep=FAIL
       echo "  the image $RELEASE_IMAGE_REPO:$tag is $(docker image inspect "$RELEASE_IMAGE_REPO:$tag" --format '{{.Id}}' 2>/dev/null | grep . || echo 'not on this host'), the proofs ran $image_id"
       echo "  the zip $zip has sha256 $(sha256sum "$zip" 2>/dev/null | cut -d' ' -f1), the proofs installed $zip_sha"
     fi
   } > "$folder/keep-docker.log" 2>&1
   cat "$folder/keep-docker.log"
-  rm -f "$image_tar"   # kept (moved into the folder) or not: no stray copy of the image
+  rm -f "$image_tar" "$agora_tar"   # kept (moved into the folder) or not: no stray copy of the images
   $KEEP step docker "$v" "$c" "DOCKER RELEASE STEP 5/6" "$res_keep" "keep: the zip and the image in $folder" "$folder/keep-docker.log" >/dev/null
   mark_end "$([ "$res_keep" = PASS ] && echo 0 || echo 1)"
 
@@ -346,9 +361,10 @@ rehearse() {
     echo "FAILED: origin/main moved since the start by what ships (or could not be read): nothing pushed or staged; run it again"; finish_red "$v" "$c" "origin/main moved"; return 1
   fi
   RELEASE_COMMIT="$c" $STATE step1-guard || { finish_red "$v" "$c" "the step 1 guard refused"; return 1; }
-  [ "$(docker image inspect "$RELEASE_IMAGE_REPO:$tag" --format '{{.Id}}' 2>/dev/null)" = "$image_id" ] && [ "$(sha256sum "$zip" | cut -d' ' -f1)" = "$zip_sha" ] ||
-    { echo "FAILED: the image or the zip changed since the proofs (a build ran meanwhile?): nothing pushed or staged; run it again"; finish_red "$v" "$c" "the image or the zip changed"; return 1; }
-  echo "ok: the image and the zip are the ones proven"
+  [ "$(docker image inspect "$RELEASE_IMAGE_REPO:$tag" --format '{{.Id}}' 2>/dev/null)" = "$image_id" ] && [ "$(sha256sum "$zip" | cut -d' ' -f1)" = "$zip_sha" ] &&
+    bash "$agora" check "$v" "$agora_ids" "$folder/datapallas-agora-images.tar" ||
+    { echo "FAILED: the image, the Agora's images or the zip changed since the proofs (a build ran meanwhile?): nothing pushed or staged; run it again"; finish_red "$v" "$c" "the image or the zip changed"; return 1; }
+  echo "ok: the image, the Agora's images and the zip are the ones proven"
 
   if [ "$UPLOAD" = yes ]; then echo "the upload, UPLOAD=yes: :$v pushed, the docker zip in rehearsal/$v-${c:0:8}/ (release-publish.sh stage-docker)"
   else echo "the upload, UPLOAD=no: nothing pushed or uploaded, the commands it would run printed (release-publish.sh stage-docker)"; fi

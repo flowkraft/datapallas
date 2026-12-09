@@ -235,11 +235,12 @@ copy_caches() {
     fi
   done
 }
-# app_built_images <compose folder>: the images compose builds itself there (<project>-<service>, a build and no image)
+# app_built_images <compose folder>: the images compose builds there, one per service with a build: the one the service
+# names (image:, the Agora's flowkraft/datapallas-agora:<version>-<service>), else <project>-<service> (dp-ci.sh's own)
 app_built_images() {
   (cd "$1" && docker compose config --format json 2>/dev/null) | python3 -c 'import json, sys
 c = json.load(sys.stdin)
-print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v and "image" not in v))'
+print(*(v.get("image") or c["name"] + "-" + s for s, v in c["services"].items() if "build" in v))'
 }
 copy_images() {
   local n="$1" image host_id runner_id copied=0 kept=0 absent=0 failed=0 folder compose built record records_in build_log

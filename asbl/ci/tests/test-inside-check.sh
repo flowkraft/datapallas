@@ -159,7 +159,8 @@ sandbox() {
   git clone -q --shared --no-checkout "$1.origin.git" "$1"
   git -C "$1" sparse-checkout set --no-cone /asbl/ci/ /pom.xml /bkend/server/pom.xml /argus/api-contracts/pom.xml /frend/reporting/package.json \
     /frend/reporting/package-lock.json /frend/reporting/app/package.json /frend/reporting/app/package-lock.json \
-    /bkend/reporting/src/main/external-resources/template/config/burst/settings.xml
+    /bkend/reporting/src/main/external-resources/template/config/burst/settings.xml \
+    /asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/docker-compose.yml
   git -C "$1" checkout -q main
   cp -a asbl/ci/. "$1/asbl/ci/"
 }

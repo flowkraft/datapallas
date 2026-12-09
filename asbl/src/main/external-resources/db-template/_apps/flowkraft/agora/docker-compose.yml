@@ -2,6 +2,12 @@ name: datapallas-agora
 # AI Crew Development Stack
 # This is a development helper service, not part of the main production apps
 # Run separately from the main flowkraft services (keycloak, admin, etc.)
+#
+# Images: each service DataPallas builds names its prebuilt image, flowkraft/datapallas-agora:<version>-<service> on
+# Docker Hub (public; a release pushes one tag per service: asbl/ci/release-agora-images.sh). A start pulls an image
+# that is missing and builds it from the source here only when there is none to pull; Rebuild in the apps manager
+# (--build, --no-cache, --full) builds them from the source here, under the same names. The version is the product's
+# (asbl/ci/set-version.sh keeps it). agora-tools (the tools profile) is never published: it builds locally.
 
 services:
   # ============================================
@@ -10,6 +16,7 @@ services:
 
   agora-frend:
     container_name: datapallas-agora-frend
+    image: flowkraft/datapallas-agora:16.7.2-frend
     build:
       context: ./ui-startpage
       dockerfile: Dockerfile
@@ -147,6 +154,7 @@ services:
       context: .
       dockerfile: helpers/letta-code/Dockerfile
     container_name: datapallas-agora-letta-code
+    image: flowkraft/datapallas-agora:16.7.2-letta-code
     # In the key-proxy's network namespace (its networks, its names: datapallas-agora-letta-code is an alias of it, its extra_hosts):
     # for every connection from in here the kernel tells the proxy which uid opened it, Letta Code's own process from an agent's user.
     # The key-proxy owns the namespace, so a crash or restart of this container never touches the proxy; when the proxy's container is
@@ -186,6 +194,7 @@ services:
     build:
       context: helpers/key-proxy
     container_name: datapallas-agora-key-proxy
+    image: flowkraft/datapallas-agora:16.7.2-key-proxy
     networks:
       agora-network:
         aliases:
@@ -254,6 +263,7 @@ services:
     build:
       context: ./helpers/voice-worker
     container_name: datapallas-agora-voice-worker
+    image: flowkraft/datapallas-agora:16.7.2-voice-worker
     depends_on:
       - livekit
     environment:
@@ -276,6 +286,7 @@ services:
 
   code-server:
     container_name: datapallas-agora-code-server
+    image: flowkraft/datapallas-agora:16.7.2-code-server
     build:
       context: ../__devcontainer
       dockerfile: Dockerfile.code-server
@@ -330,6 +341,7 @@ services:
       context: ./helpers/chat2db
       dockerfile: Dockerfile
     container_name: datapallas-agora-chat2db
+    image: flowkraft/datapallas-agora:16.7.2-chat2db
     # DataPallas runs Chat2DB's SQL (py/datapallas.py); plain Linux Docker needs this name for the host.
     extra_hosts:
       - "host.docker.internal:host-gateway"

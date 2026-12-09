@@ -282,6 +282,7 @@ current_check() {  # current_check <E2E_RUNNER> <record> : 0 when current
   env REPO="$R" LOG_DIR="$SCRATCH/lane-records" E2E_RUNNER="$1" DOCKER_HOST="unix://$E2E_RUNNER_SOCKET_DIR/1/docker.sock" bash -c "
     APPS_IN_REPO=asbl/src/main/external-resources/db-template/_apps; APPS_ASSEMBLED_FROM=''
     $(sed -n '/^app_sources_key() {/,/^}/p' "$R/asbl/ci/dp-ci.sh")
+    $(sed -n '/^app_built_images() {/,/^}/p' "$R/asbl/ci/dp-ci.sh")
     $(sed -n '/^  app_image_current_in_runner() {/,/^  }/p' "$R/asbl/ci/dp-ci.sh")
     mkdir -p \"\$LOG_DIR/app-images\"; [ -z '$2' ] || echo '$2' > \"\$LOG_DIR/app-images/app-x.key\"
     app_image_current_in_runner '$APPS/app-x' app-x"

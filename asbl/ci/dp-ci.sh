@@ -1675,22 +1675,60 @@ app_images_plan() {
   done
 }
 
+# app_built_images <compose folder> [pinned|local]: the images compose builds there, one per service with a build: the
+# one the service names (image:, the Agora's prebuilt flowkraft/datapallas-agora:<version>-<service>), else
+# <project>-<service>. pinned: only the services that name theirs, as "<service> <image>" lines; local: only the others.
+app_built_images() {
+  (cd "$1" && docker compose config --format json 2>/dev/null) | WHICH="${2:-}" python3 -c 'import json, os, sys
+c = json.load(sys.stdin)
+built = [(s, v.get("image") or c["name"] + "-" + s, "image" in v) for s, v in c["services"].items() if "build" in v]
+which = os.environ["WHICH"]
+if which == "pinned":
+    print("\n".join(s + " " + i for s, i, named in built if named))
+else:
+    print(*(i for _, i, named in built if which != "local" or not named))'
+}
+
+# app_pinned_images_build <compose folder> <why>: builds each image a service names (image:) and that is missing, or every
+# one with "all". Compose pulls a missing image a service names before it builds it, and Docker Hub has the release's
+# Agora images under the same <version>-<service> tags as a later commit of that version: a lane must run the images of
+# its own sources, so it builds them first (from the layer cache when nothing changed).
+app_pinned_images_build() {
+  local dir=$1 why=$2 all=${3:-} pinned service image services=""
+  pinned=$(app_built_images "$dir" pinned) || { echo "!!! apps: the compose file in $dir does not load"; return 1; }
+  while read -r service image; do
+    [ -n "$service" ] || continue
+    [ -n "$all" ] || ! docker image inspect "$image" >/dev/null 2>&1 || continue
+    services+=" $service"
+  done <<< "$pinned"
+  [ -n "$services" ] || return 0
+  # shellcheck disable=SC2086  # service names, one word each
+  (cd "$dir" && timeout 3600 docker compose build -q $services) ||
+    { echo "!!! apps: docker compose build$services failed in $dir ($why)"; return 1; }
+  echo "APP_IMAGE_BUILT=$(basename "$dir"):$services ($why)"
+}
+
 # app_images_refresh <_apps folder> <commit>: app_images_plan on this host's Docker, for the bundle's _apps; the records
-# are in LOG_DIR, which the CI container mounts at the same path
+# are in LOG_DIR, which the CI container mounts at the same path. The images an app's services name (the Agora's) are not
+# removed but built again from these sources (app_pinned_images_build): when they changed, and when one is missing (from
+# the layer cache, so the same sources give the very same image); a failed build stops the lane rather than let compose
+# pull the published one.
 app_images_refresh() {
   local apps=$1 records="$LOG_DIR/app-images" record what folder old new why built present left image
   mkdir -p "$records" || return 1
   app_images_plan "$2" "$(for record in "$records"/*.key; do
       [ -f "$record" ] && echo "$(basename "$record" .key | tr + /) $(head -1 "$record")"; done)" |
   while read -r what folder old new; do
-    if [ "$what" = keep ]; then echo "APP_IMAGE_KEPT=$folder (sources ${new:0:8})"; continue; fi
+    if [ "$what" = keep ]; then
+      echo "APP_IMAGE_KEPT=$folder (sources ${new:0:8})"
+      [ ! -f "$apps/$folder/docker-compose.yml" ] || app_pinned_images_build "$apps/$folder" "$folder: missing" || exit 1
+      continue
+    fi
     [ -f "$apps/$folder/docker-compose.yml" ] || continue
     record="$records/$(echo "$folder" | tr / +).key"; rm -f "$record"
     why="$folder: $([ "$old" = - ] && echo 'no record' || echo "${old:0:8}") -> $([ "$new" = - ] && echo unknown || echo "${new:0:8}")"
     # --rmi local removes the images compose named itself (<project>-<service>), never one a service names with image:
-    built=$(cd "$apps/$folder" && docker compose config --format json 2>/dev/null | python3 -c 'import json, sys
-c = json.load(sys.stdin)
-print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v and "image" not in v))') ||
+    built=$(app_built_images "$apps/$folder" local) ||
       { echo "APP_IMAGE_NOT_REMOVED=? ($why): its compose file does not load, no record"; continue; }
     present=$(for image in $built; do docker image inspect "$image" >/dev/null 2>&1 && echo "$image"; done)
     (cd "$apps/$folder" && docker compose down --rmi local --remove-orphans) >/dev/null 2>&1
@@ -1699,11 +1737,15 @@ print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v an
     for image in $left; do echo "APP_IMAGE_NOT_REMOVED=$image ($why): no record, the next lane tries again"; done
     [ -n "$present" ] || echo "APP_IMAGE_REMOVED=none built ($why)"
     if [ -z "$left" ] && [ "$new" != - ]; then echo "$new" > "$record"; fi
+    app_pinned_images_build "$apps/$folder" "$why" all || { rm -f "$record"; exit 1; }
   done
 }
 
 # win_app_images_drop: app_images_refresh on the VM, for the commit the lane tests (WIN_LANE_COMMIT, from win_sync_repo);
-# the repository's _apps folders give the same compose project names as the bundle's and the testground's copies
+# the repository's _apps folders give the same compose project names as the bundle's and the testground's copies. As there,
+# the images an app's services name (the Agora's flowkraft/datapallas-agora:<version>-<service>) are not removed but built
+# again from the sources when they changed, and built when missing, so the lane never runs the release's from Docker Hub; a failed build is
+# said (WIN_APP_IMAGE_BUILD_FAILED) and the lane goes on, as before this, to build them at the app's start.
 win_app_images_drop() {
   local records plan
   records=$(win_ps 2>/dev/null <<'PS' | tr -d '\r'
@@ -1719,17 +1761,40 @@ $records = Join-Path $env:LOCALAPPDATA 'dp-ci\app-images'
 New-Item -ItemType Directory -Force -Path $records | Out-Null
 function Test-Image($name) { & docker image inspect $name 2>$null | Out-Null; $LASTEXITCODE -eq 0 }
 function Short($key, $none) { if ($key -eq '-') { $none } else { $key.Substring(0, 8) } }
+function Config-Of($dir) {
+  Push-Location -LiteralPath $dir
+  $c = (& docker compose config --format json 2>$null) -join "`n" | ConvertFrom-Json
+  Pop-Location
+  $c
+}
+function Build-Pinned($dir, $folder, $config, $why, $all) {
+  $services = @($config.services.PSObject.Properties | Where-Object { $_.Value.build -and $_.Value.image } |
+    Where-Object { $all -or -not (Test-Image $_.Value.image) } | ForEach-Object { $_.Name })
+  if (-not $services) { return }
+  Push-Location -LiteralPath $dir
+  & docker compose build -q @services 2>&1 | Out-Null
+  $rc = $LASTEXITCODE
+  Pop-Location
+  if ($rc -eq 0) { "WIN_APP_IMAGE_BUILT=${folder}: $($services -join ' ') ($why)" }
+  else { "WIN_APP_IMAGE_BUILD_FAILED=${folder}: $($services -join ' ') ($why): built at the app's start" }
+}
 foreach ($line in ($plan -split "`r?`n")) {
   $what, $folder, $old, $new = $line.Trim() -split ' '
   if (-not $folder) { continue }
-  if ($what -eq 'keep') { "WIN_APP_IMAGE_KEPT=$folder (sources $(Short $new))"; continue }
   $dir = Join-Path $apps ($folder -replace '/', '\')
-  if (-not (Test-Path -LiteralPath (Join-Path $dir 'docker-compose.yml'))) { continue }
+  $compose = Test-Path -LiteralPath (Join-Path $dir 'docker-compose.yml')
+  if ($what -eq 'keep') {
+    "WIN_APP_IMAGE_KEPT=$folder (sources $(Short $new))"
+    if ($compose) { $config = Config-Of $dir; if ($config) { Build-Pinned $dir $folder $config "${folder}: missing" $false } }
+    continue
+  }
+  if (-not $compose) { continue }
   $record = Join-Path $records (($folder -replace '/', '+') + '.key')
   Remove-Item -LiteralPath $record -ErrorAction SilentlyContinue
   $why = $folder + ': ' + (Short $old 'no record') + ' -> ' + (Short $new 'unknown')
   Push-Location -LiteralPath $dir
   $config = (& docker compose config --format json 2>$null) -join "`n" | ConvertFrom-Json
+  # --rmi local removes the images compose named itself, never one a service names with image: (built again below)
   $built = @($config.services.PSObject.Properties | Where-Object { $_.Value.build -and -not $_.Value.image } |
     ForEach-Object { $config.name + '-' + $_.Name })
   $present = @($built | Where-Object { Test-Image $_ })
@@ -1741,6 +1806,7 @@ foreach ($line in ($plan -split "`r?`n")) {
   if (-not $config) { "WIN_APP_IMAGE_NOT_REMOVED=? ($why): its compose file does not load, no record" }
   elseif (-not $present) { "WIN_APP_IMAGE_REMOVED=none built ($why)" }
   if ($config -and -not $left -and $new -ne '-') { Set-Content -LiteralPath $record -Value $new -Encoding Ascii }
+  if ($config) { Build-Pinned $dir $folder $config $why $true }
 }
 PS
   } | win_ps 2>&1 | tr -d '\r'
@@ -3742,7 +3808,7 @@ if [ "${1:-}" = "--inside" ]; then
     timeout 3600 docker build --target devserver -t datapallas-agora-frend:dev "$u" >/dev/null ||
       { echo "!!! agora: docker build --target devserver failed"; return 1; }
     python3 - "$f" "$u" <<'AGORAPY' || { echo "!!! agora: could not point the app's compose file at the sources"; return 1; }
-import sys
+import re, sys
 f, u = sys.argv[1], sys.argv[2]
 s = open(f, newline='').read()
 i, j = s.index("\n  agora-frend:\n"), s.index("\n  agora-tools:\n")
@@ -3755,12 +3821,14 @@ def one(old, new):
     global blk
     assert blk.count(old) == 1, old
     blk = blk.replace(old, new)
+# the version of the prebuilt image the service names (flowkraft/datapallas-agora:<version>-frend)
+v = re.search(r"\n    image: flowkraft/datapallas-agora:([^\s]+)-frend\n", blk).group(1)
 # the dev stage of the app's own Dockerfile, built from the sources in this checkout
 one("      context: ./ui-startpage\n      dockerfile: Dockerfile\n",
     "      context: %s\n      dockerfile: Dockerfile\n      target: devserver\n" % u)
 # its own tag, so the production image of this app is never overwritten; the production image's user and group
 # (nextjs, nogroup), so every file the hub writes is the one it writes in production
-one("    container_name: datapallas-agora-frend\n",
+one("    container_name: datapallas-agora-frend\n    image: flowkraft/datapallas-agora:%s-frend\n" % v,
     '    container_name: datapallas-agora-frend\n    image: datapallas-agora-frend:dev\n    user: "1001:65533"\n')
 # `next dev` compiles what is asked for; that uid has no home in the dev image, npm and next keep their few files there
 one("      - NODE_ENV=production\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
@@ -3815,9 +3883,7 @@ AGORAPY
     record="$LOG_DIR/app-images/$(echo "$folder" | tr / +).key"
     key=$(app_sources_key HEAD "$folder")
     [ "$key" != - ] && [ -f "$record" ] && [ "$(head -1 "$record")" = "$key" ] || return 1
-    built=$(cd "$dir" && docker compose config --format json 2>/dev/null | python3 -c 'import json, sys
-c = json.load(sys.stdin)
-print(*(c["name"] + "-" + s for s, v in c["services"].items() if "build" in v and "image" not in v))') || return 1
+    built=$(app_built_images "$dir") || return 1
     for image in $built; do docker image inspect "$image" >/dev/null 2>&1 || return 1; done
   }
 
@@ -4058,7 +4124,7 @@ HTML
     # The apps the tests start (next-playground, grails-playground, agora, …) are built by compose from the
     # bundle's _apps sources, and compose reuses an image that already exists: an image left by an earlier run
     # would hide every change to those sources, so an app's images go when its sources changed.
-    app_images_refresh "$DOCKER_SERVER_DIR/_apps" "$SHA"
+    app_images_refresh "$DOCKER_SERVER_DIR/_apps" "$SHA" || { echo "!!! docker-server: an app's images could not be built (above)"; return 1; }
 
     # The bundle's other images (mailhog) are ordinary public ones: pull any the host lacks (a docker prune
     # removes them), the DataPallas image never.
@@ -4250,6 +4316,18 @@ HTML
     npm run db:push >/dev/null 2>&1 || echo "agora: db:push failed, the start page may have no state of its own"
     echo "agora: next dev on port $AGORA_PORT, at $AGORA_URL"
     npm run dev
+  }
+
+  # agora_images: the Agora's prebuilt images (flowkraft/datapallas-agora:<version>-<service>), built once per build from
+  # the docker bundle's agora (the files datapallas-server-docker.zip ships), from the layer cache when nothing changed,
+  # and the record of their sources (LOG_DIR/app-images, as app_images_refresh keeps it): the release's proofs then run
+  # these very images, and the release keeps and pushes them (asbl/ci/release-agora-images.sh)
+  agora_images() {
+    local d=asbl/target/package/verified-docker/DataPallas/_apps/flowkraft/agora folder=flowkraft/agora
+    [ -f "$d/docker-compose.yml" ] || { echo "!!! agora: $d/docker-compose.yml is missing (assemble)"; return 1; }
+    app_pinned_images_build "$d" "the build of $SHA" all || return 1
+    mkdir -p "$LOG_DIR/app-images" && app_sources_key HEAD "$folder" > "$LOG_DIR/app-images/$(echo "$folder" | tr / +).key"
+    echo "AGORA_IMAGES $(app_built_images "$d" pinned | cut -d' ' -f2 | tr '\n' ' ')"
   }
 
   # A unique tag per build, so a publish can name exactly this image (DockerAssembler re-points
@@ -4477,6 +4555,7 @@ HTML
   step 5 tag_image
   step 6 trivy_scan
   step 7 old_server_images_drop
+  step 8 agora_images
   echo ""
   echo "PIPELINE_RESULT=SUCCESS  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   exit 0

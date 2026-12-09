@@ -218,7 +218,8 @@ git -C "$SCRATCH/origin.git" update-ref refs/heads/main "$C"
 git clone -q --shared --no-checkout "$SCRATCH/origin.git" "$SANDBOX"
 git -C "$SANDBOX" sparse-checkout set --no-cone /asbl/ci/ /frend/reporting/e2e/ /pom.xml /bkend/server/pom.xml /argus/api-contracts/pom.xml /frend/reporting/package.json \
   /frend/reporting/package-lock.json /frend/reporting/app/package.json /frend/reporting/app/package-lock.json \
-  /bkend/reporting/src/main/external-resources/template/config/burst/settings.xml
+  /bkend/reporting/src/main/external-resources/template/config/burst/settings.xml \
+  /asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/docker-compose.yml
 git -C "$SANDBOX" checkout -q main
 cp -a asbl/ci/. "$SANDBOX/asbl/ci/"
 # asbl/ci here not committed yet (while it is being changed): the sandbox commits it in its own scratch history, so its

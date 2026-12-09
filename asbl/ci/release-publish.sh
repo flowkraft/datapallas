@@ -34,9 +34,12 @@
 #       gate (release-state.sh version-check docker, whose version must be the build's), step 1's two lanes green on this
 #       commit; then the build's image <repo>:<version>-<commit> tagged and pushed as <repo>:<version> (never :latest;
 #       logged in with a throwaway DOCKER_CONFIG, so this host's own docker login is never touched) and the registry's
-#       digest read back; then asbl/dist/datapallas-server-docker.zip, the zip whose compose pins that tag, uploaded to
+#       digest read back; then the Agora's prebuilt images the release kept (datapallas-agora-images.tar in the kept folder,
+#       asbl/ci/release-agora-images.sh push): RELEASE_AGORA_REPO created public through Docker Hub's API when it is not
+#       there, each <version>-<service> tag pushed and its digest read back (users pull them when the public zip names
+#       them); then asbl/dist/datapallas-server-docker.zip, the zip whose compose pins that tag, uploaded to
 #       rehearsal/<version>-<commit>/ and checked by download. Records rehearsal.docker-stage (digest=, which version-check
-#       accepts as staged by a rehearsal, rehearsal=, sha256=). Exit 3 = nothing to release (nothing pushed). Before it
+#       accepts as staged by a rehearsal, agora= the Agora's digests, rehearsal=, sha256=). Exit 3 = nothing to release (nothing pushed). Before it
 #       pushes, the docker zips an earlier rehearsal left anywhere under rehearsal/ are deleted (the cleanup, below).
 #       RELEASE_COMMIT, RELEASE_PROVEN_IMAGE_ID and RELEASE_PROVEN_ZIP_SHA256 (set by release-docker.sh after its proofs):
 #       the build must be of that commit, the image that id and the zip that sha256, else nothing is pushed: what goes out
@@ -111,8 +114,9 @@
 # The commit is RELEASE_COMMIT (the full hash the list names). The credentials are the owner's root-only file
 # (decision OD3, 2026-10-22), sourced silently, never printed: DOCKERHUB_USER, DOCKERHUB_TOKEN, RCLONE_CONFIG (the path of
 # an rclone config with the 'backblaze' remote), CLOUDFLARE_PURGE_TOKEN, CLOUDFLARE_ZONE_ID.
-# RELEASE_PUBLISH_ENV, RELEASE_RCLONE_REMOTE, RELEASE_DOWNLOAD_BASE, RELEASE_IMAGE_REPO and RELEASE_CLOUDFLARE_API are
-# variables so a test can point them at a fixture (RELEASE_IMAGE_REPO: a local registry, e.g. localhost:5000/datapallas-server).
+# RELEASE_PUBLISH_ENV, RELEASE_RCLONE_REMOTE, RELEASE_DOWNLOAD_BASE, RELEASE_IMAGE_REPO, RELEASE_AGORA_REPO and
+# RELEASE_CLOUDFLARE_API are variables so a test can point them at a fixture (RELEASE_IMAGE_REPO: a local registry, e.g.
+# localhost:5000/datapallas-server).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 CALLER_PWD="$PWD"
@@ -122,6 +126,7 @@ RELEASE_PUBLISH_ENV="${RELEASE_PUBLISH_ENV:-/var/kraft-internalsystems/config/da
 RELEASE_RCLONE_REMOTE="${RELEASE_RCLONE_REMOTE:-backblaze:datapallas}"
 RELEASE_DOWNLOAD_BASE="${RELEASE_DOWNLOAD_BASE:-https://downloads.datapallas.com/file/datapallas}"
 RELEASE_IMAGE_REPO="${RELEASE_IMAGE_REPO:-flowkraft/datapallas-server}"
+RELEASE_AGORA_REPO="${RELEASE_AGORA_REPO:-flowkraft/datapallas-agora}"; export RELEASE_AGORA_REPO   # release-agora-images.sh's
 RELEASE_CLOUDFLARE_API="${RELEASE_CLOUDFLARE_API:-https://api.cloudflare.com/client/v4}"
 RELEASE_ARTIFACTS_DIR="${RELEASE_ARTIFACTS_DIR:-/var/kraft-internalsystems/logs/datapallas-ci/release-artifacts}"   # release-keep.sh's
 REHEARSAL_FOLDER=rehearsal   # where a rehearsal stages, <version>-<commit>/ inside; users never get it (before 2026-10-22: candidate)
@@ -441,7 +446,9 @@ upload_kept() {
     out=$(RELEASE_COMMIT="$c" bash "$HERE/release-state.sh" require "rehearsal.$ch"); rc=$?
     printf '%s\n' "$out"
     [ "$rc" = 0 ] || { refuse "rehearsal.$ch on ${c:0:8} does not name each part its upload waits for green: $(printf '%s\n' "$out" | grep -m1 '^  RED' | sed 's/^  RED *//')"; return 1; }
-    want=$(sed -n "s/^$ch\.file=\([^ ]*\) size=[0-9]* sha256=\([0-9a-f]*\)$/\1:\2/p" "$f/MANIFEST.txt" | sort | tr '\n' ' ')
+    # the files the channel uploads; the kept Agora images (docker) are checked and pushed by stage-docker
+    want=$(sed -n "s/^$ch\.file=\([^ ]*\) size=[0-9]* sha256=\([0-9a-f]*\)$/\1:\2/p" "$f/MANIFEST.txt" |
+      grep -E "^($(channel_files "$ch" | sed 's/\./\\./g; s/ /|/g')):" | sort | tr '\n' ' ')
     if [ "$ch" = docker ]; then
       got="datapallas-server-docker.zip:$(rec rehearsal.docker zip_sha256) "
       [ "$got" = "$want" ] || got="$(rec rehearsal.docker-stage sha256) "
@@ -617,19 +624,23 @@ preflight() {
       if [ -n "$reg" ]; then
         echo "NOTE the push right on $RELEASE_IMAGE_REPO is not asked: it names another registry than Docker Hub ($reg)"
       else
-        # the token service grants only the actions the token may do; the credentials go to curl on stdin, never on its command line
-        out=$(printf 'user = "%s:%s"\n' "$DOCKERHUB_USER" "$DOCKERHUB_TOKEN" |
-          curl -sS --max-time 30 -K - "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$RELEASE_IMAGE_REPO:pull,push" 2>/dev/null)
-        if printf '%s' "$out" | R="$RELEASE_IMAGE_REPO" python3 -c '
+        # the server's repository and the Agora's (the latter created through Docker Hub's API at the first release's push,
+        # with the same token: release-agora-images.sh)
+        for repo in "$RELEASE_IMAGE_REPO" "$RELEASE_AGORA_REPO"; do
+          # the token service grants only the actions the token may do; the credentials go to curl on stdin, never on its command line
+          out=$(printf 'user = "%s:%s"\n' "$DOCKERHUB_USER" "$DOCKERHUB_TOKEN" |
+            curl -sS --max-time 30 -K - "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull,push" 2>/dev/null)
+          if printf '%s' "$out" | R="$repo" python3 -c '
 import base64, json, os, sys
 t = json.load(sys.stdin).get("token", "")
 p = t.split(".")[1]
 claims = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
 sys.exit(0 if any(a.get("name") == os.environ["R"] and "push" in a.get("actions", []) for a in claims.get("access", [])) else 1)' 2>/dev/null; then
-          ok "DOCKERHUB_TOKEN may push $RELEASE_IMAGE_REPO (asked of Docker Hub's token service; nothing pushed)"
-        else
-          missing "the push right on $RELEASE_IMAGE_REPO for DOCKERHUB_TOKEN: give the token Read & Write (Docker Hub, Account settings, Personal access tokens) and make DOCKERHUB_USER a member who may push that repository"
-        fi
+            ok "DOCKERHUB_TOKEN may push $repo (asked of Docker Hub's token service; nothing pushed)"
+          else
+            missing "the push right on $repo for DOCKERHUB_TOKEN: give the token Read & Write (Docker Hub, Account settings, Personal access tokens) and make DOCKERHUB_USER a member who may push that repository"
+          fi
+        done
       fi
     else
       echo "NOT CHECKED docker login and the push right on $RELEASE_IMAGE_REPO: they need DOCKERHUB_USER and DOCKERHUB_TOKEN above"
@@ -782,9 +793,11 @@ for k, v in (json.load(sys.stdin).get(os.environ["R"]) or {}).items():
     [ -z "${RELEASE_PROVEN_ZIP_SHA256:-}" ] || [ "$(sha_of "$zip")" = "$RELEASE_PROVEN_ZIP_SHA256" ] ||
       fail "$zip is not the zip the proofs installed (sha256 $(sha_of "$zip" | cut -c1-16)..., proven ${RELEASE_PROVEN_ZIP_SHA256:0:16}...): nothing pushed"
     folder="$REHEARSAL_FOLDER/$v-${c:0:8}"
+    kept="${RELEASE_KEPT_DIR:-$RELEASE_ARTIFACTS_DIR/$v-${c:0:8}}"   # the Agora's images the rehearsal kept
     if [ "$UPLOAD" != yes ]; then
       would "rclone lsf -R $RELEASE_RCLONE_REMOTE/$REHEARSAL_FOLDER/, then rclone deletefile --b2-hard-delete each $(channel_files docker) an earlier rehearsal left there  -> those files gone from the bucket"
       would "docker tag $RELEASE_IMAGE_REPO:$tag $RELEASE_IMAGE_REPO:$v && docker push $RELEASE_IMAGE_REPO:$v  -> Docker Hub ($RELEASE_IMAGE_REPO:$v, never :latest), its digest read back"
+      UPLOAD=no bash "$HERE/release-agora-images.sh" push "$v" "$kept" | sed "s/^AGORA_WOULD /UPLOAD=no  would run: /"
       would "rclone copyto $zip $RELEASE_RCLONE_REMOTE/$folder/datapallas-server-docker.zip  -> $RELEASE_DOWNLOAD_BASE/$folder/datapallas-server-docker.zip, then checked by download"
       echo "RELEASE_STAGE SKIPPED UPLOAD=no: nothing pushed, deleted or uploaded, no credential read, rehearsal.docker-stage not recorded"
       exit 0
@@ -804,12 +817,22 @@ for k, v in (json.load(sys.stdin).get(os.environ["R"]) or {}).items():
     [ "$rc" = 0 ] && [ -n "$pushed" ] || fail "docker push $RELEASE_IMAGE_REPO:$v failed"
     digest="$pushed"
     got=$(docker buildx imagetools inspect "$RELEASE_IMAGE_REPO:$v" 2>/dev/null | sed -n 's/^Digest: *\(sha256:[0-9a-f]\{64\}\)$/\1/p' | head -1)
+    agora_out=""; agora_rc=1
+    if [ "$got" = "$pushed" ]; then
+      # logged in still; the API's credentials in the environment of that one script, never on a command line
+      agora_out=$(DOCKERHUB_USER="${DOCKERHUB_USER:-}" DOCKERHUB_TOKEN="${DOCKERHUB_TOKEN:-}" UPLOAD=yes \
+        bash "$HERE/release-agora-images.sh" push "$v" "$kept" 2>&1); agora_rc=$?
+    fi
     docker logout ${reg:+"$reg"} >/dev/null 2>&1; rm -rf "$DOCKER_CONFIG"
     [ "$got" = "$pushed" ] || fail "the registry's $RELEASE_IMAGE_REPO:$v is ${got:-unreadable}, not the pushed $pushed"
     echo "STAGE  $RELEASE_IMAGE_REPO:$v  pushed, the registry has it: $digest"
+    printf '%s\n' "$agora_out"
+    [ "$agora_rc" = 0 ] || fail "the Agora's images were not all pushed (above)"
+    agora_digests=$(printf '%s\n' "$agora_out" | sed -n 's/^AGORA_DIGESTS=//p' | tail -1)
+    echo "STAGE  $RELEASE_AGORA_REPO:$v-<service>  pushed, the registry has each: $agora_digests"
     upload_checked "$zip" "$folder" || fail "the docker zip was not staged in $folder/ (above)"
     RELEASE_COMMIT="$c" bash "$HERE/release-state.sh" record rehearsal.docker-stage PASS "version=$v" \
-      "image=$RELEASE_IMAGE_REPO:$v" "digest=$digest" "rehearsal=$folder/" "sha256=datapallas-server-docker.zip:$(sha_of "$zip")" ||
+      "image=$RELEASE_IMAGE_REPO:$v" "digest=$digest" "agora=$agora_digests" "rehearsal=$folder/" "sha256=datapallas-server-docker.zip:$(sha_of "$zip")" ||
       fail "could not record rehearsal.docker-stage"
     echo "RELEASE_STAGE PASS $RELEASE_IMAGE_REPO:$v $digest, $folder/"
     ;;

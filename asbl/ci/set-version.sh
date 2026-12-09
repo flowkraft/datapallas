@@ -32,6 +32,7 @@ frend/reporting/package-lock.json|lock
 frend/reporting/app/package.json|pkg
 frend/reporting/app/package-lock.json|lock
 bkend/reporting/src/main/external-resources/template/config/burst/settings.xml|settings
+asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/docker-compose.yml|agora-images
 '
 
 # --- files that contain the same digits for an UNRELATED reason. Never edited. ----------------
@@ -81,6 +82,8 @@ for line in os.environ['FILES'].strip().splitlines():
         found = re.findall(r'(?m)^  "version": "([^"]+)"', text)[:1]
     elif kind == 'lock':
         found = sorted(set(re.findall(r'"version": "([^"]+)"', '\n'.join(text.split('\n')[:12]))))
+    elif kind == 'agora-images':
+        found = sorted(set(re.findall(r'(?m)^    image: flowkraft/datapallas-agora:([^-\s]+)-', text)))
     else:
         found = re.findall(r'<version>([^<]+)</version>', text)[:1]
     print('%s %s' % (','.join(found) or '?', path))
@@ -149,6 +152,11 @@ def edit(path, kind):
         return n
     elif kind == 'settings':
         pat, repl, want = r'(<version>)%s(</version>)' % re.escape(OLD), r'\g<1>%s\g<2>' % NEW, 1
+    elif kind == 'agora-images':
+        # the Agora's prebuilt images, flowkraft/datapallas-agora:<version>-<service>: every one of them, so none is left
+        # on another version (its tag on Docker Hub is the release's)
+        pat = r'(?m)^(    image: flowkraft/datapallas-agora:)%s(-)' % re.escape(OLD)
+        repl, want = r'\g<1>%s\g<2>' % NEW, len(re.findall(r'(?m)^    image: flowkraft/datapallas-agora:', text)) or 1
     else:
         print('FAIL  %s: unknown kind %s' % (path, kind)); rc = 1; return 0
 
