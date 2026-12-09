@@ -157,7 +157,7 @@ export function resultTable(rows: Record<string, unknown>[]): {
  */
 export function failureText(message: string): string {
   const text = (message ?? "").trim();
-  if (!text) return "The query failed, and the server gave no reason.";
+  if (!text) return "The query ended in an error, and the server gave no reason.";
   let body: unknown = null;
   try {
     body = JSON.parse(text);
@@ -183,7 +183,7 @@ export function failureText(message: string): string {
  */
 export function askAboutSql(sql: string, error?: string): string {
   const fenced = "```sql\n" + sql.trim() + "\n```";
-  return error ? `${fenced}\nIt failed with: ${error}` : fenced;
+  return error ? `${fenced}\nIt gave this error: ${error}` : fenced;
 }
 
 /** The panes' sizes in pixels: the tables' first width, and the least each pane keeps when a handle is dragged (the SQL

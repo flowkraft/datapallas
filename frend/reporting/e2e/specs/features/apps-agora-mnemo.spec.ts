@@ -75,7 +75,7 @@ test.describe('Agora: Finding Mnemo (Mnemosyne)', () => {
       .elementAttributeShouldHaveValue('#sql-panel-status', 'data-state', 'failed')
       .waitOnElementToContainText('#sql-panel-error', LESSON.groupByError)
       .click('#btn-sql-panel-ask')
-      .waitOnInputValueToContainText('#chat-input-textarea', 'It failed with:')
+      .waitOnInputValueToContainText('#chat-input-textarea', 'It gave this error:')
       .addToChatInput(LEO.whatDidIMiss)
       .askOnChatPage()
       .scriptShouldHaveAnswered('what-did-i-miss')

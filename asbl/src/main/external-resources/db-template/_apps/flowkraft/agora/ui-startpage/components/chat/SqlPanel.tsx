@@ -319,7 +319,7 @@ export function SqlPanel({ agentName, connectionCode, dbType, onAskAgent, onColl
               {run?.state === "running" && [run.label, "running…"].filter(Boolean).join(" · ")}
               {run?.state === "done" &&
                 [run.label, `${run.rowCount} row${run.rowCount === 1 ? "" : "s"}`, `${run.ms.toFixed(0)} ms`].filter(Boolean).join(" · ")}
-              {run?.state === "failed" && [run.label, "failed"].filter(Boolean).join(" · ")}
+              {run?.state === "failed" && [run.label, "error"].filter(Boolean).join(" · ")}
             </span>
             <button
               id="btn-sql-panel-rows"

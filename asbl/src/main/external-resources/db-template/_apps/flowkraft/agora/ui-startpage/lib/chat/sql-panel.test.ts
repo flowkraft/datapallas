@@ -85,12 +85,12 @@ test("failure text: the server's reason, plainly", () => {
     "Not allowed: This plan allows 2 connections.");
   assert.match(failureText(JSON.stringify({ status: 403, error: "Forbidden" })), /^Not allowed: running SQL needs the report author role/);
   assert.equal(failureText(JSON.stringify({ status: 500, error: "Internal Server Error", message: "no such table: x" })), "no such table: x");
-  assert.equal(failureText("  "), "The query failed, and the server gave no reason.");
+  assert.equal(failureText("  "), "The query ended in an error, and the server gave no reason.");
 });
 
 test("ask about the SQL: the SQL and the error, never a row", () => {
   assert.equal(askAboutSql(" SELECT 1 "), "```sql\nSELECT 1\n```");
-  assert.equal(askAboutSql("SELECT x FROM t", "no such column: x"), "```sql\nSELECT x FROM t\n```\nIt failed with: no such column: x");
+  assert.equal(askAboutSql("SELECT x FROM t", "no such column: x"), "```sql\nSELECT x FROM t\n```\nIt gave this error: no such column: x");
 });
 
 test("paneWidth: the pointer's place, kept between the least and the most; the least wins with no room for both", () => {

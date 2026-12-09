@@ -55,7 +55,7 @@ export function tutorTurn(question: string, db: ConnectedDatabase | null): strin
     "Nothing you write runs by itself here. The person runs SQL themselves, in the SQL panel beside this chat, on " +
       "this database, and you do not see their rows unless they paste them. So: let them write the query when that is " +
       "what they are learning, or give one for them to run; ask what they got; review what they ran. A ```sql block " +
-      'followed by "It failed with:" is a query they ran and the error it gave.',
+      'followed by "It gave this error:" is a query they ran and the error it gave.',
   );
   return lines.join("\n");
 }
