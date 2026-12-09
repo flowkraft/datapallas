@@ -40,13 +40,14 @@ async function answerTheAgoraStart(page: Page, progress: { text: string; needsBu
   return startsAsked;
 }
 
-/** Clicks the Agora card's Start and waits for its Starting button and the line beside it. */
+/** Clicks the Agora card's Start, answers its question Yes, and waits for its Starting button and the line beside it. */
 async function startTheAgora(page: Page, line: string): Promise<void> {
   await new FluentTester(page).gotoApps();
   const button = page.locator(`#btnStartStop_${AGORA_CARD}`);
   await button.scrollIntoViewIfNeeded();
   await expect(button).toHaveText(/^\s*Start\s*$/, { timeout: Constants.DELAY_TEN_SECONDS });
-  await button.click();
+  // Start asks first ('Start ...? Be patient ...'): Yes
+  await new FluentTester(page).click(`#btnStartStop_${AGORA_CARD}`).clickYesDoThis();
   await expect(button).toHaveText(/Starting/, { timeout: Constants.DELAY_TEN_SECONDS });
   await expect(page.locator(`#startProgress_${AGORA_CARD}`)).toContainText(line, { timeout: Constants.DELAY_TEN_SECONDS });
 }
