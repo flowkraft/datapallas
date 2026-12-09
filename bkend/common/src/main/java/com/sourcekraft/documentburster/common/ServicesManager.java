@@ -1094,6 +1094,44 @@ public class ServicesManager {
 	}
 
 	/**
+	 * The DataPallas server has just started: when the Agora runs without code-server, code-server is set up again in
+	 * the background, as the Agora's start does. Its setup belongs to the server that started it, so a server closed
+	 * while code-server was still being downloaded or built left it unfinished, and nothing else would finish it
+	 * before the Agora's next start: its Code Server tabs would wait until then. Nothing happens when the Agora is not
+	 * running, nor when Docker cannot tell; it never throws.
+	 */
+	public static void setUpCodeServerIfTheAgoraRunsWithoutIt() {
+		try {
+			Path composeFile = Paths.get(getComposePath(CodeServerSetup.AGORA_SERVICE));
+			if (!Files.isRegularFile(composeFile)) {
+				return;
+			}
+			Path workingDir = composeFile.getParent();
+			String composeFileName = composeFile.getFileName().toString();
+			Map<String, String> env = new HashMap<>(System.getenv());
+			List<String> ps = new ArrayList<>(List.of("docker", "compose"));
+			addHostProjectDirectory(ps, workingDir);
+			ps.addAll(List.of("-f", composeFileName, "ps", "--status", "running", "--services"));
+			ProcessResult running = new ProcessExecutor().command(ps).directory(workingDir.toFile()).environment(env)
+					.readOutput(true).timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
+			if (running.getExitValue() != 0) {
+				log.info("Could not tell whether the Agora runs without code-server (docker compose ps ended with exit code {})",
+						running.getExitValue());
+				return;
+			}
+			if (CodeServerSetup.agoraRunsWithoutCodeServer(running.getOutput().getLinesAsUTF8())) {
+				log.info("The Agora runs without code-server: setting code-server up again");
+				setUpCodeServer(workingDir, composeFileName, env, false);
+			}
+		} catch (Exception e) {
+			if (e instanceof InterruptedException) {
+				Thread.currentThread().interrupt();
+			}
+			log.info("Could not tell whether the Agora runs without code-server: {}", e.toString());
+		}
+	}
+
+	/**
 	 * Whether {@code up <service>} would first have to build or download an image: one of the images of the service
 	 * and of all it depends on ({@link ComposeImages}) is not on this Docker. False when Docker cannot tell: the start
 	 * then goes on as before and its own output says what is wrong.

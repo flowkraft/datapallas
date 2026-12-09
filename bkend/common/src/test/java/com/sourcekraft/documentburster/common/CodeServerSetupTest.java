@@ -38,6 +38,17 @@ public class CodeServerSetupTest {
 	}
 
 	@Test
+	public void aServerThatStartsSetsCodeServerUpAgainOnlyWhenTheAgoraRunsWithoutIt() {
+		assertTrue(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("chat2db", "agora-frend", "letta-code")));
+		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("agora-frend", "code-server")));
+		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("chat2db", "letta-code")));
+		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of()));
+		// Compose's warnings come on the same output: they are no service
+		assertTrue(CodeServerSetup.agoraRunsWithoutCodeServer(
+				List.of("WARN[0000] The \"X\" variable is not set. Defaulting to a blank string.", " agora-frend ")));
+	}
+
+	@Test
 	public void aSetupSaysItIsGoingAndThenThatCodeServerIsUp() throws Exception {
 		CodeServerSetup.start(agora, List.of("sh", "-c", "sleep 1; echo Container datapallas-agora-code-server Started"),
 				System.getenv(), true);

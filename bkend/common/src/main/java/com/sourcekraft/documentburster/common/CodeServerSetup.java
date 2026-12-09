@@ -29,6 +29,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  *
  * <p>Stopping the Agora ends a setup still going ({@link #stop}) before its {@code docker compose down}, so no
  * code-server comes up after the Agora is down.
+ *
+ * <p>A setup belongs to the server that started it. A server that starts while the Agora runs without code-server
+ * (the last one was closed before its setup ended) sets it up again
+ * ({@link ServicesManager#setUpCodeServerIfTheAgoraRunsWithoutIt}).
  */
 final class CodeServerSetup {
 
@@ -87,6 +91,21 @@ final class CodeServerSetup {
 			log.error("Could not start setting up code-server in {}: {}", key, e.toString());
 			write(key, state("failed", downloadsOrBuildsImage, StartProgress.reason(e)));
 		}
+	}
+
+	/**
+	 * From the lines of {@code docker compose ps --status running --services} (Compose's warnings may come with them):
+	 * the Agora runs and code-server does not.
+	 */
+	static boolean agoraRunsWithoutCodeServer(List<String> runningServices) {
+		boolean agora = false;
+		boolean codeServer = false;
+		for (String line : runningServices) {
+			String service = line.trim();
+			agora |= AGORA_SERVICE.equals(service);
+			codeServer |= SERVICE.equals(service);
+		}
+		return agora && !codeServer;
 	}
 
 	/** One stream of the setup's output (stdout and stderr each need their own): logged, its last line kept. */
