@@ -149,8 +149,8 @@ PS_NAME=nobuild; win_app_images_drop "$R1" "$R2"
 check "the images named: \$noBuild = @('<ref>','<ref>'); none: @()" bash -c 'grep -qxF "\$noBuild = @('"'"'$2'"'"','"'"'$3'"'"')" "$0" && grep -qxF "\$noBuild = @()" "$1"' "$SCRATCH/ps-nobuild" "$SCRATCH/ps-build" "$R1" "$R2"
 check "  Build-Pinned leaves out only the services whose image is named, says so, then builds the rest" \
   bash -c 'grep -qF "\$loaded = @(\$services | Where-Object { \$noBuild -contains \$config.services.\$_.image })" "$0" && grep -qF "\$services = @(\$services | Where-Object { \$loaded -notcontains \$_ })" "$0" && a=$(grep -n "\"WIN_APP_IMAGE_NOT_BUILT=.*a release runs the images" "$0" | cut -d: -f1); b=$(grep -n "docker compose build -q @services" "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ! sed -n "${a}p" "$0" | grep -q "return"' "$SCRATCH/ps-nobuild"
-check "  and the services whose build context has no Dockerfile (a seed's overrides), said, before the build" \
-  bash -c 'grep -qF "(Test-Path -LiteralPath (Join-Path \$b.context" "$0" && grep -qF "\$services = @(\$services | Where-Object { \$seeded -notcontains \$_ })" "$0" && a=$(grep -n "\"WIN_APP_IMAGE_NOT_BUILT=.*a seed.s overrides" "$0" | cut -d: -f1); b=$(grep -n "docker compose build -q @services" "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]' "$SCRATCH/ps-nobuild"
+check "  only the Agora's images are built in place, the others left to compose at the app's start" \
+  bash -c 'grep -qF "Where-Object { \$_.Value.build -and \$_.Value.image -like '"'"'flowkraft/datapallas-agora:*'"'"' }" "$0" && ! grep -q "seeded" "$0"' "$SCRATCH/ps-nobuild"
 
 echo "---- 5. the callers ----"
 e2e=$(function_from_dp_ci win_docker_e2e)

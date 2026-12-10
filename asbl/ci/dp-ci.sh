@@ -1763,37 +1763,36 @@ app_images_plan() {
 
 # app_built_images <compose folder> [pinned|local]: the images compose builds there, one per service with a build: the
 # one the service names (image:, the Agora's prebuilt flowkraft/datapallas-agora:<version>-<service>), else
-# <project>-<service>. pinned: only the services that name theirs, as "<service> <image>" lines, "<service> <image>
-# no-dockerfile" when its build context has no Dockerfile (a seed's _custom/overrides: the app's seed copies its
-# blueprint's sources and Dockerfile around it, and compose builds the image at the app's start); local: only the others.
+# <project>-<service>. pinned: only the services that name theirs, as "<service> <image>" lines; local: only the others.
 app_built_images() {
   (cd "$1" && docker compose config --format json 2>/dev/null) | WHICH="${2:-}" python3 -c 'import json, os, sys
 c = json.load(sys.stdin)
 built = [(s, v.get("image") or c["name"] + "-" + s, "image" in v) for s, v in c["services"].items() if "build" in v]
 which = os.environ["WHICH"]
-def here(b):
-    b = b if isinstance(b, dict) else {"context": b}
-    return "dockerfile_inline" in b or os.path.isfile(os.path.join(b.get("context") or ".", b.get("dockerfile") or "Dockerfile"))
 if which == "pinned":
-    print("\n".join(s + " " + i + ("" if here(c["services"][s]["build"]) else " no-dockerfile") for s, i, named in built if named))
+    print("\n".join(s + " " + i for s, i, named in built if named))
 else:
     print(*(i for _, i, named in built if which != "local" or not named))'
 }
 
-# app_pinned_images_build <compose folder> <why>: builds each image a service names (image:) and that is missing, or every
-# one with "all". Compose pulls a missing image a service names before it builds it, and Docker Hub has the release's
-# Agora images under the same <version>-<service> tags as a later commit of that version: a lane must run the images of
-# its own sources, so it builds them first (from the layer cache when nothing changed). clean (4th argument, a release's
+# app_pinned_images_build <compose folder> <why>: builds each of the Agora's images a service names
+# ($RELEASE_AGORA_REPO:<version>-<service>) that is missing, or every one with "all". Compose pulls a missing image a
+# service names before it builds it, and Docker Hub has the release's Agora images under the same <version>-<service> tags
+# as a later commit of that version: a lane must run the images of its own sources, so it builds them first (from the
+# layer cache when nothing changed). Only the Agora's: the other images a service names (bkend-boot-groovy-playground:latest,
+# billing-portal-bkend:latest) are on no registry, and compose builds them at the app's start, as it always did; built
+# here, billing-portal-bkend's stopped 16.7.3's docker-server lanes (its compose file is a seed's _custom/overrides,
+# copied into its blueprint at the app's seed: it has no Dockerfile where it sits). clean (4th argument, a release's
 # build, RELEASE_CLEAN_BUILD): every base image pulled fresh and no layer cache (--pull --no-cache).
 app_pinned_images_build() {
-  local dir=$1 why=$2 all=${3:-} clean=${4:-} pinned service image built services="" seeded="" flags="-q"
+  local dir=$1 why=$2 all=${3:-} clean=${4:-} pinned service image services="" flags="-q"
   pinned=$(app_built_images "$dir" pinned) || { echo "!!! apps: the compose file in $dir does not load"; return 1; }
-  while read -r service image built; do
+  while read -r service image; do
     [ -n "$service" ] || continue
+    case "$image" in "${RELEASE_AGORA_REPO:-flowkraft/datapallas-agora}":*) ;; *) continue ;; esac
     [ -n "$all" ] || ! docker image inspect "$image" >/dev/null 2>&1 || continue
-    if [ "$built" = no-dockerfile ]; then seeded+=" $service"; else services+=" $service"; fi
+    services+=" $service"
   done <<< "$pinned"
-  [ -z "$seeded" ] || echo "APP_IMAGE_NOT_BUILT=$(basename "$dir"):$seeded ($why): no Dockerfile in its build context here, a seed's overrides; built at the app's start, from its seeded folder"
   [ -n "$services" ] || return 0
   [ "$clean" != clean ] || flags="--pull --no-cache -q"
   # shellcheck disable=SC2086  # service names, one word each; the flags, words
@@ -1803,10 +1802,10 @@ app_pinned_images_build() {
 }
 
 # app_images_refresh <_apps folder> <commit>: app_images_plan on this host's Docker, for the bundle's _apps; the records
-# are in LOG_DIR, which the CI container mounts at the same path. The images an app's services name (the Agora's) are not
+# are in LOG_DIR, which the CI container mounts at the same path. The Agora's images an app's services name are not
 # removed but built again from these sources (app_pinned_images_build): when they changed, and when one is missing (from
 # the layer cache, so the same sources give the very same image); a failed build stops the lane rather than let compose
-# pull the published one.
+# pull the published one. The other images a service names are left to compose, at the app's start.
 app_images_refresh() {
   local apps=$1 records="$LOG_DIR/app-images" record what folder old new why built present left image
   mkdir -p "$records" || return 1
@@ -1837,11 +1836,12 @@ app_images_refresh() {
 
 # win_app_images_drop [<image>...]: app_images_refresh on the VM, for the commit the lane tests (WIN_LANE_COMMIT, from win_sync_repo);
 # the images named (a release's Windows Docker proof: the Agora's) are not built, step 2's are loaded instead
-# (win_agora_images_load); every other image a service names is built as before;
+# (win_agora_images_load); the others are built as before;
 # the repository's _apps folders give the same compose project names as the bundle's and the testground's copies. As there,
-# the images an app's services name (the Agora's flowkraft/datapallas-agora:<version>-<service>) are not removed but built
+# the Agora's images an app's services name (flowkraft/datapallas-agora:<version>-<service>) are not removed but built
 # again from the sources when they changed, and built when missing, so the lane never runs the release's from Docker Hub; a failed build is
-# said (WIN_APP_IMAGE_BUILD_FAILED) and the lane goes on, as before this, to build them at the app's start.
+# said (WIN_APP_IMAGE_BUILD_FAILED) and the lane goes on, as before this, to build them at the app's start. The other
+# images a service names are left to compose, at the app's start.
 win_app_images_drop() {
   local records plan
   records=$(win_ps 2>/dev/null <<'PS' | tr -d '\r'
@@ -1865,13 +1865,9 @@ function Config-Of($dir) {
   $c
 }
 function Build-Pinned($dir, $folder, $config, $why, $all) {
-  $services = @($config.services.PSObject.Properties | Where-Object { $_.Value.build -and $_.Value.image } |
+  $services = @($config.services.PSObject.Properties |
+    Where-Object { $_.Value.build -and $_.Value.image -like 'flowkraft/datapallas-agora:*' } |
     Where-Object { $all -or -not (Test-Image $_.Value.image) } | ForEach-Object { $_.Name })
-  # a seed's _custom/overrides has no Dockerfile in its build context: compose builds it at the app's start, seeded
-  $seeded = @($services | Where-Object { $b = $config.services.$_.build; -not ($b.dockerfile_inline -or
-    (Test-Path -LiteralPath (Join-Path $b.context $(if ($b.dockerfile) { $b.dockerfile } else { 'Dockerfile' })))) })
-  if ($seeded) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($seeded -join ' ') ($why): no Dockerfile in its build context here, a seed's overrides; built at the app's start, from its seeded folder" }
-  $services = @($services | Where-Object { $seeded -notcontains $_ })
   $loaded = @($services | Where-Object { $noBuild -contains $config.services.$_.image })
   if ($loaded) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($loaded -join ' ') ($why): a release runs the images its step 2 built, loaded next" }
   $services = @($services | Where-Object { $loaded -notcontains $_ })

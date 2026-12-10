@@ -72,6 +72,18 @@ check "  APP_IMAGE_BUILT says clean" grep -q 'APP_IMAGE_BUILT=.*clean: base imag
 : > "$CALLS"
 app_pinned_images_build "$SCRATCH/agora" "why" all > "$SCRATCH/out" 2>&1
 check "a test run: the layer cache (got: $(cat "$CALLS"))" [ "$(cat "$CALLS")" = "docker compose build -q ui-startpage key-proxy" ]
+# another app's named image (a seed's _custom/overrides: billing-portal-bkend:latest, no Dockerfile where it sits)
+app_built_images() { printf 'key-proxy flowkraft/datapallas-agora:9.9.9-key-proxy\nbilling-portal-bkend billing-portal-bkend:latest\nplay bkend-boot-groovy-playground:latest\n'; }
+for mode in all missing; do
+  : > "$CALLS"
+  IMAGE_PRESENT=no app_pinned_images_build "$SCRATCH/agora" "why" "$([ "$mode" = all ] && echo all)" > "$SCRATCH/out" 2>&1; rc=$?
+  check "only the Agora's images, $mode: exit 0, the others left to compose at the app's start (got: rc $rc $(cat "$CALLS"))" [ "$rc:$(cat "$CALLS")" = "0:docker compose build -q key-proxy" ]
+done
+: > "$CALLS"
+app_built_images() { printf 'billing-portal-bkend billing-portal-bkend:latest\n'; }
+IMAGE_PRESENT=no app_pinned_images_build "$SCRATCH/agora" "why" > "$SCRATCH/out" 2>&1; rc=$?
+check "no Agora image: exit 0, nothing built, nothing said (got: rc $rc $(cat "$CALLS") $(cat "$SCRATCH/out"))" [ "$rc:$(cat "$CALLS")$(cat "$SCRATCH/out")" = "0:" ]
+app_built_images() { printf 'ui-startpage flowkraft/datapallas-agora:9.9.9-ui-startpage\nkey-proxy flowkraft/datapallas-agora:9.9.9-key-proxy\n'; }
 
 echo "---- 3. agora_images ----"
 mkdir -p "$SCRATCH/repo/asbl/target/package/verified-docker/DataPallas/_apps/flowkraft/agora"
