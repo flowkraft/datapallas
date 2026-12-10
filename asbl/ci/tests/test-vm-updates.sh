@@ -94,10 +94,10 @@ check "the dispatch: vm-updates <name> hold|let-go" bash -c 'grep -q "^    vm-up
 
 echo "---- 5. the orchestrator ----"
 orch=asbl/ci/jenkins/release-orchestrator.sh
-track=$(awk '/^vm_lanes_track\(\) \{/,/^}/' "$orch")
-check "held after the disk check, before the first lane" \
-  bash -c 'd=$(grep -n "machines_vm_disk_ready \"\$v\" release" <<< "$0" | cut -d: -f1); h=$(grep -n "machines_vm_updates hold \"\$v\"" <<< "$0" | cut -d: -f1); b=$(grep -n "for lane in \$(machines_lanes_of" <<< "$0" | tail -1 | cut -d: -f1); [ -n "$d" ] && [ -n "$h" ] && [ -n "$b" ] && [ "$d" -lt "$h" ] && [ "$h" -lt "$b" ]' "$track"
-check "  only when the disk passed, and a refusal reds the lanes" bash -c 'grep -B4 "machines_vm_updates hold" <<< "$0" | grep -q "if ! grep -q .\^REFUSED. \"\$PARTS/.vm-\$v-disk\"" && grep -q "machines_vm_updates hold .*>> \"\$PARTS/.vm-\$v-disk\"" <<< "$0"' "$track"
+track=$(awk '/^vm_ready\(\) \{/,/^}/' "$orch")
+check "held after the disk check (vm_ready, which both tracks call before their first lane: test-vm-disk.sh)" \
+  bash -c 'd=$(grep -n "machines_vm_disk_ready \"\$v\" release" <<< "$0" | cut -d: -f1); h=$(grep -n "machines_vm_updates hold \"\$v\"" <<< "$0" | cut -d: -f1); [ -n "$d" ] && [ -n "$h" ] && [ "$d" -lt "$h" ]' "$track"
+check "  only when the disk passed, and a refusal is vm_ready's (its lanes red)" bash -c 'grep -B4 "machines_vm_updates hold" <<< "$0" | grep -q "if ! grep -q .\^REFUSED. \"\$PARTS/.vm-\$v-disk\"" && grep -q "machines_vm_updates hold .*>> \"\$PARTS/.vm-\$v-disk\"" <<< "$0"' "$track"
 check "  written in started.txt (kind updates, real runs only)" bash -c 'grep -q "\[ \"\$DRY\" = yes \] || printf .*updates-%s.tupdates.t%s.treal" <<< "$0"' "$track"
 # vm_updates_let_go run on its own: once, and only when started.txt names the hold
 eval "$(awk '/^vm_updates_let_go\(\) \{/,/^}/' "$orch")"

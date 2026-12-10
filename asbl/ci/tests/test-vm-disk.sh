@@ -106,10 +106,12 @@ check "a running VM short: refused=1" [ "$(press_one "DISK c_free=5.0 vhdx=10.0 
 check "a running VM fine: refused=0" [ "$(press_one "DISK c_free=15.0 vhdx=119.0 docker_used=2.0 reclaimable=0.0 docker=yes")" = refused=0 ]
 
 echo "---- 7. the callers ----"
-track=$(awk '/^vm_lanes_track\(\) \{/,/^}/' asbl/ci/jenkins/release-orchestrator.sh)
-check "the orchestrator: release mode before the first lane" \
-  bash -c 'a=$(grep -n "machines_vm_disk_ready \"\$v\" release" <<< "$0" | cut -d: -f1); b=$(grep -n "for lane in \$(machines_lanes_of" <<< "$0" | tail -1 | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]' "$track"
-check "  its lanes red on REFUSED, then return" bash -c 'grep -q "grep -q .\^REFUSED. \"\$PARTS/.vm-\$v-disk\"" <<< "$0" && grep -A8 "grep -q .\^REFUSED. \"\$PARTS/.vm-\$v-disk\"" <<< "$0" | grep -q "vm_red \"\$VM_WHY\""' "$track"
+orch=asbl/ci/jenkins/release-orchestrator.sh
+ready=$(awk '/^vm_ready\(\) \{/,/^}/' "$orch")
+check "the orchestrator: vm_ready asks in release mode, 1 with VM_WHY on REFUSED" \
+  bash -c 'grep -q "machines_vm_disk_ready \"\$v\" release" <<< "$0" && grep -q "VM_WHY=\$(grep -m1 .\^REFUSED. \"\$PARTS/.vm-\$v-disk\"" <<< "$0" && tail -2 <<< "$0" | grep -q "return 1"' "$ready"
+check "  both tracks call it before their first lane, and red their lanes when it refuses" \
+  bash -c 't=$(awk "/^track_vm\\(\\) \\{/,/^}/" "$0"); m=$(awk "/^vm_lanes_track\\(\\) \\{/,/^}/" "$0"); grep -q "if ! vm_up a || ! vm_ready a; then" <<< "$t" && grep -A1 "if ! vm_up a || ! vm_ready a; then" <<< "$t" | grep -q "vm_red \"\$VM_WHY\"" && grep -q "if ! vm_up \"\$v\" || ! vm_ready \"\$v\"; then" <<< "$m" && grep -A1 "if ! vm_up \"\$v\" || ! vm_ready \"\$v\"; then" <<< "$m" | grep -q "vm_red \"\$VM_WHY\"" && a=$(grep -n "vm_ready \"\$v\"" <<< "$m" | cut -d: -f1) && b=$(grep -n "for lane in \$(machines_lanes_of" <<< "$m" | tail -1 | cut -d: -f1) && [ "$a" -lt "$b" ] && a=$(grep -n "vm_ready a" <<< "$t" | cut -d: -f1) && b=$(grep -n "run_part windows-pack" <<< "$t" | cut -d: -f1) && [ "$a" -lt "$b" ]' "$orch"
 check "dp-ci.sh's Docker lane: test mode outside a round" \
   bash -c 'awk "/^win_docker_e2e\\(\\) \\{/,/^}/" "$0" | grep -q "\[ -z \"\${RELEASE_PIN:-}\" \]; then win_vm_disk_test || return 2" && grep -q "^win_vm_disk_test() { bash \"\$REPO/asbl/ci/release-machines.sh\" vm-disk \"\${WIN_VM:-a}\" test; }" "$0"' asbl/ci/dp-ci.sh
 

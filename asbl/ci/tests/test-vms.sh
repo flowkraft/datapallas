@@ -286,8 +286,8 @@ parts() { awk -F'\t' '$1 == "part" { printf "%s%s:%s", s, $2, $4; s = " " }' "$R
 domains() { awk -F'\t' '$3 == "domain" { print $2 ":" $4 ":" $5 }' "$RUN/started.txt" | paste -sd' '; }
 vm_is win10-dev running 12; : > "$STUB/virsh-calls"
 dry_run running
-check "VM a running at 12 GB: green, no VM line, no domain line in started.txt (the dry run of before)" bash -c \
-  '[ "$1 $2" = "0 green" ] && ! grep -qE "^(WOULD   VM |WARN    VM |VM  )" "$3" && [ -z "$4" ]' _ "$RC" "$(key result)" "$LOG" "$(domains)"
+check "VM a running at 12 GB: green, no VM start or stop line (its disk and updates lines aside: vm_ready), no domain line in started.txt (the dry run of before)" bash -c \
+  '[ "$1 $2" = "0 green" ] && ! grep -E "^(WOULD   VM |WARN    VM |VM  )" "$3" | grep -qvE "^WOULD   VM a \([^)]*\) (disk|updates): " && grep -qE "^WOULD   VM a \([^)]*\) disk: " "$3" && grep -qE "^WOULD   VM a \([^)]*\) updates: " "$3" && [ -z "$4" ]' _ "$RC" "$(key result)" "$LOG" "$(domains)"
 vm_is win10-dev "shut off" 24
 dry_run off
 check "VM a off at 24 GB: green, its memory said before any part" bash -c \

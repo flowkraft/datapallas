@@ -1069,6 +1069,23 @@ vm_up() {
   [ "$rc" != 0 ] || machines_vm_docker_wait "$1" | tee -a "$PARTS/vm-$1.log"
   return "$rc"
 }
+# vm_ready <name>: after vm_up, before the VM's first lane, on either track (track_vm with one VM, vm_lanes_track with
+# more; release-machines.sh): its disk (THE VMS' DISK: Docker's unused images and build cache deleted, then C: and
+# Docker's room checked), then its updates held until the round's end (THE VMS' UPDATES, lifted by vm_updates_let_go).
+# 1 when refused (VM_WHY says why): its lanes red with the reason, nothing run on a VM that cannot hold them
+vm_ready() {
+  local v="$1"
+  machines_vm_disk_ready "$v" release "$([ "$DRY" = yes ] && echo dry)" > "$PARTS/.vm-$v-disk" 2>&1
+  if ! grep -q '^REFUSED' "$PARTS/.vm-$v-disk"; then
+    [ "$DRY" = yes ] || printf '%s\tupdates-%s\tupdates\t%s\treal\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$v" "$v" \
+      "Windows Update and the Store's app updates held (release-machines.sh vm-updates $v let-go)" >> "$PARTS/started.txt"
+    machines_vm_updates hold "$v" "$([ "$DRY" = yes ] && echo dry)" >> "$PARTS/.vm-$v-disk" 2>&1
+  fi
+  tee -a "$PARTS/vm-$v.log" < "$PARTS/.vm-$v-disk"
+  grep -q '^REFUSED' "$PARTS/.vm-$v-disk" || return 0
+  VM_WHY=$(grep -m1 '^REFUSED' "$PARTS/.vm-$v-disk" | sed 's/^REFUSED //')
+  return 1
+}
 # vm_updates_let_go <name>: the VM's updates let go (release-machines.sh, THE VMS' UPDATES), once, when this run held them
 vm_updates_let_go() {
   grep -q $'\t'"updates-$1"$'\tupdates\t' "$PARTS/started.txt" 2>/dev/null && [ ! -e "$PARTS/updates-$1.rc" ] || return 0
@@ -1157,7 +1174,7 @@ track_runners() {
   run_lane "$lane"
 }
 track_vm() {
-  if ! vm_up a; then
+  if ! vm_up a || ! vm_ready a; then
     vm_red "$VM_WHY" windows-pack docker-windows windows-after-pack
     touch "$PARTS/.docker-windows-done"; vm_down a; return
   fi
@@ -1210,26 +1227,8 @@ lane_id() { case "$1" in pack) echo windows-pack ;; docker-proof) echo docker-wi
 vm_lanes_track() {
   local v="$1" lane pidf
   pidf=$(win_vm_pidfile "$v")
-  if ! vm_up "$v"; then
-    vm_red "$VM_WHY" $(for lane in $(machines_lanes_of "$WINDOWS_VMS_USED" "$v"); do lane_id "$lane"; done)
-    [ "$v" != "$(vm_of_lane docker-proof)" ] || touch "$PARTS/.docker-windows-done"
-    [[ " $PACKAGE_TO " != *" $v "* ]] || not_run "windows-package-$v" "$VM_WHY"
-    echo "$VM_WHY" > "$PARTS/.vm-$v-red"
-    [ "$v" = "$PACK_VM" ] || vm_down "$v"
-    return
-  fi
-  # before its first lane (release-machines.sh): its disk (THE VMS' DISK: Docker's unused images and build cache deleted,
-  # then C: and Docker's room checked), then its updates held until the round's end (THE VMS' UPDATES, lifted by
-  # vm_updates_let_go); refused = its lanes red with the reason, nothing run on a VM that cannot hold them
-  machines_vm_disk_ready "$v" release "$([ "$DRY" = yes ] && echo dry)" > "$PARTS/.vm-$v-disk" 2>&1
-  if ! grep -q '^REFUSED' "$PARTS/.vm-$v-disk"; then
-    [ "$DRY" = yes ] || printf '%s\tupdates-%s\tupdates\t%s\treal\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$v" "$v" \
-      "Windows Update and the Store's app updates held (release-machines.sh vm-updates $v let-go)" >> "$PARTS/started.txt"
-    machines_vm_updates hold "$v" "$([ "$DRY" = yes ] && echo dry)" >> "$PARTS/.vm-$v-disk" 2>&1
-  fi
-  tee -a "$PARTS/vm-$v.log" < "$PARTS/.vm-$v-disk"
-  if grep -q '^REFUSED' "$PARTS/.vm-$v-disk"; then
-    VM_WHY=$(grep -m1 '^REFUSED' "$PARTS/.vm-$v-disk" | sed 's/^REFUSED //')
+  # not started, or its disk short or its updates not held (vm_ready): its lanes red with the reason
+  if ! vm_up "$v" || ! vm_ready "$v"; then
     vm_red "$VM_WHY" $(for lane in $(machines_lanes_of "$WINDOWS_VMS_USED" "$v"); do lane_id "$lane"; done)
     [ "$v" != "$(vm_of_lane docker-proof)" ] || touch "$PARTS/.docker-windows-done"
     [[ " $PACKAGE_TO " != *" $v "* ]] || not_run "windows-package-$v" "$VM_WHY"
