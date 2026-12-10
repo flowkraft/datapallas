@@ -1122,12 +1122,7 @@ win_prepare_package() {
   # of the 2026-10-19 run-all C build while the prepare step still ended with BUILD SUCCESS.
   win_run npmwc "$WIN_REPO\\frend\\rb-webcomponents" 'npm ci --force' || {
     echo "!!! npm ci in frend\\rb-webcomponents failed on the VM" >&2; return 1; }
-  # the lock that install came from, so a green pack can tell its package was built on the same modules
-  # (win_stamp_package_after_pack)
-  win_ps >/dev/null 2>&1 <<PS
-\$wc = '$WIN_REPO\\frend\\rb-webcomponents'
-(Get-FileHash -Algorithm SHA256 (Join-Path \$wc 'package-lock.json')).Hash.ToLower() | Set-Content -NoNewline (Join-Path \$wc 'node_modules\\.npm-ci-lock.sha256')
-PS
+  win_wc_lock_stamp
   # A build killed by an earlier run (win_run_stop only ends the step's own cmd.exe) can leave Maven and its test JVM
   # alive, holding the files this step deletes: the 2026-10-03 rerun then "finished" in 3 minutes with exit 0 and no
   # package. Only processes of the CI's private toolchain (C:\ci\tools) are touched.
@@ -1146,6 +1141,48 @@ PS
     { echo "!!! the prepare step did not produce verified-db-noexe" >&2; return 1; }
   win_ssh ">\"$pkg\\.built-from\" echo $vm" >/dev/null 2>&1
   echo "WIN_E2E_PACKAGE=built ($vm)"
+}
+
+# win_wc_lock_stamp: after an npm ci in frend\\rb-webcomponents, the lock it installed from, so a green pack can tell its
+# package was built on the same modules (win_package_inputs_check). Shared by win_prepare_package and win_npm_fresh.
+win_wc_lock_stamp() {
+  win_ps >/dev/null 2>&1 <<PS
+\$wc = '$WIN_REPO\\frend\\rb-webcomponents'
+(Get-FileHash -Algorithm SHA256 (Join-Path \$wc 'package-lock.json')).Hash.ToLower() | Set-Content -NoNewline (Join-Path \$wc 'node_modules\\.npm-ci-lock.sha256')
+PS
+}
+
+# win_npm_fresh: before every pack-datapallas.bat, the npm modules it builds on, installed fresh for the VM's commit the
+# way the Linux lanes' npm_install does: frend\\rb-webcomponents by `npm ci --force` (exactly its lock), frend\\reporting
+# by `npm install --force --no-save` (its lock is behind package.json, which npm ci refuses; --no-save leaves git
+# untouched). Each node_modules is deleted first and must be gone. The owner, 2026-12-10: "the packaging on windows must be
+# clean". Before this, nothing installed frend\\reporting's modules on the VM: the 16.7.2 pack's `npm prune --force` ran on
+# modules of an unknown day, older than package.json. The pack's own clean (dist, target, our Maven artifacts) is
+# unchanged; the .bat stays as it is. Measured on the CI VM: frend\\reporting's install about 16 minutes (959 s, cold).
+# WIN_NPM_FRESH_DRY=yes prints the plan and runs nothing (a dry release).
+win_npm_fresh() {
+  local wc="$WIN_REPO\\frend\\rb-webcomponents" rep="$WIN_REPO\\frend\\reporting" d out
+  if [ "${WIN_NPM_FRESH_DRY:-no}" = yes ]; then
+    echo "dry run: would delete the node_modules of frend\\rb-webcomponents and frend\\reporting on the VM, then npm ci --force and npm install --force --no-save there (win_npm_fresh), before the pack"
+    return 0
+  fi
+  for d in "$wc" "$rep"; do
+    out=$(win_ps 2>&1 <<PS | tr -d '\r'
+\$m = Join-Path '$d' 'node_modules'
+if (Test-Path \$m) { & cmd.exe /d /c "rmdir /s /q \`"\$m\`"" 2>&1 | Out-Null }
+if (Test-Path \$m) { 'NPM_FRESH_GONE=no' } else { 'NPM_FRESH_GONE=yes' }
+PS
+)
+    printf '%s\n' "$out" | grep -qx 'NPM_FRESH_GONE=yes' ||
+      { echo "FAIL  the npm modules in $d\\node_modules could not be deleted on the VM (a process still holds them?): the pack does not run on old modules"; return 1; }
+  done
+  echo "WIN_NPM_FRESH=deleted the node_modules of frend\\rb-webcomponents and frend\\reporting"
+  WIN_RUN_ENV="" WIN_RUN_TIMEOUT=3600 WIN_RUN_STALL=1800 win_run npm-fresh-wc "$wc" 'npm ci --force' ||
+    { echo "FAIL  npm ci --force in frend\\rb-webcomponents failed on the VM: no pack"; return 1; }
+  win_wc_lock_stamp
+  WIN_RUN_ENV="" WIN_RUN_TIMEOUT=5400 WIN_RUN_STALL=1800 win_run npm-fresh-reporting "$rep" 'npm install --force --no-save' ||
+    { echo "FAIL  npm install --force --no-save in frend\\reporting failed on the VM: no pack"; return 1; }
+  echo "WIN_NPM_FRESH=installed: npm ci --force in frend\\rb-webcomponents, npm install --force --no-save in frend\\reporting"
 }
 
 # win_package_inputs_check <the pack's commit> [stable]: the PowerShell lines that check the pack's NoExe package is the e2e
@@ -2053,6 +2090,7 @@ win_lane_pack_given() {
 # a new folder here, sha256 checked. Sets WIN_PACK_DIR (the folder: the caller removes it once win_put_dist used it),
 # WIN_PACK_SHA and WIN_PACK_FROM.
 win_pack_anew() {
+  win_npm_fresh || return 1
   WIN_RUN_ENV="" WIN_RUN_WATCH="$WIN_REPO\\asbl\\pack-datapallas.log" WIN_RUN_TIMEOUT="${RELEASE_PACK_TIMEOUT:-28800}" WIN_RUN_STALL=7200 \
     win_run release-pack "$WIN_REPO\\asbl" pack-datapallas.bat ||
     { echo "FAIL  the pack failed: asbl\\pack-datapallas.log on the VM (dp-ci.sh win poll release-pack)"; return 1; }
@@ -2821,6 +2859,7 @@ win_robot_rerun() {
     win_server_down "$WIN_REPO\\frend\\reporting\\testground\\server\\DataPallas" >/dev/null
     win_stacks_down server
     win_temp_clean
+    win_npm_fresh || return 1
     WIN_RUN_ENV="" WIN_RUN_WATCH="$WIN_REPO\\asbl\\pack-datapallas.log" WIN_RUN_TIMEOUT="${RELEASE_PACK_TIMEOUT:-28800}" WIN_RUN_STALL=7200 \
       win_run release-pack "$WIN_REPO\\asbl" pack-datapallas.bat ||
       { echo "FAIL  the pack failed: asbl\\pack-datapallas.log on the VM (dp-ci.sh win poll release-pack)"; return 1; }
@@ -3008,7 +3047,8 @@ win_release() {
   fi
   if [ "$dry" = yes ]; then
     if [ -n "$after" ]; then echo "dry run: would put the VM on ${hostc:0:8} and take the pack the first half kept in ${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}/$RELEASE_VERSION-${hostc:0:8}/ (WIN_RELEASE_HALF=$half: no pack here)"
-    else echo "dry run: would put the VM on ${hostc:0:8}, run asbl\\pack-datapallas.bat there, print the zips' sha256 and keep them in ${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}/$RELEASE_VERSION-${hostc:0:8}/"
+    else WIN_NPM_FRESH_DRY=yes win_npm_fresh
+      echo "dry run: would put the VM on ${hostc:0:8}, run asbl\\pack-datapallas.bat there, print the zips' sha256 and keep them in ${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}/$RELEASE_VERSION-${hostc:0:8}/"
       echo "dry run: after a green pack, would stamp its NoExe package as the VM's e2e package of ${hostc:0:8} (asbl\\target\\package\\.built-from) when the pack changed none of its inputs, so the lanes after it prepare nothing"; fi
     if [ "$half" = pack ]; then
       mark_end 0
@@ -3078,11 +3118,18 @@ win_release() {
     # the pack's start on the VM's own clock: its asbl\pack-datapallas.log is this pack's when written after it (the bat
     # deletes the old one first). A round with more VMs copies the pack's e2e package to its other VMs once that log holds
     # the NoExeAssembler's line (win_package_pull, which reads this line)
+    local npm_rc
+    win_npm_fresh; npm_rc=$?
     echo "WIN_PACK_LOG_SINCE=$(win_ps 2>/dev/null <<< '[DateTime]::UtcNow.Ticks' | tr -d '\r' | grep -E '^[0-9]+$' | tail -1)"
-    WIN_RUN_ENV="" WIN_RUN_WATCH="$WIN_REPO\\asbl\\pack-datapallas.log" WIN_RUN_TIMEOUT="${RELEASE_PACK_TIMEOUT:-28800}" WIN_RUN_STALL=7200 \
-      win_run release-pack "$WIN_REPO\\asbl" pack-datapallas.bat
-    rc=$?
-    if [ "$rc" -ne 0 ]; then
+    rc=$npm_rc
+    if [ "$npm_rc" -eq 0 ]; then
+      WIN_RUN_ENV="" WIN_RUN_WATCH="$WIN_REPO\\asbl\\pack-datapallas.log" WIN_RUN_TIMEOUT="${RELEASE_PACK_TIMEOUT:-28800}" WIN_RUN_STALL=7200 \
+        win_run release-pack "$WIN_REPO\\asbl" pack-datapallas.bat
+      rc=$?
+    fi
+    if [ "$npm_rc" -ne 0 ]; then
+      res_pack="FAIL(the npm modules, exit $rc: win_npm_fresh above; no pack)"
+    elif [ "$rc" -ne 0 ]; then
       # First the lines that name the failure, then the log's end. A failing test of the pack ends the log in a Maven
       # stack trace naming the fork, not the test or its error (2026-10-26: "git ls-files did not finish" sat 100 lines
       # above the last 60), and the failure report quotes the last 40 lines of this step.
