@@ -125,6 +125,15 @@
 #                  asbl/ci/jenkins/release-orchestrator.sh: every lane, build and pack puts this checkout and the VM's on that
 #                  commit (the same fast-forward, then exactly on it: sync_host_repo, win_sync_repo), not on origin/main, so
 #                  main may move during the execution. Empty = origin/main, as always.
+#                  A build under RELEASE_PIN is a release's build, and clean (RELEASE_CLEAN_BUILD below).
+#       RELEASE_CLEAN_BUILD=yes [empty]  `build` makes the release's images clean: the server image's base images pulled
+#                  fresh before DockerAssembler's `docker build --no-cache` (release_base_images_pull), the Agora's images
+#                  built with `docker compose build --pull --no-cache`, and the build's log says BUILD_CLEAN=yes. Set by
+#                  itself for a build under RELEASE_PIN (every part of a release round), or by hand. The owner, 2026-12-10:
+#                  "a release must always be generated from clean scratch not from cached docker images"; 2026-11-03:
+#                  "there I do want to have a clean build to be 10000% sure I ship the latest". Test runs keep the cache
+#                  (owner, 2026-11-01: rebuild only when the inputs changed). Under RELEASE_PIN, build-if-needed counts only
+#                  a build whose log says BUILD_CLEAN=yes, so a release never ships a test run's build of its commit.
 #       Ends with one parsable line: E2E_RESULT mode=... passed=N failed=N ... exit=N. Watch a run: bash asbl/ci/e2e-watch.sh.
 #       Host firewall: an e2e run opens two ufw rules tagged dp-ci-e2e (host -> Docker networks, containers -> DataPallas
 #       on 9090), because ufw denies both by default; a detached watcher removes them when dp-ci is gone, however the run
@@ -1729,9 +1738,10 @@ else:
 # app_pinned_images_build <compose folder> <why>: builds each image a service names (image:) and that is missing, or every
 # one with "all". Compose pulls a missing image a service names before it builds it, and Docker Hub has the release's
 # Agora images under the same <version>-<service> tags as a later commit of that version: a lane must run the images of
-# its own sources, so it builds them first (from the layer cache when nothing changed).
+# its own sources, so it builds them first (from the layer cache when nothing changed). clean (4th argument, a release's
+# build, RELEASE_CLEAN_BUILD): every base image pulled fresh and no layer cache (--pull --no-cache).
 app_pinned_images_build() {
-  local dir=$1 why=$2 all=${3:-} pinned service image services=""
+  local dir=$1 why=$2 all=${3:-} clean=${4:-} pinned service image services="" flags="-q"
   pinned=$(app_built_images "$dir" pinned) || { echo "!!! apps: the compose file in $dir does not load"; return 1; }
   while read -r service image; do
     [ -n "$service" ] || continue
@@ -1739,10 +1749,11 @@ app_pinned_images_build() {
     services+=" $service"
   done <<< "$pinned"
   [ -n "$services" ] || return 0
-  # shellcheck disable=SC2086  # service names, one word each
-  (cd "$dir" && timeout 3600 docker compose build -q $services) ||
-    { echo "!!! apps: docker compose build$services failed in $dir ($why)"; return 1; }
-  echo "APP_IMAGE_BUILT=$(basename "$dir"):$services ($why)"
+  [ "$clean" != clean ] || flags="--pull --no-cache -q"
+  # shellcheck disable=SC2086  # service names, one word each; the flags, words
+  (cd "$dir" && timeout 3600 docker compose build $flags $services) ||
+    { echo "!!! apps: docker compose build $flags$services failed in $dir ($why)"; return 1; }
+  echo "APP_IMAGE_BUILT=$(basename "$dir"):$services ($why$([ "$clean" = clean ] && echo ', clean: base images pulled, no layer cache'))"
 }
 
 # app_images_refresh <_apps folder> <commit>: app_images_plan on this host's Docker, for the bundle's _apps; the records
@@ -3759,7 +3770,27 @@ if [ "${1:-}" = "--inside" ]; then
 
   # Same as pack-datapallas.bat STEP 3, Linux entry point. NoExeAssembler runs the backend build
   # WITH its JUnit tests, then the server zip and the Docker image are assembled.
+  # release_base_images_pull <Dockerfile>: a release's build (RELEASE_CLEAN_BUILD=yes) pulls every base image its FROM
+  # lines name, so DockerAssembler's `docker build --no-cache` builds on today's images, not this host's cached ones (on
+  # 2026-12-10 its node:20-alpine dated from 2026-04-15). A FROM of an earlier stage is no image; a FROM with a variable
+  # cannot be named here, so it fails rather than build on a cached image.
+  release_base_images_pull() {
+    local f=$1 img name stages=" " pulled=""
+    [ -f "$f" ] || { echo "!!! clean build: no $f"; return 1; }
+    while read -r img name; do
+      [ -n "$img" ] || continue
+      case "$img" in *'$'*) echo "!!! clean build: $f has FROM $img, a variable this cannot resolve"; return 1 ;; esac
+      if [ "$img" != scratch ] && [ "${stages#* $img }" = "$stages" ]; then
+        docker pull -q "$img" >/dev/null || { echo "!!! clean build: docker pull $img failed"; return 1; }
+        pulled+=" $img"
+      fi
+      [ -z "$name" ] || stages+="$name "
+    done < <(awk 'toupper($1) == "FROM" { i = 2; while ($i ~ /^--/) i++; n = ""; if (toupper($(i + 1)) == "AS") n = $(i + 2); print $i, n }' "$f")
+    echo "BASE_IMAGES_PULLED=${pulled# } ($f)"
+  }
+
   assemble() {
+    if [ "${RELEASE_CLEAN_BUILD:-}" = yes ]; then release_base_images_pull Dockerfile || return 1; fi
     mvn -B test -pl asbl -Dtest=AssemblerTest#assembleDataPallasServerLinux
     local rc=$?
     echo "--- JUnit summary (surefire reports) ---"
@@ -4381,7 +4412,7 @@ HTML
   agora_images() {
     local d=asbl/target/package/verified-docker/DataPallas/_apps/flowkraft/agora folder=flowkraft/agora
     [ -f "$d/docker-compose.yml" ] || { echo "!!! agora: $d/docker-compose.yml is missing (assemble)"; return 1; }
-    app_pinned_images_build "$d" "the build of $SHA" all || return 1
+    app_pinned_images_build "$d" "the build of $SHA" all "$([ "${RELEASE_CLEAN_BUILD:-}" = yes ] && echo clean)" || return 1
     mkdir -p "$LOG_DIR/app-images" && app_sources_key HEAD "$folder" > "$LOG_DIR/app-images/$(echo "$folder" | tr / +).key"
     echo "AGORA_IMAGES $(app_built_images "$d" pinned | cut -d' ' -f2 | tr '\n' ' ')"
   }
@@ -4612,6 +4643,8 @@ HTML
   step 6 trivy_scan
   step 7 old_server_images_drop
   step 8 agora_images
+  [ "${RELEASE_CLEAN_BUILD:-}" != yes ] ||
+    echo "BUILD_CLEAN=yes (a release's build: the server image's base images pulled, built with --no-cache; the Agora's images with --pull --no-cache)"
   echo ""
   echo "PIPELINE_RESULT=SUCCESS  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   exit 0
@@ -4854,19 +4887,23 @@ if [ "$TASK" = build-if-needed ]; then
       [ -n "$t" ] && { echo "$t $(basename "$f")"; return 0; }
     done
   }
-  # built: the newest successful build is of this commit, and its image and datapallas-server-docker.zip are still here
+  # built: the newest successful build is of this commit, and its image and datapallas-server-docker.zip are still here;
+  # under RELEASE_PIN (a release's), a clean one: its log says BUILD_CLEAN=yes (RELEASE_CLEAN_BUILD)
   is_built() {
     read -r tag blog <<< "$(newest_build)"
     [ -n "${tag:-}" ] && [ "${tag#*-}" = "$SHA" ] && docker image inspect "$SERVER_IMAGE_REPO:$tag" >/dev/null 2>&1 &&
-      [ -s asbl/dist/datapallas-server-docker.zip ]
+      [ -s asbl/dist/datapallas-server-docker.zip ] &&
+      { [ -z "${RELEASE_PIN:-}" ] || grep -aq '^BUILD_CLEAN=yes' "$LOG_DIR/$blog"; }
   }
+  clean_note=""
+  [ -z "${RELEASE_PIN:-}" ] || clean_note="; a release's build (RELEASE_PIN) must be clean, BUILD_CLEAN=yes in its log: base images pulled, no layer cache"
   if is_built; then
     echo "BUILD: $SHA is built already ($blog) - nothing to build"
   elif [ "${DRY_RUN:-0}" = 1 ]; then
-    echo "BUILD: $SHA is not built (newest successful build: '${tag:-none}'; its image and datapallas-server-docker.zip must be on this host) - a real run builds it first (dp-ci.sh build, about 40 min)"
+    echo "BUILD: $SHA is not built (newest successful build: '${tag:-none}'; its image and datapallas-server-docker.zip must be on this host$clean_note) - a real run builds it first (dp-ci.sh build, about 40 min)"
     exit 0
   else
-    echo "BUILD: $SHA is not built (newest successful build: '${tag:-none}'; its image and datapallas-server-docker.zip must be on this host) - building it first (dp-ci.sh build, about 40 min)"
+    echo "BUILD: $SHA is not built (newest successful build: '${tag:-none}'; its image and datapallas-server-docker.zip must be on this host$clean_note) - building it first (dp-ci.sh build, about 40 min)"
     # one build per commit: a part that asks while another one builds waits for that build, then builds nothing
     . "$REPO/asbl/ci/build-once.sh"
     mkdir -p "$LOG_DIR"
@@ -4906,6 +4943,14 @@ if [ "${E2E_DD_SCREENSHOTS:-}" = 1 ]; then
   [ -d "$DOCS_SITE/public" ] || { echo "FAIL  E2E_DD_SCREENSHOTS=1: no docs site at $DOCS_SITE (set DOCS_SITE)"; exit 2; }
   mkdir -p "$DOCS_SITE/public/images/docs"
   DOCS_FLAGS="-v $DOCS_SITE/public/images/docs:$(dirname "$REPO")/kraft-src-company-biz/flowkraft/www/reportburster.com/public/images/docs"
+fi
+
+# a release's build is clean (RELEASE_CLEAN_BUILD, above): a build under RELEASE_PIN, or asked by hand; no other task's
+if [ "$TASK" = build ]; then
+  [ -z "${RELEASE_PIN:-}" ] || RELEASE_CLEAN_BUILD=yes
+  [ "${RELEASE_CLEAN_BUILD:-}" != yes ] || echo "a clean build (RELEASE_CLEAN_BUILD=yes$([ -n "${RELEASE_PIN:-}" ] && echo ', a release'\''s: RELEASE_PIN')): base images pulled, no layer cache"
+else
+  RELEASE_CLEAN_BUILD=""
 fi
 
 mkdir -p "$LOG_DIR"
@@ -4966,6 +5011,7 @@ docker run -d --rm --name "$CONTAINER" $E2E_FLAGS $PUBLISH_FLAGS $DOCS_FLAGS --u
   -e E2E_ROTATION_DATE="${E2E_ROTATION_DATE:-}" -e E2E_PACKAGE="${E2E_PACKAGE:-}" -e E2E_DOCKER_FROM_URL="${E2E_DOCKER_FROM_URL:-}" -e E2E_DOCKER_ONE_COMMAND="${E2E_DOCKER_ONE_COMMAND:-}" \
   -e E2E_REUSE_BUILD="${E2E_REUSE_BUILD:-}" -e E2E_KEPT_BUILD="${E2E_KEPT_BUILD:-}" -e E2E_BUILD_IMAGE_FILE="${E2E_BUILD_IMAGE_FILE:-}" \
   -e E2E_RUNNER="$E2E_RUNNER" -e E2E_RUNNER_LOG_DIR="${E2E_RUNNER_LOG_DIR:-}" -e E2E_RUNNER_FILES="${E2E_RUNNER_FILES:-}" \
+  -e RELEASE_CLEAN_BUILD="${RELEASE_CLEAN_BUILD:-}" \
   -e PUBLISH_TAG="$PUBLISH_TAG" -e PUBLISH_RESET="$PUBLISH_RESET" -e PUBLISH_SETTINGS_FILE="$PUBLISH_SETTINGS_FILE" -e DRY_RUN="${DRY_RUN:-0}" -e FORCE="${FORCE:-0}" -e SMOKE_TIMEOUT_SECS="${SMOKE_TIMEOUT_SECS:-300}" \
   -e TARGET_HOST="${TARGET_HOST:-}" -e TARGET_COMPOSE_DIR="${TARGET_COMPOSE_DIR:-}" -e TARGET_DATA_DIR="${TARGET_DATA_DIR:-}" \
   -e TARGET_APP="${TARGET_APP:-}" -e TARGET_URL="${TARGET_URL:-}" \
