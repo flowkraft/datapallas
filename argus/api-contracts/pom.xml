@@ -21,7 +21,7 @@
 		(README.md)</description>
 
 	<properties>
-		<revision>16.7.2</revision>
+		<revision>16.7.3</revision>
 		<!-- the same as bkend/server's, see its pom -->
 		<log4j2.version>2.26.1</log4j2.version>
 		<groovy.version>4.0.27</groovy.version>
