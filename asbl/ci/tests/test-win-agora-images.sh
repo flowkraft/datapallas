@@ -96,15 +96,19 @@ win_ssh() {
   local r
   case "$1" in
     "docker image inspect "*) r=${1#docker image inspect }; r=${r% --format*}; cat "$(vm_file "$r")" 2>/dev/null ;;
-    "docker load "*) echo "load $LAST_SCP_REF" >> "$CALLS"; echo "${LOADS_AS:-${DIGEST[$LAST_SCP_REF]}}" > "$(vm_file "$LAST_SCP_REF")" ;;
+    "docker load "*) echo "load $LAST_SCP_REF" >> "$CALLS"
+      # CUT_LOADS (a file: the load runs in a pipe's subshell): that many loads cut, as Docker Desktop's proxy cut one
+      r=$(cat "$CUT_LOADS"); if [ "$r" -gt 0 ]; then echo $((r - 1)) > "$CUT_LOADS"; echo "request returned 502 Bad Gateway"; return; fi
+      echo "${LOADS_AS:-${DIGEST[$LAST_SCP_REF]}}" > "$(vm_file "$LAST_SCP_REF")" ;;
     "del "*) echo "del" >> "$CALLS" ;;
   esac
 }
+CUT_LOADS="$SCRATCH/cut-loads"
 R1=flowkraft/datapallas-agora:16.7.3-frend R2=flowkraft/datapallas-agora:16.7.3-code-server
 IDS="$R1@sha256:$A $R2@sha256:$B"
 reset() {
   : > "$CALLS"; find "${VMIMG:?}" "${TMPS:?}" -mindepth 1 -delete
-  DIGEST=(["$R1"]=sha256:d1 ["$R2"]=sha256:d2); LOADS_AS=""; CHECK_RC=0
+  DIGEST=(["$R1"]=sha256:d1 ["$R2"]=sha256:d2); LOADS_AS=""; CHECK_RC=0; echo 0 > "$CUT_LOADS"
 }
 load() { win_agora_images_load 16.7.3 "$IDS" /kept/agora.tar > "$SCRATCH/out" 2>&1; echo $?; }
 reset; rc=$(load)
@@ -127,7 +131,14 @@ check "a saved image not the recorded one: exit 1, nothing copied" [ "$rc:$(grep
 check "  FAIL said, no host file left" bash -c 'grep -q "^FAIL  the saved $1 is not the build.s sha256:" "$0" && [ -z "$(ls "$2")" ]' "$SCRATCH/out" "$R1" "$TMPS"
 reset; LOADS_AS=sha256:other; rc=$(load)
 check "the VM holding another image after the load: exit 1, at the first image" [ "$rc:$(grep -c '^scp' "$CALLS")" = "1:1" ]
+check "  loaded once more from the same file, then the file deleted (got: $(paste -sd'|' "$CALLS"))" [ "$(grep -v '^check' "$CALLS" | paste -sd'|')" = "save $R1 (host files: 1)|scp $R1|load $R1|load $R1|del" ]
 check "  FAIL with both ids" grep -qF "FAIL  $R1 on the VM is 'sha256:other', not the build's (sha256:d1, config sha256:$A)" "$SCRATCH/out"
+reset; echo 1 > "$CUT_LOADS"; rc=$(load)
+check "a load cut (502), the next one whole: exit 0, one copy, two loads of it (got: $(paste -sd'|' "$CALLS"))" [ "$rc:$(grep -v '^check' "$CALLS" | paste -sd'|')" = "0:save $R1 (host files: 1)|scp $R1|load $R1|load $R1|del|save $R2 (host files: 1)|scp $R2|load $R2|del" ]
+check "  says so, with what the VM had" grep -qF "WIN_AGORA_IMAGE_LOAD_AGAIN=$R1: after the load the VM has 'not there', not the build's; once more from the same file" "$SCRATCH/out"
+reset; echo 2 > "$CUT_LOADS"; rc=$(load)
+check "two loads cut: exit 1, FAIL, the VM's file deleted (got: $(paste -sd'|' "$CALLS"))" [ "$rc:$(grep -v '^check' "$CALLS" | paste -sd'|')" = "1:save $R1 (host files: 1)|scp $R1|load $R1|load $R1|del" ]
+check "  FAIL said" grep -qF "FAIL  $R1 on the VM is 'not there', not the build's (sha256:d1, config sha256:$A)" "$SCRATCH/out"
 
 echo "---- 4. win_app_images_drop <images> ----"
 app_images_plan() { echo "drop apps/flowkraft/agora - k1"; }
@@ -137,7 +148,9 @@ PS_NAME=build; win_app_images_drop
 PS_NAME=nobuild; win_app_images_drop "$R1" "$R2"
 check "the images named: \$noBuild = @('<ref>','<ref>'); none: @()" bash -c 'grep -qxF "\$noBuild = @('"'"'$2'"'"','"'"'$3'"'"')" "$0" && grep -qxF "\$noBuild = @()" "$1"' "$SCRATCH/ps-nobuild" "$SCRATCH/ps-build" "$R1" "$R2"
 check "  Build-Pinned leaves out only the services whose image is named, says so, then builds the rest" \
-  bash -c 'grep -qF "\$loaded = @(\$services | Where-Object { \$noBuild -contains \$config.services.\$_.image })" "$0" && grep -qF "\$services = @(\$services | Where-Object { \$loaded -notcontains \$_ })" "$0" && a=$(grep -n "\"WIN_APP_IMAGE_NOT_BUILT=" "$0" | cut -d: -f1); b=$(grep -n "docker compose build -q @services" "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ! sed -n "${a}p" "$0" | grep -q "return"' "$SCRATCH/ps-nobuild"
+  bash -c 'grep -qF "\$loaded = @(\$services | Where-Object { \$noBuild -contains \$config.services.\$_.image })" "$0" && grep -qF "\$services = @(\$services | Where-Object { \$loaded -notcontains \$_ })" "$0" && a=$(grep -n "\"WIN_APP_IMAGE_NOT_BUILT=.*a release runs the images" "$0" | cut -d: -f1); b=$(grep -n "docker compose build -q @services" "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ! sed -n "${a}p" "$0" | grep -q "return"' "$SCRATCH/ps-nobuild"
+check "  and the services whose build context has no Dockerfile (a seed's overrides), said, before the build" \
+  bash -c 'grep -qF "(Test-Path -LiteralPath (Join-Path \$b.context" "$0" && grep -qF "\$services = @(\$services | Where-Object { \$seeded -notcontains \$_ })" "$0" && a=$(grep -n "\"WIN_APP_IMAGE_NOT_BUILT=.*a seed.s overrides" "$0" | cut -d: -f1); b=$(grep -n "docker compose build -q @services" "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]' "$SCRATCH/ps-nobuild"
 
 echo "---- 5. the callers ----"
 e2e=$(function_from_dp_ci win_docker_e2e)

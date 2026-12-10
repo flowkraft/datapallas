@@ -1763,14 +1763,19 @@ app_images_plan() {
 
 # app_built_images <compose folder> [pinned|local]: the images compose builds there, one per service with a build: the
 # one the service names (image:, the Agora's prebuilt flowkraft/datapallas-agora:<version>-<service>), else
-# <project>-<service>. pinned: only the services that name theirs, as "<service> <image>" lines; local: only the others.
+# <project>-<service>. pinned: only the services that name theirs, as "<service> <image>" lines, "<service> <image>
+# no-dockerfile" when its build context has no Dockerfile (a seed's _custom/overrides: the app's seed copies its
+# blueprint's sources and Dockerfile around it, and compose builds the image at the app's start); local: only the others.
 app_built_images() {
   (cd "$1" && docker compose config --format json 2>/dev/null) | WHICH="${2:-}" python3 -c 'import json, os, sys
 c = json.load(sys.stdin)
 built = [(s, v.get("image") or c["name"] + "-" + s, "image" in v) for s, v in c["services"].items() if "build" in v]
 which = os.environ["WHICH"]
+def here(b):
+    b = b if isinstance(b, dict) else {"context": b}
+    return "dockerfile_inline" in b or os.path.isfile(os.path.join(b.get("context") or ".", b.get("dockerfile") or "Dockerfile"))
 if which == "pinned":
-    print("\n".join(s + " " + i for s, i, named in built if named))
+    print("\n".join(s + " " + i + ("" if here(c["services"][s]["build"]) else " no-dockerfile") for s, i, named in built if named))
 else:
     print(*(i for _, i, named in built if which != "local" or not named))'
 }
@@ -1781,13 +1786,14 @@ else:
 # its own sources, so it builds them first (from the layer cache when nothing changed). clean (4th argument, a release's
 # build, RELEASE_CLEAN_BUILD): every base image pulled fresh and no layer cache (--pull --no-cache).
 app_pinned_images_build() {
-  local dir=$1 why=$2 all=${3:-} clean=${4:-} pinned service image services="" flags="-q"
+  local dir=$1 why=$2 all=${3:-} clean=${4:-} pinned service image built services="" seeded="" flags="-q"
   pinned=$(app_built_images "$dir" pinned) || { echo "!!! apps: the compose file in $dir does not load"; return 1; }
-  while read -r service image; do
+  while read -r service image built; do
     [ -n "$service" ] || continue
     [ -n "$all" ] || ! docker image inspect "$image" >/dev/null 2>&1 || continue
-    services+=" $service"
+    if [ "$built" = no-dockerfile ]; then seeded+=" $service"; else services+=" $service"; fi
   done <<< "$pinned"
+  [ -z "$seeded" ] || echo "APP_IMAGE_NOT_BUILT=$(basename "$dir"):$seeded ($why): no Dockerfile in its build context here, a seed's overrides; built at the app's start, from its seeded folder"
   [ -n "$services" ] || return 0
   [ "$clean" != clean ] || flags="--pull --no-cache -q"
   # shellcheck disable=SC2086  # service names, one word each; the flags, words
@@ -1861,6 +1867,11 @@ function Config-Of($dir) {
 function Build-Pinned($dir, $folder, $config, $why, $all) {
   $services = @($config.services.PSObject.Properties | Where-Object { $_.Value.build -and $_.Value.image } |
     Where-Object { $all -or -not (Test-Image $_.Value.image) } | ForEach-Object { $_.Name })
+  # a seed's _custom/overrides has no Dockerfile in its build context: compose builds it at the app's start, seeded
+  $seeded = @($services | Where-Object { $b = $config.services.$_.build; -not ($b.dockerfile_inline -or
+    (Test-Path -LiteralPath (Join-Path $b.context $(if ($b.dockerfile) { $b.dockerfile } else { 'Dockerfile' })))) })
+  if ($seeded) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($seeded -join ' ') ($why): no Dockerfile in its build context here, a seed's overrides; built at the app's start, from its seeded folder" }
+  $services = @($services | Where-Object { $seeded -notcontains $_ })
   $loaded = @($services | Where-Object { $noBuild -contains $config.services.$_.image })
   if ($loaded) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($loaded -join ' ') ($why): a release runs the images its step 2 built, loaded next" }
   $services = @($services | Where-Object { $loaded -notcontains $_ })
@@ -1912,8 +1923,10 @@ PS
 # under its <version>-<service> tag is checked against the build's record first (release-agora-images.sh check: one the
 # nightly cleanup took is loaded back from <file>), then copied to the VM as the server image is (docker save, scp,
 # docker load), one image at a time, each file deleted after its load (C: holds the largest: release-machines.sh, THE VMS'
-# DISK), and its id there checked (image_save_digest). The lane's compose then starts them as a user's does: the images
-# are there, so nothing is built or pulled. Exit 0, or 1 with FAIL.
+# DISK), and its id there checked (image_save_digest). A load that does not leave the build's image is done once more
+# from the same file: Docker Desktop's Windows proxy cut the 2.6 GB code-server load after 5.5 minutes with a 502 (run 1
+# of 16.7.3, 2026-12-10, no reason in its logs) while longer loads went through. The lane's compose then starts them as a
+# user's does: the images are there, so nothing is built or pulled. Exit 0, or 1 with FAIL.
 win_agora_images_load() {
   local version=$1 ids=$2 file=$3 pair ref want vm_id digest tmp n=0 total
   total=$(wc -w <<< "$ids")
@@ -1934,8 +1947,13 @@ win_agora_images_load() {
     win_scp "$tmp" C:/dp-ci/tmp/datapallas-agora-image.tar.gz || { rm -f "$tmp"; echo "FAIL  could not copy $ref to the VM" >&2; return 1; }
     rm -f "$tmp"
     win_ssh "docker load -q -i C:\\dp-ci\\tmp\\datapallas-agora-image.tar.gz" 2>&1 | tr -d '\r'
-    win_ssh "del /q C:\\dp-ci\\tmp\\datapallas-agora-image.tar.gz" >/dev/null 2>&1
     vm_id=$(win_ssh "docker image inspect $ref --format {{.Id}}" 2>/dev/null | tr -d '\r' | tail -1)
+    if [ "$vm_id" != "$digest" ] && [ "$vm_id" != "$want" ]; then
+      echo "WIN_AGORA_IMAGE_LOAD_AGAIN=$ref: after the load the VM has '${vm_id:-not there}', not the build's; once more from the same file"
+      win_ssh "docker load -q -i C:\\dp-ci\\tmp\\datapallas-agora-image.tar.gz" 2>&1 | tr -d '\r'
+      vm_id=$(win_ssh "docker image inspect $ref --format {{.Id}}" 2>/dev/null | tr -d '\r' | tail -1)
+    fi
+    win_ssh "del /q C:\\dp-ci\\tmp\\datapallas-agora-image.tar.gz" >/dev/null 2>&1
     [ "$vm_id" = "$digest" ] || [ "$vm_id" = "$want" ] ||
       { echo "FAIL  $ref on the VM is '${vm_id:-not there}', not the build's ($digest, config $want)" >&2; return 1; }
   done
