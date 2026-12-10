@@ -193,8 +193,13 @@ export type AgentsOverview = {
 /**
  * Wait until the Agora has set up its agents on Letta Code (the sync it runs by itself when Letta Code is ready):
  * the sync done, Letta Code ready, every shown agent created. Throws when the sync failed or time ran out.
+ * The wait is 5 min, or E2E_AGENTS_SETUP_MS when the lane gives one: the Windows VM lanes do, because their Docker
+ * Desktop runs inside the VM (nested virtualization) and the Agora's first start needs about 14 min there.
  */
-export async function waitForAgentsSetUp(page: Page, timeoutMs = 300_000): Promise<AgentsOverview> {
+export async function waitForAgentsSetUp(
+  page: Page,
+  timeoutMs = Number(process.env.E2E_AGENTS_SETUP_MS) || 300_000,
+): Promise<AgentsOverview> {
   const until = Date.now() + timeoutMs;
   let last: AgentsOverview | null = null;
   while (Date.now() < until) {

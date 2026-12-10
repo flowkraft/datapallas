@@ -181,6 +181,8 @@ web_env() {  # web_env <E2E_MODE or empty> [NAME=VALUE...]: the WIN_RUN_ENV win_
 check "win_web_e2e: E2E_MODE=production-packaged and the lane's E2E_PRISTINE_INSTALL_DIR reach the step" same "1 1" \
   "$(web_env production-packaged 'E2E_PRISTINE_INSTALL_DIR=C:\p\DataPallas' | grep -cx 'E2E_MODE=production-packaged') $(web_env production-packaged 'E2E_PRISTINE_INSTALL_DIR=C:\p\DataPallas' | grep -cxF 'E2E_PRISTINE_INSTALL_DIR=C:\p\DataPallas')"
 check "win_web_e2e: E2E_MODE unset = dev on the VM" same 1 "$(web_env '' | grep -cx 'E2E_MODE=dev')"
+check "win_web_e2e: the Agora's agents-setup wait reaches the step, 20 min unless the lane gives one" same "1 1" \
+  "$( (unset E2E_AGENTS_SETUP_MS; web_env production-packaged) | grep -cx 'E2E_AGENTS_SETUP_MS=1200000') $(E2E_AGENTS_SETUP_MS=900000 web_env production-packaged | grep -cx 'E2E_AGENTS_SETUP_MS=900000')"
 web_env production-packaged TEST_ENV=electron > /dev/null
 check "win_web_e2e: a lane's TEST_ENV=electron comes after TEST_ENV=web (cmd.exe's later set wins)" \
   before "$SCRATCH/win-run-env" "TEST_ENV=web" "TEST_ENV=electron"

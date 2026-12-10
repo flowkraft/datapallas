@@ -102,6 +102,7 @@
 #                  [90 min per test], E2E_ACTION_TIMEOUT_MS [5 min per click], E2E_CLEAN_STATE_ATTEMPTS [60],
 #                  E2E_FAILFAST [1], E2E_START_EVIDENCE_MS [5 min], E2E_STALL_MS [10 min], E2E_REPEAT_EACH [1],
 #                  E2E_SLOW_MO [0 ms; 750 = watch it in slow motion].
+#       E2E_AGENTS_SETUP_MS [the tests' own 5 min; the Windows VM lanes 20 min]: the Agora's wait for its agents.
 #       E2E_ROTATION_DATE [today, UTC], YYYY-MM-DD: whose day's vendor and app rotation to run, e.g. a failed run's.
 #       E2E_LICENSE_INSTANCE_ID [dp-ci-linux-e2e; the VM: dp-ci-win-e2e]: one licence-server instance for all CI runs, so
 #                  an interrupted run cannot leave activations of the test key behind.
@@ -2014,6 +2015,10 @@ win_e2e() {
   # still bounds a hung wait; the 90 min test ceiling leaves room for the one test that starts two
   # apps cold. The real runaway guards are unchanged and much tighter: WIN_RUN_STALL kills a run
   # with no info.log growth for 30 min, WIN_RUN_TIMEOUT caps the whole run.
+  # E2E_AGENTS_SETUP_MS: the Agora's wait for its agents (apps-agora T16), the tests' own 5 min on Linux. This VM's
+  # Docker Desktop runs inside it (nested virtualization). Measured 2026-12-10: a first start needs about 14 min here
+  # (Letta Code ready after 3.7 to 5.5 min, then about 200 memory seed writes at about 3 s each, 0.4 s on Linux).
+  # 20 min leaves room for the slowest start seen; the test still checks every agent created. win_web_e2e: the same.
   WIN_RUN_ENV=$(printf '%s\n' \
     "E2E_SPEC=$spec" \
     "E2E_GREP=$gexp" \
@@ -2027,6 +2032,7 @@ win_e2e() {
     "E2E_FAILFAST=${E2E_FAILFAST:-1}" \
     "E2E_START_EVIDENCE_MS=${E2E_START_EVIDENCE_MS:-300000}" \
     "E2E_STALL_MS=${E2E_STALL_MS:-600000}" \
+    "E2E_AGENTS_SETUP_MS=${E2E_AGENTS_SETUP_MS:-1200000}" \
     "E2E_ROTATION_DATE=${E2E_ROTATION_DATE:-$(date -u +%F)}" \
     "E2E_LICENSE_INSTANCE_ID=${E2E_LICENSE_INSTANCE_ID:-dp-ci-win-e2e}" \
     "E2E_JSON_REPORT=$WIN_RUNS\\e2e\\playwright.json")
@@ -2355,6 +2361,7 @@ PS
     "E2E_FAILFAST=${E2E_FAILFAST:-1}" \
     "E2E_START_EVIDENCE_MS=${E2E_START_EVIDENCE_MS:-300000}" \
     "E2E_STALL_MS=${E2E_STALL_MS:-600000}" \
+    "E2E_AGENTS_SETUP_MS=${E2E_AGENTS_SETUP_MS:-1200000}" \
     "E2E_ROTATION_DATE=${E2E_ROTATION_DATE:-$(date -u +%F)}" \
     "E2E_LICENSE_INSTANCE_ID=${E2E_LICENSE_INSTANCE_ID:-dp-ci-win-e2e}" \
     "E2E_JSON_REPORT=$WIN_RUNS\\$step\\playwright.json" \
