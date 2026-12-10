@@ -9,7 +9,8 @@
 #      the VM's file, check), the host's file deleted before the next save; an image already on the VM not copied again;
 #   3. refusals: the record not matching (nothing saved), a saved image not the recorded one (nothing copied), the VM
 #      holding another image after the load;
-#   4. win_app_images_drop nobuild: the PowerShell skips the build of the images the services name, and says so;
+#   4. win_app_images_drop <images>: the PowerShell skips the build of exactly those images (the Agora's), says so, and
+#      builds every other image a service names as before;
 #   5. the callers: win_docker_e2e loads them only when given ids (a release; E2E_AGORA_IDS, or the kept file), after the
 #      server image, and asks win_app_images_drop not to build; release-docker.sh's Windows proof passes the record.
 # The functions are read from dp-ci.sh and run with stubs: no VM, no ssh, no docker. Takes a second.
@@ -128,21 +129,21 @@ reset; LOADS_AS=sha256:other; rc=$(load)
 check "the VM holding another image after the load: exit 1, at the first image" [ "$rc:$(grep -c '^scp' "$CALLS")" = "1:1" ]
 check "  FAIL with both ids" grep -qF "FAIL  $R1 on the VM is 'sha256:other', not the build's (sha256:d1, config sha256:$A)" "$SCRATCH/out"
 
-echo "---- 4. win_app_images_drop nobuild ----"
+echo "---- 4. win_app_images_drop <images> ----"
 app_images_plan() { echo "drop apps/flowkraft/agora - k1"; }
 win_ps() { cat > "$SCRATCH/ps-$PS_NAME"; }
 WIN_REPO='C:\ci\repo' APPS_IN_REPO=asbl/src/main/external-resources/db-template/_apps
 PS_NAME=build; win_app_images_drop
-PS_NAME=nobuild; win_app_images_drop nobuild
-check "nobuild: \$noBuild = \$true, else \$false" bash -c 'grep -qx "\$noBuild = \$true" "$0" && grep -qx "\$noBuild = \$false" "$1"' "$SCRATCH/ps-nobuild" "$SCRATCH/ps-build"
-check "  Build-Pinned says it and returns before docker compose build" \
-  bash -c 'a=$(grep -n "if (\$noBuild) { \"WIN_APP_IMAGE_NOT_BUILT=" "$0" | cut -d: -f1); b=$(grep -n "docker compose build -q @services" "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && sed -n "${a}p" "$0" | grep -q "; return }"' "$SCRATCH/ps-nobuild"
+PS_NAME=nobuild; win_app_images_drop "$R1" "$R2"
+check "the images named: \$noBuild = @('<ref>','<ref>'); none: @()" bash -c 'grep -qxF "\$noBuild = @('"'"'$2'"'"','"'"'$3'"'"')" "$0" && grep -qxF "\$noBuild = @()" "$1"' "$SCRATCH/ps-nobuild" "$SCRATCH/ps-build" "$R1" "$R2"
+check "  Build-Pinned leaves out only the services whose image is named, says so, then builds the rest" \
+  bash -c 'grep -qF "\$loaded = @(\$services | Where-Object { \$noBuild -contains \$config.services.\$_.image })" "$0" && grep -qF "\$services = @(\$services | Where-Object { \$loaded -notcontains \$_ })" "$0" && a=$(grep -n "\"WIN_APP_IMAGE_NOT_BUILT=" "$0" | cut -d: -f1); b=$(grep -n "docker compose build -q @services" "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ] && ! sed -n "${a}p" "$0" | grep -q "return"' "$SCRATCH/ps-nobuild"
 
 echo "---- 5. the callers ----"
 e2e=$(function_from_dp_ci win_docker_e2e)
 check "win_docker_e2e: the ids from release-docker.sh (E2E_AGORA_IDS, E2E_AGORA_IMAGES_FILE)" bash -c 'grep -qF "agora_ids=\"\${E2E_AGORA_IDS:-}\" agora_file=\"\${E2E_AGORA_IMAGES_FILE:-}\"" <<< "$0"' "$e2e"
 check "  or from the kept file with E2E_KEPT_BUILD, loaded here first" bash -c 'grep -qF "agora_ids=\$(agora_ids_in_file \"\$agora_file\")" <<< "$0" && grep -qF "docker load -q -i \"\$agora_file\"" <<< "$0"' "$e2e"
-check "  nobuild exactly when there are ids" bash -c 'grep -qxF "  win_app_images_drop \$([ -n \"\$agora_ids\" ] && echo nobuild)" <<< "$0"' "$e2e"
+check "  the Agora's refs (none in a test run) not built by win_app_images_drop" bash -c 'grep -qxF "  win_app_images_drop \$(for pair in \$agora_ids; do echo \"\${pair%@*}\"; done)" <<< "$0"' "$e2e"
 check "  loaded after the server image is tagged, only with ids" \
   bash -c 'a=$(grep -nF "if (\\\$LASTEXITCODE -ne 0) { \"FAIL  docker tag failed\"; exit 1 }" <<< "$0" | cut -d: -f1); b=$(grep -nF "if [ -n \"\$agora_ids\" ]; then win_agora_images_load \"\$version\" \"\$agora_ids\" \"\$agora_file\" || return 1; fi" <<< "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]' "$e2e"
 check "release-docker.sh's Windows proof passes the record and the file" \

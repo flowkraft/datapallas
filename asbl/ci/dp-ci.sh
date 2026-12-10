@@ -1829,9 +1829,9 @@ app_images_refresh() {
   done
 }
 
-# win_app_images_drop [nobuild]: app_images_refresh on the VM, for the commit the lane tests (WIN_LANE_COMMIT, from win_sync_repo);
-# nobuild (a release's Windows Docker proof): the images the services name are not built, step 2's are loaded instead
-# (win_agora_images_load);
+# win_app_images_drop [<image>...]: app_images_refresh on the VM, for the commit the lane tests (WIN_LANE_COMMIT, from win_sync_repo);
+# the images named (a release's Windows Docker proof: the Agora's) are not built, step 2's are loaded instead
+# (win_agora_images_load); every other image a service names is built as before;
 # the repository's _apps folders give the same compose project names as the bundle's and the testground's copies. As there,
 # the images an app's services name (the Agora's flowkraft/datapallas-agora:<version>-<service>) are not removed but built
 # again from the sources when they changed, and built when missing, so the lane never runs the release's from Docker Hub; a failed build is
@@ -1844,8 +1844,8 @@ Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'dp-ci\app-images') -Filter *.k
 PS
 )
   plan=$(app_images_plan "${WIN_LANE_COMMIT:-}" "$records")
-  { printf "\$apps = '%s\\\\%s'\n\$noBuild = \$%s\n\$plan = @'\n%s\n'@\n" "$WIN_REPO" "${APPS_IN_REPO//\//\\}" \
-      "$([ "${1:-}" = nobuild ] && echo true || echo false)" "$plan"
+  { printf "\$apps = '%s\\\\%s'\n\$noBuild = @(%s)\n\$plan = @'\n%s\n'@\n" "$WIN_REPO" "${APPS_IN_REPO//\//\\}" \
+      "$(printf "'%s'," "$@" | sed 's/,$//; s/^'"''"'$//')" "$plan"
     cat <<'PS'
 $ErrorActionPreference = 'Continue'
 $records = Join-Path $env:LOCALAPPDATA 'dp-ci\app-images'
@@ -1861,8 +1861,10 @@ function Config-Of($dir) {
 function Build-Pinned($dir, $folder, $config, $why, $all) {
   $services = @($config.services.PSObject.Properties | Where-Object { $_.Value.build -and $_.Value.image } |
     Where-Object { $all -or -not (Test-Image $_.Value.image) } | ForEach-Object { $_.Name })
+  $loaded = @($services | Where-Object { $noBuild -contains $config.services.$_.image })
+  if ($loaded) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($loaded -join ' ') ($why): a release runs the images its step 2 built, loaded next" }
+  $services = @($services | Where-Object { $loaded -notcontains $_ })
   if (-not $services) { return }
-  if ($noBuild) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($services -join ' ') ($why): a release runs the images its step 2 built, loaded next"; return }
   Push-Location -LiteralPath $dir
   & docker compose build -q @services 2>&1 | Out-Null
   $rc = $LASTEXITCODE
@@ -2549,7 +2551,8 @@ win_docker_e2e() {
   # the previous run's bundle, and anything its server started, before its folder is replaced
   win_stacks_down server
   win_temp_clean
-  win_app_images_drop $([ -n "$agora_ids" ] && echo nobuild)
+  # shellcheck disable=SC2046  # the Agora's refs, one word each
+  win_app_images_drop $(for pair in $agora_ids; do echo "${pair%@*}"; done)
 
   if [ -z "$want" ]; then
     # The image, once per commit: about 2 GB, so it is copied only when the VM does not have this tag yet.
