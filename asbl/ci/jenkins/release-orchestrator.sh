@@ -1209,6 +1209,19 @@ vm_lanes_track() {
     [ "$v" = "$PACK_VM" ] || vm_down "$v"
     return
   fi
+  # its disk before its first lane (release-machines.sh, THE VMS' DISK): Docker's unused images and build cache deleted,
+  # then C: and Docker's room checked; short = its lanes red with the numbers, nothing run on a disk that cannot hold them
+  machines_vm_disk_ready "$v" release "$([ "$DRY" = yes ] && echo dry)" > "$PARTS/.vm-$v-disk" 2>&1
+  tee -a "$PARTS/vm-$v.log" < "$PARTS/.vm-$v-disk"
+  if grep -q '^REFUSED' "$PARTS/.vm-$v-disk"; then
+    VM_WHY=$(grep -m1 '^REFUSED' "$PARTS/.vm-$v-disk" | sed 's/^REFUSED //')
+    vm_red "$VM_WHY" $(for lane in $(machines_lanes_of "$WINDOWS_VMS_USED" "$v"); do lane_id "$lane"; done)
+    [ "$v" != "$(vm_of_lane docker-proof)" ] || touch "$PARTS/.docker-windows-done"
+    [[ " $PACKAGE_TO " != *" $v "* ]] || not_run "windows-package-$v" "$VM_WHY"
+    echo "$VM_WHY" > "$PARTS/.vm-$v-red"
+    [ "$v" = "$PACK_VM" ] || vm_down "$v"
+    return
+  fi
   if [[ " $PACKAGE_TO " == *" $v "* ]]; then vm_package "$v"
   else [ "$v" = "$PACK_VM" ] || ! vm_needs_package "$v" || vm_prepare "$v"; fi
   for lane in $(machines_lanes_of "$WINDOWS_VMS_USED" "$v"); do

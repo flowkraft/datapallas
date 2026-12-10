@@ -22,7 +22,10 @@
 #                                                       there (MACHINES_RUNNER_FIRST_GB [40] for a runner with no image
 #                                                       volume yet, MACHINES_RUNNER_ROUND_GB [4] for one whose volume is
 #                                                       there) (release-rehearsal.sh start; not a dry round: it starts
-#                                                       nothing)
+#                                                       nothing); each running VM's disk (THE VMS' DISK, below): refused
+#                                                       when short, counting what the round frees there as free
+#   bash asbl/ci/release-machines.sh vm-disk <name> release|test|press   one VM's disk (machines_vm_disk_ready, THE VMS'
+#                                                       DISK below): exit 0 with "VM ... disk: ..." or 2 with "REFUSED ..."
 #   bash asbl/ci/release-machines.sh schedule <N> <M>   what would run on which machine and when, each part's expected
 #                                                       time from the last release runs' marks (asbl/ci/release-estimate.py)
 #   bash asbl/ci/release-machines.sh lanes              the time of each lane, and the run it comes from
@@ -103,6 +106,19 @@
 # the times), LOG_DIR [/var/kraft-internalsystems/logs/datapallas-ci].
 # Exit codes of the command: 0 ok, 2 refused or a wrong argument.
 #
+# THE VMS' DISK (machines_vm_disk_ready; owner, 2026-12-10: "can this be automated into the cicd scripts for the windows
+# lane?"): on 2026-12-09 VM a's C: had 14.8 GB free, Docker's disk file held 96 GB of unused images and 26 GB of build
+# cache, and nothing asked: a full C: shows only as a red lane, hours into a round. Before a VM's first Windows lane, a
+# release round deletes Docker's unused images and its build cache there (nothing that ships comes from them, and a release
+# builds clean: dp-ci.sh RELEASE_CLEAN_BUILD), then checks; a test run (dp-ci.sh win docker-e2e outside a round) keeps them
+# (rebuild only when changed) and deletes them only when the disk is short. Docker's volumes stay. Two rules, each refused
+# with its numbers:
+#   C: keeps MACHINES_VM_MIN_FREE_C_GB free for what a round writes there beyond what it deletes and writes again in place;
+#   Docker has MACHINES_VM_DOCKER_NEED_GB for the images: the free space inside its disk file (docker_data.vhdx, which never
+#   gives space back to C:: its size less what `docker system df` counts) plus C:'s free space above its own rule.
+# The press (check --press) asks each running VM the same, counting Docker's reclaimable images and build cache as free
+# (the round deletes them); a VM it cannot ask is a WARN there, and the check before its lanes is the one that refuses.
+#
 # EXAMPLES
 #   bash asbl/ci/release-machines.sh check 4 4 --press
 #   RELEASE_STEPS=in-order bash asbl/ci/release-machines.sh schedule 1 1
@@ -127,6 +143,16 @@ MACHINES_RUNNER_ROUND_GB=4
 # what a VM holds of the host when idle (measured 2026-11-06: 5.3 to 6.4 GB). A VM running at a press is already out of
 # the available memory by about this much, and can still grow from here to WIN_VM_MEMORY_GB during the round
 MACHINES_VM_IDLE_GB=6
+# C: on a VM, what a round writes there beyond what it deletes and writes again in place (the pack's asbl\target 6.3 GB
+# and asbl\dist 1.7 GB, the npm modules 1.6 GB: measured on VM a, 2026-12-10): the Robot UAT's installs (C:\DataPallas
+# and C:\DataPallas-Server, 2.3 GB), the light sets' testground copies of the packages (db-noexe 0.9 GB, db-server 1.0 GB),
+# the Windows Docker proof's image file copied over before its docker load (the biggest, the Agora's code-server, 5.9 GB),
+# the round's logs and traces in C:\dp-ci and Temp (about 1 GB): 12 GB
+MACHINES_VM_MIN_FREE_C_GB=12
+# Docker on a VM, the images the Windows lanes hold at once: the server image (1.8 GB) and the Agora's images (10.3 GB for
+# 16.7.2: code-server 5.9, letta-code 1.6, voice-worker 1.3, chat2db 0.9, key-proxy 0.3, frend 0.3), twice: a test run
+# builds the Agora's there, and its build cache is about the size of the images: 24 GB
+MACHINES_VM_DOCKER_NEED_GB=24
 # The host lanes' runner: with the runners, step 1's auth file and step 2's Linux proof run in it, one after the other,
 # beside the runners of the full set (1 to 4). Its number is fixed, so its images stay in one volume whatever N is
 HOST_LANES_RUNNER=5
@@ -364,6 +390,90 @@ machines_vms_memory_setup() {
   done
   return "$rc"
 }
+# machines_vm_disk_script <prune yes|no>: the PowerShell of machines_vm_disk_ready. With yes, first Docker's unused images
+# and its build cache deleted (never a volume). Then one line: DISK c_free=<GB> vhdx=<GB> docker_used=<GB>
+# reclaimable=<GB> docker=yes|no, in GB of 10^9 bytes as Docker counts them; reclaimable = the images' and the build
+# cache's. Docker over SSH uses the CI's own config (dp-ci.sh win_docker_config): the Windows credential helper has no
+# logon session there.
+machines_vm_disk_script() {
+  sed "s/@PRUNE@/$1/" <<'PS'
+$env:DOCKER_CONFIG = 'C:\dp-ci\docker-config'
+$inv = [Globalization.CultureInfo]::InvariantCulture
+function Gb([string]$s) {
+  if ($s -match '^([0-9.]+)\s*(B|kB|MB|GB|TB)') {
+    $n = [double]::Parse($matches[1], $inv)
+    switch ($matches[2]) { 'B' { $n / 1e9 } 'kB' { $n / 1e6 } 'MB' { $n / 1e3 } 'GB' { $n } 'TB' { $n * 1e3 } }
+  } else { 0 } }
+& docker info --format '{{.ServerVersion}}' *> $null
+$docker = ($LASTEXITCODE -eq 0)
+if ($docker -and '@PRUNE@' -eq 'yes') {
+  $i = (& docker image prune -a -f 2>&1 | Select-String 'Total reclaimed space' | Select-Object -Last 1)
+  $b = (& docker builder prune -a -f 2>&1 | Select-String 'Total' | Select-Object -Last 1)
+  'DISK_FREED images: ' + $i + '; build cache: ' + $b
+}
+$used = 0.0; $recl = 0.0
+if ($docker) {
+  foreach ($l in (& docker system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}')) {
+    $f = $l -split '\|'
+    if ($f.Count -lt 3) { continue }
+    $used += Gb $f[1]
+    if ($f[0] -eq 'Images' -or $f[0] -eq 'Build Cache') { $recl += Gb $f[2] }
+  }
+}
+$vhdx = Join-Path $env:LOCALAPPDATA 'Docker\wsl\disk\docker_data.vhdx'
+$v = 0.0; if (Test-Path $vhdx) { $v = (Get-Item $vhdx).Length / 1e9 }
+'DISK ' + [string]::Format($inv, 'c_free={0:F1} vhdx={1:F1} docker_used={2:F1} reclaimable={3:F1} docker={4}', (Get-PSDrive C).Free / 1e9, $v, $used, $recl, $(if ($docker) { 'yes' } else { 'no' }))
+PS
+}
+# machines_vm_disk_verdict <mode> <c_free> <vhdx> <docker_used> <reclaimable> <docker yes|no>: the rules on the numbers;
+# prints "ok|short <text>" (the press counts the reclaimable as free: the round deletes it)
+machines_vm_disk_verdict() {
+  awk -v mode="$1" -v c="$2" -v vhdx="$3" -v used="$4" -v recl="$5" -v docker="$6" \
+      -v cneed="$MACHINES_VM_MIN_FREE_C_GB" -v dneed="$MACHINES_VM_DOCKER_NEED_GB" 'BEGIN {
+    spare = c - cneed; inside = vhdx - used; if (mode == "press") inside += recl; if (inside < 0) inside = 0
+    room = inside + (spare > 0 ? spare : 0); bad = ""
+    if (spare < 0) bad = sprintf("C: has %.1f GB free, under the %d GB a round writes there (MACHINES_VM_MIN_FREE_C_GB)", c, cneed)
+    if (docker == "yes" && room < dneed) bad = bad (bad == "" ? "" : "; ") sprintf("Docker has %.1f GB for the images (%.1f GB free inside its disk file%s, %.1f GB of C: above its rule), under the %d GB the Windows lanes hold (MACHINES_VM_DOCKER_NEED_GB)", room, inside, (mode == "press" ? ", the reclaimable counted" : ""), (spare > 0 ? spare : 0), dneed)
+    if (bad != "") { print "short " bad; exit }
+    printf "ok C: %.1f GB free (rule %d GB); ", c, cneed
+    if (docker == "yes") printf "Docker %.1f GB for the images: %.1f GB free inside its disk file (%.1f GB)%s + %.1f GB of C: (rule %d GB)\n", room, inside, vhdx, (mode == "press" ? sprintf(", %.1f GB reclaimable counted", recl) : ""), (spare > 0 ? spare : 0), dneed
+    else printf "Docker does not answer: its rule not checked (the Docker lanes say so)\n"
+  }'
+}
+# machines_vm_disk_ready <name> release|test|press [dry]: the VM's disk before its Windows lanes (THE VMS' DISK, above).
+# release: Docker's unused images and build cache deleted, then the rules; test: the rules, and the same deletion only when
+# short, then the rules again; press: the rules only, the reclaimable counted as free. Exit 0 ("VM ... disk: ..."), 2
+# (REFUSED, with the numbers), or 0 with a WARN when the press cannot ask the VM. dry: says what it would do.
+machines_vm_disk_ready() {
+  local v="$1" mode="$2" dry="${3:-}" dom out line verdict
+  dom=$(machines_domain_of "$v")
+  if [ "$dry" = dry ]; then
+    echo "WOULD   VM $v ($dom) disk: $([ "$mode" = release ] && echo "delete Docker's unused images and build cache, then ")check C: (${MACHINES_VM_MIN_FREE_C_GB} GB) and Docker's room for the images (${MACHINES_VM_DOCKER_NEED_GB} GB)"
+    return 0
+  fi
+  machines_vm_disk_read() {
+    out=$(machines_vm_disk_script "$1" | WIN_VM="$v" bash asbl/ci/dp-ci.sh win ps 2>&1 | tr -d '\r')
+    line=$(grep -m1 -E '^DISK c_free=[0-9.]+ vhdx=[0-9.]+ docker_used=[0-9.]+ reclaimable=[0-9.]+ docker=(yes|no)$' <<< "$out")
+  }
+  machines_vm_disk_read "$([ "$mode" = release ] && echo yes || echo no)"
+  if [ -z "$line" ]; then
+    [ "$mode" != press ] || { echo "WARN    VM $v ($dom) disk: not asked now ($(tail -1 <<< "$out" | cut -c1-120)): checked before its lanes"; return 0; }
+    echo "REFUSED VM $v ($dom) disk: its free space could not be read ($(tail -2 <<< "$out" | paste -sd' ' | cut -c1-160))"; return 2
+  fi
+  set -- $(sed -E 's/^DISK c_free=([0-9.]+) vhdx=([0-9.]+) docker_used=([0-9.]+) reclaimable=([0-9.]+) docker=(yes|no)$/\1 \2 \3 \4 \5/' <<< "$line")
+  verdict=$(machines_vm_disk_verdict "$mode" "$@")
+  if [ "$mode" = test ] && [ "${verdict%% *}" = short ] && [ "$5" = yes ]; then
+    echo "VM      $v ($dom) disk: short (${verdict#short }): deleting Docker's unused images and build cache"
+    machines_vm_disk_read yes
+    [ -n "$line" ] || { echo "REFUSED VM $v ($dom) disk: its free space could not be read after the deletion"; return 2; }
+    set -- $(sed -E 's/^DISK c_free=([0-9.]+) vhdx=([0-9.]+) docker_used=([0-9.]+) reclaimable=([0-9.]+) docker=(yes|no)$/\1 \2 \3 \4 \5/' <<< "$line")
+    verdict=$(machines_vm_disk_verdict "$mode" "$@")
+  fi
+  case "$verdict" in
+    ok*) echo "VM      $v ($dom) disk: ${verdict#ok }$(sed -n 's/^DISK_FREED /; freed: /p' <<< "$out" | tail -1)" ;;
+    *)   echo "REFUSED VM $v ($dom) disk: ${verdict#short }$(sed -n 's/^DISK_FREED /; freed first: /p' <<< "$out" | tail -1)"; return 2 ;;
+  esac
+}
 # machines_duration <seconds>: "15 min", or "40 s" under a minute
 machines_duration() { if [ "$1" -ge 60 ]; then echo "$(($1 / 60)) min"; else echo "$1 s"; fi; }
 # machines_vm_answers <name>: the VM answers over SSH now (dp-ci.sh win ssh ver)
@@ -575,6 +685,11 @@ machines_check() {
     elif [ $((free_var - disk_gb)) -lt "$MACHINES_MIN_FREE_VAR_GB" ]; then
       refuse_rule "disk: N=$n: /var has $free_var GB free, the runners take about $disk_gb GB there (${disk#* }): $((free_var - disk_gb)) GB would stay free, under the $MACHINES_MIN_FREE_VAR_GB GB a round keeps free"
     fi
+    # each running VM's disk (THE VMS' DISK): an off one is asked before its lanes, once the round started it
+    for v in $growing; do
+      disk=$(machines_vm_disk_ready "$v" press); echo "$disk"
+      ! grep -q '^REFUSED' <<< "$disk" || refused=1
+    done
   fi
   [ "$refused" = 0 ] || return 2
   echo "MACHINES OK steps=$RELEASE_STEPS jobs=$n vms=$m ($vms)$([ "$press" = --press ] && printf ', memory: needs %s GB of %s GB available, %s GB stay free (rule %s); /var %s GB free%s (rule %s)' "$need" "$available" "$((available - need))" "$RELEASE_MIN_FREE_GB" "$free_var" "$([ "$disk_gb" = 0 ] || printf ', the runners take about %s GB, %s GB stay free' "$disk_gb" "$((free_var - disk_gb))")" "$MACHINES_MIN_FREE_VAR_GB")"
@@ -653,10 +768,13 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     schedule) [ "$#" -ge 3 ] || { echo "usage: $0 schedule <N> <M>"; exit 2; }
               machines_check "$2" "$3" >/dev/null || { machines_check "$2" "$3"; exit 2; }; machines_schedule "$2" "$3" ;;
     vm-memory-setup) machines_vms_memory_setup; exit $? ;;
+    vm-disk)  [ "$#" -ge 3 ] || { echo "usage: $0 vm-disk <name> release|test|press"; exit 2; }
+              case "$3" in release|test|press) ;; *) echo "usage: $0 vm-disk <name> release|test|press"; exit 2 ;; esac
+              machines_vm_disk_ready "$2" "$3"; exit $? ;;
     zram-swap-on)  machines_host_zram_swap_on; exit 0 ;;
     zram-swap-off) machines_host_zram_swap_off; exit 0 ;;
     lanes)    python3 -I asbl/ci/release-estimate.py lanes --runs "${RUN_RECORD_DIR:-${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}/runs}" ;;
     help|-h|--help) sed -n '2,/^MACHINES_KEYS=/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' ;;
-    *) echo "usage: $0 show|check <N> <M> [--press]|schedule <N> <M>|lanes|vm-memory-setup|zram-swap-on|zram-swap-off|help"; exit 2 ;;
+    *) echo "usage: $0 show|check <N> <M> [--press]|schedule <N> <M>|lanes|vm-memory-setup|vm-disk <name> release|test|press|zram-swap-on|zram-swap-off|help"; exit 2 ;;
   esac
 fi

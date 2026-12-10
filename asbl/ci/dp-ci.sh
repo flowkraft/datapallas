@@ -2387,6 +2387,9 @@ win_docker_config() {
   rm -f "$tmp"
 }
 
+# win_vm_disk_test: a test run's disk rule on the VM (release-machines.sh vm-disk <vm> test, THE VMS' DISK): exit 2 when short
+win_vm_disk_test() { bash "$REPO/asbl/ci/release-machines.sh" vm-disk "${WIN_VM:-a}" test; }
+
 win_docker_e2e() {
   local target=windows-vm-docker mode=targeted retries spec gexp tag version image_id vm_id running_id tmp want="" vmc
   local image_file="" file_id e2e_mode pristine=""
@@ -2397,6 +2400,9 @@ win_docker_e2e() {
   # what the lane needs, in seconds, before the sync: the VM, its Docker Desktop and, unless a release's download is
   # tested, this host's Docker engine (the image is copied from it)
   prereq vm vm-docker $([ -z "${E2E_DOCKER_FROM_URL:-}" ] && echo docker) || return 2
+  # a test run's disk (release-machines.sh, THE VMS' DISK): Docker's unused images and build cache deleted only when the
+  # VM is short; a release round (RELEASE_PIN) did it with its own rule before its first lane
+  if [ -z "${RELEASE_PIN:-}" ]; then win_vm_disk_test || return 2; fi
   if [ -n "${E2E_DOCKER_FROM_URL:-}" ]; then
     # A staged Docker release (by hand): the self-host install from the download, as on Linux (docker_server_up): the zip
     # from E2E_DOCKER_FROM_URL, the image its compose names pulled from the registry, and the running image must be

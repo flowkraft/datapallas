@@ -136,7 +136,7 @@ docker() { echo sha256:kept-image; }
 image_file_id() { echo sha256:kept-image; }
 light_set_filters() { LIGHT_SET_SPEC=light-spec LIGHT_SET_GREP=light-grep; }
 for f in prereq mark_start mark_next win_sync_repo win_stacks_down win_temp_clean win_app_images_drop win_docker_config \
-         win_wait_9090 win_docker_down win_server_down win_web_result win_put_dist win_run_start win_pull; do
+         win_wait_9090 win_docker_down win_server_down win_web_result win_put_dist win_run_start win_pull win_vm_disk_test; do
   eval "$f() { :; }"
 done
 win_prepare_package() { record "win_prepare_package"; }
