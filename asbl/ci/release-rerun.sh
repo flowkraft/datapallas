@@ -31,6 +31,10 @@
 #   windows-vm-docker) or its kept pack (robot and windows-vm-server, which need one); otherwise the newest successful
 #   build on this host (its log's IMAGE_TAG, its image, asbl/dist), this checkout's asbl/target/package (its .built-from
 #   stamp), the VM's package (the newest WIN_E2E_PACKAGE= line of a Windows log here; the lane checks it again on the VM).
+#   The Windows pack is made once per commit for the re-runs, not once per part (owner, 2026-12-10): a re-run that packs
+#   anew (REBUILD=yes) leaves its zips in RERUN_PACKS_DIR/<commit, 8>/ (dp-ci.sh win_keep_rerun_pack, apart from the
+#   release's kept folders), and a part that takes the pack takes the newest of those the rule lets stand when the kept
+#   folder has no pack, or one the rule does not let stand for the commit under test.
 #
 # HOW `run`, in order:
 #   1. the commit under test: origin/main, fetched, as the lanes' own sync takes it (HEAD when this checkout is ahead);
@@ -69,17 +73,20 @@
 #                      would start; it fetches, runs and writes nothing; score: the lines it would add
 #   REBUILD=yes [no]   run: a build the rule says rebuild is rebuilt first, as the STOP line says: image-and-zips =
 #                      dp-ci.sh build-if-needed; e2e-package = the lane's own prepare (left out of E2E_REUSE_BUILD; the VM:
-#                      dp-ci.sh win prepare); windows-pack = pack-datapallas.bat on the VM (REBUILD_PACK=yes)
+#                      dp-ci.sh win prepare); windows-pack = pack-datapallas.bat on the VM (REBUILD_PACK=yes), kept for the
+#                      re-runs after it (RERUN_PACKS_DIR)
 #   RERUN_COMMIT=<commit> [HEAD of this checkout]   the commit a dry run takes as under test, and the one `show` checks the
 #                      re-runs against: to replay what a re-run would do on another commit. A real run refuses it.
 #   LOG_DIR [/var/kraft-internalsystems/logs/datapallas-ci], RELEASE_ARTIFACTS_DIR [<LOG_DIR>/release-artifacts],
-#   RELEASE_RERUN_RECORD [<LOG_DIR>/release-reruns.tsv]: variables so a dry run can point them at scratch copies
+#   RELEASE_RERUN_RECORD [<LOG_DIR>/release-reruns.tsv], RERUN_PACKS_DIR [<LOG_DIR>/rerun-packs]: variables so a dry run
+#   can point them at scratch copies
 #   Example: DRY_RUN=yes bash asbl/ci/release-rerun.sh run windows-vm-docker --failed <LOG_DIR>/release-artifacts/16.6.0-01eea21f
 #
 # THE RE-RUN RECORD: one tab-separated line per test of each re-run, appended, never rewritten:
 #   time  part  test  commit (full)  PASS|FAIL|NOT_RUN  log  report  build  for
 #   test: the failure as `show` names it, or * for the part's whole set; build: what the part took ("kept <folder>", "build
-#   <tag>", "package <commit>", "rebuilt <part>", one per build, joined by "; "); for: the execution or report it re-proves.
+#   <tag>", "package <commit>", "rebuilt <part>", "re-run pack <folder>, rebuilt from <commit> by an earlier re-run", one per
+#   build, joined by "; "); for: the execution or report it re-proves.
 #   A line `score` adds keeps the re-run's time, commit, log, report and for; its build ends in "; scored <time>".
 #
 # It never uploads, never writes the release record (release-state.sh) or an execution's kept folder, never retries a test,
@@ -92,6 +99,7 @@ CALLER_PWD="${OLDPWD:-$PWD}"
 LOG_DIR="${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}"
 RELEASE_ARTIFACTS_DIR="${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}"
 RELEASE_RERUN_RECORD="${RELEASE_RERUN_RECORD:-$LOG_DIR/release-reruns.tsv}"
+RERUN_PACKS_DIR="${RERUN_PACKS_DIR:-$LOG_DIR/rerun-packs}"
 SERVER_IMAGE_REPO=flowkraft/datapallas-server
 KEEP="bash $REPO/asbl/ci/release-keep.sh"
 case "${DRY_RUN:-no}" in yes|1) DRY=yes ;; no|0|"") DRY=no ;; *) echo "FAIL  DRY_RUN must be yes or no (got '$DRY_RUN')"; exit 2 ;; esac
@@ -128,7 +136,8 @@ linux_lane() {
 }
 
 # step_part <step label>: the part whose re-run re-proves a step of an execution (release-docker.sh, dp-ci.sh win release),
-# then "rebuilt" for a build or a pack step (only a re-run that rebuilt it proves its fix); "-" for a step that is no test
+# then "rebuilt" for a build or a pack step (only a re-run that rebuilt it proves its fix, or one that took the pack an earlier
+# re-run rebuilt: a re-run's pack is kept only once its pack passed); "-" for a step that is no test
 # (the keep, the guard, the upload): execution 2 runs it again.
 step_part() {
   case "$1" in
@@ -173,6 +182,9 @@ newest_build() {
   done
 }
 
+# pack_stands <commit>: the rule lets a Windows pack built from <commit> stand for the commit under test (run_part's `under`)
+pack_stands() { [ -n "$1" ] || return 1; reuse_or_rebuild "$1" "$under"; [ "$RR_WINDOWS_PACK" = reuse ] && [ -z "$RR_NOTE" ]; }
+
 # vm_package: "<commit> <log>" of the VM's package as the newest WIN_E2E_PACKAGE= line of a Windows log here says it
 # (current (X), built (X), reused (X for Y)); the lane reads the stamp on the VM itself and checks it again
 vm_package() {
@@ -185,10 +197,11 @@ vm_package() {
 
 # build_of <build part> <part> <kept folder or empty>: where that build comes from. Sets B_FROM (its commit, empty when
 # there is none), B_WHAT (what it is, in words), B_NOTE (why it cannot be used whatever the rule says, empty otherwise),
-# B_TREE (the checkout the rule checks for changes, for the builds on this host) and B_CMD (the command that rebuilds it).
+# B_TREE (the checkout the rule checks for changes, for the builds on this host), B_CMD (the command that rebuilds it) and,
+# for the Windows pack, B_DIR (the folder holding it: the kept folder or a re-run's pack, RELEASE_KEPT for the lane).
 build_of() {
-  local bpart="$1" part="$2" kept="$3" tag log lines stamp
-  B_FROM="" B_WHAT="" B_NOTE="" B_TREE="" B_CMD=""
+  local bpart="$1" part="$2" kept="$3" tag log lines stamp d c
+  B_FROM="" B_WHAT="" B_NOTE="" B_TREE="" B_CMD="" B_DIR=""
   case "$bpart" in
     image-and-zips)
       B_TREE="$REPO" B_CMD="bash asbl/ci/dp-ci.sh build-if-needed (about 40 min)"
@@ -228,11 +241,23 @@ build_of() {
         fi
       fi ;;
     windows-pack)
-      B_CMD="REBUILD=yes and the same run: pack-datapallas.bat on the VM first (about 1 h 30)"
+      B_CMD="REBUILD=yes and the same run: pack-datapallas.bat on the VM first (about 1 h 30; kept for the re-runs after it)"
       if [ -n "$kept" ] && grep -q '^windows\.file=' "$kept/MANIFEST.txt" 2>/dev/null; then
-        B_FROM=$(sed -n 's/^commit=//p' "$kept/MANIFEST.txt") B_WHAT="kept $kept: $(sed -n 's/^windows\.file=\([^ ]*\) .*/\1/p' "$kept/MANIFEST.txt" | paste -sd' ')"
+        B_FROM=$(sed -n 's/^commit=//p' "$kept/MANIFEST.txt") B_DIR="$kept"
+        B_WHAT="kept $kept: $(sed -n 's/^windows\.file=\([^ ]*\) .*/\1/p' "$kept/MANIFEST.txt" | paste -sd' ')"
       else
-        B_WHAT="no kept pack" B_NOTE="${kept:-no kept folder given}: no kept Windows pack there (--kept <folder> of an execution whose pack passed)"
+        B_WHAT="no kept pack" B_NOTE="${kept:-no kept folder given}: no kept Windows pack there (--kept <folder> of an execution whose pack passed), nor a re-run's pack the rule lets stand ($RERUN_PACKS_DIR)"
+      fi
+      # no kept pack, or one that cannot stand for the commit under test: the newest pack a re-run made (dp-ci.sh
+      # win_keep_rerun_pack) that the rule lets stand, so each commit is packed once for all the re-runs
+      if [ -n "${under:-}" ] && { [ -n "$B_NOTE" ] || ! pack_stands "$B_FROM"; }; then
+        for d in $(ls -1dt "$RERUN_PACKS_DIR"/*/ 2>/dev/null); do
+          d="${d%/}" c=$(sed -n 's/^commit=//p' "$d/MANIFEST.txt" 2>/dev/null)
+          [ -n "$c" ] && grep -q '^windows\.file=' "$d/MANIFEST.txt" && pack_stands "$c" || continue
+          B_FROM="$c" B_DIR="$d" B_NOTE=""
+          B_WHAT="re-run pack $d, rebuilt from ${c:0:8} by an earlier re-run: $(sed -n 's/^windows\.file=\([^ ]*\) .*/\1/p' "$d/MANIFEST.txt" | paste -sd' ')"
+          break
+        done
       fi ;;
   esac
   case "$B_FROM" in *-dirty) B_NOTE="it is a build of a dirty tree, of no commit" ;; esac
@@ -396,7 +421,7 @@ newest_log() { local l; l=$(readlink -f "$1" 2>/dev/null) || return 0; [ -f "$l"
 
 # run_part <part> [options]: `run`, in the order of HOW above
 run_part() {
-  local part="${1:-}" kept="" kept_set=0 failed="" ids=() bpart under rr_word rr_why reuse="" builds="" stop=0 rebuild_parts=""
+  local part="${1:-}" kept="" kept_set=0 failed="" ids=() bpart under rr_word rr_why reuse="" builds="" stop=0 rebuild_parts="" pack_dir=""
   local light env_lane launcher pidfile log_link log report t0 rc id v line res pass=0 fail=0 steps md for kept_build="" one_command=""
   local all_failed=no step_of need verified=0 left=0 rtime rcommit passes_count passes_why takes_kept mode lane_at=""
   part_builds "$part" >/dev/null || { echo "FAIL  no part '$part': web, docker-server, windows-vm-docker, windows-vm-server, windows-vm-electron or robot"; exit 2; }
@@ -458,6 +483,7 @@ run_part() {
   # 3. each build the part takes, and the rule
   for bpart in $(part_builds "$part"); do
     build_of "$bpart" "$part" "$kept"
+    [ "$bpart" != windows-pack ] || pack_dir="${B_DIR:-$kept}"
     echo "BUILD  $bpart: $B_WHAT"
     if [ -n "$B_NOTE" ]; then rr_word=rebuild rr_why="no usable $bpart here: $B_NOTE"
     else
@@ -525,11 +551,11 @@ run_part() {
       env_lane=(E2E_MODE="$mode" E2E_SPEC="$SEL_SPEC" E2E_GREP="$SEL_GREP" E2E_RETRIES=0 E2E_DOCKER_FROM_URL="" E2E_REUSE_BUILD="$reuse" E2E_KEPT_BUILD="$kept_build")
       # the light sets install the pack's datapallas-server.zip and datapallas.zip: the kept one, or a new pack first
       [[ " $(part_builds "$part") " != *" windows-pack "* ]] ||
-        env_lane+=(RELEASE_KEPT="$kept" REBUILD_PACK="$(case " $rebuild_parts " in *" windows-pack "*) echo yes ;; *) echo no ;; esac)")
+        env_lane+=(RELEASE_KEPT="$pack_dir" REBUILD_PACK="$(case " $rebuild_parts " in *" windows-pack "*) echo yes ;; *) echo no ;; esac)")
       launcher=(bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh "$(case "$part" in windows-vm-docker) echo docker-e2e ;; windows-vm-server) echo server-e2e ;; *) echo e2e ;; esac)")
       pidfile="$LOG_DIR/win-e2e.pid" log_link="$LOG_DIR/win-e2e-latest.log" ;;
     robot)
-      env_lane=(RELEASE_KEPT="$kept" REBUILD_PACK="$(case " $rebuild_parts " in *" windows-pack "*) echo yes ;; *) echo no ;; esac)")
+      env_lane=(RELEASE_KEPT="$pack_dir" REBUILD_PACK="$(case " $rebuild_parts " in *" windows-pack "*) echo yes ;; *) echo no ;; esac)")
       launcher=(bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh robot) pidfile="$LOG_DIR/win-e2e.pid" log_link="$LOG_DIR/win-e2e-latest.log" ;;
   esac
   if [ "$DRY" = yes ]; then

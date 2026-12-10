@@ -278,8 +278,8 @@
 #                               E2E_DOCKER_FROM_URL, a staged download instead, by hand, as in `e2e`.
 #       server-e2e              windows-vm-server: DataPallas Server on the VM's own Java 17, from datapallas-server.zip as the
 #                               installation page installs it (startServer.bat): the pack's, kept (RELEASE_KEPT=<artifacts
-#                               folder>) or made again first (REBUILD_PACK=yes), never this host's (`build` makes none) -
-#                               see win_server_e2e.
+#                               folder>) or made again first (REBUILD_PACK=yes, then kept for the re-runs after it:
+#                               win_keep_rerun_pack), never this host's (`build` makes none) - see win_server_e2e.
 #                               Both server lanes take E2E_MODE as in `e2e`, and run the light set (asbl/ci/light-set.txt) when
 #                               E2E_SPEC and E2E_GREP are empty, or with E2E_SPEC=light. Caps: WIN_RUN_TIMEOUT [the light set LIGHT_SET_CAP_SERVER_LANES,
 #                               a targeted run 3 h], WIN_RUN_STALL [80 min].
@@ -295,7 +295,8 @@
 #                               it through asbl/ci/jenkins/win-e2e.sh robot): the VM on origin/main, the kept zips of
 #                               RELEASE_KEPT (an artifacts folder, asbl/ci/release-keep.sh) put back in its asbl\dist, then
 #                               run-tests.bat, every suite or only ROBOT_TEST (its --test). REBUILD_PACK=yes: pack-datapallas.bat
-#                               first, and the suites on that new pack. Keeps, uploads and records nothing - see win_robot_rerun.
+#                               first, and the suites on that new pack, which is kept for the re-runs after it
+#                               (win_keep_rerun_pack). Uploads and records nothing - see win_robot_rerun.
 #       prereq e2e|docker-e2e|server-e2e|release
 #                               that lane's checks (prereq above): e2e = vm vm-docker vm-java vm-mvn vm-free; docker-e2e = vm
 #                               vm-docker docker vm-free; server-e2e = vm vm-docker vm-java vm-free; release = vm vm-free.
@@ -2119,8 +2120,7 @@ win_desktop_packaged_e2e() {
     win_pack_anew datapallas.zip || return 1
     kept="$WIN_PACK_DIR" sha="$WIN_PACK_SHA" from="$WIN_PACK_FROM"
   fi
-  win_put_dist "$kept" "datapallas.zip:$sha" || { [ "${REBUILD_PACK:-no}" != yes ] || rm -rf "$kept"; return 1; }
-  [ "${REBUILD_PACK:-no}" != yes ] || rm -rf "$kept"
+  win_put_dist "$kept" "datapallas.zip:$sha" || return 1
   echo "WIN_DESKTOP_PACKAGE=datapallas.zip of $from, sha256 $sha"
   win_app_images_drop
   win_bundle_extract "$WIN_REPO\\asbl\\dist\\datapallas.zip" "$root" DataPallas.exe || return 1
@@ -2193,23 +2193,56 @@ win_lane_pack_given() {
   return 2
 }
 
-# win_pack_anew <zip name>: REBUILD_PACK=yes - pack-datapallas.bat on the VM's checkout, then its <zip name> brought down into
-# a new folder here, sha256 checked. Sets WIN_PACK_DIR (the folder: the caller removes it once win_put_dist used it),
-# WIN_PACK_SHA and WIN_PACK_FROM.
+# win_pack_anew <zip name>: REBUILD_PACK=yes - pack-datapallas.bat on the VM's checkout, then its zips brought down and kept
+# for the re-runs after it (win_keep_rerun_pack). Sets WIN_PACK_DIR (that kept folder, which the caller installs <zip name>
+# from and leaves in place), WIN_PACK_SHA (<zip name>'s sha256) and WIN_PACK_FROM.
 win_pack_anew() {
+  local vmc
   win_npm_fresh || return 1
   WIN_RUN_ENV="" WIN_RUN_WATCH="$WIN_REPO\\asbl\\pack-datapallas.log" WIN_RUN_TIMEOUT="${RELEASE_PACK_TIMEOUT:-28800}" WIN_RUN_STALL=7200 \
     win_run release-pack "$WIN_REPO\\asbl" pack-datapallas.bat ||
     { echo "FAIL  the pack failed: asbl\\pack-datapallas.log on the VM (dp-ci.sh win poll release-pack)"; return 1; }
+  vmc=$(win_ssh "git -C $WIN_REPO rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1)
   # a green pack keeps the VM's e2e package, as win_release does: its clean removed the stamp win_prepare_package reads,
   # and a re-run that reuses that package (E2E_REUSE_BUILD) may not build it again
-  win_stamp_package_after_pack "$(win_ssh "git -C $WIN_REPO rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1)"
-  WIN_PACK_SHA=$(win_dist_sha "$1")
-  WIN_PACK_DIR=$(mktemp -d "${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}/.win-pack.XXXXXX") || return 1
-  win_pull "$(printf '%s' "$WIN_REPO\\asbl\\dist\\$1" | tr '\\' '/')" "$WIN_PACK_DIR/$1" &&
-    [ "$(sha256sum "$WIN_PACK_DIR/$1" 2>/dev/null | cut -d' ' -f1)" = "$WIN_PACK_SHA" ] ||
-    { echo "FAIL  the new pack's $1 could not be brought down, or is not the pack's (sha256)"; rm -rf "$WIN_PACK_DIR"; return 1; }
-  WIN_PACK_FROM="a new pack of $(win_ssh "git -C $WIN_REPO rev-parse --short HEAD" 2>/dev/null | tr -d '\r' | tail -1) (REBUILD_PACK=yes)"
+  win_stamp_package_after_pack "$vmc"
+  win_keep_rerun_pack "$vmc" || return 1
+  WIN_PACK_SHA=$(kept_windows_zip_sha "$WIN_PACK_DIR" "$1") || return 1
+  WIN_PACK_FROM="a new pack of ${vmc:0:8} (REBUILD_PACK=yes), kept in $WIN_PACK_DIR"
+}
+
+# win_keep_rerun_pack <commit>: the zips of a pack a re-run made (REBUILD_PACK=yes) brought down from the VM's asbl\dist, each
+# checked against its sha256 there, and kept in RERUN_PACKS_DIR/<commit, 8>/ with a MANIFEST.txt in release-keep.sh's form
+# (commit=, windows.file=<name> size= sha256=), so the Windows pack is made once per commit for the re-runs, not once per
+# part (owner, 2026-12-10): asbl/ci/release-rerun.sh takes it for a later re-run while asbl/ci/reuse-or-rebuild.sh says
+# nothing the pack ships changed since. It is apart from the release's kept folders (RELEASE_ARTIFACTS_DIR): release-publish.sh
+# upload-kept never sees it. An earlier pack of the same commit is replaced; only the newest RERUN_PACKS_KEEP [3] folders
+# stay. Sets WIN_PACK_DIR; exit 1 with a FAIL line, nothing kept, when a zip cannot be brought down or is not the pack's.
+win_keep_rerun_pack() {
+  local c="$1" root="${RERUN_PACKS_DIR:-${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}/rerun-packs}" inc n sha old
+  WIN_PACK_DIR=""
+  printf '%s' "$c" | grep -qE '^[0-9a-f]{40}$' || { echo "FAIL  the new pack is not kept: the VM's commit could not be read"; return 1; }
+  mkdir -p "$root" && inc=$(mktemp -d "$root/.incoming.XXXXXX") || { echo "FAIL  the new pack is not kept: $root cannot be written"; return 1; }
+  { echo "commit=$c"
+    echo "windows.time=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "windows.made_by=a re-run's pack (REBUILD_PACK=yes)${WIN_E2E_LOG:+, $WIN_E2E_LOG}"
+  } > "$inc/MANIFEST.txt"
+  for n in datapallas.zip datapallas-server.zip datapallas-src.zip; do
+    sha=$(win_dist_sha "$n")
+    printf '%s' "$sha" | grep -qE '^[0-9a-f]{64}$' &&
+      win_pull "$(printf '%s' "$WIN_REPO\\asbl\\dist\\$n" | tr '\\' '/')" "$inc/$n" &&
+      [ "$(sha256sum "$inc/$n" 2>/dev/null | cut -d' ' -f1)" = "$sha" ] ||
+      { echo "FAIL  the new pack is not kept: its $n could not be brought down, or is not the pack's (sha256)"; rm -rf "$inc"; return 1; }
+    echo "windows.file=$n size=$(stat -c %s "$inc/$n") sha256=$sha" >> "$inc/MANIFEST.txt"
+  done
+  rm -rf "${root:?}/${c:0:8}" && mv "$inc" "$root/${c:0:8}" ||
+    { echo "FAIL  the new pack is not kept: it could not be moved to $root/${c:0:8}"; rm -rf "$inc"; return 1; }
+  WIN_PACK_DIR="$root/${c:0:8}"
+  echo "WIN_PACK_KEPT=$WIN_PACK_DIR (built from ${c:0:8}: the re-runs after it take it while nothing it ships changes)"
+  for old in $(ls -1dt "$root"/*/ 2>/dev/null | tail -n +$((${RERUN_PACKS_KEEP:-3} + 1))); do
+    rm -rf "$old" && echo "WIN_PACK_PRUNED=${old%/} (only the newest ${RERUN_PACKS_KEEP:-3} re-run packs stay)"
+  done
+  return 0
 }
 
 # kept_windows_zip_sha <kept folder> <zip name>: the sha256 its MANIFEST.txt gives the Windows pack's <zip name>
@@ -2688,7 +2721,7 @@ win_server_e2e() {
   local mode=targeted retries spec gexp step=server-e2e zip
   local root="$WIN_REPO\\frend\\reporting\\testground\\server"
   local inst="$root\\DataPallas"
-  local kept="" sha="" from="" new_pack_dir="" rc e2e_mode pristine=""
+  local kept="" sha="" from="" rc e2e_mode pristine=""
   e2e_mode=$(e2e_mode_checked) || return 2
   win_lane_pack_given server-e2e datapallas-server.zip || return 2
   if [ "${REBUILD_PACK:-no}" != yes ]; then
@@ -2707,17 +2740,16 @@ win_server_e2e() {
     win_stacks_down server
     win_temp_clean
     win_pack_anew datapallas-server.zip || return 1
-    new_pack_dir="$WIN_PACK_DIR" kept="$WIN_PACK_DIR" sha="$WIN_PACK_SHA" from="$WIN_PACK_FROM"
+    kept="$WIN_PACK_DIR" sha="$WIN_PACK_SHA" from="$WIN_PACK_FROM"
   fi
   # The tests' clean state copies config/ from the VM's package (asbl\\target\\package\\verified-db-noexe) over the
   # installation, so a package of another commit puts that commit's config back: in 16.6.1 the CLI test ran on the
   # old classpath of config/_internal/documentburster.xml (fixed in the zip) and failed.
   # production-packaged restores it from the installation's own untouched copy instead: no package.
   if [ "$e2e_mode" = dev ]; then
-    win_prepare_package || { rc=$?; [ -z "$new_pack_dir" ] || rm -rf "$new_pack_dir"; return "$rc"; }
+    win_prepare_package || return $?
   fi
-  win_put_dist "$kept" "datapallas-server.zip:$sha" || { [ -z "$new_pack_dir" ] || rm -rf "$new_pack_dir"; return 1; }
-  [ -z "$new_pack_dir" ] || rm -rf "$new_pack_dir"
+  win_put_dist "$kept" "datapallas-server.zip:$sha" || return 1
   zip="$WIN_REPO\\asbl\\dist\\datapallas-server.zip"   # a path on the VM: win_bundle_extract extracts it where it is
   echo "WIN_SERVER_PACKAGE=datapallas-server.zip of $from, sha256 $sha"
 
@@ -2969,10 +3001,11 @@ PY
 # RELEASE_KEPT (an artifacts folder of asbl/ci/release-keep.sh) kept, put back in the VM's asbl\dist (win_put_dist, each one
 # checked by its sha256 in the folder's MANIFEST); then win_robot_suites: every suite, or only ROBOT_TEST. REBUILD_PACK=yes
 # instead packs first (pack-datapallas.bat, as step 3's RELEASE STEP 1/5) and runs the suites on that new pack:
-# release-rerun.sh asks for it when asbl/ci/reuse-or-rebuild.sh says the pack ships what changed. It keeps, records and
-# uploads nothing; release-rerun.sh writes the re-run's lines. rc 0 = the suites passed.
+# release-rerun.sh asks for it when asbl/ci/reuse-or-rebuild.sh says the pack ships what changed; that new pack is kept for
+# the re-runs after it (win_keep_rerun_pack). It records and uploads nothing; release-rerun.sh writes the re-run's lines.
+# rc 0 = the suites passed.
 win_robot_rerun() {
-  local kept="${RELEASE_KEPT%/}" test="${ROBOT_TEST:-}" base files
+  local kept="${RELEASE_KEPT%/}" test="${ROBOT_TEST:-}" base files vmc
   # the name goes on a cmd.exe line inside quotes: none of cmd's or Robot's own special characters
   case "$test" in *[!A-Za-z0-9\ _.,:\(\)\'*?/-]*)
     echo "FAIL  ROBOT_TEST may hold letters, digits, spaces and _ . , : ( ) ' * ? / - only: '$test'" >&2; return 2 ;;
@@ -2990,7 +3023,10 @@ win_robot_rerun() {
     WIN_RUN_ENV="" WIN_RUN_WATCH="$WIN_REPO\\asbl\\pack-datapallas.log" WIN_RUN_TIMEOUT="${RELEASE_PACK_TIMEOUT:-28800}" WIN_RUN_STALL=7200 \
       win_run release-pack "$WIN_REPO\\asbl" pack-datapallas.bat ||
       { echo "FAIL  the pack failed: asbl\\pack-datapallas.log on the VM (dp-ci.sh win poll release-pack)"; return 1; }
-    echo "ROBOT_PACK=rebuilt ($(win_ssh "git -C $WIN_REPO rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1))"
+    vmc=$(win_ssh "git -C $WIN_REPO rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1)
+    echo "ROBOT_PACK=rebuilt ($vmc)"
+    # the suites read the VM's asbl\dist: a pack not kept costs only a later re-run its reuse
+    win_keep_rerun_pack "$vmc" || echo "WARN  this new pack is not kept (above): a later re-run of its commit packs again"
   else
     mark_start "ROBOT RE-RUN 1/2" "the kept pack: the VM on origin/main, the zips of $kept back in its asbl\\dist"
     files=$(sed -n 's/^windows\.file=\([A-Za-z0-9._-]*\) size=[0-9]* sha256=\([0-9a-f]\{64\}\)$/\1:\2/p' "$kept/MANIFEST.txt" 2>/dev/null)
