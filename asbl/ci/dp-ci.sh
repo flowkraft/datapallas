@@ -5050,6 +5050,10 @@ if [ "$TASK" = "e2e" ]; then
   # publishes the port this names (_apps/flowkraft/agora/helpers/livekit/README.md).
   E2E_FLAGS="--network host --shm-size=2g -e LIVEKIT_RTC_TCP_PORT=7891"
 fi
+# A re-run's kept build (E2E_KEPT_BUILD, asbl/ci/release-rerun.sh), read where it is: under this host's log folder it is
+# mounted with it; a runner's lane, whose log folder is its own, mounts it read-only (the runner has it, e2e-runners.sh)
+KEPT_FLAGS=""
+case "${E2E_KEPT_BUILD:-}/" in /|"$LOG_DIR"/*) ;; *) KEPT_FLAGS="-v ${E2E_KEPT_BUILD%/}:${E2E_KEPT_BUILD%/}:ro" ;; esac
 # The "How it was built" pictures: the helpers write them next to the docs site checkout as it sits beside this
 # repo on a developer's machine (<parent of the repo>/kraft-src-company-biz/...); here that folder is the docs
 # site's own, mounted at that place, so the pictures land in the site and outlive the run's container.
@@ -5106,7 +5110,7 @@ fi
 # in frend/reporting/, one `git add -A` away from being committed. Crashes still show up as
 # "[RENDERER crash]" in the run log, which is the part worth keeping.
 # --memory-swap -1: the ceiling is of RAM, and what it holds idle may move to swap when RAM runs short
-docker run -d --rm --name "$CONTAINER" $E2E_FLAGS $PUBLISH_FLAGS $DOCS_FLAGS --ulimit core=0 \
+docker run -d --rm --name "$CONTAINER" $E2E_FLAGS $KEPT_FLAGS $PUBLISH_FLAGS $DOCS_FLAGS --ulimit core=0 \
   --memory "${CI_CONTAINER_LIMIT_GB}g" --memory-swap -1 \
   -v "$REPO":"$REPO" -w "$REPO" \
   -v /var/run/docker.sock:/var/run/docker.sock \

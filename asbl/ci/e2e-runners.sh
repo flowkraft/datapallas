@@ -15,7 +15,8 @@
 #   its checkout          <E2E_RUNNERS_HOME>/<n>/reportburster: a copy of this checkout with the build's outputs the e2e
 #                         reads (the package, the zip, node_modules), so it writes only its own testground and results
 #   its log folder        <LOG_DIR>/runners/<n>: its run logs, its copy of the build log, its app image key records
-# Each folder is mounted into the runner at the same path, so every bind mount of its lane resolves. Its networks take
+# Each folder is mounted into the runner at the same path, so every bind mount of its lane resolves; so are the releases'
+# kept folders (RELEASE_ARTIFACTS_DIR), read-only, for a re-run on a kept build (E2E_KEPT_BUILD). Its networks take
 # their own address pool (10.20<n>.0.0/16), apart from this host's.
 #
 # SUBCOMMANDS
@@ -101,6 +102,7 @@ FULL_SET_RUNNERS_MAX=4
 RUNNERS_HOME="${E2E_RUNNERS_HOME:-/var/kraft-internalsystems/projects/dp-ci-runners}"
 SOCKET_DIR="${E2E_RUNNER_SOCKET_DIR:-/run/dp-ci-runners}"
 LOG_DIR="${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}"
+ARTIFACTS_DIR="${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}"   # the releases' kept folders (release-keep.sh)
 LIMIT_GB="${RELEASE_RUNNER_LIMIT_GB:-24}"
 ENGINE_WAIT_SECS="${E2E_RUNNER_ENGINE_WAIT_SECS:-300}"
 CI_IMAGE=datapallas-ci
@@ -168,7 +170,7 @@ start_engine() {
     printf '%s\t%s\tcontainer\t%s\treal\t%s\n' "$(now)" "${RUNNER_PART:-runner-$n}" "$name" \
       "runner $n (Docker in Docker): its engine and everything it runs" >> "$RUNNER_STARTED_FILE"
   fi
-  mkdir -p "$SOCKET_DIR/$n" "$RUNNERS_HOME/$n" "$(runner_log_dir "$n")" || return 1
+  mkdir -p "$SOCKET_DIR/$n" "$RUNNERS_HOME/$n" "$(runner_log_dir "$n")" "$ARTIFACTS_DIR" || return 1
   rm -f "$(runner_socket "$n")"   # an old socket of a runner that ended
   # its engine listens on two sockets only, its own /var/run/docker.sock (what its CI container mounts) and the host
   # folder's (what this script and dp-ci.sh talk to): dockerd as the command, so the image adds no TCP listener.
@@ -179,6 +181,7 @@ start_engine() {
     -v "$SOCKET_DIR/$n":"$SOCKET_DIR/$n" \
     -v "$RUNNERS_HOME/$n":"$RUNNERS_HOME/$n" \
     -v "$(runner_log_dir "$n")":"$(runner_log_dir "$n")" \
+    -v "$ARTIFACTS_DIR":"$ARTIFACTS_DIR":ro \
     "$dind" dockerd --host=unix:///var/run/docker.sock --host="unix://$(runner_socket "$n")" \
       --bip="10.20$n.255.1/24" --default-address-pool "base=10.20$n.0.0/17,size=24" >/dev/null ||
     { echo "FAIL  runner $n: docker run $name failed"; return 1; }

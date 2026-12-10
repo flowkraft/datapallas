@@ -2,10 +2,10 @@
 # The runners (asbl/ci/e2e-runners.sh): a Docker engine of their own per job of a split full set, and dp-ci.sh's lane in
 # one. The cases:
 #   1. start: runners 1 to 4, each `docker run` privileged, with its own name, volume, socket folder and address pool,
-#      and the same paths inside as outside; a 5th refused; a runner there already refused; an engine that never answers:
+#      and the same paths inside as outside, the releases' kept folders read-only; a 5th refused; a runner there already refused; an engine that never answers:
 #      "did not answer", exit 1;
 #   2. a runner's lane (run): every docker call to its own socket; its CI container with --network host, the runner's own
-#      docker socket, its own checkout and log folder; no ufw call; no dp-dev stop or start; dp-ci.sh refuses a runner's
+#      docker socket, its own checkout and log folder (and a re-run's kept build, read-only); no ufw call; no dp-dev stop or start; dp-ci.sh refuses a runner's
 #      lane on another socket, a task other than e2e, and a runner without the CI image (never builds it); run refuses
 #      E2E_SPEC (a targeted run);
 #   3. images: every image of the runner's list that this host has, copied when the runner lacks its id, not when it has
@@ -213,12 +213,13 @@ for n in 1 2 3 4; do
   run_line=$(docker_runs_of "$n")
   check "runner $n: one privileged docker run of docker:28.3.1-dind (the host engine's version), memory limit 24 GB" same \
     "1 yes" "$(printf '%s\n' "$run_line" | grep -c . ) $(has '--memory 24g --memory-swap -1' "$run_line" >/dev/null && has ' docker:28.3.1-dind dockerd ' "$run_line" >/dev/null && echo yes)"
-  check "runner $n: its volume, socket folder, checkout and log folder, each at the same path inside" bash -c '
-    l="$1"; s="$2/$3"; h="$4/$3"; g="$5/runners/$3"
+  check "runner $n: its volume, socket folder, checkout and log folder, each at the same path inside; the kept folders read-only" bash -c '
+    l="$1"; s="$2/$3"; h="$4/$3"; g="$5/runners/$3"; a="$5/release-artifacts"
     case "$l" in *"-v dp-ci-runner-$3-docker:/var/lib/docker "*) ;; *) exit 1 ;; esac
     case "$l" in *"-v $s:$s "*) ;; *) exit 1 ;; esac
     case "$l" in *"-v $h:$h "*) ;; *) exit 1 ;; esac
-    case "$l" in *"-v $g:$g "*) ;; *) exit 1 ;; esac' _ "$run_line" "$E2E_RUNNER_SOCKET_DIR" "$n" "$E2E_RUNNERS_HOME" "$LOG_DIR"
+    case "$l" in *"-v $g:$g "*) ;; *) exit 1 ;; esac
+    case "$l" in *"-v $a:$a:ro "*) ;; *) exit 1 ;; esac' _ "$run_line" "$E2E_RUNNER_SOCKET_DIR" "$n" "$E2E_RUNNERS_HOME" "$LOG_DIR"
   check "runner $n: its engine on its own socket only (no TCP), its own address pool" bash -c '
     l="$1"; n="$2"
     case "$l" in *"--host=unix:///var/run/docker.sock --host=unix://$3/$n/docker.sock --bip=10.20$n.255.1/24 --default-address-pool base=10.20$n.0.0/17,size=24"*) ;; *) exit 1 ;; esac
@@ -321,6 +322,11 @@ check "run 2: the CI image not built, only looked for" same "0 1" \
 check "run 2: the lane's log in the runner's own log folder, with its latest.log" bash -c \
   '[ "$(readlink "$1/runners/2/latest.log")" = "$(ls -1 "$1"/runners/2/*-e2e-*.log | tail -1)" ] && grep -q "^PIPELINE_RESULT=SUCCESS" "$1/runners/2/latest.log"' _ "$LOG_DIR"
 check "run 2: the commit its copy holds (RELEASE_PIN), said" eval 'has "the e2e lane on ${PIN:0:8}" "$RUN_OUT"'
+check "run 2: no kept build, no read-only mount" hasnt ":ro " "$CI_RUN"
+: > "$STUB/calls"; KEPT="$LOG_DIR/release-artifacts/16.0.0-aaaaaaaa"
+OUT=$(E2E_TARGET=docker-server E2E_RETRIES=0 E2E_KEPT_BUILD="$KEPT" bash "$RUNNERS" run 2 2>&1)
+check "run 2 on a kept build (a re-run's E2E_KEPT_BUILD): its CI container mounts that folder read-only, at its path" \
+  has "-v $KEPT:$KEPT:ro " "$(grep '^r2 docker run -d --rm --name dp-ci ' "$STUB/calls")"
 sed -i '/^datapallas-ci /d' "$STUB/images-r3"; : > "$STUB/calls"
 OUT=$(bash "$RUNNERS" run 3 2>&1); RC=$?
 check "a runner without the CI image: dp-ci.sh fails, naming the copy, and builds nothing" same "1 1 0" \

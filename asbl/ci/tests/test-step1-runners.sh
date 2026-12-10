@@ -17,7 +17,10 @@
 #   6. record-step1 with RELEASE_STEP1_LOG: the merged log's commit, log and report, not latest.log's (the auth file's);
 #   7. release-rerun.sh run (a dry run) and lane: a merged report gives the answers the same tests in one report give;
 #      green by re-runs once the failed test passed alone; a merged report with a runner that never ran stays red (its
-#      files never ran).
+#      files never ran);
+#   8. release-rerun.sh linux_lane: a web or docker-server re-run in the host lanes' runner when the round runs its Linux
+#      lanes in runners (the machines file's defaults), on this host's engine with RELEASE_RUNNERS=no or
+#      RELEASE_STEPS=in-order; a machines file others may read: refused (rc 2).
 # Every folder is a scratch one; docker, curl, ssh and virsh are stubs first on PATH. Real data, read only: the release
 # orchestrator runs' folders (STEP1_RUNNERS_TEST_RUNS [/var/kraft-internalsystems/logs/datapallas-ci/runs]), linked
 # into each scratch runs folder for the file times. Nothing is built, started or written outside the scratch folder.
@@ -331,6 +334,19 @@ lost=$(lane "$RR/lost-playwright.json")
 check "runner 1 red and runner 2 never ran, the failed test passed alone since: still red, runner 2's files never ran (exit 1)" bash -c \
   'grep -q "^  2. the report'"'"'s 1 error(s) outside its tests: runner 2 of 2 never ran: its [0-9]* files are NOT_RUN" <<< "$1" &&
    grep -q "^     some tests never ran: only a run of the whole lane makes it green$" <<< "$1" && grep -q "^LANE_RESULT still red: 1 of 2 " <<< "$1" && grep -q "^rc=1$" <<< "$1"' _ "$lost"
+
+echo "---- 8. release-rerun.sh: a web or docker-server re-run runs where the round runs its Linux lanes ----"
+eval "$(sed -n '/^linux_lane() {/,/^}/p' asbl/ci/release-rerun.sh)"
+lane_at() {  # lane_at <machines file line> [<its mode>]: linux_lane's answer with that machines file, and its exit code
+  local out rc
+  printf '%s\n' "$1" > "$SCRATCH/machines.conf"; chmod "${2:-600}" "$SCRATCH/machines.conf"
+  out=$(RELEASE_REHEARSAL_CONF="$SCRATCH/machines.conf" linux_lane 2>/dev/null); rc=$?
+  echo "$out rc=$rc"
+}
+check "the machines file's defaults (the steps together, the runners): the host lanes' runner" same "runner 5 rc=0" "$(lane_at '# the defaults')"
+check "RELEASE_RUNNERS=no: this host's engine" same "host rc=0" "$(lane_at RELEASE_RUNNERS=no)"
+check "RELEASE_STEPS=in-order: this host's engine" same "host rc=0" "$(lane_at RELEASE_STEPS=in-order)"
+check "a machines file others may read: refused, rc 2" same " rc=2" "$(lane_at '# the defaults' 644)"
 
 check "nothing was run, built, pushed, loaded or saved in Docker" bash -c '! grep -q "^docker \(run\|push\|build\|load\|save\)" "$1"' _ "$STUB_CALLS"
 if [ "$FAILED_CASES" = 0 ]; then echo "ALL PASS  test-step1-runners"; exit 0; fi

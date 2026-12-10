@@ -23,6 +23,10 @@
 #                                                                                               datapallas.zip); dev:
 #                                                                                               e2e-package (the VM's) only
 #   robot                step 3's Robot UAT (win-e2e.sh robot, dp-ci.sh win robot)              windows-pack (a kept one)
+#   Where web and docker-server run: where the round runs its Linux lanes (linux_lane): with the runners (the machines
+#   file), in the host lanes' runner (asbl/ci/e2e-runners.sh host-lane, on the commit under test, stopped after its
+#   lane), as step 1's auth file and step 2's Linux proof run there, so a re-run starts no app on the engine this host's
+#   own apps share; on this host's engine otherwise.
 #   Where a build comes from: --kept <folder> = that execution's kept image and docker zip (docker-server,
 #   windows-vm-docker) or its kept pack (robot and windows-vm-server, which need one); otherwise the newest successful
 #   build on this host (its log's IMAGE_TAG, its image, asbl/dist), this checkout's asbl/target/package (its .built-from
@@ -112,6 +116,15 @@ part_builds() {
     windows-vm-server/*|windows-vm-electron/*|robot/*) echo windows-pack ;;
     *) return 1 ;;
   esac
+}
+# linux_lane: where a web or docker-server re-run runs, as the round runs its Linux lanes (asbl/ci/release-machines.sh):
+# "runner <n>", the host lanes' runner, when the round uses runners (RELEASE_RUNNERS=yes with the steps together), as step
+# 1's auth file and step 2's Linux proof run there; "host", this host's engine, otherwise. In the runner a re-run starts no
+# app on the engine this host's own apps share (16.7.3: another LiveKit there held the Agora's port 7881, and the auth
+# file's re-run failed on it). rc 2 when the machines file cannot be read (its MISSING line on stderr)
+linux_lane() {
+  (. asbl/ci/release-machines.sh && machines_load >&2 &&
+    if [ "$(machines_runners_used)" = yes ]; then echo "runner $HOST_LANES_RUNNER"; else echo host; fi) || return 2
 }
 
 # step_part <step label>: the part whose re-run re-proves a step of an execution (release-docker.sh, dp-ci.sh win release),
@@ -385,7 +398,7 @@ newest_log() { local l; l=$(readlink -f "$1" 2>/dev/null) || return 0; [ -f "$l"
 run_part() {
   local part="${1:-}" kept="" kept_set=0 failed="" ids=() bpart under rr_word rr_why reuse="" builds="" stop=0 rebuild_parts=""
   local light env_lane launcher pidfile log_link log report t0 rc id v line res pass=0 fail=0 steps md for kept_build="" one_command=""
-  local all_failed=no step_of need verified=0 left=0 rtime rcommit passes_count passes_why takes_kept mode
+  local all_failed=no step_of need verified=0 left=0 rtime rcommit passes_count passes_why takes_kept mode lane_at=""
   part_builds "$part" >/dev/null || { echo "FAIL  no part '$part': web, docker-server, windows-vm-docker, windows-vm-server, windows-vm-electron or robot"; exit 2; }
   shift
   while [ "$#" -gt 0 ]; do
@@ -493,7 +506,19 @@ run_part() {
       fi
       env_lane=(E2E_TARGET="$part" E2E_MODE="$mode" E2E_SPEC="$SEL_SPEC" E2E_GREP="$SEL_GREP" E2E_RETRIES=0 E2E_PACKAGE="" E2E_DOCKER_FROM_URL=""
                 E2E_DOCKER_ONE_COMMAND="$one_command" E2E_REUSE_BUILD="$reuse" E2E_KEPT_BUILD="$kept_build")
-      launcher=(bash asbl/ci/dp-ci.sh e2e) pidfile="" log_link="$LOG_DIR/latest.log" ;;
+      launcher=(bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/dp-ci.sh e2e) pidfile="" log_link="$LOG_DIR/latest.log"
+      # where the round runs it (linux_lane): in the host lanes' runner, which follows its lane itself, on the commit under
+      # test (RELEASE_PIN: the runner's copy of this checkout goes there), then stopped; never in a runner there already
+      lane_at=$(linux_lane) ||
+        { echo "RERUN_RESULT part=$part commit=${under:0:8} the machines file cannot be read (above): where the round runs its Linux lanes is unknown; nothing ran"; exit 3; }
+      if [ "${lane_at% *}" = runner ]; then
+        if docker ps -a -q --filter "name=^dp-ci-runner-${lane_at#* }\$" 2>/dev/null | grep -q .; then
+          echo "RERUN_RESULT part=$part commit=${under:0:8} the host lanes' runner dp-ci-runner-${lane_at#* } is there already (a lane in it, or one left): a re-run starts its own (bash asbl/ci/e2e-runners.sh stop ${lane_at#* }, once no lane uses it); nothing ran"
+          exit 3
+        fi
+        env_lane+=(RELEASE_PIN="$under")
+        launcher=(bash asbl/ci/e2e-runners.sh host-lane) log_link="$(bash asbl/ci/e2e-runners.sh host-lane-log-dir)/latest.log"
+      fi ;;
     windows-vm-docker|windows-vm-server|windows-vm-electron)
       selection "$part" "${ids[@]}"
       [ "$part" != windows-vm-electron ] || [ "${#ids[@]}" -gt 0 ] || SEL_SPEC=light
@@ -501,18 +526,19 @@ run_part() {
       # the light sets install the pack's datapallas-server.zip and datapallas.zip: the kept one, or a new pack first
       [[ " $(part_builds "$part") " != *" windows-pack "* ]] ||
         env_lane+=(RELEASE_KEPT="$kept" REBUILD_PACK="$(case " $rebuild_parts " in *" windows-pack "*) echo yes ;; *) echo no ;; esac)")
-      launcher=(bash asbl/ci/jenkins/win-e2e.sh "$(case "$part" in windows-vm-docker) echo docker-e2e ;; windows-vm-server) echo server-e2e ;; *) echo e2e ;; esac)")
+      launcher=(bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh "$(case "$part" in windows-vm-docker) echo docker-e2e ;; windows-vm-server) echo server-e2e ;; *) echo e2e ;; esac)")
       pidfile="$LOG_DIR/win-e2e.pid" log_link="$LOG_DIR/win-e2e-latest.log" ;;
     robot)
       env_lane=(RELEASE_KEPT="$kept" REBUILD_PACK="$(case " $rebuild_parts " in *" windows-pack "*) echo yes ;; *) echo no ;; esac)")
-      launcher=(bash asbl/ci/jenkins/win-e2e.sh robot) pidfile="$LOG_DIR/win-e2e.pid" log_link="$LOG_DIR/win-e2e-latest.log" ;;
+      launcher=(bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh robot) pidfile="$LOG_DIR/win-e2e.pid" log_link="$LOG_DIR/win-e2e-latest.log" ;;
   esac
   if [ "$DRY" = yes ]; then
     if [ "$part" = robot ] && [ "${#ids[@]}" -gt 0 ]; then
-      for id in "${ids[@]}"; do echo "WOULD  $(shq "${env_lane[@]}" "ROBOT_TEST=$(robot_name "$id")" "FOLLOW_PIDFILE=$pidfile")bash asbl/ci/jenkins/follow-ci.sh run ${launcher[*]}"; done
+      for id in "${ids[@]}"; do echo "WOULD  $(shq "${env_lane[@]}" "ROBOT_TEST=$(robot_name "$id")" "FOLLOW_PIDFILE=$pidfile")${launcher[*]}"; done
     else
-      echo "WOULD  $(shq "${env_lane[@]}" "FOLLOW_PIDFILE=$pidfile")bash asbl/ci/jenkins/follow-ci.sh run ${launcher[*]}"
+      echo "WOULD  $(shq "${env_lane[@]}" "FOLLOW_PIDFILE=$pidfile")${launcher[*]}"
     fi
+    [ "${lane_at% *}" != runner ] || echo "WOULD  then bash asbl/ci/e2e-runners.sh stop ${lane_at#* } (the host lanes' runner, once its lane ended)"
     echo "WOULD  then one line per test in $RELEASE_RERUN_RECORD (build: ${builds:-?}; for: $for) and the re-run's failure report beside its log"
     echo "RERUN_RESULT part=$part commit=${under:0:8} dry run: nothing ran, nothing written"
     exit 0
@@ -525,10 +551,12 @@ run_part() {
     t0=$(date +%s)
     if [ "$part" = robot ]; then
       env "${env_lane[@]}" ROBOT_TEST="$([ "$batch" = "*" ] || robot_name "$batch")" FOLLOW_PIDFILE="$pidfile" \
-        bash asbl/ci/jenkins/follow-ci.sh run "${launcher[@]}"; rc=$?
+        "${launcher[@]}"; rc=$?
     else
-      env "${env_lane[@]}" FOLLOW_PIDFILE="$pidfile" bash asbl/ci/jenkins/follow-ci.sh run "${launcher[@]}"; rc=$?
+      env "${env_lane[@]}" FOLLOW_PIDFILE="$pidfile" "${launcher[@]}"; rc=$?
     fi
+    # the host lanes' runner gives its memory back once its lane ended, as the round's does (release-orchestrator.sh track_host)
+    [ "${lane_at% *}" != runner ] || bash asbl/ci/e2e-runners.sh stop "${lane_at#* }"
     log=$(newest_log "$log_link" "$t0")
     case "$part" in
       web|docker-server) report="${log:+${log%.log}-playwright.json}" ;;
