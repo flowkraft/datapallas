@@ -811,6 +811,7 @@ finish() {  # finish <rc>: the summary with the flaky tests, result.txt and flak
     awk -F'\t' '{ printf "  %-22s %s  (%s)\n", $1, $2, $3 }' "$PARTS/flaky.txt"
   fi
   echo "RESULT  $PARTS/result.txt (result=$([ "$1" = 0 ] && echo green || echo red)); flaky.txt and started.txt beside it"
+  for vm in $RUN_VMS; do vm_updates_let_go "$vm"; done   # the VMs that stay on (the pack's): their updates go too
   machines_host_zram_swap_off "$([ "$DRY" = yes ] && echo dry)"
   run_record_end "$([ "$DRY" = yes ] && echo DRY-RUN || { [ "$1" = 0 ] && echo PASS || echo "FAIL rc=$1"; })" "${PIN:-$(git rev-parse HEAD)}"
   exit "$1"
@@ -1068,8 +1069,16 @@ vm_up() {
   [ "$rc" != 0 ] || machines_vm_docker_wait "$1" | tee -a "$PARTS/vm-$1.log"
   return "$rc"
 }
-# vm_down <name>: after the VM's last part: shut down when this run started it (its started.txt line), once
+# vm_updates_let_go <name>: the VM's updates let go (release-machines.sh, THE VMS' UPDATES), once, when this run held them
+vm_updates_let_go() {
+  grep -q $'\t'"updates-$1"$'\tupdates\t' "$PARTS/started.txt" 2>/dev/null && [ ! -e "$PARTS/updates-$1.rc" ] || return 0
+  machines_vm_updates let-go "$1" "$([ "$DRY" = yes ] && echo dry)" 2>&1 | tee -a "$PARTS/vm-$1.log"
+  echo 0 > "$PARTS/updates-$1.rc"
+}
+# vm_down <name>: after the VM's last part: shut down when this run started it (its started.txt line), once; its updates
+# let go first, while it still answers
 vm_down() {
+  vm_updates_let_go "$1"
   grep -q $'\t'"vm-$1"$'\tdomain\t' "$PARTS/started.txt" 2>/dev/null && [ ! -e "$PARTS/vm-$1.rc" ] || return 0
   if [ "$DRY" = yes ]; then
     echo "WOULD   VM $1 ($(machines_domain_of "$1")): shut down, its last part ended (virsh shutdown; virsh destroy after $(machines_duration "${VM_SHUTDOWN_WAIT_SECS:-600}"))"
@@ -1209,9 +1218,15 @@ vm_lanes_track() {
     [ "$v" = "$PACK_VM" ] || vm_down "$v"
     return
   fi
-  # its disk before its first lane (release-machines.sh, THE VMS' DISK): Docker's unused images and build cache deleted,
-  # then C: and Docker's room checked; short = its lanes red with the numbers, nothing run on a disk that cannot hold them
+  # before its first lane (release-machines.sh): its disk (THE VMS' DISK: Docker's unused images and build cache deleted,
+  # then C: and Docker's room checked), then its updates held until the round's end (THE VMS' UPDATES, lifted by
+  # vm_updates_let_go); refused = its lanes red with the reason, nothing run on a VM that cannot hold them
   machines_vm_disk_ready "$v" release "$([ "$DRY" = yes ] && echo dry)" > "$PARTS/.vm-$v-disk" 2>&1
+  if ! grep -q '^REFUSED' "$PARTS/.vm-$v-disk"; then
+    [ "$DRY" = yes ] || printf '%s\tupdates-%s\tupdates\t%s\treal\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$v" "$v" \
+      "Windows Update and the Store's app updates held (release-machines.sh vm-updates $v let-go)" >> "$PARTS/started.txt"
+    machines_vm_updates hold "$v" "$([ "$DRY" = yes ] && echo dry)" >> "$PARTS/.vm-$v-disk" 2>&1
+  fi
   tee -a "$PARTS/vm-$v.log" < "$PARTS/.vm-$v-disk"
   if grep -q '^REFUSED' "$PARTS/.vm-$v-disk"; then
     VM_WHY=$(grep -m1 '^REFUSED' "$PARTS/.vm-$v-disk" | sed 's/^REFUSED //')

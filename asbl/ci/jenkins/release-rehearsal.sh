@@ -724,7 +724,7 @@ containers_of_compose_folder() {
 # stop_what_the_runs_started <round folder>: each unfinished entry, in its started.txt order (a part's Windows driver
 # before its VM steps, so the driver does not react to them); a VM the run started last, once its steps are stopped
 stop_what_the_runs_started() {
-  local utc part kind name what since container step vms=""
+  local utc part kind name what since container step vms="" updates=""
   while IFS=$'\t' read -r utc part kind name what; do
     since=$(epoch_of "$utc")
     case "$kind" in
@@ -739,8 +739,11 @@ stop_what_the_runs_started() {
                    else echo "WARN    the VM's step $step ($part) was not confirmed stopped: WIN_VM=$(vm_of_entry "$name") bash asbl/ci/dp-ci.sh win stop $step"; fi
                  done ;;
       domain)    vms="$vms ${part#vm-}" ;;
+      updates)   updates="$updates $name" ;;
     esac
   done < <(unfinished_started_entries "$1")
+  # the VMs' updates the round held (release-machines.sh, THE VMS' UPDATES): let go before a VM is shut down
+  for vm in $updates; do machines_vm_updates let-go "$vm" | sed 's/^VM      /LET GO  VM /'; done
   for vm in $vms; do machines_vm_shutdown "$vm" | sed 's/^VM      /STOPPED VM /'; done
 }
 stop_round() {

@@ -26,6 +26,8 @@
 #                                                       when short, counting what the round frees there as free
 #   bash asbl/ci/release-machines.sh vm-disk <name> release|test|press   one VM's disk (machines_vm_disk_ready, THE VMS'
 #                                                       DISK below): exit 0 with "VM ... disk: ..." or 2 with "REFUSED ..."
+#   bash asbl/ci/release-machines.sh vm-updates <name> hold|let-go   one VM's updates held or let go (machines_vm_updates,
+#                                                       THE VMS' UPDATES below), as a round does at its start and its end
 #   bash asbl/ci/release-machines.sh schedule <N> <M>   what would run on which machine and when, each part's expected
 #                                                       time from the last release runs' marks (asbl/ci/release-estimate.py)
 #   bash asbl/ci/release-machines.sh lanes              the time of each lane, and the run it comes from
@@ -119,6 +121,17 @@
 # The press (check --press) asks each running VM the same, counting Docker's reclaimable images and build cache as free
 # (the round deletes them); a VM it cannot ask is a WARN there, and the check before its lanes is the one that refuses.
 #
+# THE VMS' UPDATES (machines_vm_updates; owner, 2026-12-10: "yes, hold Store updates too"): on 2026-12-09 at 23:48Z Windows
+# Update installed WSL 3.0.5 on VM a, its installer stopped WSL, and Docker's engine went down with it; the Store updates
+# the WSL app too. The same during a round turns the Windows lanes red. So before a VM's first Windows lane a round waits
+# while an update installs there (MACHINES_VM_UPDATES_WAIT_SECS, then refused), pauses Windows Update (the Pause* values of
+# HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings, as Settings' "Pause updates" writes them) and turns the Store's app
+# updates off (the policy AutoDownload=2 of HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore), and writes what it set in
+# C:\dp-ci\updates-held-by-a-release-round.txt. Whichever way the round ends (the orchestrator's end, a VM shut down after
+# its last part, release-rehearsal.sh stop), it lifts what that file names, and only that: a pause or a policy someone set
+# by hand is left as it is, at the start and at the end. The pause also ends by itself after
+# MACHINES_VM_UPDATES_HOLD_DAYS, should a round's end not reach the VM (off at the time).
+#
 # EXAMPLES
 #   bash asbl/ci/release-machines.sh check 4 4 --press
 #   RELEASE_STEPS=in-order bash asbl/ci/release-machines.sh schedule 1 1
@@ -153,6 +166,8 @@ MACHINES_VM_MIN_FREE_C_GB=12
 # 16.7.2: code-server 5.9, letta-code 1.6, voice-worker 1.3, chat2db 0.9, key-proxy 0.3, frend 0.3), twice: a test run
 # builds the Agora's there, and its build cache is about the size of the images: 24 GB
 MACHINES_VM_DOCKER_NEED_GB=24
+MACHINES_VM_UPDATES_WAIT_SECS=1800   # an update installing at a VM's start of a round: waited this long, then refused
+MACHINES_VM_UPDATES_HOLD_DAYS=7      # a round's pause ends by itself after this, should the round's end not lift it
 # The host lanes' runner: with the runners, step 1's auth file and step 2's Linux proof run in it, one after the other,
 # beside the runners of the full set (1 to 4). Its number is fixed, so its images stay in one volume whatever N is
 HOST_LANES_RUNNER=5
@@ -474,6 +489,97 @@ machines_vm_disk_ready() {
     *)   echo "REFUSED VM $v ($dom) disk: ${verdict#short }$(sed -n 's/^DISK_FREED /; freed first: /p' <<< "$out" | tail -1)"; return 2 ;;
   esac
 }
+# machines_vm_updates_script hold|let-go: the PowerShell of machines_vm_updates; its last line is UPDATES_HELD <what>,
+# UPDATES_BUSY <why> or UPDATES_LET_GO <what>
+machines_vm_updates_script() {
+  sed -e "s/@WHAT@/$1/" -e "s/@WAIT@/$MACHINES_VM_UPDATES_WAIT_SECS/" -e "s/@DAYS@/$MACHINES_VM_UPDATES_HOLD_DAYS/" <<'PS'
+$k = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
+$sp = 'HKLM:\SOFTWARE\Policies\Microsoft\WindowsStore'
+$mark = 'C:\dp-ci\updates-held-by-a-release-round.txt'
+$starts = 'PauseUpdatesStartTime', 'PauseFeatureUpdatesStartTime', 'PauseQualityUpdatesStartTime'
+$ends = 'PauseUpdatesExpiryTime', 'PauseFeatureUpdatesEndTime', 'PauseQualityUpdatesEndTime'
+$inv = [Globalization.CultureInfo]::InvariantCulture
+$mine = @(); if (Test-Path $mark) { $mine = @(Get-Content $mark) }
+$said = @()
+if ('@WHAT@' -eq 'hold') {
+  function Busy { try { (New-Object -ComObject Microsoft.Update.Installer).IsBusy } catch { $false } }
+  $waited = 0
+  while ((Busy) -and $waited -lt @WAIT@) { Start-Sleep 30; $waited += 30 }
+  if (Busy) { 'UPDATES_BUSY Windows Update is still installing an update after ' + $waited + ' s'; exit 0 }
+  $now = (Get-Date).ToUniversalTime()
+  $cur = Get-ItemProperty $k -ErrorAction SilentlyContinue
+  $byHand = $false
+  if ($cur -and $cur.PauseUpdatesExpiryTime -and -not ($mine -like 'wu *')) {
+    try { $byHand = [DateTime]::Parse($cur.PauseUpdatesExpiryTime, $inv, [Globalization.DateTimeStyles]'AdjustToUniversal,AssumeUniversal') -gt $now } catch { $byHand = $true }
+  }
+  $rec = @()
+  if ($byHand) { $said += 'Windows Update paused by hand until ' + $cur.PauseUpdatesExpiryTime + ': left as it is' }
+  else {
+    if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+    $s = $now.ToString('yyyy-MM-ddTHH:mm:ssZ', $inv); $e = $now.AddDays(@DAYS@).ToString('yyyy-MM-ddTHH:mm:ssZ', $inv)
+    foreach ($n in $starts) { Set-ItemProperty $k -Name $n -Value $s -Type String }
+    foreach ($n in $ends) { Set-ItemProperty $k -Name $n -Value $e -Type String }
+    $rec += 'wu ' + $e; $said += 'Windows Update paused until ' + $e
+  }
+  $p = (Get-ItemProperty $sp -ErrorAction SilentlyContinue).AutoDownload
+  if ($p -eq 2 -and -not ($mine -contains 'store')) { $said += "the Store's app updates off by hand (AutoDownload=2): left as they are" }
+  else {
+    if (-not (Test-Path $sp)) { New-Item -Path $sp -Force | Out-Null }
+    Set-ItemProperty $sp -Name AutoDownload -Value 2 -Type DWord
+    $rec += 'store'; $said += "the Store's app updates off (policy AutoDownload=2)"
+  }
+  if ($rec.Count -gt 0) {
+    if (-not (Test-Path 'C:\dp-ci')) { New-Item -ItemType Directory -Path 'C:\dp-ci' | Out-Null }
+    Set-Content -Path $mark -Value $rec
+  } elseif (Test-Path $mark) { Remove-Item $mark }
+  'UPDATES_HELD ' + ($said -join '; ')
+} else {
+  if (-not (Test-Path $mark)) { 'UPDATES_LET_GO nothing: no round holds the updates here'; exit 0 }
+  $w = @($mine | Where-Object { $_ -like 'wu *' })
+  if ($w.Count -gt 0) {
+    $cur = Get-ItemProperty $k -ErrorAction SilentlyContinue
+    if ($cur -and $cur.PauseUpdatesExpiryTime -eq $w[0].Substring(3)) {
+      foreach ($n in ($starts + $ends)) { Remove-ItemProperty $k -Name $n -ErrorAction SilentlyContinue }
+      $said += 'Windows Update resumed'
+    } else { $said += 'Windows Update: its pause changed since the round set it (' + $cur.PauseUpdatesExpiryTime + '): left as it is' }
+  }
+  if ($mine -contains 'store') {
+    Remove-ItemProperty $sp -Name AutoDownload -ErrorAction SilentlyContinue
+    $said += "the Store's app updates back on"
+  }
+  Remove-Item $mark
+  'UPDATES_LET_GO ' + ($said -join '; ')
+}
+PS
+}
+# machines_vm_updates hold|let-go <name> [dry]: THE VMS' UPDATES, on one VM over SSH. hold: exit 0 ("VM ... updates held:
+# ...") or 2 (REFUSED: an update still installing, or the VM did not confirm); let-go: exit 0, a WARN when the VM is off or
+# did not confirm (the pause then ends by itself)
+machines_vm_updates() {
+  local what="$1" v="$2" dry="${3:-}" dom out
+  dom=$(machines_domain_of "$v")
+  if [ "$dry" = dry ]; then
+    case "$what" in
+      hold) echo "WOULD   VM $v ($dom) updates: wait while one installs, then pause Windows Update and the Store's app updates until the round's end (not a hold set by hand)" ;;
+      *)    echo "WOULD   VM $v ($dom) updates: lift what the round held (C:\\dp-ci\\updates-held-by-a-release-round.txt)" ;;
+    esac
+    return 0
+  fi
+  if [ "$what" != hold ] && [ "$(machines_vm_state "$v")" = off ]; then
+    echo "WARN    VM $v ($dom) updates: the VM is off, so its hold is not lifted now: it ends by itself within $MACHINES_VM_UPDATES_HOLD_DAYS days, or at the next round's end"
+    return 0
+  fi
+  out=$(machines_vm_updates_script "$what" | WIN_VM="$v" bash asbl/ci/dp-ci.sh win ps 2>&1 | tr -d '\r')
+  case "$(grep -E '^UPDATES_(HELD|BUSY|LET_GO) ' <<< "$out" | tail -1)" in
+    "UPDATES_HELD "*)   echo "VM      $v ($dom) updates held: $(sed -n 's/^UPDATES_HELD //p' <<< "$out" | tail -1)" ;;
+    "UPDATES_BUSY "*)   echo "REFUSED VM $v ($dom) updates: $(sed -n 's/^UPDATES_BUSY //p' <<< "$out" | tail -1): its lanes would meet it"; return 2 ;;
+    "UPDATES_LET_GO "*) echo "VM      $v ($dom) updates let go: $(sed -n 's/^UPDATES_LET_GO //p' <<< "$out" | tail -1)" ;;
+    *) if [ "$what" = hold ]; then
+         echo "REFUSED VM $v ($dom) updates: not held, the VM did not confirm ($(tail -2 <<< "$out" | paste -sd' ' | cut -c1-160))"; return 2
+       fi
+       echo "WARN    VM $v ($dom) updates: not let go, the VM did not confirm ($(tail -2 <<< "$out" | paste -sd' ' | cut -c1-160)): WIN_VM=$v bash asbl/ci/release-machines.sh vm-updates $v let-go" ;;
+  esac
+}
 # machines_duration <seconds>: "15 min", or "40 s" under a minute
 machines_duration() { if [ "$1" -ge 60 ]; then echo "$(($1 / 60)) min"; else echo "$1 s"; fi; }
 # machines_vm_answers <name>: the VM answers over SSH now (dp-ci.sh win ssh ver)
@@ -771,10 +877,12 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     vm-disk)  [ "$#" -ge 3 ] || { echo "usage: $0 vm-disk <name> release|test|press"; exit 2; }
               case "$3" in release|test|press) ;; *) echo "usage: $0 vm-disk <name> release|test|press"; exit 2 ;; esac
               machines_vm_disk_ready "$2" "$3"; exit $? ;;
+    vm-updates) [ "$#" -ge 3 ] && { [ "$3" = hold ] || [ "$3" = let-go ]; } || { echo "usage: $0 vm-updates <name> hold|let-go"; exit 2; }
+              machines_vm_updates "$3" "$2"; exit $? ;;
     zram-swap-on)  machines_host_zram_swap_on; exit 0 ;;
     zram-swap-off) machines_host_zram_swap_off; exit 0 ;;
     lanes)    python3 -I asbl/ci/release-estimate.py lanes --runs "${RUN_RECORD_DIR:-${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}/runs}" ;;
     help|-h|--help) sed -n '2,/^MACHINES_KEYS=/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//' ;;
-    *) echo "usage: $0 show|check <N> <M> [--press]|schedule <N> <M>|lanes|vm-memory-setup|vm-disk <name> release|test|press|zram-swap-on|zram-swap-off|help"; exit 2 ;;
+    *) echo "usage: $0 show|check <N> <M> [--press]|schedule <N> <M>|lanes|vm-memory-setup|vm-disk <name> release|test|press|vm-updates <name> hold|let-go|zram-swap-on|zram-swap-off|help"; exit 2 ;;
   esac
 fi
