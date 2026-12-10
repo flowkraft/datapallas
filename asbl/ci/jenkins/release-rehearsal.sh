@@ -680,13 +680,14 @@ own_leftovers() {
 }
 # vm_steps_of <command>: the VM's scheduled tasks (dp-ci-<step>) that a dp-ci.sh win command runs, by dp-ci.sh's names:
 # the package's npmwc and prepare (win_prepare_package), each lane's own step, the installed server dp-server; step 3's
-# release runs the pack, the server lane, the Electron light set (e2e) and the Robot UAT. Ending a task that is not
+# release runs the pack, the server lane, the Electron light set (e2e) and the Robot UAT; before every pack, the npm
+# modules installed fresh (npm-fresh-wc, npm-fresh-reporting: dp-ci.sh win_npm_fresh). Ending a task that is not
 # there does nothing
 vm_steps_of() {
   case "$1" in
-    "dp-ci.sh win server-e2e") echo "npmwc prepare server-e2e dp-server" ;;
+    "dp-ci.sh win server-e2e") echo "npmwc prepare npm-fresh-wc npm-fresh-reporting server-e2e dp-server" ;;
     "dp-ci.sh win docker-e2e") echo "npmwc prepare docker-e2e" ;;
-    "dp-ci.sh win release")    echo "npmwc prepare release-pack server-e2e dp-server e2e release-robot" ;;
+    "dp-ci.sh win release")    echo "npmwc prepare npm-fresh-wc npm-fresh-reporting release-pack server-e2e dp-server e2e release-robot" ;;
     "dp-ci.sh win prepare")    echo "npmwc prepare" ;;
     "dp-ci.sh win package")    echo "npmwc prepare" ;;   # the pack's copy; its own prepare when no copy can be made
   esac

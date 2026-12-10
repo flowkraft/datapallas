@@ -301,7 +301,7 @@ check "  runner 2 removed (docker stop: a runner is --rm); the ended part's and 
 check "  the drivers of VMs a and c ended" bash -c '! kill -0 "$(cat "$1")" 2>/dev/null && ! kill -0 "$(cat "$2")" 2>/dev/null' \
   _ "$LOG_DIR/win-e2e.pid" "$LOG_DIR/win-e2e-c.pid"
 check "  VM a's steps, VM c's steps, then VM c shut down; win10-dev (running before) and another run's VM d left" same \
-  "step npmwc on vm.invalid|step prepare on vm.invalid|step docker-e2e on vm.invalid|step npmwc on vm-c.invalid|step prepare on vm-c.invalid|step release-pack on vm-c.invalid|step server-e2e on vm-c.invalid|step dp-server on vm-c.invalid|step e2e on vm-c.invalid|step release-robot on vm-c.invalid|virsh shutdown win10-dev-c" \
+  "step npmwc on vm.invalid|step prepare on vm.invalid|step docker-e2e on vm.invalid|step npmwc on vm-c.invalid|step prepare on vm-c.invalid|step npm-fresh-wc on vm-c.invalid|step npm-fresh-reporting on vm-c.invalid|step release-pack on vm-c.invalid|step server-e2e on vm-c.invalid|step dp-server on vm-c.invalid|step e2e on vm-c.invalid|step release-robot on vm-c.invalid|virsh shutdown win10-dev-c" \
   "$(paste -sd'|' "$STUB/events" 2>/dev/null)"
 : > "$STUB/stopped"; : > "$STUB/events"; : > "$STUB/vm-stopped"
 out=$(round stop); rc=$?
