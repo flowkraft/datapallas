@@ -1712,12 +1712,21 @@ e2e_stacks_down() {
 
 # Playwright workers that are killed leave their playwright-artifacts-* folders in %TEMP% behind: on 2026-10-20
 # there were 398 of them, 30.85 GB, with 12.9 GB free on C:. Each run makes its own new ones.
+# WSL writes a crash dump into %TEMP%\wsl-crashes for each process that crashes in Docker Desktop's VM, keeping the
+# last 10: on 2026-12-10 the Agora's voice worker died of SIGILL every 30 s there (no AVX in the VM's nested WSL2),
+# 10 dumps of about 767 MB, 7.06 GB of C:. Those dumps go too (owner, 2026-12-10: "yes, tell the run to add the
+# cleanup"), the dump files only; one line says what was freed.
 win_temp_clean() {
   win_ps 2>&1 <<'PS' | tr -d '\r'
 $left = @(Get-ChildItem -Path $env:TEMP -Directory -Filter 'playwright-artifacts-*' -ErrorAction SilentlyContinue)
 $left | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 $freed = @($left | Where-Object { -not (Test-Path -LiteralPath $_.FullName) }).Count
 "WIN_E2E_TEMP_FREED=$freed folders"
+$dumps = @(Get-ChildItem -LiteralPath (Join-Path $env:TEMP 'wsl-crashes') -File -Filter 'wsl-crash-*.dmp' -ErrorAction SilentlyContinue)
+$dumps | Remove-Item -Force -ErrorAction SilentlyContinue
+$gone = @($dumps | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
+$gb = [math]::Round(($gone | Measure-Object -Property Length -Sum).Sum / 1GB, 2)
+"WIN_WSL_CRASHES_FREED=$($gone.Count) files, $gb GB"
 PS
 }
 
