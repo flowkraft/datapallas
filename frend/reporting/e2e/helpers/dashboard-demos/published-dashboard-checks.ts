@@ -909,7 +909,10 @@ export interface ErrorWatch {
  * (one the network dropped and that was then asked again and answered excepted).
  *
  * A dialog is a failure too, and deliberately so: a value out of a URL must never become script
- * (TODO 5f), so a page that opens one has run something it was handed.
+ * (TODO 5f), so a page that opens one has run something it was handed. The browser's own "leave
+ * this page?" (beforeunload) is not one: it is answered as Playwright answers it when no one
+ * listens, by leaving. Dismissing it would cancel the test's own navigation (a canvas left while
+ * its autosave is on its way: net::ERR_ABORTED), and the watch's listeners stay on the page.
  */
 export function watchForErrors(page: Page): ErrorWatch {
   const messages: string[] = [];
@@ -943,6 +946,10 @@ export function watchForErrors(page: Page): ErrorWatch {
   });
   page.on('pageerror', (error) => messages.push(`uncaught: ${error.message}`));
   page.on('dialog', async (dialog) => {
+    if (dialog.type() === 'beforeunload') {
+      await dialog.accept().catch(() => undefined);
+      return;
+    }
     messages.push(`dialog: ${dialog.type()} '${dialog.message()}'`);
     await dialog.dismiss().catch(() => undefined);
   });
