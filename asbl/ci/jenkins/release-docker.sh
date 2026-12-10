@@ -32,8 +32,9 @@
 #                            its compose's <repo>:<version> being the build's image (never pulled), the light set, then the
 #                            one-command docker run of that image (E2E_DOCKER_ONE_COMMAND=yes)
 #   DOCKER RELEASE STEP 4/6  Windows proof, no registry: the windows-vm-docker lane (dp-ci.sh win docker-e2e) carries the
-#                            same image to the VM (docker save, copy, docker load, tagged as the compose names it), installs
-#                            the same zip in Docker Desktop, the light set
+#                            same image to the VM (docker save, copy, docker load, tagged as the compose names it), and the
+#                            same Agora images, each checked against the build's record (E2E_AGORA_IDS; never built on
+#                            the VM), installs the same zip in Docker Desktop, the light set
 #   Parts 3 and 4 both run, so one run shows every problem. Both run in E2E_MODE=production-packaged: each test's clean
 #   state comes from the installed zip itself, no e2e package (asbl/ci/dp-ci.sh, E2E_MODE).
 #   DOCKER RELEASE STEP 5/6  keep, red or green: the zip, the image and the Agora's images (the build made them beside it,
@@ -303,6 +304,7 @@ rehearse() {
   # empty filters = the lane's light set ($light, retries 1); E2E_DOCKER_FROM_URL empty = the build's image copied over, the build's zip
   t0=$(date +%s)
   if E2E_MODE=production-packaged E2E_SPEC="" E2E_GREP="" E2E_RETRIES="" E2E_DOCKER_FROM_URL="" E2E_BUILD_IMAGE_FILE="$image_tar" FOLLOW_PIDFILE="$(win_vm_pidfile)" \
+     E2E_AGORA_IDS="$agora_ids" E2E_AGORA_IMAGES_FILE="$agora_tar" \
      bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh docker-e2e; then res_windows=PASS; else res_windows=FAIL; fi
   log=$(newest_log "$(win_vm_latest_log)" "$t0")
   json=$([ -n "$log" ] && grep -aoP '^WIN_E2E_REPORT=\K\S+' "$log" | tail -1)

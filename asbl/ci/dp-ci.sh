@@ -121,6 +121,11 @@
 #                  asbl/ci/jenkins/release-docker.sh (its part folder's copy): docker-server loads the image back from it
 #                  when this host's daemon lost it, and win docker-e2e copies it to the VM from it instead of the daemon
 #                  (image_back_from_file, image_file_id). Empty = the daemon only, as always.
+#       E2E_AGORA_IDS="<ref>@<image id> ..." and E2E_AGORA_IMAGES_FILE=<file> [empty]  the Agora's images step 2 built and
+#                  recorded (asbl/ci/release-agora-images.sh ids, and the file it saved them in), set by
+#                  asbl/ci/jenkins/release-docker.sh for its Windows proof: win docker-e2e copies exactly them to the VM and
+#                  builds none there (win_agora_images_load). With E2E_KEPT_BUILD, the kept datapallas-agora-images.tar is
+#                  used the same way. Empty = a test run: the VM builds the Agora's from the sources when they changed.
 #       RELEASE_PIN=<commit> [empty]  an execution of steps 2 and 3 pinned to one commit, set only by
 #                  asbl/ci/jenkins/release-orchestrator.sh: every lane, build and pack puts this checkout and the VM's on that
 #                  commit (the same fast-forward, then exactly on it: sync_host_repo, win_sync_repo), not on origin/main, so
@@ -426,6 +431,41 @@ image_file_id() {
   local id
   id=$(tar -xOf "$1" manifest.json 2>/dev/null | grep -oE '"Config":"[^"]*"' | head -1 | grep -oE '[0-9a-f]{64}')
   [ -n "$id" ] && echo "sha256:$id"
+}
+
+# agora_ids_in_file <file>: "<ref>@<image id>" of each image a `docker save` file holds (its manifest.json: each tag with
+# its config's digest, the id this host's daemon gives), space-separated, as release-agora-images.sh ids prints them
+agora_ids_in_file() {
+  tar -xOf "$1" manifest.json 2>/dev/null | python3 -c 'import json, re, sys
+m = json.load(sys.stdin)
+print(" ".join(sorted(r + "@sha256:" + re.search("[0-9a-f]{64}", e["Config"]).group(0) for e in m for r in (e.get("RepoTags") or []))))'
+}
+
+# image_save_digest <gzipped docker save file> <ref> <image id>: the id the VM's Docker Desktop gives the image of this
+# one-image file once loaded. Its containerd image store names an image by its manifest's digest, not by its config's (the
+# id here, and the build's record): checked on 2026-12-10, alpine's config 444018b9 loaded there as 82821e20, the
+# digest in the file's index.json. So: the file holds <ref>, its config is <image id>, and the manifest the index names
+# (its bytes hashed) has that config; prints the manifest's digest. Empty and exit 1 otherwise.
+image_save_digest() {
+  python3 - "$@" <<'PY'
+import hashlib, json, re, sys, tarfile
+path, ref, want = sys.argv[1], sys.argv[2], sys.argv[3].replace("sha256:", "")
+small = {}
+with tarfile.open(path, "r:gz") as t:
+    for m in t:
+        if m.isfile() and m.size < 1 << 20 and (m.name in ("manifest.json", "index.json") or m.name.startswith("blobs/sha256/")):
+            small[m.name] = t.extractfile(m).read()
+entries = [e for e in json.loads(small.get("manifest.json", b"[]")) if ref in (e.get("RepoTags") or [])]
+if len(entries) != 1 or re.search("[0-9a-f]{64}", entries[0]["Config"]).group(0) != want:
+    sys.exit(1)
+for d in json.loads(small.get("index.json", b"{}")).get("manifests", []):
+    blob = small.get("blobs/sha256/" + d["digest"].split(":")[-1])
+    if blob and hashlib.sha256(blob).hexdigest() == d["digest"].split(":")[-1] \
+            and json.loads(blob).get("config", {}).get("digest") == "sha256:" + want:
+        print(d["digest"])
+        sys.exit(0)
+sys.exit(1)
+PY
 }
 
 # image_back_from_file <image> <file>: <image> loaded back from <file> when this host's daemon lost it; nothing when it is
@@ -1789,7 +1829,9 @@ app_images_refresh() {
   done
 }
 
-# win_app_images_drop: app_images_refresh on the VM, for the commit the lane tests (WIN_LANE_COMMIT, from win_sync_repo);
+# win_app_images_drop [nobuild]: app_images_refresh on the VM, for the commit the lane tests (WIN_LANE_COMMIT, from win_sync_repo);
+# nobuild (a release's Windows Docker proof): the images the services name are not built, step 2's are loaded instead
+# (win_agora_images_load);
 # the repository's _apps folders give the same compose project names as the bundle's and the testground's copies. As there,
 # the images an app's services name (the Agora's flowkraft/datapallas-agora:<version>-<service>) are not removed but built
 # again from the sources when they changed, and built when missing, so the lane never runs the release's from Docker Hub; a failed build is
@@ -1802,7 +1844,8 @@ Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'dp-ci\app-images') -Filter *.k
 PS
 )
   plan=$(app_images_plan "${WIN_LANE_COMMIT:-}" "$records")
-  { printf "\$apps = '%s\\\\%s'\n\$plan = @'\n%s\n'@\n" "$WIN_REPO" "${APPS_IN_REPO//\//\\}" "$plan"
+  { printf "\$apps = '%s\\\\%s'\n\$noBuild = \$%s\n\$plan = @'\n%s\n'@\n" "$WIN_REPO" "${APPS_IN_REPO//\//\\}" \
+      "$([ "${1:-}" = nobuild ] && echo true || echo false)" "$plan"
     cat <<'PS'
 $ErrorActionPreference = 'Continue'
 $records = Join-Path $env:LOCALAPPDATA 'dp-ci\app-images'
@@ -1819,6 +1862,7 @@ function Build-Pinned($dir, $folder, $config, $why, $all) {
   $services = @($config.services.PSObject.Properties | Where-Object { $_.Value.build -and $_.Value.image } |
     Where-Object { $all -or -not (Test-Image $_.Value.image) } | ForEach-Object { $_.Name })
   if (-not $services) { return }
+  if ($noBuild) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($services -join ' ') ($why): a release runs the images its step 2 built, loaded next"; return }
   Push-Location -LiteralPath $dir
   & docker compose build -q @services 2>&1 | Out-Null
   $rc = $LASTEXITCODE
@@ -1858,6 +1902,42 @@ foreach ($line in ($plan -split "`r?`n")) {
 }
 PS
   } | win_ps 2>&1 | tr -d '\r'
+}
+
+# win_agora_images_load <version> <ids> <file>: a release's Windows Docker proof on the Agora's images its step 2 built on
+# Linux, the ones that ship, never built on the VM (owner, 2026-12-10: "windows will never have, during releases, to built
+# itself datapallas-agora but only to start it run the pre built version like a normal user"). Each image this host has
+# under its <version>-<service> tag is checked against the build's record first (release-agora-images.sh check: one the
+# nightly cleanup took is loaded back from <file>), then copied to the VM as the server image is (docker save, scp,
+# docker load), one image at a time, each file deleted after its load (C: holds the largest: release-machines.sh, THE VMS'
+# DISK), and its id there checked (image_save_digest). The lane's compose then starts them as a user's does: the images
+# are there, so nothing is built or pulled. Exit 0, or 1 with FAIL.
+win_agora_images_load() {
+  local version=$1 ids=$2 file=$3 pair ref want vm_id digest tmp n=0 total
+  total=$(wc -w <<< "$ids")
+  bash "$REPO/asbl/ci/release-agora-images.sh" check "$version" "$ids" "$file" ||
+    { echo "FAIL  the Agora's images on this host are not the build's record (above): nothing copied to the VM" >&2; return 1; }
+  win_ssh "if not exist C:\\dp-ci\\tmp md C:\\dp-ci\\tmp" >/dev/null 2>&1
+  for pair in $ids; do
+    ref=${pair%@*}; want=${pair##*@}; n=$((n + 1))
+    tmp=$(mktemp --suffix=.tar.gz) || return 1
+    docker save "$ref" | gzip -1 > "$tmp" || { rm -f "$tmp"; echo "FAIL  docker save $ref failed" >&2; return 1; }
+    digest=$(image_save_digest "$tmp" "$ref" "$want") ||
+      { rm -f "$tmp"; echo "FAIL  the saved $ref is not the build's $want" >&2; return 1; }
+    vm_id=$(win_ssh "docker image inspect $ref --format {{.Id}}" 2>/dev/null | tr -d '\r' | tail -1)
+    if [ "$vm_id" = "$digest" ] || [ "$vm_id" = "$want" ]; then
+      rm -f "$tmp"; echo "WIN_AGORA_IMAGE=$ref already on the VM ($n of $total)"; continue
+    fi
+    echo "WIN_AGORA_IMAGE=$ref copying to the VM ($n of $total, $(du -m "$tmp" | cut -f1) MB: scp, docker load)"
+    win_scp "$tmp" C:/dp-ci/tmp/datapallas-agora-image.tar.gz || { rm -f "$tmp"; echo "FAIL  could not copy $ref to the VM" >&2; return 1; }
+    rm -f "$tmp"
+    win_ssh "docker load -q -i C:\\dp-ci\\tmp\\datapallas-agora-image.tar.gz" 2>&1 | tr -d '\r'
+    win_ssh "del /q C:\\dp-ci\\tmp\\datapallas-agora-image.tar.gz" >/dev/null 2>&1
+    vm_id=$(win_ssh "docker image inspect $ref --format {{.Id}}" 2>/dev/null | tr -d '\r' | tail -1)
+    [ "$vm_id" = "$digest" ] || [ "$vm_id" = "$want" ] ||
+      { echo "FAIL  $ref on the VM is '${vm_id:-not there}', not the build's ($digest, config $want)" >&2; return 1; }
+  done
+  echo "WIN_AGORA_IMAGES=$total on the VM, each the build's record; none built there"
 }
 
 win_e2e() {
@@ -2281,6 +2361,8 @@ win_web_result() {
 # asbl/ci/light-set.txt, below.
 # Unlike Linux, the images compose builds for the apps are kept between runs: the Agora's take hours to build on the VM,
 # and what is in them is the Linux docker-server lane's to prove; starting them from Windows is this one's.
+# A release builds none of them here: its Windows proof loads the Agora's images step 2 built and recorded, the ones that
+# ship (E2E_AGORA_IDS, win_agora_images_load).
 # The specs run from the VM's checkout and the node_modules already in it, as the Electron lane's do.
 
 # THE LIGHT SET: asbl/ci/light-set.txt, one list for the four lanes that run one (the Docker release's Linux proof on
@@ -2392,7 +2474,7 @@ win_vm_disk_test() { bash "$REPO/asbl/ci/release-machines.sh" vm-disk "${WIN_VM:
 
 win_docker_e2e() {
   local target=windows-vm-docker mode=targeted retries spec gexp tag version image_id vm_id running_id tmp want="" vmc
-  local image_file="" file_id e2e_mode pristine=""
+  local image_file="" file_id e2e_mode pristine="" agora_ids="" agora_file=""
   local zip="$REPO/asbl/dist/datapallas-server-docker.zip" step=docker-e2e
   local root="$WIN_REPO\\frend\\reporting\\testground\\docker-server"
   local inst="$root\\DataPallas"
@@ -2421,9 +2503,18 @@ win_docker_e2e() {
       tag=$(kept_build_tag "$(win_ssh "git -C $WIN_REPO rev-parse --short HEAD" 2>/dev/null | tr -d '\r' | tail -1)") || return 2
       zip="${E2E_KEPT_BUILD%/}/datapallas-server-docker.zip"
       image_file="${E2E_KEPT_BUILD%/}/datapallas-server-image.tar"
+      # and the Agora's images it kept (step 5 checked them against the build's record): their tags back on them here, as
+      # the upload loads them, then on the VM (win_agora_images_load)
+      if [ -s "${E2E_KEPT_BUILD%/}/datapallas-agora-images.tar" ]; then
+        agora_file="${E2E_KEPT_BUILD%/}/datapallas-agora-images.tar"
+        agora_ids=$(agora_ids_in_file "$agora_file")
+        [ -n "$agora_ids" ] && docker load -q -i "$agora_file" >/dev/null ||
+          { echo "FAIL  the kept Agora images $agora_file could not be read or loaded" >&2; return 2; }
+      fi
     else
       tag=$(win_vm_build_tag) || return $?
       image_file="${E2E_BUILD_IMAGE_FILE:-}"
+      agora_ids="${E2E_AGORA_IDS:-}" agora_file="${E2E_AGORA_IMAGES_FILE:-}"
     fi
     # The copy to the VM comes after the VM's package, about an hour later: from the build's image file when there is one,
     # so this host's nightly image cleanup in that hour changes nothing; from the daemon otherwise, as before. The file
@@ -2458,7 +2549,7 @@ win_docker_e2e() {
   # the previous run's bundle, and anything its server started, before its folder is replaced
   win_stacks_down server
   win_temp_clean
-  win_app_images_drop
+  win_app_images_drop $([ -n "$agora_ids" ] && echo nobuild)
 
   if [ -z "$want" ]; then
     # The image, once per commit: about 2 GB, so it is copied only when the VM does not have this tag yet.
@@ -2493,6 +2584,8 @@ foreach (\$t in (& docker images \$repo --format '{{.Tag}}')) {
 & docker tag "\${repo}:\$tag" "\${repo}:\$version"
 if (\$LASTEXITCODE -ne 0) { "FAIL  docker tag failed"; exit 1 }
 PS
+    # a release: the Agora's images step 2 built, the ones that ship; a test run builds them from the sources (above)
+    if [ -n "$agora_ids" ]; then win_agora_images_load "$version" "$agora_ids" "$agora_file" || return 1; fi
   fi
 
   mark_next "$target STEP 2/3" "install: datapallas-server-docker.zip extracted, docker compose up -d, :9090 answers"
