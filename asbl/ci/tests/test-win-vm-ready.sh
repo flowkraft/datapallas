@@ -13,7 +13,8 @@
 #   8. the scripts: the state script changes nothing; the repair never prunes, resets, unregisters or restarts the VM, keeps
 #      .wslconfig's other lines, and lists the images and volumes before it stops Docker; every docker and wsl call limited;
 #   9. the callers: every lane before its prereq, win prereq, the command; the same number as release-machines.sh;
-#  10. win_ssh with WIN_SSH_SECS ends, and win_docker_ok with it, when Docker hangs.
+#  10. win_ssh with WIN_SSH_SECS ends, and win_docker_ok with it, when Docker hangs;
+#  11. Windows' boot optimization of C: turned off once, on the VMs the owner named only; its script sets two values, no more.
 # The functions are read from dp-ci.sh and run with the VM stubbed: no VM, no ssh. Takes a few seconds.
 # Callers: a person or an agent, from the shell, after changing what a Windows run repairs first.
 #   bash asbl/ci/tests/test-win-vm-ready.sh
@@ -38,30 +39,31 @@ function_from_dp_ci() {  # a top-level function of dp-ci.sh, as text (as test-wi
   done
   return 1
 }
-eval "$(grep -E '^WIN_(MIN_FREE_C_GB|MIN_FREE_C_LANE_GB|DOCKER_[A-Z_]+)=' "$DP_CI")"
-for f in win_ps_limited win_vm_state win_docker_repair win_c_fills win_vm_ready win_vm_ready_alone; do eval "$(function_from_dp_ci $f)"; done
+eval "$(grep -E '^WIN_(MIN_FREE_C_GB|MIN_FREE_C_LANE_GB|DOCKER_[A-Z_]+|BOOT_OPTIMIZE_OFF_VMS)=' "$DP_CI")"
+for f in win_ps_limited win_vm_state win_docker_repair win_boot_optimize_off win_c_fills win_vm_ready win_vm_ready_alone; do eval "$(function_from_dp_ci $f)"; done
 
 # the stubs: the VM's states in order, one file each ($SCRATCH/state-1 ...; the last one is repeated), and what was called
 CALLS="$SCRATCH/calls"; WIN_REPO='C:\ci\repo'
-real_repair=$(declare -f win_docker_repair); real_state=$(declare -f win_vm_state)
+real_repair=$(declare -f win_docker_repair); real_state=$(declare -f win_vm_state); real_boot=$(declare -f win_boot_optimize_off)
 win_vm_state() {
   local n; n=$(($(cat "$SCRATCH/n") + 1)); echo "$n" > "$SCRATCH/n"; echo read >> "$CALLS"
   while [ ! -e "$SCRATCH/state-$n" ] && [ "$n" -gt 1 ]; do n=$((n - 1)); done
   cat "$SCRATCH/state-$n"
 }
 win_docker_repair() { echo "repair $*" >> "$CALLS"; echo "WIN_DOCKER_STARTED=29.8.1 after 35 s"; echo "$REPAIR_SAYS"; }
+win_boot_optimize_off() { echo boot-off >> "$CALLS"; echo "WIN_BOOT_OPTIMIZE=$BOOT_SAYS"; }
 win_c_fills() { echo "         119.3 GB  ~\AppData\Local\Docker\wsl\disk\docker_data.vhdx"; }
 win_temp_clean() { echo temp-clean >> "$CALLS"; }
 win_wsl_crashes_clear() { echo dumps-clear >> "$CALLS"; }
 win_ssh() { [ "$SSH" = yes ]; }
 prereq() { [ "$FREE" = yes ]; }
 win_vm_pidfile() { echo "$SCRATCH/win-e2e.pid"; }
-# vm <state...>: the VM's states, "docker vhdx used c_free dumps [busy]" each
+# vm <state...>: the VM's states, "docker vhdx used c_free dumps [busy] [bootopt]" each
 vm() {
-  local n=0 s; rm -f "$SCRATCH"/state-*; echo 0 > "$SCRATCH/n"; : > "$CALLS"; SSH=yes FREE=yes REPAIR_SAYS="REPAIR_RESULT ok"
+  local n=0 s; rm -f "$SCRATCH"/state-*; echo 0 > "$SCRATCH/n"; : > "$CALLS"; SSH=yes FREE=yes REPAIR_SAYS="REPAIR_RESULT ok" BOOT_SAYS="turned off"
   for s in "$@"; do n=$((n + 1)); set -- $s
     [ -z "$s" ] && { : > "$SCRATCH/state-$n"; continue; }
-    echo "VM_STATE docker=$1 vhdx=$2 used=$3 c_free=$4 dumps=$5 busy=${6:-none}" > "$SCRATCH/state-$n"; done
+    echo "VM_STATE docker=$1 vhdx=$2 used=$3 c_free=$4 dumps=$5 bootopt=${7:-off} busy=${6:-none}" > "$SCRATCH/state-$n"; done
 }
 ready() { win_vm_ready "$@" > "$SCRATCH/out" 2>&1; echo "$? $(paste -sd, "$CALLS")"; }
 says() { grep -qE -- "$1" "$SCRATCH/out" || { sed 's/^/      /' "$SCRATCH/out"; return 1; }; }
@@ -69,7 +71,7 @@ says() { grep -qE -- "$1" "$SCRATCH/out" || { sed 's/^/      /' "$SCRATCH/out"; 
 echo "---- 1. a VM that is fine ----"
 vm "29.8.1 45.0 38.6 95.2 off"
 check "one read, nothing changed, exit 0" same "0 read" "$(ready)"
-check "  says the numbers" says '^WIN_VM_READY=ok: Docker 29\.8\.1, its disk file 45\.0 GB \(38\.6 GB used\), C: 95\.2 GB free, WSL crash dumps off$'
+check "  says the numbers" says '^WIN_VM_READY=ok: Docker 29\.8\.1, its disk file 45\.0 GB \(38\.6 GB used\), C: 95\.2 GB free, WSL crash dumps off, Windows. boot optimization off$'
 
 echo "---- 2. never touched ----"
 vm "no 128.0 unknown 2.0 on"; SSH=no
@@ -144,9 +146,9 @@ check "Docker dead and C: full: exit 2 all the same" same "2 read,temp-clean,rea
 
 echo "---- 8. the scripts ----"
 eval "$real_repair"; eval "$real_state"
-win_ps() { cat > "$SCRATCH/script.ps1"; printf 'noise\r\nVM_STATE docker=29.8.1 vhdx=128.1 used=38.6 c_free=13.8 dumps=on busy=none\r\n'; }
+win_ps() { cat > "$SCRATCH/script.ps1"; printf 'noise\r\nVM_STATE docker=29.8.1 vhdx=128.1 used=38.6 c_free=13.8 dumps=on bootopt=on busy=none\r\n'; }
 got=$(win_vm_state); cp "$SCRATCH/script.ps1" "$SCRATCH/state.ps1"
-check "the state's line, without \\r and noise" same "VM_STATE docker=29.8.1 vhdx=128.1 used=38.6 c_free=13.8 dumps=on busy=none" "$got"
+check "the state's line, without \\r and noise" same "VM_STATE docker=29.8.1 vhdx=128.1 used=38.6 c_free=13.8 dumps=on bootopt=on busy=none" "$got"
 check "the state script changes nothing" bash -c '! grep -nE "Remove-|Stop-|Set-|New-Item|WriteAll|schtasks|shutdown|fstrim|diskpart" "$0"' "$SCRATCH/state.ps1"
 win_ps() { cat > "$SCRATCH/repair.ps1"; }
 win_docker_repair stop-and-start yes yes
@@ -186,6 +188,39 @@ check "WIN_SSH_SECS=1: ended (exit 124)" same "124" "$rc"
 win_docker_ok > /dev/null 2>&1; rc=$?
 check "win_docker_ok: exit 2 within seconds, not never" bash -c '[ "$0" = 2 ] && [ "$1" -lt 10 ]' "$rc" "$((SECONDS - from))"
 check "  with the same patience as win_vm_ready" grep -qF "dockerv=\$(WIN_SSH_SECS=\$WIN_DOCKER_ANSWER_SECS win_ssh 'docker info" "$DP_CI"
+
+echo "---- 11. Windows' boot optimization of C: ----"
+eval "$(function_from_dp_ci win_vm_ready)"   # case 9 stubbed it
+win_vm_state() {
+  local n; n=$(($(cat "$SCRATCH/n") + 1)); echo "$n" > "$SCRATCH/n"; echo read >> "$CALLS"
+  while [ ! -e "$SCRATCH/state-$n" ] && [ "$n" -gt 1 ]; do n=$((n - 1)); done
+  cat "$SCRATCH/state-$n"
+}
+win_docker_repair() { echo "repair $*" >> "$CALLS"; echo "$REPAIR_SAYS"; }
+win_ssh() { [ "$SSH" = yes ]; }; prereq() { [ "$FREE" = yes ]; }
+vm "29.8.1 45.0 38.6 95.2 off none on" "29.8.1 45.0 38.6 95.2 off none off"
+check "on, VM a: turned off, read again, exit 0" same "0 read,boot-off,read" "$(WIN_VM=a ready)"
+check "  the last line says off" says "^WIN_VM_READY=ok: .*, Windows' boot optimization off$"
+vm "29.8.1 45.0 38.6 95.2 off none off"
+check "off already: one read" same "0 read" "$(WIN_VM=a ready)"
+vm "29.8.1 45.0 38.6 95.2 off none on"; BOOT_SAYS="not turned off: denied"
+check "not to be turned off: the run goes on" same "0 read,boot-off,read" "$(WIN_VM=a ready)"
+check "  and the last line says on" says "^WIN_VM_READY=ok: .*, Windows' boot optimization on$"
+vm "29.8.1 45.0 38.6 95.2 off none on"
+check "a VM the owner did not name: left as it is" same "0 read" "$(WIN_VM=b ready)"
+check "  and the last line says on" says "^WIN_VM_READY=ok: .*, Windows' boot optimization on$"
+vm "29.8.1 45.0 38.6 95.2 off dp-ci-desktop-e2e on"
+check "a step still running on the VM: not touched" same "0 read" "$(WIN_VM=a ready)"
+vm "29.8.1 45.0 38.6 95.2 off none on"
+check "\`ready docker\`: not touched" same "0 read" "$(WIN_VM=a ready docker)"
+vm "29.8.1 128.0 38.6 13.8 off none on" "29.8.1 128.0 38.6 13.8 off none off" "29.8.1 42.0 38.6 99.8 off none off"
+check "with a shrink due: both" same "0 read,boot-off,read,repair stop-and-start yes no,read" "$(WIN_VM=a ready)"
+eval "$real_boot"; win_ps() { cat > "$SCRATCH/boot.ps1"; }
+win_boot_optimize_off
+check "the script sets these two values and no other" same "Enable 'N' String|EnableAutoLayout 0 DWord" \
+  "$(sed -nE 's/.*New-ItemProperty .*-Name (\S+) -Value (\S+) -PropertyType (\S+) -Force\).*/\1 \2 \3/p' "$SCRATCH/boot.ps1" | paste -sd'|')"
+check "  in the two keys the state is read from" bash -c 'for k in "Dfrg\BootOptimizeFunction" "CurrentVersion\OptimalLayout"; do grep -qF "$k" "$0" && grep -qF "$k" "$1" || exit 1; done' "$SCRATCH/boot.ps1" "$SCRATCH/state.ps1"
+check "  and leaves the weekly task, the services and the VM alone" bash -c '! grep -niE "ScheduledTask|ScheduledDefrag|schtasks|Service |Service$|Stop-|Remove-|Restart|shutdown|New-Item .*-Force" "$0"' "$SCRATCH/boot.ps1"
 
 echo
 if [ "$FAILED_CASES" -eq 0 ]; then echo "ALL PASS"; exit 0; fi

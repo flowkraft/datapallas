@@ -300,7 +300,8 @@
 #                               (win_keep_rerun_pack). Uploads and records nothing - see win_robot_rerun.
 #       ready [docker]          the VM made ready, as every Windows run above starts, no person needed (win_vm_ready): Docker
 #                               Desktop restarted when it does not answer; its disk file shrunk when much of it is empty (images
-#                               and volumes compared before and after); WSL's crash dumps off in .wslconfig; then exit 2 when C:
+#                               and volumes compared before and after); WSL's crash dumps off in .wslconfig; Windows' 3-day
+#                               boot optimization of C: off (VM a); then exit 2 when C:
 #                               is still too full, with what fills it (3: an image or a volume gone). docker = only the restart.
 #                               Nothing is touched while a run uses the VM, or with DRY_RUN=yes.
 #       prereq e2e|docker-e2e|server-e2e|release
@@ -1781,6 +1782,12 @@ PS
 #      collector (WslCoreVm.cpp). win_wsl_crashes_clear stays, for a VM where it does not hold.
 #   4. C: under WIN_MIN_FREE_C_GB after all that (a lane of a release round, RELEASE_PIN: WIN_MIN_FREE_C_LANE_GB, the round's
 #      start asked for the whole): the run stops here, and says what fills the disk.
+#   5. Windows' own boot optimization of C: off (owner, 2026-12-11: "yes, tell the fix round to turn it off"). Every 3 days
+#      its SysMain service starts defrag.exe to re-order the boot files, whenever nobody types on the VM: 13 min in the
+#      middle of the Electron light set that day, in which saved files and DataPallas.exe's start hung, and tests went red.
+#      A virtual disk gains nothing from it. Two values, one for each end of that one job: SysMain starts it no more
+#      (OptimalLayout, EnableAutoLayout=0), the defrag service does not run it (BootOptimizeFunction, Enable=N). The weekly
+#      defragmentation and retrim (the task ScheduledDefrag) stays as it is. Only on the VMs of WIN_BOOT_OPTIMIZE_OFF_VMS.
 # Never while a run uses the VM: another run's pidfile, or a step's task still running on the VM, and nothing is touched. One
 # at a time per VM (a lock on this host): a run that starts during a repair waits for its end, then finds the VM ready.
 # Fine already = one read, a few seconds. Sizes are in GB of 10^9 bytes, as Docker and release-machines.sh count them.
@@ -1791,6 +1798,7 @@ WIN_DOCKER_SHRINK_SHORT_GB=5
 WIN_DOCKER_ANSWER_SECS=180      # after some minutes with no container Docker Desktop stops its WSL; it took 60 s to wake up
 WIN_DOCKER_START_SECS=600
 WIN_DOCKER_SHRINK_SECS=3600
+WIN_BOOT_OPTIMIZE_OFF_VMS=a     # the owner's yes names VM a; another VM is added here ("a b") when the owner says so
 
 # win_ps_limited: the PowerShell the scripts below start with: a program run with a time limit, as a hung Docker never answers
 win_ps_limited() {
@@ -1824,7 +1832,7 @@ PS
 }
 
 # win_vm_state: one line, only reading: VM_STATE docker=<version>|no vhdx=<GB> used=<GB>|unknown c_free=<GB> dumps=on|off
-# busy=none|<the steps' tasks still running on the VM>. used = the file system inside Docker's disk file. Empty: no answer
+# bootopt=on|off busy=none|<the steps' tasks still running on the VM>. used = the file system inside Docker's disk file. Empty: no answer
 win_vm_state() {
   { win_ps_limited; sed "s/@ANSWER@/$WIN_DOCKER_ANSWER_SECS/" <<'PS'
 $docker = Get-DockerVersion @ANSWER@
@@ -1832,11 +1840,15 @@ $used = 'unknown'
 if ($docker -ne 'no') { $d = Invoke-InDockerDisk 'stat -f -c "FS %b %f %S" .' 60; if ($d.rc -eq 0 -and $d.out -match '(?m)^FS (\d+) (\d+) (\d+)\s*$') { $used = [string]::Format($inv, '{0:F1}', ([double]$matches[1] - [double]$matches[2]) * [double]$matches[3] / 1e9) } }
 $dumps = 'on'
 if ((Test-Path -LiteralPath $wslconfig) -and (Select-String -LiteralPath $wslconfig -Pattern '^\s*maxCrashDumpCount\s*=\s*-\d' -Quiet)) { $dumps = 'off' }
+$bootopt = 'on'
+$defrag = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Dfrg\BootOptimizeFunction' -ErrorAction SilentlyContinue
+$layout = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\OptimalLayout' -ErrorAction SilentlyContinue
+if ($defrag.Enable -eq 'N' -and $layout.EnableAutoLayout -eq 0) { $bootopt = 'off' }
 $busy = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'dp-ci-*' -and "$($_.State)" -eq 'Running' -and $_.TaskName -notin 'dp-ci-dockerup', 'dp-ci-autologon' } | ForEach-Object { $_.TaskName })
-'VM_STATE docker=' + $docker + [string]::Format($inv, ' vhdx={0:F1} used={1} c_free={2:F1}', (Get-VhdxGb), $used, (Get-FreeGb)) + ' dumps=' + $dumps + ' busy=' + $(if ($busy.Count) { $busy -join ',' } else { 'none' })
+'VM_STATE docker=' + $docker + [string]::Format($inv, ' vhdx={0:F1} used={1} c_free={2:F1}', (Get-VhdxGb), $used, (Get-FreeGb)) + ' dumps=' + $dumps + ' bootopt=' + $bootopt + ' busy=' + $(if ($busy.Count) { $busy -join ',' } else { 'none' })
 PS
   } | win_ps 2>/dev/null | tr -d '\r' |
-    grep -m1 -E '^VM_STATE docker=[^ ]+ vhdx=[0-9.]+ used=([0-9.]+|unknown) c_free=[0-9.]+ dumps=(on|off) busy=[^ ]+$'
+    grep -m1 -E '^VM_STATE docker=[^ ]+ vhdx=[0-9.]+ used=([0-9.]+|unknown) c_free=[0-9.]+ dumps=(on|off) bootopt=(on|off) busy=[^ ]+$'
 }
 
 # win_docker_repair restart|stop-and-start [shrink yes|no] [dumps off yes|no]: 1, 2 and 3 above, on the VM. restart: Docker
@@ -1993,6 +2005,21 @@ PS
   } | win_ps 2>&1 | tr -d '\r'
 }
 
+# win_boot_optimize_off: 5 above, on the VM: the two values set, nothing else of either key touched
+win_boot_optimize_off() {
+  win_ps <<'PS' 2>&1 | tr -d '\r'
+$ErrorActionPreference = 'Stop'
+try {
+  $defrag = 'HKLM:\SOFTWARE\Microsoft\Dfrg\BootOptimizeFunction'
+  $layout = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\OptimalLayout'
+  foreach ($key in $defrag, $layout) { if (-not (Test-Path -LiteralPath $key)) { [void](New-Item -Path $key) } }
+  [void](New-ItemProperty -LiteralPath $defrag -Name Enable -Value 'N' -PropertyType String -Force)
+  [void](New-ItemProperty -LiteralPath $layout -Name EnableAutoLayout -Value 0 -PropertyType DWord -Force)
+  'WIN_BOOT_OPTIMIZE=turned off: BootOptimizeFunction Enable=N, OptimalLayout EnableAutoLayout=0'
+} catch { "WIN_BOOT_OPTIMIZE=not turned off: $($_.Exception.Message)" }
+PS
+}
+
 # win_c_fills: what fills C: on the VM, the biggest first: what the runs write, Docker's disk file, Windows' own files
 win_c_fills() {
   { win_ps_limited; sed "s/@REPO@/$(printf '%s' "$WIN_REPO" | sed 's/[\\&/]/\\&/g')/g" <<'PS'
@@ -2009,12 +2036,12 @@ PS
   } | win_ps 2>/dev/null | tr -d '\r' | sed -n 's/^FILLS /        /p'
 }
 
-# win_vm_ready [docker]: 1 to 4 above, at the start of every Windows run, of `win prereq` and, through release-machines.sh, of
+# win_vm_ready [docker]: 1 to 5 above, at the start of every Windows run, of `win prereq` and, through release-machines.sh, of
 # a release round; docker = only 1. Exit 0; 2 = C: too full; 3 = an image or a volume gone after a shrink: the run must stop.
 # A Docker that does not come back is prereq vm-docker's to say
 win_vm_ready() { ( flock 9; win_vm_ready_alone "$@" ) 9> "$(win_vm_pidfile).ready-lock"; }
 win_vm_ready_alone() {
-  local st docker vhdx used c dumps busy shrink=no off=no need="$WIN_MIN_FREE_C_GB" f last
+  local st docker vhdx used c dumps bootopt busy shrink=no off=no need="$WIN_MIN_FREE_C_GB" f last
   [ -z "${RELEASE_PIN:-}" ] || need="$WIN_MIN_FREE_C_LANE_GB"
   case "${DRY_RUN:-no}" in yes|1) echo "WIN_VM_READY=dry run: the VM is left as it is"; return 0 ;; esac
   win_ssh ver >/dev/null 2>&1 || { echo "WIN_VM_READY=not checked: the VM does not answer over SSH"; return 0; }
@@ -2023,7 +2050,7 @@ win_vm_ready_alone() {
     st=$(win_vm_state)
     [ -n "$st" ] || { win_wsl_crashes_clear >/dev/null; st=$(win_vm_state); }   # a full C: does not even take the script
     [ -n "$st" ] || { echo "WIN_VM_READY=not checked: the VM's state could not be read"; return 1; }
-    read -r docker vhdx used c dumps busy <<< "$(sed -E 's/[^ =]+=//g; s/^VM_STATE //' <<< "$st")"
+    read -r docker vhdx used c dumps bootopt busy <<< "$(sed -E 's/[^ =]+=//g; s/^VM_STATE //' <<< "$st")"
   }
   win_c_short() { awk -v c="$c" -v need="$need" 'BEGIN { exit !(c < need) }'; }
   # what the repair prints, as it comes; 3 when an image or a volume is gone
@@ -2047,6 +2074,12 @@ win_vm_ready_alone() {
   fi
   [ "${1:-}" != docker ] || { echo "WIN_VM_READY=Docker $docker"; return 0; }
 
+  # a Windows setting, apart from Docker and the disk: it stops no run, the last line says how it stands
+  if [ "$bootopt" = on ] && [[ " $WIN_BOOT_OPTIMIZE_OFF_VMS " == *" ${WIN_VM:-a} "* ]]; then
+    win_boot_optimize_off
+    win_vm_read || return 0
+  fi
+
   if [ "$docker" != no ]; then
     [ "$dumps" = off ] || off=yes
     shrink=$(awk -v v="$vhdx" -v u="$used" -v c="$c" -v need="$need" -v big="$WIN_DOCKER_SHRINK_GB" -v small="$WIN_DOCKER_SHRINK_SHORT_GB" \
@@ -2065,7 +2098,7 @@ win_vm_ready_alone() {
     echo "        Free what is not needed there, then run the job again"
     return 2
   fi
-  echo "WIN_VM_READY=$([ "$docker" = no ] && echo "Docker Desktop does not answer, not after its restart either" || echo "ok: Docker $docker"), its disk file $vhdx GB ($used GB used), C: $c GB free, WSL crash dumps $dumps"
+  echo "WIN_VM_READY=$([ "$docker" = no ] && echo "Docker Desktop does not answer, not after its restart either" || echo "ok: Docker $docker"), its disk file $vhdx GB ($used GB used), C: $c GB free, WSL crash dumps $dumps, Windows' boot optimization $bootopt"
 }
 
 # The apps the tests start (the Agora, the playgrounds) run from images compose builds from their _apps sources, and
@@ -5288,7 +5321,7 @@ if [ "$TASK" = "win" ]; then
            echo "       $0 win package      (a release round with more VMs: sync, then the pack's copy of the e2e package, WIN_PACKAGE_ARCHIVE; else the VM's own prepare)"
            echo "       $0 win package-pull <archive> <commit> <ticks> | package-ready <commit> <ticks> | package-archive <archive> | package-put <archive>"
            echo "                           (the pack's e2e package: made on the pack's VM once its NoExeAssembler finished | one look | by hand: archived | put on the VM)"
-           echo "       $0 win ready [docker]   (the VM made ready for a run, as every Windows run starts: Docker Desktop restarted when it does not answer, its disk file shrunk, WSL crash dumps off, room on C:)"
+           echo "       $0 win ready [docker]   (the VM made ready for a run, as every Windows run starts: Docker Desktop restarted when it does not answer, its disk file shrunk, WSL crash dumps off, Windows' boot optimization off, room on C:)"
            echo "       $0 win prereq e2e|docker-e2e|server-e2e|release   (what that lane needs, checked in seconds: the VM over SSH, its Docker Desktop, Java and Maven, no other Windows run)"
            echo "       $0 win e2e          (Electron e2e on the desktop; E2E_SPEC=light = the light set; other E2E_SPEC/E2E_GREP = targeted)"
            echo "       $0 win docker-e2e   (DataPallas Server in Docker Desktop, installed as the self-host page says; a light set by default)"
