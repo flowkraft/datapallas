@@ -6,8 +6,10 @@
 #   2. the dumps: files only, wsl-crash-*.dmp, straight in %TEMP%\wsl-crashes (no -Recurse), and gone checked one by one;
 #   3. nothing else is deleted: two Remove-Item lines, one for each of the two;
 #   4. the WIN_WSL_CRASHES_FREED line (files, GB) printed as the VM answers it, its \r taken off;
-#   5. every function that starts a Windows run calls win_temp_clean.
-# The function is read from dp-ci.sh and run with win_ps stubbed: no VM, no ssh. Takes a second.
+#   5. every function that starts a Windows run calls win_temp_clean;
+#   6. win_wsl_crashes_clear, the same dumps while a step runs (they filled C: in the middle of a test, 2026-12-11): the
+#      same files as 2 and nothing else, its answer without \r, nothing when the VM does not answer.
+# The functions are read from dp-ci.sh and run with win_ps stubbed: no VM, no ssh. Takes a second.
 # Callers: a person or an agent, from the shell, after changing what a Windows run clears first.
 #   bash asbl/ci/tests/test-win-temp-clean.sh
 # Prints PASS or FAIL per case; exit 0 when every case passes, 1 otherwise.
@@ -55,6 +57,17 @@ check "4. printed as the VM answers it, without \\r" grep -qx 'WIN_WSL_CRASHES_F
 for f in win_e2e win_desktop_packaged_e2e win_docker_e2e win_server_e2e win_robot_rerun win_release; do
   check "5. $f calls win_temp_clean" grep -qE '^\s+win_temp_clean\s*$' <(function_from_dp_ci "$f")
 done
+
+eval "$(function_from_dp_ci win_wsl_crashes_clear)"
+LIVE="$SCRATCH/live.ps1"
+win_ps() { cat > "$LIVE"; printf 'WSL_CRASHES 4 2415919104\r\n'; }
+got=$(win_wsl_crashes_clear)
+check "6. the same files as before the run: the same Get-ChildItem line" \
+  test "$(grep -F 'wsl-crashes' "$LIVE")" = "$dumps_line"
+check "6. one Remove-Item, the dumps'" test "$(grep 'Remove-Item' "$LIVE" | cut -d' ' -f1)" = '$dumps'
+check "6. its answer, without \\r (got: $got)" test "$got" = 'WSL_CRASHES 4 2415919104'
+win_ps() { cat > /dev/null; echo "ssh: connect to host: timed out" >&2; return 255; }
+check "6. nothing when the VM does not answer" test -z "$(win_wsl_crashes_clear 2>&1)"
 
 echo
 if [ "$FAILED_CASES" -eq 0 ]; then echo "ALL PASS"; exit 0; fi

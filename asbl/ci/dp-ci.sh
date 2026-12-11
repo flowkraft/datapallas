@@ -1008,18 +1008,28 @@ PS
 #                  nothing themselves, so step.log can sit unchanged for half an hour while the build
 #                  is perfectly healthy - and the stall timer would then kill it. Point this at that
 #                  log. Nothing about the scripts changes; this only teaches the watcher where to look.
+# WIN_RUN_DUMPS_EVERY  seconds between two clearings of the VM's WSL crash dumps while the step runs (default 90;
+#                  win_wsl_crashes_clear). One line at the end says what they held; they never count as progress.
 win_run() {
   local step="${1:-}"
   [ $# -ge 3 ] || { echo "FAIL  win_run <step> <windows-working-dir> <command...>" >&2; return 2; }
   local timeout="${WIN_RUN_TIMEOUT:-10800}" stall="${WIN_RUN_STALL:-1200}" every="${WIN_RUN_EVERY:-20}"
   local start now off=0 last_out chunk code line quiet watch=0 watch_prev=0
+  local dumps_every="${WIN_RUN_DUMPS_EVERY:-90}" dumps_at dumps=0 dumps_bytes=0 freed
 
   win_run_start "$@" || return 1
-  start=$(date +%s); last_out=$start
+  start=$(date +%s); last_out=$start; dumps_at=$start
   echo ">>> $step started on the VM desktop  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
   while :; do
     sleep "$every"
+    if [ $(( $(date +%s) - dumps_at )) -ge "$dumps_every" ]; then
+      dumps_at=$(date +%s)
+      freed=$(win_wsl_crashes_clear)
+      if [[ "$freed" =~ ^WSL_CRASHES\ ([0-9]+)\ ([0-9]+)$ ]]; then
+        dumps=$(( dumps + BASH_REMATCH[1] )); dumps_bytes=$(( dumps_bytes + BASH_REMATCH[2] ))
+      fi
+    fi
     chunk=$(win_run_poll "$step" "$off" 2>&1) || { echo "WARN  could not reach the VM; retrying"; continue; }
     code=""
     while IFS= read -r line; do
@@ -1038,6 +1048,7 @@ win_run() {
 
     if [ -n "$code" ]; then
       echo "<<< $step finished  $code  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      [ "$dumps" = 0 ] || echo "WIN_WSL_CRASHES_FREED_DURING $step=$dumps files, $(awk -v b="$dumps_bytes" 'BEGIN { printf "%.2f", b / 1073741824 }') GB"
       win_run_stop "$step" >/dev/null 2>&1
       case "$code" in
         EXIT=0) return 0 ;;
@@ -1727,6 +1738,19 @@ $dumps | Remove-Item -Force -ErrorAction SilentlyContinue
 $gone = @($dumps | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
 $gb = [math]::Round(($gone | Measure-Object -Property Length -Sum).Sum / 1GB, 2)
 "WIN_WSL_CRASHES_FREED=$($gone.Count) files, $gb GB"
+PS
+}
+
+# win_wsl_crashes_clear: the same dump files, cleared again while a step runs (win_run calls it every WIN_RUN_DUMPS_EVERY
+# seconds): each Agora start in a light set writes 10 more, 7.5 GB, so clearing them before the run only was not enough. On
+# 2026-12-11 they filled C: in the middle of a Canvas test (ENOSPC, 12.2 GB free at the start). A dump WSL is still writing
+# stays for the next time. Prints "WSL_CRASHES <files> <bytes>", what it freed.
+win_wsl_crashes_clear() {
+  win_ps 2>/dev/null <<'PS' | tr -d '\r' | grep '^WSL_CRASHES '
+$dumps = @(Get-ChildItem -LiteralPath (Join-Path $env:TEMP 'wsl-crashes') -File -Filter 'wsl-crash-*.dmp' -ErrorAction SilentlyContinue)
+$dumps | Remove-Item -Force -ErrorAction SilentlyContinue
+$gone = @($dumps | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
+"WSL_CRASHES $($gone.Count) $([int64]($gone | Measure-Object -Property Length -Sum).Sum)"
 PS
 }
 
