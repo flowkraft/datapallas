@@ -118,8 +118,12 @@
 #   C: keeps MACHINES_VM_MIN_FREE_C_GB free for what a round writes there beyond what it deletes and writes again in place;
 #   Docker has MACHINES_VM_DOCKER_NEED_GB for the images: the free space inside its disk file (docker_data.vhdx, which never
 #   gives space back to C:: its size less what `docker system df` counts) plus C:'s free space above its own rule.
+# Deleted images leave C: as it was, so when the disk is still short after the deletion, `dp-ci.sh win ready` shrinks Docker's
+# disk file and the rules are asked again (owner, 2026-12-11: the repairs at the start of every Windows run, no person
+# needed; dp-ci.sh THE VM MADE READY); a release round first has it restart a Docker Desktop that does not answer.
 # The press (check --press) asks each running VM the same, counting Docker's reclaimable images and build cache as free
-# (the round deletes them); a VM it cannot ask is a WARN there, and the check before its lanes is the one that refuses.
+# (the round deletes them), and the empty space of its disk file as C:'s when C: is short (the round shrinks it); a VM it
+# cannot ask is a WARN there, and the check before its lanes is the one that refuses.
 #
 # THE VMS' UPDATES (machines_vm_updates; owner, 2026-12-10: "yes, hold Store updates too"): on 2026-12-09 at 23:48Z Windows
 # Update installed WSL 3.0.5 on VM a, its installer stopped WSL, and Docker's engine went down with it; the Store updates
@@ -366,7 +370,7 @@ machines_vm_memory_rules() { machines_vm_memory_set "$@"; machines_vm_memory_pla
 machines_vm_docker_memory_script() {
   sed "s/@GB@/$WIN_VM_DOCKER_MEMORY_GB/" <<'PS'
 $wsl = Join-Path $env:USERPROFILE '.wslconfig'
-$want = '[wsl2]' + [char]13 + [char]10 + 'memory=@GB@GB' + [char]13 + [char]10
+$want = '[wsl2]' + [char]13 + [char]10 + 'memory=@GB@GB' + [char]13 + [char]10 + 'maxCrashDumpCount=-1' + [char]13 + [char]10
 if ((Test-Path $wsl) -and ((Get-Content -Raw $wsl) -ceq $want)) { 'WSLCONFIG same' } else { [IO.File]::WriteAllText($wsl, $want); 'WSLCONFIG written' }
 $store = Join-Path $env:APPDATA 'Docker\settings-store.json'
 $settings = Get-Content -Raw $store | ConvertFrom-Json
@@ -419,8 +423,10 @@ function Gb([string]$s) {
     $n = [double]::Parse($matches[1], $inv)
     switch ($matches[2]) { 'B' { $n / 1e9 } 'kB' { $n / 1e6 } 'MB' { $n / 1e3 } 'GB' { $n } 'TB' { $n * 1e3 } }
   } else { 0 } }
-& docker info --format '{{.ServerVersion}}' *> $null
-$docker = ($LASTEXITCODE -eq 0)
+$i = New-Object Diagnostics.ProcessStartInfo('docker.exe', 'info --format {{.ServerVersion}}')
+$i.UseShellExecute = $false; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+$p = [Diagnostics.Process]::Start($i)   # with a time limit: a hung Docker never answers, one asleep took 60 s to wake up
+$docker = $p.WaitForExit(180000) -and $p.ExitCode -eq 0; if (-not $p.HasExited) { $p.Kill() }
 if ($docker -and '@PRUNE@' -eq 'yes') {
   $i = (& docker image prune -a -f 2>&1 | Select-String 'Total reclaimed space' | Select-Object -Last 1)
   $b = (& docker builder prune -a -f 2>&1 | Select-String 'Total' | Select-Object -Last 1)
@@ -445,7 +451,9 @@ PS
 machines_vm_disk_verdict() {
   awk -v mode="$1" -v c="$2" -v vhdx="$3" -v used="$4" -v recl="$5" -v docker="$6" \
       -v cneed="$MACHINES_VM_MIN_FREE_C_GB" -v dneed="$MACHINES_VM_DOCKER_NEED_GB" 'BEGIN {
-    spare = c - cneed; inside = vhdx - used; if (mode == "press") inside += recl; if (inside < 0) inside = 0
+    inside = vhdx - used; if (mode == "press") inside += recl; if (inside < 0) inside = 0
+    if (mode == "press" && c < cneed && inside >= 5) { c += inside; inside = 0 }   # dp-ci.sh WIN_DOCKER_SHRINK_SHORT_GB
+    spare = c - cneed
     room = inside + (spare > 0 ? spare : 0); bad = ""
     if (spare < 0) bad = sprintf("C: has %.1f GB free, under the %d GB a round writes there (MACHINES_VM_MIN_FREE_C_GB)", c, cneed)
     if (docker == "yes" && room < dneed) bad = bad (bad == "" ? "" : "; ") sprintf("Docker has %.1f GB for the images (%.1f GB free inside its disk file%s, %.1f GB of C: above its rule), under the %d GB the Windows lanes hold (MACHINES_VM_DOCKER_NEED_GB)", room, inside, (mode == "press" ? ", the reclaimable counted" : ""), (spare > 0 ? spare : 0), dneed)
@@ -460,7 +468,7 @@ machines_vm_disk_verdict() {
 # short, then the rules again; press: the rules only, the reclaimable counted as free. Exit 0 ("VM ... disk: ..."), 2
 # (REFUSED, with the numbers), or 0 with a WARN when the press cannot ask the VM. dry: says what it would do.
 machines_vm_disk_ready() {
-  local v="$1" mode="$2" dry="${3:-}" dom out line verdict
+  local v="$1" mode="$2" dry="${3:-}" dom out line verdict freed rc
   dom=$(machines_domain_of "$v")
   if [ "$dry" = dry ]; then
     echo "WOULD   VM $v ($dom) disk: $([ "$mode" = release ] && echo "delete Docker's unused images and build cache, then ")check C: (${MACHINES_VM_MIN_FREE_C_GB} GB) and Docker's room for the images (${MACHINES_VM_DOCKER_NEED_GB} GB)"
@@ -470,23 +478,36 @@ machines_vm_disk_ready() {
     out=$(machines_vm_disk_script "$1" | WIN_VM="$v" bash asbl/ci/dp-ci.sh win ps 2>&1 | tr -d '\r')
     line=$(grep -m1 -E '^DISK c_free=[0-9.]+ vhdx=[0-9.]+ docker_used=[0-9.]+ reclaimable=[0-9.]+ docker=(yes|no)$' <<< "$out")
   }
+  machines_vm_ready() { env -u RELEASE_PIN WIN_VM="$v" bash asbl/ci/dp-ci.sh win ready "$@" 2>&1 < /dev/null; }   # the round's own rule, not a lane's
+  machines_vm_disk_numbers() { sed -E 's/^DISK c_free=([0-9.]+) vhdx=([0-9.]+) docker_used=([0-9.]+) reclaimable=([0-9.]+) docker=(yes|no)$/\1 \2 \3 \4 \5/' <<< "$line"; }
+  [ "$mode" != release ] || machines_vm_ready docker
   machines_vm_disk_read "$([ "$mode" = release ] && echo yes || echo no)"
   if [ -z "$line" ]; then
     [ "$mode" != press ] || { echo "WARN    VM $v ($dom) disk: not asked now ($(tail -1 <<< "$out" | cut -c1-120)): checked before its lanes"; return 0; }
     echo "REFUSED VM $v ($dom) disk: its free space could not be read ($(tail -2 <<< "$out" | paste -sd' ' | cut -c1-160))"; return 2
   fi
-  set -- $(sed -E 's/^DISK c_free=([0-9.]+) vhdx=([0-9.]+) docker_used=([0-9.]+) reclaimable=([0-9.]+) docker=(yes|no)$/\1 \2 \3 \4 \5/' <<< "$line")
+  set -- $(machines_vm_disk_numbers)
   verdict=$(machines_vm_disk_verdict "$mode" "$@")
   if [ "$mode" = test ] && [ "${verdict%% *}" = short ] && [ "$5" = yes ]; then
     echo "VM      $v ($dom) disk: short (${verdict#short }): deleting Docker's unused images and build cache"
     machines_vm_disk_read yes
     [ -n "$line" ] || { echo "REFUSED VM $v ($dom) disk: its free space could not be read after the deletion"; return 2; }
-    set -- $(sed -E 's/^DISK c_free=([0-9.]+) vhdx=([0-9.]+) docker_used=([0-9.]+) reclaimable=([0-9.]+) docker=(yes|no)$/\1 \2 \3 \4 \5/' <<< "$line")
+    set -- $(machines_vm_disk_numbers)
+    verdict=$(machines_vm_disk_verdict "$mode" "$@")
+  fi
+  freed=$(sed -n 's/^DISK_FREED //p' <<< "$out" | tail -1)
+  if [ "$mode" != press ] && [ "${verdict%% *}" = short ]; then
+    echo "VM      $v ($dom) disk: still short (${verdict#short }): Docker's disk file shrunk when it has room to give back (dp-ci.sh win ready)"
+    machines_vm_ready; rc=$?
+    [ "$rc" != 3 ] || { echo "REFUSED VM $v ($dom) disk: an image or a volume of its Docker is gone after the shrink (above)"; return 2; }
+    machines_vm_disk_read no
+    [ -n "$line" ] || { echo "REFUSED VM $v ($dom) disk: its free space could not be read after the shrink"; return 2; }
+    set -- $(machines_vm_disk_numbers)
     verdict=$(machines_vm_disk_verdict "$mode" "$@")
   fi
   case "$verdict" in
-    ok*) echo "VM      $v ($dom) disk: ${verdict#ok }$(sed -n 's/^DISK_FREED /; freed: /p' <<< "$out" | tail -1)" ;;
-    *)   echo "REFUSED VM $v ($dom) disk: ${verdict#short }$(sed -n 's/^DISK_FREED /; freed first: /p' <<< "$out" | tail -1)"; return 2 ;;
+    ok*) echo "VM      $v ($dom) disk: ${verdict#ok }${freed:+; freed: $freed}" ;;
+    *)   echo "REFUSED VM $v ($dom) disk: ${verdict#short }${freed:+; freed first: $freed}"; return 2 ;;
   esac
 }
 # machines_vm_updates_script hold|let-go: the PowerShell of machines_vm_updates; its last line is UPDATES_HELD <what>,
@@ -634,7 +655,7 @@ machines_vm_start_one_at_a_time() {
 machines_vm_docker_wait() {
   local dom waited=0 wait="${VM_SSH_WAIT_SECS:-900}" every="${VM_POLL_SECS:-15}"
   dom=$(machines_domain_of "$1")
-  until WIN_VM="$1" bash asbl/ci/dp-ci.sh win ssh docker info >/dev/null 2>&1; do
+  until WIN_SSH_SECS=60 WIN_VM="$1" bash asbl/ci/dp-ci.sh win ssh docker info >/dev/null 2>&1; do
     [ "$waited" -lt "$wait" ] || { echo "WARN    VM $1 ($dom): no Docker within $(machines_duration "$wait") of its SSH: its lanes will say so"; return 0; }
     sleep "$every"; waited=$((waited + every))
   done

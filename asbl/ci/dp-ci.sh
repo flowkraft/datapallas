@@ -298,9 +298,14 @@
 #                               run-tests.bat, every suite or only ROBOT_TEST (its --test). REBUILD_PACK=yes: pack-datapallas.bat
 #                               first, and the suites on that new pack, which is kept for the re-runs after it
 #                               (win_keep_rerun_pack). Uploads and records nothing - see win_robot_rerun.
+#       ready [docker]          the VM made ready, as every Windows run above starts, no person needed (win_vm_ready): Docker
+#                               Desktop restarted when it does not answer; its disk file shrunk when much of it is empty (images
+#                               and volumes compared before and after); WSL's crash dumps off in .wslconfig; then exit 2 when C:
+#                               is still too full, with what fills it (3: an image or a volume gone). docker = only the restart.
+#                               Nothing is touched while a run uses the VM, or with DRY_RUN=yes.
 #       prereq e2e|docker-e2e|server-e2e|release
-#                               that lane's checks (prereq above): e2e = vm vm-docker vm-java vm-mvn vm-free; docker-e2e = vm
-#                               vm-docker docker vm-free; server-e2e = vm vm-docker vm-java vm-free; release = vm vm-free.
+#                               `ready`, then that lane's checks (prereq above): e2e = vm vm-docker vm-java vm-mvn vm-free;
+#                               docker-e2e = vm vm-docker docker vm-free; server-e2e = vm vm-docker vm-java vm-free; release = vm vm-free.
 #       The e2e lanes are started by asbl/ci/jenkins/win-e2e.sh (a detached driver; the tests run on the VM as a scheduled
 #       task). Each lane marks its parts START/END with the time they took (asbl/ci/marks.sh): grep -aE '^######## ' <log>.
 #
@@ -722,7 +727,7 @@ win_conf_ok() {
 #                        heredoc (<<'PS'). This is the entry point for everything non-trivial, and
 #                        `win check` exercises it against the characters cmd.exe would otherwise eat.
 # Both return the remote command's exit code; 255 is ssh's own "could not connect".
-win_ssh() {  # runs "$@" on the VM through cmd.exe
+win_ssh() {  # runs "$@" on the VM through cmd.exe; WIN_SSH_SECS=<n> ends it after n seconds (a hung Docker never answers)
   win_conf_ok || return 1
   local opts=( -i "$WIN_SSH_KEY"
     -o BatchMode=yes
@@ -731,7 +736,7 @@ win_ssh() {  # runs "$@" on the VM through cmd.exe
     -o ConnectTimeout="$WIN_CONNECT_TIMEOUT"
     -o ServerAliveInterval=15       # a step can be silent for minutes; notice a dead VM within ~1 min
     -o ServerAliveCountMax=4 )
-  ssh "${opts[@]}" "$WIN_USER@$WIN_HOST" "$@"
+  ${WIN_SSH_SECS:+timeout "$WIN_SSH_SECS"} ssh "${opts[@]}" "$WIN_USER@$WIN_HOST" "$@"
 }
 
 win_scp() {  # win_scp <local-file> <remote-path>   (remote path in C:/forward/slash form)
@@ -1511,10 +1516,11 @@ win_package_from_pack() {
 # this", gets retried, and the run carries on for hours collecting failures that mean nothing.
 # The 2026-09-21 full run lost its first 2h19m and ~20 tests that way (plan 6.18). Five seconds
 # of asking the VM, before the testground is touched, is the whole fix. Docker Desktop does not start
-# by itself after a VM restart. Each lane asks at its very top, before the sync (prereq vm-docker).
+# by itself after a VM restart. Each lane asks at its very top, before the sync (prereq vm-docker), after win_vm_ready has
+# restarted one that does not answer.
 win_docker_ok() {
   local dockerv
-  dockerv=$(win_ssh 'docker info --format "{{.ServerVersion}}"' 2>&1 | tr -d '\r' | tail -1)
+  dockerv=$(WIN_SSH_SECS=$WIN_DOCKER_ANSWER_SECS win_ssh 'docker info --format "{{.ServerVersion}}"' 2>&1 | tr -d '\r' | tail -1)
   case "$dockerv" in
     ''|*[Ee]rror*|*'cannot connect'*|*'not running'*|*'dockerDesktopLinuxEngine'*)
       echo "FAIL  Docker Desktop is not running on the VM - the e2e suite needs it." >&2
@@ -1587,7 +1593,7 @@ prereq() {
         elif v=$(win_docker_ok 2>/dev/null); then
           echo "OK Docker Desktop runs on the Windows VM (${v#WIN_E2E_DOCKER=})"
         else
-          echo "MISSING Docker Desktop running on the Windows VM: start it in the VM's desktop session, wait until docker info answers, then run the job again"
+          echo "MISSING Docker Desktop running on the Windows VM (a Windows run restarts it first: the WIN_DOCKER lines above, when there are any, say how that went): start it in the VM's desktop session, wait until docker info answers, then run the job again"
           miss=$((miss + 1))
         fi ;;
       vm-java|vm-mvn)
@@ -1651,8 +1657,12 @@ prereq() {
   return 1
 }
 # win prereq <lane>: what that Windows lane needs, for a caller to check before its own slow part (the lane checks the same
-# at its top, but after the caller's build), plus vm-free: the caller is about to start a Windows run
+# at its top, but after the caller's build), plus vm-free: the caller is about to start a Windows run. First the VM is made
+# ready, as at a lane's start (win_vm_ready), so what it can repair is not left to a person
 win_prereq() {
+  case "${1:-}" in e2e|docker-e2e|server-e2e|release)
+    win_vm_ready || { echo "PREREQUISITES MISSING (1): nothing was started. Fix what is listed above, then run the job again."; return 1; } ;;
+  esac
   case "${1:-}" in
     e2e)        prereq vm vm-docker vm-java vm-mvn vm-free ;;
     docker-e2e) prereq vm vm-docker docker vm-free ;;
@@ -1752,6 +1762,310 @@ $dumps | Remove-Item -Force -ErrorAction SilentlyContinue
 $gone = @($dumps | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
 "WSL_CRASHES $($gone.Count) $([int64]($gone | Measure-Object -Property Length -Sum).Sum)"
 PS
+}
+
+# ---------------------------------------------------------------------------
+# THE VM MADE READY (win_vm_ready; owner, 2026-12-11: "Yes, do it NOW", "instead of us or me having to remember and do them
+# adhoc and manually and still get blocked during the night when I sleep"). That night C: filled up in the middle of the
+# Electron light set, Docker Desktop hung 23 s later, 38 tests failed, and the VM waited 5 hours for a person. So every
+# Windows run starts with this, no person needed:
+#   1. Docker Desktop does not answer (WIN_DOCKER_ANSWER_SECS): its own processes are ended by id and it is started again by
+#      the VM's task dp-ci-dockerup, which is waited for (WIN_DOCKER_START_SECS); a second try stops WSL in between. Only
+#      then prereq vm-docker says MISSING.
+#   2. Docker's disk file (docker_data.vhdx) never gives space back to C: by itself: with WIN_DOCKER_SHRINK_GB or more empty
+#      inside it (WIN_DOCKER_SHRINK_SHORT_GB when C: is short), its free blocks are trimmed, Docker Desktop and WSL are
+#      stopped, diskpart compacts the file, and Docker is started again, whether that worked or not. The images, the volumes
+#      and what each named volume holds are listed before and after: a difference stops the run. Nothing is pruned or reset.
+#   3. WSL's crash dumps off at their source: maxCrashDumpCount=-1 under [wsl2] in the VM's .wslconfig (its other lines
+#      kept), taken at the WSL restart of 2, or at one made for it. Microsoft's WSL source: a negative count starts no
+#      collector (WslCoreVm.cpp). win_wsl_crashes_clear stays, for a VM where it does not hold.
+#   4. C: under WIN_MIN_FREE_C_GB after all that (a lane of a release round, RELEASE_PIN: WIN_MIN_FREE_C_LANE_GB, the round's
+#      start asked for the whole): the run stops here, and says what fills the disk.
+# Never while a run uses the VM: another run's pidfile, or a step's task still running on the VM, and nothing is touched. One
+# at a time per VM (a lock on this host): a run that starts during a repair waits for its end, then finds the VM ready.
+# Fine already = one read, a few seconds. Sizes are in GB of 10^9 bytes, as Docker and release-machines.sh count them.
+WIN_MIN_FREE_C_GB=12            # release-machines.sh MACHINES_VM_MIN_FREE_C_GB, where it is counted
+WIN_MIN_FREE_C_LANE_GB=7        # the most one lane writes: the Windows Docker proof's image file 5.9 GB, its logs 1 GB
+WIN_DOCKER_SHRINK_GB=40         # a lot: 83 GB were empty on 2026-12-11. Docker stands still for minutes, so not for a little
+WIN_DOCKER_SHRINK_SHORT_GB=5
+WIN_DOCKER_ANSWER_SECS=180      # after some minutes with no container Docker Desktop stops its WSL; it took 60 s to wake up
+WIN_DOCKER_START_SECS=600
+WIN_DOCKER_SHRINK_SECS=3600
+
+# win_ps_limited: the PowerShell the scripts below start with: a program run with a time limit, as a hung Docker never answers
+win_ps_limited() {
+  cat <<'PS'
+function Invoke-Limited($exe, $arguments, $secs) {
+  $i = New-Object Diagnostics.ProcessStartInfo($exe, $arguments)
+  $i.UseShellExecute = $false; $i.CreateNoWindow = $true; $i.RedirectStandardOutput = $true; $i.RedirectStandardError = $true
+  try { $p = [Diagnostics.Process]::Start($i) } catch { return @{ rc = 'not started'; out = $_.Exception.Message } }
+  $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+  if (-not $p.WaitForExit($secs * 1000)) { try { $p.Kill() } catch { }; return @{ rc = "no answer in $secs s"; out = '' } }
+  $t = ''; foreach ($r in $o, $e) { if ($r.Wait(5000)) { $t += $r.Result } }
+  @{ rc = $p.ExitCode; out = ($t -replace "`0", '').Trim() }   # wsl.exe's own messages are UTF-16
+}
+function Get-DockerVersion($secs) {
+  $r = Invoke-Limited 'docker.exe' 'info --format {{.ServerVersion}}' $secs
+  if ($r.rc -eq 0 -and $r.out -match '^\d[^\s]*') { $matches[0] } else { 'no' }
+}
+# a shell script in Docker Desktop's own distribution, in the folder of Docker's disk. Only dockerd is sure to have that disk
+# mounted (measured 2026-12-11: a new wsl session saw an empty folder there), so it is reached through dockerd, $p
+function Invoke-InDockerDisk($sh, $secs) {
+  $sh = 'p=$(pidof dockerd | cut -d" " -f1); grep -q " /mnt/docker-desktop-disk " /proc/$p/mounts && cd /proc/$p/root/mnt/docker-desktop-disk || exit 9; ' + $sh
+  $b = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes($sh))
+  Invoke-Limited 'wsl.exe' "-d docker-desktop sh -c `"echo $b | base64 -d | sh`"" $secs
+}
+$inv = [Globalization.CultureInfo]::InvariantCulture
+$vhdx = Join-Path $env:LOCALAPPDATA 'Docker\wsl\disk\docker_data.vhdx'
+$wslconfig = Join-Path $env:USERPROFILE '.wslconfig'
+function Get-VhdxGb { if (Test-Path -LiteralPath $vhdx) { $f = [IO.File]::Open($vhdx, 'Open', 'Read', 'ReadWrite,Delete'); $n = $f.Length / 1e9; $f.Close(); $n } else { 0 } }
+function Get-FreeGb { (New-Object IO.DriveInfo('C')).AvailableFreeSpace / 1e9 }
+PS
+}
+
+# win_vm_state: one line, only reading: VM_STATE docker=<version>|no vhdx=<GB> used=<GB>|unknown c_free=<GB> dumps=on|off
+# busy=none|<the steps' tasks still running on the VM>. used = the file system inside Docker's disk file. Empty: no answer
+win_vm_state() {
+  { win_ps_limited; sed "s/@ANSWER@/$WIN_DOCKER_ANSWER_SECS/" <<'PS'
+$docker = Get-DockerVersion @ANSWER@
+$used = 'unknown'
+if ($docker -ne 'no') { $d = Invoke-InDockerDisk 'stat -f -c "FS %b %f %S" .' 60; if ($d.rc -eq 0 -and $d.out -match '(?m)^FS (\d+) (\d+) (\d+)\s*$') { $used = [string]::Format($inv, '{0:F1}', ([double]$matches[1] - [double]$matches[2]) * [double]$matches[3] / 1e9) } }
+$dumps = 'on'
+if ((Test-Path -LiteralPath $wslconfig) -and (Select-String -LiteralPath $wslconfig -Pattern '^\s*maxCrashDumpCount\s*=\s*-\d' -Quiet)) { $dumps = 'off' }
+$busy = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'dp-ci-*' -and "$($_.State)" -eq 'Running' -and $_.TaskName -notin 'dp-ci-dockerup', 'dp-ci-autologon' } | ForEach-Object { $_.TaskName })
+'VM_STATE docker=' + $docker + [string]::Format($inv, ' vhdx={0:F1} used={1} c_free={2:F1}', (Get-VhdxGb), $used, (Get-FreeGb)) + ' dumps=' + $dumps + ' busy=' + $(if ($busy.Count) { $busy -join ',' } else { 'none' })
+PS
+  } | win_ps 2>/dev/null | tr -d '\r' |
+    grep -m1 -E '^VM_STATE docker=[^ ]+ vhdx=[0-9.]+ used=([0-9.]+|unknown) c_free=[0-9.]+ dumps=(on|off) busy=[^ ]+$'
+}
+
+# win_docker_repair restart|stop-and-start [shrink yes|no] [dumps off yes|no]: 1, 2 and 3 above, on the VM. restart: Docker
+# Desktop does not answer. Prints what it did; its last line is REPAIR_RESULT ok, or REPAIR_RESULT differs <what> when an
+# image or a volume is not there after the shrink
+win_docker_repair() {
+  { win_ps_limited; sed -e "s/@HOW@/$1/" -e "s/@SHRINK@/${2:-no}/" -e "s/@DUMPSOFF@/${3:-no}/" \
+      -e "s/@START@/$WIN_DOCKER_START_SECS/" -e "s/@SHRINKSECS@/$WIN_DOCKER_SHRINK_SECS/" <<'PS'
+$env:DOCKER_CONFIG = 'C:\dp-ci\docker-config'
+function Format-Gb($n) { [string]::Format($inv, '{0:F1} GB', $n) }
+# Docker Desktop's own processes, by their program's folder, and the wsl.exe they started
+function Get-DockerProcess {
+  $all = @(Get-CimInstance Win32_Process)
+  $own = @($all | Where-Object { "$($_.ExecutablePath)" -like 'C:\Program Files\Docker\*' -and $_.Name -ne 'com.docker.service' })
+  $ids = @($own | ForEach-Object { $_.ProcessId })
+  $own + @($all | Where-Object { $_.Name -eq 'wsl.exe' -and $ids -contains $_.ParentProcessId })
+}
+function Stop-DockerDesktop($asked) {
+  if ($asked) { $r = Invoke-Limited 'docker.exe' 'desktop stop --timeout 180' 200; "WIN_DOCKER_STOP=docker desktop stop: $($r.rc)" }
+  $ended = @()
+  for ($k = 0; $k -lt 8; $k++) {
+    $left = @(Get-DockerProcess)
+    if (-not $left.Count) { break }
+    foreach ($p in $left) { $ended += "$($p.Name) $($p.ProcessId)"; Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+    Start-Sleep 5
+  }
+  if ($ended.Count) { 'WIN_DOCKER_STOP=ended by id: ' + (@($ended | Select-Object -Unique) -join ', ') }
+}
+# WSL stopped, only when Docker Desktop's are its only distributions; $script:wslDown says whether
+function Stop-Wsl {
+  $script:wslDown = $false
+  $l = Invoke-Limited 'wsl.exe' '-l -q' 30
+  $other = @($l.out -split '\s+' | Where-Object { $_ -and $_ -notmatch '^docker-desktop(-data)?$' })
+  if ($l.rc -ne 0 -or $other.Count) { "WIN_WSL=left running: wsl -l: $($l.rc) $($other -join ' ')"; return }
+  $r = Invoke-Limited 'wsl.exe' '--shutdown' 120
+  if ($r.rc -eq 0) { $script:wslDown = $true; 'WIN_WSL=stopped' } else { "WIN_WSL=not stopped: $($r.rc); WslService is $((Get-Service WslService -ErrorAction SilentlyContinue).Status)" }
+}
+# $script:up says whether Docker answers; the VM's own task starts it on its desktop, and is made here when it is missing
+function Start-DockerDesktop {
+  $cmd = 'C:\dp-ci\dockerup.cmd'
+  $task = Get-ScheduledTask -TaskName 'dp-ci-dockerup' -ErrorAction SilentlyContinue
+  if (-not $task -or -not (Test-Path -LiteralPath $cmd)) {
+    [IO.File]::WriteAllText($cmd, "@echo off`r`nstart `"`" `"C:\Program Files\Docker\Docker\Docker Desktop.exe`"`r`nexit /b 0`r`n")
+    & schtasks /create /f /tn dp-ci-dockerup /sc once /st 00:00 /it /tr $cmd 2>&1 | Out-Null
+  }
+  $from = [DateTime]::UtcNow; $script:up = $false
+  & schtasks /run /tn dp-ci-dockerup 2>&1 | Out-Null
+  while (([DateTime]::UtcNow - $from).TotalSeconds -lt @START@) {
+    Start-Sleep 5
+    $v = Get-DockerVersion 20
+    if ($v -ne 'no') { $script:up = $true; "WIN_DOCKER_STARTED=$v after $([int]([DateTime]::UtcNow - $from).TotalSeconds) s"; return }
+  }
+  'WIN_DOCKER_STARTED=no: no answer in @START@ s'
+}
+function Invoke-DiskPart($lines, $secs) {
+  $f = Join-Path $env:TEMP 'dp-ci-diskpart.txt'
+  [IO.File]::WriteAllText($f, ($lines -join "`r`n") + "`r`n")
+  Invoke-Limited 'diskpart.exe' "/s `"$f`"" $secs
+  Remove-Item -LiteralPath $f -ErrorAction SilentlyContinue
+}
+# what must be the same after the shrink, one line each: "image <name:tag@id>", "volume <name>", "kb <n> <volume>" (what it
+# holds); $null when not readable. Kept in a file until compared, so a Docker that comes back only in a later run is too
+$keptFile = 'C:\dp-ci\docker-kept-before-shrink.txt'
+function Get-Kept {
+  $i = Invoke-Limited 'docker.exe' 'image ls -a --no-trunc --format {{.Repository}}:{{.Tag}}@{{.ID}}' 120
+  $v = Invoke-Limited 'docker.exe' 'volume ls -q' 120
+  $k = Invoke-InDockerDisk 'cd data/docker/volumes && for v in */; do n=$(du -sk "$v" | cut -f1); echo "kb $n ${v%/}"; done' 600
+  if ($i.rc -ne 0 -or $v.rc -ne 0 -or $k.rc -ne 0) { return $null }
+  $n = '\r?\n'
+  @($i.out -split $n | Where-Object { $_ } | Sort-Object -Unique | ForEach-Object { "image $_" }) +
+    @($v.out -split $n | Where-Object { $_ } | ForEach-Object { "volume $_" }) + @($k.out -split $n | Where-Object { $_ -match '^kb \d+ \S+$' })
+}
+function Get-VolumeKb($lines) { $h = @{}; foreach ($l in $lines) { if ($l -match '^kb (\d+) (\S+)$') { $h[$matches[2]] = [double]$matches[1] } }; $h }
+# the last line of all: REPAIR_RESULT ok|differs <what>. Compared once Docker answers again, when a shrink left its list
+function Write-Result {
+  if (-not $script:up -or -not (Test-Path -LiteralPath $keptFile)) { 'REPAIR_RESULT ok'; return }
+  $before = @([IO.File]::ReadAllLines($keptFile)); $after = @(Get-Kept)
+  if (-not $after.Count -or -not $after[0]) { 'REPAIR_RESULT differs the images and volumes could not be listed after the shrink'; return }
+  $gone = @($before | Where-Object { $_ -match '^(image|volume) ' -and $after -notcontains $_ })
+  # the unnamed volume of a container run with --rm goes with it when Docker stops: said, not a loss
+  $unnamed = @($gone | Where-Object { $_ -match '^volume [0-9a-f]{64}$' })
+  $lost = @($gone | Where-Object { $unnamed -notcontains $_ })
+  # a volume in use changes a little between the two lists; one that holds less than half of its data is a loss
+  $was = Get-VolumeKb $before; $is = Get-VolumeKb $after
+  $lost += @($was.Keys | Where-Object { $_ -notmatch '^[0-9a-f]{64}$' -and $was[$_] -ge 1024 -and [double]$is[$_] -lt $was[$_] / 2 } | ForEach-Object { "volume $_ held $($was[$_]) KB, now $([double]$is[$_]) KB" })
+  $n = foreach ($k in 'image', 'volume') { "$($k)s $(@($before -like "$k *").Count) -> $(@($after -like "$k *").Count)" }
+  "WIN_DOCKER_KEPT=$($n -join ', '), their data $(Format-Gb (($was.Values | Measure-Object -Sum).Sum * 1024 / 1e9)) -> $(Format-Gb (($is.Values | Measure-Object -Sum).Sum * 1024 / 1e9))" + $(if ($unnamed.Count) { "; $($unnamed.Count) unnamed volumes gone with their --rm containers" })
+  if ($lost.Count) { Move-Item -LiteralPath $keptFile "$keptFile.lost" -Force; 'REPAIR_RESULT differs ' + ($lost -join '; ') + " (the whole list before: $keptFile.lost)" }
+  else { Remove-Item -LiteralPath $keptFile; 'REPAIR_RESULT ok' }
+}
+
+if ('@HOW@' -eq 'restart') {
+  # one that started a moment ago may only need its time
+  $young = @(Get-DockerProcess | Where-Object { $_.Name -eq 'com.docker.backend.exe' -and ([DateTime]::Now - $_.CreationDate).TotalSeconds -lt 300 })
+  if ($young.Count) {
+    for ($k = 0; $k -lt 12; $k++) { $v = Get-DockerVersion 20; if ($v -ne 'no') { $script:up = $true; "WIN_DOCKER_STARTED=$v, it was still starting"; Write-Result; exit 0 }; Start-Sleep 10 }
+  }
+  Stop-DockerDesktop $false
+  Start-DockerDesktop
+  if (-not $script:up) { Stop-DockerDesktop $false; Stop-Wsl; Start-DockerDesktop }
+  Write-Result
+  exit 0
+}
+
+$shrink = '@SHRINK@' -eq 'yes'
+if ($shrink) {
+  $kept = @(Get-Kept)
+  if ($kept.Count -and $kept[0]) { [IO.File]::WriteAllLines($keptFile, [string[]]$kept) }
+  else { 'WIN_DOCKER_DISK=not shrunk: the images and volumes could not be listed first'; $shrink = $false }
+}
+if ($shrink) {
+  $r = Invoke-InDockerDisk 'nsenter -t $p -m fstrim -v /mnt/docker-desktop-disk' 900
+  "WIN_DOCKER_DISK_TRIM=$($r.rc) $($r.out)"
+}
+if (-not $shrink -and '@DUMPSOFF@' -ne 'yes') { 'REPAIR_RESULT ok'; exit 0 }
+$size = Get-VhdxGb; $free = Get-FreeGb
+Stop-DockerDesktop $true
+if ('@DUMPSOFF@' -eq 'yes') {
+  $old = @(); if (Test-Path -LiteralPath $wslconfig) { $old = @([IO.File]::ReadAllLines($wslconfig) | Where-Object { $_ -notmatch '^\s*maxCrashDumpCount\s*=' }) }
+  $new = New-Object Collections.Generic.List[string]; $in2 = $false; $done = $false
+  foreach ($l in $old) {
+    if ($l -match '^\s*\[') { if ($in2 -and -not $done) { $new.Add('maxCrashDumpCount=-1'); $done = $true }; $in2 = $l -match '^\s*\[wsl2\]\s*$' }
+    $new.Add($l)
+  }
+  if (-not $done) { if (-not $in2) { $new.Add('[wsl2]') }; $new.Add('maxCrashDumpCount=-1') }
+  [IO.File]::WriteAllText($wslconfig, ($new -join "`r`n") + "`r`n")
+}
+Stop-Wsl
+if ($shrink) {
+  # WSL lets go of the disk file a moment after it stops
+  $let = $false
+  for ($k = 0; $script:wslDown -and -not $let -and $k -lt 12; $k++) { try { [IO.File]::Open($vhdx, 'Open', 'ReadWrite', 'None').Close(); $let = $true } catch { Start-Sleep 5 } }
+  if (-not $let) { 'WIN_DOCKER_DISK=not shrunk: WSL still holds it' }
+  else {
+    $from = [DateTime]::UtcNow
+    $r = Invoke-DiskPart @("select vdisk file=`"$vhdx`"", 'attach vdisk readonly', 'compact vdisk', 'detach vdisk') @SHRINKSECS@
+    if ($r.rc -ne 0) {
+      'WIN_DOCKER_DISK_COMPACT=failed: ' + $r.rc + ' ' + (($r.out -split '\r?\n' | Where-Object { $_.Trim() } | Select-Object -Last 2) -join ' ')
+      [void](Invoke-DiskPart @("select vdisk file=`"$vhdx`"", 'detach vdisk') 120)
+    }
+    "WIN_DOCKER_DISK=$(Format-Gb $size) -> $(Format-Gb (Get-VhdxGb)) in $([int]([DateTime]::UtcNow - $from).TotalSeconds) s; C: $(Format-Gb $free) -> $(Format-Gb (Get-FreeGb)) free"
+  }
+}
+Start-DockerDesktop
+if (-not $script:up) { Stop-DockerDesktop $false; Stop-Wsl; Start-DockerDesktop }
+if ($script:up) {
+  $c = Invoke-Limited 'wsl.exe' '-d docker-desktop cat /proc/sys/kernel/core_pattern' 60
+  if ($c.rc -ne 0) { "WIN_WSL_CRASH_DUMPS=not read: $($c.rc)" }
+  elseif ($c.out -match 'wsl-capture-crash') { 'WIN_WSL_CRASH_DUMPS=still on, whatever .wslconfig says: the runs clear them' }
+  else { 'WIN_WSL_CRASH_DUMPS=off (maxCrashDumpCount=-1)' }
+}
+Write-Result
+PS
+  } | win_ps 2>&1 | tr -d '\r'
+}
+
+# win_c_fills: what fills C: on the VM, the biggest first: what the runs write, Docker's disk file, Windows' own files
+win_c_fills() {
+  { win_ps_limited; sed "s/@REPO@/$(printf '%s' "$WIN_REPO" | sed 's/[\\&/]/\\&/g')/g" <<'PS'
+$places = @($vhdx, "$env:TEMP", '@REPO@\frend\reporting\testground', '@REPO@\frend\reporting\test-results', '@REPO@\asbl\target', '@REPO@\asbl\dist',
+  'C:\dp-ci', 'C:\DataPallas', 'C:\DataPallas-Server', "$env:USERPROFILE\.m2", "$env:LOCALAPPDATA\npm-cache", "$env:LOCALAPPDATA\Docker\log",
+  'C:\pagefile.sys', 'C:\hiberfil.sys', 'C:\Windows\SoftwareDistribution')
+$until = [DateTime]::UtcNow.AddSeconds(240)
+$places | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object {
+  $i = Get-Item -LiteralPath $_ -Force
+  $n = if ($i.PSIsContainer) { if ([DateTime]::UtcNow -gt $until) { 0 } else { (Get-ChildItem -LiteralPath $_ -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum } } else { $i.Length }
+  [pscustomobject]@{ gb = [double]$n / 1e9; what = "$_".Replace($env:USERPROFILE, '~') }
+} | Where-Object { $_.gb -ge 0.1 } | Sort-Object gb -Descending | Select-Object -First 10 | ForEach-Object { [string]::Format($inv, 'FILLS {0,7:F1} GB  {1}', $_.gb, $_.what) }
+PS
+  } | win_ps 2>/dev/null | tr -d '\r' | sed -n 's/^FILLS /        /p'
+}
+
+# win_vm_ready [docker]: 1 to 4 above, at the start of every Windows run, of `win prereq` and, through release-machines.sh, of
+# a release round; docker = only 1. Exit 0; 2 = C: too full; 3 = an image or a volume gone after a shrink: the run must stop.
+# A Docker that does not come back is prereq vm-docker's to say
+win_vm_ready() { ( flock 9; win_vm_ready_alone "$@" ) 9> "$(win_vm_pidfile).ready-lock"; }
+win_vm_ready_alone() {
+  local st docker vhdx used c dumps busy shrink=no off=no need="$WIN_MIN_FREE_C_GB" f last
+  [ -z "${RELEASE_PIN:-}" ] || need="$WIN_MIN_FREE_C_LANE_GB"
+  case "${DRY_RUN:-no}" in yes|1) echo "WIN_VM_READY=dry run: the VM is left as it is"; return 0 ;; esac
+  win_ssh ver >/dev/null 2>&1 || { echo "WIN_VM_READY=not checked: the VM does not answer over SSH"; return 0; }
+  prereq vm-free >/dev/null || { echo "WIN_VM_READY=not touched: another Windows run is going on this VM"; return 0; }
+  win_vm_read() {
+    st=$(win_vm_state)
+    [ -n "$st" ] || { win_wsl_crashes_clear >/dev/null; st=$(win_vm_state); }   # a full C: does not even take the script
+    [ -n "$st" ] || { echo "WIN_VM_READY=not checked: the VM's state could not be read"; return 1; }
+    read -r docker vhdx used c dumps busy <<< "$(sed -E 's/[^ =]+=//g; s/^VM_STATE //' <<< "$st")"
+  }
+  win_c_short() { awk -v c="$c" -v need="$need" 'BEGIN { exit !(c < need) }'; }
+  # what the repair prints, as it comes; 3 when an image or a volume is gone
+  win_vm_repair() {
+    f=$(mktemp) || return 1
+    win_docker_repair "$@" | tee "$f"; last=$(tail -1 "$f"); rm -f "$f"
+    case "$last" in 'REPAIR_RESULT differs '*)
+      echo "MISSING Docker's images and volumes on the Windows VM as they were before its disk file was shrunk: ${last#REPAIR_RESULT differs }. Look at the VM before any run uses it"
+      return 3 ;;
+    esac
+  }
+  win_vm_read || return 0
+  [ "$busy" = none ] || { echo "WIN_VM_READY=not touched: a step still runs on the VM ($busy)"; return 0; }
+  # first what the runs clear anyway: a full C: stops Docker
+  if win_c_short; then win_temp_clean; win_vm_read || return 0; fi
+
+  if [ "$docker" = no ]; then
+    echo "WIN_DOCKER=Docker Desktop does not answer on the VM ($WIN_DOCKER_ANSWER_SECS s at most): restarted"
+    win_vm_repair restart || return $?
+    win_vm_read || return 0
+  fi
+  [ "${1:-}" != docker ] || { echo "WIN_VM_READY=Docker $docker"; return 0; }
+
+  if [ "$docker" != no ]; then
+    [ "$dumps" = off ] || off=yes
+    shrink=$(awk -v v="$vhdx" -v u="$used" -v c="$c" -v need="$need" -v big="$WIN_DOCKER_SHRINK_GB" -v small="$WIN_DOCKER_SHRINK_SHORT_GB" \
+      'BEGIN { e = v - u; print (u != "unknown" && (e >= big || (c < need && e >= small))) ? "yes" : "no" }')
+  fi
+  if [ "$shrink" = yes ] || [ "$off" = yes ]; then
+    [ "$shrink" = no ] || echo "WIN_VM_READY=Docker Desktop stopped to shrink its disk file: $vhdx GB with $used GB used, C: has $c GB free"
+    [ "$off" = no ] || echo "WIN_VM_READY=Docker Desktop and WSL restarted to turn WSL's crash dumps off"
+    win_vm_repair stop-and-start "$shrink" "$off" || return $?
+    win_vm_read || return 0
+  fi
+
+  if win_c_short; then
+    echo "MISSING room on C: of the Windows VM: $c GB free, this run needs $need GB (win_vm_ready in asbl/ci/dp-ci.sh). What fills it:"
+    win_c_fills
+    echo "        Free what is not needed there, then run the job again"
+    return 2
+  fi
+  echo "WIN_VM_READY=$([ "$docker" = no ] && echo "Docker Desktop does not answer, not after its restart either" || echo "ok: Docker $docker"), its disk file $vhdx GB ($used GB used), C: $c GB free, WSL crash dumps $dumps"
 }
 
 # The apps the tests start (the Agora, the playgrounds) run from images compose builds from their _apps sources, and
@@ -2021,6 +2335,7 @@ win_e2e() {
 
   # what the lane needs, in seconds, before the sync and the package rebuild (hours): the VM, its Docker Desktop, and the
   # Java and Maven gulp looks for (without them it tests the Install screen, exit=no-server, at the very end)
+  win_vm_ready || return 2
   prereq vm vm-docker vm-java vm-mvn || return 2
   mark_start "windows-vm-electron STEP 1/2" "the VM's package: sync to origin/main, pack-prepare-for-e2e.bat when it is not from that commit"
   win_sync_repo || return $?
@@ -2149,6 +2464,7 @@ win_desktop_packaged_e2e() {
     from="the pack kept in $kept (built from $(sed -n 's/^commit=//p' "$kept/MANIFEST.txt" | cut -c1-8))"
   fi
   # the VM, its Docker Desktop (apps start through it, as they do for a user) and the machine's Java 17 (the app's server)
+  win_vm_ready || return 2
   prereq vm vm-docker vm-java || return 2
   mark_start "windows-vm-electron STEP 1/2" "install: datapallas.zip extracted, an untouched copy beside it"
   win_sync_repo || return $?
@@ -2570,6 +2886,7 @@ win_docker_e2e() {
   e2e_mode=$(e2e_mode_checked) || return 2
   # what the lane needs, in seconds, before the sync: the VM, its Docker Desktop and, unless a release's download is
   # tested, this host's Docker engine (the image is copied from it)
+  win_vm_ready || return 2
   prereq vm vm-docker $([ -z "${E2E_DOCKER_FROM_URL:-}" ] && echo docker) || return 2
   # a test run's disk (release-machines.sh, THE VMS' DISK): Docker's unused images and build cache deleted only when the
   # VM is short; a release round (RELEASE_PIN) did it with its own rule before its first lane
@@ -2771,6 +3088,7 @@ win_server_e2e() {
   fi
   # what the lane needs, in seconds, before the sync: the VM, its Docker Desktop (apps-agora starts apps through it, as
   # it does for a user) and the machine's Java 17 (startServer.bat)
+  win_vm_ready || return 2
   prereq vm vm-docker vm-java || return 2
   mark_start "windows-vm-server STEP 1/2" "install: datapallas-server.zip extracted, startServer.bat on the machine's Java, :9090 answers"
   win_sync_repo || return $?
@@ -3052,6 +3370,7 @@ win_robot_rerun() {
   esac
   base="${WIN_E2E_LOG:-${LOG_DIR:-/var/kraft-internalsystems/logs/datapallas-ci}/win-robot-$(date -u +%Y%m%dT%H%M%SZ)-step.log}"
   base="${base%.log}"
+  win_vm_ready || return 2
   prereq vm vm-free || return 2
   if [ "${REBUILD_PACK:-no}" = yes ]; then
     mark_start "ROBOT RE-RUN 1/2" "the pack, made again (REBUILD_PACK=yes): the VM on origin/main, asbl\\pack-datapallas.bat"
@@ -3239,7 +3558,8 @@ win_release() {
     echo "no passed rehearsal of $RELEASE_VERSION on the windows channel: rehearsing first (on ${hostc:0:8}, origin/main), then the copy"
   fi
   # the VM, its Docker Desktop, Java and Maven (parts 2 and 3, the light sets, need them), in seconds, before the step 1 guard
-  # and the pack (a copy above needs none); it only reads, so a dry run checks it too
+  # and the pack (a copy above needs none); the checks only read, so a dry run makes them too
+  DRY_RUN=$dry win_vm_ready || { echo "FAILED: the Windows VM is not ready (above): nothing packed, staged or copied"; return 1; }
   prereq vm vm-docker vm-java vm-mvn || { echo "FAILED: prerequisites missing (above): nothing packed, staged or copied"; return 1; }
   RELEASE_COMMIT="$hostc" bash "$REPO/asbl/ci/release-state.sh" step1-guard || return 1
   # the VM's rclone for the upload at the end: in place before the pack, so a failed install shows in a minute, not hours
@@ -4958,6 +5278,7 @@ if [ "$TASK" = "win" ]; then
     package-ready) shift 2; win_package_ready "$@"; exit 0 ;;
     package-archive) shift 2; win_package_archive_by_hand "$@"; exit $? ;;
     package-put) shift 2; win_package_put "$@"; exit $? ;;
+    ready) shift 2; win_vm_ready "$@"; exit $? ;;
     prereq) shift 2; win_prereq "$@"; exit $? ;;
     *)     echo "usage: $0 win check | $0 win ssh <words...> | $0 win ps < script.ps1"
            echo "       $0 win run <step> <windows-working-dir> <command...>   (runs on the desktop, waits)"
@@ -4967,6 +5288,7 @@ if [ "$TASK" = "win" ]; then
            echo "       $0 win package      (a release round with more VMs: sync, then the pack's copy of the e2e package, WIN_PACKAGE_ARCHIVE; else the VM's own prepare)"
            echo "       $0 win package-pull <archive> <commit> <ticks> | package-ready <commit> <ticks> | package-archive <archive> | package-put <archive>"
            echo "                           (the pack's e2e package: made on the pack's VM once its NoExeAssembler finished | one look | by hand: archived | put on the VM)"
+           echo "       $0 win ready [docker]   (the VM made ready for a run, as every Windows run starts: Docker Desktop restarted when it does not answer, its disk file shrunk, WSL crash dumps off, room on C:)"
            echo "       $0 win prereq e2e|docker-e2e|server-e2e|release   (what that lane needs, checked in seconds: the VM over SSH, its Docker Desktop, Java and Maven, no other Windows run)"
            echo "       $0 win e2e          (Electron e2e on the desktop; E2E_SPEC=light = the light set; other E2E_SPEC/E2E_GREP = targeted)"
            echo "       $0 win docker-e2e   (DataPallas Server in Docker Desktop, installed as the self-host page says; a light set by default)"

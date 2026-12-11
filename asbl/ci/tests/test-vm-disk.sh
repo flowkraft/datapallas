@@ -10,7 +10,9 @@
 #   4. test: not short = no deletion; short = the deletion, then the rules again;
 #   5. the VM not answering: press = WARN and exit 0, release = REFUSED and exit 2;
 #   6. the press: machines_check --press asks each running VM and refuses when one is short;
-#   7. the callers: the orchestrator asks before a VM's first lane and reds its lanes on REFUSED; dp-ci.sh's Docker lane
+#   7. the repairs of dp-ci.sh win ready: a release first has Docker answer; a disk still short after the deletion has
+#      Docker's disk file shrunk, then the rules again; the press counts what that gives back; a lost image or volume refuses;
+#   8. the callers: the orchestrator asks before a VM's first lane and reds its lanes on REFUSED; dp-ci.sh's Docker lane
 #      asks in test mode outside a round.
 # release-machines.sh is sourced; the VM is a fake asbl/ci/dp-ci.sh in a scratch folder that answers the PowerShell
 # from a scenario: no VM, no SSH, nothing deleted. Takes a second.
@@ -33,17 +35,26 @@ MACHINES_VM_MIN_FREE_C_GB=12 MACHINES_VM_DOCKER_NEED_GB=24
 machines_domain_of() { echo "win10-$1"; }
 
 # the fake VM: asbl/ci/dp-ci.sh win ps in a scratch folder; each call recorded (prune yes|no), answered from
-# $SCRATCH/answer-no or answer-yes (the DISK lines for a script without or with the deletion)
+# $SCRATCH/answer-no or answer-yes (the DISK lines for a script without or with the deletion). win ready [docker] is recorded
+# in ready-calls; the full one answers $SCRATCH/ready-rc and, as a shrink would, puts answer-shrunk in answer-no's place
 mkdir -p "$SCRATCH/vm/asbl/ci"
 cat > "$SCRATCH/vm/asbl/ci/dp-ci.sh" <<'FAKE'
 #!/bin/bash
+if [ "$2" = ready ]; then
+  echo "$WIN_VM ready${3:+ $3} pin=${RELEASE_PIN:-none}" >> "$FAKE_DIR/ready-calls"; [ -z "${3:-}" ] || exit 0
+  [ ! -s "$FAKE_DIR/answer-shrunk" ] || cp "$FAKE_DIR/answer-shrunk" "$FAKE_DIR/answer-no"
+  exit "$(cat "$FAKE_DIR/ready-rc" 2>/dev/null || echo 0)"
+fi
 script=$(cat)
 if grep -q "'yes' -eq 'yes'" <<< "$script"; then p=yes; else p=no; fi
 echo "$WIN_VM $p" >> "$FAKE_CALLS"
 cat "$FAKE_DIR/answer-$p" 2>/dev/null
 FAKE
 export FAKE_CALLS="$SCRATCH/calls" FAKE_DIR="$SCRATCH"
-answers() { printf '%s\n' "$1" > "$SCRATCH/answer-no"; printf '%s\n' "$2" > "$SCRATCH/answer-yes"; : > "$FAKE_CALLS"; }
+answers() {  # answers <without the deletion> <with it> [<after the shrink> [<win ready's exit code>]]
+  printf '%s\n' "$1" > "$SCRATCH/answer-no"; printf '%s\n' "$2" > "$SCRATCH/answer-yes"; : > "$FAKE_CALLS"; : > "$SCRATCH/ready-calls"
+  rm -f "$SCRATCH/answer-shrunk" "$SCRATCH/ready-rc"; [ -z "${3:-}" ] || echo "$3" > "$SCRATCH/answer-shrunk"; echo "${4:-0}" > "$SCRATCH/ready-rc"
+}
 ready() { ( cd "$SCRATCH/vm" && machines_vm_disk_ready "$@" ) > "$SCRATCH/out" 2>&1; echo $?; }
 
 echo "---- 1. the rules ----"
@@ -68,7 +79,7 @@ check "exit 0, one call, with the deletion (got: rc $rc, calls $(paste -sd, "$FA
 check "  the line with the numbers and what was freed" grep -q '^VM      a (win10-a) disk: C: 14.0 GB free (rule 12 GB); Docker 118.8 GB .*; freed: images: Total reclaimed space: 89.9GB' "$SCRATCH/out"
 
 echo "---- 3. release, short after the deletion ----"
-answers "unused" "DISK c_free=8.0 vhdx=20.0 docker_used=2.5 reclaimable=0.0 docker=yes"
+answers "DISK c_free=8.0 vhdx=20.0 docker_used=2.5 reclaimable=0.0 docker=yes" "DISK c_free=8.0 vhdx=20.0 docker_used=2.5 reclaimable=0.0 docker=yes"
 rc=$(ready a release)
 check "exit 2" [ "$rc" = 2 ]
 check "  REFUSED with both rules' numbers" grep -q '^REFUSED VM a (win10-a) disk: C: has 8.0 GB free, under the 12 GB.*; Docker has 17.5 GB for the images' "$SCRATCH/out"
@@ -105,7 +116,30 @@ press_one() {  # the press's VM loop alone, VM a answering $1: prints refused=<0
 check "a running VM short: refused=1" [ "$(press_one "DISK c_free=5.0 vhdx=10.0 docker_used=9.0 reclaimable=0.0 docker=yes")" = refused=1 ]
 check "a running VM fine: refused=0" [ "$(press_one "DISK c_free=15.0 vhdx=119.0 docker_used=2.0 reclaimable=0.0 docker=yes")" = refused=0 ]
 
-echo "---- 7. the callers ----"
+echo "---- 7. the repairs ----"
+answers "DISK c_free=14.0 vhdx=45.0 docker_used=2.5 reclaimable=0.0 docker=yes" "DISK c_free=14.0 vhdx=45.0 docker_used=2.5 reclaimable=0.0 docker=yes"
+rc=$(ready a release)
+check "release: first Docker answers, and nothing more when the disk is fine" [ "$rc:$(paste -sd, "$SCRATCH/ready-calls")" = "0:a ready docker pin=none" ]
+answers "unused" "$(printf 'DISK_FREED images: x; build cache: y\nDISK c_free=8.0 vhdx=128.1 docker_used=2.5 reclaimable=0.0 docker=yes')" \
+        "DISK c_free=95.0 vhdx=41.0 docker_used=2.5 reclaimable=0.0 docker=yes"
+rc=$(RELEASE_PIN=abc1234 ready a release)
+check "release, C: short after the deletion: the shrink (the round's rule, not a lane's), the rules again, ok" \
+  [ "$rc:$(paste -sd, "$FAKE_CALLS"):$(paste -sd, "$SCRATCH/ready-calls")" = "0:a yes,a no:a ready docker pin=none,a ready pin=none" ]
+check "  says both, and what the deletion freed" bash -c 'grep -q "disk: still short (C: has 8.0 GB" "$0" && grep -q "^VM      a (win10-a) disk: C: 95.0 GB free .*; freed: images: x; build cache: y$" "$0"' "$SCRATCH/out"
+answers "DISK c_free=8.0 vhdx=128.1 docker_used=30.0 reclaimable=0.0 docker=yes" "DISK c_free=8.0 vhdx=128.1 docker_used=30.0 reclaimable=0.0 docker=yes" \
+        "DISK c_free=100.0 vhdx=36.1 docker_used=30.0 reclaimable=0.0 docker=yes"
+rc=$(ready a test)
+check "test, C: short: the deletion, the shrink, ok" [ "$rc:$(paste -sd, "$FAKE_CALLS"):$(paste -sd, "$SCRATCH/ready-calls")" = "0:a no,a yes,a no:a ready pin=none" ]
+answers "unused" "DISK c_free=8.0 vhdx=128.1 docker_used=2.5 reclaimable=0.0 docker=yes" "" 3
+rc=$(ready a release)
+check "an image or a volume gone after the shrink: REFUSED, exit 2" bash -c '[ "$1" = 2 ] && grep -q "^REFUSED VM a (win10-a) disk: an image or a volume of its Docker is gone" "$0"' "$SCRATCH/out" "$rc"
+v=$(machines_vm_disk_verdict press 8.0 128.1 38.6 33.0 yes)
+check "press: C: short, 122.5 GB to give back: not refused (got: $v)" bash -c '[[ "$0" == "ok C: 130.5 GB free (rule 12 GB); Docker 118.5 GB for the images"* ]]' "$v"
+v=$(machines_vm_disk_verdict press 8.0 40.0 38.6 2.0 yes)
+check "press: C: short, 3.4 GB to give back: refused (got: ${v:0:40})" bash -c '[[ "$0" == "short C: has 8.0 GB free"* ]]' "$v"
+check "the memory script keeps WSL's crash dumps off (.wslconfig is written whole)" grep -qF "'maxCrashDumpCount=-1'" <(WIN_VM_DOCKER_MEMORY_GB=16 machines_vm_docker_memory_script)
+
+echo "---- 8. the callers ----"
 orch=asbl/ci/jenkins/release-orchestrator.sh
 ready=$(awk '/^vm_ready\(\) \{/,/^}/' "$orch")
 check "the orchestrator: vm_ready asks in release mode, 1 with VM_WHY on REFUSED" \
