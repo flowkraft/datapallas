@@ -8,6 +8,7 @@ import {
 } from '@playwright/test';
 
 import { Helpers } from './helpers';
+import * as PATHS from './paths';
 import { FluentTester } from '../helpers/fluent-tester';
 
 process.on('uncaughtException', (err) => {
@@ -229,6 +230,27 @@ export const electronBeforeAfterAllTest = isElectron
         { scope: 'test' },
       ],
     });
+
+/**
+ * For the tests that only call the server and open no window of their own: `import { apiTest as test }`. In
+ * production-packaged the desktop app is also the server (DataPallas.exe starts it, and stops it when it quits), so the
+ * app has to run for these tests too. Everywhere else the server runs by itself: there this is Playwright's plain test.
+ */
+export const apiTest = (
+  isElectron && PATHS.e2eMode() === 'production-packaged'
+    ? base.extend<{}, { packagedAppIsRunning: void }>({
+        packagedAppIsRunning: [
+          async ({}, run) => {
+            await Helpers.electronAppLaunch('../..');
+            await Helpers.restoreDocumentBursterCleanState(false);
+            await run();
+            await Helpers.electronAppClose();
+          },
+          { scope: 'worker', auto: true },
+        ],
+      })
+    : base
+) as typeof base;
 
 function findLockingProcess(filePath: string): Promise<string> {
   return new Promise((resolve, reject) => {

@@ -1,8 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { electronBeforeAfterAllTest } from '../../utils/common-setup';
+import { apiTest as test, electronBeforeAfterAllTest } from '../../utils/common-setup';
 import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
@@ -113,15 +113,12 @@ async function getMeAsTheInstallation(): Promise<Response> {
 
 /**
  * True once Phase 1 exists. Used by every group so this spec is committable
- * before the feature is built.
+ * before the feature is built. A server that does not answer at all is a failure, not a missing
+ * feature: the refused connection fails the test.
  */
 async function authApiIsImplemented(): Promise<boolean> {
-  try {
-    const res = await getMe();
-    return res.status !== 404;
-  } catch {
-    return false;
-  }
+  const res = await getMe();
+  return res.status !== 404;
 }
 
 async function skipUnlessAuthImplemented() {

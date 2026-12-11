@@ -1,7 +1,8 @@
-import { test, expect } from '@playwright/test';
+import { expect } from '@playwright/test';
 import * as fs from 'fs';
 import * as path from 'path';
 import { InterfaceTestHelper } from '../../helpers/interface-test-helper';
+import { apiTest as test } from '../../utils/common-setup';
 import { Constants } from '../../utils/constants';
 import { Helpers } from '../../utils/helpers';
 
