@@ -56,11 +56,15 @@ public class ServerDatabaseSettings extends DumpToString {
 				break;
 
 			case "mysql":
-				if (isBlank(this.driver)) this.driver = "com.mysql.cj.jdbc.Driver";
+				// MySQL through the MariaDB driver (MySQL's own driver is not shipped). It takes a jdbc:mysql: URL
+				// only with permitMysqlScheme. sslMode=trust is TLS without certificate checks, as MySQL's own
+				// useSSL=true was; allowPublicKeyRetrieval lets MySQL 8's default login (caching_sha2_password) in
+				// without TLS; connectionTimeZone is what MySQL's driver called serverTimezone.
+				if (isBlank(this.driver)) this.driver = "org.mariadb.jdbc.Driver";
 				if (isBlank(this.url)) {
-					String ssl = this.usessl ? "true" : "false";
-					this.url = "jdbc:mysql://" + host + ":" + port + "/" + database
-					        + "?useSSL=" + ssl + "&allowPublicKeyRetrieval=true&serverTimezone=UTC";
+					String sslMode = this.usessl ? "trust" : "disable";
+					this.url = "jdbc:mysql://" + host + ":" + port + "/" + database + "?permitMysqlScheme"
+					        + "&sslMode=" + sslMode + "&allowPublicKeyRetrieval=true&connectionTimeZone=UTC";
 				}
 				break;
 

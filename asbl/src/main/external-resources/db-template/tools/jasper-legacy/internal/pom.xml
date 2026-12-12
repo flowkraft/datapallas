@@ -38,7 +38,6 @@
 		<!-- JDBC drivers, at the versions DataPallas itself ships, so a report
 			behaves the same here as it does in the main engine. -->
 		<postgresql-jdbc.version>42.7.7</postgresql-jdbc.version>
-		<mysql-jdbc.version>8.4.0</mysql-jdbc.version>
 		<mariadb-jdbc.version>3.5.5</mariadb-jdbc.version>
 		<mssql-jdbc.version>13.2.0.jre11</mssql-jdbc.version>
 		<h2database.version>2.3.232</h2database.version>
@@ -124,11 +123,6 @@
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
 			<version>${postgresql-jdbc.version}</version>
-		</dependency>
-		<dependency>
-			<groupId>com.mysql</groupId>
-			<artifactId>mysql-connector-j</artifactId>
-			<version>${mysql-jdbc.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.mariadb.jdbc</groupId>

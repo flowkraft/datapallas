@@ -66,8 +66,7 @@ public class DatabaseConnectionManager implements AutoCloseable {
 			case "postgresql":
 			case "timescaledb":
 				return "org.postgresql.Driver";
-			case "mysql":
-				return "com.mysql.cj.jdbc.Driver";
+			case "mysql": // MySQL through the MariaDB driver; its URL: ServerDatabaseSettings.ensureDriverAndUrl
 			case "mariadb":
 				return "org.mariadb.jdbc.Driver";
 			case "ibmdb2":

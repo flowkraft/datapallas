@@ -2750,7 +2750,7 @@ class GeneratedSqlAllVendorsTest {
 				break;
 			case "mysql":
 				url = "jdbc:mysql://mysql:3306/" + env.getOrDefault("MYSQL_DB", "northwind")
-						+ "?allowPublicKeyRetrieval=true&useSSL=false";
+						+ "?permitMysqlScheme&allowPublicKeyRetrieval=true&sslMode=disable"; // the MariaDB driver
 				user = "root";
 				password = env.get("MYSQL_PASSWORD");
 				break;

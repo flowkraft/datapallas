@@ -172,7 +172,7 @@ and `127.0.0.1` in `--jdbc-url` become `host.docker.internal`, which is the
 machine you ran the command on. So this works as written:
 
 ```bash
---jdbc-url "jdbc:mysql://localhost:3306/payroll"
+--jdbc-url "jdbc:mysql://localhost:3306/payroll?permitMysqlScheme"
 ```
 
 That same rewrite is what reaches a database **DataPallas started for you**
@@ -180,7 +180,9 @@ That same rewrite is what reaches a database **DataPallas started for you**
 because those publish their port on the host like any other local database.
 
 Drivers for PostgreSQL, MySQL, MariaDB, SQL Server, H2 and SQLite are in the
-image, at the versions DataPallas itself ships. A SQLite connection is a file, so
+image, at the versions DataPallas itself ships. MySQL goes through the MariaDB
+driver, which takes a `jdbc:mysql:` URL only with `permitMysqlScheme` (as above);
+MySQL 8's default login without TLS also needs `&allowPublicKeyRetrieval=true`. A SQLite connection is a file, so
 the service mounts DataPallas's `db/` folder (read-only, at `/work/db`) and
 DataPallas translates the connection's path for it: keep SQLite databases used by
 classic reports under `db/`, like the sample Northwind database. Oracle and DB2 cannot be redistributed —

@@ -327,8 +327,7 @@ public class DatabaseSchemaFetcher {
             case "postgres":
             case "postgresql":
                 return "org.postgresql.Driver"; // Example
-            case "mysql":
-                return "com.mysql.cj.jdbc.Driver"; // Example (use cj driver)
+            case "mysql": // MySQL through the MariaDB driver
             case "mariadb":
                 return "org.mariadb.jdbc.Driver"; // Example
             case "ibmdb2":
@@ -387,12 +386,11 @@ public class DatabaseSchemaFetcher {
                 return String.format("jdbc:postgresql://%s:%s/%s%s", effectiveHost, settings.port, settings.database,
                         pgSsl);
             case "mysql":
-                // Example: jdbc:mysql://<host>:<port>/<database>?useSSL=true&requireSSL=true...
-                // Needs robust handling of settings.usessl.
-                String mysqlSsl = settings.usessl ? "?useSSL=true&requireSSL=true" : "?useSSL=false"; // Simplified
-                                                                                                      // example
-                return String.format("jdbc:mysql://%s:%s/%s%s", effectiveHost, settings.port, settings.database,
-                        mysqlSsl);
+                // MySQL through the MariaDB driver, which takes a jdbc:mysql: URL only with permitMysqlScheme.
+                // sslMode=trust: TLS without certificate checks, as MySQL's own useSSL=true was.
+                String mysqlSsl = settings.usessl ? "&sslMode=trust" : "&sslMode=disable";
+                return String.format("jdbc:mysql://%s:%s/%s?permitMysqlScheme%s", effectiveHost, settings.port,
+                        settings.database, mysqlSsl);
             case "mariadb":
                 // Example: jdbc:mariadb://<host>:<port>/<database>?useSSL=true...
                 // Needs robust handling of settings.usessl.

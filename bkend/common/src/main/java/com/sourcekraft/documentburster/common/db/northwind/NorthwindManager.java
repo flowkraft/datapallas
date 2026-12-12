@@ -512,7 +512,9 @@ public class NorthwindManager implements AutoCloseable {
 			case POSTGRES:
 				return "jdbc:postgresql://" + host + ":" + port + "/" + dbName;
 			case MYSQL:
-				return "jdbc:mysql://" + host + ":" + port + "/" + dbName + "?useSSL=false&allowPublicKeyRetrieval=true";
+				// The MariaDB driver serves MySQL too (ServerDatabaseSettings.ensureDriverAndUrl says how)
+				return "jdbc:mysql://" + host + ":" + port + "/" + dbName
+						+ "?permitMysqlScheme&sslMode=disable&allowPublicKeyRetrieval=true";
 			case MARIADB:
 				return "jdbc:mariadb://" + host + ":" + port + "/" + dbName + "?useSSL=false&allowPublicKeyRetrieval=true";
 			case SQLITE:

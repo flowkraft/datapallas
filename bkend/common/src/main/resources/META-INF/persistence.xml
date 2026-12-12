@@ -80,10 +80,11 @@
 			com.sourcekraft.documentburster.common.db.northwind.entities.Territory</class>
 		<properties>
 			<!-- Placeholders -->
+			<!-- MySQL through the MariaDB driver: a jdbc:mysql: URL needs permitMysqlScheme -->
 			<property name="jakarta.persistence.jdbc.driver"
-				value="com.mysql.cj.jdbc.Driver" />
+				value="org.mariadb.jdbc.Driver" />
 			<property name="jakarta.persistence.jdbc.url"
-				value="jdbc:mysql://localhost:3306/northwind" />
+				value="jdbc:mysql://localhost:3306/northwind?permitMysqlScheme" />
 			<property name="jakarta.persistence.jdbc.user" value="root" />
 			<property name="jakarta.persistence.jdbc.password" value="password" />
 			<property name="hibernate.dialect"
