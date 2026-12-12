@@ -79,7 +79,8 @@
 #       newest/ file checked by download, the Cloudflare cache of those links purged; docker: :latest pointed at :<version>
 #       (no pull, no push of layers) and checked; then newest/<channel>-version.txt (version, commit, sha256s) written,
 #       checked and purged, public.<channel> recorded, and the copied rehearsal's files deleted (the cleanup, below; a failed
-#       delete is a WARN line, the release is public all the same). A failure before anything public changes records nothing
+#       delete is a WARN line, the release is public all the same); docker: then both Docker Hub pages written and read
+#       back (dockerhub_pages; a page not written is a WARN line too). A failure before anything public changes records nothing
 #       (run it again once fixed); :latest moved to anything but the rehearsed digest records public.docker FAIL, and
 #       version-check then refuses until a person looks. DRY_RUN=yes: the checks (no download), then what each part would
 #       do (archive, copy, delete): nothing archived, copied or deleted.
@@ -114,8 +115,8 @@
 # The commit is RELEASE_COMMIT (the full hash the list names). The credentials are the owner's root-only file
 # (decision OD3, 2026-10-22), sourced silently, never printed: DOCKERHUB_USER, DOCKERHUB_TOKEN, RCLONE_CONFIG (the path of
 # an rclone config with the 'backblaze' remote), CLOUDFLARE_PURGE_TOKEN, CLOUDFLARE_ZONE_ID.
-# RELEASE_PUBLISH_ENV, RELEASE_RCLONE_REMOTE, RELEASE_DOWNLOAD_BASE, RELEASE_IMAGE_REPO, RELEASE_AGORA_REPO and
-# RELEASE_CLOUDFLARE_API are variables so a test can point them at a fixture (RELEASE_IMAGE_REPO: a local registry, e.g.
+# RELEASE_PUBLISH_ENV, RELEASE_RCLONE_REMOTE, RELEASE_DOWNLOAD_BASE, RELEASE_IMAGE_REPO, RELEASE_AGORA_REPO,
+# RELEASE_CLOUDFLARE_API and RELEASE_DOCKERHUB_API are variables so a test can point them at a fixture (RELEASE_IMAGE_REPO: a local registry, e.g.
 # localhost:5000/datapallas-server).
 set -uo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -128,6 +129,7 @@ RELEASE_DOWNLOAD_BASE="${RELEASE_DOWNLOAD_BASE:-https://downloads.datapallas.com
 RELEASE_IMAGE_REPO="${RELEASE_IMAGE_REPO:-flowkraft/datapallas-server}"
 RELEASE_AGORA_REPO="${RELEASE_AGORA_REPO:-flowkraft/datapallas-agora}"; export RELEASE_AGORA_REPO   # release-agora-images.sh's
 RELEASE_CLOUDFLARE_API="${RELEASE_CLOUDFLARE_API:-https://api.cloudflare.com/client/v4}"
+RELEASE_DOCKERHUB_API="${RELEASE_DOCKERHUB_API:-https://hub.docker.com}"   # Docker Hub's API (release-agora-images.sh reads it too)
 RELEASE_ARTIFACTS_DIR="${RELEASE_ARTIFACTS_DIR:-/var/kraft-internalsystems/logs/datapallas-ci/release-artifacts}"   # release-keep.sh's
 REHEARSAL_FOLDER=rehearsal   # where a rehearsal stages, <version>-<commit>/ inside; users never get it (before 2026-10-22: candidate)
 UPLOAD="${UPLOAD:-no}"        # the switch every upload reads (top of this file)
@@ -200,6 +202,50 @@ purge() {  # purge <url>...: the Cloudflare cache of those links; the token goes
   printf '%s' "$out" | python3 -c 'import json,sys; sys.exit(0 if json.load(sys.stdin).get("success") is True else 1)' 2>/dev/null ||
     { printf '%s\n' "$out" | head -c 600; echo; return 1; }
   echo "PUBLIC  Cloudflare purged ${files%,}"
+}
+
+# dockerhub_pages <commit>: the Docker Hub pages (their overview) of RELEASE_IMAGE_REPO and RELEASE_AGORA_REPO, which
+# `docker push` never writes: that commit's asbl/docker/README-dockerhub.md (with the one-line description below) and
+# asbl/docker/README-dockerhub-agora.md. Logged in to Docker Hub's API as release-agora-images.sh does (DOCKERHUB_USER and
+# DOCKERHUB_TOKEN on curl's stdin, the token it answers on curl's stdin too: never on a command line), each page sent, then
+# read back: DOCKERHUB_PAGE PASS, or DOCKERHUB_PAGE WARN with Docker Hub's answer. A page not written does not fail the
+# release (the images are public all the same); the next public release writes it again. Another registry has no page.
+DOCKERHUB_SERVER_DESCRIPTION="Business Intelligence, Reporting, and Document Distribution in the Age of AI"   # 100 characters at most
+dockerhub_pages() {
+  local c="$1" repo file desc login jwt body got out code
+  page_warn() { echo "DOCKERHUB_PAGE WARN $repo: $1 (the release is public all the same; the next public release writes the page again)"; }
+  login=$(python3 -c 'import json, os; print(json.dumps({"username": os.environ.get("DOCKERHUB_USER", ""), "password": os.environ.get("DOCKERHUB_TOKEN", "")}))' |
+    curl -sS --max-time 30 -H 'Content-Type: application/json' --data-binary @- "$RELEASE_DOCKERHUB_API/v2/users/login/" 2>&1)
+  jwt=$(printf '%s' "$login" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("token", ""))' 2>/dev/null)
+  for repo in "$RELEASE_IMAGE_REPO" "$RELEASE_AGORA_REPO"; do
+    case "${repo%%/*}" in *.*|*:*|localhost) echo "DOCKERHUB_PAGE SKIP $repo: another registry than Docker Hub, no page there"; continue ;; esac
+    file=asbl/docker/README-dockerhub-agora.md; desc=""
+    [ "$repo" != "$RELEASE_IMAGE_REPO" ] || { file=asbl/docker/README-dockerhub.md; desc=$DOCKERHUB_SERVER_DESCRIPTION; }
+    git cat-file -e "$c:$file" 2>/dev/null || { page_warn "not written: $file is not in ${c:0:8}"; continue; }
+    [ -n "$jwt" ] || { page_warn "not written: Docker Hub's API refused DOCKERHUB_USER and DOCKERHUB_TOKEN: $(printf '%s' "$login" | tr -s '\n' ' ' | cut -c1-300)"; continue; }
+    body=$(mktemp) && got=$(mktemp) || return 2
+    git show "$c:$file" | DESC="$desc" python3 -c 'import json, os, sys
+page = {"full_description": sys.stdin.read()}
+if os.environ["DESC"]:
+    page["description"] = os.environ["DESC"]
+print(json.dumps(page))' > "$body"
+    out=$(printf 'header = "Authorization: Bearer %s"\n' "$jwt" |
+      curl -sS --max-time 30 -K - -X PATCH -H 'Content-Type: application/json' --data-binary @"$body" -w '\n%{http_code}' \
+        "$RELEASE_DOCKERHUB_API/v2/repositories/$repo/" 2>&1)
+    code=$(tail -1 <<< "$out")
+    if [ "$code" != 200 ]; then
+      page_warn "not written: HTTP $code, Docker Hub's answer: $(sed '$d' <<< "$out" | tr -s '\n' ' ' | cut -c1-300 | sed 's/ *$//')"
+    elif curl -sS --max-time 30 -o "$got" "$RELEASE_DOCKERHUB_API/v2/repositories/$repo/" 2>/dev/null &&
+         python3 -c 'import json, sys
+sent, got = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+sys.exit(0 if all((got.get(k) or "").rstrip() == v.rstrip() for k, v in sent.items()) else 1)' "$body" "$got" 2>/dev/null; then
+      echo "DOCKERHUB_PAGE PASS $repo: $file of ${c:0:8} written and read back ($(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["full_description"]))' "$body") characters)"
+    else
+      page_warn "written (HTTP 200), but read back it is not that page: $(head -c 300 "$got" | tr -s '\n' ' ')"
+    fi
+    rm -f "$body" "$got"
+  done
+  return 0
 }
 
 # clean_rehearsals docker|windows: the cleanup's moment 2 (top of this file), before a new rehearsal uploads
@@ -324,6 +370,7 @@ publish() {
     mark_next "PUBLIC STEP $n_parts/$n_parts" "newest/$ch-version.txt (dry run)"
     echo "dry run: would write newest/$ch-version.txt, check it by download, purge it, record public.$ch:"; sed 's/^/  /' "$vfile"
     for p in $sums; do echo "dry run: then would delete $folder${p%%:*} (the copied rehearsal) and mark it removed in the release record"; done
+    [ "$ch" != docker ] || echo "dry run: then would write the Docker Hub pages of $RELEASE_IMAGE_REPO (asbl/docker/README-dockerhub.md) and $RELEASE_AGORA_REPO (asbl/docker/README-dockerhub-agora.md) of $c8 and read them back"
     rm -f "$vfile"
     echo "RELEASE_PUBLIC DRY RUN $ch $v: nothing archived, copied, purged, retagged or deleted"
     return 0
@@ -388,7 +435,7 @@ publish() {
   done
   bash "$HERE/release-state.sh" removed "$ch" "$folder"
   if [ "$ch" = docker ]; then
-    echo "MANUAL  not done by this job: the Docker Hub page, asbl/docker/push-dockerhub-readme.ps1 (on Windows, with its own Docker Hub token)"
+    dockerhub_pages "$c"
     echo "MANUAL  not done by this job: the public demo, Jenkins job dp-ci-release-step4-demo-public (it installs this release)"
   fi
   echo "RELEASE_PUBLIC PASS $ch $v: newest/ and $v/ = $folder (the rehearsal of $c8)$([ "$ch" = docker ] && echo ", $RELEASE_IMAGE_REPO:latest = $digest")"

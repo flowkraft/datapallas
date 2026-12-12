@@ -79,7 +79,7 @@ asbl/docker/*
 !asbl/docker/docker-compose.yml
 !asbl/docker/README.md
 !asbl/docker/README-dockerhub.md
-!asbl/docker/push-dockerhub-readme.ps1
+!asbl/docker/README-dockerhub-agora.md
 !asbl/docker/datapallas.sh
 
 #################
