@@ -1023,15 +1023,21 @@ PS
 #                  log. Nothing about the scripts changes; this only teaches the watcher where to look.
 # WIN_RUN_DUMPS_EVERY  seconds between two clearings of the VM's WSL crash dumps while the step runs (default 90;
 #                  win_wsl_crashes_clear). One line at the end says what they held; they never count as progress.
+# WIN_RUN_DOCKER=1 the step needs Docker Desktop (the e2e sets: their apps start through it). Every WIN_RUN_DOCKER_EVERY
+#                  seconds (default 90) Docker on the VM is asked to answer within 60 s (win_docker_answers). Silent for
+#                  longer than a slow wake-up (WIN_DOCKER_ANSWER_SECS, as at the run's start) stops the step with one
+#                  line, "WIN_DOCKER_HUNG <time> ...", exit 124: what fails after it is the VM's, not the tests'. In 16.7.3
+#                  Docker Desktop on VM a hung twice in the middle of a set, and each later test failed at its own pace.
 win_run() {
   local step="${1:-}"
   [ $# -ge 3 ] || { echo "FAIL  win_run <step> <windows-working-dir> <command...>" >&2; return 2; }
   local timeout="${WIN_RUN_TIMEOUT:-10800}" stall="${WIN_RUN_STALL:-1200}" every="${WIN_RUN_EVERY:-20}"
   local start now off=0 last_out chunk code line quiet watch=0 watch_prev=0
   local dumps_every="${WIN_RUN_DUMPS_EVERY:-90}" dumps_at dumps=0 dumps_bytes=0 freed
+  local docker_need="${WIN_RUN_DOCKER:-}" docker_every="${WIN_RUN_DOCKER_EVERY:-90}" docker_at docker_quiet=""
 
   win_run_start "$@" || return 1
-  start=$(date +%s); last_out=$start; dumps_at=$start
+  start=$(date +%s); last_out=$start; dumps_at=$start; docker_at=$start
   echo ">>> $step started on the VM desktop  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
   while :; do
@@ -1042,6 +1048,18 @@ win_run() {
       if [[ "$freed" =~ ^WSL_CRASHES\ ([0-9]+)\ ([0-9]+)$ ]]; then
         dumps=$(( dumps + BASH_REMATCH[1] )); dumps_bytes=$(( dumps_bytes + BASH_REMATCH[2] ))
       fi
+    fi
+    if [ "$docker_need" = 1 ] && [ $(( $(date +%s) - docker_at )) -ge "$docker_every" ]; then
+      docker_at=$(date +%s)
+      win_docker_answers 60
+      case $? in
+        0) docker_quiet="" ;;
+        1) docker_quiet="${docker_quiet:-$docker_at}"; now=$(date +%s)
+           if [ $(( now - docker_quiet )) -ge "${WIN_DOCKER_ANSWER_SECS:-180}" ]; then
+             echo "WIN_DOCKER_HUNG $(date -u +%Y-%m-%dT%H:%M:%SZ) Docker Desktop on the VM has not answered for $(( now - docker_quiet ))s: $step stopped; what failed from then on is the VM's, not the tests'"
+             win_run_stop "$step"; return 124
+           fi ;;
+      esac
     fi
     chunk=$(win_run_poll "$step" "$off" 2>&1) || { echo "WARN  could not reach the VM; retrying"; continue; }
     code=""
@@ -1537,6 +1555,16 @@ win_docker_ok() {
       return 2 ;;
   esac
   echo "WIN_E2E_DOCKER=$dockerv"
+}
+
+# win_docker_answers <secs>: Docker Desktop on the VM answers `docker info` within <secs> (win_run asks while an e2e set
+# runs): 0 it did, 1 it did not (no answer, or an error instead of its version), 2 the VM itself was not reached
+# (ssh's 255: not Docker's silence; win_run's poll says so).
+win_docker_answers() {
+  local out rc
+  out=$(WIN_SSH_SECS="$1" win_ssh 'docker info --format "{{.ServerVersion}}"' 2>&1); rc=$?
+  [ "$rc" != 255 ] || return 2
+  [[ "$(printf '%s\n' "$out" | tr -d '\r' | tail -1)" =~ ^[0-9]+\.[0-9]+ ]]
 }
 
 # What gulp's _startServerAndDoX finds on the VM before it starts the server (frend/reporting/scripts-dev/gulp/utils.js):
@@ -2457,7 +2485,7 @@ win_e2e() {
   win_electron_caps "$mode"
   export WIN_RUN_WATCH
 
-  win_run e2e "$WIN_REPO\\frend\\reporting" \
+  WIN_RUN_DOCKER=1 win_run e2e "$WIN_REPO\\frend\\reporting" \
     'npm run custom:clean-testground && call npx gulp utils:start-server-and-e2e-electron' 2>&1 | tee "$out"
 
   # gulp does not return Playwright's exit code, so the verdict is the line it prints - the same line
@@ -2793,7 +2821,7 @@ PS
   # It stops on its own 10 min before the lane's limit (--global-timeout), so it still writes its report: the tests it
   # ran and the one it interrupted. Killed by the limit, it wrote none (chain b on 889001e6: 3 h, no failed test named).
   local pw_limit_ms=$(( WIN_RUN_TIMEOUT > 1200 ? (WIN_RUN_TIMEOUT - 600) * 1000 : WIN_RUN_TIMEOUT * 1000 ))
-  win_run "$step" "$WIN_REPO\\frend\\reporting" \
+  WIN_RUN_DOCKER=1 win_run "$step" "$WIN_REPO\\frend\\reporting" \
     "npx playwright test -c e2e/playwright.config.ts e2e/ --global-timeout=$pw_limit_ms & call echo Main Playwright process exited with code %%ERRORLEVEL%%" 2>&1 | tee "$WIN_WEB_OUT"
   WIN_RUN_ENV=""
 
