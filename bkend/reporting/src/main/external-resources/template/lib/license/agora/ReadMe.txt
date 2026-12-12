@@ -10,16 +10,16 @@ licences, which the image holds (Debian and Ubuntu: /usr/share/doc/<package>/cop
 
   Letta Code (agora/helpers/letta-code, image -lc)
     Letta Code (@letta-ai/letta-code, Apache-2.0) on Letta's own image ghcr.io/letta-ai/letta-code (Debian 12,
-    Node.js 22 (MIT), Python 3.11 (PSF License)). Letta Code's npm packages include @cursor/sdk (Cursor SDK License:
-    Anysphere Inc., all rights reserved, used under Cursor's Terms of Service).
+    Node.js 22 (MIT), Python 3.11 (PSF License)). The image leaves out Cursor's SDK (@cursor/sdk), one of Letta
+    Code's packages.
     agent-browser (Apache-2.0) with the Google Chrome build it downloads (Google's terms for Chrome,
-    https://www.google.com/chrome/terms/).
+    https://www.google.com/chrome/terms/), without Google's Widevine CDM.
 
   Code Server (__devcontainer/Dockerfile.code-server, image -cs)
     code-server (MIT, Coder Technologies), with VS Code's open source build (MIT).
     Ubuntu 24.04 LTS, Node.js 24 (MIT) and the browser Playwright (Apache-2.0) installs for agent-browser: Google
     Chrome for Testing (Google's terms for Chrome, https://www.google.com/chrome/terms/; built from Chromium, whose
-    licences are in its own credits), with Google's Widevine CDM under Google's own licence.
+    licences are in its own credits), without Google's Widevine CDM.
     Kilo Code (MIT), claude-code-router (@musistudio/claude-code-router, MIT), agent-browser (Apache-2.0), and the
     VS Code extensions ESLint, REST Client, VSCode Great Icons, PlantUML and Org Mode (MIT each).
     Claude Code is not in the image: Code Server installs it from Anthropic at its first start, under Anthropic's

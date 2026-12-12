@@ -1,7 +1,32 @@
 # Letta Code for the Agora agents: the official image at the pinned version plus the agents' toolbox.
 # Keep LETTA_CODE_VERSION equal to the @letta-ai/letta-code pin in ui-startpage/package.json.
 ARG LETTA_CODE_VERSION=0.34.72
-FROM ghcr.io/letta-ai/letta-code:${LETTA_CODE_VERSION}
+
+# The official image without Cursor's SDK. Letta Code depends on @cursor/sdk ("All rights reserved", Cursor's terms)
+# and loads it only in cursor-worker.js, for Cursor's own agents, which the Agora does not use. A deletion in a later
+# layer would still ship it inside the official image's layer, so the official image, without it, is copied into one
+# layer of this image. A copy does not carry the image's settings: they are set again below, as
+# `docker image inspect ghcr.io/letta-ai/letta-code:<version>` gives them. Check them when the version changes.
+FROM ghcr.io/letta-ai/letta-code:${LETTA_CODE_VERSION} AS official
+RUN set -eux; \
+    d="$(npm root -g)/@letta-ai/letta-code"; \
+    rm -rf "$d/node_modules/@cursor" "$d/cursor-worker.js"; \
+    test -z "$(find / -xdev -path '*/node_modules/@cursor' -print -quit)"
+
+FROM scratch AS official-without-cursor
+COPY --from=official / /
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NODE_VERSION=22.23.4 \
+    YARN_VERSION=1.22.22 \
+    DISABLE_AUTOUPDATER=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    LETTA_PACKAGE_MANAGER=npm \
+    LETTA_SYSTEM_CRON_DIR=/root/.letta/system-cron \
+    LETTA_SYSTEM_ROOT_CRONTAB=/root/.letta/system-crontab/root
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/letta-container-entrypoint"]
+
+FROM official-without-cursor
 
 ARG AGENT_BROWSER_VERSION=0.45.0
 
@@ -14,7 +39,9 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*
 
 # agent-browser with its Chrome for Testing. It downloads the browser under root's home; move it to /opt so every agent
-# user (TODO 3) can run it, and point agent-browser at it.
+# user (TODO 3) can run it, and point agent-browser at it. Google's Widevine plugin (WidevineCdm/, for copy-protected
+# video) is deleted in the same step, so no layer holds it: no agent plays such video, and Google's terms do not let it
+# be passed on.
 RUN set -eux; \
     npm install --global "agent-browser@${AGENT_BROWSER_VERSION}"; \
     agent-browser install --with-deps; \
@@ -23,6 +50,8 @@ RUN set -eux; \
     mkdir -p /opt/agent-browser; \
     cp -a "$(dirname "$chrome")" /opt/agent-browser/chrome; \
     rm -rf /root/.agent-browser; \
+    find /opt/agent-browser -type d -name WidevineCdm -prune -exec rm -rf {} +; \
+    test -z "$(find /opt/agent-browser -name WidevineCdm)"; \
     chmod -R a+rX /opt/agent-browser; \
     rm -rf /var/lib/apt/lists/*
 ENV AGENT_BROWSER_EXECUTABLE_PATH=/opt/agent-browser/chrome/chrome

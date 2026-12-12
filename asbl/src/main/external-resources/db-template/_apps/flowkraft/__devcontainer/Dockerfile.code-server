@@ -43,9 +43,12 @@ RUN mkdir -p /etc/apt/keyrings \
 
 # Chromium with its system libraries, by Playwright's own installer at the version of the old base (1.58.0: Google
 # Chrome for Testing 145). agent-browser finds it through PLAYWRIGHT_BROWSERS_PATH and launches the full browser, so
-# the headless shell is left out.
+# the headless shell is left out. Google's Widevine plugin (WidevineCdm/, for copy-protected video) is deleted in the
+# same step, so no layer holds it: nothing here plays such video, and Google's terms do not let it be passed on.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN npx -y playwright@1.58.0 install --with-deps --no-shell chromium \
+    && find /ms-playwright -type d -name WidevineCdm -prune -exec rm -rf {} + \
+    && test -z "$(find /ms-playwright -name WidevineCdm)" \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 
 # Chromium calls nothing by itself (measured with a net log on 2026-12-12: a page opened by agent-browser, then 90 s
