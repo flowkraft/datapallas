@@ -76,11 +76,11 @@ RUN adduser --system --uid 1001 nextjs
 
 # Create data directory for SQLite database
 RUN mkdir -p ./data && chown nextjs:nodejs ./data
-# The key-proxy-files volume (AI Providers writes the key-proxy's files there); this user's, as in helpers/key-proxy/Dockerfile.
+# The datapallas-agora-kp-files volume (AI Providers writes the key-proxy's files there); this user's, as in helpers/key-proxy/Dockerfile.
 RUN mkdir -p /key-proxy && chown nextjs:nodejs /key-proxy
-# The code-server-key-proxy volume (code-server's token for the key-proxy, written by AI Providers); this user's too.
+# The datapallas-agora-cs-kp volume (code-server's token for the key-proxy, written by AI Providers); this user's too.
 RUN mkdir -p /code-server-key-proxy && chown nextjs:nodejs /code-server-key-proxy
-# The voice-worker-key-proxy volume (the voice worker's token for the key-proxy, written by AI Providers); this user's too.
+# The datapallas-agora-vw-kp volume (the voice worker's token for the key-proxy, written by AI Providers); this user's too.
 RUN mkdir -p /voice-worker-key-proxy && chown nextjs:nodejs /voice-worker-key-proxy
 
 # Create public directory (may be empty)

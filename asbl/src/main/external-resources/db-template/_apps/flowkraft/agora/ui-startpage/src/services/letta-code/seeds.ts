@@ -14,7 +14,7 @@ const firstExisting = (...dirs: string[]) => dirs.find((d) => existsSync(d)) ?? 
 
 export const agentsLcDir = () => process.env.AGENTS_LC_DIR || firstExisting("/agora/ui-startpage/src/agents-lc", join(process.cwd(), "src", "agents-lc"));
 export const skillsDir = () => process.env.AGORA_SKILLS_DIR || firstExisting("/agora/.skills", join(process.cwd(), "..", ".skills"));
-/** The hub's own data folder (the agora-data volume): the Manage Skills choices live there, beside the hub's database. */
+/** The hub's own data folder (the datapallas-agora-fe-data volume): the Manage Skills choices live there, beside the hub's database. */
 export const hubDataDir = () => process.env.AGORA_DATA_DIR || join(process.cwd(), "data");
 
 /** Every non-empty file under `dir`, with paths relative to it ("/" separators) behind `prefix`; Python caches left out. */

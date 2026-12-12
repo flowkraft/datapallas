@@ -10,13 +10,13 @@ agents' turns are the hub's: the worker never calls a model of its own.
   hints, sent only to the models that take them. While the own GPU Whisper (AI Providers, Own GPUs) is ready, the hub names it
   too and it is tried first; when it fails or is stopped, the account's model answers. The hub writes the worker's key-proxy
   token when an OpenRouter account is connected (AI Providers).
-- **Voices:** Piper (the default; local, its voices downloaded into the `voice-worker-piper` volume on first use), espeak or the cloud
+- **Voices:** Piper (the default; local, its voices downloaded into the `datapallas-agora-vw-piper` volume on first use), espeak or the cloud
   (the key-proxy's `tts` service, `/audio/speech`). The engine and each agent's voice come from the hub's voice settings at each
   call's start.
 - **Read it aloud:** `POST /say { agent, text }` on port 8082 (inside the stack only, with the key the hub and the worker make from
   the LiveKit secret) returns a WAV in the agent's voice: R in the Agora window.
 
-It reads the LiveKit keys from the `livekit-keys` volume (`start.sh` waits for them) and everything else from the environment the
+It reads the LiveKit keys from the `datapallas-agora-lk-keys` volume (`start.sh` waits for them) and everything else from the environment the
 compose gives it (`src/config.ts`).
 
 Tests: `npm install && sh tests/run-unit-tests.sh` (fast, no network but a local stub, no model).

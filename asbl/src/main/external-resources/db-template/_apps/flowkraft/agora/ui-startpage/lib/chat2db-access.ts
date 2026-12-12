@@ -103,7 +103,7 @@ async function askDataPallas(
   };
 }
 
-/** Where this install's Chat2DB key is: made by the datapallas-agora-ch2db service at its first start, in the chat2db-key volume. */
+/** Where this install's Chat2DB key is: made by the datapallas-agora-ch2db service at its first start, in the datapallas-agora-ch2db-key volume. */
 export const chat2dbKeyFile = () => process.env.CHAT2DB_KEY_FILE || '/chat2db-key/key';
 
 /**

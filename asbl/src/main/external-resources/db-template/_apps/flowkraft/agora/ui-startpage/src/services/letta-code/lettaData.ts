@@ -6,7 +6,7 @@ import { listAppServerAgents } from "./client";
 import { hubDataDir } from "./seeds";
 
 /*
- * Letta Code's data folder as the hub sees it: the letta-code-data volume, mounted at LETTA_DATA_DIR for Agents Events & Debug.
+ * Letta Code's data folder as the hub sees it: the datapallas-agora-lc-data volume, mounted at LETTA_DATA_DIR for Agents Events & Debug.
  * The hub's user may read and write only the conversations, the agent records and each agent's memory repository, transcripts and
  * saved tool outputs there (helpers/letta-code/patches/agent-perms.sh). A conversation's folder is the base64url of
  * "conversation:<id>"; its transcript is messages.jsonl, one JSON row per message or compaction, each naming its parent row.

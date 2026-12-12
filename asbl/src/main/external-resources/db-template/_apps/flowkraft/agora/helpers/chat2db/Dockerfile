@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
-# /chat2db-key: the chat2db-key volume takes this folder's owner at its first mount, so appuser can make the key there.
+# /chat2db-key: the datapallas-agora-ch2db-key volume takes this folder's owner at its first mount, so appuser can make the key there.
 RUN useradd --create-home appuser \
     && mkdir -p /app/py /chat2db-key \
     && chown -R appuser:appuser /app /chat2db-key

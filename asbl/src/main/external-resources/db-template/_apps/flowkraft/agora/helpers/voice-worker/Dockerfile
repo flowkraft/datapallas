@@ -1,5 +1,5 @@
 # The Agora's voice worker: Node 24 runs the TypeScript directly (type stripping). espeak-ng is the default voice; Piper (a neural voice on
-# the CPU) is in the image, its voice models are downloaded on first use into /models/piper (the voice-worker-piper volume).
+# the CPU) is in the image, its voice models are downloaded on first use into /models/piper (the datapallas-agora-vw-piper volume).
 FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng ca-certificates curl && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar -xz -C /opt && mkdir -p /models/piper && chown node:node /models/piper

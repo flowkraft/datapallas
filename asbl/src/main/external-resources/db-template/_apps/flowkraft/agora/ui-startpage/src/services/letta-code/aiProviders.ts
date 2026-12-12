@@ -11,7 +11,7 @@ import { getConfig } from "../../../lib/db";
 
 /*
  * AI Providers: the accounts the customer pays (a key entered once, never shown again nor sent to the browser) and the agents'
- * main model. The keys go into the key-proxy's files (helpers/key-proxy/README.md), on the key-proxy-files volume that no agent
+ * main model. The keys go into the key-proxy's files (helpers/key-proxy/README.md), on the datapallas-agora-kp-files volume that no agent
  * container mounts:
  *   config.json  services.llm = { upstream: the main account's OpenAI-compatible base URL, auth bearer, callers [letta-code] };
  *                services.llm-<id> = the same for every connected LLM account (the main one too)
@@ -32,12 +32,12 @@ import { getConfig } from "../../../lib/db";
  * (https://console.vast.ai/api, the key as a bearer token) for the hub's own token only (callers.agora), which the hub also uses for
  * the proxy's usage log and its /_route (where the agents' model GPU is).
  * While the Anthropic account is connected, the proxy also has an `anthropic` service for Claude Code in code-server: code-server
- * shows its own token (keys.json callers.code-server, also written to the code-server-key-proxy volume for it) and never the key.
+ * shows its own token (keys.json callers.code-server, also written to the datapallas-agora-cs-kp volume for it) and never the key.
  * The hub reads the proxy's usage log (the Agents Events & Debug page) with its own token: keys.json callers.agora, named in
  * config.json usage.callers.
  * While the OpenRouter account is connected, the proxy also has the voice worker's two services: `stt` (speech to text, OpenRouter's
  * `/audio/transcriptions`) and `tts` (the cloud voices, `/audio/speech`); the voice worker shows its own token (keys.json
- * callers.voice-worker, also written to the voice-worker-key-proxy volume for it) and never the key.
+ * callers.voice-worker, also written to the datapallas-agora-vw-kp volume for it) and never the key.
  */
 
 export type AccountId = "opencode-go" | "openrouter" | "openai" | "anthropic" | "gemini" | "zai" | "other" | "vast";

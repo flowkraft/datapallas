@@ -10,9 +10,9 @@ RUN apk add --no-cache openssl libcap-utils \
 WORKDIR /app
 COPY server.js ./
 
-# config.json and keys.json come from the key-proxy-files volume, read-only, at /etc/key-proxy; the hub writes them (its own user, 1001,
+# config.json and keys.json come from the datapallas-agora-kp-files volume, read-only, at /etc/key-proxy; the hub writes them (its own user, 1001,
 # mode 600), so the proxy runs as that user too. The folder is that user's, so the volume starts out as the hub's (whichever
-# container mounts it first). /var/lib/key-proxy (the key-proxy-tls volume): the installation's CA, made at the first start, the
+# container mounts it first). /var/lib/key-proxy (the datapallas-agora-kp-tls volume): the installation's CA, made at the first start, the
 # proxy's own (its key never leaves this container).
 RUN mkdir -p /etc/key-proxy /var/lib/key-proxy && chown 1001:1001 /etc/key-proxy /var/lib/key-proxy && chmod 700 /var/lib/key-proxy
 USER 1001:1001

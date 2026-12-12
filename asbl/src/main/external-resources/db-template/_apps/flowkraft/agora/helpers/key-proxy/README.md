@@ -42,13 +42,13 @@ The services the hub writes:
   only: the hub rents, starts, stops and destroys the own GPUs through it with its own token, and never holds the key.
 - `anthropic`: while the Anthropic account is connected, `https://api.anthropic.com` with the key as `x-api-key`, for `code-server`
   only: Claude Code there calls `http://datapallas-agora-lc:8080/anthropic` with code-server's token as its API key
-  (`__devcontainer/code-server/claude-key-proxy.sh`). The hub writes that token, plain text, into the `code-server-key-proxy`
+  (`__devcontainer/code-server/claude-key-proxy.sh`). The hub writes that token, plain text, into the `datapallas-agora-cs-kp`
   volume, which code-server mounts read-only; it never holds the key. Removing the account removes the service, and the token
   too unless another service still names `code-server`.
 - `stt` and `tts`: while the OpenRouter account is connected, its API (`https://openrouter.ai/api/v1`, the key as a bearer token)
   for `voice-worker` only: the voice worker of the calls sends speech to text to `http://datapallas-agora-lc:8080/stt`
   (`/audio/transcriptions`) and, with the cloud voices, text to speech to `.../tts` (`/audio/speech`), with its own token, which the
-  hub writes into the `voice-worker-key-proxy` volume (read-only for the worker). Removing the account removes both, and the
+  hub writes into the `datapallas-agora-vw-kp` volume (read-only for the worker). Removing the account removes both, and the
   token too.
 
 Per request it does five things and nothing more: who are you, may you, swap the key (whatever key came is dropped and the real one
@@ -66,7 +66,7 @@ For each connection it reads the name the client asks for (TLS SNI) and the uid 
 
 - a caller of the name's `"native": true` service (inside the namespace, so root: Letta Code): answered with a certificate for that
   name from the installation's own CA. The CA is made at the first start in `KEY_PROXY_TLS_DIR` (`/var/lib/key-proxy`, the
-  `key-proxy-tls` volume): EC P-256, 20 years, its key mode 600, never out of this container. Its certificate is public at `GET
+  `datapallas-agora-kp-tls` volume): EC P-256, 20 years, its key mode 600, never out of this container. Its certificate is public at `GET
   /-/ca.pem`; `start.sh` waits for it and puts it in `NODE_EXTRA_CA_CERTS`, so Letta Code alone trusts it (Letta Code never starts
   without it). Each request goes on to the provider's real address unchanged, path, query, headers and body, streamed both ways,
   except for the key: the placeholder, wherever it is (`Authorization`, `x-api-key`, `x-goog-api-key`, `?key=`), becomes the
@@ -155,7 +155,7 @@ The agent2agent-communication skill (an agent asks a colleague something; the hu
 
 ## The two files
 
-On the `key-proxy-files` volume, mounted read-only at `/etc/key-proxy`. No agent container mounts it. The hub writes both from
+On the `datapallas-agora-kp-files` volume, mounted read-only at `/etc/key-proxy`. No agent container mounts it. The hub writes both from
 AI Providers: its own user (1001), mode 600; the proxy runs as that user. The `*.example.json` files show their shape.
 
 - `config.json` holds no secrets: `listen` (`hosts`, `port`; a change needs a restart), `usage.callers` (who may read the usage log),

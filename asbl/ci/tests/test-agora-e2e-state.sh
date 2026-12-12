@@ -67,8 +67,8 @@ chmod +x "$STUB/bin/docker" "$STUB/bin/npx"
 fresh() {
   export REPO="$SCRATCH/repo$1"; mkdir -p "$REPO/frend/reporting/testground/e2e"
   : > "$STUB/calls"; rm -f "$STUB/gulp-fails"
-  printf '%s\n' "datapallas-agora-e2e_agora-data|datapallas-agora-e2e" "datapallas-agora-e2e_letta-code-data|datapallas-agora-e2e" \
-    "datapallas-agora_agora-data|datapallas-agora" "ai-hub_ai-hub-data|ai-hub" > "$STUB/volumes"
+  printf '%s\n' "datapallas-agora-e2e-fe-data|datapallas-agora-e2e" "datapallas-agora-e2e-lc-data|datapallas-agora-e2e" \
+    "datapallas-agora-fe-data|datapallas-agora" "ai-hub_ai-hub-data|ai-hub" > "$STUB/volumes"
 }
 COMPOSE() { echo "$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora/docker-compose.yml"; }
 run_state() { (PATH="$STUB/bin:$PATH"; eval "$PROJECT_LINE"; eval "$NAMING"; eval "$STATE"; agora_e2e_state) > "$SCRATCH/out" 2>&1; }
@@ -81,7 +81,7 @@ run_state; rc=$?
 check "1 release lane: succeeds" same 0 "$rc"
 check "1 release lane: the testground is filled first" grep -q "^npx gulp e2e-package-javastuff-if-needed" "$STUB/calls"
 check "1 release lane: the project is named" same "name: datapallas-agora-e2e" "$(head -1 "$(COMPOSE)")"
-check "1 release lane: only the e2e project's volumes go" same "datapallas-agora_agora-data ai-hub_ai-hub-data " "$(volumes)"
+check "1 release lane: only the e2e project's volumes go" same "datapallas-agora-fe-data ai-hub_ai-hub-data " "$(volumes)"
 check "1 release lane: says how many" grep -q "AGORA_E2E_STATE=fresh (compose project datapallas-agora-e2e, 2 volume(s) removed)" "$SCRATCH/out"
 
 # 2. the loop lane: filled and named before
@@ -90,7 +90,7 @@ mkdir -p "$(dirname "$(COMPOSE)")"; printf 'name: datapallas-agora-e2e\nservices
 run_state; rc=$?
 check "2 loop lane: succeeds" same 0 "$rc"
 check "2 loop lane: nothing filled again" same "" "$(grep '^npx' "$STUB/calls")"
-check "2 loop lane: the e2e project's volumes go" same "datapallas-agora_agora-data ai-hub_ai-hub-data " "$(volumes)"
+check "2 loop lane: the e2e project's volumes go" same "datapallas-agora-fe-data ai-hub_ai-hub-data " "$(volumes)"
 
 # 3. a compose file that starts with neither name
 fresh 3

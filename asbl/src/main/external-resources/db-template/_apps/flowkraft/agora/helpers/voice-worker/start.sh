@@ -1,5 +1,5 @@
 #!/bin/sh
-# The voice worker's start: LiveKit's key pair is made per install at LiveKit's first start (helpers/livekit/start.sh) into the livekit-keys
+# The voice worker's start: LiveKit's key pair is made per install at LiveKit's first start (helpers/livekit/start.sh) into the datapallas-agora-lk-keys
 # volume; the worker waits for it, takes it into its environment (the agents framework reads LIVEKIT_API_KEY and LIVEKIT_API_SECRET) and starts.
 # The key to the Agora is made from the secret (src/config.ts); nothing is printed.
 set -eu

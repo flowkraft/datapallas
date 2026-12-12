@@ -32,7 +32,7 @@ from pydantic.alias_generators import to_camel
 chat: Optional[Chat2DB] = None
 
 # This install's key, which the Agora shows on connect and on questions (X-Chat2DB-Key). Made here at the first start
-# into the chat2db-key volume, which only this service (read-write) and the Agora (read-only) mount.
+# into the datapallas-agora-ch2db-key volume, which only this service (read-write) and the Agora (read-only) mount.
 KEY_FILE = os.environ.get("CHAT2DB_KEY_FILE", "/chat2db-key/key")
 
 

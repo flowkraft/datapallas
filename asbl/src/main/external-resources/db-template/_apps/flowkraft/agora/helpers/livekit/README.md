@@ -3,7 +3,7 @@
 The media server of the Agora's voice calls: the user's page and the voice worker meet in a room, one per call. The image is
 pinned (`livekit/livekit-server:v1.13.7`); this folder holds only `start.sh`, which the compose runs in its place.
 
-At the first start `start.sh` makes the install's own key pair (`LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) into the `livekit-keys`
+At the first start `start.sh` makes the install's own key pair (`LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`) into the `datapallas-agora-lk-keys`
 volume (`livekit.env`), and keeps it from then on. The Agora reads it (read only) to sign the call tokens; the voice worker reads
 it to join the rooms. Nothing is configured by hand and the keys never leave the volume. To make new keys, remove the volume and
 start the stack again (the calls on the way end).

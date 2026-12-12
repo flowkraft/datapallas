@@ -56,7 +56,7 @@ services:
       # Share dialog writes (e.g. https://reports.acme.com). Empty: the browser's own host name with
       # DP_API_URL's port, right whenever DataPallas and the Agora are opened at the same name.
       - DP_PUBLIC_URL=${DP_PUBLIC_URL:-}
-      # Letta Code's App Server (the agents): its address and the token file from the letta-code-token volume.
+      # Letta Code's App Server (the agents): its address and the token file from the lc-token volume.
       - LETTA_APP_SERVER_URL=http://datapallas-agora-lc:4500
       - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token
       # AI Providers writes the key-proxy's config.json and keys.json here (helpers/key-proxy/README.md).
@@ -87,27 +87,27 @@ services:
       - "8440:3000"  # Agora Dashboard UI
     volumes:
       # Persist SQLite database across container restarts
-      - agora-data:/app/data
+      - fe-data:/app/data
       # The agents' offices and the shared lobby, browsed by the Workspaces page
       - ./agents-headquarter:/app/workspace/agents-headquarter
       # agora/ read-only: the agents' definitions (ui-startpage/src/agents-lc) and skills (.skills) the sync gives Letta Code
       - .:/agora:ro
       # Letta Code's App Server token, read-only (written by helpers/letta-code/start.sh for this container's user).
-      - letta-code-token:/run/letta:ro
+      - lc-token:/run/letta:ro
       # The key-proxy's files; the hub is the only writer, no agent container mounts this volume.
-      - key-proxy-files:/key-proxy
+      - kp-files:/key-proxy
       # code-server's token for the key-proxy (written by the hub, read by code-server only)
-      - code-server-key-proxy:/code-server-key-proxy
+      - cs-kp:/code-server-key-proxy
       # Letta Code's data, for Agents Events & Debug: the hub's user reads and edits the conversations, the agent records, the memory
       # repositories and the transcripts there (helpers/letta-code/patches/agent-perms.sh gives it those folders only; the rest stays
-      # root's). Its backups of what it removes go into agora-data.
-      - letta-code-data:/letta-data
+      # root's). Its backups of what it removes go into fe-data.
+      - lc-data:/letta-data
       # LiveKit's keys (made by the datapallas-agora-lk service at its first start), read-only
-      - livekit-keys:/livekit-keys:ro
+      - lk-keys:/livekit-keys:ro
       # Chat2DB's key (made by the datapallas-agora-ch2db service at its first start), read-only: sent on connect and on questions
-      - chat2db-key:/chat2db-key:ro
+      - ch2db-key:/chat2db-key:ro
       # the voice worker's token for the key-proxy (written by the hub, read by the voice worker only)
-      - voice-worker-key-proxy:/voice-worker-key-proxy
+      - vw-kp:/voice-worker-key-proxy
     restart: unless-stopped
     networks:
       - agora-network
@@ -130,8 +130,8 @@ services:
       - LETTA_APP_SERVER_URL=http://datapallas-agora-lc:4500
       - LETTA_APP_SERVER_TOKEN_FILE=/run/letta/app-server.token
     volumes:
-      - letta-code-token:/run/letta:ro
-      - agora-data:/app/data
+      - lc-token:/run/letta:ro
+      - fe-data:/app/data
     # No entrypoint - for running CLI commands like: docker compose run --rm datapallas-agora-tools npm run agents-lc:list
     #
     # Which is also why this one gets no healthcheck: it is a CLI toolbox, not a service. There is
@@ -174,9 +174,9 @@ services:
       - DP_API_URL=${DP_API_URL:-http://host.docker.internal:9090/api}
     volumes:
       # Letta Code's state: agents, memory, conversations, provider settings.
-      - letta-code-data:/root/.letta
+      - lc-data:/root/.letta
       # The App Server token, generated at first start; the hub mounts this volume read-only.
-      - letta-code-token:/run/letta
+      - lc-token:/run/letta
       # DataPallas installation root: every agent reads and writes the whole installation, as before.
       - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
       # The agents' offices (each agent's workdir is /agents-hq/office-<agent>).
@@ -225,9 +225,9 @@ services:
       - KEY_PROXY_NAMESPACE_CALLER=letta-code
     volumes:
       # config.json and keys.json, written by the hub (AI Providers); no agent container mounts this volume
-      - key-proxy-files:/etc/key-proxy:ro
+      - kp-files:/etc/key-proxy:ro
       # the installation's own CA (made at the first start; Letta Code trusts it for the providers' addresses), the proxy's only
-      - key-proxy-tls:/var/lib/key-proxy
+      - kp-tls:/var/lib/key-proxy
       # whose Linux user is which agent (the private query of the sensitive-data pad names the agent by the uid the kernel gives)
       - ./helpers/letta-code/patches/agent-users.conf:/etc/agent-users.conf:ro
     restart: unless-stopped
@@ -248,7 +248,7 @@ services:
       - LIVEKIT_RTC_UDP_PORT=${LIVEKIT_RTC_UDP_PORT:-7882}
     volumes:
       - ./helpers/livekit:/helpers:ro
-      - livekit-keys:/livekit-keys
+      - lk-keys:/livekit-keys
     ports:
       - "${LIVEKIT_PUBLISH_IP:-127.0.0.1}:7880:7880"
       - "${LIVEKIT_PUBLISH_IP:-127.0.0.1}:${LIVEKIT_RTC_TCP_PORT:-7881}:${LIVEKIT_RTC_TCP_PORT:-7881}"
@@ -277,10 +277,10 @@ services:
       - VOICE_TTS_URL=http://datapallas-agora-lc:8080/tts
       - VOICE_KEY_PROXY_TOKEN_FILE=/run/key-proxy/voice-worker.token
     volumes:
-      - livekit-keys:/livekit-keys:ro
-      - voice-worker-key-proxy:/run/key-proxy:ro
+      - lk-keys:/livekit-keys:ro
+      - vw-kp:/run/key-proxy:ro
       # Piper's voices, downloaded on first use
-      - voice-worker-piper:/models/piper
+      - vw-piper:/models/piper
     restart: unless-stopped
     networks:
       - agora-network
@@ -313,10 +313,10 @@ services:
 
       # Claude Code's login and settings: a named volume (survives a recreate; `docker compose down -v` removes it), out of the
       # agents' reach. CODE_SERVER_CLAUDE_DIR in the Agora's .env puts it in a folder of your own instead.
-      - ${CODE_SERVER_CLAUDE_DIR:-code-server-claude}:/root/.claude
+      - ${CODE_SERVER_CLAUDE_DIR:-cs-claude}:/root/.claude
 
       # The token Claude Code shows the key-proxy (see environment above), read-only
-      - code-server-key-proxy:/run/key-proxy:ro
+      - cs-kp:/run/key-proxy:ro
     # This machine only: code-server runs with --auth none (an editor and a terminal in this container), and the
     # Agora links to it at http://localhost:8442 (CODE_SERVER_URL above).
     ports:
@@ -359,7 +359,7 @@ services:
       # DataPallas writes at each start) and the connections' schema files Athena reads
       - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas:ro
       # The key connect and questions ask for (made here at the first start; the Agora reads it)
-      - chat2db-key:/chat2db-key
+      - ch2db-key:/chat2db-key
     # No port exposed — accessed only by datapallas-agora-fe via Docker network
     restart: unless-stopped
     networks:
@@ -385,16 +385,29 @@ networks:
   agora-network:
     driver: bridge
 
+# The volumes: datapallas-agora-<short>-<what>, named after the project (COMPOSE_PROJECT_NAME, the name above; an e2e
+# run's own project gets volumes of its own), with hyphens rather than Compose's <project>_ prefix.
 volumes:
-  agora-data:
-  letta-code-data:
-  letta-code-token:
-  key-proxy-files:
-  key-proxy-tls:
-  code-server-claude:
-  code-server-key-proxy:
-  livekit-keys:
-  chat2db-key:
-  voice-worker-key-proxy:
-  voice-worker-piper:
+  fe-data:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-fe-data
+  lc-data:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-lc-data
+  lc-token:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-lc-token
+  kp-files:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-kp-files
+  kp-tls:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-kp-tls
+  cs-claude:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-cs-claude
+  cs-kp:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-cs-kp
+  lk-keys:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-lk-keys
+  ch2db-key:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-ch2db-key
+  vw-kp:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-vw-kp
+  vw-piper:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-vw-piper
 
