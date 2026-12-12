@@ -16,7 +16,7 @@ services:
 
   datapallas-agora-fe:
     container_name: datapallas-agora-fe
-    image: flowkraft/datapallas-agora:16.7.3-fe
+    image: flowkraft/datapallas-agora:16.7.4-fe
     build:
       context: ./ui-startpage
       dockerfile: Dockerfile
@@ -154,7 +154,7 @@ services:
       context: .
       dockerfile: helpers/letta-code/Dockerfile
     container_name: datapallas-agora-lc
-    image: flowkraft/datapallas-agora:16.7.3-lc
+    image: flowkraft/datapallas-agora:16.7.4-lc
     # In the key-proxy's network namespace (its networks, its names: datapallas-agora-lc is an alias of it, its extra_hosts):
     # for every connection from in here the kernel tells the proxy which uid opened it, Letta Code's own process from an agent's user.
     # The key-proxy owns the namespace, so a crash or restart of this container never touches the proxy; when the proxy's container is
@@ -194,7 +194,7 @@ services:
     build:
       context: helpers/key-proxy
     container_name: datapallas-agora-kp
-    image: flowkraft/datapallas-agora:16.7.3-kp
+    image: flowkraft/datapallas-agora:16.7.4-kp
     networks:
       agora-network:
         aliases:
@@ -263,7 +263,7 @@ services:
     build:
       context: ./helpers/voice-worker
     container_name: datapallas-agora-vw
-    image: flowkraft/datapallas-agora:16.7.3-vw
+    image: flowkraft/datapallas-agora:16.7.4-vw
     depends_on:
       - datapallas-agora-lk
     environment:
@@ -286,7 +286,7 @@ services:
 
   datapallas-agora-cs:
     container_name: datapallas-agora-cs
-    image: flowkraft/datapallas-agora:16.7.3-cs
+    image: flowkraft/datapallas-agora:16.7.4-cs
     build:
       context: ../__devcontainer
       dockerfile: Dockerfile.code-server
@@ -353,7 +353,7 @@ services:
       context: ./helpers/chat2db
       dockerfile: Dockerfile
     container_name: datapallas-agora-ch2db
-    image: flowkraft/datapallas-agora:16.7.3-ch2db
+    image: flowkraft/datapallas-agora:16.7.4-ch2db
     # DataPallas runs Chat2DB's SQL (py/datapallas.py); plain Linux Docker needs this name for the host.
     extra_hosts:
       - "host.docker.internal:host-gateway"
