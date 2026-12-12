@@ -1,6 +1,5 @@
 name: datapallas-agora
-# The DataPallas Agora, a home for your AI Crew: its web app, Letta Code (where the agents run), the key-proxy,
-# LiveKit and the voice worker (voice calls), Code Server and Chat2DB. DataPallas pulls and starts it itself.
+# DataPallas Agora (optional): where you explore your data, build dashboards and chat with your AI and database agents.
 #
 # Names: each service is datapallas-agora-<short>, its container the same: fe (the Agora), lc (Letta Code), kp (the
 # key-proxy), lk (LiveKit), vw (the voice worker), cs (Code Server), ch2db (Chat2DB), tools.
