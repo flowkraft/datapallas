@@ -81,6 +81,20 @@ public class NoExeAssembler extends AbstractAssembler {
 		System.out.println(
 				"------------------------------------- DONE_02:NoExeAssembler Utils.runMaven(Utils.getTopProjectFolderPath(), mvn -pl ':rb-reporting' -am dependency:copy-dependencies) ... -------------------------------------");
 
+		// lib/license's lists of the jars this pack ships, by Maven's license plugin: the third-party dependencies of
+		// rb-reporting (lib/burst) and of rb-server (inside rb-server.jar), test scope left out, each with the licence its
+		// pom names, in each module's target/generated-sources/license/THIRD-PARTY.txt (copied below). Configured here, not
+		// in a pom: rb-server's parent is Spring Boot's. A dependency whose pom names no licence fails this run until its
+		// licence is in that module's src/license/override-THIRD-PARTY.properties. PackageCheck fails a pack whose jar
+		// has no entry in the lists. force: written again at each pack, never "up to date"
+		Utils.runMaven(Utils.getTopProjectFolderPath(),
+				"mvn -pl \":rb-reporting,:rb-server\" -am org.codehaus.mojo:license-maven-plugin:2.10.1:add-third-party"
+						+ " -Dlicense.excludedScopes=test,system -Dlicense.excludedGroups=com.sourcekraft"
+						+ " -Dlicense.failOnMissing=true -Dlicense.force=true");
+
+		System.out.println(
+				"------------------------------------- DONE_02a:NoExeAssembler license:add-third-party on rb-reporting and rb-server ... -------------------------------------");
+
 		// copy db template files and folders: git's tracked files only, then today's filter
 		Utils.copyTrackedTemplateFiles(new File("src/main/external-resources/db-template"),
 				new File(packageDirPath + "/" + topFolderName), createDotAppslSelectiveFilter());
@@ -145,6 +159,17 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		System.out.println(
 				"------------------------------------- DONE_06:NoExeAssembler copy rb-reporting.jar, rb-rserver.jar files ... -------------------------------------");
+
+		// the licence lists of those jars (DONE_02a): lib/burst's in lib/license, rb-server.jar's in lib/license/server
+		FileUtils.copyFile(
+				new File(Utils.getTopProjectFolderPath() + "/bkend/reporting/target/generated-sources/license/THIRD-PARTY.txt"),
+				new File(packageDirPath + "/" + topFolderName + "/lib/license/THIRD-PARTY.txt"));
+		FileUtils.copyFile(
+				new File(Utils.getTopProjectFolderPath() + "/bkend/server/target/generated-sources/license/THIRD-PARTY.txt"),
+				new File(packageDirPath + "/" + topFolderName + "/lib/license/server/THIRD-PARTY.txt"));
+
+		System.out.println(
+				"------------------------------------- DONE_06a:NoExeAssembler copy the jars' licence lists into lib/license ... -------------------------------------");
 
 		// END MODULE_REPORTING work
 

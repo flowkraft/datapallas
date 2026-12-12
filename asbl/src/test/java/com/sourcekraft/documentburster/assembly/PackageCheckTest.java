@@ -41,7 +41,8 @@ public class PackageCheckTest {
 				"db/datazeus/courses/01/README.md", "db/sample-northwind-sqlite/northwind.db",
 				"config/samples/g-dashboard/settings.xml", "config/_defaults/settings.xml",
 				"samples/reports/dashboard-demos/sales.csv", "scripts/batch/schedules.groovy.example",
-				"DataPallas.exe", "docker-compose.yml", "README.md"), TRACKED);
+				"DataPallas.exe", "docker-compose.yml", "README.md", "lib/license/THIRD-PARTY.txt",
+				"lib/license/server/THIRD-PARTY.txt", "lib/license/frend/3rdpartylicenses.txt"), TRACKED);
 
 		assertThat(result.passes()).isTrue();
 		assertThat(result.report("a pack", false)).endsWith("PACKAGE_CHECK=PASS extra=0");
@@ -123,6 +124,63 @@ public class PackageCheckTest {
 		write(new File(installation, "_apps/zz-proof.txt"), "left in the checkout");
 		assertThatThrownBy(() -> PackageCheck.assertNothingExtra(installation, repo))
 				.hasMessageContaining("_apps/zz-proof.txt").hasMessageContaining("PACKAGE_CHECK=FAIL extra=1");
+	}
+
+	@Test
+	public void everyThirdPartyJarHasALicenceEntryInTheListOfItsFolder() throws Exception {
+		File installation = temp.newFolder("licensed");
+		for (String jar : Arrays.asList("commons-io-2.11.0.jar", "ant-launcher.jar",
+				"netty-transport-native-epoll-4.1.115.Final-linux-x86_64.jar", "rb-reporting.jar", "rb-common-16.7.4.jar"))
+			write(new File(installation, "lib/burst/" + jar), "a jar");
+		write(new File(installation, "lib/license/THIRD-PARTY.txt"), String.join("\n",
+				"Lists of 3 third-party dependencies.",
+				"     (Apache-2.0) Apache Commons IO (commons-io:commons-io:2.11.0 - https://commons.apache.org/proper/commons-io/)",
+				"     (The Apache Software License, Version 2.0) Apache Ant Launcher (org.apache.ant:ant-launcher:1.10.15 - https://ant.apache.org/)",
+				"     (Apache License, Version 2.0) Netty/Transport/Native/Epoll (io.netty:netty-transport-native-epoll:4.1.115.Final - https://netty.io/)"));
+		serverJar(installation, "spring-boot-3.5.3.jar", "spring-boot-jarmode-tools-3.5.3.jar", "rb-common-16.7.4.jar");
+		write(new File(installation, "lib/license/server/THIRD-PARTY.txt"),
+				"     (Apache License, Version 2.0) spring-boot (org.springframework.boot:spring-boot:3.5.3 - https://spring.io/projects/spring-boot)");
+
+		assertThat(PackageCheck.jarsWithoutALicence(installation)).isEmpty();
+		PackageCheck.assertEveryJarHasALicence(installation);
+	}
+
+	@Test
+	public void aJarWithNoEntryOrAnUnknownLicenceFailsThePack() throws Exception {
+		File installation = temp.newFolder("unlicensed");
+		for (String jar : Arrays.asList("commons-io-2.11.0.jar", "commons-io-2.12.0.jar", "unix4j-base-0.6.jar"))
+			write(new File(installation, "lib/burst/" + jar), "a jar");
+		write(new File(installation, "lib/license/THIRD-PARTY.txt"), String.join("\n",
+				"     (Apache-2.0) Apache Commons IO (commons-io:commons-io:2.11.0 - https://commons.apache.org/proper/commons-io/)",
+				"     (Unknown license) unix4j-base (org.unix4j:unix4j-base:0.6 - http://www.unix4j.org/unix4j-core/unix4j-base)"));
+		serverJar(installation, "jackson-core-2.19.1.jar");
+
+		assertThat(PackageCheck.jarsWithoutALicence(installation)).containsExactly("lib/burst/commons-io-2.12.0.jar",
+				"lib/burst/unix4j-base-0.6.jar",
+				"lib/server/rb-server.jar!/BOOT-INF/lib/jackson-core-2.19.1.jar (lib/license/server/THIRD-PARTY.txt is missing)");
+		assertThatThrownBy(() -> PackageCheck.assertEveryJarHasALicence(installation))
+				.hasMessageContaining("3 jars have no licence entry in lib/license").hasMessageEndingWith("LICENCE_CHECK=FAIL");
+	}
+
+	@Test
+	public void aPackWithNoJarsHasNoLicenceToCheck() throws Exception {
+		File installation = temp.newFolder("docker-zip");
+		write(new File(installation, "docker-compose.yml"), "services:");
+
+		assertThat(PackageCheck.jarsWithoutALicence(installation)).isEmpty();
+	}
+
+	private static void serverJar(File installation, String... bootInfLibJars) throws Exception {
+		File jar = new File(installation, "lib/server/rb-server.jar");
+		jar.getParentFile().mkdirs();
+		try (ZipOutputStream out = new ZipOutputStream(new FileOutputStream(jar))) {
+			out.putNextEntry(new ZipEntry("BOOT-INF/classes/application.properties"));
+			out.closeEntry();
+			for (String name : bootInfLibJars) {
+				out.putNextEntry(new ZipEntry("BOOT-INF/lib/" + name));
+				out.closeEntry();
+			}
+		}
 	}
 
 	private static void git(File repo, String... args) throws Exception {

@@ -1,0 +1,11 @@
+espeak-ng in the Agora's voice worker image: two builds, both under the GNU General Public License, version 3 or
+(at your option) any later version. GPL-3.0.txt holds the licence's text. Their sources:
+
+  espeak-ng 1.51: Debian 12's espeak-ng, espeak-ng-data and libespeak-ng1 packages, installed from Debian's archive
+    (1.51+dfsg-10+deb12u2 when this was written; "dpkg -s espeak-ng" in the image shows the one it holds).
+    Source: https://packages.debian.org/source/bookworm/espeak-ng ("apt-get source espeak-ng");
+    upstream: https://github.com/espeak-ng/espeak-ng
+
+  libespeak-ng 1.52.0.1, in /opt/piper with Piper 2023.11.14-2 (https://github.com/rhasspy/piper/releases/tag/2023.11.14-2):
+    built by piper-phonemize (https://github.com/rhasspy/piper-phonemize) from the rhasspy/espeak-ng fork, at the
+    commit piper-phonemize's build pins: https://github.com/rhasspy/espeak-ng/archive/0f65aa301e0d6bae5e172cc74197d32a6182200f.zip

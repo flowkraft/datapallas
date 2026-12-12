@@ -232,6 +232,8 @@ RUN perl -0777 -pi -e 's#<host\b[^>]*>\s*localhost\s*</host>#<host>mailhog</host
 
 # Copy built artifacts from build stages
 COPY --from=frontend-build /app/frend/dist /app/lib/frend
+# the web app's third-party licences next to the others (lib/license/frend/ReadMe.txt)
+COPY --from=frontend-build /app/frend/dist/3rdpartylicenses.txt /app/lib/license/frend/3rdpartylicenses.txt
 # Copy rb-webcomponents assets built during frontend build into tools for runtime serving
 COPY --from=frontend-build /app/rb-webcomponents/dist /app/tools/rb-webcomponents
 COPY --from=backend-build /app/bkend/reporting/target/dependencies /app/lib/burst

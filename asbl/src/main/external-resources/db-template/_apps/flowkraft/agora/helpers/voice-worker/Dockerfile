@@ -9,6 +9,10 @@ COPY package.json ./
 RUN npm install --omit=dev
 COPY start.sh ./
 COPY src ./src
+# espeak-ng (Debian's) and Piper's own libespeak-ng are GPL-3.0: the image carries the licence's text (Debian's copy of
+# the FSF text) and where their sources are
+COPY licenses ./licenses
+RUN cp /usr/share/common-licenses/GPL-3 ./licenses/GPL-3.0.txt
 USER node
 ENV NODE_ENV=production
 CMD ["sh", "start.sh"]

@@ -1,0 +1,24 @@
+The Piper voices the Agora's voice worker offers (rhasspy/piper-voices v1.0.0, https://huggingface.co/rhasspy/piper-voices),
+downloaded at their first use. Each voice's dataset and licence, as its model card gives them:
+
+  en_US-amy-medium                    https://github.com/MycroftAI/mimic3-voices (licence: see the URL)
+  en_US-kristin-medium                LibriVox recordings, https://librivox.org (public domain)
+  en_US-joe-medium                    https://github.com/NabuCasa/voice-datasets (CC0)
+  en_US-john-medium                   LibriVox recordings, https://librivox.org (public domain)
+  en_US-bryce-medium                  public domain
+  en_US-norman-medium                 LibriVox recordings, https://librivox.org (public domain)
+  en_GB-alba-medium                   https://datashare.ed.ac.uk/handle/10283/3270 (CC BY 4.0)
+  en_GB-jenny_dioco-medium            https://github.com/dioco-group/jenny-tts-dataset (licence: see the URL)
+  en_GB-cori-medium                   LibriVox recordings, https://librivox.org (public domain)
+  en_GB-alan-medium                   https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low (licence: see the URL)
+  en_GB-northern_english_male-medium  http://www.openslr.org/83/ (CC BY-SA 4.0)
+  ro_RO-mihai-medium                  https://github.com/NabuCasa/voice-datasets (CC0)
+
+Credits:
+  - en_GB-alba-medium is trained on the speech data published by the University of Edinburgh at
+    https://datashare.ed.ac.uk/handle/10283/3270, under the Creative Commons Attribution 4.0 licence
+    (https://creativecommons.org/licenses/by/4.0/).
+  - en_GB-northern_english_male-medium is trained on OpenSLR's data set SLR83 (http://www.openslr.org/83/), under the
+    Creative Commons Attribution-ShareAlike 4.0 licence (https://creativecommons.org/licenses/by-sa/4.0/).
+  - en_GB-jenny_dioco-medium is the voice "Jenny (Dioco)", trained on the Jenny TTS dataset by Dioco
+    (https://github.com/dioco-group/jenny-tts-dataset).

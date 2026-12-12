@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -61,6 +63,8 @@ public final class PackageCheck {
 	static final List<Pattern> MADE_BY_THE_BUILD = Collections.unmodifiableList(Arrays.asList(
 			// the jars, the Server's web app, the web components
 			Pattern.compile("lib/(burst|server)/[^/]+\\.jar"), Pattern.compile("lib/frend/.+"),
+			// the licence lists of those jars (Maven's license plugin) and of the web app's libraries (Angular)
+			Pattern.compile("lib/license/(server/)?THIRD-PARTY\\.txt"), Pattern.compile("lib/license/frend/3rdpartylicenses\\.txt"),
 			Pattern.compile("tools/rb-webcomponents/.+"),
 			// the image compiles the Jasper legacy analyzer (Dockerfile)
 			Pattern.compile("tools/jasper-legacy/internal/analyze/classes/.+"),
@@ -163,13 +167,109 @@ public final class PackageCheck {
 		return false;
 	}
 
-	/** The end of a pack: the installation folder against the checkout's tracked template files. */
+	/**
+	 * The end of a pack: the installation folder against the checkout's tracked template files, then its jars
+	 * against lib/license's lists ({@link #assertEveryJarHasALicence}).
+	 */
 	public static void assertNothingExtra(File installationFolder, File repoTop) throws Exception {
 		Result result = check(filesUnder(installationFolder.toPath()), trackedTemplatePaths(repoTop, null));
 		String report = result.report(installationFolder.getPath(), false);
 		System.out.println(report);
 		if (!result.passes())
 			throw new IllegalStateException(report);
+		assertEveryJarHasALicence(installationFolder);
+	}
+
+	/** lib/burst's licence list, and that of the jars inside rb-server.jar (lib/license/ReadMe.txt). */
+	static final String BURST_JARS_LIST = "lib/license/THIRD-PARTY.txt";
+	static final String SERVER_JARS_LIST = "lib/license/server/THIRD-PARTY.txt";
+
+	private static final String BOOT_INF_LIB = "BOOT-INF/lib/";
+
+	/** A list entry: "(licence) name (groupId:artifactId:version - url)". */
+	private static final Pattern LIST_ENTRY = Pattern.compile("\\(([^:()\\s]+):([^:()\\s]+):([^:()\\s]+) - ");
+
+	/** The licence check: fails the pack when a third-party jar has no entry with a known licence in its list. */
+	public static void assertEveryJarHasALicence(File installationFolder) throws IOException {
+		List<String> missing = jarsWithoutALicence(installationFolder);
+		String report = "LICENCE CHECK " + installationFolder.getPath() + ": "
+				+ (missing.isEmpty() ? "every third-party jar has a licence entry in lib/license"
+						: missing.size() + " jars have no licence entry in lib/license:\n    " + String.join("\n    ", missing))
+				+ "\nLICENCE_CHECK=" + (missing.isEmpty() ? "PASS" : "FAIL");
+		System.out.println(report);
+		if (!missing.isEmpty())
+			throw new IllegalStateException(report);
+	}
+
+	/**
+	 * The third-party jars a pack ships without an entry with a known licence in lib/license's list of their folder,
+	 * which the package build writes from Maven (NoExeAssembler): lib/burst's in {@link #BURST_JARS_LIST}, those inside
+	 * lib/server/rb-server.jar in {@link #SERVER_JARS_LIST}. DataPallas's own rb-*.jar are not third-party. Empty when
+	 * every jar has one, and for a pack with no jars (the Docker zip).
+	 */
+	public static List<String> jarsWithoutALicence(File installationFolder) throws IOException {
+		List<String> missing = new ArrayList<>();
+		String[] burstJars = new File(installationFolder, "lib/burst").list((folder, name) -> name.endsWith(".jar"));
+		if (burstJars != null)
+			missing.addAll(jarsWithoutALicence("lib/burst/", Arrays.asList(burstJars), installationFolder, BURST_JARS_LIST));
+		File serverJar = new File(installationFolder, "lib/server/rb-server.jar");
+		if (serverJar.isFile()) {
+			List<String> serverJars = new ArrayList<>();
+			try (ZipFile zip = new ZipFile(serverJar)) {
+				for (Enumeration<? extends ZipEntry> entries = zip.entries(); entries.hasMoreElements();) {
+					String name = entries.nextElement().getName();
+					if (name.startsWith(BOOT_INF_LIB) && name.endsWith(".jar") && name.indexOf('/', BOOT_INF_LIB.length()) < 0)
+						serverJars.add(name.substring(BOOT_INF_LIB.length()));
+				}
+			}
+			missing.addAll(jarsWithoutALicence("lib/server/rb-server.jar!/" + BOOT_INF_LIB, serverJars, installationFolder,
+					SERVER_JARS_LIST));
+		}
+		return missing;
+	}
+
+	private static List<String> jarsWithoutALicence(String shownFolder, Collection<String> jarNames,
+			File installationFolder, String listPath) throws IOException {
+		File list = new File(installationFolder, listPath);
+		Set<String> licensed = list.isFile()
+				? licensedJarNames(Files.readAllLines(list.toPath(), StandardCharsets.UTF_8))
+				: Collections.<String>emptySet();
+		List<String> missing = new ArrayList<>();
+		for (String jar : new TreeSet<>(jarNames))
+			if (!jar.startsWith("rb-") && !hasLicence(jar.substring(0, jar.length() - ".jar".length()), licensed))
+				missing.add(shownFolder + jar + (list.isFile() ? "" : " (" + listPath + " is missing)"));
+		return missing;
+	}
+
+	/** The jar names (artifactId-version) a list gives a known licence; an "(Unknown license)" entry gives none. */
+	static Set<String> licensedJarNames(List<String> listLines) {
+		Set<String> names = new HashSet<>();
+		for (String line : listLines) {
+			if (line.trim().startsWith("(Unknown license)"))
+				continue;
+			Matcher entry = LIST_ENTRY.matcher(line);
+			String jarName = null;
+			while (entry.find())
+				jarName = entry.group(2) + "-" + entry.group(3);
+			if (jarName != null)
+				names.add(jarName);
+		}
+		return names;
+	}
+
+	/** A jar's name without ".jar" against the licensed artifactId-version names. */
+	static boolean hasLicence(String name, Set<String> licensed) {
+		// spring-boot-maven-plugin adds its own tools jar to rb-server.jar: part of Spring Boot, under Spring Boot's licence
+		if (name.startsWith("spring-boot-jarmode-tools-"))
+			name = "spring-boot-" + name.substring("spring-boot-jarmode-tools-".length());
+		boolean versionless = !name.matches(".*-[0-9].*");
+		for (String licensedName : licensed)
+			// the same name; a classifier after it (artifactId-version-classifier); a jar the pack renames without its
+			// version (ant-launcher.jar)
+			if (licensedName.equals(name) || name.startsWith(licensedName + "-")
+					|| versionless && licensedName.matches(Pattern.quote(name) + "-[0-9].*"))
+				return true;
+		return false;
 	}
 
 	/** The template paths git tracks, relative to their template folder: of the checkout, or of a commit. */

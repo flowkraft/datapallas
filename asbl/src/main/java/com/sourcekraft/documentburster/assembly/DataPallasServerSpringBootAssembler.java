@@ -66,6 +66,10 @@ public class DataPallasServerSpringBootAssembler extends AbstractAssembler {
 		FileUtils.copyDirectory(new File(Utils.getTopProjectFolderPath() + "/frend/reporting/dist"),
 				new File(frontEndFolderPath));
 
+		// the web app's third-party licences (Angular's extractLicenses) next to the others, in lib/license/frend
+		FileUtils.copyFile(new File(Utils.getTopProjectFolderPath() + "/frend/reporting/dist/3rdpartylicenses.txt"),
+				new File(packageDirPath + "/" + this.topFolderName + "/lib/license/frend/3rdpartylicenses.txt"));
+
 		System.out.println(
 				"------------------------------------- DONE_04:DataPallasServer copy 'frontent' web app (compiled) ... -------------------------------------");
 
@@ -121,6 +125,7 @@ public class DataPallasServerSpringBootAssembler extends AbstractAssembler {
 
 		// the compiled Angular app always bootstraps from the <app-root> element
 		assertThat(content.contains("app-root")).isTrue();
+		assertThat(new File(verifyDirPath + "/" + this.topFolderName + "/lib/license/frend/3rdpartylicenses.txt")).isFile();
 
 		System.out.println(
 				"------------------------------------- VERIFIED_04:DataPallasServer copy 'frontent' web app (compiled) ... -------------------------------------");
