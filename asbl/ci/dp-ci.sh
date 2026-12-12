@@ -1745,6 +1745,9 @@ e2e_stacks_down() {
 # last 10: on 2026-12-10 the Agora's voice worker died of SIGILL every 30 s there (no AVX in the VM's nested WSL2),
 # 10 dumps of about 767 MB, 7.06 GB of C:. Those dumps go too (owner, 2026-12-10: "yes, tell the run to add the
 # cleanup"), the dump files only; one line says what was freed.
+# A DataPallas.exe start that fails leaves its unpacked app behind, NSIS's ns*.tmp folder in %TEMP%, 0.33 GB each (fix
+# round 1's report, 16.7.4). Those folders go too, straight in %TEMP% only, except one a running DataPallas.exe uses: a
+# running program inside it, or made since such a start (a start still unpacking). One line says what was freed.
 win_temp_clean() {
   win_ps 2>&1 <<'PS' | tr -d '\r'
 $left = @(Get-ChildItem -Path $env:TEMP -Directory -Filter 'playwright-artifacts-*' -ErrorAction SilentlyContinue)
@@ -1756,6 +1759,15 @@ $dumps | Remove-Item -Force -ErrorAction SilentlyContinue
 $gone = @($dumps | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
 $gb = [math]::Round(($gone | Measure-Object -Property Length -Sum).Sum / 1GB, 2)
 "WIN_WSL_CRASHES_FREED=$($gone.Count) files, $gb GB"
+$exes = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | ForEach-Object { $_.ExecutablePath } | Where-Object { $_ })
+$since = Get-CimInstance Win32_Process -Filter "Name='DataPallas.exe'" -ErrorAction SilentlyContinue | Sort-Object CreationDate | Select-Object -First 1 -ExpandProperty CreationDate
+$ns = @(Get-ChildItem -Path $env:TEMP -Directory -Filter 'ns*.tmp' -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'ns*.tmp' } | Where-Object {
+  $in = $_.FullName + '\'; -not ($exes | Where-Object { $_.StartsWith($in, [StringComparison]::OrdinalIgnoreCase) }) -and -not ($since -and $_.CreationTime -ge $since) })
+$nsBytes = @{}; foreach ($d in $ns) { $nsBytes[$d.FullName] = [int64](Get-ChildItem -LiteralPath $d.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum }
+$ns | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+$nsGone = @($ns | Where-Object { -not (Test-Path -LiteralPath $_.FullName) })
+$nsGb = [math]::Round((@($nsGone | ForEach-Object { $nsBytes[$_.FullName] }) | Measure-Object -Sum).Sum / 1GB, 2)
+"WIN_NS_TMP_FREED=$($nsGone.Count) folders, $nsGb GB"
 PS
 }
 
