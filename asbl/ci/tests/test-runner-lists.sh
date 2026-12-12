@@ -311,10 +311,11 @@ check "6: runner 2 red (2 failed): the lane red, failed=2 exit=1, runner 2 named
     [ "$(grep -c "^  runner 2: .*(failed, " "$2")" = 2 ] && ! grep -q "^PIPELINE_RESULT=SUCCESS" "$2"' _ "$RC" "$M"
 OUT=$($TOOL merge 4 "$SCRATCH/red/notrun-e2e.log" "${RL[0]}" - "${RL[2]}" "${RL[3]}" 2>&1); RC=$?
 M="$SCRATCH/red/notrun-e2e.log"
-check "6: runner 2 never ran: the lane red, its 7 files NOT_RUN in the log and in the report's errors" \
-  bash -c '[ "$1" = 1 ] && grep -q "^E2E_RUNNER 2 log=none result=NOT_RUN (never ran) files=7: specs/" "$2" &&
+N2=$(grep -c . "$SCRATCH/files-4-2")   # runner 2's files in the lists, a file placed there later included
+check "6: runner 2 never ran: the lane red, its $N2 files NOT_RUN in the log and in the report's errors" \
+  bash -c '[ "$1" = 1 ] && grep -q "^E2E_RUNNER 2 log=none result=NOT_RUN (never ran) files=$3: specs/" "$2" &&
     grep -q "^E2E_RESULT .* exit=1 target=web$" "$2" && grep -q "^E2E_RUNNERS_RED 2 (never ran)$" "$2" &&
-    python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"errors\"]; sys.exit(0 if len(e) == 1 and \"runner 2 of 4 never ran\" in e[0][\"message\"] and \"apps-agora.spec.ts\" in e[0][\"message\"] else 1)" "${2%.log}-playwright.json"' _ "$RC" "$M"
+    python3 -c "import json,sys; e=json.load(open(sys.argv[1]))[\"errors\"]; sys.exit(0 if len(e) == 1 and \"runner 2 of 4 never ran\" in e[0][\"message\"] and \"apps-agora.spec.ts\" in e[0][\"message\"] else 1)" "${2%.log}-playwright.json"' _ "$RC" "$M" "$N2"
 OUT=$($TOOL merge 4 "$SCRATCH/red/merged-e2e.log" "${RL[@]}" 2>&1); RC=$?
 check "6: a merged log there already: refused, nothing written" same "2 REFUSED" "$RC $(echo "$OUT" | cut -c1-7)"
 OUT=$($TOOL merge 4 "$SCRATCH/red/three-e2e.log" "${RL[0]}" "${RL[1]}" "${RL[2]}" 2>&1); RC=$?

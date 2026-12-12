@@ -10,6 +10,7 @@ import { electronBeforeAfterAllTest } from '../utils/common-setup';
 import { Helpers } from '../utils/helpers';
 import { SelfServicePortalsTestHelper } from './areas/self-service-portals-test-helper';
 import { ScriptBook, ScriptedAiProvider } from './scripted-ai-provider';
+import { KiloAsked, KiloCode } from './kilo-code';
 import {
   AGORA_APP_ID,
   AGORA_BASE_URL,
@@ -66,6 +67,8 @@ const FluentTesterBase = FluentTester as unknown as new (window: Page) => Fluent
 export class FluentTesterAgora extends FluentTesterBase {
   /** The chat box's size noted by noteChatBoxSize(). */
   private notedBox: { w: number; h: number } | null = null;
+  /** Kilo Code's last run, by askInKilo(). */
+  private kiloAsked: KiloAsked | null = null;
 
   constructor(window: Page, private readonly outside: OutsideCalls | null = null) {
     super(window);
@@ -489,6 +492,35 @@ export class FluentTesterAgora extends FluentTesterBase {
   public noOutsideCallsSoFar(): FluentTesterAgora {
     return this.step(async () => {
       expect(this.outside?.refused ?? [], 'the browser asked hosts outside the Agora').toEqual([]);
+    });
+  }
+
+  // ── Kilo Code, in Code Server ────────────────────────────────────────────────────────────────────────────────────
+
+  /** Asks this agent in Kilo Code: Kilo's CLI in the Code Server container, as its chat panel runs it (kilo-code.ts). */
+  public askInKilo(agent: string, text: string): FluentTesterAgora {
+    return this.step(async () => {
+      this.kiloAsked = await KiloCode.ask(agent, text);
+    });
+  }
+
+  /** Kilo's last answer contains this text, with no error. */
+  public kiloAnswerShouldContain(text: string): FluentTesterAgora {
+    return this.step(async () => {
+      const asked = this.kiloAsked;
+      if (!asked) throw new Error('kiloAnswerShouldContain: askInKilo() first');
+      expect(asked.errors, "Kilo's errors").toEqual([]);
+      expect(asked.answer, "Kilo's answer").toContain(text);
+    });
+  }
+
+  /** Kilo asked the Agora only: its last run's log names no call of its own outside, and it saved no models.dev catalogue. */
+  public kiloCalledNothingOutside(): FluentTesterAgora {
+    return this.step(async () => {
+      const asked = this.kiloAsked;
+      if (!asked) throw new Error('kiloCalledNothingOutside: askInKilo() first');
+      expect(KiloCode.outsideCalls(asked.log), 'Kilo called outside the Agora').toEqual([]);
+      expect(KiloCode.catalogueFetched(), `Kilo fetched models.dev's catalogue (${KiloCode.CATALOGUE})`).toBe(false);
     });
   }
 
