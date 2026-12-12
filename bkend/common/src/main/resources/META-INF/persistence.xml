@@ -300,8 +300,8 @@
 			com.sourcekraft.documentburster.common.db.northwind.entities.Territory</class>
 		<properties>
 			<!-- Placeholders -->
-			<property name="jakarta.persistence.jdbc.driver"
-				value="com.ibm.db2.jcc.DB2Driver" />
+			<!-- No driver class: IBM's Db2 driver is downloaded at its first use and loaded apart (JdbcDrivers), so
+				Hibernate reaches it by the URL, through DriverManager. -->
 			<property name="jakarta.persistence.jdbc.url"
 				value="jdbc:db2://localhost:50000/NORTHWND;currentSchema=DB2INST1" /> <!-- DB name
 			often uppercase -->

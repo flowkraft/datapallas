@@ -89,7 +89,6 @@
 		<oracle-jdbc.version>23.9.0.25.07</oracle-jdbc.version>
 		<mariadb-jdbc.version>3.5.5</mariadb-jdbc.version>
 		<postgresql-jdbc.version>42.7.7</postgresql-jdbc.version>
-		<ibmdb2-jdbc.version>12.1.2.0</ibmdb2-jdbc.version>
 
 		<lettuce.version>7.4.0.RELEASE</lettuce.version>
 
@@ -433,11 +432,6 @@
 				<groupId>org.postgresql</groupId>
 				<artifactId>postgresql</artifactId>
 				<version>${postgresql-jdbc.version}</version>
-			</dependency>
-			<dependency>
-				<groupId>com.ibm.db2</groupId>
-				<artifactId>jcc</artifactId>
-				<version>${ibmdb2-jdbc.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>io.lettuce</groupId>

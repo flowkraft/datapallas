@@ -293,3 +293,6 @@ asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/agents-headqu
 # Likewise the Actions window's file (shared-lobby/actions/agent-actions.json), copied from the starter the product ships
 # (ui-startpage/src/agents-lc/_shared/actions/, tracked) and edited by its Edit actions.
 asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/agents-headquarter/shared-lobby/actions/
+
+# IBM's Db2 driver, downloaded at the first Db2 use into an installation's db/jdbc-drivers (JdbcDrivers): never committed
+**/db/jdbc-drivers/

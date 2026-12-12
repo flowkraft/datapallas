@@ -91,7 +91,7 @@ public class DatabaseConnectionManager implements AutoCloseable {
 		settings.databaseserver.ensureDriverAndUrl();
 
 		String driverClass = getDriverClass(settings.databaseserver.type);
-		Class.forName(driverClass);
+		JdbcDrivers.load(driverClass);
 
 		// Decrypt password at the exact moment of use — never store plaintext
 		String decryptedPassword = settings.databaseserver.userpassword;
@@ -194,7 +194,10 @@ public class DatabaseConnectionManager implements AutoCloseable {
 		// System.out.println("connSettings.databaseserver.driver: " +
 		// connSettings.databaseserver.driver);
 
-		config.setDriverClassName(connSettings.databaseserver.driver);
+		// A driver downloaded at its first use (Db2) is not on DataPallas's classpath, so Hikari could not load it by its
+		// name: Hikari then finds it by the URL, through DriverManager (JdbcDrivers).
+		if (JdbcDrivers.load(connSettings.databaseserver.driver))
+			config.setDriverClassName(connSettings.databaseserver.driver);
 		config.setJdbcUrl(connSettings.databaseserver.url);
 		config.setUsername(connSettings.databaseserver.userid);
 

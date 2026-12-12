@@ -110,7 +110,9 @@ public class ScriptedReporter extends AbstractReporter {
 							.duckDbProperties(dbs.url, null, null);
 					dbSql = Sql.newInstance(dbs.url, duckProps, dbs.driver);
 				} else {
-					dbSql = Sql.newInstance(dbs.url, dbs.userid, decryptedPassword, dbs.driver);
+					// JdbcDrivers loads the driver (Db2's is downloaded at its first use); Sql connects by the URL
+					com.sourcekraft.documentburster.common.db.JdbcDrivers.load(dbs.driver);
+					dbSql = Sql.newInstance(dbs.url, dbs.userid, decryptedPassword);
 				}
 				SqlExecutor.timeLimit(dbSql, statementTimeoutSeconds);
 				ctx.dbSql = dbSql;

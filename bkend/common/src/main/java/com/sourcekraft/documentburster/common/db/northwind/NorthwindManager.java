@@ -452,7 +452,7 @@ public class NorthwindManager implements AutoCloseable {
 			DriverManager.setLoginTimeout(5);
 
 			// Attempt a full JDBC connection
-			try (Connection connection = DriverManager.getConnection(jdbcUrl, getUsername(vendor),
+			try (Connection connection = connect(jdbcUrl, getUsername(vendor),
 					getPassword(vendor))) {
 
 				log.info("[" + vendor + "] Connection established, checking validity");
@@ -475,7 +475,7 @@ public class NorthwindManager implements AutoCloseable {
 	 * responsible for closing the connection.
 	 */
 	public Connection getConnection(DatabaseVendor vendor) throws Exception {
-		return DriverManager.getConnection(getJdbcUrl(vendor), getUsername(vendor), getPassword(vendor));
+		return connect(getJdbcUrl(vendor), getUsername(vendor), getPassword(vendor));
 	}
 
 	/**
@@ -494,6 +494,12 @@ public class NorthwindManager implements AutoCloseable {
 	 */
 	public void setJdbcOverride(DatabaseVendor vendor, String jdbcUrl, String user, String password) {
 		jdbcOverrides.put(vendor, new String[] { jdbcUrl, user, password });
+	}
+
+	/** DriverManager's connection; a driver downloaded at its first use (Db2) is loaded first (JdbcDrivers). */
+	private static Connection connect(String url, String user, String password) throws SQLException {
+		com.sourcekraft.documentburster.common.db.JdbcDrivers.loadForUrl(url);
+		return DriverManager.getConnection(url, user, password);
 	}
 
 	public String getJdbcUrl(DatabaseVendor vendor) {
@@ -659,7 +665,7 @@ public class NorthwindManager implements AutoCloseable {
 	private Connection openAcademyPostgresDatabase(DatabaseVendor vendor) throws SQLException {
 
 		String northwindUrl = getJdbcUrl(vendor);
-		try (Connection northwind = DriverManager.getConnection(northwindUrl, getUsername(vendor),
+		try (Connection northwind = connect(northwindUrl, getUsername(vendor),
 				getPassword(vendor)); Statement st = northwind.createStatement()) {
 			boolean exists;
 			try (ResultSet rs = st.executeQuery(
@@ -690,7 +696,7 @@ public class NorthwindManager implements AutoCloseable {
 		String path = (query < 0) ? northwindUrl : northwindUrl.substring(0, query);
 		String academyUrl = path.substring(0, path.lastIndexOf('/') + 1) + ACADEMY_DATABASE
 				+ ((query < 0) ? "" : northwindUrl.substring(query));
-		return DriverManager.getConnection(academyUrl, getUsername(vendor), getPassword(vendor));
+		return connect(academyUrl, getUsername(vendor), getPassword(vendor));
 	}
 
 	public void initializeDatabaseWithGenerator(DatabaseVendor vendor, Path hostDataPath) throws Exception {
@@ -776,6 +782,9 @@ public class NorthwindManager implements AutoCloseable {
 
         try {
             Map<String, String> props = getJpaProperties(vendor, true);
+            // Db2's driver is downloaded at its first use and loaded apart, so persistence.xml names no driver for
+            // Db2 and Hibernate reaches it by the URL, through DriverManager.
+            com.sourcekraft.documentburster.common.db.JdbcDrivers.loadForUrl(props.get("jakarta.persistence.jdbc.url"));
 
             // For DB2, set default schema explicitly (optional but safer)
             if (vendor == DatabaseVendor.DB2) {
@@ -839,7 +848,7 @@ public class NorthwindManager implements AutoCloseable {
     }
 	
 	private boolean northwindExistsInDatabase(DatabaseVendor vendor) {
-		try (Connection conn = DriverManager.getConnection(
+		try (Connection conn = connect(
 				getJdbcUrl(vendor), getUsername(vendor), getPassword(vendor))) {
 			try (ResultSet rs = conn.getMetaData().getTables(
 					null, null, "Customers", new String[]{"TABLE"})) {
@@ -914,7 +923,7 @@ public class NorthwindManager implements AutoCloseable {
 	}
 
 	public String getDatabaseVersion(DatabaseVendor vendor) throws Exception {
-		try (Connection conn = DriverManager.getConnection(getJdbcUrl(vendor), getUsername(vendor),
+		try (Connection conn = connect(getJdbcUrl(vendor), getUsername(vendor),
 				getPassword(vendor))) {
 			return conn.getMetaData().getDatabaseProductVersion();
 		}
@@ -922,7 +931,7 @@ public class NorthwindManager implements AutoCloseable {
 
 	public boolean testDatabaseConnection(DatabaseVendor vendor) throws Exception {
 
-		try (Connection conn = DriverManager.getConnection(getJdbcUrl(vendor), getUsername(vendor),
+		try (Connection conn = connect(getJdbcUrl(vendor), getUsername(vendor),
 				getPassword(vendor))) {
 			return conn.isValid(2); // Timeout in seconds
 		}
@@ -931,7 +940,7 @@ public class NorthwindManager implements AutoCloseable {
 	public List<String> getTableNames(DatabaseVendor vendor) throws Exception {
 		List<String> tableNames = new ArrayList<>();
 
-		try (Connection conn = DriverManager.getConnection(getJdbcUrl(vendor), getUsername(vendor),
+		try (Connection conn = connect(getJdbcUrl(vendor), getUsername(vendor),
 				getPassword(vendor))) {
 			try (ResultSet rs = conn.getMetaData().getTables(null, null, "%", new String[] { "TABLE" })) {
 				while (rs.next()) {
@@ -944,7 +953,7 @@ public class NorthwindManager implements AutoCloseable {
 
 	public int getTableCount(DatabaseVendor vendor, String tableName) throws Exception {
 
-		try (Connection conn = DriverManager.getConnection(getJdbcUrl(vendor), getUsername(vendor),
+		try (Connection conn = connect(getJdbcUrl(vendor), getUsername(vendor),
 				getPassword(vendor))) {
 			try (Statement stmt = conn.createStatement();
 					ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM \"" + tableName + "\"")) {

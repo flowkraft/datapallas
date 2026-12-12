@@ -355,7 +355,10 @@ public class BurstingContext extends DumpToString {
 		} catch (Exception e) {
 			log.warn("Failed to decrypt database password for connection '{}': {}", connectionCode, e.getMessage());
 		}
-		Sql sql = Sql.newInstance(dbs.url, dbs.userid, decryptedPassword, dbs.driver);
+		// JdbcDrivers loads the driver (Db2's is downloaded at its first use and is not on the classpath, so Groovy's Sql
+		// could not load it by its class name); Sql connects by the URL.
+		com.sourcekraft.documentburster.common.db.JdbcDrivers.load(dbs.driver);
+		Sql sql = Sql.newInstance(dbs.url, dbs.userid, decryptedPassword);
 		SqlExecutor.timeLimit(sql, statementTimeoutSeconds);
 		namedDbSql.put(connectionCode, sql);
 		return sql;

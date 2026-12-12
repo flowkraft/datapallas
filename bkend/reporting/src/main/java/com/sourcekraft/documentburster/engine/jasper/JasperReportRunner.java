@@ -87,6 +87,7 @@ public class JasperReportRunner implements JasperRenderer {
 		try {
 			if (jdbcUrl != null && !jdbcUrl.isEmpty()) {
 				log.info("Connecting to database ...");
+				com.sourcekraft.documentburster.common.db.JdbcDrivers.loadForUrl(jdbcUrl); // a driver downloaded at its first use (Db2)
 				conn = DriverManager.getConnection(jdbcUrl, jdbcUser, jdbcPass != null ? jdbcPass : "");
 				print = JasperFillManager.getInstance(CONTEXT).fill(report, jasperParams, conn);
 			} else {
@@ -150,6 +151,7 @@ public class JasperReportRunner implements JasperRenderer {
 		Connection conn = null;
 		try {
 			if (jdbcUrl != null && !jdbcUrl.isEmpty()) {
+				com.sourcekraft.documentburster.common.db.JdbcDrivers.loadForUrl(jdbcUrl); // a driver downloaded at its first use (Db2)
 				conn = DriverManager.getConnection(jdbcUrl, jdbcUser, jdbcPass != null ? jdbcPass : "");
 				jasperParams.put(JRParameter.REPORT_CONNECTION, conn);
 			}

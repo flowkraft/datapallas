@@ -2725,6 +2725,7 @@ class GeneratedSqlAllVendorsTest {
 		Exception last = null;
 		for (int attempt = 1; attempt <= 30; attempt++) {
 			try {
+				com.sourcekraft.documentburster.common.db.JdbcDrivers.loadForUrl(jdbc[0]); // Db2's driver is downloaded at its first use
 				return DriverManager.getConnection(jdbc[0], jdbc[1], jdbc[2]);
 			} catch (Exception notYet) {
 				last = notYet;

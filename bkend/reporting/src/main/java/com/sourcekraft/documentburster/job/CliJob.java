@@ -720,7 +720,7 @@ public class CliJob {
 			com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionDatabaseSettings dbSettings =
 					connSettings.loadSettingsConnectionDatabaseByPath(connectionFilePath);
 			dbSettings.connection.databaseserver.ensureDriverAndUrl();
-			Class.forName(dbSettings.connection.databaseserver.driver);
+			com.sourcekraft.documentburster.common.db.JdbcDrivers.load(dbSettings.connection.databaseserver.driver);
 
 			String decryptedPassword = dbSettings.connection.databaseserver.userpassword;
 			try {
@@ -760,7 +760,7 @@ public class CliJob {
 			com.sourcekraft.documentburster.common.settings.model.DocumentBursterConnectionDatabaseSettings dbSettings =
 					connSettings.loadSettingsConnectionDatabaseByPath(connectionFilePath);
 			dbSettings.connection.databaseserver.ensureDriverAndUrl();
-			Class.forName(dbSettings.connection.databaseserver.driver);
+			com.sourcekraft.documentburster.common.db.JdbcDrivers.load(dbSettings.connection.databaseserver.driver);
 
 			String decryptedPassword = dbSettings.connection.databaseserver.userpassword;
 			try {

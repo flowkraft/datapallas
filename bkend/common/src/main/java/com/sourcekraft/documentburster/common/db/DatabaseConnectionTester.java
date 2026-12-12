@@ -37,7 +37,7 @@ public class DatabaseConnectionTester {
 		// try to re-load settings by code and fail for synthesized connections
 		// (e.g., built-in Northwind SQLite) that have no code/XML file.
 		dbSettings.connection.databaseserver.ensureDriverAndUrl();
-		Class.forName(dbSettings.connection.databaseserver.driver);
+		JdbcDrivers.load(dbSettings.connection.databaseserver.driver);
 
 		// Decrypt password at the exact moment of use — never store plaintext
 		String decryptedPassword = dbSettings.connection.databaseserver.userpassword;

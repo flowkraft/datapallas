@@ -268,7 +268,7 @@ public class DatabaseSchemaFetcher {
 
         try {
             log.debug("Loading JDBC driver: {}", settings.driver);
-            Class.forName(settings.driver);
+            JdbcDrivers.load(settings.driver);
             log.info("JDBC driver loaded successfully.");
         } catch (ClassNotFoundException e) {
             log.error("JDBC Driver ({}) not found. Ensure it's in the classpath.", settings.driver, e);
