@@ -135,6 +135,9 @@ RUN install-ext realDestroyer.org-vscode
 # and telemetry.
 RUN install-ext kilocode.Kilo-Code@7.8.40
 COPY kilo/ /root/.config/kilo/
+# Kilo calls nothing by itself (kilo/kilo.jsonc says how). The models.dev catalogue it fetches at each start has no
+# switch in its config, only this one: Kilo then uses the catalogue it carries.
+ENV KILO_DISABLE_MODELS_FETCH=1
 COPY code-server/User/settings.json /root/.local/share/code-server/User/settings.json
 
 # Claude Code is not in the image: with CODE_SERVER_INSTALL_CLAUDE_CODE=yes (commented out in the Agora's compose file)

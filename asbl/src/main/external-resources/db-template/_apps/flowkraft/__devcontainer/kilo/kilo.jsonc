@@ -32,6 +32,13 @@
   // Kilo never edits files here (its tools are denied in every agent file): no snapshots of the workspace.
   "snapshot": false,
   "lsp": false,
+  // Kilo calls nothing by itself, as the rest of Code Server: only the provider above. No other provider (Kilo's own
+  // gateway would fetch its model list at each start), no telemetry (PostHog), no sharing, no update check. The image
+  // also sets KILO_DISABLE_MODELS_FETCH=1 (Dockerfile.code-server): the models.dev catalogue has no switch here.
+  "enabled_providers": ["datapallas"],
+  "experimental": { "openTelemetry": false },
+  "share": "disabled",
+  "autoupdate": false,
   "agent": {
     // hide Kilo's own agents so the picker lists only the Agora's
     "code": { "disable": true },
