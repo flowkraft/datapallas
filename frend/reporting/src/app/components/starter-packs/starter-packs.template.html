@@ -4,7 +4,7 @@
 
   <!-- Intro paragraph -->
   <p class="text-base-content/60" style="margin-bottom: 15px; font-size: 0.95em;">
-    Each starter pack below launches a <strong>Northwind</strong> sample database — a realistic dataset with customers, orders, products, and employees — preloaded into a different database engine. Use them to quickly learn how DataPallas connects to, queries, and generates reports from each supported database vendor.
+    The starter packs below are sample databases that help with learning. Each one launches a <strong>Northwind</strong> sample database — a realistic dataset with customers, orders, products, and employees — preloaded into a different database engine. Use them to quickly learn how DataPallas connects to, queries, and generates reports from each supported database vendor.
   </p>
 
   <!-- Header Row: Title, Search, Tags, Refresh -->
@@ -228,6 +228,12 @@
                   >{{ failure }}</span>
               }
             </div>
+            <!-- The vendor's license, which starting the pack accepts: a link to read, no extra step -->
+            @if (pack.license) {
+              <small [id]="'packLicense_' + pack.id" class="text-base-content/60" style="display: block; margin-top: 6px;">
+                Starting this pack accepts <a [href]="pack.license.url" target="_blank" rel="noopener noreferrer" class="link">{{ pack.license.name }}</a>.
+              </small>
+            }
             <br/>
             <!-- Supabase website link + extended description (only for Supabase packs) -->
             @if (pack.target === 'supabase') {

@@ -16,6 +16,7 @@ export interface StarterPackDefinition {
   startCmd: string; // The command string expected by StarterPackCLI.java (including port if applicable)
   stopCmd: string; // The command string expected by StarterPackCLI.java
   tags?: string[]; // Keywords for filtering/categorization
+  license?: { name: string; url: string }; // The vendor's license, which starting the pack accepts (a link under the Start button)
 }
 
 @Injectable({
@@ -40,6 +41,7 @@ export class StarterPacksService {
       startCmd: 'system service database start northwind oracle 1521', // Start command with port
       stopCmd: 'system service database stop northwind oracle', // Stop command
       tags: ['database', 'northwind', 'oracle'],
+      license: { name: "Oracle's license for Oracle Database XE", url: 'https://www.oracle.com/downloads/licenses/oracle-free-license.html' },
     },
     {
       id: 'db-northwind-sqlserver',
@@ -52,6 +54,8 @@ export class StarterPacksService {
       startCmd: 'system service database start northwind sqlserver 1433', // Start command with port
       stopCmd: 'system service database stop northwind sqlserver', // Stop command
       tags: ['database', 'northwind', 'sqlserver'],
+      // The link SQL Server's own setup (mssql-conf) gives for its license terms
+      license: { name: "Microsoft's license terms for SQL Server Express", url: 'https://go.microsoft.com/fwlink/?LinkId=2104294' },
     },
     {
       id: 'db-northwind-db2',
@@ -64,6 +68,8 @@ export class StarterPacksService {
       startCmd: 'system service database start northwind db2 50000', // Start command with port
       stopCmd: 'system service database stop northwind db2', // Stop command
       tags: ['database', 'northwind', 'ibmdb2'],
+      // The terms IBM's Docker Hub page for the Db2 Community Edition image links to
+      license: { name: "IBM's license for Db2 Community Edition", url: 'https://www-03.ibm.com/software/sla/sladb.nsf/displaylis/8F5B48B9F5DF2BD1852586FC0062FBF0?OpenDocument' },
     },
     {
       id: 'db-northwind-postgres', // Unique ID for this specific instance

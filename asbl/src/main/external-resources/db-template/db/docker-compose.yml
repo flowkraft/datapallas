@@ -69,7 +69,7 @@ services:
     environment:
       ACCEPT_EULA: Y
       MSSQL_SA_PASSWORD: ${SQLSERVER_PASSWORD}
-      MSSQL_PID: Developer
+      MSSQL_PID: Express # free for any use; its size limits are far above the sample data's
       SQLSERVER_DB: ${SQLSERVER_DB:-Northwind}
     # Unlike POSTGRES_DB / MYSQL_DATABASE / DB2 DBNAME, the SQL Server image cannot create a database by itself,
     # so this creates Northwind as soon as SQL Server answers. The healthcheck connects to Northwind, so the
