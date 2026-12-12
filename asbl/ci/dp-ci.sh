@@ -308,7 +308,7 @@
 #       ready [docker]          the VM made ready, as every Windows run above starts, no person needed (win_vm_ready): Docker
 #                               Desktop restarted when it does not answer; its disk file shrunk when much of it is empty (images
 #                               and volumes compared before and after); WSL's crash dumps off in .wslconfig; Windows' 3-day
-#                               boot optimization of C: off (VM a); then exit 2 when C:
+#                               boot optimization of C: off (VMs a b c d); then exit 2 when C:
 #                               is still too full, with what fills it (3: an image or a volume gone). docker = only the restart.
 #                               Nothing is touched while a run uses the VM, or with DRY_RUN=yes.
 #       prereq e2e|docker-e2e|server-e2e|release
@@ -1805,7 +1805,7 @@ WIN_DOCKER_SHRINK_SHORT_GB=5
 WIN_DOCKER_ANSWER_SECS=180      # after some minutes with no container Docker Desktop stops its WSL; it took 60 s to wake up
 WIN_DOCKER_START_SECS=600
 WIN_DOCKER_SHRINK_SECS=3600
-WIN_BOOT_OPTIMIZE_OFF_VMS=a     # the owner's yes names VM a; another VM is added here ("a b") when the owner says so
+WIN_BOOT_OPTIMIZE_OFF_VMS="a b c d"   # the owner's yes names all four VMs; a VM not listed here is left as it is
 
 # win_ps_limited: the PowerShell the scripts below start with: a program run with a time limit, as a hung Docker never answers
 win_ps_limited() {
