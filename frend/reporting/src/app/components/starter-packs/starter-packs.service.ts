@@ -54,8 +54,9 @@ export class StarterPacksService {
       startCmd: 'system service database start northwind sqlserver 1433', // Start command with port
       stopCmd: 'system service database stop northwind sqlserver', // Stop command
       tags: ['database', 'northwind', 'sqlserver'],
-      // The link SQL Server's own setup (mssql-conf) gives for its license terms
-      license: { name: "Microsoft's license terms for SQL Server Express", url: 'https://go.microsoft.com/fwlink/?LinkId=2104294' },
+      // The terms of SQL Server 2019 Express, the edition the pack runs (db/docker-compose.yml). Microsoft has no web page
+      // for them, only this file; its older fwlink now opens the Standard edition's terms.
+      license: { name: "Microsoft's license terms for SQL Server Express", url: 'https://download.microsoft.com/download/a/3/8/a384a46f-4ece-4c24-817a-42d11db64a49/license_Expr.rtf' },
     },
     {
       id: 'db-northwind-db2',
