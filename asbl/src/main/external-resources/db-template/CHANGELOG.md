@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.7.4 - 2026-12-14
+
+### Changed
+
+- **The Agora starts fresh** — Its containers, images and volumes have new short names (`datapallas-agora-<short>`). An Agora set up with 16.7.3 starts on new, empty volumes, so its agents begin with no memory.
+- The Agora's first start sets up the agents faster.
+- Code Server no longer includes Claude Code; one commented line in the Agora's compose file installs it. Its image is much smaller.
+- MySQL connections use the MariaDB driver; the IBM Db2 driver is downloaded at the first Db2 connection.
+- The SQL Server starter pack runs the free Express edition.
+- A few English voices are no longer offered.
+
+### Fixed
+
+- The warning before deleting the Agora's volumes says the agents' memory is deleted too.
+
 ## 16.7.3 - 2026-12-10
 
 ### Added
