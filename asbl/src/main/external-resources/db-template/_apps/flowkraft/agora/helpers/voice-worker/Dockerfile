@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng ca-ce
 RUN curl -fsSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar -xz -C /opt && mkdir -p /models/piper && chown node:node /models/piper
 WORKDIR /app
 COPY package.json ./
-# the dependencies are pinned exactly in package.json (the asbl tree keeps no lockfiles, as the hub's own image)
+# the dependencies are pinned exactly in package.json (the asbl tree keeps no lockfiles; the hub's is the one exception)
 RUN npm install --omit=dev
 COPY start.sh ./
 COPY src ./src

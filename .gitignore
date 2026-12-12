@@ -43,6 +43,9 @@ asbl/**/pnpm-lock.yaml
 # reason; these two just make that deliberate rather than accidental.)
 !asbl/**/wp-plugins/datapallas-portal/composer.lock
 !asbl/**/next-playground/package-lock.json
+# The Agora's hub, for the same reason: its image installs from this file (npm ci). After a change to its package.json,
+# write it again under the Node of its Dockerfile: npm install --package-lock-only --legacy-peer-deps (node:22-alpine)
+!asbl/**/agora/ui-startpage/package-lock.json
 
 # IDE/tool cache files
 asbl/**/.php-cs-fixer.cache

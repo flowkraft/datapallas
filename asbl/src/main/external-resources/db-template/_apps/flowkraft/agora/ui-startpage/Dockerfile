@@ -8,16 +8,18 @@ FROM node:22-alpine AS deps
 RUN apk add --no-cache libc6-compat python3 make g++
 WORKDIR /app
 
-# Copy package files
-COPY package.json package-lock.json* ./
+# Copy package files. package-lock.json is tracked (the repo's .gitignore says how to write it again) and npm ci installs
+# exactly what it pins: every build installs the packages that were tested, not what package.json's ranges resolve to
+# that day
+COPY package.json package-lock.json ./
 # The npm cache lives in a BuildKit cache mount, so an install the layer cache cannot answer (a
-# changed package.json, a pruned builder) downloads only what is new instead of the whole dependency
+# changed lock file, a pruned builder) downloads only what is new instead of the whole dependency
 # tree again: it took 270 s of the 8 minutes this image needed on 2026-10-11, and 60 s with the
-# cache warm. The install command is unchanged, so what comes out is the same node_modules.
+# cache warm.
 # BuildKit is what builds this file everywhere it is built (Docker 23+, and every Compose v2).
 # better-sqlite3, which has no Alpine prebuild, is compiled here by its own install script - once,
 # for this image's own platform, which is why no stage below rebuilds it.
-RUN --mount=type=cache,target=/root/.npm,sharing=locked npm install --legacy-peer-deps
+RUN --mount=type=cache,target=/root/.npm,sharing=locked npm ci --legacy-peer-deps
 
 # Stage 2: Builder
 FROM node:22-alpine AS builder
