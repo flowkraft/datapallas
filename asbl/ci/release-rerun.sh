@@ -59,6 +59,9 @@
 #   bash asbl/ci/release-rerun.sh show [<kept folder>]   every failure of that execution (the newest kept folder when none is
 #        given), each with its last re-run: "verified green", "red again" or "not verified yet", and a note when a change
 #        that part ships came after it; then "ready for execution 2" or what is missing. It refuses nothing (exit 0).
+#        Step 1's lanes too, from the orchestrator run that kept that folder (its result.txt): each lane that ended FAIL
+#        or NOT_RUN, by the failed tests of its report, or whole when it has none (it stopped before its tests), each with
+#        its re-run line. The lane's own verdict on the commit (release-state.sh require step1.<lane>) makes it green.
 #   bash asbl/ci/release-rerun.sh lane <part> <report> <lane commit> <lane time>   a step 1 lane's run, red on the failures
 #        of <report>: each one with the newest re-run of that very test (never the whole set: a lane's set is not the
 #        light set) since <lane time>; exit 0 and LANE_RERUNS lines only when every one passed alone on a commit where
@@ -101,6 +104,7 @@ RELEASE_ARTIFACTS_DIR="${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}"
 RELEASE_RERUN_RECORD="${RELEASE_RERUN_RECORD:-$LOG_DIR/release-reruns.tsv}"
 RERUN_PACKS_DIR="${RERUN_PACKS_DIR:-$LOG_DIR/rerun-packs}"
 SERVER_IMAGE_REPO=flowkraft/datapallas-server
+STEP1_AUTH_FILE=specs/features/auth-authorization-server.spec.ts   # step 1's lane 2 (release-orchestrator.sh AUTH_SPEC)
 KEEP="bash $REPO/asbl/ci/release-keep.sh"
 case "${DRY_RUN:-no}" in yes|1) DRY=yes ;; no|0|"") DRY=no ;; *) echo "FAIL  DRY_RUN must be yes or no (got '$DRY_RUN')"; exit 2 ;; esac
 REBUILD="${REBUILD:-no}"
@@ -290,7 +294,8 @@ selection() {
 robot_name() { local t="${1#* :: }"; t="${t##* > }"; printf '%s' "$t" | sed "s|[^A-Za-z0-9 _.,:()'*?/-]|?|g"; }
 
 # results <part> <report> <test ids...>: one line per test, "<id>\tPASS|FAIL|NOT_RUN", read from the lane's report
-# (a Playwright .json, a Robot output.xml): PASS only when every run of it passed; NOT_RUN when the report has no such test
+# (a Playwright .json, a Robot output.xml): PASS only when every run of it passed; NOT_RUN when the report has no such test.
+# "<file> :: " (no title, a Playwright report) is that whole file: PASS only when every run of each of its tests passed
 results() {
   python3 - "$@" <<'PY'
 import json, sys, xml.etree.ElementTree as ET
@@ -313,7 +318,8 @@ except Exception:
 for i in ids:
     f, t = (i.split(' :: ', 1) + [''])[:2] if ' :: ' in i else ('', i)
     t = one(t.split(' > ')[-1])
-    st = [s for (sf, stt), v in seen.items() if stt == t and (not f or report.endswith('.xml') or sf == f) for s in v]
+    whole = bool(f) and not t and not report.endswith('.xml')
+    st = [s for (sf, stt), v in seen.items() if (sf == f if whole else stt == t and (not f or report.endswith('.xml') or sf == f)) for s in v]
     v = 'NOT_RUN' if not st else ('PASS' if all(s in ('expected', 'PASS') for s in st) else 'FAIL')
     print('%s\t%s' % (i, v))
 PY
@@ -391,13 +397,15 @@ print('yes\tit ended red on its %d failed test(s) alone (%d passed, each step be
 PY
 }
 
-# failure_state <part> <need> <id> <commit>: what the newest re-run covering a failure (of the part, of that test or of
-# the whole set, and for a build or pack step one that rebuilt it) says on <commit>: FS_WORD open (no re-run), red,
-# older (a change that part ships came after the re-run's commit, FS_WHY naming them) or green; FS_LINE its record line
+# failure_state <part> <need> <id> <commit> [lane]: what the newest re-run covering a failure (of the part, of that test,
+# of its whole file ("<file> :: ") or of the whole set, and for a build or pack step one that rebuilt it) says on <commit>:
+# FS_WORD open (no re-run), red, older (a change that part ships came after the re-run's commit, FS_WHY naming them) or
+# green; FS_LINE its record line. lane: a step 1 lane's failure, which a whole-set re-run does not cover (`lane` above)
 failure_state() {
-  local part="$1" need="$2" id="$3" commit="$4" rcommit rres bpart
+  local part="$1" need="$2" id="$3" commit="$4" set="*" rcommit rres bpart
   FS_WORD=open FS_WHY=""
-  FS_LINE=$(awk -F'\t' -v p="$part" -v i="$id" -v nd="$need" '$2 == p && ($3 == i || $3 == "*") && (nd == "" || $8 ~ /rebuilt/) { l = $0 } END { print l }' \
+  [ "${5:-}" != lane ] || set=""
+  FS_LINE=$(awk -F'\t' -v p="$part" -v i="$id" -v nd="$need" -v set="$set" '$2 == p && ($3 == i || (set != "" && $3 == set) || ($3 ~ / :: $/ && index(i, $3) == 1)) && (nd == "" || $8 ~ /rebuilt/) { l = $0 } END { print l }' \
     "$RELEASE_RERUN_RECORD" 2>/dev/null)
   [ -n "$FS_LINE" ] || return 0
   IFS=$'\t' read -r _ _ _ rcommit rres _ <<< "$FS_LINE"
@@ -623,9 +631,27 @@ run_part() {
   [ "$fail" = 0 ]
 }
 
+# show_state <part> <need> <id> <commit> [lane]: a failure's state lines (failure_state), counted in show_execution's
+# open, red, older or green
+show_state() {
+  local rtime rcommit rres rlog rbuild
+  failure_state "$@"
+  if [ "$FS_WORD" = open ]; then echo "     not verified yet${2:+ (a re-run that rebuilt it: REBUILD=yes)}"; open=$((open + 1)); return 0; fi
+  IFS=$'\t' read -r rtime _ _ rcommit rres rlog _ rbuild _ <<< "$FS_LINE"
+  if [ "$rres" = PASS ]; then echo "     verified green: re-run $rtime on ${rcommit:0:8} ($rbuild; log $rlog)"
+  else echo "     red again: re-run $rtime on ${rcommit:0:8}, $rres (log $rlog)"; red=$((red + 1)); return 0; fi
+  if [ "$FS_WORD" = older ]; then
+    echo "     note: older than a later shipped change (${rcommit:0:8}..${4:0:8}: $(printf '%s\n' $FS_WHY | sort -u | head -5 | paste -sd' ')${RR_NOTE:+; $RR_NOTE}): re-run it on the rebuilt part"
+    older=$((older + 1))
+  else
+    green=$((green + 1))
+  fi
+}
+
 # show_execution [<kept folder>]: `show` (USE above)
 show_execution() {
-  local folder head step kind id file title report part need rtime rcommit rres rlog rbuild n=0 green=0 red=0 open=0 older=0 other=0
+  local folder head step kind id file title report part need run lpart lverdict llog lreports lwhy lane target ok tests rep
+  local n=0 green=0 red=0 open=0 older=0 other=0
   folder="$(abs "${1:-$(ls -1dt "$RELEASE_ARTIFACTS_DIR"/*/ 2>/dev/null | head -1)}")"; folder="${folder%/}"
   [ -f "$folder/MANIFEST.txt" ] || { echo "SHOW   no kept execution in '${folder:-$RELEASE_ARTIFACTS_DIR}'"; return 0; }
   head=$(git rev-parse --verify -q "${RERUN_COMMIT:-HEAD}^{commit}") || { echo "SHOW   RERUN_COMMIT=$RERUN_COMMIT is no commit here"; return 0; }
@@ -638,18 +664,37 @@ show_execution() {
     if [ "$part" = - ]; then
       echo "     no re-run: not a test (the keep, the guard, the upload); execution 2 runs it again"; other=$((other + 1)); continue
     fi
-    failure_state "$part" "${need:-}" "$id" "$head"
-    if [ "$FS_WORD" = open ]; then echo "     not verified yet${need:+ (a re-run that rebuilt it: REBUILD=yes)}"; open=$((open + 1)); continue; fi
-    IFS=$'\t' read -r rtime _ _ rcommit rres rlog _ rbuild _ <<< "$FS_LINE"
-    if [ "$rres" = PASS ]; then echo "     verified green: re-run $rtime on ${rcommit:0:8} ($rbuild; log $rlog)"
-    else echo "     red again: re-run $rtime on ${rcommit:0:8}, $rres (log $rlog)"; red=$((red + 1)); continue; fi
-    if [ "$FS_WORD" = older ]; then
-      echo "     note: older than a later shipped change (${rcommit:0:8}..${head:0:8}: $(printf '%s\n' $FS_WHY | sort -u | head -5 | paste -sd' ')${RR_NOTE:+; $RR_NOTE}): re-run it on the rebuilt part"
-      older=$((older + 1))
-    else
-      green=$((green + 1))
-    fi
+    show_state "$part" "${need:-}" "$id" "$head"
   done < <(failures_of "$folder")
+  # step 1's lanes (USE above), as the newest orchestrator run that kept this folder ended them; a lane is re-run as step 1
+  # runs it (E2E_MODE=dev, this host's build)
+  run=$(grep -lxF "kept=$folder" "${RUN_RECORD_DIR:-$LOG_DIR/runs}"/*/result.txt 2>/dev/null | sort | tail -1)
+  while IFS=$'\037' read -r lpart lverdict llog lreports lwhy; do
+    case "$lpart:$lverdict" in lane[0-9]*-*:FAIL|lane[0-9]*-*:NOT_RUN) ;; *) continue ;; esac
+    lane="${lpart#lane*-}" target="${lane%-*}"; part=docker-server; [ "$target" = web ] && part=web
+    ok=$(RELEASE_COMMIT="$head" E2E_APPROVAL='' bash "$REPO/asbl/ci/release-state.sh" require "step1.$lane" < /dev/null 2>/dev/null |
+      grep -m1 '^ *ok ' | sed 's/^ *//; s/  */ /g')
+    tests=$(for rep in $lreports; do [ -f "$rep" ] && failures_of "$rep" | awk -F'\037' -v r="$rep" 'BEGIN { OFS = "\037" } $2 == "test" { print $3, r }'; done)
+    if [ -n "$tests" ]; then
+      while IFS=$'\037' read -r id rep; do
+        n=$((n + 1)); echo ""; echo "  $n. $part  $id"; echo "     failed in step 1 $lane ($rep)"
+        if [ -n "$ok" ]; then echo "     verified green: step 1's own verdict, $ok"; green=$((green + 1))
+        else E2E_MODE=dev show_state "$part" "" "$id" "$head" lane; fi
+        echo "     re-run: E2E_MODE=dev bash asbl/ci/release-rerun.sh run $part --kept none --failed $rep"
+      done <<< "$tests"
+      continue
+    fi
+    # the lane whole: it ran no test that failed (it stopped before its tests, or erred outside them). The auth lane is
+    # one file, re-run whole ("<file> :: "); a full lane only by step 1 again
+    id="step1.$lane"; [ "$lane" = docker-server-auth ] && id="$STEP1_AUTH_FILE :: "
+    n=$((n + 1)); echo ""; echo "  $n. $part  $id"
+    echo "     failed in step 1 $lane: $lverdict with no failed test${lwhy:+ ($lwhy)} (log $llog)"
+    if [ -n "$ok" ]; then echo "     verified green: step 1's own verdict, $ok"; green=$((green + 1))
+    elif [ "$lane" = docker-server-auth ]; then E2E_MODE=dev show_state "$part" "" "$id" "$head" lane
+    else echo "     not verified yet: step1.$lane is not PASS on ${head:0:8}"; open=$((open + 1)); fi
+    if [ "$lane" = docker-server-auth ]; then echo "     re-run: E2E_MODE=dev bash asbl/ci/release-rerun.sh run $part --kept none --test \"$id\""
+    else echo "     re-run: STEP1_STARTED_BY=<who> E2E_TARGET=$target E2E_RETRIES=1 bash asbl/ci/jenkins/release-step1.sh (the lane again, as step 1 runs it; its verdict step1.$lane counts)"; fi
+  done < <([ -z "$run" ] || awk -F'\t' 'BEGIN { OFS = "\037" } $1 == "part" { print $2, $4, $5, $6, $7 }' "$run")
   echo ""
   if [ "$n" = 0 ]; then echo "SHOW_RESULT ready for execution 2: execution 1 has no failure"
   elif [ "$((open + red + older))" = 0 ]; then echo "SHOW_RESULT ready for execution 2: $green of $n failures verified green alone$([ "$other" = 0 ] || echo ", $other not a test (execution 2 runs them again)")"
