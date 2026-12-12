@@ -64,18 +64,18 @@ PY
 A=$(printf 'a%.0s' {1..64}); B=$(printf 'b%.0s' {1..64})
 
 echo "---- 1. the ids in a file ----"
-md=$(fake_save "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-frend" "$A")
-got=$(image_save_digest "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-frend" "sha256:$A"); rc=$?
+md=$(fake_save "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-fe" "$A")
+got=$(image_save_digest "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-fe" "sha256:$A"); rc=$?
 check "the manifest's digest when tag and config match (got: rc $rc ${got:0:20})" [ "$rc:$got" = "0:$md" ]
-got=$(image_save_digest "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-frend" "sha256:$B"); rc=$?
+got=$(image_save_digest "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-fe" "sha256:$B"); rc=$?
 check "another config: exit 1, nothing" [ "$rc:$got" = "1:" ]
-got=$(image_save_digest "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-chat2db" "sha256:$A"); rc=$?
+got=$(image_save_digest "$SCRATCH/one.tar.gz" "flowkraft/datapallas-agora:16.7.3-ch2db" "sha256:$A"); rc=$?
 check "another tag: exit 1, nothing" [ "$rc:$got" = "1:" ]
-fake_save "$SCRATCH/bad.tar.gz" "flowkraft/datapallas-agora:16.7.3-frend" "$A" bad >/dev/null
-got=$(image_save_digest "$SCRATCH/bad.tar.gz" "flowkraft/datapallas-agora:16.7.3-frend" "sha256:$A"); rc=$?
+fake_save "$SCRATCH/bad.tar.gz" "flowkraft/datapallas-agora:16.7.3-fe" "$A" bad >/dev/null
+got=$(image_save_digest "$SCRATCH/bad.tar.gz" "flowkraft/datapallas-agora:16.7.3-fe" "sha256:$A"); rc=$?
 check "a manifest whose bytes are not its name: exit 1" [ "$rc:$got" = "1:" ]
 gunzip -c "$SCRATCH/one.tar.gz" > "$SCRATCH/one.tar"
-check "agora_ids_in_file: <ref>@<id>" [ "$(agora_ids_in_file "$SCRATCH/one.tar")" = "flowkraft/datapallas-agora:16.7.3-frend@sha256:$A" ]
+check "agora_ids_in_file: <ref>@<id>" [ "$(agora_ids_in_file "$SCRATCH/one.tar")" = "flowkraft/datapallas-agora:16.7.3-fe@sha256:$A" ]
 
 echo "---- 2. the copy ----"
 # the stubs: the record check, docker save on this host, the VM's images (one file per ref holding its id), every call
@@ -107,7 +107,7 @@ win_ssh() {
   esac
 }
 CUT_LOADS="$SCRATCH/cut-loads"
-R1=flowkraft/datapallas-agora:16.7.3-frend R2=flowkraft/datapallas-agora:16.7.3-code-server
+R1=flowkraft/datapallas-agora:16.7.3-fe R2=flowkraft/datapallas-agora:16.7.3-cs
 IDS="$R1@sha256:$A $R2@sha256:$B"
 reset() {
   : > "$CALLS"; find "${VMIMG:?}" "${TMPS:?}" -mindepth 1 -delete

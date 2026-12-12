@@ -11,7 +11,7 @@ import { readFile } from "node:fs/promises";
 export type CodeServerState = { ready: boolean; downloadsOrBuildsImage: boolean; failed?: string };
 
 /** Where the Code Server answers inside the Agora's network, and DataPallas's file about its setup (the Agora's folder is /agora). */
-const HEALTH_URL = () => process.env.CODE_SERVER_HEALTH_URL || "http://datapallas-agora-code-server:8443/healthz";
+const HEALTH_URL = () => process.env.CODE_SERVER_HEALTH_URL || "http://datapallas-agora-cs:8443/healthz";
 const SETUP_FILE = () => process.env.CODE_SERVER_SETUP_FILE || "/agora/.code-server-setup.json";
 
 /** The Code Server's address as the Agora writes its links (lib/hub-window/tabs.ts); /code-server opens only these. */

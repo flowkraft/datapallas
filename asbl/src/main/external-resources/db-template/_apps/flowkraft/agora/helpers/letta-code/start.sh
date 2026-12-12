@@ -62,7 +62,7 @@ mv "$CA_FILE.tmp" "$CA_FILE"
 if [ -n "${NODE_EXTRA_CA_CERTS:-}" ] && [ "$NODE_EXTRA_CA_CERTS" != "$CA_FILE" ] && [ -r "$NODE_EXTRA_CA_CERTS" ]; then cat "$NODE_EXTRA_CA_CERTS" >> "$CA_FILE"; fi
 export NODE_EXTRA_CA_CERTS="$CA_FILE"
 
-# This container runs in the key-proxy's network namespace (compose: network_mode: service:key-proxy), which lives as long as the
+# This container runs in the key-proxy's network namespace (compose: network_mode: service:datapallas-agora-kp), which lives as long as the
 # key-proxy's container. A crash of this container is nothing to it: Docker starts this one again in the same namespace. But when the
 # key-proxy's container itself is started again (stopped by hand, a Docker update), Docker gives it a new namespace and this container
 # stays in the old one with its loopback only: nobody reaches Letta Code and it reaches no provider. Then Letta Code is ended, so

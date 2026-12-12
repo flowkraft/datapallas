@@ -46,7 +46,7 @@
 #                            this commit, or moved since by never-shipped files only: release-state.sh moved-main; the step
 #                            1 guard as in part 1; the image and the zip still the ones proven: image id, sha256), then
 #                            the upload (release-publish.sh stage-docker): UPLOAD=yes: :<version> pushed (never :latest),
-#                            the Agora's <version>-<service> tags of flowkraft/datapallas-agora pushed (the repository made
+#                            the Agora's <version>-<short> tags of flowkraft/datapallas-agora pushed (the repository made
 #                            public through Docker Hub's API on the first release)
 #                            and the docker zip in rehearsal/<version>-<commit>/, both checked, then
 #                            rehearsal.docker PASS (upload=yes), which MODE=public copies. UPLOAD=no (the default): the
@@ -220,7 +220,7 @@ rehearse() {
     echo "dry run: would keep the zip and the Agora's images ($(bash "$agora" list "$v" | tr '\n' ' ')as datapallas-agora-images.tar) in ${RELEASE_ARTIFACTS_DIR:-$LOG_DIR/release-artifacts}/$v-${c:0:8}/ and tag the image $RELEASE_IMAGE_REPO:$v, with the manifest lines, red or green"
     mark_next "DOCKER RELEASE STEP 6/6" "the guard and the upload (dry run, UPLOAD=$UPLOAD)"
     echo "dry run: would check that origin/main is still ${c:0:8} (or moved by never-shipped files only; under RELEASE_PIN: that this run tested the pinned commit), step 1 still green, the image and the zip still the proven ones"
-    if [ "$UPLOAD" = yes ]; then echo "dry run: would push the build's image as :$v (never :latest) and the Agora's images (each <version>-<service> of flowkraft/datapallas-agora, created public through Docker Hub's API when it is not there), stage datapallas-server-docker.zip in rehearsal/$v-${c:0:8}/ and record rehearsal.docker"
+    if [ "$UPLOAD" = yes ]; then echo "dry run: would push the build's image as :$v (never :latest) and the Agora's images (each <version>-<short> of flowkraft/datapallas-agora, created public through Docker Hub's API when it is not there), stage datapallas-server-docker.zip in rehearsal/$v-${c:0:8}/ and record rehearsal.docker"
     else echo "dry run: UPLOAD=no: would print the push and the upload it skips, write nothing, and record rehearsal.docker upload=no"; fi
     echo "dry run: then would write the failure report and the summary beside the manifest"
     mark_end 0; return 0

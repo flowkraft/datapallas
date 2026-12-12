@@ -65,13 +65,13 @@ export async function fetchMyDashboards(): Promise<
 
 // --- The installation ---
 
-/** Asks DataPallas to restart the letta-code service (`POST /api/system/services/execute`); true when it accepted. */
+/** Asks DataPallas to restart the datapallas-agora-lc service (`POST /api/system/services/execute`); true when it accepted. */
 export async function restartLettaCodeService(): Promise<boolean> {
   try {
     const res = await fetch(`${RB_BASE}/system/services/execute`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ command: "system service app restart letta-code" }),
+      body: JSON.stringify({ command: "system service app restart datapallas-agora-lc" }),
     });
     return res.ok;
   } catch {

@@ -1366,9 +1366,9 @@ public class ServicesManager {
 	 * dependent is only (re)started AFTER its dependencies are up again — exactly like a manual
 	 * whole-app restart. --force-recreate replaces ONLY the listed containers; already running
 	 * dependencies are left running because we do not pass --always-recreate-deps. So the Agora's
-	 * UI (agora-frend) keeps running — only the named services cycle, in dependency order.
+	 * UI (datapallas-agora-fe) keeps running — only the named services cycle, in dependency order.
 	 *
-	 * Used by the Agora's AI Providers as 'app restart letta-code' when connecting Letta Code
+	 * Used by the Agora's AI Providers as 'app restart datapallas-agora-lc' when connecting Letta Code
 	 * again after a model change did not work.
 	 */
 	private static void handleAppRestart(String serviceName, String args) throws Exception {
@@ -1379,7 +1379,7 @@ public class ServicesManager {
 		Path workingDir = composeFilePath.getParent();
 		String composeFileName = composeFilePath.getFileName().toString();
 
-		// Services to recreate: the primary one + any extra names in args (e.g. 'letta-code key-proxy').
+		// Services to recreate: the primary one + any extra names in args (e.g. 'datapallas-agora-lc datapallas-agora-kp').
 		List<String> services = new ArrayList<>();
 		services.add(serviceName);
 		if (args != null && !args.isBlank()) {
@@ -1431,14 +1431,13 @@ public class ServicesManager {
 			return appsFolderPath + "flowkraft/next-playground/docker-compose.yml";
 		}
 		// Agora frontend lives in flowkraft/agora subdirectory
-		if ("agora-frend".equals(serviceName)) {
+		if ("datapallas-agora-fe".equals(serviceName)) {
 			return appsFolderPath + "flowkraft/agora/docker-compose.yml";
 		}
-		// Agora internal services (letta-code, key-proxy, chat2db) share the agora
-		// compose — used by AI Providers' 'app restart letta-code'.
-		if ("letta-code".equals(serviceName) || "datapallas-agora-letta-code".equals(serviceName)
-				|| "key-proxy".equals(serviceName) || "datapallas-agora-key-proxy".equals(serviceName)
-				|| "chat2db".equals(serviceName) || "datapallas-agora-chat2db".equals(serviceName)) {
+		// Agora internal services (datapallas-agora-lc, -kp, -ch2db) share the agora
+		// compose — used by AI Providers' 'app restart datapallas-agora-lc'.
+		if ("datapallas-agora-lc".equals(serviceName) || "datapallas-agora-kp".equals(serviceName)
+				|| "datapallas-agora-ch2db".equals(serviceName)) {
 			return appsFolderPath + "flowkraft/agora/docker-compose.yml";
 		}
 		// Built-in apps (matomo, rundeck, metabase, cloudbeaver, docuseal, cms-webportal-playground, ...)

@@ -11,7 +11,7 @@ import { AccessToken, RoomAgentDispatch, RoomConfiguration } from "livekit-serve
 export type LiveKitKeys = { key: string; secret: string };
 
 export const keysFile = () => process.env.LIVEKIT_KEYS_FILE || "/livekit-keys/livekit.env";
-export const internalUrl = () => (process.env.LIVEKIT_INTERNAL_URL || "http://datapallas-agora-livekit:7880").replace(/\/+$/, "");
+export const internalUrl = () => (process.env.LIVEKIT_INTERNAL_URL || "http://datapallas-agora-lk:7880").replace(/\/+$/, "");
 /** The worker's name in LiveKit: a room token dispatches it by this name. */
 export const voiceAgentName = () => process.env.VOICE_AGENT_NAME || "agora-voice";
 

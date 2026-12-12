@@ -1,5 +1,5 @@
 #!/bin/bash
-# release-agora-images.sh - the Agora's prebuilt images in a release: flowkraft/datapallas-agora:<version>-<service>, one
+# release-agora-images.sh - the Agora's prebuilt images in a release: flowkraft/datapallas-agora:<version>-<short>, one
 # tag per service the Agora's compose file builds and names (asbl/.../_apps/flowkraft/agora/docker-compose.yml). A user's
 # first start of the Agora pulls them instead of building the Agora from its source (which stays in the agora folder and
 # rebuilds from the apps manager). The release builds them once, proves them and pushes exactly the ones it proved:
@@ -23,7 +23,7 @@
 #   UPLOAD=no|yes bash asbl/ci/release-agora-images.sh push <version> <kept folder>
 #       UPLOAD=no: what it would run, nothing loaded, created or pushed. UPLOAD=yes: logged in already (the caller's
 #       DOCKER_CONFIG); DOCKERHUB_USER and DOCKERHUB_TOKEN in the environment for the API. Ends with
-#       AGORA_DIGESTS=<service>@<digest>,... (the record's agora=), or FAIL.
+#       AGORA_DIGESTS=<short>@<digest>,... (the record's agora=), or FAIL.
 # list and ids print only what they are asked; every other line starts with AGORA_. rc 0 = done, 1 = failed (said
 # why, AGORA_FAIL), 2 = usage.
 #
@@ -85,7 +85,7 @@ repo_ensure() {
   [ -n "$jwt" ] || fail "Docker Hub's API refused DOCKERHUB_USER and DOCKERHUB_TOKEN: $RELEASE_AGORA_REPO not created, nothing pushed"
   out=$(printf 'header = "Authorization: Bearer %s"\n' "$jwt" |
     curl -sS --max-time 30 -K - -H 'Content-Type: application/json' -w '\n%{http_code}' \
-      --data-binary "{\"namespace\": \"${RELEASE_AGORA_REPO%%/*}\", \"name\": \"${RELEASE_AGORA_REPO#*/}\", \"is_private\": false, \"description\": \"DataPallas Agora: the images of its services, one tag per service (<version>-<service>)\"}" \
+      --data-binary "{\"namespace\": \"${RELEASE_AGORA_REPO%%/*}\", \"name\": \"${RELEASE_AGORA_REPO#*/}\", \"is_private\": false, \"description\": \"DataPallas Agora: the images of its services, one tag per service (<version>-<short>)\"}" \
       "$RELEASE_DOCKERHUB_API/v2/repositories/" 2>&1)
   repo_public || fail "$RELEASE_AGORA_REPO could not be created public through Docker Hub's API (HTTP $(tail -1 <<< "$out")): nothing pushed"
   echo "AGORA_REPO $RELEASE_AGORA_REPO created on Docker Hub, public (Docker Hub's API)"

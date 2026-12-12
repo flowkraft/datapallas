@@ -1,5 +1,5 @@
 #!/bin/sh
-# LiveKit for the Agora's voice calls (the livekit service, livekit/livekit-server, an Alpine image with /bin/sh).
+# LiveKit for the Agora's voice calls (the datapallas-agora-lk service, livekit/livekit-server, an Alpine image with /bin/sh).
 # Per install, at the first start: the API key pair is made here, from /dev/urandom, into the livekit-keys volume (livekit.env), which only
 # this service, the Agora (it signs the call tokens) and the voice worker mount. Nothing is printed and nothing is in git.
 # At every start: the config is written from the environment (the compose passes the Agora's .env values):

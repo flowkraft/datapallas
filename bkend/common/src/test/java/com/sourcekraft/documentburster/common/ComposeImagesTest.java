@@ -14,20 +14,21 @@ public class ComposeImagesTest {
 
 	// the common module's tests are compiled as Java 8 sources: no text blocks
 	private static final String CONFIG = "{\"name\": \"datapallas-agora\", \"services\": {"
-			+ "\"agora-frend\": {\"build\": {\"context\": \"ui-startpage\"},"
-			+ " \"depends_on\": {\"chat2db\": {\"condition\": \"service_started\"}, \"voice-worker\": {\"condition\": \"service_started\"}},"
+			+ "\"datapallas-agora-fe\": {\"build\": {\"context\": \"ui-startpage\"},"
+			+ " \"depends_on\": {\"datapallas-agora-ch2db\": {\"condition\": \"service_started\"}, \"datapallas-agora-vw\": {\"condition\": \"service_started\"}},"
 			+ " \"environment\": {\"SOME_SETTING\": \"x\"}},"
-			+ "\"chat2db\": {\"build\": {\"context\": \"helpers/chat2db\"}},"
-			+ "\"voice-worker\": {\"build\": {\"context\": \"helpers/voice\"}, \"depends_on\": {\"livekit\": {\"condition\": \"service_started\"}}},"
-			+ "\"livekit\": {\"image\": \"livekit/livekit-server:v1.13.7\"},"
-			+ "\"code-server\": {\"build\": {\"context\": \"helpers/code-server\"}}"
+			+ "\"datapallas-agora-ch2db\": {\"build\": {\"context\": \"helpers/chat2db\"}},"
+			+ "\"datapallas-agora-vw\": {\"build\": {\"context\": \"helpers/voice\"}, \"depends_on\": {\"datapallas-agora-lk\": {\"condition\": \"service_started\"}}},"
+			+ "\"datapallas-agora-lk\": {\"image\": \"livekit/livekit-server:v1.13.7\"},"
+			+ "\"datapallas-agora-cs\": {\"build\": {\"context\": \"helpers/code-server\"}}"
 			+ "}}";
 
 	@Test
 	public void aServiceNeedsItsImageAndThoseOfAllItDependsOn() throws Exception {
-		assertEquals(List.of("datapallas-agora-agora-frend", "datapallas-agora-chat2db", "datapallas-agora-voice-worker", "livekit/livekit-server:v1.13.7"),
-				ComposeImages.of(CONFIG, "agora-frend"));
-		assertEquals(List.of("livekit/livekit-server:v1.13.7"), ComposeImages.of(CONFIG, "livekit"));
+		assertEquals(List.of("datapallas-agora-datapallas-agora-fe", "datapallas-agora-datapallas-agora-ch2db",
+				"datapallas-agora-datapallas-agora-vw", "livekit/livekit-server:v1.13.7"),
+				ComposeImages.of(CONFIG, "datapallas-agora-fe"));
+		assertEquals(List.of("livekit/livekit-server:v1.13.7"), ComposeImages.of(CONFIG, "datapallas-agora-lk"));
 	}
 
 	@Test
@@ -43,35 +44,35 @@ public class ComposeImagesTest {
 
 	// the Agora's compose as released: each built service names its prebuilt image, livekit is pulled
 	private static final String PREBUILT = "{\"name\": \"datapallas-agora\", \"services\": {"
-			+ "\"agora-frend\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-frend\", \"build\": {\"context\": \"ui-startpage\"},"
-			+ " \"depends_on\": {\"chat2db\": {\"condition\": \"service_started\"}, \"voice-worker\": {\"condition\": \"service_started\"}}},"
-			+ "\"chat2db\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-chat2db\", \"build\": {\"context\": \"helpers/chat2db\"}},"
-			+ "\"voice-worker\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-voice-worker\", \"build\": {\"context\": \"helpers/voice\"},"
-			+ " \"depends_on\": {\"livekit\": {\"condition\": \"service_started\"}}},"
-			+ "\"livekit\": {\"image\": \"livekit/livekit-server:v1.13.7\"},"
-			+ "\"code-server\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-code-server\", \"build\": {\"context\": \"helpers/code-server\"}},"
-			+ "\"agora-tools\": {\"build\": {\"context\": \"helpers/tools\"}}"
+			+ "\"datapallas-agora-fe\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-fe\", \"build\": {\"context\": \"ui-startpage\"},"
+			+ " \"depends_on\": {\"datapallas-agora-ch2db\": {\"condition\": \"service_started\"}, \"datapallas-agora-vw\": {\"condition\": \"service_started\"}}},"
+			+ "\"datapallas-agora-ch2db\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-ch2db\", \"build\": {\"context\": \"helpers/chat2db\"}},"
+			+ "\"datapallas-agora-vw\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-vw\", \"build\": {\"context\": \"helpers/voice\"},"
+			+ " \"depends_on\": {\"datapallas-agora-lk\": {\"condition\": \"service_started\"}}},"
+			+ "\"datapallas-agora-lk\": {\"image\": \"livekit/livekit-server:v1.13.7\"},"
+			+ "\"datapallas-agora-cs\": {\"image\": \"flowkraft/datapallas-agora:9.9.9-cs\", \"build\": {\"context\": \"helpers/code-server\"}},"
+			+ "\"datapallas-agora-tools\": {\"build\": {\"context\": \"helpers/tools\"}}"
 			+ "}}";
 
 	@Test
 	public void aStartNeedsThePrebuiltImagesTheServicesName() throws Exception {
-		assertEquals(List.of("flowkraft/datapallas-agora:9.9.9-frend", "flowkraft/datapallas-agora:9.9.9-chat2db",
-				"flowkraft/datapallas-agora:9.9.9-voice-worker", "livekit/livekit-server:v1.13.7"),
-				ComposeImages.of(PREBUILT, "agora-frend"));
+		assertEquals(List.of("flowkraft/datapallas-agora:9.9.9-fe", "flowkraft/datapallas-agora:9.9.9-ch2db",
+				"flowkraft/datapallas-agora:9.9.9-vw", "livekit/livekit-server:v1.13.7"),
+				ComposeImages.of(PREBUILT, "datapallas-agora-fe"));
 	}
 
 	@Test
 	public void aNoCacheStartBuildsTheServiceAndAllItDependsOnThatIsBuilt() throws Exception {
-		assertEquals(List.of("agora-frend", "chat2db", "voice-worker"), ComposeImages.builtServices(PREBUILT, "agora-frend"));
-		assertEquals(List.of("code-server"), ComposeImages.builtServices(PREBUILT, "code-server"));
-		assertEquals(List.of(), ComposeImages.builtServices(PREBUILT, "livekit"));
+		assertEquals(List.of("datapallas-agora-fe", "datapallas-agora-ch2db", "datapallas-agora-vw"), ComposeImages.builtServices(PREBUILT, "datapallas-agora-fe"));
+		assertEquals(List.of("datapallas-agora-cs"), ComposeImages.builtServices(PREBUILT, "datapallas-agora-cs"));
+		assertEquals(List.of(), ComposeImages.builtServices(PREBUILT, "datapallas-agora-lk"));
 		assertEquals(List.of(), ComposeImages.builtServices(PREBUILT, "not-there"));
 	}
 
 	@Test
 	public void aFullStartRemovesTheImagesBuiltUnderTheirOwnNameOnly() throws Exception {
-		assertEquals(List.of("flowkraft/datapallas-agora:9.9.9-frend", "flowkraft/datapallas-agora:9.9.9-chat2db",
-				"flowkraft/datapallas-agora:9.9.9-voice-worker", "flowkraft/datapallas-agora:9.9.9-code-server"),
+		assertEquals(List.of("flowkraft/datapallas-agora:9.9.9-fe", "flowkraft/datapallas-agora:9.9.9-ch2db",
+				"flowkraft/datapallas-agora:9.9.9-vw", "flowkraft/datapallas-agora:9.9.9-cs"),
 				ComposeImages.builtUnderTheirOwnName(PREBUILT));
 		assertEquals(List.of(), ComposeImages.builtUnderTheirOwnName(CONFIG));
 	}

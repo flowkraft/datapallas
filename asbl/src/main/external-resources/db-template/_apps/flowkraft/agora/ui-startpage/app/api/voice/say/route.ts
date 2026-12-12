@@ -8,7 +8,7 @@ import { liveKitKeys, workerKey } from '../../../../src/services/voice/livekit';
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const WORKER = process.env.VOICE_SAY_URL || 'http://datapallas-agora-voice-worker:8082/say';
+const WORKER = process.env.VOICE_SAY_URL || 'http://datapallas-agora-vw:8082/say';
 export const SAY_MAX_CHARS = 4000;
 
 export async function POST(req: Request) {

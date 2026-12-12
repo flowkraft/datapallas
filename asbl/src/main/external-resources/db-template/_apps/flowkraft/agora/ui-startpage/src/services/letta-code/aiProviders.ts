@@ -290,7 +290,7 @@ export function usageLogAccess(): { url: string; token: string } | null {
   let token: unknown;
   try { token = readJson(keysFile()).callers?.[HUB_CALLER]; } catch { return null; }
   if (typeof token !== "string" || token.length < 24) return null;
-  return { url: (process.env.KEY_PROXY_URL || "http://datapallas-agora-letta-code:8080").replace(/\/+$/, ""), token };
+  return { url: (process.env.KEY_PROXY_URL || "http://datapallas-agora-lc:8080").replace(/\/+$/, ""), token };
 }
 
 /** Where the hub reaches the key-proxy with its own token (the `vast` service, /_route); null before any account made the token. */
@@ -298,7 +298,7 @@ export function hubProxyAccess(): { url: string; token: string } | null {
   let token: unknown;
   try { token = readJson(keysFile()).callers?.[HUB_CALLER]; } catch { return null; }
   if (typeof token !== "string" || token.length < 24) return null;
-  return { url: (process.env.KEY_PROXY_URL || "http://datapallas-agora-letta-code:8080").replace(/\/+$/, ""), token };
+  return { url: (process.env.KEY_PROXY_URL || "http://datapallas-agora-lc:8080").replace(/\/+$/, ""), token };
 }
 
 /**

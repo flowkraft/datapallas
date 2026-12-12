@@ -6,7 +6,7 @@
 
 import { restartLettaCodeService } from "@/lib/rb-api";
 
-/** Asks the DataPallas backend to restart the letta-code service; true when it accepted. */
+/** Asks the DataPallas backend to restart the datapallas-agora-lc service; true when it accepted. */
 export function restartLettaCode(): Promise<boolean> {
   return restartLettaCodeService();
 }

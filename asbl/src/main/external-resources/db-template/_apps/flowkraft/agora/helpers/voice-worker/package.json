@@ -1,5 +1,5 @@
 {
-  "name": "datapallas-agora-voice-worker",
+  "name": "datapallas-agora-vw",
   "version": "0.1.0",
   "private": true,
   "type": "module",

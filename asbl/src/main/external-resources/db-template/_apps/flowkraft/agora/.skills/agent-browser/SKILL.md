@@ -27,7 +27,7 @@ I look a command up there instead of guessing it.
 The browser runs in my container, so `localhost` is my own container, not the installation. From it:
 
 - the DataPallas web UI is `http://host.docker.internal:9090`;
-- the Agora is `http://datapallas-agora-frend:3000`;
+- the Agora is `http://datapallas-agora-fe:3000`;
 - every other app (an app the user built in `/datapallas/_apps/flowkraft/xx-custom/<app-id>/`, the playgrounds, the examples, the tools
   such as CloudBeaver) is `http://<container_name>:<port inside the container>`, both read in that app's `docker-compose.yml` under
   `/datapallas/_apps/` (the port inside is the number after the last colon in `ports:`; `find /datapallas/_apps -name docker-compose.yml`

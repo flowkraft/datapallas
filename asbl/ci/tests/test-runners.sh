@@ -176,8 +176,8 @@ done
 echo "a source" > "$APPS/app-x/Dockerfile"
 printf 'app-x-web\npostgres:17-alpine\n' > "$STUB/compose-app-x.images"
 printf '{"name": "app-x", "services": {"web": {"build": {"context": "."}}, "db": {"image": "postgres:17-alpine"}}}\n' > "$STUB/compose-app-x.json"
-printf 'datapallas-agora-letta-code\nvalkey/valkey:8\n' > "$STUB/compose-agora.images"
-printf '{"name": "datapallas-agora", "services": {"letta-code": {"build": {"context": "."}}, "valkey": {"image": "valkey/valkey:8"}}}\n' > "$STUB/compose-agora.json"
+printf 'datapallas-agora-lc\nvalkey/valkey:8\n' > "$STUB/compose-agora.images"
+printf '{"name": "datapallas-agora", "services": {"lc": {"build": {"context": "."}}, "valkey": {"image": "valkey/valkey:8"}}}\n' > "$STUB/compose-agora.json"
 printf 'never/copied:1\n' > "$STUB/compose-xx-custom.images"
 printf 'mariadb:11.3.2\nibmcom/db2:11.5\n' > "$STUB/compose-db.images"
 printf 'mailhog/mailhog\nflowkraft/datapallas-server:16.6.3\n' > "$STUB/compose-docker.images"
@@ -189,10 +189,10 @@ mkdir -p "$LOG_DIR/app-images"
 printf 'PIPELINE_START\nIMAGE_TAG=16.6.3-%s\nPIPELINE_RESULT=SUCCESS\n' "${PIN:0:8}" > "$LOG_DIR/20261105T100000Z-build-${PIN:0:8}.log"
 # this host's images: all but ibmcom/db2 (this host lacks it); runner 1 has postgres with the host's id already
 printf '%s\n' "datapallas-ci sha256:ci1" "flowkraft/datapallas-server:16.6.3-${PIN:0:8} sha256:srv1" "app-x-web sha256:appx1" \
-  "postgres:17-alpine sha256:pg1" "datapallas-agora-letta-code sha256:letta1" "valkey/valkey:8 sha256:vk1" "mariadb:11.3.2 sha256:maria1" \
+  "postgres:17-alpine sha256:pg1" "datapallas-agora-lc sha256:letta1" "valkey/valkey:8 sha256:vk1" "mariadb:11.3.2 sha256:maria1" \
   "mailhog/mailhog sha256:mh1" "never/copied:1 sha256:never1" "docker:28.3.1-dind sha256:dind1" > "$STUB/images-host"
 echo "postgres:17-alpine sha256:pg1" > "$STUB/images-r1"
-echo "datapallas-agora-letta-code sha256:old-letta" > "$STUB/images-r2"
+echo "datapallas-agora-lc sha256:old-letta" > "$STUB/images-r2"
 echo "1111111111111111111111111111111111111111" > "$LOG_DIR/app-images/app-x.key"
 echo "2222222222222222222222222222222222222222" > "$LOG_DIR/app-images/flowkraft+agora.key"
 unset E2E_SPEC E2E_GREP E2E_RETRIES E2E_TIMEOUT_SECS E2E_ROTATION_DATE E2E_RUNNER E2E_RUNNER_LOG_DIR E2E_RUNNER_FILES RELEASE_PIN DOCKER_HOST
@@ -247,11 +247,11 @@ bash "$RUNNERS" stop 4 >/dev/null 2>&1; bash "$RUNNERS" start 4 >/dev/null 2>&1
 
 echo "---- 3. images and caches ----"
 check "runner 1: every image of its list this host has, copied in (save | load), not postgres (the same id there already)" same \
-  "app-x-web datapallas-agora-letta-code datapallas-ci flowkraft/datapallas-server:16.6.3-${PIN:0:8} mailhog/mailhog mariadb:11.3.2 valkey/valkey:8" \
+  "app-x-web datapallas-agora-lc datapallas-ci flowkraft/datapallas-server:16.6.3-${PIN:0:8} mailhog/mailhog mariadb:11.3.2 valkey/valkey:8" \
   "$(printf '%s\n' "$START_CALLS" | sed -n 's/^host docker save //p' | sort | paste -sd' ')"
 check "runner 1: then each with the host's id" same "sha256:appx1 sha256:ci1 sha256:letta1 sha256:pg1 sha256:srv1" \
-  "$(awk '$1 ~ /^(app-x-web|datapallas-ci|datapallas-agora-letta-code|postgres:17-alpine|flowkraft\/datapallas-server:)/ { print $2 }' "$STUB/images-r1" | sort | paste -sd' ')"
-check "runner 2: datapallas-agora-letta-code with another id there: replaced by the host's" same "sha256:letta1" "$(awk '$1 == "datapallas-agora-letta-code" { print $2 }' "$STUB/images-r2")"
+  "$(awk '$1 ~ /^(app-x-web|datapallas-ci|datapallas-agora-lc|postgres:17-alpine|flowkraft\/datapallas-server:)/ { print $2 }' "$STUB/images-r1" | sort | paste -sd' ')"
+check "runner 2: datapallas-agora-lc with another id there: replaced by the host's" same "sha256:letta1" "$(awk '$1 == "datapallas-agora-lc" { print $2 }' "$STUB/images-r2")"
 check "the image this host lacks (ibmcom/db2): not copied, said; no pull or build at start in any runner" same "1 0 0" \
   "$(printf '%s\n' "$START_OUT" | grep -c 'ibmcom/db2:11.5 not on this host: the runner.s lane pulls it, or builds it by its key') $(grep -c 'docker save ibmcom' "$STUB/calls") $(grep -cE '^r[0-9] docker (pull|build|compose build|compose up)' "$STUB/calls")"
 check "xx-custom (a user's own app) is not in the list" eval '! grep -q "never/copied" "$STUB/calls"'

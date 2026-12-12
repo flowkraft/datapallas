@@ -8,7 +8,7 @@ const G = globalThis as any;
 
 /** The App Server address as the SDK wants it (ws://host:port) and as readyz wants it (http://host:port). */
 export function appServerUrls(): { http: string; ws: string } {
-  const raw = (process.env.LETTA_APP_SERVER_URL || "http://datapallas-agora-letta-code:4500").replace(/\/+$/, "");
+  const raw = (process.env.LETTA_APP_SERVER_URL || "http://datapallas-agora-lc:4500").replace(/\/+$/, "");
   return { http: raw.replace(/^ws/, "http"), ws: raw.replace(/^http/, "ws") };
 }
 

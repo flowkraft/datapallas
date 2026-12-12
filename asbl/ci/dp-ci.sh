@@ -129,7 +129,7 @@
 #                  used the same way. Empty = a test run: the VM builds the Agora's from the sources when they changed.
 #       E2E_AGORA_FROM_DOCKER_HUB=yes [empty]  the Windows lanes build none of the Agora's images on the VM
 #                  (win_app_images_drop says WIN_APP_IMAGE_NOT_BUILT for each missing one): the app's first start pulls
-#                  flowkraft/datapallas-agora:<version>-<service> from Docker Hub, as a user's does. By hand, after an upload,
+#                  flowkraft/datapallas-agora:<version>-<short> from Docker Hub, as a user's does. By hand, after an upload,
 #                  with the VM's Agora images removed first (the first-time Windows user check). Empty = built from the
 #                  sources when missing or changed, as always.
 #       RELEASE_PIN=<commit> [empty]  an execution of steps 2 and 3 pinned to one commit, set only by
@@ -174,7 +174,7 @@
 #       The old values reuse and content are refused, naming the new one. The log names the package it ran on: an
 #       `E2E_PACKAGE mode=... built_from=... commit_under_test=... files_copied=<n>` line. The loop also serves the Agora
 #       start page from the `ui-startpage` sources (`next dev`, the Dockerfile's devserver stage, image
-#       datapallas-agora-frend:dev; line AGORA_FROM_SOURCES=<path>): a Canvas change needs no image build. `e2e` keeps the
+#       datapallas-agora-fe:dev; line AGORA_FROM_SOURCES=<path>): a Canvas change needs no image build. `e2e` keeps the
 #       production image. Every variable of `e2e` above applies (E2E_RETRIES: 0, a targeted run).
 #
 #   JUNIT_MODULE=<bkend/common|bkend/reporting|bkend/server|asbl> JUNIT_TEST=<surefire -Dtest pattern> bash asbl/ci/dp-ci.sh junit
@@ -196,7 +196,7 @@
 #       --live [the default]: the dev web server (`npm run custom:start-server-and-ui-web`) in frend/reporting/testground/e2e,
 #       from this checkout as it is saved, hot-reloading, in container datapallas-dev: https://dp-dev-live.bkstg.flowkraft.com
 #       (https://dp-dev.bkstg.flowkraft.com is an alias). It also runs the Agora as `next dev` from its sources, hot-reloading,
-#       in the app's own container datapallas-agora-frend (Letta Code, the key-proxy, the voice keys: the agents work there):
+#       in the app's own container datapallas-agora-fe (Letta Code, the key-proxy, the voice keys: the agents work there):
 #       https://dp-dev-agora.bkstg.flowkraft.com. build, e2e and junit stop it while they run (they rebuild the backend and
 #       reset testground/e2e) and start it again when they end.
 #       --pinned <sha>: a separate clone parked at that commit (asbl/ci/dp-dev-pinned.sh), so a test session cannot move;
@@ -2151,7 +2151,7 @@ app_images_plan() {
 }
 
 # app_built_images <compose folder> [pinned|local]: the images compose builds there, one per service with a build: the
-# one the service names (image:, the Agora's prebuilt flowkraft/datapallas-agora:<version>-<service>), else
+# one the service names (image:, the Agora's prebuilt flowkraft/datapallas-agora:<version>-<short>), else
 # <project>-<service>. pinned: only the services that name theirs, as "<service> <image>" lines; local: only the others.
 app_built_images() {
   (cd "$1" && docker compose config --format json 2>/dev/null) | WHICH="${2:-}" python3 -c 'import json, os, sys
@@ -2165,8 +2165,8 @@ else:
 }
 
 # app_pinned_images_build <compose folder> <why>: builds each of the Agora's images a service names
-# ($RELEASE_AGORA_REPO:<version>-<service>) that is missing, or every one with "all". Compose pulls a missing image a
-# service names before it builds it, and Docker Hub has the release's Agora images under the same <version>-<service> tags
+# ($RELEASE_AGORA_REPO:<version>-<short>) that is missing, or every one with "all". Compose pulls a missing image a
+# service names before it builds it, and Docker Hub has the release's Agora images under the same <version>-<short> tags
 # as a later commit of that version: a lane must run the images of its own sources, so it builds them first (from the
 # layer cache when nothing changed). Only the Agora's: the other images a service names (bkend-boot-groovy-playground:latest,
 # billing-portal-bkend:latest) are on no registry, and compose builds them at the app's start, as it always did; built
@@ -2227,7 +2227,7 @@ app_images_refresh() {
 # the images named (a release's Windows Docker proof: the Agora's) are not built, step 2's are loaded instead
 # (win_agora_images_load); the others are built as before;
 # the repository's _apps folders give the same compose project names as the bundle's and the testground's copies. As there,
-# the Agora's images an app's services name (flowkraft/datapallas-agora:<version>-<service>) are not removed but built
+# the Agora's images an app's services name (flowkraft/datapallas-agora:<version>-<short>) are not removed but built
 # again from the sources when they changed, and built when missing, so the lane never runs the release's from Docker Hub; a failed build is
 # said (WIN_APP_IMAGE_BUILD_FAILED) and the lane goes on, as before this, to build them at the app's start. The other
 # images a service names are left to compose, at the app's start.
@@ -2311,7 +2311,7 @@ PS
 # win_agora_images_load <version> <ids> <file>: a release's Windows Docker proof on the Agora's images its step 2 built on
 # Linux, the ones that ship, never built on the VM (owner, 2026-12-10: "windows will never have, during releases, to built
 # itself datapallas-agora but only to start it run the pre built version like a normal user"). Each image this host has
-# under its <version>-<service> tag is checked against the build's record first (release-agora-images.sh check: one the
+# under its <version>-<short> tag is checked against the build's record first (release-agora-images.sh check: one the
 # nightly cleanup took is loaded back from <file>), then copied to the VM as the server image is (docker save, scp,
 # docker load), one image at a time, each file deleted after its load (C: holds the largest: release-machines.sh, THE VMS'
 # DISK), and its id there checked (image_save_digest). A load that does not leave the build's image is done once more
@@ -4432,7 +4432,7 @@ if [ "${1:-}" = "--inside" ]; then
   }
 
   # The Agora start page served from the ui-startpage SOURCES instead of from the
-  # datapallas-agora-frend image. What it changes, and why:
+  # datapallas-agora-fe image. What it changes, and why:
   #   - the start page is a Next app, and `next dev` compiles the page that is asked for from the
   #     files as they are. The sources are bind-mounted over /app, so a Canvas change costs that
   #     page's recompile and no image build at all - and a run can no longer test an image somebody
@@ -4464,13 +4464,13 @@ if [ "${1:-}" = "--inside" ]; then
     fi
     [ -f "$f" ] || { echo "!!! agora: $f is missing even with the testground filled from the package"; return 1; }
     echo "agora: building the dev image from the sources (cached after the first time)"
-    timeout 3600 docker build --target devserver -t datapallas-agora-frend:dev "$u" >/dev/null ||
+    timeout 3600 docker build --target devserver -t datapallas-agora-fe:dev "$u" >/dev/null ||
       { echo "!!! agora: docker build --target devserver failed"; return 1; }
     python3 - "$f" "$u" <<'AGORAPY' || { echo "!!! agora: could not point the app's compose file at the sources"; return 1; }
 import re, sys
 f, u = sys.argv[1], sys.argv[2]
 s = open(f, newline='').read()
-i, j = s.index("\n  agora-frend:\n"), s.index("\n  agora-tools:\n")
+i, j = s.index("\n  datapallas-agora-fe:\n"), s.index("\n  datapallas-agora-tools:\n")
 blk = s[i:j]
 # already pointed at the sources: dev --live starting again on the same testground (an e2e run starts from a fresh one)
 if "      target: devserver\n" in blk:
@@ -4480,15 +4480,15 @@ def one(old, new):
     global blk
     assert blk.count(old) == 1, old
     blk = blk.replace(old, new)
-# the version of the prebuilt image the service names (flowkraft/datapallas-agora:<version>-frend)
-v = re.search(r"\n    image: flowkraft/datapallas-agora:([^\s]+)-frend\n", blk).group(1)
+# the version of the prebuilt image the service names (flowkraft/datapallas-agora:<version>-fe)
+v = re.search(r"\n    image: flowkraft/datapallas-agora:([^\s]+)-fe\n", blk).group(1)
 # the dev stage of the app's own Dockerfile, built from the sources in this checkout
 one("      context: ./ui-startpage\n      dockerfile: Dockerfile\n",
     "      context: %s\n      dockerfile: Dockerfile\n      target: devserver\n" % u)
 # its own tag, so the production image of this app is never overwritten; the production image's user and group
 # (nextjs, nogroup), so every file the hub writes is the one it writes in production
-one("    container_name: datapallas-agora-frend\n    image: flowkraft/datapallas-agora:%s-frend\n" % v,
-    '    container_name: datapallas-agora-frend\n    image: datapallas-agora-frend:dev\n    user: "1001:65533"\n')
+one("    container_name: datapallas-agora-fe\n    image: flowkraft/datapallas-agora:%s-fe\n" % v,
+    '    container_name: datapallas-agora-fe\n    image: datapallas-agora-fe:dev\n    user: "1001:65533"\n')
 # `next dev` compiles what is asked for; that uid has no home in the dev image, npm and next keep their few files there
 one("      - NODE_ENV=production\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
 # the modules stay in the container; next dev writes into the sources' .next, given to that user below
@@ -4498,7 +4498,7 @@ open(f, "w", newline='').write(s[:i] + blk + s[j:])
 AGORAPY
     mkdir -p "$u/.next" && chown -R 1001:65533 "$u/.next" ||
       { echo "!!! agora: could not give $u/.next to the hub's user"; return 1; }
-    echo "AGORA_FROM_SOURCES=$u (image datapallas-agora-frend:dev, stage devserver, user 1001)"
+    echo "AGORA_FROM_SOURCES=$u (image datapallas-agora-fe:dev, stage devserver, user 1001)"
   }
 
   # agora_images_build: the loop lane's Agora images, from the testground's agora (the package's, with the changed files
@@ -4932,7 +4932,7 @@ HTML
     (cd frend/reporting && npm run custom:start-server-and-ui-web)
   }
 
-  # The Agora of dp-dev: the app's own container, datapallas-agora-frend, running `next dev` from the sources of this
+  # The Agora of dp-dev: the app's own container, datapallas-agora-fe, running `next dev` from the sources of this
   # checkout (agora_from_sources above), so it hot-reloads like the rest of the UI AND is wired as an installation's is:
   # its compose service mounts Letta Code's token, the key-proxy's files, Letta Code's data and the voice keys. (It was
   # `next dev` inside this container, which had none of them, so every agent showed "not on Letta Code yet".)
@@ -4950,12 +4950,12 @@ HTML
     local t="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora"
     agora_from_sources || { echo "agora: not started"; return 0; }
     # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
-    (cd "$t" && docker compose rm -sfv agora-frend >/dev/null 2>&1; docker compose up -d agora-frend) ||
-      { echo "agora: docker compose up agora-frend failed, not started"; return 0; }
+    (cd "$t" && docker compose rm -sfv datapallas-agora-fe >/dev/null 2>&1; docker compose up -d datapallas-agora-fe) ||
+      { echo "agora: docker compose up datapallas-agora-fe failed, not started"; return 0; }
     # The hub no longer waits for code-server: DataPallas starts it after the Agora (CodeServerSetup), and so does this lane
-    (cd "$t" && docker compose up -d code-server >/dev/null 2>&1 || echo "agora: docker compose up code-server failed") &
-    tcp_forward "$AGORA_PORT" 3000 datapallas-agora-frend &
-    echo "agora: datapallas-agora-frend runs next dev from $u, at $AGORA_URL"
+    (cd "$t" && docker compose up -d datapallas-agora-cs >/dev/null 2>&1 || echo "agora: docker compose up datapallas-agora-cs failed") &
+    tcp_forward "$AGORA_PORT" 3000 datapallas-agora-fe &
+    echo "agora: datapallas-agora-fe runs next dev from $u, at $AGORA_URL"
   }
 
   # A private dev site's Agora: `next dev` in its own container, on port $AGORA_PORT. It has no Letta Code token
@@ -4983,7 +4983,7 @@ HTML
     npm run dev
   }
 
-  # agora_images: the Agora's prebuilt images (flowkraft/datapallas-agora:<version>-<service>), built once per build from
+  # agora_images: the Agora's prebuilt images (flowkraft/datapallas-agora:<version>-<short>), built once per build from
   # the docker bundle's agora (the files datapallas-server-docker.zip ships), from the layer cache when nothing changed,
   # and the record of their sources (LOG_DIR/app-images, as app_images_refresh keeps it): the release's proofs then run
   # these very images, and the release keeps and pushes them (asbl/ci/release-agora-images.sh)

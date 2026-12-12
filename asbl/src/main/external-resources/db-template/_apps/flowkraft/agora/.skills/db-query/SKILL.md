@@ -10,7 +10,7 @@ compatibility: python3; the Chat2DB service of the Agora running.
 # Query a database (db-query)
 
 I never open a database myself: my container has no database drivers. The script sends the SQL to the Chat2DB
-engine (the Agora's `chat2db` service), which has DataPallas run it on the databases connected in Chat2DB (DataPallas
+engine (the Agora's `datapallas-agora-ch2db` service), which has DataPallas run it on the databases connected in Chat2DB (DataPallas
 refuses anything but one read-only query) and returns the rows. A database can be queried only after it was connected
 in Chat2DB (the user does it on the `/chat2db` page).
 
@@ -33,7 +33,7 @@ python3 <skill directory>/scripts/db_query.py <connection code> "SELECT ..." --f
 - `--format table` (default), `json` or `csv`; `--max-rows N` (default 50) cuts the output and says so.
 - READ-ONLY: a query with DELETE, DROP, TRUNCATE, UPDATE, ALTER, INSERT, CREATE, GRANT, REVOKE, EXEC or EXECUTE is
   refused before it is sent (exit code 2). Changing data is not this skill's job.
-- `CHAT2DB_URL` overrides the engine's address (default `http://datapallas-agora-chat2db:8888`).
+- `CHAT2DB_URL` overrides the engine's address (default `http://datapallas-agora-ch2db:8888`).
 
 ## Private rows: `--private` (only when a call or meeting says the pad is on)
 

@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { chat2dbHeaders, refuseUnlessAllowed, usernameOf } from '@/lib/chat2db-access';
 import { errorAnswer, messageOf } from '@/lib/error-answer';
 
-const CHAT2DB_URL = process.env.CHAT2DB_URL || 'http://datapallas-agora-chat2db:8888';
+const CHAT2DB_URL = process.env.CHAT2DB_URL || 'http://datapallas-agora-ch2db:8888';
 
 /**
  * POST /api/chat2db — Proxy ask requests to the Chat2DB FastAPI backend and

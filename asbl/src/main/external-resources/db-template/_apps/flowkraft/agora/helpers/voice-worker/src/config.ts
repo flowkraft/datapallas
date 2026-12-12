@@ -11,16 +11,16 @@ export const config = {
   /** Speech to text: the key-proxy's `stt` service (an OpenAI-compatible `/audio/transcriptions`, OpenRouter by default), the model the Agora
    * names at each call's start (hints). No local Whisper. */
   stt: {
-    url: env.VOICE_STT_URL || 'http://datapallas-agora-letta-code:8080/stt',
+    url: env.VOICE_STT_URL || 'http://datapallas-agora-lc:8080/stt',
     model: env.VOICE_STT_MODEL || 'deepgram/nova-3',
     /** After a failed request the URL is not tried again for this long (a dead server must not cost a timeout per turn). */
     downMs: Number(env.VOICE_STT_DOWN_MS || 30000),
   },
   /** Cloud voices: the key-proxy's `tts` service (an OpenAI-compatible `/audio/speech`), used when the voice settings choose the cloud engine. */
-  tts: { url: env.VOICE_TTS_URL || 'http://datapallas-agora-letta-code:8080/tts' },
+  tts: { url: env.VOICE_TTS_URL || 'http://datapallas-agora-lc:8080/tts' },
   /** The Agora: the agent list, the voice settings, the hints, and the call's brain (/api/voice/worker/*). Its key is a hash of the LiveKit
    * secret both already share (the secret itself never travels). */
-  app: { url: env.VOICE_APP_URL || 'http://datapallas-agora-frend:3000', apiKey: env.LIVEKIT_API_SECRET ? createHash('sha256').update(`voice-worker:${env.LIVEKIT_API_SECRET}`).digest('hex') : '' },
+  app: { url: env.VOICE_APP_URL || 'http://datapallas-agora-fe:3000', apiKey: env.LIVEKIT_API_SECRET ? createHash('sha256').update(`voice-worker:${env.LIVEKIT_API_SECRET}`).digest('hex') : '' },
   /** Barge-in: how long the user must speak to pause the agent, the VAD's speech threshold, and how long the paused agent and the lines
    * after it wait for the speech to text's verdict on that sound at most (words cut the agent off, none and it goes on: main.ts).
    * turnDownInsteadOfPause (VOICE_BARGE_TURN_DOWN=off for the pause): the agent goes on at turnedDownVolume until the verdict

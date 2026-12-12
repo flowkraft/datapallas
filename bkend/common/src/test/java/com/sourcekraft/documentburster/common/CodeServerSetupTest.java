@@ -85,18 +85,18 @@ public class CodeServerSetupTest {
 
 	@Test
 	public void aServerThatStartsSetsCodeServerUpAgainOnlyWhenTheAgoraRunsWithoutIt() {
-		assertTrue(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("chat2db", "agora-frend", "letta-code")));
-		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("agora-frend", "code-server")));
-		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("chat2db", "letta-code")));
+		assertTrue(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("datapallas-agora-ch2db", "datapallas-agora-fe", "datapallas-agora-lc")));
+		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("datapallas-agora-fe", "datapallas-agora-cs")));
+		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of("datapallas-agora-ch2db", "datapallas-agora-lc")));
 		assertFalse(CodeServerSetup.agoraRunsWithoutCodeServer(List.of()));
 		// Compose's warnings come on the same output: they are no service
 		assertTrue(CodeServerSetup.agoraRunsWithoutCodeServer(
-				List.of("WARN[0000] The \"X\" variable is not set. Defaulting to a blank string.", " agora-frend ")));
+				List.of("WARN[0000] The \"X\" variable is not set. Defaulting to a blank string.", " datapallas-agora-fe ")));
 	}
 
 	@Test
 	public void aSetupSaysItIsGoingAndThenThatCodeServerIsUp() throws Exception {
-		CodeServerSetup.start(agora, docker("sleep:1", "out:Container datapallas-agora-code-server Started"),
+		CodeServerSetup.start(agora, docker("sleep:1", "out:Container datapallas-agora-cs Started"),
 				System.getenv(), true);
 		Map<?, ?> going = stateOf(agora);
 		assertEquals("setting-up", going.get("state"));
@@ -109,7 +109,7 @@ public class CodeServerSetupTest {
 
 	@Test
 	public void aFailedSetupSaysWhyInDockersLastLine() throws Exception {
-		CodeServerSetup.start(agora, docker("out:Image datapallas-agora-code-server Building",
+		CodeServerSetup.start(agora, docker("out:Image datapallas-agora-cs Building",
 				"err:failed to solve: process \"/bin/sh -c npm ci\" did not complete successfully: exit code: 1", "exit:17"),
 				System.getenv(), false);
 		Map<?, ?> failed = settled(agora);

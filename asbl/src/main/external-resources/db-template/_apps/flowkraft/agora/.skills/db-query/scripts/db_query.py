@@ -23,7 +23,7 @@ def blocked(sql):
 
 
 def base_url():
-    return os.environ.get("CHAT2DB_URL", "http://datapallas-agora-chat2db:8888").rstrip("/")
+    return os.environ.get("CHAT2DB_URL", "http://datapallas-agora-ch2db:8888").rstrip("/")
 
 
 def private_url():

@@ -92,24 +92,24 @@ export PATH="$STUB/bin:$PATH"
 COMPOSE="$SCRATCH/docker-compose.yml"
 cat > "$COMPOSE" <<'EOF'
 services:
-  agora-frend:
-    container_name: datapallas-agora-frend
-    image: flowkraft/datapallas-agora:9.9.9-frend
+  datapallas-agora-fe:
+    container_name: datapallas-agora-fe
+    image: flowkraft/datapallas-agora:9.9.9-fe
     build:
       context: ./ui-startpage
-  letta-code:
-    image: flowkraft/datapallas-agora:9.9.9-letta-code
+  datapallas-agora-lc:
+    image: flowkraft/datapallas-agora:9.9.9-lc
     build:
       context: .
-  livekit:
+  datapallas-agora-lk:
     image: livekit/livekit-server:v1.13.7
-  chat2db:
-    image: flowkraft/datapallas-agora:9.9.9-chat2db
+  datapallas-agora-ch2db:
+    image: flowkraft/datapallas-agora:9.9.9-ch2db
     build:
       context: ./helpers/chat2db
 EOF
 export AGORA_COMPOSE="$COMPOSE" RELEASE_DOCKERHUB_API="https://hub.example"
-REFS="flowkraft/datapallas-agora:9.9.9-frend flowkraft/datapallas-agora:9.9.9-letta-code flowkraft/datapallas-agora:9.9.9-chat2db"
+REFS="flowkraft/datapallas-agora:9.9.9-fe flowkraft/datapallas-agora:9.9.9-lc flowkraft/datapallas-agora:9.9.9-ch2db"
 reset() { rm -f "$STUB"/*.log "$STUB/curl.stdin" "$STUB/push-fails" "$STUB/readback-differs" "$STUB/create-fails" "$STUB/rebuilt"; echo "${1:-public}" > "$STUB/repo"; : > "$STUB/images"; }
 OUT="$SCRATCH/out"
 
@@ -120,10 +120,10 @@ listed_the_three_refs() {
   [ "$rc" = 0 ] && [ "$(tr '\n' ' ' < "$OUT")" = "$REFS " ]
 }
 check "list: the compose file's three refs on the version, the pulled livekit left out" listed_the_three_refs
-sed 's/9.9.9-letta-code/9.9.8-letta-code/' "$COMPOSE" > "$SCRATCH/other.yml"
+sed 's/9.9.9-lc/9.9.8-lc/' "$COMPOSE" > "$SCRATCH/other.yml"
 AGORA_COMPOSE="$SCRATCH/other.yml" bash "$SCRIPT" list 9.9.9 > "$OUT"; rc=$?
 refused_a_ref_on_another_version() {
-  [ "$rc" = 1 ] && has "AGORA_FAIL" "$OUT" && has "9.9.8-letta-code" "$OUT"
+  [ "$rc" = 1 ] && has "AGORA_FAIL" "$OUT" && has "9.9.8-lc" "$OUT"
 }
 check "list: a service on another version is refused, named" refused_a_ref_on_another_version
 
@@ -135,10 +135,10 @@ saved_every_ref_in_one_file() {
   [ "$rc" = 0 ] && has "AGORA_SAVED 3 images" "$OUT" && has "docker save -o $KEPT/datapallas-agora-images.tar $REFS" "$STUB/docker.log"
 }
 check "save: every ref in one docker save file" saved_every_ref_in_one_file
-reset; printf '%s\n' flowkraft/datapallas-agora:9.9.9-frend flowkraft/datapallas-agora:9.9.9-chat2db > "$STUB/images"
+reset; printf '%s\n' flowkraft/datapallas-agora:9.9.9-fe flowkraft/datapallas-agora:9.9.9-ch2db > "$STUB/images"
 bash "$SCRIPT" save 9.9.9 "$SCRATCH/none.tar" > "$OUT"; rc=$?
 refused_a_missing_image() {
-  [ "$rc" = 1 ] && has "AGORA_FAIL flowkraft/datapallas-agora:9.9.9-letta-code is not on this host" "$OUT" && [ ! -e "$SCRATCH/none.tar" ] &&
+  [ "$rc" = 1 ] && has "AGORA_FAIL flowkraft/datapallas-agora:9.9.9-lc is not on this host" "$OUT" && [ ! -e "$SCRATCH/none.tar" ] &&
   hasnt "docker save" "$STUB/docker.log"
 }
 check "save: a missing image is refused, named, nothing saved" refused_a_missing_image
@@ -147,22 +147,22 @@ check "save: a missing image is refused, named, nothing saved" refused_a_missing
 reset; printf '%s\n' $REFS > "$STUB/images"
 IDS=$(bash "$SCRIPT" ids 9.9.9); rc=$?
 ids_named_each_ref() {
-  [ "$rc" = 0 ] && [ "$(wc -w <<< "$IDS")" = 3 ] && [[ "$IDS" =~ ^flowkraft/datapallas-agora:9.9.9-frend@sha256:[0-9a-f]{64}\ flowkraft/datapallas-agora:9.9.9-letta-code@sha256: ]]
+  [ "$rc" = 0 ] && [ "$(wc -w <<< "$IDS")" = 3 ] && [[ "$IDS" =~ ^flowkraft/datapallas-agora:9.9.9-fe@sha256:[0-9a-f]{64}\ flowkraft/datapallas-agora:9.9.9-lc@sha256: ]]
 }
 check "ids: each ref with its image id" ids_named_each_ref
 bash "$SCRIPT" check 9.9.9 "$IDS" "$KEPT/datapallas-agora-images.tar" > "$OUT"; rc=$?
 passed_the_recorded_images() { [ "$rc" = 0 ] && has "AGORA_CHECKED 3 images" "$OUT" && hasnt "docker load" "$STUB/docker.log"; }
 check "check: the recorded images, nothing loaded" passed_the_recorded_images
-reset; printf '%s\n' flowkraft/datapallas-agora:9.9.9-frend flowkraft/datapallas-agora:9.9.9-chat2db > "$STUB/images"
+reset; printf '%s\n' flowkraft/datapallas-agora:9.9.9-fe flowkraft/datapallas-agora:9.9.9-ch2db > "$STUB/images"
 bash "$SCRIPT" check 9.9.9 "$IDS" "$KEPT/datapallas-agora-images.tar" > "$OUT"; rc=$?
 loaded_a_missing_image_from_the_kept_file() {
-  [ "$rc" = 0 ] && has "AGORA_LOAD flowkraft/datapallas-agora:9.9.9-letta-code is not on this host" "$OUT" && has "AGORA_CHECKED 3 images" "$OUT"
+  [ "$rc" = 0 ] && has "AGORA_LOAD flowkraft/datapallas-agora:9.9.9-lc is not on this host" "$OUT" && has "AGORA_CHECKED 3 images" "$OUT"
 }
 check "check: a missing image loaded from the kept file, then checked" loaded_a_missing_image_from_the_kept_file
-reset; printf '%s\n' $REFS > "$STUB/images"; echo flowkraft/datapallas-agora:9.9.9-chat2db > "$STUB/rebuilt"
+reset; printf '%s\n' $REFS > "$STUB/images"; echo flowkraft/datapallas-agora:9.9.9-ch2db > "$STUB/rebuilt"
 bash "$SCRIPT" check 9.9.9 "$IDS" "$KEPT/datapallas-agora-images.tar" > "$OUT"; rc=$?
 refused_an_image_built_again() {
-  [ "$rc" = 1 ] && has "AGORA_FAIL flowkraft/datapallas-agora:9.9.9-chat2db is sha256:" "$OUT" && has "a build ran meanwhile" "$OUT"
+  [ "$rc" = 1 ] && has "AGORA_FAIL flowkraft/datapallas-agora:9.9.9-ch2db is sha256:" "$OUT" && has "a build ran meanwhile" "$OUT"
 }
 check "check: an image built again since the proofs is refused, named" refused_an_image_built_again
 
@@ -184,7 +184,7 @@ loaded_the_kept_file_then_pushed_each_tag() {
   [ "$rc" = 0 ] && [ -n "$first_load" ] && [ -n "$first_push" ] && [ "$first_load" -lt "$first_push" ] &&
   [ "$(grep -c "^docker push" "$STUB/docker.log")" = 3 ] && [ "$(grep -c "^docker buildx imagetools inspect" "$STUB/docker.log")" = 3 ] &&
   has "AGORA_REPO flowkraft/datapallas-agora is on Docker Hub, public" "$OUT" &&
-  grep -qE '^AGORA_DIGESTS=frend@sha256:[0-9a-f]{64},letta-code@sha256:[0-9a-f]{64},chat2db@sha256:[0-9a-f]{64}$' "$OUT" &&
+  grep -qE '^AGORA_DIGESTS=fe@sha256:[0-9a-f]{64},lc@sha256:[0-9a-f]{64},ch2db@sha256:[0-9a-f]{64}$' "$OUT" &&
   hasnt "/v2/users/login/" "$STUB/curl.log"
 }
 check "push, public repository: the kept file loaded before the first push, three tags pushed and read back, the digests said" loaded_the_kept_file_then_pushed_each_tag
@@ -217,15 +217,15 @@ refused_a_private_repository() {
   [ "$rc" = 1 ] && has "private" "$OUT" && hasnt "docker push" "$STUB/docker.log"
 }
 check "push, a private repository: refused, nothing pushed" refused_a_private_repository
-# a kept file of the frend only, saved from a compose file of that one service
-reset; printf '%s\n' flowkraft/datapallas-agora:9.9.9-frend > "$STUB/images"
+# a kept file of the fe only, saved from a compose file of that one service
+reset; printf '%s\n' flowkraft/datapallas-agora:9.9.9-fe > "$STUB/images"
 mkdir -p "$SCRATCH/kept-other"
-sed '/letta-code/,/context: \.$/d; /chat2db/,/helpers\/chat2db/d' "$COMPOSE" > "$SCRATCH/one.yml"
+sed '/datapallas-agora-lc:/,/context: \.$/d; /datapallas-agora-ch2db:/,/helpers\/chat2db/d' "$COMPOSE" > "$SCRATCH/one.yml"
 AGORA_COMPOSE="$SCRATCH/one.yml" bash "$SCRIPT" save 9.9.9 "$SCRATCH/kept-other/datapallas-agora-images.tar" > /dev/null
 reset public
 UPLOAD=yes bash "$SCRIPT" push 9.9.9 "$SCRATCH/kept-other" > "$OUT"; rc=$?
 refused_a_kept_file_of_other_refs() {
-  [ "$rc" = 1 ] && has "holds flowkraft/datapallas-agora:9.9.9-frend, the compose file names" "$OUT" &&
+  [ "$rc" = 1 ] && has "holds flowkraft/datapallas-agora:9.9.9-fe, the compose file names" "$OUT" &&
   hasnt "docker load" "$STUB/docker.log" && hasnt "docker push" "$STUB/docker.log"
 }
 check "push, a kept file of other refs than the compose file's: refused, nothing loaded or pushed" refused_a_kept_file_of_other_refs
@@ -238,7 +238,7 @@ check "push, no kept file: refused, nothing pushed" refused_without_a_kept_file
 reset public; touch "$STUB/readback-differs"
 UPLOAD=yes bash "$SCRIPT" push 9.9.9 "$KEPT" > "$OUT"; rc=$?
 stopped_at_a_digest_read_back_different() {
-  [ "$rc" = 1 ] && has "AGORA_FAIL the registry's flowkraft/datapallas-agora:9.9.9-frend is sha256:" "$OUT" &&
+  [ "$rc" = 1 ] && has "AGORA_FAIL the registry's flowkraft/datapallas-agora:9.9.9-fe is sha256:" "$OUT" &&
   [ "$(grep -c "^docker push" "$STUB/docker.log")" = 1 ]
 }
 check "push, a digest read back different: refused at that tag, none after it" stopped_at_a_digest_read_back_different

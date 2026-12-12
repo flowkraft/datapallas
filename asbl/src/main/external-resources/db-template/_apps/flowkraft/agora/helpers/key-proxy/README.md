@@ -10,7 +10,7 @@ yet; the rest (who may call, which uid, the key never shown) stays the same for 
 
 ## Who may call
 
-The container the agents work in runs in the proxy's network namespace (its compose: `network_mode: "service:key-proxy"`; in the Agora,
+The container the agents work in runs in the proxy's network namespace (its compose: `network_mode: "service:datapallas-agora-kp"`; in the Agora,
 `letta-code`; any other agent container can join the same way). The proxy listens there on `listen.hosts` from `config.json`,
 else on `KEY_PROXY_LISTEN_HOSTS` (comma separated; the Agora's compose sets `0.0.0.0`, so the callers in other containers reach it
 from its first start), else on `127.0.0.1`. For a connection from inside that namespace, the kernel says which uid opened it
@@ -41,12 +41,12 @@ The services the hub writes:
 - `vast`: while the Vast.ai account is connected, its API (`https://console.vast.ai/api`, the key as a bearer token) for `agora`
   only: the hub rents, starts, stops and destroys the own GPUs through it with its own token, and never holds the key.
 - `anthropic`: while the Anthropic account is connected, `https://api.anthropic.com` with the key as `x-api-key`, for `code-server`
-  only: Claude Code there calls `http://datapallas-agora-letta-code:8080/anthropic` with code-server's token as its API key
+  only: Claude Code there calls `http://datapallas-agora-lc:8080/anthropic` with code-server's token as its API key
   (`__devcontainer/code-server/claude-key-proxy.sh`). The hub writes that token, plain text, into the `code-server-key-proxy`
   volume, which code-server mounts read-only; it never holds the key. Removing the account removes the service, and the token
   too unless another service still names `code-server`.
 - `stt` and `tts`: while the OpenRouter account is connected, its API (`https://openrouter.ai/api/v1`, the key as a bearer token)
-  for `voice-worker` only: the voice worker of the calls sends speech to text to `http://datapallas-agora-letta-code:8080/stt`
+  for `voice-worker` only: the voice worker of the calls sends speech to text to `http://datapallas-agora-lc:8080/stt`
   (`/audio/transcriptions`) and, with the cloud voices, text to speech to `.../tts` (`/audio/speech`), with its own token, which the
   hub writes into the `voice-worker-key-proxy` volume (read-only for the worker). Removing the account removes both, and the
   token too.
@@ -60,7 +60,7 @@ status, time. It never logs a key, a token, a query or a body.
 Letta Code calls each connected account with its own provider (`opencode-go`, `openrouter`, `openai`, `anthropic`, `gemini`, `zai`;
 `../letta-code/start.sh` connects them with the placeholder key), at the provider's own address, exactly as it does without the Agora:
 its catalog of models, thinking levels, context windows, pictures, caching and each model's own kind of API (chat completions,
-OpenAI's Responses, Anthropic's messages, Gemini) stay Letta Code's. In the `letta-code` container those names lead to `127.0.0.1`
+OpenAI's Responses, Anthropic's messages, Gemini) stay Letta Code's. In the `datapallas-agora-lc` container those names lead to `127.0.0.1`
 (the compose's `extra_hosts`), where the proxy also listens on 443 (the image lets its node take that port; it still runs as 1001).
 For each connection it reads the name the client asks for (TLS SNI) and the uid that opened it:
 

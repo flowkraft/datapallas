@@ -2,7 +2,7 @@
 Letta AI Chat2DB Integration
 
 Connects to the Athena AI agent for natural language to SQL generation.
-Routes through the OpenAI-compatible adapter exposed by agora-frend,
+Routes through the OpenAI-compatible adapter exposed by datapallas-agora-fe,
 which resolves the "athena" agent key to the current Letta agent UUID.
 
 This module is simplified to use Athena only - the data & analytics oracle.
@@ -52,7 +52,7 @@ class LettaChat2DB:
     Letta AI integration for Chat2DB workflow.
 
     Connects to Athena (the data & analytics oracle) via the OpenAI-compatible
-    adapter exposed by agora-frend. The adapter resolves the "athena" agent key
+    adapter exposed by datapallas-agora-fe. The adapter resolves the "athena" agent key
     to the current Letta agent UUID automatically — no manual agent ID needed.
 
     Usage:
@@ -117,12 +117,12 @@ class LettaChat2DB:
 
         Args:
             base_url: OpenAI-compatible API base URL. Defaults to OPENAI_API_BASE env var.
-                      Points to the agora-frend adapter that wraps Letta agents.
+                      Points to the datapallas-agora-fe adapter that wraps Letta agents.
             model: Model name for the API. Defaults to OPENAI_MODEL env var.
         """
         self.base_url = (base_url or os.environ.get(
             'OPENAI_API_BASE',
-            'http://datapallas-agora-frend:3000/api/openai/athena/v1'
+            'http://datapallas-agora-fe:3000/api/openai/athena/v1'
         )).rstrip('/')
         self.model = model or os.environ.get('OPENAI_MODEL', 'letta:athena')
 
@@ -593,7 +593,7 @@ def test_letta_connection():
             print(f"   ⚠️ Athena communication failed: {e}")
     else:
         print("❌ Cannot reach Athena endpoint")
-        print("   Make sure agora-frend is running and Athena is provisioned")
+        print("   Make sure datapallas-agora-fe is running and Athena is provisioned")
         print(f"   Expected: {client.base_url}/chat/completions")
 
 

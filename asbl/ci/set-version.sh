@@ -153,7 +153,7 @@ def edit(path, kind):
     elif kind == 'settings':
         pat, repl, want = r'(<version>)%s(</version>)' % re.escape(OLD), r'\g<1>%s\g<2>' % NEW, 1
     elif kind == 'agora-images':
-        # the Agora's prebuilt images, flowkraft/datapallas-agora:<version>-<service>: every one of them, so none is left
+        # the Agora's prebuilt images, flowkraft/datapallas-agora:<version>-<short>: every one of them, so none is left
         # on another version (its tag on Docker Hub is the release's)
         pat = r'(?m)^(    image: flowkraft/datapallas-agora:)%s(-)' % re.escape(OLD)
         repl, want = r'\g<1>%s\g<2>' % NEW, len(re.findall(r'(?m)^    image: flowkraft/datapallas-agora:', text)) or 1

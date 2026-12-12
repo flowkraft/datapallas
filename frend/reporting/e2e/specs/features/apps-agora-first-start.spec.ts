@@ -11,7 +11,7 @@ import { FluentTester } from '../../helpers/fluent-tester';
  * (downloadsOrBuildsImages) or not. Nothing is built or started, so each test takes seconds and leaves nothing behind.
  */
 
-const AGORA_CARD = 'flowkraft-data-canvas'; // the Agora's card on the Apps tab (compose service agora-frend)
+const AGORA_CARD = 'flowkraft-data-canvas'; // the Agora's card on the Apps tab (compose service datapallas-agora-fe)
 const NOTICE =
   'First start of DataPallas Agora: setting everything up takes a few minutes, only this once. Later starts are much faster.';
 
@@ -20,7 +20,7 @@ async function answerTheAgoraStart(page: Page, progress: { text: string; downloa
   const startsAsked: string[] = [];
   await page.route('**/system/services/execute', async (route) => {
     const command: string = route.request().postDataJSON()?.command || '';
-    if (!command.startsWith('system service app start agora-frend')) return route.continue();
+    if (!command.startsWith('system service app start datapallas-agora-fe')) return route.continue();
     startsAsked.push(command);
     return route.fulfill({
       status: 200,
@@ -82,10 +82,10 @@ test.describe('Agora first start notice', () => {
     'a start that builds the Agora says below its Starting button that the first start takes a few minutes',
     async ({ beforeAfterEach: page }) => {
       await whileTheAgoraStartIsAnswered(page, {
-        text: 'Building agora-frend: step 5 of 5, installing npm packages',
+        text: 'Building datapallas-agora-fe: step 5 of 5, installing npm packages',
         downloadsOrBuildsImages: true,
       }, async (startsAsked) => {
-        await startTheAgora(page, 'Building agora-frend: step 5 of 5, installing npm packages');
+        await startTheAgora(page, 'Building datapallas-agora-fe: step 5 of 5, installing npm packages');
 
         const notice = page.locator(`#firstStartNotice_${AGORA_CARD}`);
         await expect(notice).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });
@@ -115,7 +115,7 @@ test.describe('Agora first start notice', () => {
 });
 
 /**
- * The Agora's images are prebuilt (flowkraft/datapallas-agora:<version>-<service>, the compose file names them): a first
+ * The Agora's images are prebuilt (flowkraft/datapallas-agora:<version>-<short>, the compose file names them): a first
  * start asks for no build, so Docker downloads them; --build asks the server to build them from the agora sources
  * (ServicesManager: up --build; --no-cache and --full build every built service, --full after removing these images,
  * their units in ComposeImagesTest). The server and Docker are answered here, as above: nothing is downloaded or built.
@@ -124,11 +124,11 @@ test.describe('Agora prebuilt images', () => {
   electronBeforeAfterAllTest(
     'a first start asks for the Agora without a build, its prebuilt images are downloaded',
     async ({ beforeAfterEach: page }) => {
-      await whileTheAgoraStartIsAnswered(page, { text: 'agora-frend Pulling', downloadsOrBuildsImages: true }, async (startsAsked) => {
-        await startTheAgora(page, 'agora-frend Pulling');
+      await whileTheAgoraStartIsAnswered(page, { text: 'datapallas-agora-fe Pulling', downloadsOrBuildsImages: true }, async (startsAsked) => {
+        await startTheAgora(page, 'datapallas-agora-fe Pulling');
 
         await expect(page.locator(`#firstStartNotice_${AGORA_CARD}`)).toBeVisible({ timeout: Constants.DELAY_TEN_SECONDS });
-        expect(startsAsked).toEqual(['system service app start agora-frend 8440']);
+        expect(startsAsked).toEqual(['system service app start datapallas-agora-fe 8440']);
       });
     },
   );
@@ -136,14 +136,14 @@ test.describe('Agora prebuilt images', () => {
   electronBeforeAfterAllTest(
     'a start with --build asks the server to build the Agora from its sources',
     async ({ beforeAfterEach: page }) => {
-      const progress = { text: 'Building agora-frend: step 2 of 5, copying the sources', downloadsOrBuildsImages: true };
+      const progress = { text: 'Building datapallas-agora-fe: step 2 of 5, copying the sources', downloadsOrBuildsImages: true };
       await whileTheAgoraStartIsAnswered(page, progress, async (startsAsked) => {
         await new FluentTester(page).gotoApps();
         const buildOption = page.locator(`#appPanel_${AGORA_CARD} label:has(code:text-is("--build")) input[type="checkbox"]`);
         await buildOption.check();
         await clickTheAgoraStart(page, progress.text);
 
-        expect(startsAsked).toEqual(['system service app start agora-frend 8440 --build']);
+        expect(startsAsked).toEqual(['system service app start datapallas-agora-fe 8440 --build']);
       });
     },
   );

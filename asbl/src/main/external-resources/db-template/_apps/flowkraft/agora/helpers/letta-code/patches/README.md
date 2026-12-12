@@ -1,6 +1,6 @@
 # letta-code patches: each agent runs as its own Linux user (and the model list stays whole, and memory files go in one commit)
 
-The `letta-code` service (`../Dockerfile`) is the official Letta Code image at the pinned version. One Letta Code process, as root,
+The `datapallas-agora-lc` service (`../Dockerfile`) is the official Letta Code image at the pinned version. One Letta Code process, as root,
 serves all six agents. These files give each agent its own Linux user, so an agent's commands and file tools stay out of Letta Code's
 data (its settings, the provider settings, every agent's conversations and memory) and the system's files: a mistake stays in the
 agent's own things. They are not a wall against an agent that attacks on purpose. The agents are matched by name, not by a fixed id

@@ -183,8 +183,8 @@ export function padAnswer(method: "GET" | "POST", room: string, body: Record<str
 /** The key-proxy's private query follows the switch: on (and LiveKit's keys made), where to ask and the tools key; off, nothing (it refuses). */
 export async function syncPadToProxy(): Promise<void> {
   const key = sensitivePadOn() ? toolsKey() : "";
-  const hub = (process.env.AGORA_INTERNAL_URL || "http://datapallas-agora-frend:3000").replace(/\/+$/, "");
-  const chat2db = (process.env.CHAT2DB_URL || "http://datapallas-agora-chat2db:8888").replace(/\/+$/, "");
+  const hub = (process.env.AGORA_INTERNAL_URL || "http://datapallas-agora-fe:3000").replace(/\/+$/, "");
+  const chat2db = (process.env.CHAT2DB_URL || "http://datapallas-agora-ch2db:8888").replace(/\/+$/, "");
   try {
     const { writePrivateQuery } = await import("../letta-code/aiProviders");
     writePrivateQuery(key ? { hub: `${hub}/api/sensitive/tools`, chat2db, key } : null);

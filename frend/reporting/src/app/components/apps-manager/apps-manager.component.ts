@@ -124,7 +124,7 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
 
   // Match an app by direct id OR by shared `service_name` with any app in the id list.
   // Lets sibling cards that alias the same Docker service (e.g. data-canvas ↔ flowkraft-agora
-  // both on `agora-frend`) share flag visibility without a maintenance burden on the allowlist.
+  // both on `datapallas-agora-fe`) share flag visibility without a maintenance burden on the allowlist.
   private matchesByIdOrSiblingService(app: ManagedApp | undefined, idList: string[]): boolean {
     if (!app) return false;
     if (idList.includes(app.id)) return true;
@@ -147,9 +147,9 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
     return this.dockerLifecycle.startLine(app.id);
   }
 
-  /** Every card on the Agora's compose service (agora-frend) is the Agora. */
+  /** Every card on the Agora's compose service (datapallas-agora-fe) is the Agora. */
   isAgora(app: ManagedApp): boolean {
-    return app.service_name === 'agora-frend';
+    return app.service_name === 'datapallas-agora-fe';
   }
 
   /**

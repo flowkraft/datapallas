@@ -7,7 +7,7 @@ KEYS=${LIVEKIT_KEYS_FILE:-/livekit-keys/livekit.env}
 n=0
 until [ -s "$KEYS" ]; do
   n=$((n + 1))
-  if [ "$n" -gt 120 ]; then echo "voice worker: no LiveKit keys in $KEYS after 2 minutes: is the livekit service running?" >&2; exit 1; fi
+  if [ "$n" -gt 120 ]; then echo "voice worker: no LiveKit keys in $KEYS after 2 minutes: is the datapallas-agora-lk service running?" >&2; exit 1; fi
   sleep 1
 done
 set -a

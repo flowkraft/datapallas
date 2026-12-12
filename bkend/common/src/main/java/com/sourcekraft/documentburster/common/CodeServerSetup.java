@@ -21,7 +21,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * code-server, the Agora's editor, set up in the background: the Agora opens without waiting for it. Right after the
- * Agora's service is up, its start runs {@code docker compose up -d code-server} on its own thread (Compose downloads
+ * Agora's service is up, its start runs {@code docker compose up -d datapallas-agora-cs} on its own thread (Compose downloads
  * or builds the image first when it is missing: the first start, an upgrade, which takes minutes). How it goes is written to
  * {@value #STATE_FILE} in the Agora's folder, which the Agora reads (mounted at /agora) to say why its links to the
  * Code Server wait, and why they stop waiting when the setup failed:
@@ -37,8 +37,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 final class CodeServerSetup {
 
 	/** The Agora's own service: its start is what sets code-server up. */
-	static final String AGORA_SERVICE = "agora-frend";
-	static final String SERVICE = "code-server";
+	static final String AGORA_SERVICE = "datapallas-agora-fe";
+	static final String SERVICE = "datapallas-agora-cs";
 	static final String STATE_FILE = ".code-server-setup.json";
 
 	private static final Logger log = LoggerFactory.getLogger(CodeServerSetup.class);
@@ -49,7 +49,7 @@ final class CodeServerSetup {
 	}
 
 	/**
-	 * Runs {@code command} (the {@code docker compose ... up -d code-server}) in {@code folder} on its own thread and
+	 * Runs {@code command} (the {@code docker compose ... up -d datapallas-agora-cs}) in {@code folder} on its own thread and
 	 * writes how it goes into the folder's {@value #STATE_FILE}; returns at once. A setup of the same folder still
 	 * going is ended first. downloadsOrBuildsImage: the image is missing (or a rebuild was asked for), so it takes minutes.
 	 */

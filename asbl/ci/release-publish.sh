@@ -36,7 +36,7 @@
 #       logged in with a throwaway DOCKER_CONFIG, so this host's own docker login is never touched) and the registry's
 #       digest read back; then the Agora's prebuilt images the release kept (datapallas-agora-images.tar in the kept folder,
 #       asbl/ci/release-agora-images.sh push): RELEASE_AGORA_REPO created public through Docker Hub's API when it is not
-#       there, each <version>-<service> tag pushed and its digest read back (users pull them when the public zip names
+#       there, each <version>-<short> tag pushed and its digest read back (users pull them when the public zip names
 #       them); then asbl/dist/datapallas-server-docker.zip, the zip whose compose pins that tag, uploaded to
 #       rehearsal/<version>-<commit>/ and checked by download. Records rehearsal.docker-stage (digest=, which version-check
 #       accepts as staged by a rehearsal, agora= the Agora's digests, rehearsal=, sha256=). Exit 3 = nothing to release (nothing pushed). Before it
