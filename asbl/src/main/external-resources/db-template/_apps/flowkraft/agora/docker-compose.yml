@@ -293,10 +293,15 @@ services:
       context: ../__devcontainer
       dockerfile: Dockerfile.code-server
     # Git commits made here carry CODE_SERVER_GIT_USER_NAME / CODE_SERVER_GIT_USER_EMAIL from the Agora's .env (neutral defaults).
+    # The image's built-in extensions are copied into the extensions volume below (copy-builtin-extensions.py), and Claude
+    # Code is installed in the background when asked for (install-claude-code.sh, see environment below); code-server
+    # starts whatever they do.
     command: >-
       bash -c ". /etc/profile.d/claude-key-proxy.sh &&
                git config --global user.name \"$${CODE_SERVER_GIT_USER_NAME}\" &&
                git config --global user.email \"$${CODE_SERVER_GIT_USER_EMAIL}\" &&
+               { copy-builtin-extensions.py || true; } &&
+               { install-claude-code.sh & } &&
                code-server --bind-addr 0.0.0.0:8443 --auth none"
     # No provider key here (any terminal of this code-server could print it): Claude Code reaches Anthropic through the
     # key-proxy with this install's token while the Anthropic account is connected in AI Providers, else it uses a Claude login
@@ -304,6 +309,8 @@ services:
     environment:
       - CODE_SERVER_GIT_USER_NAME=${CODE_SERVER_GIT_USER_NAME:-flowkraft}
       - CODE_SERVER_GIT_USER_EMAIL=${CODE_SERVER_GIT_USER_EMAIL:-code-server@localhost}
+      # Uncomment to install the latest Claude Code (CLI and extension) at the start; it then updates itself.
+      # - CODE_SERVER_INSTALL_CLAUDE_CODE=yes
     volumes:
       # DataPallas project (full repo)
       - ${DATAPALLAS_INSTALLATION_FOLDER:-../../..}:/datapallas
@@ -317,6 +324,11 @@ services:
 
       # The token Claude Code shows the key-proxy (see environment above), read-only
       - cs-kp:/run/key-proxy:ro
+
+      # code-server's extensions (the image's built-in ones copied in at each start; a user's own and Claude Code's stay)
+      # and the global npm folder (Claude Code's CLI, once installed): both survive a recreate.
+      - cs-extensions:/root/.local/share/code-server/extensions
+      - cs-npm:/opt/npm-global
     # This machine only: code-server runs with --auth none (an editor and a terminal in this container), and the
     # Agora links to it at http://localhost:8442 (CODE_SERVER_URL above).
     ports:
@@ -402,6 +414,10 @@ volumes:
     name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-cs-claude
   cs-kp:
     name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-cs-kp
+  cs-extensions:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-cs-extensions
+  cs-npm:
+    name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-cs-npm
   lk-keys:
     name: ${COMPOSE_PROJECT_NAME:-datapallas-agora}-lk-keys
   ch2db-key:

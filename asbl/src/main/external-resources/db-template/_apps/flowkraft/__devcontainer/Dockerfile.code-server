@@ -42,28 +42,35 @@ ENV PATH="${MAVEN_HOME}/bin:${PATH}"
 # Install code-server
 RUN curl -fsSL https://code-server.dev/install.sh | sh
 
-# Install Node.js global packages
+# Install Node.js global packages (Claude Code is not one of them: install-claude-code.sh below)
 RUN npm install -g \
-    @anthropic-ai/claude-code \
     @musistudio/claude-code-router \
     agent-browser \
     && npm cache clean --force
 
+# The global npm folder from here on: in the Agora a volume (datapallas-agora-cs-npm), so what is installed there at run
+# time (Claude Code's CLI, by install-claude-code.sh) survives a recreate and updates itself there. The packages above
+# stay in the image's own folder (/usr).
+ENV NPM_CONFIG_PREFIX=/opt/npm-global
+ENV PATH="/opt/npm-global/bin:${PATH}"
+RUN mkdir -p /opt/npm-global/bin
+
 # Install VS Code extensions
 # https://open-vsx.org (only extensions available here work)
 #
+# Into the image's own folder, BUILTIN_EXTENSIONS_DIR: code-server's extensions folder is a volume in the Agora
+# (datapallas-agora-cs-extensions, so a user's own extensions survive a recreate), and copy-builtin-extensions.py copies
+# these into it at each start, a new release's versions included.
 # Through install-ext, which retries: open-vsx answers 503 now and then, and one such blip used to fail
 # the whole image build (plan §6 F2r CAT-6). After the last try it still fails the build.
+ENV BUILTIN_EXTENSIONS_DIR=/opt/code-server/builtin-extensions
 RUN printf '%s\n' '#!/bin/sh' \
     'for try in 1 2 3 4 5; do' \
-    '  code-server --install-extension "$1" && exit 0' \
+    '  code-server --extensions-dir "$BUILTIN_EXTENSIONS_DIR" --install-extension "$1" && exit 0' \
     '  echo "install-ext: $1 failed (try $try of 5)" >&2; sleep $((try * 10))' \
     'done' \
     'exit 1' > /usr/local/bin/install-ext \
     && chmod +x /usr/local/bin/install-ext
-
-# Claude Code
-RUN install-ext Anthropic.claude-code
 
 # General
 RUN install-ext dbaeumer.vscode-eslint
@@ -91,7 +98,13 @@ RUN install-ext kilocode.Kilo-Code@7.8.40
 COPY kilo/ /root/.config/kilo/
 COPY code-server/User/settings.json /root/.local/share/code-server/User/settings.json
 
-# Claude Code: no provider key in this container. While the Anthropic account is connected in the Agora's AI Providers it goes
+# Claude Code is not in the image: with CODE_SERVER_INSTALL_CLAUDE_CODE=yes (commented out in the Agora's compose file)
+# the start installs it, CLI and extension, in the background (install-claude-code.sh). Both scripts run at each start
+# (the compose file's command, and CMD below).
+COPY code-server/install-claude-code.sh code-server/copy-builtin-extensions.py /usr/local/bin/
+RUN chmod 755 /usr/local/bin/install-claude-code.sh /usr/local/bin/copy-builtin-extensions.py
+
+# Claude Code, once installed: no provider key in this container. While the Anthropic account is connected in the Agora's AI Providers it goes
 # through the key-proxy with this install's token, else it uses a Claude login (code-server/claude-key-proxy.sh says how).
 COPY code-server/claude-key-proxy.sh /etc/profile.d/claude-key-proxy.sh
 RUN echo '. /etc/profile.d/claude-key-proxy.sh' >> /etc/bash.bashrc
@@ -107,4 +120,4 @@ RUN mkdir -p /run/key-proxy && chown 1001:1001 /run/key-proxy
 EXPOSE 8443
 
 # Start code-server
-CMD ["code-server", "--bind-addr", "0.0.0.0:8443", "--auth", "none"]
+CMD ["bash", "-c", "{ copy-builtin-extensions.py || true; } && { install-claude-code.sh & } && exec code-server --bind-addr 0.0.0.0:8443 --auth none"]
