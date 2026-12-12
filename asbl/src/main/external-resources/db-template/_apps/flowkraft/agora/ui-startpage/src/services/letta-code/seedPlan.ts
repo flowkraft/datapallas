@@ -22,6 +22,12 @@ export function indexLinesToAdd(stored: string, repo: string): string {
   return lines.length ? lines.join("\n") + "\n" : "";
 }
 
+/** The one commit of a sync's writes (memoryApi.ts updateMemoryFiles): what each file got, one line each. */
+export function seedCommitMessage(steps: { path: string; message: string }[]): string {
+  const n = steps.length;
+  return `seed ${n} memory file${n === 1 ? "" : "s"} from the agent definition\n\n` + steps.map((s) => `- ${s.path}: ${s.message}`).join("\n");
+}
+
 /** What to write over the agent's copy (`current`, null when it has none) of the repository's file `repo`; null: keep it. */
 export function seedStep(path: string, current: string | null, repo: string): { content: string; message: string } | null {
   const isPlaceholderIndex = path === "MEMORY.md" && current !== null && DEFAULT_ROOT_INDEX.test(current);

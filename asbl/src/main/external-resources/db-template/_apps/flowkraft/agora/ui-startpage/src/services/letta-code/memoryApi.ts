@@ -4,13 +4,15 @@ import { appServerToken, appServerUrls } from "./client";
 import { lifelongConversationId } from "./lifelong";
 
 // The Agent SDK has no call for an agent's memory files, but the App Server protocol does (read_memory_file,
-// write_memory_file, delete_memory_file, list_memory, memory_history, conversation_recompile). This talks to it directly.
+// write_memory_file, delete_memory_file, list_memory, memory_history, conversation_recompile, and write_memory_files, which
+// the Agora's Letta Code image adds: helpers/letta-code/patches/memory-files.mjs). This talks to it directly.
 
 type FileResponse = { success: boolean; error?: string; content?: string | null; commit_sha?: string };
+type Client = ReturnType<typeof createAppServerClient>;
 type HistoryResponse = { success: boolean; error?: string; commits: { sha: string; message: string; timestamp: string }[] };
 export type MemoryEntry = { relative_path: string; is_system: boolean; description: string | null; content: string; size: number };
 
-export async function withClient<T>(fn: (c: ReturnType<typeof createAppServerClient>) => Promise<T>): Promise<T> {
+export async function withClient<T>(fn: (c: Client) => Promise<T>): Promise<T> {
   const c = createAppServerClient({ url: appServerUrls().ws, authToken: appServerToken(), requestTimeoutMs: 20000 });
   await c.connect();
   try {
@@ -20,23 +22,54 @@ export async function withClient<T>(fn: (c: ReturnType<typeof createAppServerCli
   }
 }
 
+async function readOn(c: Client, agentId: string, path: string): Promise<string | null> {
+  const r = await c.request<any>("read_memory_file", { agent_id: agentId, path }) as FileResponse;
+  return r.success && typeof r.content === "string" ? r.content : null;
+}
+
 /** The file's text, or null when it does not exist. */
 export async function readMemoryFile(agentId: string, path: string): Promise<string | null> {
-  return withClient(async (c) => {
-    const r = await c.request<any>("read_memory_file", { agent_id: agentId, path }) as FileResponse;
-    return r.success && typeof r.content === "string" ? r.content : null;
-  });
+  return withClient((c) => readOn(c, agentId, path));
 }
 
 /** Several files over one connection: each one's text, or null where it does not exist. */
 export async function readMemoryFiles(agentId: string, paths: string[]): Promise<Record<string, string | null>> {
   return withClient(async (c) => {
     const out: Record<string, string | null> = {};
-    for (const path of paths) {
-      const r = await c.request<any>("read_memory_file", { agent_id: agentId, path }) as FileResponse;
-      out[path] = r.success && typeof r.content === "string" ? r.content : null;
-    }
+    for (const path of paths) out[path] = await readOn(c, agentId, path);
     return out;
+  });
+}
+
+export type FileStep = { content: string; message: string };
+
+/**
+ * Several files over one connection, written in one commit: each path is read, `step` says what to write over it (null: keep
+ * it), and every file to write goes into one commit (write_memory_files) whose message `message` makes from the steps. The
+ * paths written and the paths kept.
+ */
+export async function updateMemoryFiles(
+  agentId: string,
+  paths: string[],
+  step: (path: string, current: string | null) => FileStep | null,
+  message: (steps: { path: string; message: string }[]) => string,
+): Promise<{ written: string[]; kept: string[] }> {
+  return withClient(async (c) => {
+    const steps: ({ path: string } & FileStep)[] = [];
+    const kept: string[] = [];
+    for (const path of paths) {
+      const s = step(path, await readOn(c, agentId, path));
+      if (s) steps.push({ path, ...s }); else kept.push(path);
+    }
+    if (steps.length) {
+      const r = await c.request<any>("write_memory_files", {
+        agent_id: agentId,
+        files: steps.map((s) => ({ path: s.path, content: s.content })),
+        commit_message: message(steps.map((s) => ({ path: s.path, message: s.message }))),
+      }, { timeoutMs: 60000 }) as FileResponse;
+      if (!r.success) throw new Error(`write_memory_files failed: ${r.error ?? "unknown error"}`);
+    }
+    return { written: steps.map((s) => s.path), kept };
   });
 }
 

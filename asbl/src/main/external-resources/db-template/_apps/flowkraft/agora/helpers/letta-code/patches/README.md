@@ -1,4 +1,4 @@
-# letta-code patches: each agent runs as its own Linux user (and the model list stays whole)
+# letta-code patches: each agent runs as its own Linux user (and the model list stays whole, and memory files go in one commit)
 
 The `letta-code` service (`../Dockerfile`) is the official Letta Code image at the pinned version. One Letta Code process, as root,
 serves all six agents. These files give each agent its own Linux user, so an agent's commands and file tools stay out of Letta Code's
@@ -36,9 +36,17 @@ The folder is copied into the image as `/patches` (root's, read-only for everyon
   names a shared id's entries by their handle (plus the level), so every entry is kept; ids that were unique stay as they are. One
   place of `letta.js` changes (the `applyCatalogModels` call in `refreshRuntimeModelCatalog`). Drop it once Letta Code fixes this.
 
+- `memory-files.mjs` (image build, not about the agents' users): patches `letta.js` so the App Server takes `write_memory_files`,
+  several memory files written and committed together, in one commit. Letta Code's own `write_memory_file` writes one file per
+  commit, and the hub seeds a new agent with some thirty files (`ui-startpage/src/services/letta-code/agentSync.ts`). Each path is
+  checked as `write_memory_file` checks it; the commit is the same `commitMemoryWrite`, so the memory folder's hooks check it; when
+  the commit fails, the files are put back as they were. Two places of `letta.js` change (the inbound command check, and
+  `handleMemoryProtocolCommand`, before `write_memory_file`'s branch), plus the new `isWriteMemoryFilesCommand`. Drop it once Letta
+  Code offers the same.
+
 **Update Letta Code:** change the version in `../Dockerfile` and in `ui-startpage/package.json` together. The image build stops with
-`agent-run: expected 1 x, found 0 x: ...` (or `catalog-ids: ...`) when a patched place moved: find the same code in the new `letta.js`
-and adjust that anchor in `agent-run.mjs` (or `catalog-ids.mjs`).
+`agent-run: expected 1 x, found 0 x: ...` (or `catalog-ids: ...`, `memory-files: ...`) when a patched place moved: find the same code in
+the new `letta.js` and adjust that anchor in `agent-run.mjs` (or `catalog-ids.mjs`, `memory-files.mjs`).
 
 **Add an agent:** a line in `agent-users.conf` (the next free uid), named like the agent; rebuild the image. Until then its commands run
 as `agent-none`, which can open nothing of the agents'.

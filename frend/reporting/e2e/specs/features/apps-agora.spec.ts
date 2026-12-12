@@ -220,6 +220,20 @@ async function assertAgentsSetUp(page: Page): Promise<void> {
   await expect(page.locator('#agent-cards')).not.toContainText('not created yet');
   console.log('[T16] The Team shows every agent created');
 
+  // The first start seeds each agent's memory in one commit (agentSync.ts, Letta Code's write_memory_files), not one commit
+  // per file: its memory history holds one seed commit. With E2E_KEEP_DATA the agents may be older than this run (the
+  // teardown keeps the volumes), so the count is only printed.
+  const kd = process.env.E2E_KEEP_DATA;
+  const keepData = !!kd && kd !== '0' && kd.toLowerCase() !== 'false';
+  for (const key of SHOWN_AGENTS) {
+    const r = await page.request.get(`${AGORA_BASE_URL}/api/agents-lc/${key}`);
+    expect(r.ok(), `GET /api/agents-lc/${key}`).toBe(true);
+    const history: { message: string }[] = (await r.json()).history ?? [];
+    const seeds = history.filter((h) => /^seed \d+ memory files? from the agent definition/.test(h.message));
+    console.log(`[T16] ${key}: ${seeds.length} seed commit(s) in its memory history (${history.length} commits)`);
+    if (!keepData) expect(seeds.length, `${key}'s seed commits`).toBe(1);
+  }
+
   // Chat: the agent's chat box (/agents?chat=<agent>), Mnemosyne's own page for her.
   await expect(page.locator('#agent-chat-athena')).toHaveAttribute('href', '/agents?chat=athena');
   await expect(page.locator('#agent-chat-mnemosyne')).toHaveAttribute('href', '/chat2mnemo');

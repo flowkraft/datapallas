@@ -3,10 +3,10 @@ import type { AgentDef } from "../../agents-lc/common";
 import { listAgentDefs } from "../../agents-lc/registry";
 import { getLettaCodeClient, listAppServerAgents } from "./client";
 import { forgetLifelong } from "./lifelong";
-import { deleteMemoryFile, listMemory, readMemoryFile, recompileLifelong, writeMemoryFile } from "./memoryApi";
+import { deleteMemoryFile, listMemory, recompileLifelong, updateMemoryFiles } from "./memoryApi";
 import { withAgentTurn } from "./queue";
 import { agentSeedFiles, skillCatalog, type SeedFile } from "./seeds";
-import { seedStep } from "./seedPlan";
+import { seedCommitMessage, seedStep } from "./seedPlan";
 import { mainEffort, mainModelHandle } from "./aiProviders";
 import { moveToOwnProvider, saveAgentEffort } from "./modelChoice";
 import { applyAutoCompact } from "./autoCompact";
@@ -82,15 +82,11 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
   const at = await applyAutoCompact(agentId, def.key);
   if (at?.window && at.window !== currentWindow) result.updated.push("contextWindowLimit");
 
-  for (const f of files) {
-    const step = seedStep(f.path, await readMemoryFile(agentId, f.path), f.content);
-    if (step) {
-      await writeMemoryFile(agentId, f.path, step.content, step.message);
-      result.seeded.push(f.path);
-    } else {
-      result.kept.push(f.path);
-    }
-  }
+  // every file read, and those to write written in one commit, over one connection (a first start: all of them, one commit)
+  const repo = new Map(files.map((f) => [f.path, f.content]));
+  const { written, kept } = await updateMemoryFiles(agentId, files.map((f) => f.path), (path, current) => seedStep(path, current, repo.get(path)!), seedCommitMessage);
+  result.seeded.push(...written);
+  result.kept.push(...kept);
 
   if (!created) {
     // a hub skill (a folder of .skills) that is in the agent's memory but not in its list any more is taken away

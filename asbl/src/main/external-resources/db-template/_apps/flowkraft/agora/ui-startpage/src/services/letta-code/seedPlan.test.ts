@@ -1,7 +1,7 @@
 // npx --yes tsx@4.21.0 --test src/services/letta-code/seedPlan.test.ts   (from ui-startpage/: no packages, no agent, no model)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedStep } from "./seedPlan";
+import { seedCommitMessage, seedStep } from "./seedPlan";
 
 const OLD = "My portals use React 19+ and shadcn/ui.\n";
 const NEW = "My portals use React 18 and daisyUI.\n";
@@ -48,4 +48,15 @@ test("MEMORY.md with no new file in it is kept, even if the repository words it 
 
 test("a new agent's placeholder root MEMORY.md is replaced by the repository's index", () => {
   assert.equal(seedStep("MEMORY.md", "# Memory\n", "- [role](role.md): my role\n")?.content, "- [role](role.md): my role\n");
+});
+
+test("a sync's writes go in one commit that names each file and what it got", () => {
+  assert.equal(
+    seedCommitMessage([
+      { path: "role.md", message: "seed role.md from the agent definition" },
+      { path: "MEMORY.md", message: "add the index lines of new memory files" },
+    ]),
+    "seed 2 memory files from the agent definition\n\n- role.md: seed role.md from the agent definition\n- MEMORY.md: add the index lines of new memory files",
+  );
+  assert.match(seedCommitMessage([{ path: "human.md", message: "seed human.md from the agent definition" }]), /^seed 1 memory file from the agent definition\n/);
 });
