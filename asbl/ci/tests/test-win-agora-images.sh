@@ -12,7 +12,10 @@
 #   4. win_app_images_drop <images>: the PowerShell skips the build of exactly those images (the Agora's), says so, and
 #      builds every other image a service names as before;
 #   5. the callers: win_docker_e2e loads them only when given ids (a release; E2E_AGORA_IDS, or the kept file), after the
-#      server image, and asks win_app_images_drop not to build; release-docker.sh's Windows proof passes the record.
+#      server image, and asks win_app_images_drop not to build; release-docker.sh's Windows proof passes the record;
+#   6. E2E_AGORA_FROM_DOCKER_HUB=yes (the first-time Windows user check after an upload): win_app_images_drop's PowerShell
+#      builds none of the Agora's images and says so, the app's first start pulls them; win_docker_e2e with
+#      E2E_DOCKER_FROM_URL reads the digest of the rehearsal that staged the download (its folder names the commit).
 # The functions are read from dp-ci.sh and run with stubs: no VM, no ssh, no docker. Takes a second.
 # Callers: a person or an agent, from the shell, after changing how the Windows Docker proof gets the Agora's images.
 #   bash asbl/ci/tests/test-win-agora-images.sh
@@ -161,6 +164,25 @@ check "  loaded after the server image is tagged, only with ids" \
   bash -c 'a=$(grep -nF "if (\\\$LASTEXITCODE -ne 0) { \"FAIL  docker tag failed\"; exit 1 }" <<< "$0" | cut -d: -f1); b=$(grep -nF "if [ -n \"\$agora_ids\" ]; then win_agora_images_load \"\$version\" \"\$agora_ids\" \"\$agora_file\" || return 1; fi" <<< "$0" | cut -d: -f1); [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]' "$e2e"
 check "release-docker.sh's Windows proof passes the record and the file" \
   bash -c 'grep -B2 "bash asbl/ci/jenkins/win-e2e.sh docker-e2e" "$0" | grep -qF "E2E_AGORA_IDS=\"\$agora_ids\" E2E_AGORA_IMAGES_FILE=\"\$agora_tar\""' asbl/ci/jenkins/release-docker.sh
+
+echo "---- 6. E2E_AGORA_FROM_DOCKER_HUB=yes ----"
+PS_NAME=hub; E2E_AGORA_FROM_DOCKER_HUB=yes win_app_images_drop
+check "the switch reaches the PowerShell: \$fromDockerHub = \$true; unset: \$false" \
+  bash -c 'grep -qxF "\$fromDockerHub = \$true" "$0" && grep -qxF "\$fromDockerHub = \$false" "$1" && grep -qxF "\$fromDockerHub = \$false" "$2"' \
+  "$SCRATCH/ps-hub" "$SCRATCH/ps-build" "$SCRATCH/ps-nobuild"
+check "  Build-Pinned says WIN_APP_IMAGE_NOT_BUILT and returns before any docker compose build" \
+  bash -c 'a=$(grep -nF "if (\$fromDockerHub) {" "$0" | cut -d: -f1); b=$(grep -nF "the app'"'"'s first start pulls them from Docker Hub" "$0" | cut -d: -f1); c=$(grep -nF "& docker compose build -q @services" "$0" | cut -d: -f1); r=$(awk -v a="$a" "NR > a && /^    return\$/ {print NR; exit}" "$0"); [ -n "$a" ] && [ -n "$b" ] && [ -n "$r" ] && [ -n "$c" ] && [ "$a" -lt "$b" ] && [ "$b" -lt "$r" ] && [ "$r" -lt "$c" ]' "$SCRATCH/ps-hub"
+staged_of() {  # the sed of win_docker_e2e that reads the staged commit from E2E_DOCKER_FROM_URL, run on $1
+  local line; line=$(grep -F "staged=\$(printf" <<< "$e2e" | head -1)
+  [ -n "$line" ] || return 1
+  E2E_DOCKER_FROM_URL="$1" bash -c "$line; printf '%s' \"\$staged\""
+}
+check "win_docker_e2e: a staged download's commit from its folder (rehearsal/16.7.3-e4945990/)" \
+  [ "$(staged_of https://downloads.example.com/file/b/rehearsal/16.7.3-e4945990/datapallas-server-docker.zip)" = e4945990 ]
+check "  any other URL: none, the VM's commit as before" \
+  [ -z "$(staged_of https://downloads.example.com/file/b/newest/datapallas-server-docker.zip)" ]
+check "  the digest read for that commit, else the VM's" \
+  bash -c 'grep -qF "want=\$(RELEASE_COMMIT=\"\${staged:-\$vmc}\" bash \"\$REPO/asbl/ci/release-state.sh\" get rehearsal.docker-stage digest" <<< "$0"' "$e2e"
 eval "$real_image_save_digest"
 
 echo

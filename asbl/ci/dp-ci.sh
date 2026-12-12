@@ -127,6 +127,11 @@
 #                  asbl/ci/jenkins/release-docker.sh for its Windows proof: win docker-e2e copies exactly them to the VM and
 #                  builds none there (win_agora_images_load). With E2E_KEPT_BUILD, the kept datapallas-agora-images.tar is
 #                  used the same way. Empty = a test run: the VM builds the Agora's from the sources when they changed.
+#       E2E_AGORA_FROM_DOCKER_HUB=yes [empty]  the Windows lanes build none of the Agora's images on the VM
+#                  (win_app_images_drop says WIN_APP_IMAGE_NOT_BUILT for each missing one): the app's first start pulls
+#                  flowkraft/datapallas-agora:<version>-<service> from Docker Hub, as a user's does. By hand, after an upload,
+#                  with the VM's Agora images removed first (the first-time Windows user check). Empty = built from the
+#                  sources when missing or changed, as always.
 #       RELEASE_PIN=<commit> [empty]  an execution of steps 2 and 3 pinned to one commit, set only by
 #                  asbl/ci/jenkins/release-orchestrator.sh: every lane, build and pack puts this checkout and the VM's on that
 #                  commit (the same fast-forward, then exactly on it: sync_host_repo, win_sync_repo), not on origin/main, so
@@ -2234,6 +2239,8 @@ PS
   plan=$(app_images_plan "${WIN_LANE_COMMIT:-}" "$records")
   { printf "\$apps = '%s\\\\%s'\n\$noBuild = @(%s)\n\$plan = @'\n%s\n'@\n" "$WIN_REPO" "${APPS_IN_REPO//\//\\}" \
       "$(printf "'%s'," "$@" | sed 's/,$//; s/^'"''"'$//')" "$plan"
+    # E2E_AGORA_FROM_DOCKER_HUB=yes: none of the Agora's images built here, the app's first start pulls them
+    printf '$fromDockerHub = $%s\n' "$([ "${E2E_AGORA_FROM_DOCKER_HUB:-}" = yes ] && echo true || echo false)"
     cat <<'PS'
 $ErrorActionPreference = 'Continue'
 $records = Join-Path $env:LOCALAPPDATA 'dp-ci\app-images'
@@ -2250,6 +2257,10 @@ function Build-Pinned($dir, $folder, $config, $why, $all) {
   $services = @($config.services.PSObject.Properties |
     Where-Object { $_.Value.build -and $_.Value.image -like 'flowkraft/datapallas-agora:*' } |
     Where-Object { $all -or -not (Test-Image $_.Value.image) } | ForEach-Object { $_.Name })
+  if ($fromDockerHub) {
+    if ($services) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($services -join ' ') ($why): E2E_AGORA_FROM_DOCKER_HUB=yes, the app's first start pulls them from Docker Hub" }
+    return
+  }
   $loaded = @($services | Where-Object { $noBuild -contains $config.services.$_.image })
   if ($loaded) { "WIN_APP_IMAGE_NOT_BUILT=${folder}: $($loaded -join ' ') ($why): a release runs the images its step 2 built, loaded next" }
   $services = @($services | Where-Object { $loaded -notcontains $_ })
@@ -2912,7 +2923,7 @@ win_vm_disk_test() { bash "$REPO/asbl/ci/release-machines.sh" vm-disk "${WIN_VM:
 
 win_docker_e2e() {
   local target=windows-vm-docker mode=targeted retries spec gexp tag version image_id vm_id running_id tmp want="" vmc
-  local image_file="" file_id e2e_mode pristine="" agora_ids="" agora_file=""
+  local image_file="" file_id e2e_mode pristine="" agora_ids="" agora_file="" staged=""
   local zip="$REPO/asbl/dist/datapallas-server-docker.zip" step=docker-e2e
   local root="$WIN_REPO\\frend\\reporting\\testground\\docker-server"
   local inst="$root\\DataPallas"
@@ -2931,8 +2942,11 @@ win_docker_e2e() {
     mark_start "$target STEP 1/3" "the release: the VM on origin/main, the digest step 2 pushed"
     win_sync_repo || return $?
     vmc=$(win_ssh "git -C $WIN_REPO rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1)
-    want=$(RELEASE_COMMIT="$vmc" bash "$REPO/asbl/ci/release-state.sh" get rehearsal.docker-stage digest 2>/dev/null)
-    [ -n "$want" ] || { echo "FAIL  no rehearsal.docker-stage digest recorded for '${vmc:0:8}' - rehearse the Docker release first" >&2; return 2; }
+    # the record of the rehearsal that staged the download (its folder rehearsal/<version>-<commit>/ names the commit), so
+    # a main moved since (CI or tests only) checks it too; any other URL: the VM's commit, as before
+    staged=$(printf '%s\n' "$E2E_DOCKER_FROM_URL" | sed -n 's#.*/rehearsal/[^/]*-\([0-9a-f]\{7,40\}\)/[^/]*$#\1#p')
+    want=$(RELEASE_COMMIT="${staged:-$vmc}" bash "$REPO/asbl/ci/release-state.sh" get rehearsal.docker-stage digest 2>/dev/null)
+    [ -n "$want" ] || { echo "FAIL  no rehearsal.docker-stage digest recorded for '${staged:-${vmc:0:8}}' - rehearse the Docker release first" >&2; return 2; }
     echo "WIN_DOCKER_IMAGE=the release's $SERVER_IMAGE_REPO@$want, pulled by compose"
   else
     mark_start "$target STEP 1/3" "the image: the build of the VM's commit, copied to the VM when it is not there yet"
