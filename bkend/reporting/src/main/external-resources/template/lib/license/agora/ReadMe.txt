@@ -17,9 +17,9 @@ licences, which the image holds (Debian and Ubuntu: /usr/share/doc/<package>/cop
 
   Code Server (__devcontainer/Dockerfile.code-server, image -cs)
     code-server (MIT, Coder Technologies), with VS Code's open source build (MIT).
-    Its base, Microsoft's Playwright image mcr.microsoft.com/playwright (Apache-2.0): Ubuntu 24.04 LTS, Node.js 24
-    (MIT) and Playwright's browsers: Chromium (BSD-3-Clause, with the licences in Chromium's own credits), Firefox
-    (MPL-2.0) and WebKit (LGPL-2.1 and BSD-2-Clause).
+    Ubuntu 24.04 LTS, Node.js 24 (MIT) and the browser Playwright (Apache-2.0) installs for agent-browser: Google
+    Chrome for Testing (Google's terms for Chrome, https://www.google.com/chrome/terms/; built from Chromium, whose
+    licences are in its own credits), with Google's Widevine CDM under Google's own licence.
     Kilo Code (MIT), claude-code-router (@musistudio/claude-code-router, MIT), agent-browser (Apache-2.0), and the
     VS Code extensions ESLint, REST Client, VSCode Great Icons, PlantUML and Org Mode (MIT each).
     Claude Code is not in the image: Code Server installs it from Anthropic at its first start, under Anthropic's

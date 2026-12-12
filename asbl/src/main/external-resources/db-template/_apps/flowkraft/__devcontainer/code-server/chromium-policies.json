@@ -1,0 +1,23 @@
+{
+  "MetricsReportingEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "SyncDisabled": true,
+  "BrowserSignin": 0,
+  "ComponentUpdatesEnabled": false,
+  "SafeBrowsingProtectionLevel": 0,
+  "BrowserNetworkTimeQueriesEnabled": false,
+  "AutofillAddressEnabled": false,
+  "AutofillCreditCardEnabled": false,
+  "PasswordManagerEnabled": false,
+  "PasswordLeakDetectionEnabled": false,
+  "SearchSuggestEnabled": false,
+  "DefaultSearchProviderEnabled": false,
+  "NetworkPredictionOptions": 2,
+  "SpellCheckServiceEnabled": false,
+  "TranslateEnabled": false,
+  "AlternateErrorPagesEnabled": false,
+  "DnsOverHttpsMode": "off",
+  "PromotionalTabsEnabled": false,
+  "NewTabPageLocation": "about:blank",
+  "ShoppingListEnabled": false
+}

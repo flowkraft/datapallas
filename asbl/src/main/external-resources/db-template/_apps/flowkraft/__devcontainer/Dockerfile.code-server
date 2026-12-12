@@ -1,6 +1,9 @@
-# Start from the official Playwright image (Ubuntu Noble)
-# This includes Node.js, Playwright browsers, and dependencies required for agent-browser.
-FROM mcr.microsoft.com/playwright:v1.58.0-noble
+# Ubuntu Noble with Node.js 24 and one browser, Chromium, for agent-browser (the only program here that uses one).
+# Not Playwright's image any more: its Firefox and WebKit went unused.
+FROM ubuntu:noble
+
+ENV LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
 
 # Set the working directory
 WORKDIR /datapallas
@@ -9,7 +12,9 @@ WORKDIR /datapallas
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
     curl \
     wget \
+    gnupg \
     git \
+    openssh-client \
     ripgrep \
     jq \
     file \
@@ -26,6 +31,35 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-ins
     python-is-python3 \
     openjdk-17-jdk-headless \
     && rm -rf /var/lib/apt/lists/*
+
+# Node.js 24 from NodeSource, and yarn, as the Playwright image had them
+RUN mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \
+        > /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g yarn && npm cache clean --force
+
+# Chromium with its system libraries, by Playwright's own installer at the version of the old base (1.58.0: Google
+# Chrome for Testing 145). agent-browser finds it through PLAYWRIGHT_BROWSERS_PATH and launches the full browser, so
+# the headless shell is left out.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN npx -y playwright@1.58.0 install --with-deps --no-shell chromium \
+    && rm -rf /var/lib/apt/lists/* /root/.npm
+
+# Chromium calls nothing by itself (measured with a net log on 2026-12-12: a page opened by agent-browser, then 90 s
+# idle). The managed policies hold for every launch: no metrics, sync, sign-in, component updates, autofill or
+# password checks, Safe Browsing, network time, search suggestions or Google's new tab page, and no default search
+# engine (its www.google.com/async/folae call; agent-browser opens addresses, not searches). What no policy stops,
+# the push check-in (android.clients.google.com, mtalk.google.com) and the account list
+# (accounts.google.com/ListAccounts), the resolver rule makes unreachable, for pages too: a page in this browser
+# cannot sign in to Google. AGENT_BROWSER_ARGS comes on top of agent-browser's own switches (a command's --args
+# takes its place; the policies stay). AGENT_BROWSER_NO_VERSION_CHECK: agent-browser itself does not read Chrome's
+# release blog (chromereleases.googleblog.com).
+COPY code-server/chromium-policies.json /etc/opt/chrome_for_testing/policies/managed/datapallas.json
+ENV AGENT_BROWSER_ARGS="--host-resolver-rules=MAP android.clients.google.com ~NOTFOUND, MAP mtalk.google.com ~NOTFOUND, MAP accounts.google.com ~NOTFOUND" \
+    AGENT_BROWSER_NO_VERSION_CHECK=1
 
 # Install Maven 3.9.9
 RUN wget https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.tar.gz \
@@ -122,4 +156,4 @@ RUN mkdir -p /run/key-proxy && chown 1001:1001 /run/key-proxy
 EXPOSE 8443
 
 # Start code-server
-CMD ["bash", "-c", "{ copy-builtin-extensions.py || true; } && { install-claude-code.sh & } && exec code-server --bind-addr 0.0.0.0:8443 --auth none"]
+CMD ["bash", "-c", "{ copy-builtin-extensions.py || true; } && { install-claude-code.sh & } && exec code-server --bind-addr 0.0.0.0:8443 --auth none --disable-telemetry --disable-update-check"]

@@ -302,7 +302,7 @@ services:
                git config --global user.email \"$${CODE_SERVER_GIT_USER_EMAIL}\" &&
                { copy-builtin-extensions.py || true; } &&
                { install-claude-code.sh & } &&
-               code-server --bind-addr 0.0.0.0:8443 --auth none"
+               code-server --bind-addr 0.0.0.0:8443 --auth none --disable-telemetry --disable-update-check"
     # No provider key here (any terminal of this code-server could print it): Claude Code reaches Anthropic through the
     # key-proxy with this install's token while the Anthropic account is connected in AI Providers, else it uses a Claude login
     # (../__devcontainer/code-server/claude-key-proxy.sh, sourced above for the Claude Code extension and in every terminal).
@@ -339,7 +339,7 @@ services:
       - default
     # code-server answers /healthz with {"status":"alive",...} and --auth none above means no
     # credential is involved. The port is the one this service binds, not the published one. curl
-    # comes from the Playwright Noble base image. Endpoint confirmed on 2026-09-22.
+    # is installed by Dockerfile.code-server. Endpoint confirmed on 2026-09-22.
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8443/healthz -o /dev/null"]
       interval: 10s
