@@ -248,7 +248,7 @@
                     <div
                       style="margin-top: 5px; margin-bottom: 10px;">
                       @if (app.tags?.includes('DataPallas\'s App')) {
-                        <label class="checkbox-inline" style="font-size: 0.85em; margin-left: 15px; cursor: pointer;" title="Remove persistent volumes (permanently deletes data stored in volumes)">
+                        <label class="checkbox-inline" style="font-size: 0.85em; margin-left: 15px; cursor: pointer;" [title]="'Remove persistent volumes (permanently deletes data stored in volumes' + volumesClear(app) + ')'">
                           <input type="checkbox"
                             [checked]="app.stopCmd?.includes('--volumes')"
                             (change)="toggleVolumesFlag(app, $event)"

@@ -147,12 +147,22 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
     return this.dockerLifecycle.startLine(app.id);
   }
 
+  /** Every card on the Agora's compose service (agora-frend) is the Agora. */
+  isAgora(app: ManagedApp): boolean {
+    return app.service_name === 'agora-frend';
+  }
+
   /**
    * The Agora's first start (or one after an upgrade or a rebuild) downloads or builds its images first and takes a few
-   * minutes: said below its Starting button. Every card on the Agora's compose service (agora-frend) is the Agora.
+   * minutes: said below its Starting button.
    */
   isAgoraFirstStart(app: ManagedApp): boolean {
-    return app.service_name === 'agora-frend' && this.isAppStarting(app) && this.dockerLifecycle.startDownloadsOrBuildsImages(app.id);
+    return this.isAgora(app) && this.isAppStarting(app) && this.dockerLifecycle.startDownloadsOrBuildsImages(app.id);
+  }
+
+  /** What deleting the volumes clears, said after "data stored in the volumes": the Agora's agents' memory; '' for other apps. */
+  volumesClear(app: ManagedApp): string {
+    return this.isAgora(app) ? ": the agents' memory and other configurations will be cleared" : '';
   }
 
   /** Why the last start of this app failed, beside its Start button again; '' when it did not fail. */
@@ -432,7 +442,7 @@ export class AppsManagerComponent implements OnInit, OnChanges, OnDestroy {
     if (!app.stopCmd) return;
 
     if (isChecked) {
-      const message = `This will permanently delete data stored in the container volumes for ${app.name}. To confirm, type DELETE below and press Delete.`;
+      const message = `This will permanently delete data stored in the container volumes for ${app.name}${this.volumesClear(app)}. To confirm, type DELETE below and press Delete.`;
       this.confirmService.askConfirmation({ message, confirmationText: 'DELETE', confirmLabel: 'Delete', declineLabel: 'Cancel' }).then((result: boolean) => {
         if (result) {
           if (!app.stopCmd.includes('--volumes')) {
