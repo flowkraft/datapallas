@@ -2,8 +2,8 @@
 # The files checked from inside (asbl/ci/release-keep.sh inside, which release-publish.sh's stage-files and stage-docker run
 # before any upload). A kept file's sha256 says it is the file a run proved; this check says that run packed this version
 # of this commit. The cases:
-#   1. the kept 16.6.2 folder (16.6.2-39198f4d) passes for both channels;
-#   2. a scratch folder linking the kept 16.6.1 files (16.6.1-d3ffd94b), its manifest saying 16.6.2 on 39198f4d: refused,
+#   1. the files of 16.6.2 (commit 39198f4d), made by fixtures/make-kept-files.py, pass for both channels;
+#   2. the files of 16.6.1 (commit d3ffd94b), made the same way, under a manifest saying 16.6.2 on 39198f4d: refused,
 #      naming the CHANGELOG heading, the jar, the source zip and the files list (windows), the compose pin and the image
 #      label (docker);
 #   3. small kept files made from this checkout's commit as a release packs it (its CHANGELOG headed by its version: a
@@ -16,9 +16,9 @@
 #      a stub dp-ci.sh build-if-needed) print the check before their upload lines, and with a refused folder fail with the
 #      reason and print no upload line; upload-kept with DRY_RUN=yes shows each channel's check before that channel's
 #      upload lines.
-# Cases 1 and 2 read the kept folders where release-keep.sh keeps them (KEPT_RELEASES_DIR another), read-only; every other
-# folder is a scratch one. The stub docker has no image label, so the labels are read from the kept image files. Nothing is
-# built, pushed, uploaded or started. Takes about 2 minutes.
+# Every folder is a scratch one: cases 1 and 2 make their files from the two commits named, which stay in git history
+# whatever release-keep.sh prunes; case 3 from this commit. The stub docker has no image label, so the labels are read
+# from the kept image files. Nothing is built, pushed, uploaded or started. Takes about 2 minutes.
 # Callers: a person or an agent, from the shell, after changing the check or the stages.
 #   bash asbl/ci/tests/test-inside-check.sh
 # Prints PASS or FAIL per check; exit 0 when every check passes, 1 otherwise.
@@ -91,36 +91,37 @@ export WIN_CI_CONF="$SCRATCH/no-win-ci.env" WIN_HOST=vm.invalid WIN_USER=ci WIN_
 export RELEASE_PUBLISH_ENV="$SCRATCH/no-release-publish.env" RELEASE_REHEARSAL_CONF="$SCRATCH/no-release-rehearsal.conf"
 export RELEASE_STATE_DIR="$SCRATCH/state" RELEASE_ARTIFACTS_DIR="$SCRATCH/artifacts"
 unset E2E_APPROVAL E2E_APPROVAL_USER RELEASE_PIN RELEASE_KEPT_DIR STUB_IMAGE_ID
-KEPT_RELEASES_DIR="${KEPT_RELEASES_DIR:-/var/kraft-internalsystems/logs/datapallas-ci/release-artifacts}"
+FIXTURE="python3 -I $REPO_ROOT/asbl/ci/tests/fixtures/make-kept-files.py"
 inside() { bash asbl/ci/release-keep.sh inside "$1" "$2" 2>&1; }   # inside <folder> <channel>: this checkout's check
 
-echo "---- 1. the kept 16.6.2 folder passes ----"
-K162="$KEPT_RELEASES_DIR/16.6.2-39198f4d"
+echo "---- 1. the files of 16.6.2 (39198f4d) pass ----"
+K162="$SCRATCH/kept-16.6.2-39198f4d"
+$FIXTURE "$K162" "$REPO_ROOT" 39198f4d52a43c377dbf64ef837b903c57e77dd2 16.6.2 >/dev/null ||
+  { echo "FAIL  fixtures/make-kept-files.py could not make the files of 16.6.2"; exit 1; }
 for ch in windows docker; do
   out=$(inside "$K162" "$ch"); rc=$?
   check "16.6.2-39198f4d, $ch: INSIDE PASS (exit 0)" bash -c '[ "$0" = 0 ] && [[ "$1" == *"INSIDE PASS the $2 files of 16.6.2 on 39198f4d"* ]]' "$rc" "$out" "$ch" ||
     printf '%s\n' "$out" | sed 's/^/        /'
 done
 
-echo "---- 2. the kept 16.6.1 files, under a manifest that says 16.6.2 on 39198f4d ----"
-K161="$KEPT_RELEASES_DIR/16.6.1-d3ffd94b"; LINKED="$SCRATCH/linked-16.6.1"; mkdir -p "$LINKED"
-for name in datapallas.zip datapallas-server.zip datapallas-src.zip datapallas-server-docker.zip datapallas-server-image.tar \
-            release-files-windows.txt; do ln -s "$K161/$name" "$LINKED/$name"; done
-sed -e 's/^version=.*/version=16.6.2/' -e 's/^commit=.*/commit=39198f4d52a43c377dbf64ef837b903c57e77dd2/' "$K161/MANIFEST.txt" > "$LINKED/MANIFEST.txt"
-out=$(inside "$LINKED" windows); rc=$?
+echo "---- 2. the files of 16.6.1 (d3ffd94b), under a manifest that says 16.6.2 on 39198f4d ----"
+K161_AS_162="$SCRATCH/kept-16.6.1-as-16.6.2"
+$FIXTURE "$K161_AS_162" "$REPO_ROOT" d3ffd94b6903fd17b5d74e1a588a8cb44531685d 16.6.1 >/dev/null ||
+  { echo "FAIL  fixtures/make-kept-files.py could not make the files of 16.6.1"; exit 1; }
+sed -i -e 's/^version=.*/version=16.6.2/' -e 's/^commit=.*/commit=39198f4d52a43c377dbf64ef837b903c57e77dd2/' "$K161_AS_162/MANIFEST.txt"
+out=$(inside "$K161_AS_162" windows); rc=$?
 check "windows: refused (exit 1)" exit_is "$rc" 1
 check "  naming the CHANGELOG heading" has "CHANGELOG.md's first heading is \"## 16.6.1 - " "$out"
 check "  naming the jar" has "the product jar DataPallas/lib/burst/rb-common-16.6.1.jar is not of 16.6.2" "$out"
 check "  naming the source zip" has "MISMATCH  datapallas-src.zip: " "$out"
 check "  naming the files list" has "release-files-windows.txt: names commit d3ffd94b and version 16.6.1, not 39198f4d and 16.6.2" "$out"
-out=$(inside "$LINKED" docker); rc=$?
+out=$(inside "$K161_AS_162" docker); rc=$?
 check "docker: refused (exit 1)" exit_is "$rc" 1
 check "  naming the compose pin" has "its compose pins flowkraft/datapallas-server:16.6.1, not flowkraft/datapallas-server:16.6.2" "$out"
 check "  naming the image label" has "its label version is 16.6.1 (from datapallas-server-image.tar), not 16.6.2" "$out"
 
 echo "---- 3. small kept files made from this commit ----"
 V=$(git show HEAD:bkend/reporting/src/main/external-resources/template/config/burst/settings.xml | grep -m1 -oP '(?<=<version>)[^<]+')
-FIXTURE="python3 -I $REPO_ROOT/asbl/ci/tests/fixtures/make-kept-files.py"
 # this commit as a release packs it: its CHANGELOG headed by its version, as the commit of step 0 has it; between a
 # CHANGELOG commit and step 0 the checkout's is not, so then a scratch commit on it (fixtures/make-kept-files.py), in a
 # scratch object folder that every git command below reads
