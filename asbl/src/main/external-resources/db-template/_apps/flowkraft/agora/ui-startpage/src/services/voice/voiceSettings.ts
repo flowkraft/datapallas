@@ -34,9 +34,10 @@ export const CLOUD_MODEL = "openai/gpt-4o-mini-tts-2025-12-15";
 export const CATALOGUE = {
   espeak: { f: ["f1", "f2", "f3", "f4", "f5", "anika", "belinda", "linda", "steph"], m: ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "adam", "david", "john", "paul"] },
   piper: {
+    // Only voices whose licence allows commercial use (each voice's model card, rhasspy/piper-voices v1.0.0)
     en: {
-      f: ["en_US-amy-medium", "en_US-kristin-medium", "en_US-hfc_female-medium", "en_US-lessac-medium", "en_GB-alba-medium", "en_GB-jenny_dioco-medium", "en_GB-cori-medium"],
-      m: ["en_US-ryan-medium", "en_US-joe-medium", "en_US-john-medium", "en_US-bryce-medium", "en_US-norman-medium", "en_US-hfc_male-medium", "en_US-kusal-medium", "en_GB-alan-medium", "en_GB-northern_english_male-medium"],
+      f: ["en_US-amy-medium", "en_US-kristin-medium", "en_GB-alba-medium", "en_GB-jenny_dioco-medium", "en_GB-cori-medium"],
+      m: ["en_US-joe-medium", "en_US-john-medium", "en_US-bryce-medium", "en_US-norman-medium", "en_GB-alan-medium", "en_GB-northern_english_male-medium"],
     },
     // Romanian has one Piper voice (a man's): every agent uses it in Romanian
     ro: { f: ["ro_RO-mihai-medium"], m: ["ro_RO-mihai-medium"] },

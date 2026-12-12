@@ -51,7 +51,7 @@ export type PiperOptions = { model: string; sampleRate: number; excludes?: Exclu
  * starts with a small letter after a closing bracket, a quote, a file name or a web address, and runs the two sentences together, rushed:
  * "…as you asked for). done, Athena." was said "asked for dot done Athena" in half its time (2026-10-23). A capital after ". ", and a space after
  * ")." with none, as in written text, make it a full stop again; not after "e.g." or "i.e." (with a capital, Piper spells them).
- * A full stop inside a word (README.md, example.com, stats.py) becomes a space: one voice (en_US-ryan-medium) says a whole sentence
+ * A full stop inside a word (README.md, example.com, stats.py) becomes a space: one voice said a whole sentence
  * with "dot" in it in about 60% of its time, garbled (5.4 s instead of 8.5 s, 2026-10-23); not when a single letter follows (e.g., ș.a.).
  * First, the excludes of the settings page: each one taken out (or said another way), capitals or not, so a new case needs no rebuild. */
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
