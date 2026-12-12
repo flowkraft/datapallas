@@ -188,7 +188,8 @@ check "win_web_e2e: a lane's TEST_ENV=electron comes after TEST_ENV=web (cmd.exe
   before "$SCRATCH/win-run-env" "TEST_ENV=web" "TEST_ENV=electron"
 
 # ---- 5. win e2e: windows-vm-electron ----
-for f in win_e2e win_desktop_packaged_e2e win_electron_caps; do eval "$(top_level_function $f)"; done
+for f in win_e2e win_desktop_packaged_e2e win_electron_caps electron_leaves_out_regex light_set_regex; do eval "$(top_level_function $f)"; done
+ELECTRON_LEAVES_OUT_LIST=asbl/ci/electron-full-set-leaves-out.txt
 win_web_e2e() { record "win_web_e2e E2E_MODE=${E2E_MODE:-unset} TIMEOUT=$WIN_RUN_TIMEOUT STALL=$WIN_RUN_STALL $*"; WIN_WEB_OUT="$SCRATCH/web.log"; }
 win_put_dist() { record "win_put_dist $*"; }
 win_desktop_down() { record "win_desktop_down"; }
@@ -219,7 +220,7 @@ check "win e2e production-packaged: the tests get the installation, TEST_ENV=ele
   grep -qF "E2E_MODE=production-packaged TIMEOUT=10800 STALL=4800 windows-vm-electron desktop-e2e $root\DataPallas targeted one\.spec\.ts  0 TEST_ENV=electron E2E_PRISTINE_INSTALL_DIR=$root-pristine\DataPallas" "$CALLS"
 desktop_lane production-packaged > /dev/null
 check "win e2e production-packaged, no filter: the full set and its caps, as in dev" \
-  grep -qF "TIMEOUT=230400 STALL=6300 windows-vm-electron desktop-e2e $root\DataPallas full ^(?!.*auth-authorization-server).*\.spec\.ts$  1 " "$CALLS"
+  grep -qF "TIMEOUT=230400 STALL=6300 windows-vm-electron desktop-e2e $root\DataPallas full ^(?!.*(auth-authorization-server|[\\\\/](specs[\\\\/]areas[\\\\/]cube-stories\.spec\.ts|specs[\\\\/]areas[\\\\/]dashboard-demos\.spec\.ts)\$)).*\.spec\.ts\$  1 " "$CALLS"
 desktop_lane production-packaged light > /dev/null
 check "win e2e production-packaged, E2E_SPEC=light: the light set" \
   grep -qF "windows-vm-electron desktop-e2e $root\DataPallas light light-spec light-grep 1 " "$CALLS"

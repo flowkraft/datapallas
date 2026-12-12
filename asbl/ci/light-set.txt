@@ -32,6 +32,11 @@
 #   - auth-authorization-server is server only (the Electron flow serves no web UI). Taken whole, it runs alone, because it
 #     changes accounts, roles and, last, burst's password.
 #   - let-me-update-migrate-configuration is Electron only.
+#   - security: sharing and interface: REST are server only: an embedding host that holds the installation key and a
+#     machine caller of the REST API are about DataPallas Server, not the desktop app (owner, 2026-12-11).
+#   - A full run of windows-vm-electron and its quarters leave out cube-stories and dashboard-demos
+#     (asbl/ci/electron-full-set-leaves-out.txt): they open a share link in a plain browser and never start the app,
+#     which is the server there. No entry here takes them.
 #   - The Electron-only tests of auth-authorization-desktop skip themselves on the server lanes.
 #
 # zone | lanes | spec file | test title (empty = the whole file)
@@ -75,7 +80,8 @@ security: refusal | server | specs/features/auth-authorization-server.spec.ts | 
 # 16.6.0 with every lane green. The whole file, always: no settling, pick or cap removes or narrows it.
 security: desktop | electron | specs/features/auth-authorization-desktop.spec.ts |
 # Two connections, a group and a user; six doors, each refused to the limited session and open to the installation key.
-security: sharing | all | specs/features/auth-embed-share.spec.ts | (embed) the installation key is refused nothing a limited session would be refused
+# Server only (Lane limits): an embedding host that holds the installation key is about DataPallas Server.
+security: sharing | server | specs/features/auth-embed-share.spec.ts | (embed) the installation key is refused nothing a limited session would be refused
 # Electron only (Lane limits): an older configuration updated and migrated.
 upgrade | electron | specs/features/let-me-update-migrate-configuration.spec.ts |
 # The only CLI test that chains two engine stages: three PDFs merged, then burst, ten outputs named.
@@ -84,7 +90,8 @@ interface: CLI | all | specs/features/interface-client-cli.spec.ts | 05_merge_th
 # computed column, SQL widgets, layout, published, checked against what ships.
 dashboard builder | all | specs/features/canvas-dashboard-demos.spec.ts | (dashboard demos) DD13 Invoices & Billing — rebuilt in the Canvas like a user, published, same as shipped
 # The deepest REST test: POST /api/jobs (merge, its files in the body, and burst), ten outputs named.
-interface: REST | all | specs/features/interface-client-rest.spec.ts | 05_merge_then_burst_invoices (pdf2pdf)
+# Server only (Lane limits): a machine caller of the REST API is about DataPallas Server.
+interface: REST | server | specs/features/interface-client-rest.spec.ts | 05_merge_then_burst_invoices (pdf2pdf)
 # Three screens: the test SMTP server, the connection's modal and list, Configuration > Email (reuse, valid, invalid);
 # six real deliveries counted. No vendor rotation, no database container.
 connections | all | specs/areas/connections.spec.ts | (email-connection) should exercise Send Test Email: unsaved modal, list, config reuse, inline valid and inline invalid (bundled SMTP)

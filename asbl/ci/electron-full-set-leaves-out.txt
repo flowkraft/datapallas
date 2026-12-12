@@ -1,0 +1,12 @@
+# asbl/ci/electron-full-set-leaves-out.txt: THE SPEC FILES A FULL RUN OF windows-vm-electron, AND ITS QUARTERS, LEAVE OUT.
+#
+# Why: each opens a share link in a plain browser with no session, as a datapallas.com visitor does (its header: "Plain
+# Playwright, no Electron"), and never starts the app. On windows-vm-electron DataPallas.exe is also the server, so such
+# a test has no server to call there (the first run in that mode, 2026-12-11, failed on them). The Linux full set and the
+# server lanes run them. Owner, 2026-12-11 (plan-after-16.7.3-ci-followups.md).
+# Read by: asbl/ci/dp-ci.sh win_e2e (a full run: E2E_SPEC and E2E_GREP empty) and asbl/ci/jenkins/packaged-lane.sh
+# quarter_files (the lane's quarters, the nightly's and by hand). A run that names one of them in E2E_SPEC runs it.
+# Format: one spec file a line, its path under frend/reporting/e2e/, matched exactly (canvas-dashboard-demos and
+# canvas-dashboard-demos-low-code stay).
+specs/areas/cube-stories.spec.ts
+specs/areas/dashboard-demos.spec.ts

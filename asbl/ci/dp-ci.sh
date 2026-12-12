@@ -272,9 +272,11 @@
 #                               be on the record's commit, its stamp written last.
 #       e2e                     windows-vm-electron: the desktop app on the VM, E2E_SPEC/E2E_GREP as in `e2e` (on Windows the
 #                               path has backslashes: write the separator as [\\/]); both empty = the full suite without
-#                               auth-authorization-server; E2E_SPEC=light = the light set (asbl/ci/light-set.txt), what a release
-#                               needs of this lane. Caps: WIN_RUN_TIMEOUT [full 64 h, targeted 3 h; win-ci.env sets
-#                               6 h for targeted runs], WIN_RUN_STALL [full 105 min, targeted 80 min].
+#                               auth-authorization-server and the files of asbl/ci/electron-full-set-leaves-out.txt
+#                               (cube-stories, dashboard-demos: a share link in a plain browser, no app); E2E_SPEC=light = the
+#                               light set (asbl/ci/light-set.txt), what a release needs of this lane.
+#                               Caps: WIN_RUN_TIMEOUT [full 64 h, targeted 3 h; win-ci.env sets 6 h for targeted runs],
+#                               WIN_RUN_STALL [full 105 min, targeted 80 min].
 #                               E2E_MODE=production-packaged: datapallas.zip of the pack kept in RELEASE_KEPT=<artifacts
 #                               folder>, unzipped, and its DataPallas.exe started by the tests as a user starts it; no
 #                               prepare, no gulp, no Maven - see win_desktop_packaged_e2e.
@@ -2350,7 +2352,7 @@ win_agora_images_load() {
 }
 
 win_e2e() {
-  local mode=targeted out code retries spec gexp e2e_mode
+  local mode=targeted out code retries spec gexp e2e_mode left_out
   e2e_mode=$(e2e_mode_checked) || return 2
   spec="${E2E_SPEC:-}"; gexp="${E2E_GREP:-}"
   # A full run here is the whole suite minus auth-authorization-server. That file is SERVER ONLY: it opens the
@@ -2358,10 +2360,14 @@ win_e2e() {
   # Linux (web, docker-server). Its last test also changes burst's password on purpose, so every later spec
   # that signs in as burst failed after it (reporting-dashboards got a 401 in run-all C #33). Plan 5.2a's
   # "it has no target guard, so it belongs here" was wrong (.docs/linux-windows-full-cicd-release-plan.md
-  # 6.34). let-me-update-migrate-configuration stays in: it is Electron-only.
+  # 6.34). let-me-update-migrate-configuration stays in: it is Electron-only. The files of
+  # asbl/ci/electron-full-set-leaves-out.txt (cube-stories, dashboard-demos) stay out, as in the lane's quarters
+  # (packaged-lane.sh quarter_files): they open a share link in a plain browser and never start the app, which is this
+  # lane's server. A run that names one of them in E2E_SPEC runs it.
   if [ -z "$spec" ] && [ -z "$gexp" ]; then
     mode=full
-    spec='^(?!.*auth-authorization-server).*\.spec\.ts$'
+    left_out=$(electron_leaves_out_regex) || return 2
+    spec="^(?!.*(auth-authorization-server|$left_out)).*\.spec\.ts\$"
   elif [ "$spec" = light ] && [ -z "$gexp" ]; then
     # E2E_SPEC=light: the light set (asbl/ci/light-set.txt, its entries for this lane), what a release needs of this lane
     # since the full set alternates between web and docker-server (asbl/ci/release-state.sh full-lane)
@@ -2835,6 +2841,8 @@ LIGHT_SET_LIST="$REPO/asbl/ci/light-set.txt"
 #     About three times that: 3 h.
 LIGHT_SET_CAP_SERVER_LANES=16200   # WIN_RUN_TIMEOUT of a light run on windows-vm-docker and windows-vm-server (win_release RELEASE STEP 2/5)
 LIGHT_SET_CAP_ELECTRON=10800       # the release's electron light set (win_release RELEASE STEP 3/5, RELEASE_LIGHT_TIMEOUT)
+# the spec files a full run of windows-vm-electron, and its quarters (packaged-lane.sh), leave out; why is in that file
+ELECTRON_LEAVES_OUT_LIST="$REPO/asbl/ci/electron-full-set-leaves-out.txt"
 
 # light_set_regex <text>: a regex matching <text> as written, in plain ASCII, the way release-rerun.sh's js_escape writes
 # a title: each regex character escaped; " % and ! as "." (any character), because the Windows lanes carry the regex in
@@ -2842,6 +2850,17 @@ LIGHT_SET_CAP_ELECTRON=10800       # the release's electron light set (win_relea
 # dashes) as "." too, so the line means the same in whatever code page cmd.exe reads it.
 light_set_regex() {
   printf '%s' "$1" | LC_ALL=C sed -e 's/[][\\^$.|?*+(){}]/\\&/g' -e 's/["%!]/./g' -e 's/[\xc0-\xff][\x80-\xbf]*/./g'
+}
+
+# electron_leaves_out_regex: the files of ELECTRON_LEAVES_OUT_LIST as one regex on a spec file's path, either separator,
+# exactly those files (win_e2e's full run); rc 2 when the list is missing
+electron_leaves_out_regex() {
+  local file files=""
+  [ -s "$ELECTRON_LEAVES_OUT_LIST" ] || { echo "FAIL  $ELECTRON_LEAVES_OUT_LIST is missing" >&2; return 2; }
+  while read -r file; do
+    files="$files${files:+|}$(light_set_regex "$file" | sed 's#/#[\\\\/]#g')"
+  done < <(grep -v '^[[:space:]]*\(#\|$\)' "$ELECTRON_LEAVES_OUT_LIST")
+  printf '%s\n' "[\\\\/]($files)\$"
 }
 
 # light_set_filters <lane>: LIGHT_SET_SPEC and LIGHT_SET_GREP of that lane (above), LIGHT_SET_COUNT its entries and

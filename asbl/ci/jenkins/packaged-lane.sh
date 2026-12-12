@@ -13,13 +13,19 @@ WIN_PID="$LOG_DIR/win-e2e.pid"   # win-e2e.sh's one pid file for every Windows l
 DOCKER_SERVER_BUNDLE="$PWD/frend/reporting/testground/docker-server/DataPallas"   # dp-ci.sh docker_server_up's folder
 
 # the full set's quarters: the 4-job layout of asbl/ci/full-set-runners.txt; the desktop's own spec runs with a Windows
-# desktop quarter; a Windows quarter may take 16 h (a quarter of the full Electron set's 64 h cap, dp-ci.sh win_electron_caps)
+# desktop quarter, and the files of asbl/ci/electron-full-set-leaves-out.txt do not (as in dp-ci.sh win_e2e's full run);
+# a Windows quarter may take 16 h (a quarter of the full Electron set's 64 h cap, dp-ci.sh win_electron_caps)
 QUARTER_UPDATE_SPEC=specs/features/let-me-update-migrate-configuration.spec.ts
+ELECTRON_LEAVES_OUT_LIST=asbl/ci/electron-full-set-leaves-out.txt
 WINDOWS_QUARTER_TIMEOUT=57600
 # quarter_files <lane> <1-4>: the spec files of that quarter on that lane, paths under frend/reporting/e2e/
 quarter_files() {
-  python3 asbl/ci/full-set-runners.py files 4 "$2" || return 1
-  [ "$1" != windows-vm-electron ] || echo "$QUARTER_UPDATE_SPEC"
+  local files
+  files=$(python3 asbl/ci/full-set-runners.py files 4 "$2") || return 1
+  [ "$1" = windows-vm-electron ] || { printf '%s\n' "$files"; return 0; }
+  [ -s "$ELECTRON_LEAVES_OUT_LIST" ] || { echo "FAIL  $ELECTRON_LEAVES_OUT_LIST is missing" >&2; return 1; }
+  grep -vxF -f <(grep -v '^[[:space:]]*\(#\|$\)' "$ELECTRON_LEAVES_OUT_LIST") <<< "$files"
+  echo "$QUARTER_UPDATE_SPEC"
 }
 # quarter_spec <lane> <1-4>: E2E_SPEC for that quarter (one regex matching its files)
 quarter_spec() { local files; files=$(quarter_files "$1" "$2") && python3 asbl/ci/full-set-runners.py spec $files; }
