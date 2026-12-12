@@ -1,7 +1,6 @@
 name: datapallas-agora
-# AI Crew Development Stack
-# This is a development helper service, not part of the main production apps
-# Run separately from the main flowkraft services (keycloak, admin, etc.)
+# The DataPallas Agora, a home for your AI Crew: its web app, Letta Code (where the agents run), the key-proxy,
+# LiveKit and the voice worker (voice calls), Code Server and Chat2DB. DataPallas pulls and starts it itself.
 #
 # Names: each service is datapallas-agora-<short>, its container the same: fe (the Agora), lc (Letta Code), kp (the
 # key-proxy), lk (LiveKit), vw (the voice worker), cs (Code Server), ch2db (Chat2DB), tools.
