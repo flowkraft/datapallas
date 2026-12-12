@@ -61,6 +61,9 @@ IF %ERRORLEVEL% NEQ 0 (
 )
 
 REM STEP 3: Now run the test
+REM The API contracts run here only their specs that read the shipped files; the Linux build runs the full suite, the
+REM gate of the pack (Utils.apiContractsMavenCommand)
+set DATAPALLAS_API_CONTRACTS=shipped-files
 echo Running AssemblerTest#assembleDataPallasAndDataPallasServer...
 call mvn test -pl asbl -Dtest=AssemblerTest#assembleDataPallasAndDataPallasServer -X >> asbl\pack-datapallas.log 2>&1
 IF %ERRORLEVEL% NEQ 0 (

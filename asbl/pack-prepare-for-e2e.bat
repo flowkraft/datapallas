@@ -54,6 +54,9 @@ IF %ERRORLEVEL% NEQ 0 (
 
 echo.
 echo Running AssemblerTest#prepareForE2E...
+REM The API contracts run here only their specs that read the shipped files; the Linux build runs the full suite, the
+REM gate of the pack (Utils.apiContractsMavenCommand)
+set DATAPALLAS_API_CONTRACTS=shipped-files
 REM Now run just the specific test
 call mvn test -pl asbl -Dtest=AssemblerTest#prepareForE2E >> asbl\pack-prepare-for-e2e.log 2>&1
 IF %ERRORLEVEL% NEQ 0 (

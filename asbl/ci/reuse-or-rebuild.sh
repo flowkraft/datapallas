@@ -209,8 +209,8 @@ PACKERS=("$ASSEMBLY/|asbl|java"
          "Dockerfile||dockerfile" ".dockerignore||dockerignore" "frend/reporting/electron-builder.json|frend/reporting|json")
 # The known mentions, three items each: the packer, its line (spaces as they come), and why it ships nothing of the list.
 # The same 13 lines at every commit from 3f5c21f0 (16.6.0) to 457cf22e (2026-11-05); f4ac8f67 (2026-12-06) added the 14th,
-# the API contract gate in NoExeAssembler. A line changed or added is no longer known: read it, then add it here with its
-# reason, or fix the packer.
+# the API contract gate in NoExeAssembler, whose line 16.7.4 changed (the caller chooses the specs). A line changed or
+# added is no longer known: read it, then add it here with its reason, or fix the packer.
 KNOWN_MENTIONS=(
   "$ASSEMBLY/DataPallasAssembler.java"
   'new ProcessExecutor().directory(new File(Utils.getTopProjectFolderPath() + "/frend/reporting"))'
@@ -222,8 +222,8 @@ KNOWN_MENTIONS=(
   'String reportingDir = Utils.getTopProjectFolderPath() + "/frend/reporting";'
   "runs npm (custom:compile-and-stage-web-components) in frend/reporting; it copies nothing from there"
   "$ASSEMBLY/NoExeAssembler.java"
-  'Utils.runMaven(Utils.getTopProjectFolderPath() + "/argus/api-contracts", "mvn clean install");'
-  "runs the API contract tests, a gate of the pack; argus/api-contracts has no main code (no jar), nothing ships from it"
+  'Utils.runMaven(Utils.getTopProjectFolderPath() + "/argus/api-contracts", apiContractsCommand);'
+  "runs the API contract tests (all of them, the gate of the pack, unless the caller chose fewer: Utils.apiContractsMavenCommand); argus/api-contracts has no main code (no jar), nothing ships from it"
   "$ASSEMBLY/DataPallasSourceAssembler.java"
   'String[] requiredPaths = { "/frend", "/bkend", "/pom.xml", "/README.md" };'
   "the source zip's check that git archive kept these top folders: the source zip is the commit's files as source, by design"

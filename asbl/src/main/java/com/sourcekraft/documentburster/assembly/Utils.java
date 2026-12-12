@@ -309,6 +309,28 @@ public class Utils {
 
 	}
 
+	/**
+	 * The Maven command that runs the API contracts (argus/api-contracts) in a pack, for the selection its caller
+	 * passes in the environment variable DATAPALLAS_API_CONTRACTS. Unset or "all": the full suite, the gate of the
+	 * pack, as the Linux build runs it. "shipped-files": only the specs that read the shipped files (Shipped*Spec: no
+	 * server, no TypeScript or Python lane, so no C++ compiler), as the Windows pack's scripts set it. Any other value
+	 * fails the pack, so a typo never skips the gate.
+	 */
+	public static String apiContractsMavenCommand(String selection) {
+
+		String chosen = (selection == null) ? "" : selection.trim();
+
+		if (chosen.isEmpty() || chosen.equals("all"))
+			return "mvn clean install";
+
+		if (chosen.equals("shipped-files"))
+			return "mvn clean install -Dtest=Shipped*Spec";
+
+		throw new IllegalArgumentException(
+				"DATAPALLAS_API_CONTRACTS=" + selection + ": use all (the full suite, the default) or shipped-files");
+
+	}
+
 	public static void runMaven(String pomXmlFolderPath, String mavenCommand) throws Exception {
 
 		if (!mavenCommand.contains("-Djavac.compiler.path")) {
