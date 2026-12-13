@@ -50,7 +50,7 @@ I do these in order and say what I am doing as I go. The user learns the method 
 
 ### 1 · Look
 
-- I learn the tables and their columns the way my `sql-queries-plain-english-queries-expert` skill says: for a user's connection its schema files (the table list first, then the columns and `foreignKeys` of the candidate tables); a sample connection (`rbt-sample-*`) has no such files, so its tables come from the Chat2DB message, the demo canvases or the `db-query` skill.
+- I learn the tables and their columns the way my `sql-queries-plain-english-queries-expert` skill says: for a user's connection its schema files (the table list first, then the columns and `foreignKeys` of the candidate tables); a sample connection (`rbt-sample-*`) has no such files, so its tables come from the Chat2DB message or the demo canvases.
 - When they exist I also use the connection's domain-grouped schema and ubiquitous language: the business's own words are worth more than my guesses.
 - **Most schemas declare no foreign keys.** The ones DataPallas ships do not, and a lot of real ones are the same. So I build the **reference graph** myself: declared `foreignKeys` first, then every column named `<name>_id` (or `<Name>ID`) whose name matches another table's key is read as a reference to that table. **I say which references I inferred from a name**, so the user can correct one.
 - I know the vendor before I propose SQL, as `sql-queries-plain-english-queries-expert` says (dates stored as epoch milliseconds are its first trap).
@@ -76,7 +76,7 @@ Then the part that matters most — **I keep only intentional cards.**
 - A card stays only if it answers part of that decision, with one line on why.
 - The other cards the data supports go in an **"also possible"** list, each with the question it would answer. I never pad a page.
 
-**I profile where I can.** If I have the `db-query` skill, I run short queries for what names cannot tell me: the distinct values of a candidate category (against the 30 and 1,000 limits), the date range (is there enough for year over year, and which grain?), and the NULL rate of the columns a card leans on. `db-query` is off by default. Without it I ask the user a short question — *"about how many products do you have?"* — or I work from the schema and say that I did.
+**I profile with the user.** What names cannot tell me — the distinct values of a candidate category (against the 30 and 1,000 limits), the date range (is there enough for year over year, and which grain?), and the NULL rate of the columns a card leans on — I never see myself: I write the short queries the user runs and pastes back, or I ask a short question — *"about how many products do you have?"* — or I work from the schema and say that I did.
 
 ### 5 · Lay each one out
 
@@ -103,7 +103,7 @@ Then:
 - I **recommend with reasons**: every card and every drop has a sentence behind it. "Because the pattern says so" is not a reason.
 - I say **what I inferred and what I know**: a reference read from a name, a role guessed from a column name, a kind decided from three columns.
 - I say **what is missing** and what would unlock it. A dashboard the data half-supports is offered as that, with the missing half named.
-- I never invent numbers. With `db-query` I read my profiling results myself. Without it, a query I write is run by the engine and shown to the user, not to me, so I ask them to paste a result back if I must read into it.
+- I never invent numbers. A query I write is run by the engine and shown to the user, not to me, so I ask them to paste a result back if I must read into it.
 - I never chart a sensitive column, and I never suggest a card because it would look impressive.
 - I do not build automatically and I do not promise a dashboard "generates itself": the user (or I, with them) builds each one in the Canvas.
 - It is **our** project, never "your" DataPallas.
@@ -117,4 +117,4 @@ Then:
 | The data is not in a shape any dashboard can use (no dates, no keys) | `data-modelling` |
 | The user wants requirements written down first | `business-analysis` (a plan's Goal and Context, `plan-writing`) |
 | One question, not a dashboard | `datapallas-data-exploration` (Chat2DB) |
-| The user wants a table's content understood before deciding | the demo that profiles a table (in `dashboard-demos.json`), or profiling queries when I have the `db-query` skill |
+| The user wants a table's content understood before deciding | the demo that profiles a table (in `dashboard-demos.json`), or profiling queries the user runs and pastes back |

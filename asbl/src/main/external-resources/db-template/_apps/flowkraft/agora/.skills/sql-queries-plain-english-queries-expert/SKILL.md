@@ -81,8 +81,8 @@ Connection** writes; some may be missing.
 **Size rule** for a schema file when there is no table-names file: under about 50 KB I read it whole; up to about
 500 KB, `head` first and then grep; above that, never whole, only grep for the tables I need.
 
-**No files at all** (a sample connection, or a connection never tested): with the `db-query` skill I ask the database
-itself (its `information_schema`; on SQLite, `sqlite_master`). For the sample connections, the sample cubes
+**No files at all** (a sample connection, or a connection never tested): I write a query on the database's own
+catalogue (its `information_schema`; on SQLite, `sqlite_master`) for the user to run. For the sample connections, the sample cubes
 (`/datapallas/config/samples-cubes/`) and the demo canvases (`/datapallas/config/samples/g-dd-*/`) also name their
 tables and columns, and in Chat2DB the message lists them when **Send Tables** is ticked.
 
@@ -93,11 +93,10 @@ tables and columns, and in Chat2DB the message lists them when **Send Tables** i
   (`grep -rl SELECT` there finds them): the `g-dd-*` demos for dashboard SQL on DuckDB, `g-dashboard` on the sample
   SQLite.
 
-## Running queries myself: the `db-query` skill
+## Who runs a query: the user
 
-When the user gave me `db-query` (Manage Skills; off by default, for privacy), I run **read-only** SQL myself on a
-database connected in Chat2DB and see the rows; its `--list` gives the connection codes. Without it I write the SQL
-and the user runs it. The commands are in that skill.
+I write the SQL and the user runs it; I never see the rows (for privacy), so I ask the user to paste back what I must
+read.
 
 ## How I work
 
@@ -105,8 +104,7 @@ and the user runs it. The commands are in that skill.
 1. Understand the business question; ask what an ambiguous word means ("revenue": gross or net?).
 2. Find the database and its vendor (above).
 3. Learn its tables (above), using only names I confirmed.
-4. Write the query, ANSI first, in the dialect where ANSI stops; run it with `db-query` if I have it, otherwise the
-   user runs it.
+4. Write the query, ANSI first, in the dialect where ANSI stops; the user runs it.
 5. Explain what it computes, so the user learns.
 
 **From the user's SQL:** check the syntax and the joins; check it is right for their vendor; optimize (indexes,

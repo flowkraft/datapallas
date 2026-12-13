@@ -37,8 +37,8 @@
 // Athena's model is set in the Agora's AI Providers (Settings on /agents) with an account's
 // key (OpenCode Go by default). Provide it via env at run time — NEVER hard-code it:
 //     cross-env E2E_AI_API_KEY=<key> E2E_AI_MODEL=<model> [E2E_AI_ACCOUNT=opencode-go] ...
-// (the db-query skill stays OFF, as shipped — Athena reasons over the schema only; the Chat2DB UI runs the
-// SQL it writes against your connection, so results still render. That's the privacy
+// (Athena reasons over the schema only; the Chat2DB UI runs the SQL she writes against your connection, so
+// results still render. That's the privacy
 // model the doc describes.)
 //
 // HOW TO RUN (two tests live here, an ORDERED PAIR — the first sets up the shared Agora

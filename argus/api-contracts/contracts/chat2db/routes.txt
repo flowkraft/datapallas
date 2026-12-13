@@ -17,6 +17,3 @@ GET /api/health
 POST /api/ask | body AskRequest | headers x-chat2db-key, x-datapallas-user
 POST /api/ask/stream | body AskRequest | headers x-chat2db-key, x-datapallas-user
 POST /api/connect | body ConnectRequest | headers x-chat2db-key
-POST /api/sql | body SqlRequest
-SqlRequest.connectionId | string or null, default None
-SqlRequest.sql | string, required

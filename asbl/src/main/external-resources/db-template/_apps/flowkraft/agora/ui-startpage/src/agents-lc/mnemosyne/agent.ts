@@ -1,6 +1,6 @@
 import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
 
-// Mnemosyne: the data tutor; her page /chat2mnemo. No team memory: she stands apart. db-query is given through Manage Skills.
+// Mnemosyne: the data tutor; her page /chat2mnemo. No team memory: she stands apart.
 export const mnemosyne: AgentDef = {
   key: "mnemosyne",
   displayName: "Mnemosyne",
@@ -13,6 +13,5 @@ export const mnemosyne: AgentDef = {
   sharedMemory: ["office.md", "meetings.md", "spelling.md", "working-with-the-user.md", "feedback.md"],
   memoryDir: "memory",
   skills: [...COMMON_SKILLS, "datazeus-tutor", "data-modelling", "rendering-diagrams-charts-mockups-in-chat", "my-prompts"],
-  optionalSkills: ["db-query"],
   voice: { vocabulary: ["Mnemosyne", "DataZeus", "koan", "Northwind", "DuckDB", "PostgreSQL", "CloudBeaver", "SQL"] },
 };

@@ -193,7 +193,7 @@ export const APIS: Api[] = [
     title: "Chat2DB's API",
     isPublic: false,
     purpose: 'Questions in plain words answered with SQL and rows, streamed (FastAPI).',
-    callers: 'The Agora (its Chat2DB routes) and the skill db_query.py.',
+    callers: 'The Agora (its Chat2DB routes).',
     area: 'Its own; it asks DataPallas for connections, their schemas and their rows (run-sql).',
     signIn: '`X-Chat2DB-Key`, and the signed-in user\'s name from the Agora; to DataPallas, its own machine token (chat2db).',
     folders: ['chat2db'],

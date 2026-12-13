@@ -52,7 +52,7 @@ public class PackageCheckTest {
 	public void keysCredentialsRuntimeStateCachesAndLogsAreNeverAllowedTrackedOrNot() {
 		PackageCheck.Result result = PackageCheck.check(Arrays.asList("config/_internal/.master-key",
 				"config/_internal/api-key.txt", "config/_internal/.embed-key", "config/_internal/iam.db",
-				"_apps/flowkraft/agora/custom-tools/__pycache__/db_query.cpython-311.pyc",
+				"_apps/flowkraft/agora/custom-tools/__pycache__/a2a.cpython-311.pyc",
 				"_apps/flowkraft/agora/ui-startpage/.next/build-manifest.json",
 				"lib/frend/node_modules/left-pad/index.js", "logs/datapallas.log"), TRACKED);
 

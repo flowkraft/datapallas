@@ -37,8 +37,8 @@ function athena(): AgentDef {
 
 describe("SKILLS — every agent's skills are real skills Letta Code can list", () => {
   for (const agent of listAgentDefs()) {
-    it(`${agent.key}: each skill (and optional skill) has a SKILL.md with its name and a description`, () => {
-      const all = [...agent.skills, ...(agent.optionalSkills ?? [])];
+    it(`${agent.key}: each skill has a SKILL.md with its name and a description`, () => {
+      const all = agent.skills;
       expect(all.length).withContext(`${agent.key} has skills`).toBeGreaterThan(0);
       expect(new Set(all).size).withContext(`${agent.key}: no skill listed twice`).toBe(all.length);
       for (const skill of all) {
@@ -89,7 +89,7 @@ describe("SKILLS — Athena's dashboard-patterns skill is wired end to end", () 
 
   it("is Athena's alone", () => {
     for (const agent of listAgentDefs().filter((a) => a.key !== "athena")) {
-      expect([...agent.skills, ...(agent.optionalSkills ?? [])])
+      expect(agent.skills)
         .withContext(`${agent.key} does not list ${PATTERNS}`)
         .not.toContain(PATTERNS);
     }

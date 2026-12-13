@@ -1,6 +1,6 @@
 import { COMMON_SKILLS, DEFAULT_MODEL, type AgentDef } from "../common";
 
-// Hephaestus: backend apps and jobs (the bkend-boot-groovy-playground blueprint). db-query is given through Manage Skills.
+// Hephaestus: backend apps and jobs (the bkend-boot-groovy-playground blueprint).
 export const hephaestus: AgentDef = {
   key: "hephaestus",
   displayName: "Hephaestus",
@@ -13,6 +13,5 @@ export const hephaestus: AgentDef = {
   sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md", "meetings.md", "spelling.md", "working-with-the-user.md", "feedback.md"],
   memoryDir: "memory",
   skills: [...COMMON_SKILLS, "building-custom-apps", "datapallas-scripting", "olap-data-warehouse-analytics", "sql-queries-plain-english-queries-expert", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
-  optionalSkills: ["db-query"],
   voice: { vocabulary: ["Hephaestus", "DataPallas", "Spring Boot", "Groovy", "Apache Beam", "Quartz", "cron", "dbt", "ClickHouse", "Supabase", "Keycloak", "Rundeck"] },
 };

@@ -3,10 +3,10 @@ import type { AgentDef } from "../../agents-lc/common";
 import { listAgentDefs } from "../../agents-lc/registry";
 import { getLettaCodeClient, listAppServerAgents } from "./client";
 import { forgetLifelong } from "./lifelong";
-import { recompileLifelong, updateMemoryFiles } from "./memoryApi";
+import { deleteMemoryFile, listMemory, recompileLifelong, updateMemoryFiles } from "./memoryApi";
 import { withAgentTurn } from "./queue";
-import { agentSeedFiles, type SeedFile } from "./seeds";
-import { writeMemoryOnce } from "./seedPlan";
+import { agentSeedFiles, forgetRetiredSkillChoices, type SeedFile } from "./seeds";
+import { removeRetiredSkills, writeMemoryOnce } from "./seedPlan";
 import { mainEffort, mainModelHandle } from "./aiProviders";
 import { moveToOwnProvider, saveAgentEffort } from "./modelChoice";
 import { applyAutoCompact } from "./autoCompact";
@@ -19,6 +19,8 @@ export type SyncResult = {
   seeded: string[];
   /** The definition's memory files left as the agent has them: all of them once its first write happened. */
   kept: string[];
+  /** Memory files deleted now: the copy of a skill DataPallas no longer ships (seedPlan.ts RETIRED_SKILLS). */
+  removed: string[];
   /** Agent fields that were changed (description, tags, contextWindowLimit, model: the same model moved to its account's own provider). */
   updated: string[];
 };
@@ -36,8 +38,9 @@ async function findByName(key: string) {
 
 /**
  * Idempotent. Creates the agent if no agent has its name and writes its memory once, at its creation (seedPlan.ts: why, and the
- * safety net for an agent whose first write never happened). For an agent that exists it writes and deletes no memory file: its
- * memory is its own and the user's, changed back only by the reset options. Its description, tags and context window follow the
+ * safety net for an agent whose first write never happened). For an agent that exists it writes no memory file, and deletes only
+ * the copy of a skill DataPallas no longer ships (seedPlan.ts RETIRED_SKILLS): its memory is its own and the user's, changed back
+ * only by the reset options. Its description, tags and context window follow the
  * definition, and its model moves to its account's own provider. Never touches the conversation history.
  */
 export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFiles(def)): Promise<SyncResult> {
@@ -55,7 +58,7 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
     agent = await client.agents.retrieve(id);
   }
   const agentId: string = agent.id;
-  const result: SyncResult = { key: def.key, agentId, action: created ? "created" : "unchanged", seeded: [], kept: [], updated: [] };
+  const result: SyncResult = { key: def.key, agentId, action: created ? "created" : "unchanged", seeded: [], kept: [], removed: [], updated: [] };
 
   // The model of an agent that exists is the user's (AI Providers, the agent's page): the definition's model only creates the agent. The
   // same model only moves from the openai-compatible provider to its account's own provider in Letta Code (modelChoice.ts moveToOwnProvider).
@@ -77,7 +80,14 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
   result.seeded.push(...written);
   result.kept.push(...kept);
 
-  if (!created && (result.updated.length || result.seeded.length)) result.action = "updated";
+  // a skill DataPallas no longer ships goes from an agent that has it (seedPlan.ts RETIRED_SKILLS); tried again at the next sync if it fails
+  if (!created) {
+    const removed = await removeRetiredSkills(agentId, { list: listMemory, del: deleteMemoryFile, recompile: recompileLifelong })
+      .catch((e: any) => { console.warn(`[agent-sync] ${def.key}: a retired skill stays for now: ${e?.message || e}`); return [] as string[]; });
+    result.removed.push(...removed);
+  }
+
+  if (!created && (result.updated.length || result.seeded.length || result.removed.length)) result.action = "updated";
   return result;
 }
 
@@ -85,6 +95,7 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
 export async function syncAll(onProgress?: SyncProgress): Promise<{ results: SyncResult[]; errors: { key: string; error: string }[] }> {
   const results: SyncResult[] = [];
   const errors: { key: string; error: string }[] = [];
+  try { forgetRetiredSkillChoices(); } catch (e: any) { console.warn(`[agent-sync] the Manage Skills choices keep a retired skill for now: ${e?.message || e}`); }
   for (const def of listAgentDefs()) {
     onProgress?.({ key: def.key, step: "start" });
     try {

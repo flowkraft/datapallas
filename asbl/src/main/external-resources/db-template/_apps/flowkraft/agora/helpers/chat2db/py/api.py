@@ -124,12 +124,6 @@ class AskRequest(Wire):
     images: List[str] = []
 
 
-class SqlRequest(Wire):
-    sql: str
-    # The database to run the query on. Empty: the one connected, while exactly one is.
-    connection_id: Optional[str] = None
-
-
 # Who is asking, as the Agora names them (it asks DataPallas). It only keeps one person's
 # last result ("now chart that") apart from another's; it grants nothing, and the Agora
 # checks the caller's right to a connection before forwarding anything here.
@@ -283,30 +277,3 @@ def ask_stream(req: AskRequest, x_datapallas_user: str = Header(default="")):
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
-
-
-@app.post("/api/sql")
-def raw_sql(req: SqlRequest):
-    connection_id = (req.connection_id or "").strip()
-    if not connection_id:
-        connected = chat.connected_ids()
-        if len(connected) != 1:
-            raise HTTPException(status_code=400, detail=(
-                "Name the database: connectionId is required while "
-                f"{len(connected)} databases are connected." if connected
-                else "Not connected to a database. Call /api/connect first."))
-        connection_id = connected[0]
-
-    try:
-        df, truncated, took = chat.sql(req.sql, connection_id)
-    except LookupError as e:
-        raise HTTPException(status_code=400, detail=str(e)) from e
-    except datapallas.Refused as e:
-        # DataPallas's refusal (not read-only, over its row cap) or failure, with its own words
-        raise passed_on(e) from e
-    return {
-        "data": _df_to_records(df),
-        "totalRows": len(df),
-        "executionTimeMs": took,
-        "truncated": truncated,
-    }

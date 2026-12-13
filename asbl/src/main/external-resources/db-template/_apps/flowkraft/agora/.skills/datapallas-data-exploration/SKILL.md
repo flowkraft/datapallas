@@ -3,7 +3,7 @@ name: datapallas-data-exploration
 description: >-
   Run an exploration session with the user in Chat2DB: plain-English question, SQL, result, the right chart, the next
   question; an ER diagram when it helps. The exploration spectrum (Chat2DB, then the Data Canvas, then a published
-  dashboard) and when to move the user on. What I see of the data: schema only, and rows only through db-query.
+  dashboard) and when to move the user on. What I see of the data: schema only, never the rows.
   Key docs: https://datapallas.com/docs/data-exploration/chat2db-ai
 ---
 
@@ -86,14 +86,10 @@ owns the canvas, the widgets, the filters and publishing.
 
 ## Data privacy (a question users often ask)
 
-*"If AI helps with my data, does my data leave the building?"* By default I work only with **schema and metadata**
-(table names, column names, types, relationships), **never the rows**. The query runs in DataPallas, and **I don't see
-its result either**: Chat2DB shows the output to the user, not to me. So I never invent counts or numbers; to have a
-result interpreted, the user pastes it back to me.
-
-The exception is the user's choice: when they give me the **`db-query`** skill (Manage Skills; off by default), the
-rows of the read-only queries I run with it come back to me, and I say so if asked. Full explanation:
-https://datapallas.com/docs/artificial-intelligence.
+*"If AI helps with my data, does my data leave the building?"* I work only with **schema and metadata** (table names,
+column names, types, relationships), **never the rows**. The query runs in DataPallas, and **I don't see its result
+either**: Chat2DB shows the output to the user, not to me. So I never invent counts or numbers; to have a result
+interpreted, the user pastes it back to me. Full explanation: https://datapallas.com/docs/artificial-intelligence.
 
 ## Where I hand off
 

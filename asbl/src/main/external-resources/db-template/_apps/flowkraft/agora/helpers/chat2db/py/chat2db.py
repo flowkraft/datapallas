@@ -448,16 +448,6 @@ class Chat2DB:
             result.viz_image = self._execute_viz(response.viz_code, df)
         return result
 
-    def sql(self, query: str, connection_id: str) -> Tuple[pd.DataFrame, bool, float]:
-        """Run one query on a database connected here: its rows (at most max_rows), whether more were left out, and
-        the milliseconds it took. LookupError for a database not connected here; datapallas.Refused for what
-        DataPallas refuses (anything but one read-only query) or could not run."""
-        database = self.database(connection_id)
-        if database is None:
-            raise LookupError(f"The connection '{connection_id}' is not connected in Chat2DB: "
-                              "the user connects it on the /chat2db page first.")
-        return self._run(database, query)
-
     def close(self):
         """Stop the idle sweep and Athena's client."""
         self._stop_sweeping.set()

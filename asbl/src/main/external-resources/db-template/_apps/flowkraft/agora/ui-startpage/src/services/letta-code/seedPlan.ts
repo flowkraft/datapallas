@@ -7,7 +7,8 @@
  * - the first write: every file of the agent's definition (its memory folder, the shared files it lists, its skills with the
  *   Manage Skills choices), in one commit, "seed N memory files from the agent definition"; Letta Code's placeholder root
  *   MEMORY.md (its own first commit, "chore: initialize local memory") is replaced by the definition's index;
- * - after it, the setup writes and deletes nothing in the agent's memory. A newer definition (a fix, a new shared file, a skill's
+ * - after it, the setup writes nothing in the agent's memory, and deletes only the folder of a skill DataPallas no longer ships
+ *   (RETIRED_SKILLS, below). A newer definition (a fix, a new shared file, a skill's
  *   new text) reaches new agents only; the user brings it to an agent that exists, when they want, with the reset options the
  *   Agora already has: Reset Memory to Its Initial State (memoryReset.ts) and Manage Skills' refresh (skillsMap.ts);
  * - the safety net: an agent whose first write never happened (Letta Code stopped between creating the agent and writing its
@@ -61,11 +62,43 @@ export type SetupMemoryIo = {
 };
 
 /**
- * The setup's only touch of an agent's memory (agentSync.ts syncAgent): the first write when it has not happened, then the lifelong
- * conversation compiled again so the agent's prompt shows the files; nothing at all otherwise. It never deletes a file.
+ * The setup's only write to an agent's memory (agentSync.ts syncAgent): the first write when it has not happened, then the lifelong
+ * conversation compiled again so the agent's prompt shows the files; nothing at all otherwise. It never deletes a file (only
+ * removeRetiredSkills, below, does).
  */
 export async function writeMemoryOnce(agentId: string, definition: DefinitionFile[], io: SetupMemoryIo): Promise<{ written: string[]; kept: string[] }> {
   const result = await io.update(agentId, definition.map((f) => f.path), (current) => memoryWritesAtSetup(current, definition), seedCommitMessage);
   if (result.written.length) await io.recompile(agentId);
   return result;
+}
+
+/*
+ * Skills DataPallas no longer ships. An agent that was given one keeps its copy (its memory is written once), which would still
+ * list the skill in its prompt with nothing behind it. db-query went in 16.7.5, with Chat2DB's /api/sql, by the owner's decision:
+ * no agent reads a database's rows. Such a skill's folder is the one thing the setup deletes from the memory of an agent that
+ * exists; the rest of its memory, the other skills' copies included, stays as the agent has it.
+ */
+export const RETIRED_SKILLS = ["db-query"];
+
+/** Deeper files first: Letta Code refuses a commit that leaves a file whose folder is gone. */
+export const deleteOrder = (paths: string[]) => [...paths].sort((a, b) => b.split("/").length - a.split("/").length || a.localeCompare(b));
+
+/** The files of a retired skill among `paths` (everything the agent's memory holds), in the order they are deleted. */
+export function retiredSkillFiles(paths: string[]): string[] {
+  return deleteOrder(paths.filter((p) => RETIRED_SKILLS.some((name) => p.startsWith(`skills/${name}/`))));
+}
+
+/** What removeRetiredSkills needs from an agent's memory: memoryApi.ts listMemory, deleteMemoryFile and recompileLifelong. */
+export type RetireMemoryIo = {
+  list(agentId: string): Promise<{ relative_path: string }[]>;
+  del(agentId: string, path: string, message: string): Promise<void>;
+  recompile(agentId: string): Promise<void>;
+};
+
+/** Deletes the retired skills' files from the agent's memory, then compiles its lifelong conversation again; nothing when it holds none. */
+export async function removeRetiredSkills(agentId: string, io: RetireMemoryIo): Promise<string[]> {
+  const paths = retiredSkillFiles((await io.list(agentId)).map((e) => e.relative_path));
+  for (const p of paths) await io.del(agentId, p, `skills: ${p.split("/")[1]} is no longer shipped`);
+  if (paths.length) await io.recompile(agentId);
+  return paths;
 }

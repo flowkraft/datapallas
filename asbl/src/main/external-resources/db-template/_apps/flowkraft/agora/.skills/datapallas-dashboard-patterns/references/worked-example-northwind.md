@@ -2,13 +2,13 @@
 
 The user says: *"This is my database (Northwind SQLite). Which dashboards should I build?"* This is what I do and say, step by step. Northwind is small, well known and has no declared foreign keys, so it is a good schema to show the reasoning on.
 
-Copies of Northwind differ in size: the one DataPallas ships is small, the classic one is bigger. I count before I rely on any size (with `db-query`, or I ask the user), and the choices below change with the size where I say so.
+Copies of Northwind differ in size: the one DataPallas ships is small, the classic one is bigger. I count before I rely on any size (a count the user runs, or I ask the user), and the choices below change with the size where I say so.
 
 ---
 
 ## 1 · Look
 
-The shipped sample is the connection `rbt-sample-northwind-sqlite-4f2`, which has no schema files, so its tables come from the Chat2DB message or `db-query` (a user's own copy has its schema files, read as `sql-queries-plain-english-queries-expert` says). The tables: `Categories`, `CustomerCustomerDemo`, `CustomerDemographics`, `Customers`, `EmployeeTerritories`, `Employees`, `Order Details`, `Orders`, `Products`, `Region`, `Shippers`, `Suppliers`, `Territories`.
+The shipped sample is the connection `rbt-sample-northwind-sqlite-4f2`, which has no schema files, so its tables come from the Chat2DB message or the demo canvases (a user's own copy has its schema files, read as `sql-queries-plain-english-queries-expert` says). The tables: `Categories`, `CustomerCustomerDemo`, `CustomerDemographics`, `Customers`, `EmployeeTerritories`, `Employees`, `Order Details`, `Orders`, `Products`, `Region`, `Shippers`, `Suppliers`, `Territories`.
 
 Then I read the columns of the tables I care about. There are **no declared foreign keys**, so I build the reference graph from the names and say so:
 
@@ -48,7 +48,7 @@ There is **no cost column** anywhere, so there is **no margin**: that is the fir
 
 ## 4 · Dashboards, with the slots bound
 
-Profile first, if I have the `db-query` skill: the date range of `OrderDate` (enough for a month-by-month line? for a same-month-last-year read, which needs 13 months? for seasonality, which needs years?); the distinct `ShipCountry` (under about 30, a map and a row chart read); the distinct categories (a bar chart if few); and the NULL rate of `ShippedDate` (the orders not shipped yet).
+Profile first, with the user (queries they run and paste back, or questions): the date range of `OrderDate` (enough for a month-by-month line? for a same-month-last-year read, which needs 13 months? for seasonality, which needs years?); the distinct `ShipCountry` (under about 30, a map and a row chart read); the distinct categories (a bar chart if few); and the NULL rate of `ShippedDate` (the orders not shipped yet).
 
 ### 1 · Sales Overview — the head of sales, Monday morning
 *Decision: is sales on its growth path, and which categories, countries and products carry it.* Transactions, the shape of the sales overview demo.

@@ -26,8 +26,6 @@ export type AgentDef = {
   memoryDir: string;
   /** Skills it has: folder names under the hub's .skills/ folder, the one source of the skills. */
   skills: string[];
-  /** Skills the Manage Skills grid can give it; not given by default (db-query: no data reaches the model unless the user wants it). */
-  optionalSkills?: string[];
   /** A dormant agent exists (definition, memory, user, office, sync) but no list, screen, meeting or team memory shows it. */
   dormant?: boolean;
   /** Voice calls. Read by the voice worker; never synced into the agent. */

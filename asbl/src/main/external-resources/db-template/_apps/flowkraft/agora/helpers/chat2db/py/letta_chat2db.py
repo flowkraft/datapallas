@@ -66,11 +66,9 @@ class LettaChat2DB:
     # for reliable extraction by _extract_sql() and _extract_viz_code()
     CHAT2DB_CONTEXT = (
         "[Chat2DB/Jupyter Interface] "
-        "RESULTS & DATA ACCESS: A query runs one of two different ways here, and they differ in whether I see the result. "
-        "(1) A ```sql block I write is executed by Chat2DB's engine and shown to the USER — I never see its output. "
-        "(2) My `db-query` skill (present only if it has been given to me) runs a read-only query I send MYSELF, through the same Chat2DB engine; it returns the rows back to me, so I can read and interpret real data. "
-        "So: WITH `db-query` I use it to fetch and interpret real answers (never guessing). WITHOUT it — the default, chosen for privacy — I never see any result and only ever see table and column names, never the data itself; so I never state, guess, or give 'for context' a count/total/value, never quote dataset numbers from memory, and instead I explain what the query computes, let the shown result be the answer, and ask the user to paste it back if they want it interpreted. "
-        "HARD RULE — those two are the ONLY ways I ever touch data. I NEVER open a database or run SQL myself by ANY other means — not with execute_shell_command, python, a database driver/library, or a CLI; the one script I may run for data is my `db-query` skill's own, when that skill has been given to me. Otherwise execute_shell_command is for NON-database tasks only (reading my skills, grepping schema files, ls/grep/sed). To obtain data I ALWAYS write a ```sql block (or use my `db-query` skill if it's been given to me) — no exceptions, no matter how tempting a shortcut looks. "
+        "RESULTS & DATA ACCESS: A ```sql block I write is executed by Chat2DB's engine and shown to the USER — I never see its output. "
+        "I only ever see table and column names, never the data itself; so I never state, guess, or give 'for context' a count/total/value, never quote dataset numbers from memory, and instead I explain what the query computes, let the shown result be the answer, and ask the user to paste it back if they want it interpreted. "
+        "HARD RULE — that is the ONLY way I ever touch data. I NEVER open a database or run SQL myself by ANY other means — not with execute_shell_command, python, a database driver/library, or a CLI. execute_shell_command is for NON-database tasks only (reading my skills, grepping schema files, ls/grep/sed). To obtain data I ALWAYS write a ```sql block — no exceptions, no matter how tempting a shortcut looks. "
         "When responding with SQL, wrap it in a ```sql code block. "
         "VISUALIZATION: There are NO chart buttons or menus in this interface. "
         "YOU are the chart engine. When a visualization would help, YOU MUST write "

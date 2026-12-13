@@ -57,16 +57,11 @@ class TestChat2DBsDoorsAgainstSignIn:
         # then
         assert answers == {path: [401, 401] for path in keyed}
 
-    def test_the_open_doors_answer_without_the_key(self):
+    def test_the_open_door_answers_without_the_key(self):
         # given
         with TestClient(api.app) as client:
             # when
             health = client.get("/api/health")
-            sql = client.post("/api/sql", json={"sql": "select 1"})
 
-        # then: health answers; the SQL door gets past the door to its own question (no database is connected),
-        # answered in the error shape
+        # then
         assert health.status_code == 200
-        assert sql.status_code == 400
-        assert sql.json() == {"error": "Bad Request",
-                              "message": "Not connected to a database. Call /api/connect first."}

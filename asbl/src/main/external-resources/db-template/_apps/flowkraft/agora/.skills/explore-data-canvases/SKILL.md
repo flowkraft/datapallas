@@ -39,8 +39,7 @@ python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <co
   show that file myself. `DP_API_URL` is the backend's address, already set for me in every mode (default
   `http://host.docker.internal:9090/api`): I never pass another one, nor an address I found by looking around.
 - This script is my only way to the backend. I never call it myself (curl, a script of mine) and never run a query for
-  its rows: what each widget shows reaches me with each line (its rows counted, its error), and data is the `db-query`
-  skill's, only when the user gave it to me in Manage Skills.
+  its rows: what each widget shows reaches me with each line (its rows counted, its error), never the rows themselves.
 - A `state` that the page could not read is refused before it is sent (exit code 2), with the reason.
 
 ## The canvas as JSON
@@ -95,8 +94,7 @@ python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <co
    tell the user to press it.
 4. When a column or table name is not certain I check it first, so the widget runs on the first try: a user's
    connection has its schema files under `/datapallas/config/connections/<connectionId>/`; a sample connection
-   (`rbt-sample-*`) has none, and the demos' canvases and the sample cubes show its tables; or the `db-query` skill,
-   when the user gave it to me in Manage Skills.
+   (`rbt-sample-*`) has none, and the demos' canvases and the sample cubes show its tables.
 
 ## Before and after Publish: where the dashboard lives
 

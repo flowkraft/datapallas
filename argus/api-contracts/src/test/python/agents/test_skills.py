@@ -1,8 +1,8 @@
-"""The agents' skill scripts that call DataPallas or the agents (agora/.skills: canvases.py, db_query.py, a2a.py),
-each run as an agent runs it, every URL it calls checked against the contract of the API it calls: the started
-server's (rest/endpoints.txt), Chat2DB's (chat2db/routes.txt) or the key-proxy's doors to the Agora
-(other/key-proxy.txt, written here from the key-proxy's and the Agora's sources). canvases.py runs against the started
-server; Chat2DB and the key-proxy are stubs on 127.0.0.1 here (their own tests run them)."""
+"""The agents' skill scripts that call DataPallas or the agents (agora/.skills: canvases.py, a2a.py), each run as an
+agent runs it, every URL it calls checked against the contract of the API it calls: the started server's
+(rest/endpoints.txt) or the key-proxy's doors to the Agora (other/key-proxy.txt, written here from the key-proxy's and
+the Agora's sources). canvases.py runs against the started server; the key-proxy is a stub on 127.0.0.1 here (its own
+tests run it)."""
 
 import importlib.util
 import json
@@ -217,35 +217,6 @@ class TestTheCanvasesSkillAgainstTheStartedServer:
             "canvases.py calls a URL the server does not have (contracts/rest/endpoints.txt): change the skill with "
             "the server, in the same commit."
         )
-
-
-class TestTheDbQuerySkillAgainstChat2DB:
-    def test_it_lists_runs_sql_and_runs_a_private_query_through_routes_chat2db_and_the_key_proxy_have(self, sent, stub, monkeypatch):
-        # given
-        chat2db = stub({"GET /api/health": (200, {"status": "ok", "connected": True, "connectionIds": ["northwind"]}),
-                        "POST /api/sql": (200, {"data": [{"answer": 1}], "totalRows": 1, "executionTimeMs": 3,
-                                                "truncated": False})})
-        key_proxy = stub({"POST /_private-query": (200, {"ok": True, "rows": 1, "columns": ["answer"]})})
-        monkeypatch.setenv("CHAT2DB_URL", chat2db.base_url)
-        monkeypatch.setenv("PRIVATE_QUERY_URL", f"{key_proxy.base_url}/_private-query")
-        db_query = skill("db-query", "db_query")
-
-        # when
-        exit_codes = [
-            db_query.main(["--list"]),
-            db_query.main(["northwind", "SELECT 1 AS answer"]),
-            db_query.main(["northwind", "SELECT 1 AS answer", "--private", "Answers"]),
-        ]
-
-        # then
-        assert exit_codes == [0, 0, 0]
-        assert calls_to(sent, chat2db.base_url) == ["GET /api/health", "POST /api/sql"]
-        assert unlisted(calls_to(sent, chat2db.base_url), contract_lines("chat2db/routes.txt")) == []
-        fields = {line.split(" | ")[0].split(".", 1)[1] for line in contract_lines("chat2db/routes.txt")
-                  if line.startswith("SqlRequest.")}
-        sql_body = next(one["body"] for one in sent if one["url"].endswith("/api/sql"))
-        assert set(sql_body) <= fields, f"db_query.py sends {sorted(sql_body)}; Chat2DB's SqlRequest has {sorted(fields)}"
-        assert unlisted(calls_to(sent, key_proxy.base_url), key_proxy_doors()) == []
 
 
 class TestTheAgentToAgentSkillAgainstTheKeyProxy:

@@ -726,7 +726,7 @@ The components and their APIs:
   `asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/.skills/*/scripts/*.py`; they call DataPallas
   through `.skills/_shared/datapallas_api.py` (`explore-data-canvases/scripts/canvases.py`).
 - **Chat2DB**: FastAPI service in `asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/helpers/chat2db/py`
-  (`api.py`: `/api/health`, `/api/connect`, `/api/ask`, `/api/ask/stream`, `/api/sql`; `chat2db.py`, `datapallas.py`
+  (`api.py`: `/api/health`, `/api/connect`, `/api/ask`, `/api/ask/stream`; `chat2db.py`, `datapallas.py`
   (its calls to DataPallas), `letta_chat2db.py`). No port of its own: the Agora reaches it through `AGORA/app/api/chat2db/route.ts` and
   `AGORA/app/api/chat2db/connect/route.ts`, after asking DataPallas (`AGORA/lib/chat2db-access.ts`).
 - **The smaller APIs**: the WebSocket (STOMP over SockJS at `/api/ws`, topics in `bkend/server/.../common/Constants.java`
@@ -921,7 +921,8 @@ CLI and REST:
   `Content-Type: application/json` on GET. `rb-map` takes its shapes from `/geojson/` on the page's own origin.
 - Seen by TODO 12 (2026-12-04): Chat2DB's `POST /api/sql` is the one route that reads no `X-Chat2DB-Key` (connect
   and ask do); its caller is the db-query skill (`db_query.py`), which sends none. (Still so after TODO 39; its SQL
-  now runs through DataPallas run-sql with Chat2DB's token, on a database the user connected only.) The started installation
+  now runs through DataPallas run-sql with Chat2DB's token, on a database the user connected only. Gone 2026-12-13, in
+  16.7.5, by the owner's decision: `/api/sql` and the db-query skill, so no agent reads a database's rows.) The started installation
   lists no connections and no cubes while Show Samples is off, even though the sample connection answers its schema
   and SQL.
 - Seen by TODO 13 (2026-12-04): ~~the desktop app's main process handles 13 channels no renderer sends to (the
