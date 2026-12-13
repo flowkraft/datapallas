@@ -1,0 +1,389 @@
+package com.sourcekraft.documentburster.common;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.zeroturnaround.exec.ProcessExecutor;
+import org.zeroturnaround.exec.StartedProcess;
+import org.zeroturnaround.exec.stream.LogOutputStream;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/**
+ * The Agora opens first; its other services are set up after it, in the background, one group after the other.
+ *
+ * <p><b>Why (decided 2026-12-13).</b> The Agora is what a user waits for when they click Start, and dashboards,
+ * Explore Data and the SQL panels need nothing but the Agora itself and DataPallas. Its other services are big
+ * downloads on a first start (Docker Hub, compressed, 2026-12-13: the Agora 100 MB; the key-proxy 110 MB, Letta Code
+ * 638 MB, Chat2DB 283 MB; Code Server 1278 MB; LiveKit 42 MB, the voice worker 686 MB), and a user on a slow
+ * connection waited for all of them before the Agora opened. So DataPallas starts the Agora alone
+ * ({@code docker compose up --no-deps datapallas-agora-fe}) and it opens as soon as it answers. Then this class
+ * starts the rest, in this order, each group only once the one before is ready, has failed, or was not ready in
+ * time (a group that cannot start never holds up the next one):
+ * <ol>
+ * <li>{@link Group#AGENTS}: the key-proxy, Letta Code and Chat2DB. The agents are what users reach for first after the
+ * Agora. Letta Code lives in the key-proxy's network namespace, and Chat2DB serves only the agents (Athena on
+ * /chat2db, the agents' private queries), so the three start together;</li>
+ * <li>{@link Group#CODE_SERVER}: Code Server, the editor, after the agents and all they need;</li>
+ * <li>{@link Group#VOICE}: LiveKit and the voice worker. Last: nobody starts a call in the Agora's first second.</li>
+ * </ol>
+ * One group at a time is also one download at a time: on a slow connection the agents' images arrive first, instead
+ * of everything arriving together at the end. While a group is not ready, the Agora says so only when the user asks
+ * for something that needs it (a message to an agent, a question to Athena, a call), never for opening a page.
+ *
+ * <p>The compose file keeps the Agora's {@code depends_on}, so {@code docker compose up datapallas-agora-fe} run by
+ * hand, by dev scripts or by CI still starts everything at once. Only DataPallas's own start asks for
+ * {@code --no-deps} and hands the rest to this class (ServicesManager's start of the Agora).
+ *
+ * <p><b>What the Agora reads.</b> How each group goes is written to {@value #STATE_FILE} in the Agora's folder, which
+ * the Agora reads (mounted at /agora), e.g. for its Code Server tabs:
+ * {@code {"groups": {"agents": {"state": "waiting" | "setting-up" | "started" | "failed", "downloadsOrBuildsImages":
+ * true | false, "reason": "..."}, "code-server": {...}, "voice": {...}}}}. "started" means its services answer.
+ *
+ * <p><b>Stop, server restarts.</b> Stopping the Agora ends a setup still going ({@link #stop}) before its
+ * {@code docker compose down}, so nothing comes up after the Agora is down. A setup belongs to the server that started
+ * it: a server that starts while the Agora runs without some of these services sets them up again
+ * ({@link ServicesManager#finishTheAgorasBackgroundSetupAfterAServerRestart}).
+ */
+final class AgoraBackgroundSetup {
+
+	/** The Agora's own service: DataPallas starts it alone, then this class starts the rest. */
+	static final String AGORA_SERVICE = "datapallas-agora-fe";
+
+	static final String STATE_FILE = ".agora-background-setup.json";
+
+	/** The Agora's other services, in the order they are set up (the reasons are in the class comment). */
+	enum Group {
+		AGENTS("agents", "datapallas-agora-kp", "datapallas-agora-lc", "datapallas-agora-ch2db"),
+		CODE_SERVER("code-server", "datapallas-agora-cs"),
+		VOICE("voice", "datapallas-agora-lk", "datapallas-agora-vw");
+
+		/** Its name in the state file. */
+		final String key;
+
+		final List<String> services;
+
+		Group(String key, String... services) {
+			this.key = key;
+			this.services = List.of(services);
+		}
+	}
+
+	/**
+	 * One group as this setup takes it. downloadsOrBuildsImages: one of its images is missing, or a build was asked
+	 * for, so it takes minutes. alreadyRunning: its services run (a server restarted during the setup), so it is only
+	 * waited for, never started again.
+	 */
+	record GroupStart(Group group, boolean downloadsOrBuildsImages, boolean alreadyRunning) {
+	}
+
+	/**
+	 * How long one group may take. up: its {@code docker compose up}, which downloads or builds first (a start's long
+	 * cap). ready: from the end of its up until its services answer (their healthchecks). The ready cap starts only
+	 * once the up ended, so a slow download never counts against it, and two downloads never overlap.
+	 */
+	record Caps(long upSeconds, long readySeconds) {
+		static final Caps DEFAULT = new Caps(7200, 600);
+	}
+
+	private static final Logger log = LoggerFactory.getLogger(AgoraBackgroundSetup.class);
+
+	private static final ObjectMapper JSON = new ObjectMapper();
+
+	private static final Map<Path, Setup> RUNNING = new ConcurrentHashMap<>();
+
+	private AgoraBackgroundSetup() {
+	}
+
+	/**
+	 * Sets the groups up on a thread of their own, in their order, and returns at once. compose: how every command
+	 * starts ({@code docker compose [--project-directory <dir>] -f <file>}); rebuild: their images are built again
+	 * ({@code up --build}), as the Agora's start asked. A setup of the same folder still going is ended first.
+	 */
+	static void start(Path folder, List<String> compose, Map<String, String> env, boolean rebuild, List<GroupStart> groups) {
+		start(folder, compose, env, rebuild, groups, Caps.DEFAULT);
+	}
+
+	static void start(Path folder, List<String> compose, Map<String, String> env, boolean rebuild, List<GroupStart> groups,
+			Caps caps) {
+		Path key = folder.toAbsolutePath().normalize();
+		end(key);
+		Setup setup = new Setup(key, compose, env, rebuild, groups, caps);
+		RUNNING.put(key, setup);
+		setup.writeState();
+		Thread thread = new Thread(setup::setUpEveryGroup, "agora-background-setup");
+		thread.setDaemon(true);
+		thread.start();
+	}
+
+	/** Ends a setup of the folder still going and forgets how the last one went (the Agora stops). */
+	static void stop(Path folder) {
+		Path key = folder.toAbsolutePath().normalize();
+		end(key);
+		try {
+			Files.deleteIfExists(key.resolve(STATE_FILE));
+		} catch (Exception e) {
+			log.warn("Could not remove {} in {}: {}", STATE_FILE, key, e.toString());
+		}
+	}
+
+	/** Whether a setup of the folder is still going. */
+	static boolean isGoing(Path folder) {
+		return RUNNING.containsKey(folder.toAbsolutePath().normalize());
+	}
+
+	/**
+	 * From the lines of {@code docker compose ps --status running --services} (Compose's warnings may come with them):
+	 * the Agora runs.
+	 */
+	static boolean agoraRuns(List<String> runningServices) {
+		return runningServices.stream().map(String::trim).anyMatch(AGORA_SERVICE::equals);
+	}
+
+	/** The same lines: the groups not all of whose services run. */
+	static List<Group> groupsNotRunning(List<String> runningServices) {
+		List<String> running = runningServices.stream().map(String::trim).toList();
+		List<Group> notRunning = new ArrayList<>();
+		for (Group group : Group.values()) {
+			if (!running.containsAll(group.services)) {
+				notRunning.add(group);
+			}
+		}
+		return notRunning;
+	}
+
+	/** Why a step failed, for the Agora's pages: Docker's last line, at most 200 characters, with the exit code. */
+	static String reason(int exit, String lastLine) {
+		String why = lastLine == null ? "" : lastLine.strip();
+		if (why.length() > 200) {
+			why = why.substring(0, 199) + "…";
+		}
+		return why.isEmpty() ? "docker compose ended with exit code " + exit
+				: why + " (docker compose ended with exit code " + exit + ")";
+	}
+
+	static Map<String, Object> state(String state, boolean downloadsOrBuildsImages, String reason) {
+		Map<String, Object> v = new LinkedHashMap<>();
+		v.put("state", state);
+		v.put("downloadsOrBuildsImages", downloadsOrBuildsImages);
+		if (reason != null) {
+			v.put("reason", reason);
+		}
+		return v;
+	}
+
+	private static void end(Path key) {
+		Setup setup = RUNNING.remove(key);
+		if (setup != null) {
+			setup.end();
+		}
+	}
+
+	/** Ends a docker compose that is still going: asked first, killed after 30 s. */
+	private static void destroy(Process process) {
+		if (process == null || !process.isAlive()) {
+			return;
+		}
+		process.destroy();
+		try {
+			if (!process.waitFor(30, TimeUnit.SECONDS)) {
+				process.destroyForcibly();
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/** The setup was ended (Stop, or a new start) while a step ran: nothing more is done or written. */
+	private static final class Ended extends Exception {
+		private static final long serialVersionUID = 1L;
+	}
+
+	/** One setup: its groups and how they go, the docker compose it runs now, and whether it was ended. */
+	private static final class Setup {
+
+		private final Path folder;
+		private final List<String> compose;
+		private final Map<String, String> env;
+		private final boolean rebuild;
+		private final List<GroupStart> groups;
+		private final Caps caps;
+
+		/** Each group's state, as written; guarded by this. */
+		private final Map<Group, Map<String, Object>> states = new LinkedHashMap<>();
+
+		/** The docker compose running now; guarded by this. */
+		private Process current;
+
+		/** Ended by Stop or a new start; guarded by this. */
+		private boolean ended;
+
+		Setup(Path folder, List<String> compose, Map<String, String> env, boolean rebuild, List<GroupStart> groups, Caps caps) {
+			this.folder = folder;
+			this.compose = List.copyOf(compose);
+			this.env = env;
+			this.rebuild = rebuild;
+			this.groups = List.copyOf(groups);
+			this.caps = caps;
+			for (GroupStart g : groups) {
+				states.put(g.group(), state("waiting", g.downloadsOrBuildsImages(), null));
+			}
+		}
+
+		void setUpEveryGroup() {
+			try {
+				for (GroupStart g : groups) {
+					say(g, "setting-up", null);
+					String failure = setUp(g);
+					if (failure == null) {
+						log.info("The Agora's {} are up in {}", g.group().key, folder);
+					} else {
+						log.error("Could not set up the Agora's {} in {}: {}", g.group().key, folder, failure);
+					}
+					say(g, failure == null ? "started" : "failed", failure);
+				}
+				RUNNING.remove(folder, this);
+			} catch (Ended e) {
+				log.info("The Agora's background setup in {} was ended", folder);
+			}
+		}
+
+		/** Its up (unless it runs already), then the wait until it is ready: null when it is, else why not. */
+		private String setUp(GroupStart g) throws Ended {
+			if (!g.alreadyRunning()) {
+				List<String> up = command("up", "-d", "--force-recreate");
+				if (rebuild) {
+					up.add("--build");
+				}
+				up.addAll(g.group().services);
+				String failure = run(up, caps.upSeconds(), "Docker did not finish in time");
+				if (failure != null) {
+					return failure;
+				}
+			}
+			// The same services, not recreated, waited for until they answer (running, and healthy where they have a
+			// healthcheck): Compose's own wait, so it means what the compose file says "ready" is
+			List<String> ready = command("up", "-d", "--wait", "--no-recreate");
+			ready.addAll(g.group().services);
+			return run(ready, caps.readySeconds(), "not ready within " + minutes(caps.readySeconds()));
+		}
+
+		private List<String> command(String... words) {
+			List<String> command = new ArrayList<>(compose);
+			command.addAll(List.of(words));
+			return command;
+		}
+
+		/** Runs one docker compose to its end: null when it succeeded, else why not (Docker's last line). */
+		private String run(List<String> command, long capSeconds, String whenLate) throws Ended {
+			AtomicReference<String> lastOut = new AtomicReference<>("");
+			AtomicReference<String> lastErr = new AtomicReference<>("");
+			StartedProcess started;
+			synchronized (this) {
+				if (ended) {
+					throw new Ended();
+				}
+				try {
+					log.info("The Agora's background setup runs {}", command);
+					started = new ProcessExecutor().command(command).directory(folder.toFile()).environment(env)
+							.redirectOutput(lines(lastOut)).redirectError(lines(lastErr)).start();
+				} catch (Exception e) {
+					return StartProgress.reason(e);
+				}
+				current = started.getProcess();
+			}
+			try {
+				int exit = started.getFuture().get(capSeconds, TimeUnit.SECONDS).getExitValue();
+				endedMeanwhile();
+				return exit == 0 ? null : reason(exit, lastErr.get().isEmpty() ? lastOut.get() : lastErr.get());
+			} catch (TimeoutException e) {
+				destroy(started.getProcess());
+				endedMeanwhile();
+				return whenLate;
+			} catch (ExecutionException e) {
+				endedMeanwhile();
+				return StartProgress.reason(e);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new Ended();
+			} finally {
+				synchronized (this) {
+					current = null;
+				}
+			}
+		}
+
+		private synchronized void endedMeanwhile() throws Ended {
+			if (ended) {
+				throw new Ended();
+			}
+		}
+
+		void end() {
+			Process process;
+			synchronized (this) {
+				ended = true;
+				process = current;
+			}
+			if (process != null && process.isAlive()) {
+				log.info("Ending the Agora's background setup still going in {}", folder);
+				destroy(process);
+			}
+		}
+
+		private synchronized void say(GroupStart g, String state, String reason) throws Ended {
+			if (ended) {
+				throw new Ended();
+			}
+			states.put(g.group(), state(state, g.downloadsOrBuildsImages(), reason));
+			writeState();
+		}
+
+		/** Written whole or not at all: the Agora reads it at any moment. */
+		synchronized void writeState() {
+			if (ended) {
+				return;
+			}
+			Map<String, Object> groupStates = new LinkedHashMap<>();
+			states.forEach((group, state) -> groupStates.put(group.key, state));
+			try {
+				Path tmp = folder.resolve(STATE_FILE + ".tmp");
+				Files.write(tmp, JSON.writeValueAsString(Map.of("groups", groupStates)).getBytes(StandardCharsets.UTF_8));
+				Files.move(tmp, folder.resolve(STATE_FILE), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (Exception e) {
+				log.warn("Could not write {} in {}: {}", STATE_FILE, folder, e.toString());
+			}
+		}
+	}
+
+	private static String minutes(long seconds) {
+		return seconds % 60 == 0 ? (seconds / 60) + " minutes" : seconds + " seconds";
+	}
+
+	/** One stream of a step's output (stdout and stderr each need their own): logged, its last line kept. */
+	private static LogOutputStream lines(AtomicReference<String> lastLine) {
+		return new LogOutputStream() {
+			@Override
+			protected void processLine(String line) {
+				log.info("[agora background setup] {}", line);
+				String plain = line.replaceAll("\u001B\\[[0-9;?]*[A-Za-z]", "").strip();
+				if (!plain.isEmpty()) {
+					lastLine.set(plain);
+				}
+			}
+		};
+	}
+}

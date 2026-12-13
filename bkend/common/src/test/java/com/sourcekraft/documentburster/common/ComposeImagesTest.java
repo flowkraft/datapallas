@@ -76,4 +76,13 @@ public class ComposeImagesTest {
 				ComposeImages.builtUnderTheirOwnName(PREBUILT));
 		assertEquals(List.of(), ComposeImages.builtUnderTheirOwnName(CONFIG));
 	}
+
+	@Test
+	public void theAgoraAloneAndEachGroupAfterItNeedOnlyTheirOwnImages() throws Exception {
+		assertEquals(List.of("flowkraft/datapallas-agora:9.9.9-fe"),
+				ComposeImages.ownImagesOf(PREBUILT, List.of("datapallas-agora-fe")));
+		assertEquals(List.of("livekit/livekit-server:v1.13.7", "flowkraft/datapallas-agora:9.9.9-vw"),
+				ComposeImages.ownImagesOf(PREBUILT, List.of("datapallas-agora-lk", "datapallas-agora-vw")));
+		assertEquals(List.of("datapallas-agora-datapallas-agora-cs"), ComposeImages.ownImagesOf(CONFIG, List.of("datapallas-agora-cs", "not-there")));
+	}
 }

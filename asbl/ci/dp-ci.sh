@@ -5109,7 +5109,8 @@ HTML
     # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
     (cd "$t" && docker compose rm -sfv datapallas-agora-fe >/dev/null 2>&1; docker compose up -d datapallas-agora-fe) ||
       { echo "agora: docker compose up datapallas-agora-fe failed, not started"; return 0; }
-    # The hub no longer waits for code-server: DataPallas starts it after the Agora (CodeServerSetup), and so does this lane
+    # This lane starts the fe with its depends_on (all but code-server at once, as by hand); DataPallas's own start starts the fe
+    # alone and the rest after it, in the background (AgoraBackgroundSetup). code-server comes after the fe here too
     (cd "$t" && docker compose up -d datapallas-agora-cs >/dev/null 2>&1 || echo "agora: docker compose up datapallas-agora-cs failed") &
     tcp_forward "$AGORA_PORT" 3000 datapallas-agora-fe &
     echo "agora: datapallas-agora-fe runs next dev from $u, at $AGORA_URL"

@@ -43,6 +43,30 @@ final class ComposeImages {
 	}
 
 	/**
+	 * The images of exactly these services, not of those they depend on: what {@code up --no-deps <services>} needs
+	 * (the Agora's own start, and each group of its other services started after it, AgoraBackgroundSetup).
+	 */
+	static List<String> ownImagesOf(String configJson, List<String> services) throws Exception {
+		JsonNode config = JSON.readTree(configJson);
+		String project = config.path("name").asText("");
+		JsonNode definitions = config.path("services");
+		List<String> images = new ArrayList<>();
+		for (String name : services) {
+			if (!definitions.has(name)) {
+				continue;
+			}
+			String image = definitions.path(name).path("image").asText("");
+			if (image.isEmpty()) {
+				image = project + "-" + name;
+			}
+			if (!images.contains(image)) {
+				images.add(image);
+			}
+		}
+		return images;
+	}
+
+	/**
 	 * Those of the service and of all it depends on that Compose builds (a {@code build}), by name: what a start with
 	 * --no-cache builds, so that none of them is downloaded instead.
 	 */

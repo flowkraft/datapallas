@@ -840,6 +840,9 @@ public class ServicesManager {
 		Path workingDir = composeFilePath.getParent();
 		String composeFileName = composeFilePath.getFileName().toString();
 
+		// The Agora starts alone and the rest of its services follow in the background (AgoraBackgroundSetup says why)
+		boolean startsTheAgora = AgoraBackgroundSetup.AGORA_SERVICE.equals(serviceName == null ? "" : serviceName.trim());
+
 		// Parse flags and port from args
 		String customPort = null;
 		boolean shouldBuild = false;
@@ -888,38 +891,15 @@ public class ServicesManager {
 					"Enabling Liquibase Groovy migrations: ENABLE_LIQUIBASE_GROOVY_MIGRATIONS=true, DB_CREATE=none, DDL_AUTO=none");
 		}
 
-		List<String> command = new ArrayList<>();
-		command.add("docker");
-		command.add("compose");
-		addHostProjectDirectory(command, workingDir);
-		command.add("-f");
-		command.add(composeFileName); // Relative to workingDir
-		command.add("up");
-
-		// Add --build flag if requested (rebuilds image from Dockerfile)
-		if (shouldBuild) {
-			command.add("--build");
-			log.info("Using --build flag to rebuild image");
-		}
-
-		// Add --no-cache flag if requested (requires --build, forces fresh build
-		// without cache)
-		// Note: --no-cache is a docker build flag, for compose we need to use docker
-		// compose build --no-cache first
-		// Actually for docker compose up, we can pass --build, but --no-cache needs
-		// docker compose build
-
-		command.add("-d");
-		command.add("--remove-orphans");
-		//if (forceRecreate || shouldBuild || noCache || reprovision) {
-		command.add("--force-recreate");
-		//}
+		List<String> command = upCommand(workingDir, composeFileName, shouldBuild, startsTheAgora);
 
 		// A start that first downloads or builds images (a build asked for, or images missing: the first start, an
 		// upgrade) takes minutes: the page says so while it starts
 		String startedService = "cms-webportal-playground".equals(serviceName == null ? "" : serviceName.trim()) ? null
 				: serviceName;
-		if (shouldBuild || noCache || missesImages(workingDir, composeFileName, startedService, env)) {
+		if (shouldBuild || noCache || (startsTheAgora
+				? missesOwnImages(workingDir, composeFileName, List.of(AgoraBackgroundSetup.AGORA_SERVICE), env)
+				: missesImages(workingDir, composeFileName, startedService, env))) {
 			StartProgress.downloadsOrBuildsImages();
 		}
 
@@ -1026,7 +1006,10 @@ public class ServicesManager {
 			buildCommand.add("--no-cache");
 			// The requested service and those it depends on that are built: an image a service names (the Agora's
 			// prebuilt ones) would otherwise be downloaded by the up below, not built from these sources
-			buildCommand.addAll(servicesToBuild(workingDir, composeFileName, startedService, serviceName, env));
+			// The Agora's start builds only the Agora: each of its other services is built by its own group, in the
+			// background (AgoraBackgroundSetup)
+			buildCommand.addAll(startsTheAgora ? List.of(AgoraBackgroundSetup.AGORA_SERVICE)
+					: servicesToBuild(workingDir, composeFileName, startedService, serviceName, env));
 
 			ProcessExecutor buildExecutor = new ProcessExecutor().command(buildCommand).directory(workingDir.toFile())
 					.redirectOutput(StartProgress.lines(log))
@@ -1060,8 +1043,8 @@ public class ServicesManager {
 		if (result.getExitValue() == 0) {
 			out().println("✓ App '" + serviceName + "' started successfully.");
 			StartProgress.say("Containers are up, waiting for the app to answer");
-			if (CodeServerSetup.AGORA_SERVICE.equals(normalizedServiceName)) {
-				setUpCodeServer(workingDir, composeFileName, env, shouldBuild || noCache);
+			if (startsTheAgora) {
+				setUpTheAgorasOtherServicesInTheBackground(workingDir, composeFileName, env, shouldBuild || noCache, List.of());
 			}
 		} else {
 			// Confirmed failure: escalate to ERROR with context so it surfaces in errors.log
@@ -1076,33 +1059,77 @@ public class ServicesManager {
 	}
 
 	/**
-	 * The Agora is up: code-server, which it no longer waits for, is set up in the background (CodeServerSetup), its
-	 * image downloaded or built first when it is missing, or built when a rebuild was asked for.
+	 * The start's {@code docker compose ... up}, without the service: {@code --build} when asked for, and for the Agora
+	 * {@code --no-deps} (it starts alone; AgoraBackgroundSetup starts the rest after it and says why).
 	 */
-	private static void setUpCodeServer(Path workingDir, String composeFileName, Map<String, String> env, boolean rebuild) {
-		List<String> up = new ArrayList<>(List.of("docker", "compose"));
-		addHostProjectDirectory(up, workingDir);
-		up.addAll(List.of("-f", composeFileName, "up", "-d"));
-		if (rebuild) {
-			up.add("--build");
+	static List<String> upCommand(Path workingDir, String composeFileName, boolean shouldBuild, boolean startsTheAgora) {
+		List<String> command = new ArrayList<>();
+		command.add("docker");
+		command.add("compose");
+		addHostProjectDirectory(command, workingDir);
+		command.add("-f");
+		command.add(composeFileName); // Relative to workingDir
+		command.add("up");
+
+		// Add --build flag if requested (rebuilds image from Dockerfile)
+		if (shouldBuild) {
+			command.add("--build");
+			log.info("Using --build flag to rebuild image");
 		}
-		up.add(CodeServerSetup.SERVICE);
-		boolean downloadsOrBuildsImage = rebuild || missesImages(workingDir, composeFileName, CodeServerSetup.SERVICE, env);
-		log.info("Setting up code-server in the background{}: {}",
-				downloadsOrBuildsImage ? " (downloading or building its image first)" : "", up);
-		CodeServerSetup.start(workingDir, up, env, downloadsOrBuildsImage);
+
+		// Add --no-cache flag if requested (requires --build, forces fresh build
+		// without cache)
+		// Note: --no-cache is a docker build flag, for compose we need to use docker
+		// compose build --no-cache first
+		// Actually for docker compose up, we can pass --build, but --no-cache needs
+		// docker compose build
+
+		command.add("-d");
+		command.add("--remove-orphans");
+		//if (forceRecreate || shouldBuild || noCache || reprovision) {
+		command.add("--force-recreate");
+		//}
+		if (startsTheAgora) {
+			// Only the Agora's own container: its depends_on (Letta Code, Chat2DB, voice...) would make the user wait for
+			// all of their downloads before the Agora opens. AgoraBackgroundSetup starts them right after it.
+			command.add("--no-deps");
+		}
+		return command;
 	}
 
 	/**
-	 * The DataPallas server has just started: when the Agora runs without code-server, code-server is set up again in
-	 * the background, as the Agora's start does. Its setup belongs to the server that started it, so a server closed
-	 * while code-server was still being downloaded or built left it unfinished, and nothing else would finish it
-	 * before the Agora's next start: its Code Server tabs would wait until then. Nothing happens when the Agora is not
-	 * running, nor when Docker cannot tell; it never throws.
+	 * The Agora is up: its other services are set up in the background, one group after the other
+	 * (AgoraBackgroundSetup, which says why), their images downloaded or built first when they are missing, or built
+	 * when the start asked for a rebuild. runningServices: those that run already (a server restarted during a setup);
+	 * a start passes none, so every group is started again, as a start always recreated every container.
 	 */
-	public static void setUpCodeServerIfTheAgoraRunsWithoutIt() {
+	private static void setUpTheAgorasOtherServicesInTheBackground(Path workingDir, String composeFileName,
+			Map<String, String> env, boolean rebuild, List<String> runningServices) {
+		List<String> compose = new ArrayList<>(List.of("docker", "compose"));
+		addHostProjectDirectory(compose, workingDir);
+		compose.addAll(List.of("-f", composeFileName));
+		List<AgoraBackgroundSetup.GroupStart> groups = new ArrayList<>();
+		List<AgoraBackgroundSetup.Group> notRunning = AgoraBackgroundSetup.groupsNotRunning(runningServices);
+		for (AgoraBackgroundSetup.Group group : AgoraBackgroundSetup.Group.values()) {
+			boolean running = !notRunning.contains(group);
+			boolean downloadsOrBuildsImages = !running
+					&& (rebuild || missesOwnImages(workingDir, composeFileName, group.services, env));
+			groups.add(new AgoraBackgroundSetup.GroupStart(group, downloadsOrBuildsImages, running));
+		}
+		log.info("Setting up the Agora's other services in the background: {}", groups);
+		AgoraBackgroundSetup.start(workingDir, compose, env, rebuild, groups);
+	}
+
+	/**
+	 * The DataPallas server has just started: when the Agora runs without some of its other services, they are set up
+	 * again in the background, as the Agora's start does. A setup belongs to the server that started it, so a server
+	 * closed while a group was still being downloaded or built left it unfinished, and nothing else would finish it
+	 * before the Agora's next start: the agents, Code Server or calls would wait until then. Nothing happens when the
+	 * Agora is not running, nor when Docker cannot tell; it never throws.
+	 */
+	public static void finishTheAgorasBackgroundSetupAfterAServerRestart() {
 		try {
-			Path composeFile = Paths.get(getComposePath(CodeServerSetup.AGORA_SERVICE));
+			Path composeFile = Paths.get(getComposePath(AgoraBackgroundSetup.AGORA_SERVICE));
 			if (!Files.isRegularFile(composeFile)) {
 				return;
 			}
@@ -1115,19 +1142,22 @@ public class ServicesManager {
 			ProcessResult running = new ProcessExecutor().command(ps).directory(workingDir.toFile()).environment(env)
 					.readOutput(true).timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
 			if (running.getExitValue() != 0) {
-				log.info("Could not tell whether the Agora runs without code-server (docker compose ps ended with exit code {})",
+				log.info("Could not tell whether the Agora runs without some of its services (docker compose ps ended with exit code {})",
 						running.getExitValue());
 				return;
 			}
-			if (CodeServerSetup.agoraRunsWithoutCodeServer(running.getOutput().getLinesAsUTF8())) {
-				log.info("The Agora runs without code-server: setting code-server up again");
-				setUpCodeServer(workingDir, composeFileName, env, false);
+			List<String> runningServices = running.getOutput().getLinesAsUTF8();
+			if (AgoraBackgroundSetup.agoraRuns(runningServices)
+					&& !AgoraBackgroundSetup.groupsNotRunning(runningServices).isEmpty()) {
+				log.info("The Agora runs without {}: setting them up again",
+						AgoraBackgroundSetup.groupsNotRunning(runningServices));
+				setUpTheAgorasOtherServicesInTheBackground(workingDir, composeFileName, env, false, runningServices);
 			}
 		} catch (Exception e) {
 			if (e instanceof InterruptedException) {
 				Thread.currentThread().interrupt();
 			}
-			log.info("Could not tell whether the Agora runs without code-server: {}", e.toString());
+			log.info("Could not tell whether the Agora runs without some of its services: {}", e.toString());
 		}
 	}
 
@@ -1142,18 +1172,7 @@ public class ServicesManager {
 			if (config == null) {
 				return false;
 			}
-			List<String> images = ComposeImages.of(config, service);
-			if (images.isEmpty()) {
-				return false;
-			}
-			List<String> inspect = new ArrayList<>(List.of("docker", "image", "inspect", "--format", "{{.Id}}"));
-			inspect.addAll(images);
-			ProcessResult found = new ProcessExecutor().command(inspect).directory(workingDir.toFile()).environment(env)
-					.readOutput(true).timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
-			boolean missing = found.getExitValue() != 0;
-			log.info("Images of {} {}: {}", service == null ? composeFileName : service,
-					missing ? "not all here, the start builds or downloads first" : "all here", images);
-			return missing;
+			return imagesMissing(workingDir, env, ComposeImages.of(config, service), service == null ? composeFileName : service);
 		} catch (Exception e) {
 			if (e instanceof InterruptedException) {
 				Thread.currentThread().interrupt();
@@ -1161,6 +1180,39 @@ public class ServicesManager {
 			log.warn("Could not check the images of {}: {}", composeFileName, e.toString());
 			return false;
 		}
+	}
+
+	/**
+	 * Whether {@code up --no-deps <services>} would first have to build or download an image: the images of exactly
+	 * these services, not of those they depend on (the Agora's start and its background groups). False when Docker
+	 * cannot tell.
+	 */
+	static boolean missesOwnImages(Path workingDir, String composeFileName, List<String> services, Map<String, String> env) {
+		try {
+			String config = composeConfig(workingDir, composeFileName, env);
+			return config != null && imagesMissing(workingDir, env, ComposeImages.ownImagesOf(config, services), services.toString());
+		} catch (Exception e) {
+			if (e instanceof InterruptedException) {
+				Thread.currentThread().interrupt();
+			}
+			log.warn("Could not check the images of {}: {}", services, e.toString());
+			return false;
+		}
+	}
+
+	/** Whether one of these images is not on this Docker; false when there is none to check. */
+	private static boolean imagesMissing(Path workingDir, Map<String, String> env, List<String> images, String whose)
+			throws Exception {
+		if (images.isEmpty()) {
+			return false;
+		}
+		List<String> inspect = new ArrayList<>(List.of("docker", "image", "inspect", "--format", "{{.Id}}"));
+		inspect.addAll(images);
+		ProcessResult found = new ProcessExecutor().command(inspect).directory(workingDir.toFile()).environment(env)
+				.readOutput(true).timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
+		boolean missing = found.getExitValue() != 0;
+		log.info("Images of {} {}: {}", whose, missing ? "not all here, the start builds or downloads first" : "all here", images);
+		return missing;
 	}
 
 	/**
@@ -1317,9 +1369,9 @@ public class ServicesManager {
 			}
 		}
 
-		// A code-server setup the Agora's start left going ends first: none comes up after the down below
-		if (CodeServerSetup.AGORA_SERVICE.equals(serviceName == null ? "" : serviceName.trim())) {
-			CodeServerSetup.stop(workingDir);
+		// The Agora's background setup, if still going, ends first: none of its services comes up after the down below
+		if (AgoraBackgroundSetup.AGORA_SERVICE.equals(serviceName == null ? "" : serviceName.trim())) {
+			AgoraBackgroundSetup.stop(workingDir);
 		}
 
 		// Use 'docker compose down' to stop ALL containers in the compose file

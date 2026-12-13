@@ -44,13 +44,14 @@ public class ServerApplication implements ExitCodeGenerator {
             appBuilder.listeners(event -> {
                 if (event instanceof org.springframework.boot.context.event.ApplicationReadyEvent) {
                     System.out.println("Started ServerApplication with PID " + pid + " serveWeb=true");
-                    // code-server's setup belongs to the server that started it: one the last server left
-                    // unfinished (closed meanwhile) is done now, in the background, if the Agora runs without it
-                    Thread codeServer = new Thread(
-                            com.sourcekraft.documentburster.common.ServicesManager::setUpCodeServerIfTheAgoraRunsWithoutIt,
-                            "code-server-after-server-start");
-                    codeServer.setDaemon(true);
-                    codeServer.start();
+                    // The Agora's background setup (its agents, Code Server, voice) belongs to the server that
+                    // started it: one the last server left unfinished (closed meanwhile) is finished now, in the
+                    // background, if the Agora runs without some of its services
+                    Thread agoraSetup = new Thread(
+                            com.sourcekraft.documentburster.common.ServicesManager::finishTheAgorasBackgroundSetupAfterAServerRestart,
+                            "agora-background-setup-after-server-start");
+                    agoraSetup.setDaemon(true);
+                    agoraSetup.start();
                 }
             });
             appBuilder.run(args);

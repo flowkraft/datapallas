@@ -1,18 +1,23 @@
 /*
- * Is the Code Server ready? The Agora opens without waiting for it: right after the Agora is up, DataPallas sets it up in
- * the background (downloading or building its image first when it is missing, which takes minutes) and writes how that
- * goes into the Agora's folder, .code-server-setup.json (CodeServerSetup.java): {"state": "setting-up" | "started" | "failed",
- * "downloadsOrBuildsImage": bool, "reason": "..."}. Every link and frame of the Agora that opens the Code Server goes through
- * /code-server (app/code-server/route.ts), which says why it waits and opens it by itself once this says ready.
+ * Is the Code Server ready? The Agora opens without waiting for it: right after the Agora is up, DataPallas sets its other
+ * services up in the background, one group after the other (the agents first, then the Code Server, then voice;
+ * AgoraBackgroundSetup.java says why), downloading or building their images first when they are missing, which takes minutes.
+ * How each group goes is in the Agora's folder, .agora-background-setup.json: {"groups": {"code-server": {"state":
+ * "waiting" | "setting-up" | "started" | "failed", "downloadsOrBuildsImages": bool, "reason": "..."}, ...}}. Every link and
+ * frame of the Agora that opens the Code Server goes through /code-server (app/code-server/route.ts), which says why it
+ * waits and opens it by itself once this says ready.
  */
 import { readFile } from "node:fs/promises";
 
-/** ready: it answers. Else downloadsOrBuildsImage (its image comes first: minutes) and failed (why the setup failed, it never comes). */
-export type CodeServerState = { ready: boolean; downloadsOrBuildsImage: boolean; failed?: string };
+/**
+ * ready: it answers. Else downloadsOrBuildsImage (its image comes first: minutes), waitsForTheAgents (its turn comes after
+ * the agents') and failed (why the setup failed, it never comes).
+ */
+export type CodeServerState = { ready: boolean; downloadsOrBuildsImage: boolean; waitsForTheAgents?: true; failed?: string };
 
 /** Where the Code Server answers inside the Agora's network, and DataPallas's file about its setup (the Agora's folder is /agora). */
 const HEALTH_URL = () => process.env.CODE_SERVER_HEALTH_URL || "http://datapallas-agora-cs:8443/healthz";
-const SETUP_FILE = () => process.env.CODE_SERVER_SETUP_FILE || "/agora/.code-server-setup.json";
+const SETUP_FILE = () => process.env.AGORA_BACKGROUND_SETUP_FILE || "/agora/.agora-background-setup.json";
 
 /** The Code Server's address as the Agora writes its links (lib/hub-window/tabs.ts); /code-server opens only these. */
 export const CODE_SERVER_BASE = "http://localhost:8442/";
@@ -22,16 +27,17 @@ export async function codeServerState(
   setup: () => Promise<string | null> = () => readFile(SETUP_FILE(), "utf8").catch(() => null),
 ): Promise<CodeServerState> {
   if (await probe().catch(() => false)) return { ready: true, downloadsOrBuildsImage: false };
-  let written: { state?: unknown; downloadsOrBuildsImage?: unknown; reason?: unknown } = {};
+  let written: { state?: unknown; downloadsOrBuildsImages?: unknown; reason?: unknown } = {};
   try {
-    written = JSON.parse((await setup()) ?? "{}") ?? {};
+    written = JSON.parse((await setup()) ?? "{}")?.groups?.["code-server"] ?? {};
   } catch {
     written = {};
   }
-  const downloadsOrBuildsImage = written.downloadsOrBuildsImage === true;
+  const downloadsOrBuildsImage = written.downloadsOrBuildsImages === true;
   if (written.state === "failed") {
     return { ready: false, downloadsOrBuildsImage, failed: typeof written.reason === "string" && written.reason ? written.reason : "unknown error" };
   }
+  if (written.state === "waiting" && !downloadsOrBuildsImage) return { ready: false, downloadsOrBuildsImage, waitsForTheAgents: true };
   return { ready: false, downloadsOrBuildsImage };
 }
 
@@ -48,6 +54,8 @@ export const NOT_READY_FIRST_TIME =
   "Code Server is not ready yet. It is being set up for the first time, which takes a few minutes. This page opens it by itself as soon as it's ready.";
 export const NOT_READY_STARTING =
   "Code Server is not ready yet. It is starting, which takes a few seconds. This page opens it by itself as soon as it's ready.";
+export const NOT_READY_AFTER_THE_AGENTS =
+  "Code Server is not ready yet. It starts once the agents are ready, which takes a moment. This page opens it by itself as soon as it's ready.";
 export const failedText = (reason: string) => `Code Server could not be set up: ${reason}`;
 
 /**
@@ -57,7 +65,7 @@ export const failedText = (reason: string) => `Code Server could not be set up: 
  * localhost). Not ready: it says why and asks again 2 s later (it loads itself again). Failed: it says why and stops.
  */
 export function waitPage(to: string, state: CodeServerState): string {
-  const texts = { firstTime: NOT_READY_FIRST_TIME, starting: NOT_READY_STARTING, failed: failedText("") };
+  const texts = { firstTime: NOT_READY_FIRST_TIME, starting: NOT_READY_STARTING, afterTheAgents: NOT_READY_AFTER_THE_AGENTS, failed: failedText("") };
   // JSON inside <script>: "<" written as \u003c, so no text in it can end the element
   const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
   return `<!DOCTYPE html>
@@ -89,7 +97,7 @@ export function waitPage(to: string, state: CodeServerState): string {
     text.textContent = texts.failed + state.failed;
     return;
   }
-  text.textContent = state.downloadsOrBuildsImage ? texts.firstTime : texts.starting;
+  text.textContent = state.downloadsOrBuildsImage ? texts.firstTime : state.waitsForTheAgents ? texts.afterTheAgents : texts.starting;
   setTimeout(function () { window.location.reload(); }, 2000);
 })();
 </script>
