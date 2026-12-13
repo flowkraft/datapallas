@@ -82,6 +82,22 @@ final class ComposeImages {
 	}
 
 	/**
+	 * Those of exactly these services that Compose builds (a {@code build}), not those they depend on: what each group
+	 * of the Agora's services started after it builds with --no-cache or --full (AgoraBackgroundSetup). LiveKit, which
+	 * only names an image, is never among them.
+	 */
+	static List<String> builtOf(String configJson, List<String> services) throws Exception {
+		JsonNode definitions = JSON.readTree(configJson).path("services");
+		List<String> built = new ArrayList<>();
+		for (String name : services) {
+			if (definitions.path(name).has("build")) {
+				built.add(name);
+			}
+		}
+		return built;
+	}
+
+	/**
 	 * The images the services of the file build under a name of their own ({@code image} and {@code build}: the
 	 * Agora's prebuilt flowkraft/datapallas-agora:&lt;version&gt;-&lt;service&gt;). {@code down --rmi local} never removes
 	 * them: a start with --full removes them itself, so it builds everything again from the sources.

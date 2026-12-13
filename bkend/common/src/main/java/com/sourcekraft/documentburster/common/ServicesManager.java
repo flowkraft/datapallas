@@ -842,6 +842,11 @@ public class ServicesManager {
 
 		// The Agora starts alone and the rest of its services follow in the background (AgoraBackgroundSetup says why)
 		boolean startsTheAgora = AgoraBackgroundSetup.AGORA_SERVICE.equals(serviceName == null ? "" : serviceName.trim());
+		if (startsTheAgora) {
+			// The setup an earlier start began, if still going, ends before anything else: a --full's down or a build
+			// never runs beside it, and none of its services comes up after them
+			AgoraBackgroundSetup.stop(workingDir);
+		}
 
 		// Parse flags and port from args
 		String customPort = null;
@@ -1044,7 +1049,9 @@ public class ServicesManager {
 			out().println("✓ App '" + serviceName + "' started successfully.");
 			StartProgress.say("Containers are up, waiting for the app to answer");
 			if (startsTheAgora) {
-				setUpTheAgorasOtherServicesInTheBackground(workingDir, composeFileName, env, shouldBuild || noCache, List.of());
+				// The same switches reach every group: each builds its own services as this start asked
+				setUpTheAgorasOtherServicesInTheBackground(workingDir, composeFileName, env,
+						new AgoraBackgroundSetup.Switches(shouldBuild, noCache), List.of());
 			}
 		} else {
 			// Confirmed failure: escalate to ERROR with context so it surfaces in errors.log
@@ -1099,33 +1106,59 @@ public class ServicesManager {
 
 	/**
 	 * The Agora is up: its other services are set up in the background, one group after the other
-	 * (AgoraBackgroundSetup, which says why), their images downloaded or built first when they are missing, or built
-	 * when the start asked for a rebuild. runningServices: those that run already (a server restarted during a setup);
-	 * a start passes none, so every group is started again, as a start always recreated every container.
+	 * (AgoraBackgroundSetup, which says why), each group's images made as the start's switches ask: built again with
+	 * --build, built without cache with --no-cache or --full, downloaded when missing with none.
+	 * runningServices: those that run already (a server restarted during a setup); a start passes none, so every group
+	 * is started again, as a start always recreated every container.
 	 */
 	private static void setUpTheAgorasOtherServicesInTheBackground(Path workingDir, String composeFileName,
-			Map<String, String> env, boolean rebuild, List<String> runningServices) {
+			Map<String, String> env, AgoraBackgroundSetup.Switches switches, List<String> runningServices) {
 		List<String> compose = new ArrayList<>(List.of("docker", "compose"));
 		addHostProjectDirectory(compose, workingDir);
 		compose.addAll(List.of("-f", composeFileName));
+		String config = null;
+		try {
+			config = composeConfig(workingDir, composeFileName, env);
+		} catch (Exception e) {
+			if (e instanceof InterruptedException) {
+				Thread.currentThread().interrupt();
+			}
+			log.warn("Could not read the services of {}: {}", composeFileName, e.toString());
+		}
+		boolean buildsEveryGroup = switches.build() || switches.noCache();
 		List<AgoraBackgroundSetup.GroupStart> groups = new ArrayList<>();
 		List<AgoraBackgroundSetup.Group> notRunning = AgoraBackgroundSetup.groupsNotRunning(runningServices);
 		for (AgoraBackgroundSetup.Group group : AgoraBackgroundSetup.Group.values()) {
 			boolean running = !notRunning.contains(group);
 			boolean downloadsOrBuildsImages = !running
-					&& (rebuild || missesOwnImages(workingDir, composeFileName, group.services, env));
-			groups.add(new AgoraBackgroundSetup.GroupStart(group, downloadsOrBuildsImages, running));
+					&& (buildsEveryGroup || missesOwnImages(workingDir, composeFileName, group.services, env));
+			groups.add(new AgoraBackgroundSetup.GroupStart(group, builtOf(config, group.services), switches,
+					downloadsOrBuildsImages, running));
 		}
-		log.info("Setting up the Agora's other services in the background: {}", groups);
-		AgoraBackgroundSetup.start(workingDir, compose, env, rebuild, groups);
+		log.info("Setting up the Agora's other services in the background ({}): {}", switches, groups);
+		AgoraBackgroundSetup.start(workingDir, compose, env, switches, groups);
+	}
+
+	/**
+	 * Those of the services that Compose builds (ComposeImages.builtOf); when the file cannot be read, all of them
+	 * (a {@code build} of a service that only names an image builds nothing).
+	 */
+	private static List<String> builtOf(String config, List<String> services) {
+		try {
+			return config == null ? services : ComposeImages.builtOf(config, services);
+		} catch (Exception e) {
+			log.warn("Could not read which of {} are built: {}", services, e.toString());
+			return services;
+		}
 	}
 
 	/**
 	 * The DataPallas server has just started: when the Agora runs without some of its other services, they are set up
-	 * again in the background, as the Agora's start does. A setup belongs to the server that started it, so a server
-	 * closed while a group was still being downloaded or built left it unfinished, and nothing else would finish it
-	 * before the Agora's next start: the agents, Code Server or calls would wait until then. Nothing happens when the
-	 * Agora is not running, nor when Docker cannot tell; it never throws.
+	 * again in the background, as the Agora's start does, with that start's switches (kept in the setup's state file):
+	 * a group it asked to build is built, never downloaded instead. A setup belongs to the server that started it, so a
+	 * server closed while a group was still being downloaded or built left it unfinished, and nothing else would finish
+	 * it before the Agora's next start: the agents, Code Server or calls would wait until then. Nothing happens when
+	 * the Agora is not running, nor when Docker cannot tell; it never throws.
 	 */
 	public static void finishTheAgorasBackgroundSetupAfterAServerRestart() {
 		try {
@@ -1151,7 +1184,8 @@ public class ServicesManager {
 					&& !AgoraBackgroundSetup.groupsNotRunning(runningServices).isEmpty()) {
 				log.info("The Agora runs without {}: setting them up again",
 						AgoraBackgroundSetup.groupsNotRunning(runningServices));
-				setUpTheAgorasOtherServicesInTheBackground(workingDir, composeFileName, env, false, runningServices);
+				setUpTheAgorasOtherServicesInTheBackground(workingDir, composeFileName, env,
+						AgoraBackgroundSetup.switchesOfTheLastStart(workingDir), runningServices);
 			}
 		} catch (Exception e) {
 			if (e instanceof InterruptedException) {
@@ -1422,6 +1456,10 @@ public class ServicesManager {
 	 *
 	 * Used by the Agora's AI Providers as 'app restart datapallas-agora-lc' when connecting Letta Code
 	 * again after a model change did not work.
+	 *
+	 * While the Agora's background setup still sets up the services' group (AgoraBackgroundSetup), the restart is
+	 * the setup's: it recreates them right after their group's up, so the new .env applies and no second docker
+	 * compose runs beside the setup's (two at once on the same services would race each other).
 	 */
 	private static void handleAppRestart(String serviceName, String args) throws Exception {
 		String composePath = getComposePath(serviceName);
@@ -1440,6 +1478,13 @@ public class ServicesManager {
 			}
 		}
 
+		String svcList = String.join(", ", services);
+		if (AgoraBackgroundSetup.restartAfterItsGroupIsUp(workingDir, services)) {
+			log.info("handleAppRestart: '{}' are still being set up in the background: recreated once they are up", svcList);
+			out().println("✓ Service(s) '" + svcList + "' still being set up: recreated once up (re-read .env).");
+			return;
+		}
+
 		List<String> command = new ArrayList<>();
 		command.add("docker");
 		command.add("compose");
@@ -1456,7 +1501,6 @@ public class ServicesManager {
 				.timeout(300, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
 
 		log.info("handleAppRestart exit code: {}", result.getExitValue());
-		String svcList = String.join(", ", services);
 		if (result.getExitValue() == 0) {
 			out().println("✓ Service(s) '" + svcList + "' recreated (re-read .env, depends_on order honored).");
 		} else {

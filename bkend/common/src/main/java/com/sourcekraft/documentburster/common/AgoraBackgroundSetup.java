@@ -5,9 +5,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -49,14 +52,26 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * {@code --no-deps} and hands the rest to this class (ServicesManager's start of the Agora).
  *
  * <p><b>What the Agora reads.</b> How each group goes is written to {@value #STATE_FILE} in the Agora's folder, which
- * the Agora reads (mounted at /agora), e.g. for its Code Server tabs:
- * {@code {"groups": {"agents": {"state": "waiting" | "setting-up" | "started" | "failed", "downloadsOrBuildsImages":
+ * the Agora reads (mounted at /agora), e.g. for its Code Server tabs: {@code {"switches": {"build": false, "noCache":
+ * false}, "groups": {"agents": {"state": "waiting" | "setting-up" | "started" | "failed", "downloadsOrBuildsImages":
  * true | false, "reason": "..."}, "code-server": {...}, "voice": {...}}}}. "started" means its services answer.
  *
- * <p><b>Stop, server restarts.</b> Stopping the Agora ends a setup still going ({@link #stop}) before its
- * {@code docker compose down}, so nothing comes up after the Agora is down. A setup belongs to the server that started
- * it: a server that starts while the Agora runs without some of these services sets them up again
- * ({@link ServicesManager#finishTheAgorasBackgroundSetupAfterAServerRestart}).
+ * <p><b>Every way of starting, every time.</b> The switches of the Apps tab reach every group, so each service runs
+ * from the images the start asked for: none (Explore Data, or the Apps tab without one) downloads the images that are
+ * missing; {@code --build} builds each group again ({@code up --build}); {@code --no-cache} and {@code --full} build
+ * each group's own services without cache ({@code build --no-cache}) before its up ({@code --full} has removed every
+ * image first). The Agora's own start builds only the Agora, so it opens before the others are built.
+ *
+ * <p><b>Stop, a new start, server restarts, a restart of Letta Code.</b> Stopping the Agora ends a setup still going
+ * ({@link #stop}) before its {@code docker compose down}, and so does a new start before anything else (a
+ * {@code --full}'s down, a build): nothing of an old setup comes up later, however many times the Agora is started and
+ * stopped. A setup belongs to the server that started it: a server that starts while the Agora runs without some of
+ * these services sets them up again, with the switches of the start that began it, kept in the state file, so a group
+ * the start asked to build is built, never downloaded instead
+ * ({@link ServicesManager#finishTheAgorasBackgroundSetupAfterAServerRestart}). AI Providers restarts Letta Code
+ * through DataPallas ({@code app restart datapallas-agora-lc}, e.g. after the user saved an AI account); while its
+ * group is still being set up, that restart is not a second docker compose beside the setup's: the setup does it right
+ * after the group's up ({@link #restartAfterItsGroupIsUp}).
  */
 final class AgoraBackgroundSetup {
 
@@ -83,11 +98,21 @@ final class AgoraBackgroundSetup {
 	}
 
 	/**
-	 * One group as this setup takes it. downloadsOrBuildsImages: one of its images is missing, or a build was asked
-	 * for, so it takes minutes. alreadyRunning: its services run (a server restarted during the setup), so it is only
-	 * waited for, never started again.
+	 * What the Agora's start asked for with the Apps tab's switches: build, {@code --build}; noCache, {@code --no-cache}
+	 * or {@code --full} (which removed the images first). None: Explore Data's start, or the Apps tab without a switch.
 	 */
-	record GroupStart(Group group, boolean downloadsOrBuildsImages, boolean alreadyRunning) {
+	record Switches(boolean build, boolean noCache) {
+		static final Switches NONE = new Switches(false, false);
+	}
+
+	/**
+	 * One group as this setup takes it. builtServices: those of its services built from the sources here (a
+	 * {@code build} in the compose file; LiveKit's image is only ever downloaded). switches: how its images are made
+	 * this time. downloadsOrBuildsImages: one of its images is missing, or a build was asked for, so it takes minutes.
+	 * alreadyRunning: its services run (a server restarted during the setup), so it is only waited for.
+	 */
+	record GroupStart(Group group, List<String> builtServices, Switches switches, boolean downloadsOrBuildsImages,
+			boolean alreadyRunning) {
 	}
 
 	/**
@@ -105,23 +130,28 @@ final class AgoraBackgroundSetup {
 
 	private static final Map<Path, Setup> RUNNING = new ConcurrentHashMap<>();
 
+	/** How long a restart of Letta Code asked for during the setup may take (handleAppRestart's cap). */
+	private static final long RESTART_SECONDS = 300;
+
 	private AgoraBackgroundSetup() {
 	}
 
 	/**
 	 * Sets the groups up on a thread of their own, in their order, and returns at once. compose: how every command
-	 * starts ({@code docker compose [--project-directory <dir>] -f <file>}); rebuild: their images are built again
-	 * ({@code up --build}), as the Agora's start asked. A setup of the same folder still going is ended first.
+	 * starts ({@code docker compose [--project-directory <dir>] -f <file>}); startSwitches: those of the start that
+	 * began this setup, kept in the state file for a server restarted meanwhile ({@link #switchesOfTheLastStart}). A
+	 * setup of the same folder still going is ended first.
 	 */
-	static void start(Path folder, List<String> compose, Map<String, String> env, boolean rebuild, List<GroupStart> groups) {
-		start(folder, compose, env, rebuild, groups, Caps.DEFAULT);
+	static void start(Path folder, List<String> compose, Map<String, String> env, Switches startSwitches,
+			List<GroupStart> groups) {
+		start(folder, compose, env, startSwitches, groups, Caps.DEFAULT);
 	}
 
-	static void start(Path folder, List<String> compose, Map<String, String> env, boolean rebuild, List<GroupStart> groups,
-			Caps caps) {
+	static void start(Path folder, List<String> compose, Map<String, String> env, Switches startSwitches,
+			List<GroupStart> groups, Caps caps) {
 		Path key = folder.toAbsolutePath().normalize();
 		end(key);
-		Setup setup = new Setup(key, compose, env, rebuild, groups, caps);
+		Setup setup = new Setup(key, compose, env, startSwitches, groups, caps);
 		RUNNING.put(key, setup);
 		setup.writeState();
 		Thread thread = new Thread(setup::setUpEveryGroup, "agora-background-setup");
@@ -129,7 +159,10 @@ final class AgoraBackgroundSetup {
 		thread.start();
 	}
 
-	/** Ends a setup of the folder still going and forgets how the last one went (the Agora stops). */
+	/**
+	 * Ends a setup of the folder still going and forgets how the last one went: the Agora stops, or starts again (before
+	 * anything else, e.g. a {@code --full}'s down or a build, so nothing of the old setup runs beside them).
+	 */
 	static void stop(Path folder) {
 		Path key = folder.toAbsolutePath().normalize();
 		end(key);
@@ -138,6 +171,35 @@ final class AgoraBackgroundSetup {
 		} catch (Exception e) {
 			log.warn("Could not remove {} in {}: {}", STATE_FILE, key, e.toString());
 		}
+	}
+
+	/**
+	 * The services' group is still being set up: the setup recreates them ({@code up -d --force-recreate}) right after
+	 * its up and waits for them again, and true is answered; the caller does nothing. A group whose up has not begun yet
+	 * needs nothing (its up creates them with the settings as they are now). False: no setup of the folder is going,
+	 * their group is done, or they are not of one group; the caller restarts them itself, as before.
+	 */
+	static boolean restartAfterItsGroupIsUp(Path folder, List<String> services) {
+		Setup setup = RUNNING.get(folder.toAbsolutePath().normalize());
+		return setup != null && setup.restartAfterItsGroupIsUp(services);
+	}
+
+	/**
+	 * The switches of the start that began the folder's last setup, as its state file keeps them: a server restarted
+	 * while the Agora runs sets the missing groups up with them, so a group that start asked to build is built, never
+	 * downloaded instead. None when there is no state file (the Agora was stopped, or started by hand).
+	 */
+	static Switches switchesOfTheLastStart(Path folder) {
+		try {
+			Map<?, ?> written = JSON.readValue(Files.readString(folder.toAbsolutePath().normalize().resolve(STATE_FILE)),
+					Map.class);
+			if (written.get("switches") instanceof Map<?, ?> switches) {
+				return new Switches(Boolean.TRUE.equals(switches.get("build")), Boolean.TRUE.equals(switches.get("noCache")));
+			}
+		} catch (Exception e) {
+			log.info("No switches kept in {} in {}: {}", STATE_FILE, folder, e.toString());
+		}
+		return Switches.NONE;
 	}
 
 	/** Whether a setup of the folder is still going. */
@@ -218,9 +280,18 @@ final class AgoraBackgroundSetup {
 		private final Path folder;
 		private final List<String> compose;
 		private final Map<String, String> env;
-		private final boolean rebuild;
+		private final Switches startSwitches;
 		private final List<GroupStart> groups;
 		private final Caps caps;
+
+		/** The groups whose up has begun; guarded by this. */
+		private final Set<Group> begun = EnumSet.noneOf(Group.class);
+
+		/** The groups that are done (up and ready, or failed): a restart asked for later is the caller's; guarded by this. */
+		private final Set<Group> done = EnumSet.noneOf(Group.class);
+
+		/** The services to recreate after their group's up, asked for meanwhile (AI Providers); guarded by this. */
+		private final Map<Group, Set<String>> restarts = new LinkedHashMap<>();
 
 		/** Each group's state, as written; guarded by this. */
 		private final Map<Group, Map<String, Object>> states = new LinkedHashMap<>();
@@ -231,11 +302,12 @@ final class AgoraBackgroundSetup {
 		/** Ended by Stop or a new start; guarded by this. */
 		private boolean ended;
 
-		Setup(Path folder, List<String> compose, Map<String, String> env, boolean rebuild, List<GroupStart> groups, Caps caps) {
+		Setup(Path folder, List<String> compose, Map<String, String> env, Switches startSwitches, List<GroupStart> groups,
+				Caps caps) {
 			this.folder = folder;
 			this.compose = List.copyOf(compose);
 			this.env = env;
-			this.rebuild = rebuild;
+			this.startSwitches = startSwitches;
 			this.groups = List.copyOf(groups);
 			this.caps = caps;
 			for (GroupStart g : groups) {
@@ -261,24 +333,83 @@ final class AgoraBackgroundSetup {
 			}
 		}
 
-		/** Its up (unless it runs already), then the wait until it is ready: null when it is, else why not. */
+		/**
+		 * Its images made as the start asked and its up (unless it runs already), then the wait until it is ready, then
+		 * the restarts asked for meanwhile, each waited for again: null when it is ready, else why not.
+		 */
 		private String setUp(GroupStart g) throws Ended {
-			if (!g.alreadyRunning()) {
-				List<String> up = command("up", "-d", "--force-recreate");
-				if (rebuild) {
-					up.add("--build");
+			synchronized (this) {
+				begun.add(g.group());
+			}
+			String failure = g.alreadyRunning() ? null : makeImagesAndUp(g);
+			if (failure == null) {
+				failure = waitUntilReady(g);
+			}
+			for (List<String> asked = restartsAskedFor(g); !asked.isEmpty(); asked = restartsAskedFor(g)) {
+				log.info("Recreating {} as asked while the Agora's {} were being set up", asked, g.group().key);
+				List<String> restart = command("up", "-d", "--force-recreate");
+				restart.addAll(asked);
+				failure = run(restart, RESTART_SECONDS, "Docker did not finish in time");
+				if (failure == null) {
+					failure = waitUntilReady(g);
 				}
-				up.addAll(g.group().services);
-				String failure = run(up, caps.upSeconds(), "Docker did not finish in time");
+			}
+			return failure;
+		}
+
+		private String makeImagesAndUp(GroupStart g) throws Ended {
+			Switches switches = g.switches();
+			if (switches.noCache() && !g.builtServices().isEmpty()) {
+				// --no-cache, --full: built from the sources without cache, so the up below downloads none of them
+				List<String> build = command("build", "--no-cache");
+				build.addAll(g.builtServices());
+				String failure = run(build, caps.upSeconds(), "Docker did not finish in time");
 				if (failure != null) {
 					return failure;
 				}
 			}
-			// The same services, not recreated, waited for until they answer (running, and healthy where they have a
-			// healthcheck): Compose's own wait, so it means what the compose file says "ready" is
+			List<String> up = command("up", "-d", "--force-recreate");
+			if (switches.build() && !switches.noCache()) {
+				up.add("--build");
+			}
+			up.addAll(g.group().services);
+			return run(up, caps.upSeconds(), "Docker did not finish in time");
+		}
+
+		/**
+		 * The same services, not recreated, waited for until they answer (running, and healthy where they have a
+		 * healthcheck): Compose's own wait, so "ready" means what the compose file says it is.
+		 */
+		private String waitUntilReady(GroupStart g) throws Ended {
 			List<String> ready = command("up", "-d", "--wait", "--no-recreate");
 			ready.addAll(g.group().services);
 			return run(ready, caps.readySeconds(), "not ready within " + minutes(caps.readySeconds()));
+		}
+
+		/** The restarts asked for meanwhile, taken; none: the group is done from now on. */
+		private synchronized List<String> restartsAskedFor(GroupStart g) {
+			Set<String> asked = restarts.remove(g.group());
+			if (asked == null || asked.isEmpty()) {
+				done.add(g.group());
+				return List.of();
+			}
+			return new ArrayList<>(asked);
+		}
+
+		synchronized boolean restartAfterItsGroupIsUp(List<String> services) {
+			Group group = null;
+			for (GroupStart g : groups) {
+				if (g.group().services.containsAll(services)) {
+					group = g.group();
+				}
+			}
+			if (ended || group == null || done.contains(group)) {
+				return false;
+			}
+			if (begun.contains(group)) {
+				restarts.computeIfAbsent(group, k -> new LinkedHashSet<>()).addAll(services);
+			}
+			return true;
 		}
 
 		private List<String> command(String... words) {
@@ -359,9 +490,12 @@ final class AgoraBackgroundSetup {
 			}
 			Map<String, Object> groupStates = new LinkedHashMap<>();
 			states.forEach((group, state) -> groupStates.put(group.key, state));
+			Map<String, Object> all = new LinkedHashMap<>();
+			all.put("switches", Map.of("build", startSwitches.build(), "noCache", startSwitches.noCache()));
+			all.put("groups", groupStates);
 			try {
 				Path tmp = folder.resolve(STATE_FILE + ".tmp");
-				Files.write(tmp, JSON.writeValueAsString(Map.of("groups", groupStates)).getBytes(StandardCharsets.UTF_8));
+				Files.write(tmp, JSON.writeValueAsString(all).getBytes(StandardCharsets.UTF_8));
 				Files.move(tmp, folder.resolve(STATE_FILE), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
 			} catch (Exception e) {
 				log.warn("Could not write {} in {}: {}", STATE_FILE, folder, e.toString());

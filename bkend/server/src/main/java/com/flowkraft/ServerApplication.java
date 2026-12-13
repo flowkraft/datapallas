@@ -46,7 +46,8 @@ public class ServerApplication implements ExitCodeGenerator {
                     System.out.println("Started ServerApplication with PID " + pid + " serveWeb=true");
                     // The Agora's background setup (its agents, Code Server, voice) belongs to the server that
                     // started it: one the last server left unfinished (closed meanwhile) is finished now, in the
-                    // background, if the Agora runs without some of its services
+                    // background, if the Agora runs without some of its services, with the switches of the start
+                    // that began it (--build, --no-cache, --full), kept in the setup's state file
                     Thread agoraSetup = new Thread(
                             com.sourcekraft.documentburster.common.ServicesManager::finishTheAgorasBackgroundSetupAfterAServerRestart,
                             "agora-background-setup-after-server-start");

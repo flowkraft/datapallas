@@ -26,8 +26,9 @@ services:
     # (lk, vw). Why: on a first start they are about 1.8 GB to download (Code Server another 1.3 GB), and a user on a slow
     # connection waited for all of it before the Agora opened; the agents come first because users reach for them first,
     # voice last because nobody calls in the first second, one group at a time so the downloads never compete
-    # (bkend/common/.../AgoraBackgroundSetup.java has the whole story). The Agora's pages say "still preparing" only when the
-    # user asks for something not ready yet.
+    # (bkend/common/.../AgoraBackgroundSetup.java has the whole story). The Apps tab's --build, --no-cache and --full reach
+    # every group: this service is built alone first, then each group builds its own services before its up. The Agora's
+    # pages say "still preparing" only when the user asks for something not ready yet.
     # The list stays for everything else that starts this service: `docker compose up datapallas-agora-fe` by hand, the dev
     # scripts and CI still get every service at once, chat2db healthy first (the hub proxies it server-side), Letta Code and
     # the key-proxy only started (the hub waits for Letta Code's /readyz itself). Code Server is never in it.

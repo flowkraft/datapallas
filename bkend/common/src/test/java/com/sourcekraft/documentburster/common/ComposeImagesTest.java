@@ -85,4 +85,11 @@ public class ComposeImagesTest {
 				ComposeImages.ownImagesOf(PREBUILT, List.of("datapallas-agora-lk", "datapallas-agora-vw")));
 		assertEquals(List.of("datapallas-agora-datapallas-agora-cs"), ComposeImages.ownImagesOf(CONFIG, List.of("datapallas-agora-cs", "not-there")));
 	}
+
+	@Test
+	public void eachGroupBuildsOnlyItsOwnServicesThatHaveABuild() throws Exception {
+		assertEquals(List.of("datapallas-agora-vw"),
+				ComposeImages.builtOf(PREBUILT, List.of("datapallas-agora-lk", "datapallas-agora-vw")));
+		assertEquals(List.of("datapallas-agora-cs"), ComposeImages.builtOf(CONFIG, List.of("datapallas-agora-cs", "not-there")));
+	}
 }
