@@ -183,7 +183,7 @@ function DeleteMeetings({ onClose }: { onClose: () => void }) {
       footer={done !== null ? <button type="button" className="btn btn-sm btn-ghost" data-testid="meetings-clean-close" onClick={onClose}>Close</button> : <YesNoFooter testId="meetings-clean" busy={busy} yesDisabled={!info || !info.rooms || live > 0} onYes={go} onNo={onClose} />}>
       {done !== null ? <div data-testid="meetings-clean-done">Done: {done} call(s) and meeting(s) deleted.</div> : (
         <>
-          <div>Are you sure? This <b>permanently deletes the History of every call and meeting</b>: their transcripts, Minutes of Meeting, names and sensitive-data pads. The agents&apos; own conversations keep what they heard and said.</div>
+          <div>Are you sure? This <b>permanently deletes the History of every call and meeting</b>: their transcripts, Minutes of Meeting and names. The agents&apos; own conversations keep what they heard and said.</div>
           <div className="text-xs mt-3 border-t border-base-300 pt-2" data-testid="meetings-clean-info">
             {!info ? "Counting…" : live ? <b className="text-error">{live} call(s) or meeting(s) are on now: end them first.</b> : info.rooms ? <>{info.rooms} call(s) and meeting(s) in the History.</> : <b>Nothing to do.</b>}
           </div>

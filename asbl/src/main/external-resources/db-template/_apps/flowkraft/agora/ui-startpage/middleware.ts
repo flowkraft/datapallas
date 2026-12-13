@@ -69,7 +69,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * because the only way to acquire a different role is to sign in as somebody else through exactly
  * these endpoints.
  */
-const ALWAYS_PUBLIC = ['/api/dp/auth', '/api/health', '/api/voice/worker', '/api/sensitive/tools', '/api/a2a-agent', '/_next', '/favicon.ico', '/icon.ico', '/assets', '/images', '/rb-webcomponents'];
+const ALWAYS_PUBLIC = ['/api/dp/auth', '/api/health', '/api/voice/worker', '/api/a2a-agent', '/_next', '/favicon.ico', '/icon.ico', '/assets', '/images', '/rb-webcomponents'];
 
 /**
  * The AI: open to the {@code useAi} capability only (see THE AI IS FOR ADMINISTRATORS). Each entry is
@@ -87,7 +87,6 @@ const AI_ROUTES = [
   '/api/gpu-lc',
   '/api/voice',
   '/api/voice-lc',
-  '/api/sensitive',
   '/api/prompts',
   '/api/feedback',
   '/api/agent-actions',

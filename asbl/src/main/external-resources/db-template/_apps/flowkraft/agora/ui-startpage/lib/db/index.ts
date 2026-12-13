@@ -55,7 +55,7 @@ function ensureDb() {
     )
   `);
 
-  // The calls and meetings (src/services/voice/history.ts): their log, one row per event, and per room its title, minutes, pad and todo list
+  // The calls and meetings (src/services/voice/history.ts): their log, one row per event, and per room its title, minutes and todo list
   _sqlite.exec(`
     CREATE TABLE IF NOT EXISTS voice_log (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -73,6 +73,10 @@ function ensureDb() {
       data TEXT NOT NULL
     )
   `);
+  // The sensitive-data pad went in 16.7.5 (with the db-query skill): a call's or meeting's pad and private values, kept by an older
+  // install, go from the History (a no-op once none is left)
+  _sqlite.exec(`UPDATE voice_room SET data = json_remove(data, '$.pad', '$.values')
+    WHERE json_valid(data) AND (json_type(data, '$.pad') IS NOT NULL OR json_type(data, '$.values') IS NOT NULL)`);
 
   // The feedback on messages (src/services/feedback/feedback.ts): reactions and WhisperJunk marks per chat or room, the user's corrections of
   // their own messages, and what each agent is told at its next turn
@@ -225,7 +229,7 @@ export function setVoiceRoom(room: string, data: string): void {
   ensureDb().sqlite.prepare("INSERT INTO voice_room (room, data) VALUES (?, ?) ON CONFLICT(room) DO UPDATE SET data = excluded.data").run(room, data);
 }
 
-/** Removes the rooms named (all of them without a list): their log, title, minutes, pad, todo list and feedback marks. How many rooms were removed. */
+/** Removes the rooms named (all of them without a list): their log, title, minutes, todo list and feedback marks. How many rooms were removed. */
 export function deleteVoiceRooms(rooms?: string[]): number {
   const { sqlite } = ensureDb();
   if (!rooms) {

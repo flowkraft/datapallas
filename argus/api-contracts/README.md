@@ -922,7 +922,8 @@ CLI and REST:
 - Seen by TODO 12 (2026-12-04): Chat2DB's `POST /api/sql` is the one route that reads no `X-Chat2DB-Key` (connect
   and ask do); its caller is the db-query skill (`db_query.py`), which sends none. (Still so after TODO 39; its SQL
   now runs through DataPallas run-sql with Chat2DB's token, on a database the user connected only. Gone 2026-12-13, in
-  16.7.5, by the owner's decision: `/api/sql` and the db-query skill, so no agent reads a database's rows.) The started installation
+  16.7.5, by the owner's decision: `/api/sql` and the db-query skill, so no agent reads a database's rows; with them the
+  key-proxy's `/_private-query` and the Agora's `/api/sensitive/*`, the sensitive-data pad.) The started installation
   lists no connections and no cubes while Show Samples is off, even though the sample connection answers its schema
   and SQL.
 - Seen by TODO 13 (2026-12-04): ~~the desktop app's main process handles 13 channels no renderer sends to (the

@@ -238,19 +238,18 @@ export function ensureAccountServices(): void {
 
 /** Whether the Vast.ai account is connected (the own GPUs can be rented). */
 /**
- * The key-proxy's private query (the sensitive-data pad, src/services/sensitive/pad.ts): where it asks the hub and Chat2DB (config.json
- * privateQuery) and the tools key it shows the hub (keys.json privateQuery.key); null takes both out (the pad is off: the proxy refuses).
- * Written only when something changed.
+ * The key-proxy's private query went in 16.7.5, with the sensitive-data pad and the db-query skill. An install that had the pad on still
+ * holds privateQuery in config.json and keys.json (the proxy no longer reads it, the tools key is no use any more): taken out at the hub's
+ * start (instrumentation.ts). A file is written only when it holds it.
  */
-export function writePrivateQuery(want: { hub: string; chat2db: string; key: string } | null): void {
-  const config = readJson(configFile()), keys = readJson(keysFile());
-  const now = { config: JSON.stringify(config.privateQuery ?? null), key: String(keys.privateQuery?.key ?? "") };
-  const next = { config: JSON.stringify(want ? { hub: want.hub, chat2db: want.chat2db } : null), key: want?.key ?? "" };
-  if (now.config === next.config && now.key === next.key) return;
-  const restConfig = { ...config }, restKeys = { ...keys };
-  delete restConfig.privateQuery; delete restKeys.privateQuery;
-  writeJson(keysFile(), want ? { ...restKeys, privateQuery: { key: want.key } } : restKeys);
-  writeJson(configFile(), want ? { ...restConfig, privateQuery: { hub: want.hub, chat2db: want.chat2db } } : restConfig);
+export function forgetPrivateQuery(): void {
+  for (const file of [keysFile(), configFile()]) {
+    const j = readJson(file);
+    if (j.privateQuery === undefined) continue;
+    const rest = { ...j };
+    delete rest.privateQuery;
+    writeJson(file, rest);
+  }
 }
 
 /**

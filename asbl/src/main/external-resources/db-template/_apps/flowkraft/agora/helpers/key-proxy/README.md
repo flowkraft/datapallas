@@ -124,32 +124,14 @@ level. Never the text of a message, a key or a token. The last 5,000 calls and t
 Both are open only to the container callers `config.json` lists in `usage.callers` (the hub writes `["agora"]` and its own token
 in `keys.json`), never to a caller inside the namespace (Letta Code or an agent).
 
-## The private query: `/_private-query`
-
-The sensitive-data pad of calls and meetings (`AGENTS_SENSITIVE_PAD=on`; the hub's `src/services/sensitive/pad.ts`). The db-query
-skill's `--private "<title>"` sends `POST /_private-query` with `{ title, connectionId, sql, keep? }`; the proxy runs the query on
-Chat2DB and hands the rows to the hub, for the pad of the call or meeting that agent is in, and answers the agent only
-`{ ok, rows, columns }`: the row count and the column names, never a value.
-
-- Only an agent's own Linux user may ask: the kernel names the uid, `/etc/agent-users.conf` (the compose mounts
-  `helpers/letta-code/patches/agent-users.conf`) says which agent it is. Letta Code itself, `agent-none` and the containers are refused.
-- Read-only: the db-query skill's own list of words is refused (`DELETE`, `UPDATE`, `DROP`, ...).
-- `$NAME` in the query is a private value the user picked earlier in the same call or meeting; the proxy fills it in as quoted text.
-  `keep: { NAME: "column" }` makes the answer a choice: the user picks a row on the pad and its columns become those values.
-- Refused: the pad off (404: `privateQuery` missing from the two files, or the hub answers 404); the agent in no call or meeting (409
-  "no call", nothing is run). A failed query's error goes to the pad (it may quote data); the agent is told only that it failed.
-
-The hub writes `privateQuery { hub, chat2db }` into `config.json` and `privateQuery { key }` (the tools key the hub checks) into
-`keys.json` while the pad is on, and takes them out when it is off.
-
 ## Messages between agents: `/_a2a/<op>`
 
 The agent2agent-communication skill (an agent asks a colleague something; the hub's `src/services/a2a/a2a.ts`) sends
 `POST /_a2a/send` with `{ to, text }`, or `POST /_a2a/status` with `{ id }`. The proxy passes the body to the hub with `agent` and
 `op` set by itself, and answers with the hub's own status and JSON.
 
-- Only an agent's own Linux user may ask, as for the private query (the kernel names the uid, `/etc/agent-users.conf` says which
-  agent). Letta Code itself, `agent-none` and the containers are refused (403); whatever `agent` the body names is replaced.
+- Only an agent's own Linux user may ask: the kernel names the uid, `/etc/agent-users.conf` (the compose mounts
+  `helpers/letta-code/patches/agent-users.conf`) says which agent it is. Letta Code itself, `agent-none` and the containers are refused (403); whatever `agent` the body names is replaced.
 - Off (404) until the hub has written `a2a { hub }` into `config.json` and `a2a { key }` (the key the hub checks, made once) into
   `keys.json`; the hub writes both at every start.
 

@@ -4,7 +4,7 @@ import { appendVoiceLog, deleteVoiceRooms, getVoiceRoom, setVoiceRoom, voiceLogO
 /*
  * The History of calls and meetings, in the hub's SQLite (lib/db voice_log and voice_room): one log row per event of a call or meeting (who
  * said what, who joined, how far each agent of a meeting had read, its start and end), and per room what is kept beside it: the title the
- * user gave it, its Minutes of Meeting, its sensitive-data pad and private values. The Meetings tab's History reads it, Continue rebuilds a
+ * user gave it, its Minutes of Meeting, its plan, its todo list. The Meetings tab's History reads it, Continue rebuilds a
  * meeting from it, "Delete All Meetings and Calls" empties it. The agents' own conversations are another thing: each one keeps what it heard.
  */
 export type Row = { ts: number; type: string; agent: string; data: any };
@@ -12,7 +12,7 @@ export type MinutesDoc = { state: "writing" | "ok" | "failed"; at: number; text?
 /** A meeting's plan (meeting/plan.ts, Write Plan): the file one of its agents writes from the minutes (`path`: the agents' path); `answers`:
  * what the writer said when the file was not written. */
 export type PlanDoc = { state: "writing" | "ok" | "failed"; at: number; writer: string; path: string; error?: string; answers?: string[] };
-export type RoomDoc = { title?: string; minutes?: MinutesDoc; plan?: PlanDoc; pad?: unknown; values?: Record<string, string>; todo?: { items?: { state?: string }[] };
+export type RoomDoc = { title?: string; minutes?: MinutesDoc; plan?: PlanDoc; todo?: { items?: { state?: string }[] };
   /** A call's own model and thinking level for its agent (roomActions.ts), for its Continue. */
   choice?: { agent: string; level: string | null; model: string | null } };
 /** The rooms the hub itself opens (the token route: `voice-<ms>-<8 hex>`). */
@@ -162,7 +162,7 @@ export function rename(room: string, title: string): { ok: true; title: string |
   return { ok: true, title: t || null };
 }
 
-/** Removes the rooms named, or every one: their log, title, minutes, pad and todo list. */
+/** Removes the rooms named, or every one: their log, title, minutes and todo list. */
 export const forgetRooms = (rooms?: string[]) => deleteVoiceRooms(rooms);
 /** How many calls and meetings the History holds (Delete All Meetings and Calls asks first). */
 export const historySize = () => { try { return voiceLogRooms().length; } catch { return 0; } };

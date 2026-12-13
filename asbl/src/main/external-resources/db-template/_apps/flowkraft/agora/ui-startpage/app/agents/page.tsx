@@ -30,7 +30,6 @@ export default function AgentsLcPage() {
   const [hasModel, setHasModel] = useState(true);
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [kanban, setKanban] = useState(false);
-  const [pad, setPad] = useState(false);
   const [openRoom, setOpenRoom] = useState<{ room: string; n: number } | null>(null);
   const [tab, setTab] = useState<'team' | 'meetings'>('team');
   const [view, setView] = useState<TeamView>('agents');
@@ -46,7 +45,6 @@ export default function AgentsLcPage() {
       setSync(j.sync ?? null);
       setHasModel(j.hasMainModel !== false);
       setKanban(j.kanbanBoards === true);
-      setPad(j.sensitivePad === true);
       setSelected((s) => s ?? new Set((j.cards ?? []).map((c: CardView) => c.key)));
     } catch { /* the next load tries again */ }
   }, []);
@@ -129,7 +127,7 @@ export default function AgentsLcPage() {
         <SyncStatus sync={sync} />
 
         {tab === 'meetings' ? (
-          <MeetingsPanel cards={cards} talk={talk} open={openRoom} pad={pad} />
+          <MeetingsPanel cards={cards} talk={talk} open={openRoom} />
         ) : (<>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <TeamChips cards={cards} selected={selected ?? new Set()} onChange={setSelected} />

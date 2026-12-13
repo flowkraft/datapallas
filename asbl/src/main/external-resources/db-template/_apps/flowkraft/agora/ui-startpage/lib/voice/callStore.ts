@@ -36,8 +36,6 @@ export type MeetingView = {
   minutes: { state: "writing" | "ok" | "failed"; writer: string } | null; saying: Saying | null;
 };
 export type CallState = { agent: string; room: string; status: "connecting" | "on" | "ended"; mode: Mode; pose: Pose; note: string; error?: string; kind: "call" | "meeting"; meeting?: MeetingView;
-  /** When the sensitive-data pad last changed (0: not yet): the page fetches it again. */
-  padAt?: number;
   /** The todo list of the call or meeting (none until the user types /todolist); `todoOpen`: its window is shown (☑ d/t, Alt+3). */
   todo?: TodoView; todoOpen?: boolean;
   /** The microphone off in voice mode (Mute); `lang`: the language the user speaks (I speak); `continued`: from the History (no Cancel). */
@@ -150,7 +148,6 @@ export function onMeetingMessage(m: Record<string, unknown>) {
     case "autocorrect": addLine({ who: agent, text: `Understood as: ${String(m.phrase ?? "")}`, tag: "autocorrect" }); break;
     case "did-you-mean": setMeeting({ dym: { agent, heard: String(m.heard ?? ""), options: strs(m.options).slice(0, 2) } }); addLine({ who: agent, text: `Did you mean “${strs(m.options)[0]}” or “${strs(m.options)[1]}”? (heard: “${String(m.heard ?? "")}”)`, tag: "did-you-mean" }); break;
     case "minutes": setMeeting({ minutes: { state: m.state === "ok" ? "ok" : m.state === "failed" ? "failed" : "writing", writer: String(m.writer ?? "") } }); break;
-    case "sensitive": set({ padAt: Number(m.at ?? Date.now()) }); break;
     case "todo": todoFrom(m); break;
     case "played": toSay = toSay.filter((x) => x.id !== Number(m.id)); sayingNow(); break;
     case "cut": toSay = toSay.filter((x) => x.turn > Number(m.upTo)); sayingNow(); break;
@@ -207,7 +204,6 @@ export function onCallMessage(agent: string, m: Record<string, unknown>) {
     case "mode": if (m.mode === "voice" || m.mode === "text") set({ mode: m.mode }); break;
     case "notice": set({ note: String(m.text ?? "") }); break;
     case "autocorrect": set({ note: `Understood as: ${String(m.phrase ?? "")}` }); break;
-    case "sensitive": set({ padAt: Number(m.at ?? Date.now()) }); break;
     case "todo": todoFrom(m); break;
     case "did-you-mean": set({ note: `Did you mean “${strs(m.options)[0]}” or “${strs(m.options)[1]}”? (heard: “${String(m.heard ?? "")}”)` }); break;
     case "ended": void endCall(false, String(m.reason ?? "")); return;

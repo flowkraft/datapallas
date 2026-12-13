@@ -92,7 +92,7 @@ export class MeetingRoom implements TodoHost {
       allAgents: o.all,
       room: o.room,
       context: () => this.block,
-      medium: () => [this.mediumLine(), this.deps.padNote?.() ?? ""].filter(Boolean).join("\n"),
+      medium: () => this.mediumLine(),
       todo: { block: (a, x) => this.todo.block(a, x), watcher: () => this.todo.watcher(), forMinutes: () => this.todo.forMinutes() },
       limits: LIMITS,
     }, { topic: o.topic, mode: o.mode, observers: o.observers ? [...o.observers] : [], facilitator: o.facilitator, tz: o.tz, ...(o.restore ? { restore: true, startedAt: o.restore.startedAt } : {}) });
@@ -141,7 +141,7 @@ export class MeetingRoom implements TodoHost {
   }
   private ctl(m: Record<string, unknown>) { void Promise.resolve(this.deps.send(this.room, "voice-ctl", m)).catch(() => {}); }
   private log(e: { type: string; agent: string; [k: string]: unknown }) { try { this.deps.log?.(this.room, e); } catch { /* the History is best effort */ } }
-  /** A message to the page from elsewhere in the hub (the sensitive-data pad changed). */
+  /** A message to the page from elsewhere in the hub (the todo list changed). */
   tell(m: Record<string, unknown>) { this.ui(m); }
   /** The meeting's own messages to the page; after a change of who is in it or who the user speaks with, the whole state too. */
   private fromMeeting(m: Record<string, unknown>) {

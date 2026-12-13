@@ -41,8 +41,6 @@ export type CallDeps = {
   agents?: () => AgentInfo[];
   /** Brings `who` into this call, which becomes a meeting (meetingRoom.ts); the reason when it cannot. */
   invite?: (call: VoiceCall, who: string, by: string) => string | null;
-  /** The sensitive-data pad's note for the agent, while the pad is on ("" off). */
-  padNote?: () => string;
 };
 type Slot = { ticket?: number; text?: string; typed?: boolean; ready: boolean };
 /** A turn the todo list asks for (todo.ts prompt): its words made when it goes, after the user's lines. */
@@ -137,7 +135,7 @@ export class VoiceCall implements TodoHost {
   }
   private ctl(m: Record<string, unknown>) { void Promise.resolve(this.deps.send(this.room, "voice-ctl", m)).catch(() => {}); }
   private log(e: { type: string; agent: string; [k: string]: unknown }) { try { this.deps.log?.(this.room, e); } catch { /* the History is best effort */ } }
-  /** A message to the page from elsewhere in the hub (the sensitive-data pad changed). */
+  /** A message to the page from elsewhere in the hub (the todo list changed). */
   tell(m: Record<string, unknown>) { this.ui(m); }
 
   // ---- from the worker
@@ -260,7 +258,7 @@ export class VoiceCall implements TodoHost {
   /** The message the agent gets for these lines (or for a turn the todo list asks for: `note`), with the todo list while one is on. */
   messageOf(lines: Slot[], note?: string): string {
     const spoken = lines.some((l) => !l.typed), typed = lines.some((l) => l.typed) || !lines.length;
-    const head = [mediumLine(this.mode, spoken, typed), this.topic ? `(The call's topic: ${this.topic}.)` : "", this.deps.padNote?.() ?? "", note ? "" : this.block].filter(Boolean).join("\n");
+    const head = [mediumLine(this.mode, spoken, typed), this.topic ? `(The call's topic: ${this.topic}.)` : "", note ? "" : this.block].filter(Boolean).join("\n");
     const todo = this.todo.block(this.agent);
     if (note) return [head, todo, note].filter(Boolean).join("\n\n");
     const body = lines.map((l) => (spoken && typed && l.typed ? `(typed) ${l.text}` : l.text)).join("\n");

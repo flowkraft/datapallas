@@ -6,7 +6,6 @@ import { currentLooking } from "@/lib/hub-window/lookingAt";
 import { autoCompactCommand, cancelMeeting, clearCall, closeDidYouMean, continueRoom, currentCall, endCall, meetingAction, sendCommand, sendTyped, setCallMode, setMuted, setSpeakLang, setTodoOpen, startCall, startMeeting, stopTalking, useCall, type CallState, type MeetingView, type Mode } from "@/lib/voice/callStore";
 import { SPEAK_LANGS, type SpeakLang } from "@/lib/voice/speakLang";
 import { openPrompts, usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
-import { altDigit } from "@/lib/hub-window/keys";
 import { ChatPanel } from "@/components/hub-window/ChatPanel";
 import { Modal } from "@/components/agents-debug/common";
 import { Sure } from "@/components/shared/Sure";
@@ -17,7 +16,6 @@ import { SlashMenu } from "@/components/meetings/SlashMenu";
 import { useSlashBox } from "@/components/meetings/useSlashBox";
 import { useSentHistory } from "@/lib/chat/useSentHistory";
 import { commandsOf, parseCommand } from "@/components/meetings/slashCommands";
-import { fetchPad, PadChip, SensitivePadModal, type PadView } from "@/components/meetings/SensitivePadModal";
 import { fetchTodo, StickyNote, TodoChip, TodoListModal } from "@/components/meetings/TodoListModal";
 import type { TodoView } from "@/src/services/voice/todo";
 import type { CardView } from "./AgentCards";
@@ -39,13 +37,12 @@ import { FeedbackBar, lookOf, useFeedback } from "@/components/feedback/Feedback
  *  - The todo list of a call or meeting (/todolist): "☑ 3/21" in its bar and on its History row, Alt+3 anywhere (TodoListModal.tsx).
  *  - The History of both: rename (press and hold the name), the transcript, the Minutes of Meeting (corrected by hand, or written when they
  *    were not), Continue (the same room again), Delete.
- *  - The sensitive-data pad (when AGENTS_SENSITIVE_PAD is on): "🔒 <title>" and Alt+4, for the rows of a private query of the call or meeting.
  */
 const block = () => currentLooking("/agents");
 const nameOf = (k: string) => (k === "you" ? "You" : CHAT_AGENTS[k]?.name ?? k.charAt(0).toUpperCase() + k.slice(1));
 const Face = ({ agent, size = 22 }: { agent: string; size?: number }) => { const A = CHAT_AGENTS[agent]?.Avatar; return A ? <A size={size} /> : <span className="badge badge-ghost">{agent.slice(0, 2)}</span>; };
 
-export function MeetingsPanel({ cards, talk, open, pad }: { cards: CardView[]; talk: { agent: string; n: number } | null; open: { room: string; n: number } | null; pad: boolean }) {
+export function MeetingsPanel({ cards, talk, open }: { cards: CardView[]; talk: { agent: string; n: number } | null; open: { room: string; n: number } | null }) {
   const call = useCall();
   const [tab, setTab] = useState<"new" | "history">("new");
   const [historyN, setHistoryN] = useState(0);
@@ -60,13 +57,10 @@ export function MeetingsPanel({ cards, talk, open, pad }: { cards: CardView[]; t
 
   return (
     <div className="flex flex-col gap-4" id="meetings-panel">
-      {call?.kind === "meeting" && call.meeting ? <MeetingView call={call} m={call.meeting} pad={pad} />
+      {call?.kind === "meeting" && call.meeting ? <MeetingView call={call} m={call.meeting} />
         : call?.kind === "meeting" && call.status !== "ended" ? <div className="flex items-center gap-2 text-sm py-6" id="meetings-starting"><span className="loading loading-spinner loading-sm" />The meeting is starting…</div>
         : call?.kind === "call" ? (
-          <>
-            {pad && call.status !== "ended" && <PadBar room={call.room} padAt={call.padAt ?? 0} />}
-            <div className="flex flex-col" style={{ height: "min(70vh, 640px)" }}><ChatPanel key={call.agent} agent={call.agent} block={block} inline /></div>
-          </>
+          <div className="flex flex-col" style={{ height: "min(70vh, 640px)" }}><ChatPanel key={call.agent} agent={call.agent} block={block} inline /></div>
         ) : (
           <>
             <div role="tablist" aria-label="New call or History" className="tabs tabs-bordered self-start">
@@ -142,28 +136,6 @@ function NewCall({ cards }: { cards: CardView[] }) {
   );
 }
 
-// ---------------------------------------------------------------- the sensitive-data pad of the live call or meeting
-
-function PadBar({ room, padAt }: { room: string; padAt: number }) {
-  const [view, setView] = useState<PadView | null>(null);
-  const [open, setOpen] = useState(false);
-  useEffect(() => { let on = true; void fetchPad(room).then((v) => { if (on) setView(v); }); return () => { on = false; }; }, [room, padAt]);
-  const [padSeen, setPadSeen] = useState(0);
-  if (padAt !== padSeen) { setPadSeen(padAt); if (padAt) setOpen(true); }
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (altDigit(e) === 4) { e.preventDefault(); setOpen((o) => !o); } };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
-  }, []);
-  return (
-    <div className="flex items-center gap-2 text-xs" id="meeting-pad-bar">
-      {view?.pad ? <PadChip pad={view.pad} nameOf={nameOf} onOpen={() => setOpen(true)} />
-        : <button type="button" className="btn btn-ghost btn-xs" data-testid="sensitive-pad-open" aria-keyshortcuts="Alt+4" onClick={() => setOpen(true)}>🔒 Sensitive-data pad <kbd className="kbd kbd-xs">Alt+4</kbd></button>}
-      {open && view && <SensitivePadModal room={room} view={view} nameOf={nameOf} onClose={() => setOpen(false)} onPicked={setView} />}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------- the live meeting
 
 /** What each agent does: under its name on its meeting card. */
@@ -196,7 +168,7 @@ function MemberCard({ k, m, on, t, onPick, onChanged }: { k: string; m: MeetingV
   );
 }
 
-function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: boolean }) {
+function MeetingView({ call, m }: { call: CallState; m: MeetingView }) {
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
@@ -265,7 +237,6 @@ function MeetingView({ call, m, pad }: { call: CallState; m: MeetingView; pad: b
         {!on && <button type="button" className="btn btn-xs btn-outline" id="meeting-close" title="Back to New call and the History" onClick={clearCall}>Close</button>}
       </div>
       <div className="text-xs opacity-70 -mt-2" id="meeting-chair">{m.facilitator ? `${nameOf(m.facilitator)} chairs the meeting` : "You chair the meeting"}</div>
-      {pad && on && <PadBar room={m.room} padAt={call.padAt ?? 0} />}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex flex-col gap-2 min-w-0">
           <div className="flex items-center gap-2">
@@ -444,7 +415,7 @@ function Details({ room, onClose, onChanged }: { room: string; onClose: () => vo
     <Modal testId="history-details" wide busy={busy} onClose={onClose} title={d ? <span className="truncate">{d.kind === "meeting" ? "👥" : "📞"} {titleOf(d)}</span> : "History"}
       footer={d && <>
         {ask === "continue" ? <Sure text={d.kind === "meeting" ? "Continue this meeting now?" : "Continue this call now?"} onYes={() => { setAsk(null); void goOn(); }} onNo={() => setAsk(null)} />
-          : ask === "delete" ? <Sure text="Delete it for good (its transcript, minutes, pad and todo list)?" onYes={() => { setAsk(null); void remove(); }} onNo={() => setAsk(null)} />
+          : ask === "delete" ? <Sure text="Delete it for good (its transcript, minutes and todo list)?" onYes={() => { setAsk(null); void remove(); }} onNo={() => setAsk(null)} />
           : <>
             <button type="button" className="btn btn-sm btn-ghost text-error" id="history-delete" disabled={busy || d.live} onClick={() => setAsk("delete")}>Delete</button>
             <button type="button" className="btn btn-sm btn-primary" id="history-continue" disabled={busy || d.live} title={d.live ? "It is on now" : "The same call or meeting again; the agents get a recap"} onClick={() => setAsk("continue")}>Continue</button>

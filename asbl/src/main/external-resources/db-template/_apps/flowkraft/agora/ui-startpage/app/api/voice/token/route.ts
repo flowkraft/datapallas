@@ -5,7 +5,6 @@ import { callToken, deviceOf, liveKitKeys, publicUrl, voiceIsUp } from '../../..
 import { VOICE_BEING_PREPARED } from '../../../../lib/chat/errors';
 import { continueRoom, startCall, startMeeting } from '../../../../src/services/voice/start';
 import { zoneOf } from '../../../../src/services/voice/meeting/minutes';
-import { syncPadToProxy } from '../../../../src/services/sensitive/pad';
 
 /**
  * POST /api/voice/token -> { url, token, room, agent, kind, meeting? }
@@ -26,7 +25,6 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const keys = liveKitKeys();
   if (!keys || !(await voiceIsUp(keys))) return Response.json({ error: VOICE_BEING_PREPARED }, { status: 503 });
-  void syncPadToProxy();
   const all = hubAgents();
   const device = deviceOf(req);
   const where = { device, block: typeof body?.block === 'string' ? body.block.slice(0, 20000) : '', tz: zoneOf(body?.tz) };

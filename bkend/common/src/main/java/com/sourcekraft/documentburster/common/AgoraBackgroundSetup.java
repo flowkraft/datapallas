@@ -40,7 +40,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * <ol>
  * <li>{@link Group#AGENTS}: the key-proxy, Letta Code and Chat2DB. The agents are what users reach for first after the
  * Agora. Letta Code lives in the key-proxy's network namespace, and Chat2DB serves only the agents (Athena on
- * /chat2db, the agents' private queries), so the three start together;</li>
+ * /chat2db), so the three start together;</li>
  * <li>{@link Group#CODE_SERVER}: Code Server, the editor, after the agents and all they need;</li>
  * <li>{@link Group#VOICE}: LiveKit and the voice worker. Last: nobody starts a call in the Agora's first second.</li>
  * </ol>

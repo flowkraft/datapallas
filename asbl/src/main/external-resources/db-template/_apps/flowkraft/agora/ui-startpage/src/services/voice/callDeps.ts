@@ -1,7 +1,6 @@
 import { DataPacket_Kind, RoomServiceClient } from "livekit-server-sdk";
 import { listShownAgentDefs } from "../../agents-lc/registry";
 import { agentForTurn, runTurn } from "../letta-code/openaiHandler";
-import { padNote } from "../sensitive/pad";
 import { writeEvent } from "./history";
 import { internalUrl, liveKitKeys } from "./livekit";
 import { meetingFromCall } from "./meetingRoom";
@@ -33,7 +32,6 @@ export const liveDeps: CallDeps = {
   close: async (room) => { await rooms().deleteRoom(room).catch(() => {}); },
   log: (room, e) => writeEvent(room, e),
   agents: hubAgents,
-  padNote,
   // a call becomes a meeting in its own room; the colleague leaves its own call, and is refused while it is in another meeting
   invite: (call, who, by) => {
     const all = hubAgents(), a = all.find((x) => x.key === who);

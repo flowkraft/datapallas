@@ -35,7 +35,6 @@ GET /api/llm-lc/auto-compact -> useAi | person
 GET /api/llm-lc/models -> useAi | person
 GET /api/llm-lc/providers -> useAi | person
 GET /api/prompts -> useAi | person
-GET /api/sensitive/pad -> useAi | person
 PATCH /api/dp/[...path] -> editReports or dashboardsOnly | person
 POST /api/agents-debug/[agentId]/history-clean -> useAi | person
 POST /api/agents-debug/[agentId]/messages -> useAi | person
@@ -57,8 +56,6 @@ POST /api/gpu-lc/whisper -> useAi | person
 POST /api/llm-lc/auto-compact -> useAi | person
 POST /api/llm-lc/providers -> useAi | person
 POST /api/prompts/send -> useAi | person
-POST /api/sensitive/pad -> useAi | person
-POST /api/sensitive/tools -> open | the key-proxy (x-sensitive-key)
 PUT /api/config -> editReports | person
 PUT /api/dp/[...path] -> editReports or dashboardsOnly | person
 PUT /api/prompts -> useAi | person

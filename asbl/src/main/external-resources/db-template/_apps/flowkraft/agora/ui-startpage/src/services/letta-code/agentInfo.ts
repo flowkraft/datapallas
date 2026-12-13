@@ -3,7 +3,6 @@ import type { AgentDef } from "../../agents-lc/common";
 import { getAgentDef, listShownAgentDefs } from "../../agents-lc/registry";
 import { BOARD_AGENTS } from "../../../lib/agent-board/boardFormat";
 import { kanbanBoardsOn } from "../agent-board/boardReader";
-import { sensitivePadOn } from "../sensitive/pad";
 import { listAppServerAgents } from "./client";
 import { contextWindowOf } from "./context";
 import { listMemory, memoryHistory } from "./memoryApi";
@@ -56,8 +55,6 @@ export async function teamOverview() {
     reachable,
     /** The switch AGENTS_KANBAN_BOARDS: off, no screen shows a board. */
     kanbanBoards: kanbanBoardsOn(),
-    /** The switch AGENTS_SENSITIVE_PAD: on, the calls and meetings have the sensitive-data pad (Alt+4). */
-    sensitivePad: sensitivePadOn(),
     cards: cards.map((c) => {
       const a = agents.find((x) => x.name === c.key);
       return { ...c, created: !!a, agentId: a?.id ?? null, model: a?.model ?? null, voice: voices ? voiceLabel(voices, c.key) : "" };

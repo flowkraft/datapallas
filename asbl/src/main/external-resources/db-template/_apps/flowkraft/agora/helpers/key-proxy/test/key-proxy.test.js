@@ -193,7 +193,7 @@ test('the log never holds a key, a token, a query or a body', async () => {
 
 test('the usage log: each model call\'s tokens, model and agent, open to the hub\'s token only, never a message\'s text', async () => {
   const before = JSON.parse((await request(port, { url: '/_usage', headers: { authorization: `Bearer ${TOKENS['agora']}` } })).body).seq;
-  const system = 'You are athena. Memory: /root/.letta/lc-local-backend/memfs/agent-local-0a1b-2c3d/memory\n<available_skills>\n- `db-query`: query a database\n- `plan-writing`: plans\n</available_skills>';
+  const system = 'You are athena. Memory: /root/.letta/lc-local-backend/memfs/agent-local-0a1b-2c3d/memory\n<available_skills>\n- `data-modelling`: model data\n- `plan-writing`: plans\n</available_skills>';
   const openai = {
     model: 'm', reasoning_effort: 'low',
     messages: [{ role: 'system', content: system }, { role: 'user', content: 'SECRET-USER-TEXT' }, { role: 'assistant', content: 'SECRET-ANSWER', tool_calls: [{ id: 't1' }] }, { role: 'tool', content: 'SECRET-RESULT' }],
@@ -216,7 +216,7 @@ test('the usage log: each model call\'s tokens, model and agent, open to the hub
   const recent = JSON.parse((await request(port, { url: '/_debug/requests', headers: hub })).body);
   const shape = recent.find((r) => r.seq === a.seq);
   assert.deepStrictEqual(shape.tools.map((t) => t.name), ['Bash']);
-  assert.deepStrictEqual(shape.skills.map((x) => x.name), ['db-query', 'plan-writing']);
+  assert.deepStrictEqual(shape.skills.map((x) => x.name), ['data-modelling', 'plan-writing']);
   assert.strictEqual(shape.effort, 'low');
   assert.strictEqual(shape.chars.system, system.length);
   assert.strictEqual(shape.chars.user, 'SECRET-USER-TEXT'.length);

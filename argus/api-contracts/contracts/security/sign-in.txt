@@ -36,7 +36,6 @@ agora | Kilo Code | its own machine token (kilo-code; Chat2DB sends its own, cha
 # The Agora's sign-in goes through its proxy to /api/auth, and its health answers the container's check.
 agora | anyone | none | /api/dp/auth/**, /api/health
 agents | the key-proxy (A2A) | x-a2a-key: the key-proxy's A2A key | /api/a2a-agent
-agents | the key-proxy (sensitive tools) | x-sensitive-key: the key-proxy's key for them | /api/sensitive/tools
 agents | the voice worker | x-api-key: the worker key, made from the LiveKit secret | /api/voice/worker/**
 chat2db | the Agora | X-Chat2DB-Key: this installation's Chat2DB key, sent after DataPallas said the person may use the connection | /api/connect, /api/ask, /api/ask/stream
 # The container's health check.
