@@ -539,7 +539,8 @@ run_part() {
         SEL_SPEC=light one_command=yes
       fi
       env_lane=(E2E_TARGET="$part" E2E_MODE="$mode" E2E_SPEC="$SEL_SPEC" E2E_GREP="$SEL_GREP" E2E_RETRIES=0 E2E_PACKAGE="" E2E_DOCKER_FROM_URL=""
-                E2E_DOCKER_ONE_COMMAND="$one_command" E2E_REUSE_BUILD="$reuse" E2E_KEPT_BUILD="$kept_build")
+                E2E_DOCKER_ONE_COMMAND="$one_command" E2E_REUSE_BUILD="$reuse" E2E_KEPT_BUILD="$kept_build"
+                E2E_TARGETED_RUN_PACKAGE_SHORTCUT=no)   # a re-run a release counts: its package reused by the rule or rebuilt, never copied into
       launcher=(bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/dp-ci.sh e2e) pidfile="" log_link="$LOG_DIR/latest.log"
       # where the round runs it (linux_lane): in the host lanes' runner, which follows its lane itself, on the commit under
       # test (RELEASE_PIN: the runner's copy of this checkout goes there), then stopped; never in a runner there already

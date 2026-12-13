@@ -73,7 +73,9 @@
 #       checkout put on origin/main first (a fast-forward: local changes to tracked files stop the run, commits not pushed
 #       yet are tested as they are). The NoExe package (asbl/target/package/verified-db-noexe, which the testground is
 #       copied from: _apps, db-template, config) must be built from THIS commit: it is rebuilt first when its stamp says
-#       otherwise (= asbl/pack-prepare-for-e2e.bat, no JUnit, no image; about 30 min). E2E_PACKAGE does not apply here.
+#       otherwise (= asbl/pack-prepare-for-e2e.bat: Maven, then NoExeAssembler builds the whole project again WITH its
+#       JUnit suite; no image; 25 min on 2026-12-13), except where a targeted run's shortcut allows less
+#       (E2E_TARGETED_RUN_PACKAGE_SHORTCUT below). E2E_PACKAGE does not apply here.
 #       E2E_SPEC   a regex on the spec file's path; anchor it for one file, e.g. E2E_SPEC='/variables\.spec\.ts$'.
 #                  E2E_SPEC=light (E2E_GREP empty) = the light set, asbl/ci/light-set.txt (the Docker release's Linux proof).
 #       E2E_GREP   a regex on the test titles. Both empty = the full suite without auth-authorization-server (it changes
@@ -110,6 +112,16 @@
 #                  Chromium 120]. DEBUG is passed through (DEBUG=pw:browser prints the browser's own stderr).
 #       E2E_DD_SCREENSHOTS=1 [off]: the dashboard-demo specs also take the "How it was built" pictures, written into the
 #                  docs site's public/images/docs (DOCS_SITE [<all-repos>/src/company-biz/flowkraft/www/reportburster.com]).
+#       E2E_TARGETED_RUN_PACKAGE_SHORTCUT [yes] | no  a targeted run (E2E_SPEC or E2E_GREP set) whose package is of an
+#                  earlier commit asks the release's rule (asbl/ci/reuse-or-rebuild.sh) before the full rebuild: nothing
+#                  the package ships changed = it runs on the package as it is; only plain db-template files changed =
+#                  they are copied in, as e2e-loop's E2E_PACKAGE=package-rsync-simple-file-changes does; anything else =
+#                  the full rebuild. Seconds instead of 25 min. The line E2E_PACKAGE_SHORTCUT mode=as-is|copied-plain-files
+#                  built_from=<commit> commit_under_test=<commit> files_copied=<n> says which package ran; a "package:" line
+#                  says why when it is not taken. Never for the runs a release counts (the full set, the light set, the
+#                  sign-in file, RELEASE_PIN, E2E_REUSE_BUILD, a runner, release-rerun.sh's re-runs, which set it to no).
+#                  no = every stale package rebuilt in full, as before 2026-12-13. prepare_package's
+#                  targeted_run_package_shortcut has the details.
 #       E2E_REUSE_BUILD="<parts>" [empty]  a re-run between the two executions of steps 2 and 3, set only by
 #                  asbl/ci/release-rerun.sh: for each part named (e2e-package, image-and-zips), where a lane wants a build of
 #                  exactly the commit under test (the e2e package's stamp, the image's tag, the same on the VM: reuse_build_ok),
@@ -4309,6 +4321,109 @@ if [ "${1:-}" = "--inside" ]; then
     return 0
   }
 
+  # ---- THE TARGETED-RUN PACKAGE SHORTCUT (E2E_TARGETED_RUN_PACKAGE_SHORTCUT, default yes) ----
+  # WHY. On 2026-12-13 one test (`dp-ci.sh e2e` with E2E_SPEC and E2E_GREP) waited 25 minutes before it started: the
+  # package was built from the commit before, so the stamp rule in prepare_package rebuilt it in full. That rebuild is
+  # Maven's clean install, then AssemblerTest#prepareForE2E, whose NoExeAssembler builds the whole project again WITH its
+  # JUnit suite (121 + 516 + 1228 + 6615 tests that day). The only changes since were plain files under db-template (the
+  # Agora's sources, the Code Server's settings). Every e2e run compiles the jars and serves the Angular UI from the tree
+  # anyway; the package only supplies the CONTENT (_apps, db-template, config, samples, scripts). The loop's E2E_PACKAGE
+  # modes already knew that, but only in `dp-ci.sh e2e-loop` and only when asked for.
+  #
+  # WHAT, for a targeted run whose package was built from an earlier commit, in this order:
+  #   1. ask the release's own rule (asbl/ci/reuse-or-rebuild.sh, the one a release's re-runs use) what changed for the e2e
+  #      package between the commit the package was built from and the commit under test;
+  #   2. "reuse" (nothing the package ships changed: specs, test helpers, CI scripts, unit tests): run on the package as it
+  #      is; its stamp stays one line, the commit it was really built from;
+  #   3. "rebuild", and every file the rule names is under db-template: copy them in with package_rsync, exactly as
+  #      E2E_PACKAGE=package-rsync-simple-file-changes does (only files the package holds verbatim and the assembler does
+  #      not name; one that fails, and nothing is copied); the stamp gets the second line that marks a changed package;
+  #   4. anything else (Java, the UI, a pom.xml, the assembler, a path the rule cannot place, a file package_rsync refuses,
+  #      a copy that failed): not taken, and prepare_package rebuilds in full, as before. A half-done copy does no harm:
+  #      the full rebuild starts with a clean.
+  #   The run says which package it used, on one line: E2E_PACKAGE_SHORTCUT mode=as-is|copied-plain-files
+  #   built_from=<commit> commit_under_test=<commit> files_copied=<n>. Not taken: one "package:" line says why.
+  #
+  # WHEN IT IS NOT TAKEN (the full rebuild, as before):
+  #   - a full run (E2E_SPEC and E2E_GREP empty), the light set (E2E_SPEC=light) and the sign-in file (an E2E_SPEC naming
+  #     auth-authorization-server): those are the runs a release counts, always on a package of their own commit;
+  #   - any other run of a release: RELEASE_PIN (an execution of steps 2 and 3), E2E_REUSE_BUILD (a re-run between the
+  #     executions, which has its own reuse in prepare_package), E2E_RUNNER (a runner: the release's full set),
+  #     and asbl/ci/release-rerun.sh's re-runs, which set E2E_TARGETED_RUN_PACKAGE_SHORTCUT=no;
+  #   - E2E_PACKAGE given (the loop's own modes, in prepare_package);
+  #   - a tree with changes (SHA ends in -dirty): it is no commit, nothing to compare;
+  #   - no package, or no stamp;
+  #   - a stamp of two lines: a package a shortcut changed already. Its first line names a commit the package no longer
+  #     is, and package_rsync compares from that commit, so it would miss a file an earlier shortcut copied in and a later
+  #     commit changed back: such a package is rebuilt in full, and shortcuts never pile up on each other.
+  # TURN IT OFF: E2E_TARGETED_RUN_PACKAGE_SHORTCUT=no (every stale package rebuilt in full, as before 2026-12-13).
+  #
+  # targeted_run_package_shortcut <the stamp as read>: rc 0 = the package is ready for this run; rc 1 = not taken (the
+  # "package:" line says why): the caller rebuilds in full.
+  targeted_run_package_shortcut() {
+    local package_stamp_text="$1" package_built_from_commit rule_output rule_answer rule_note path
+    local db_template=asbl/src/main/external-resources/db-template/ not_taken="package: no targeted-run shortcut"
+    local -a changes_the_package_holds=() changes_outside_db_template=()
+    package_built_from_commit=$(head -n 1 <<<"$package_stamp_text")
+    case "${E2E_TARGETED_RUN_PACKAGE_SHORTCUT:-yes}" in
+      yes) ;;
+      no) echo "$not_taken: E2E_TARGETED_RUN_PACKAGE_SHORTCUT=no"; return 1 ;;
+      *)  echo "$not_taken: E2E_TARGETED_RUN_PACKAGE_SHORTCUT='$E2E_TARGETED_RUN_PACKAGE_SHORTCUT' is neither yes nor no"; return 1 ;;
+    esac
+    [ -z "${E2E_PACKAGE:-}" ] || { echo "$not_taken: E2E_PACKAGE=$E2E_PACKAGE was asked for"; return 1; }
+    if [ -z "${E2E_SPEC:-}" ] && [ -z "${E2E_GREP:-}" ]; then
+      echo "$not_taken: a full run (E2E_SPEC and E2E_GREP empty) always tests a package built from its own commit"; return 1
+    fi
+    case "${E2E_SPEC:-}" in
+      light) echo "$not_taken: E2E_SPEC=light, the light set, is a release's check"; return 1 ;;
+      *auth-authorization-server*) echo "$not_taken: the sign-in file (auth-authorization-server) is a release's lane"; return 1 ;;
+    esac
+    [ -z "${RELEASE_PIN:-}" ] || { echo "$not_taken: a release's execution (RELEASE_PIN)"; return 1; }
+    [ -z "${E2E_REUSE_BUILD:-}" ] || { echo "$not_taken: a release's re-run (E2E_REUSE_BUILD=$E2E_REUSE_BUILD)"; return 1; }
+    [ -z "${E2E_RUNNER:-}" ] || { echo "$not_taken: a runner's lane (E2E_RUNNER=$E2E_RUNNER)"; return 1; }
+    [ "${SHA%-dirty}" = "$SHA" ] || { echo "$not_taken: the tree has changes ($SHA), so it is no commit to compare"; return 1; }
+    if [ -z "$package_built_from_commit" ] || [ ! -d asbl/target/package/verified-db-noexe/DataPallas ]; then
+      echo "$not_taken: there is no stamped package to start from"; return 1
+    fi
+    if [ "$(grep -c . <<<"$package_stamp_text")" != 1 ]; then
+      echo "$not_taken: a shortcut changed this package already (its stamp has two lines); it is rebuilt in full once"; return 1
+    fi
+    # The rule runs in a subshell: sourcing it defines its functions and RR_* variables, none of which stay here.
+    rule_output=$(
+      . "$REPO/asbl/ci/reuse-or-rebuild.sh"
+      reuse_or_rebuild "$package_built_from_commit" "$SHA" "$REPO"
+      printf '%s\n%s\n%s\n' "${RR_E2E_PACKAGE:-}" "${RR_WHY_E2E_PACKAGE:-}" "${RR_NOTE:-}"
+    )
+    rule_answer=$(sed -n 1p <<<"$rule_output")
+    read -r -a changes_the_package_holds <<<"$(sed -n 2p <<<"$rule_output")"
+    rule_note=$(sed -n '3,$p' <<<"$rule_output")
+    if [ -n "$rule_note" ]; then
+      echo "$not_taken: the rule (asbl/ci/reuse-or-rebuild.sh) cannot answer: $rule_note"; return 1
+    fi
+    if [ "$rule_answer" = reuse ]; then
+      echo "package: built from $package_built_from_commit; nothing it ships changed up to $SHA (asbl/ci/reuse-or-rebuild.sh) - used as it is, nothing rebuilt"
+      echo "E2E_PACKAGE_SHORTCUT mode=as-is built_from=$package_built_from_commit commit_under_test=$SHA files_copied=0"
+      return 0
+    fi
+    if [ "$rule_answer" != rebuild ] || [ ${#changes_the_package_holds[@]} = 0 ]; then
+      echo "$not_taken: the rule gave no usable answer ('$rule_answer', naming ${#changes_the_package_holds[@]} file(s))"; return 1
+    fi
+    for path in "${changes_the_package_holds[@]}"; do
+      case "$path" in "$db_template"*) ;; *) changes_outside_db_template+=("$path") ;; esac
+    done
+    if [ ${#changes_outside_db_template[@]} -gt 0 ]; then
+      echo "$not_taken: ${#changes_outside_db_template[@]} change(s) the package holds are not db-template files a copy can bring in: ${changes_outside_db_template[*]:0:5}$([ ${#changes_outside_db_template[@]} -gt 5 ] && echo ' ...')"
+      return 1
+    fi
+    echo "package: built from $package_built_from_commit; only db-template files changed up to $SHA (${#changes_the_package_holds[@]}) - copying them in, as E2E_PACKAGE=package-rsync-simple-file-changes does"
+    if ! package_rsync "$package_built_from_commit"; then
+      echo "$not_taken: not every changed db-template file is a plain copy in the package (above), so the package is rebuilt in full"
+      return 1
+    fi
+    echo "E2E_PACKAGE_SHORTCUT mode=copied-plain-files built_from=$package_built_from_commit commit_under_test=$SHA files_copied=$PKG_RSYNC_COPIED"
+    return 0
+  }
+
   prepare_package() {
     local built from copied=0 t0 e2e_mode; built=$(cat "$PKG_STAMP" 2>/dev/null); from=$(head -n 1 <<<"$built")
     e2e_mode=$(e2e_mode_checked) || return 2
@@ -4378,6 +4493,8 @@ if [ "${1:-}" = "--inside" ]; then
       echo "!!! package: built from '${built:-nothing}', not usable for $SHA, and a re-run builds nothing (E2E_REUSE_BUILD): rebuild it first (asbl/ci/release-rerun.sh with REBUILD=yes)"
       return 2
     fi
+    # A targeted run may not need the full rebuild below (targeted_run_package_shortcut, above: why, what, when not).
+    targeted_run_package_shortcut "$built" && return 0
     echo "package: built from '${built:-nothing}', commit under test is $SHA - rebuilding it (pack-prepare-for-e2e.bat)"
     rm -f "$PKG_STAMP"
     mvn_build &&
@@ -5635,7 +5752,8 @@ docker run -d --rm --name "$CONTAINER" $E2E_FLAGS $KEPT_FLAGS $PUBLISH_FLAGS $DO
   -e E2E_ROTATION_DATE="${E2E_ROTATION_DATE:-}" -e E2E_PACKAGE="${E2E_PACKAGE:-}" -e E2E_DOCKER_FROM_URL="${E2E_DOCKER_FROM_URL:-}" -e E2E_DOCKER_ONE_COMMAND="${E2E_DOCKER_ONE_COMMAND:-}" \
   -e E2E_REUSE_BUILD="${E2E_REUSE_BUILD:-}" -e E2E_KEPT_BUILD="${E2E_KEPT_BUILD:-}" -e E2E_BUILD_IMAGE_FILE="${E2E_BUILD_IMAGE_FILE:-}" \
   -e E2E_RUNNER="$E2E_RUNNER" -e E2E_RUNNER_LOG_DIR="${E2E_RUNNER_LOG_DIR:-}" -e E2E_RUNNER_FILES="${E2E_RUNNER_FILES:-}" \
-  -e RELEASE_CLEAN_BUILD="${RELEASE_CLEAN_BUILD:-}" \
+  -e RELEASE_CLEAN_BUILD="${RELEASE_CLEAN_BUILD:-}" -e RELEASE_PIN="${RELEASE_PIN:-}" \
+  -e E2E_TARGETED_RUN_PACKAGE_SHORTCUT="${E2E_TARGETED_RUN_PACKAGE_SHORTCUT:-}" \
   -e PUBLISH_TAG="$PUBLISH_TAG" -e PUBLISH_RESET="$PUBLISH_RESET" -e PUBLISH_SETTINGS_FILE="$PUBLISH_SETTINGS_FILE" -e DRY_RUN="${DRY_RUN:-0}" -e FORCE="${FORCE:-0}" -e SMOKE_TIMEOUT_SECS="${SMOKE_TIMEOUT_SECS:-300}" \
   -e TARGET_HOST="${TARGET_HOST:-}" -e TARGET_COMPOSE_DIR="${TARGET_COMPOSE_DIR:-}" -e TARGET_DATA_DIR="${TARGET_DATA_DIR:-}" \
   -e TARGET_APP="${TARGET_APP:-}" -e TARGET_URL="${TARGET_URL:-}" \
