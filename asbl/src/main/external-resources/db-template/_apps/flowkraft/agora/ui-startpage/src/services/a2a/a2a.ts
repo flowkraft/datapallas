@@ -162,10 +162,12 @@ export function cleanA2a(): { ok: true; deleted: number } | { ok: false; pending
 }
 
 /**
- * At the Agora's start, once the agents are ready (at most 10 minutes): the exchanges a restart cut off are taken up again (a colleague's
- * turn that was waiting or running runs again; an answer not yet back goes to its sender). `ready` is the startup sync's; a test gives its own.
+ * At the Agora's start, once the agents are ready, however long that takes: the exchanges a restart cut off are taken up again (a colleague's
+ * turn that was waiting or running runs again; an answer not yet back goes to its sender). No cap since 2026-12-13: the agents are set up
+ * after the Agora, in the background, and a first start or a build without cache can take longer than any cap; taken up before, each turn
+ * would only fail with "still preparing". `ready` is the startup sync's; a test gives its own.
  */
-export async function recoverAtStart(ready?: () => boolean, waitMs = 10 * 60_000): Promise<number> {
+export async function recoverAtStart(ready?: () => boolean, waitMs = Number.POSITIVE_INFINITY): Promise<number> {
   const isReady = ready ?? (await (async () => {
     const { syncStatus } = await import("../letta-code/startupSync");
     return () => { const s = syncStatus(); return s.ready && (s.phase === "done" || s.phase === "failed"); };

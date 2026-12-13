@@ -1,7 +1,7 @@
 "use client";
 
 /** The sync's state, above the Agents page's tabs: the hub creates and refreshes its agents by itself whenever Letta Code is ready.
- * Shown while it waits or runs; a failed one is not shown. */
+ * Shown while it waits or runs, and when it failed: why, and when it tries again by itself (startupSync.ts). */
 export type SyncStatusView = {
   phase: "waiting" | "syncing" | "done" | "failed";
   ready: boolean;
@@ -10,7 +10,16 @@ export type SyncStatusView = {
   done: number;
   total: number;
   errors: { key: string; error: string }[];
+  /** How long until a failed sync is tried again by itself (ms, when the hub answered), else null. */
+  retryInMs?: number | null;
 };
+
+/** "in 40 seconds", "in about 2 minutes", or "now". */
+function after(ms: number): string {
+  const s = Math.round(ms / 1000);
+  if (s <= 0) return "now";
+  return s < 90 ? `in ${s} seconds` : `in about ${Math.round(s / 60)} minutes`;
+}
 
 export function SyncStatus({ sync }: { sync: SyncStatusView | null }) {
   if (!sync) return null;
@@ -33,5 +42,14 @@ export function SyncStatus({ sync }: { sync: SyncStatusView | null }) {
         <progress className="progress progress-info w-full" value={sync.done} max={Math.max(sync.total, 1)} />
       </div>
     );
-  return null; // a failed setup: nothing the user can do about it (the reasons stay in /api/agents-lc, sync.errors)
+  if (sync.phase === "failed")
+    return (
+      <div id="agents-sync-status" data-kind="failed" className={`${box} border-warning/40 bg-warning/10`}>
+        <div>Setting up the agents did not work. Trying again {typeof sync.retryInMs === "number" ? after(sync.retryInMs) : "soon"}.</div>
+        <ul className="mt-1 text-xs text-base-content/70" id="agents-sync-errors">
+          {sync.errors.map((e) => <li key={e.key}>{e.key === "all" ? e.error : `${e.key}: ${e.error}`}</li>)}
+        </ul>
+      </div>
+    );
+  return null;
 }

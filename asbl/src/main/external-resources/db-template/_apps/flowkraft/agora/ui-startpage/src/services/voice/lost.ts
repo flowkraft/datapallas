@@ -78,14 +78,15 @@ export function lostMeetings(now = Date.now()): string[] {
 
 /**
  * At the hub's start (instrumentation.ts): every lost meeting is closed once the agents are ready (`ready`), one after the other. They wait
- * as being wrapped up from now on; when the agents are not ready within `waitMs`, they stay as they are.
+ * as being wrapped up from now on; when the agents are not ready within `waitMs`, they stay as they are. No cap by default since 2026-12-13:
+ * the agents are set up after the Agora, in the background, and a first start or a build without cache can take longer than any cap.
  */
 export async function closeLostMeetings(o: { deps: LostDeps; ready: () => boolean; waitMs?: number; everyMs?: number }): Promise<{ room: string; kind: LostKind | null; error?: string }[]> {
   const rooms = lostMeetings();
   if (!rooms.length) return [];
   const done = new Map<string, () => void>();
   for (const room of rooms) markClosing(room, new Promise<void>((resolve) => done.set(room, resolve)));
-  const until = Date.now() + (o.waitMs ?? 20 * 60_000);
+  const until = Date.now() + (o.waitMs ?? Number.POSITIVE_INFINITY);
   while (!o.ready() && Date.now() < until) await new Promise((r) => setTimeout(r, o.everyMs ?? 5000));
   const out: { room: string; kind: LostKind | null; error?: string }[] = [];
   for (const room of rooms) {
