@@ -8,6 +8,7 @@ import { TeamKanban } from '@/components/agent-board/BoardCard';
 import { SyncStatus, type SyncStatusView } from '@/components/agents-lc/SyncStatus';
 import { PlansView } from '@/components/agents-lc/PlansView';
 import { openTeamSettings } from '@/lib/team/teamSettings';
+import { AI_ACCOUNT_NEEDED } from '@/lib/chat/errors';
 import { MeetingsPanel } from '@/components/agents-lc/MeetingsPanel';
 import { openAgentChat } from '@/lib/hub-window/windowStore';
 import { ActionsButton } from '@/components/agents-lc/ActionsModal';
@@ -121,7 +122,7 @@ export default function AgentsLcPage() {
 
         {!hasModel && (
           <div id="agents-no-ai-account" className="flex flex-wrap items-center gap-3 rounded-lg border border-base-300 border-l-4 border-l-info bg-base-200/60 px-4 py-3 text-sm">
-            <span>The agents need an AI account to answer: in AI Providers, save the API key of an AI account, then choose the agents&apos; model.</span>
+            <span>{AI_ACCOUNT_NEEDED}</span>
             <button type="button" id="agents-configure-ai" className="btn btn-sm btn-outline" onClick={() => openTeamSettings('providers')}>Configure AI Provider(s)</button>
           </div>
         )}

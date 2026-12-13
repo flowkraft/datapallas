@@ -169,6 +169,12 @@ export function mainModelName(): string | null {
   try { return readSettings().main?.model ?? null; } catch { return null; }
 }
 
+/** The agents can answer: an AI account is connected and the agents' main model chosen on it (AI Providers). An agent's own model is
+ *  only offered once the main one is chosen (saveAgentModel), and the main account cannot be forgotten while it runs the main model. */
+export function agentsHaveAiAccount(): boolean {
+  return !!(mainAccount() && mainModelName());
+}
+
 /** Saves the default thinking effort alone (the model stays, Letta Code is not connected again): modelChoice.ts setDefaultEffort checks it. */
 export function saveMainEffort(effort: string | null): void {
   const s = readSettings();

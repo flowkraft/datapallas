@@ -10,6 +10,8 @@ import { applyTurnEffort } from "./turnEffort";
 import { applyAutoCompact, compactWhenIdle, runAutoCompactCommand, windowOnModel } from "./autoCompact";
 import type { TurnChoice } from "../voice/roomChoices";
 import { feedbackBlock, giveBackFeedback, takeFeedback } from "../feedback/feedback";
+import { agentsHaveAiAccount } from "./aiProviders";
+import { AI_ACCOUNT_NEEDED } from "../../../lib/chat/errors";
 
 /*
  * The OpenAI-compatible endpoint of each agent, on top of the Letta Code SDK:
@@ -141,6 +143,9 @@ function withFeedback(message: Sendable, block: string): Sendable {
  * the call's or meeting's model too); after it, the conversation is compacted in the quiet time when it is nearly there (autoCompact.ts).
  */
 export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, choice: TurnChoice | null = null, hooks: TurnHooks = {}): Promise<TurnOutcome> {
+  // No AI account yet (AI Providers): the agent could only fail with the provider's own words. Every door's turn passes here, so each
+  // gets the same sentence, which says where to set the account up; nothing reaches the agent's conversation.
+  if (!agentsHaveAiAccount()) return { text: "", failed: AI_ACCOUNT_NEEDED, usage: zeroUsage() };
   const out = await withAgentTurn(known.def.key, door, async () => {
     try { hooks.onStart?.(); } catch { /* the caller's own */ }
     // the feedback on its messages since its last turn, in front (given back below when the turn answers nothing)

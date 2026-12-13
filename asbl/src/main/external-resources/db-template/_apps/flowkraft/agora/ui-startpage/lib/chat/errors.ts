@@ -1,3 +1,9 @@
+/** What every door of the agents answers when no AI account is set up (AI Providers): runTurn (openaiHandler.ts) fails the turn with it
+ *  before asking the agent, so the chat windows, /chat2db, /chat2mnemo, Kilo Code, calls and meetings all say the same. The Agents
+ *  page shows it as its banner. friendlyError shows it as it is. */
+export const AI_ACCOUNT_NEEDED =
+  "The agents need an AI account to answer: in AI Providers (the settings gear \u2192 Team & AI Settings), save the API key of an AI account, then choose the agents' model.";
+
 /** True when the error is the endpoint's AGENTS_NOT_PROVISIONED signal: the agent is not on Letta
  *  Code yet (the hub's sync has not run). The chat turns this into a call-to-action linking to
  *  /agents, where the sync's progress shows, instead of the generic red error box. */
@@ -12,6 +18,8 @@ export function isNoAgentsError(raw?: string): boolean {
  *  We classify accordingly and only blame the AI provider when it's actually an AI
  *  provider error. The raw text is still shown under "technical details". */
 export function friendlyError(raw: string): string {
+  // no AI account: the sentence says where to set one up. Found by its plain first words: Chat2DB passes it on with its own prefix
+  if ((raw || "").includes(AI_ACCOUNT_NEEDED.slice(0, AI_ACCOUNT_NEEDED.indexOf(":")))) return AI_ACCOUNT_NEEDED;
   const s = (raw || "").toLowerCase();
   // ── Data / query / serialization — the chat2db engine or the database, NOT the AI ──
   if (s.includes("serializable"))
