@@ -29,10 +29,12 @@ function removeAthenasPlans(): void {
 
 test.describe('Agora: the Agora window, the board and the plans', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  // her plans and board, removed before the file's journeys and after them
+  // her plans and board, removed before the file's journeys and after them; Read it aloud needs voice, set up after the
+  // Agora opens: the start waits for it
   const theAgora = new AgoraFile(WINDOW_SCRIPTS, {
     setUp: () => removeAthenasPlans(),
     tearDown: () => removeAthenasPlans(),
+    needs: ['voice'],
   });
   const agora = (): FluentTesterAgora => theAgora.agora();
   /** Athena plans the monthly sales report of each country, in her chat box. */

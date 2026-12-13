@@ -14,7 +14,8 @@ const AGORA_TEST_MS = 15 * 60_000;
 
 test.describe('Agora: Kilo Code talks with each agent', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  const theAgora = new AgoraFile(KILO_SCRIPTS);
+  // Kilo Code runs in the Code Server, which DataPallas sets up after the Agora opens: the start waits for it
+  const theAgora = new AgoraFile(KILO_SCRIPTS, { needs: ['code-server'] });
   const agora = (): FluentTesterAgora => theAgora.agora();
 
   test.beforeAll(async ({ beforeAfterAll }) => {

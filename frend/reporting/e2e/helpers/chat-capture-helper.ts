@@ -17,6 +17,9 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { Browser, Page } from '@playwright/test';
+import { spawnSync } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
 
 import { Constants } from '../utils/constants';
 import { FluentTester } from './fluent-tester';
@@ -55,8 +58,8 @@ export const dp = (base: string) => `${base}-dp.png`;
 export type Settle = 'text' | 'diagram' | 'chart' | 'table';
 
 // ── Setting up the agents ───────────────────────────────────────────────────────
-// The agents run on Letta Code: the Agora creates and refreshes them by itself each time Letta Code is ready (no
-// Provision button), and a provider key is saved in AI Providers (the navbar gear, Team & AI Settings), where the Agora's key-proxy
+// The agents run on Letta Code: the Agora creates them by itself when Letta Code is ready, and writes a new agent's memory
+// once (no Provision button; an agent that exists keeps its own memory), and a provider key is saved in AI Providers (the navbar gear, Team & AI Settings), where the Agora's key-proxy
 // keeps it (no `.env`, never shown again).
 
 /**
@@ -192,30 +195,110 @@ export type AgentsOverview = {
 
 /**
  * Wait until the Agora has set up its agents on Letta Code (the sync it runs by itself when Letta Code is ready):
- * the sync done, Letta Code ready, every shown agent created. Throws when the sync failed or time ran out.
- * The wait is 5 min, or E2E_AGENTS_SETUP_MS when the lane gives one: the Windows VM lanes do, because their Docker
- * Desktop runs inside the VM (nested virtualization) and the Agora's first start needs about 14 min there.
+ * the sync done, Letta Code ready, every shown agent created. Throws when time ran out, or when DataPallas could not set
+ * up the agents' services.
+ * - The Agora opens first: DataPallas sets the agents' services up after it, in the background (the 'agents' group, with
+ *   Chat2DB: waitForAgoraGroup). So the wait first follows that group, as long as the Agora's start itself was allowed
+ *   before, when it waited for them. Chat2DB is ready with it.
+ * - Then the sync: 5 min, or E2E_AGENTS_SETUP_MS when the lane gives one: the Windows VM lanes do, because their Docker
+ *   Desktop runs inside the VM (nested virtualization) and the Agora's first start needs about 14 min there.
+ * - A failed sync does not end the wait: the Agora tries it again by itself (after 30 s, 1, 2, 5, then every 10 min:
+ *   startupSync.ts), as it often fails once while the agents' services are still settling. Its errors are reported
+ *   only when time runs out.
  */
 export async function waitForAgentsSetUp(
   page: Page,
   timeoutMs = Number(process.env.E2E_AGENTS_SETUP_MS) || 300_000,
 ): Promise<AgentsOverview> {
+  await waitForAgoraGroup(page, 'agents');
   const until = Date.now() + timeoutMs;
   let last: AgentsOverview | null = null;
   while (Date.now() < until) {
     const r = await page.request.get(`${AGORA_BASE_URL}/api/agents-lc`).catch(() => null);
     if (r?.ok()) {
       last = (await r.json()) as AgentsOverview;
-      if (last.sync?.phase === 'failed') {
-        throw new Error(`Setting up the agents failed: ${last.sync.errors.map((e) => `${e.key}: ${e.error}`).join('; ')}`);
-      }
       if (last.sync?.phase === 'done' && last.sync.ready && last.cards.length && last.cards.every((c) => c.created)) {
         return last;
       }
     }
     await page.waitForTimeout(3000);
   }
+  if (last?.sync?.phase === 'failed') {
+    throw new Error(`Setting up the agents failed, and so did its retries within ${timeoutMs / 1000}s: ${last.sync.errors.map((e) => `${e.key}: ${e.error}`).join('; ')}`);
+  }
   throw new Error(`The agents were not set up within ${timeoutMs / 1000}s (last sync state: ${JSON.stringify(last?.sync ?? null)})`);
+}
+
+/*
+ * The Agora opens first; DataPallas sets its other services up after it, in the background, one group after the other
+ * (AgoraBackgroundSetup.java says why): the agents (key-proxy, Letta Code, Chat2DB), then Code Server, then voice
+ * (LiveKit, the voice worker). A spec that uses one of them right after the Agora opens waits for its group first, never
+ * with a fixed sleep: the agents through waitForAgentsSetUp (every Agora start does), Code Server and voice through
+ * AgoraFile's `needs` (fluent-tester-agora.ts).
+ */
+export type AgoraGroup = 'agents' | 'code-server' | 'voice';
+type AgoraGroupState = { state: 'waiting' | 'setting-up' | 'started' | 'failed'; downloadsOrBuildsImages: boolean; reason?: string };
+
+/** DataPallas's account of the groups, in the Agora's folder of the DataPallas under test (the Agora reads it at /agora). */
+const agoraBackgroundSetupFile = (): string | null =>
+  process.env.PORTABLE_EXECUTABLE_DIR
+    ? path.join(process.env.PORTABLE_EXECUTABLE_DIR, '_apps', 'flowkraft', 'agora', '.agora-background-setup.json')
+    : null;
+
+/**
+ * How the group's setup goes ("started": its services answer), or null when DataPallas sets nothing up in the background:
+ * no file, because the Agora is stopped (a stop deletes it), or was started with compose, whose depends_on starts it all.
+ */
+export function agoraGroupState(group: AgoraGroup): AgoraGroupState | null {
+  const file = agoraBackgroundSetupFile();
+  if (!file) return null;
+  try {
+    return (JSON.parse(fs.readFileSync(file, 'utf-8')) as { groups?: Record<string, AgoraGroupState> }).groups?.[group] ?? null;
+  } catch {
+    return null; // no file (DataPallas writes it whole: a temporary file moved over it)
+  }
+}
+
+/**
+ * Waits until DataPallas has set this group up after the Agora. A first start downloads or builds the group's images
+ * first, which the Agora's start itself waited for before, so the wait may last as long as a start
+ * (SelfServicePortalsTestHelper.startApp's Constants.DELAY_FIVE_THOUSANDS_SECONDS). It fails at once when the group's setup
+ * failed, with DataPallas's reason. Voice has no healthcheck, so its "started" only says its containers run: then the
+ * Agora's own voice check is asked until it says yes (voiceAnswers), at most 2 min.
+ */
+export async function waitForAgoraGroup(
+  page: Page,
+  group: AgoraGroup,
+  timeoutMs = Constants.capWait(Constants.DELAY_FIVE_THOUSANDS_SECONDS) ?? Constants.DELAY_FIVE_THOUSANDS_SECONDS,
+): Promise<void> {
+  const until = Date.now() + timeoutMs;
+  for (let state = agoraGroupState(group); state && state.state !== 'started'; state = agoraGroupState(group)) {
+    if (state.state === 'failed') throw new Error(`DataPallas could not set up the Agora's ${group}: ${state.reason || 'no reason given'}`);
+    if (Date.now() > until) {
+      throw new Error(`DataPallas did not set up the Agora's ${group} within ${timeoutMs / 1000}s (${state.state}${state.downloadsOrBuildsImages ? ', downloading or building its images' : ''})`);
+    }
+    await page.waitForTimeout(3000);
+  }
+  if (group !== 'voice') return;
+  const voiceUntil = Date.now() + 120_000;
+  while (!voiceAnswers()) {
+    if (Date.now() > voiceUntil) throw new Error('The Agora\'s voice did not answer within 2 min after DataPallas set it up (LiveKit or the voice worker).');
+    await page.waitForTimeout(2000);
+  }
+}
+
+/**
+ * The Agora's own voice check (src/services/voice/livekit.ts voiceIsUp: LiveKit and the voice worker both answer), asked
+ * inside the Agora's container, because the voice worker publishes no port. While it says no, a call or Read it aloud
+ * gets "We are still preparing voice".
+ */
+function voiceAnswers(): boolean {
+  const check =
+    "const answers = (u) => fetch(u, { signal: AbortSignal.timeout(2000) }).then(() => true, () => false);" +
+    "Promise.all([answers(process.env.LIVEKIT_INTERNAL_URL || 'http://datapallas-agora-lk:7880')," +
+    " answers(new URL(process.env.VOICE_SAY_URL || 'http://datapallas-agora-vw:8082/say').origin)])" +
+    ".then(([liveKit, worker]) => process.exit(liveKit && worker ? 0 : 1));";
+  return spawnSync('docker', ['exec', 'datapallas-agora-fe', 'node', '-e', check], { timeout: 20_000 }).status === 0;
 }
 
 /**

@@ -27,10 +27,12 @@ function removeTheirFiles(): void {
 
 test.describe('Agora: Data Greeks (AI Crew), The Team', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  // the plans and boards their journeys write, removed before the file's journeys and after them
+  // the plans and boards their journeys write, removed before the file's journeys and after them; a card's Talk starts a
+  // call, which runs on voice, set up after the Agora opens: the start waits for it
   const theAgora = new AgoraFile(TEAM_SCRIPTS, {
     setUp: () => removeTheirFiles(),
     tearDown: () => removeTheirFiles(),
+    needs: ['voice'],
   });
   const agora = (): FluentTesterAgora => theAgora.agora();
   /** The Team tab; Athena plans and Hephaestus takes the France load, each asked in the chat box its card's Chat opens. */

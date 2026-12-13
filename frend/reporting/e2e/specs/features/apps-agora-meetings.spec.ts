@@ -18,7 +18,8 @@ const CALL_BAR = '[data-testid="hub-call-bar"]';
 
 test.describe('Agora: Data Greeks (AI Crew), Meetings', () => {
   test.describe.configure({ timeout: AGORA_TEST_MS });
-  const theAgora = new AgoraFile(MEETINGS_SCRIPTS);
+  // calls and meetings run on voice (LiveKit, the voice worker), set up after the Agora opens: the start waits for it
+  const theAgora = new AgoraFile(MEETINGS_SCRIPTS, { needs: ['voice'] });
   const agora = (): FluentTesterAgora => theAgora.agora();
   /**
    * New call on the Meetings tab with these agents and a topic, typed from the start. Athena is picked when it opens (New

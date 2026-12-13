@@ -206,7 +206,9 @@ async function assertHomeAndWorkspaceNavigation(page: Page): Promise<void> {
 // ============================================================
 
 async function assertAgentsSetUp(page: Page): Promise<void> {
-  // The hub creates and refreshes the agents by itself each time Letta Code is ready: wait for that sync (max 5 min).
+  // The hub creates the agents by itself when Letta Code is ready, which DataPallas sets up after the Agora opens: wait
+  // for that group, then for the sync (waitForAgentsSetUp).
+  // An agent's memory is written once, when it is created; no later start writes it again (seedPlan.ts).
   console.log('[T16] Waiting for the Agora to set up its agents on Letta Code...');
   const overview = await waitForAgentsSetUp(page);
   expect(overview.cards.map((c) => c.key).sort()).toEqual([...SHOWN_AGENTS].sort());
@@ -221,8 +223,9 @@ async function assertAgentsSetUp(page: Page): Promise<void> {
   console.log('[T16] The Team shows every agent created');
 
   // The first start seeds each agent's memory in one commit (agentSync.ts, Letta Code's write_memory_files), not one commit
-  // per file: its memory history holds one seed commit. With E2E_KEEP_DATA the agents may be older than this run (the
-  // teardown keeps the volumes), so the count is only printed.
+  // per file, and no later start writes it again: its memory history holds one seed commit. With E2E_KEEP_DATA the agents
+  // may be older than this run (the teardown keeps the volumes; an older version wrote again at each start), so the count
+  // is only printed.
   const kd = process.env.E2E_KEEP_DATA;
   const keepData = !!kd && kd !== '0' && kd.toLowerCase() !== 'false';
   for (const key of SHOWN_AGENTS) {
@@ -244,8 +247,9 @@ async function assertAgentsSetUp(page: Page): Promise<void> {
 // ============================================================
 
 async function assertCodeServer(page: Page): Promise<void> {
-  // Code Server HTTP check (VS Code in browser). The Agora no longer waits for it: DataPallas sets it up in the background
-  // right after the Agora starts (building it first when its image is missing), so it may still be starting here.
+  // Code Server HTTP check (VS Code in browser). The Agora does not wait for it: DataPallas sets it up in the background
+  // after the Agora starts, once the agents' services are up (building it first when its image is missing), so it may
+  // still be starting here.
   console.log('[T17] Checking Code Server (VS Code web)...');
   await expect
     .poll(async () => (await page.request.get(CODE_SERVER_URL, { timeout: 10_000 }).catch(() => null))?.status() ?? 0, {

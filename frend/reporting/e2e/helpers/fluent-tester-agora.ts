@@ -15,11 +15,13 @@ import {
   AGORA_APP_ID,
   AGORA_BASE_URL,
   VIEWPORT,
+  type AgoraGroup,
   configureAiProvider,
   connectChat2db,
   openSettingsDialog,
   teardownAgora,
   waitForAgentsSetUp,
+  waitForAgoraGroup,
 } from './chat-capture-helper';
 
 /*
@@ -34,6 +36,8 @@ import {
  *                                       // the user's way, the provider connected as the Other account, the agents set up
  *   test.afterAll(async () => { await theAgora.tearDown(); });   // after the file's last test: the browser, the
  *                                                                // provider, the Agora
+ *   new AgoraFile(book, { needs: ['voice'] })   // a file whose journeys call or read aloud: the start also waits for
+ *                                               // voice ('code-server' for Kilo Code), set up after the Agora opens
  *   await theAgora.agora().openChatPage('db').askOnChatPage('Draw the ER diagram').chatPageAnswerShouldContain('Orders');
  *
  * The browser may ask the Agora (localhost) only. kroki.io (diagram pictures) and Mermaid from cdn.jsdelivr.net are answered
@@ -617,19 +621,19 @@ export class AgoraStart {
    * Starts the Agora from DataPallas' Apps screen and the scripted provider with these scripts, then connect(), with every
    * agent's message history emptied and no call or meeting in the History: a file's journeys start from the same state.
    */
-  static async start(firstPage: Page, book: ScriptBook | string): Promise<AgoraRun> {
+  static async start(firstPage: Page, book: ScriptBook | string, needs: AgoraGroup[] = []): Promise<AgoraRun> {
     await SelfServicePortalsTestHelper.startApp(new FluentTester(firstPage).gotoApps(), AGORA_APP_ID);
     await ScriptedAiProvider.start(book);
-    return AgoraStart.connect(true);
+    return AgoraStart.connect(true, needs);
   }
 
   /**
    * Takes over the Agora an earlier worker started for the same file: the file's scripts back in the provider (a
    * journey may have swapped them), then connect() as at the start (a failed journey may have left another main model).
    */
-  static async takeOver(book: ScriptBook | string): Promise<AgoraRun> {
+  static async takeOver(book: ScriptBook | string, needs: AgoraGroup[] = []): Promise<AgoraRun> {
     ScriptedAiProvider.useScripts(book);
-    return AgoraStart.connect();
+    return AgoraStart.connect(false, needs);
   }
 
   /** Whether the scripted provider and the Agora still answer. */
@@ -641,10 +645,11 @@ export class AgoraStart {
 
   /**
    * A browser signed in to DataPallas, on the Agora: connects the provider as the Other account, makes MODEL the main
-   * model, and waits for the agents; `fresh`: then empties every agent's message history (cleanHistories()) and deletes
-   * the calls and meetings (deleteMeetingsAndCalls()).
+   * model, and waits for the agents, then for the other services the file `needs` (Code Server, voice: DataPallas sets
+   * them up after the Agora opens, waitForAgoraGroup); `fresh`: then empties every agent's message history
+   * (cleanHistories()) and deletes the calls and meetings (deleteMeetingsAndCalls()).
    */
-  private static async connect(fresh = false): Promise<AgoraRun> {
+  private static async connect(fresh = false, needs: AgoraGroup[] = []): Promise<AgoraRun> {
     // a fake microphone (a tone), allowed: the screens that record (Speech to Text's Try them) and the calls need one;
     // the clipboard, for the Copy buttons a user pastes from
     const { browser, context, page } = await SelfServicePortalsTestHelper.createExternalBrowser(false, { viewport: VIEWPORT }, {
@@ -665,6 +670,7 @@ export class AgoraStart {
       });
       await page.keyboard.press('Escape');
       const agents = await waitForAgentsSetUp(page);
+      for (const group of needs) await waitForAgoraGroup(page, group);
       if (fresh) {
         await AgoraStart.cleanHistories(page, agents.cards.map((c) => c.key));
         await AgoraStart.deleteMeetingsAndCalls(page);
@@ -772,8 +778,11 @@ export class AgoraFile {
 
   constructor(
     private readonly book: ScriptBook | string,
-    /** The file's own setup and cleanup (its files, a database connection): once each, with the start and the stop. */
-    private readonly own: { setUp?: (firstPage: Page) => unknown; tearDown?: (firstPage: Page) => unknown } = {},
+    /**
+     * The file's own setup and cleanup (its files, a database connection): once each, with the start and the stop. `needs`:
+     * the services besides the agents that its journeys use, waited for at the start ('code-server', 'voice').
+     */
+    private readonly own: { setUp?: (firstPage: Page) => unknown; tearDown?: (firstPage: Page) => unknown; needs?: AgoraGroup[] } = {},
   ) {}
 
   /** The Agora steps, in this worker's browser; the start's error when the file's Agora did not start. */
@@ -802,7 +811,7 @@ export class AgoraFile {
       try {
         this.firstPage = await AgoraStart.dataPallasPage(worker, false);
         if (await AgoraStart.isUp(this.firstPage)) {
-          this.run = await AgoraStart.takeOver(this.book);
+          this.run = await AgoraStart.takeOver(this.book, this.own.needs);
           return;
         }
         console.warn('[agora] the Agora an earlier worker started for this file no longer answers: starting it again');
@@ -821,7 +830,7 @@ export class AgoraFile {
         state.ownSetUp = true;
         AgoraFile.writeState(state);
       }
-      this.run = await AgoraStart.start(this.firstPage, this.book);
+      this.run = await AgoraStart.start(this.firstPage, this.book, this.own.needs);
       AgoraFile.writeState({ ...state, up: true });
     } catch (e) {
       this.failure = e as Error;
