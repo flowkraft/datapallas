@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+### For the next release (its "## <version> - <date>" heading goes above this line)
+
+- **The Agora opens first** — It no longer waits for the agents, Chat2DB, Code Server and voice: they get ready in the background after it opens, at every start, with or without a build. Until they are ready, they say they are still being prepared.
+- **The agents keep their own memory** — What an agent changes in its own memory and skills stays across starts: the Agora writes an agent's memory once, when it creates it. To go back to the shipped version, use Reset Memory, or refresh a skill in Manage Skills.
+
 ## 16.7.4 - 2026-12-14
 
 ### Changed
