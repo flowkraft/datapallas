@@ -155,7 +155,7 @@ test('a new command for the item drops the earlier start; a late answer about th
 
 test('a start that first builds its images says so while it goes on; one that builds nothing does not', async () => {
   const { lifecycle, progress, tick } = setUp();
-  progress.p1 = { text: 'Asking Docker to start', ageMs: 0, done: false, failed: false, downloadsOrBuildsImages: false };
+  progress.p1 = { text: 'Starting…', ageMs: 0, done: false, failed: false, downloadsOrBuildsImages: false };
   lifecycle.markCommandStart('flowkraft-data-canvas');
   lifecycle.followStart('flowkraft-data-canvas', 'p1');
   await settle();

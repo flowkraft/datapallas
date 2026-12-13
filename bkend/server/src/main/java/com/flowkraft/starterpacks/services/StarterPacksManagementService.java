@@ -77,7 +77,7 @@ public class StarterPacksManagementService {
         // A start also gets a progress id: the line next to its Starting button follows what Docker is
         // doing through GET /system/services/progress.
         final String progressId = args.length > 3 && "start".equalsIgnoreCase(args[3])
-                ? StartProgress.begin("Asking Docker to start")
+                ? StartProgress.begin("Starting…")
                 : null;
         executor.submit(() -> StartProgress.within(progressId, () -> {
             try {

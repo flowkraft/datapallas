@@ -139,8 +139,8 @@ public class StartProgressTest {
 
 	@Test
 	public void theRunBoundToTheThreadGetsTheLines() throws Exception {
-		String id = StartProgress.begin("Asking Docker to start");
-		assertEquals("Asking Docker to start", StartProgress.of(List.of(id)).get(id).get("text"));
+		String id = StartProgress.begin("Starting…");
+		assertEquals("Starting…", StartProgress.of(List.of(id)).get(id).get("text"));
 		StartProgress.within(id, () -> {
 			try (LogOutputStream out = StartProgress.lines(null)) {
 				out.write(" Container flowkraft-x Starting \n".getBytes(StandardCharsets.UTF_8));
@@ -162,7 +162,7 @@ public class StartProgressTest {
 
 	@Test
 	public void aRunThatBrokeSaysSoAndWhy() {
-		String id = StartProgress.begin("Asking Docker to start");
+		String id = StartProgress.begin("Starting…");
 		StartProgress.within(id, () -> {
 			StartProgress.say("Waiting for the database to accept connections");
 			// how Failsafe gives up: a wrapper made from its cause alone
@@ -174,21 +174,21 @@ public class StartProgressTest {
 		assertEquals(true, v.get("failed"));
 		assertEquals(true, v.get("done"));
 
-		String fine = StartProgress.begin("Asking Docker to start");
+		String fine = StartProgress.begin("Starting…");
 		StartProgress.within(fine, () -> StartProgress.say("Containers are up, waiting for the app to answer"));
 		assertEquals(false, StartProgress.of(List.of(fine)).get(fine).get("failed"));
 	}
 
 	@Test
 	public void aStartThatFirstDownloadsOrBuildsImagesSaysSoAndOneThatDoesNotSaysNothing() {
-		String building = StartProgress.begin("Asking Docker to start");
+		String building = StartProgress.begin("Starting…");
 		StartProgress.within(building, () -> {
 			StartProgress.downloadsOrBuildsImages();
 			StartProgress.say("Building datapallas-agora-ch2db: step 2 of 7, installing system packages");
 		});
 		assertEquals(true, StartProgress.of(List.of(building)).get(building).get("downloadsOrBuildsImages"));
 
-		String quick = StartProgress.begin("Asking Docker to start");
+		String quick = StartProgress.begin("Starting…");
 		StartProgress.within(quick, () -> StartProgress.say("Containers are up, waiting for the app to answer"));
 		assertEquals(false, StartProgress.of(List.of(quick)).get(quick).get("downloadsOrBuildsImages"));
 
@@ -220,7 +220,7 @@ public class StartProgressTest {
 		String[][] typos = { { "database start cach redis", "Failed: Unknown pack name 'cach' in family 'database'." },
 				{ "databse start cache redis", "Failed: Unknown family or command: databse" } };
 		for (String[] typo : typos) {
-			String id = StartProgress.begin("Asking Docker to start");
+			String id = StartProgress.begin("Starting…");
 			StartProgress.within(id, () -> {
 				try {
 					assertEquals("error", ServicesManager.execute(typo[0]).status);
