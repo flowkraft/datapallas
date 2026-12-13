@@ -26,10 +26,10 @@ export const TEXT_MAX = 8000, REPLY_MAX = 20000, WAITING_MAX = 3, PAIR_MAX = 6, 
 const WINDOW_MS = 10 * 60_000, STALE_MS = 30 * 60_000, OTHERS_FIRST_MS = 10 * 60_000, POLL_MS = 2000;
 
 async function defaultTurn(agent: string, text: string, onStart: () => void, label: string) {
-  const [{ findKnownAgentByKey }, { runTurn }] = await Promise.all([import("../letta-code/conversations"), import("../letta-code/openaiHandler")]);
-  const known = await findKnownAgentByKey(agent).catch(() => undefined); // undefined: Letta Code did not answer
-  if (!known) return { text: "", failed: known === null ? "the agent is not ready yet" : "the agents' server is not reachable" };
-  return runTurn(known, text, new AbortController().signal, "a2a", () => {}, null, { onStart, label });
+  const { agentForTurn, runTurn } = await import("../letta-code/openaiHandler");
+  const ready = await agentForTurn(agent); // no AI account, the agents still being prepared: its sentence, as the message's failure
+  if ("answer" in ready) return { text: "", failed: ready.answer };
+  return runTurn(ready.known, text, new AbortController().signal, "a2a", () => {}, null, { onStart, label });
 }
 let deps: Deps = {
   turn: defaultTurn,

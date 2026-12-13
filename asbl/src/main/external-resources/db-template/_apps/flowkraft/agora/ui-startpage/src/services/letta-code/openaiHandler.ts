@@ -11,7 +11,8 @@ import { applyAutoCompact, compactWhenIdle, runAutoCompactCommand, windowOnModel
 import type { TurnChoice } from "../voice/roomChoices";
 import { feedbackBlock, giveBackFeedback, takeFeedback } from "../feedback/feedback";
 import { agentsHaveAiAccount } from "./aiProviders";
-import { AI_ACCOUNT_NEEDED } from "../../../lib/chat/errors";
+import { syncStatus } from "./startupSync";
+import { AGENTS_BEING_PREPARED, AI_ACCOUNT_NEEDED } from "../../../lib/chat/errors";
 
 /*
  * The OpenAI-compatible endpoint of each agent, on top of the Letta Code SDK:
@@ -48,9 +49,6 @@ const keyOf = (s: string) => s.replace(/^letta:/, "").trim().toLowerCase();
 
 /** How long a turn waits while a run of the App Server's own holds the conversation (see runTurn). Changed only by tests. */
 export const HELD = { retryMs: 5000, releaseAfterMs: 120_000, maxMs: 600_000 };
-
-const NOT_PROVISIONED =
-  "The AI agents are not created yet: the Agora is getting them ready. Open the Agents page to see how far it is.";
 
 const zeroUsage = (): Usage => ({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
 const json = (status: number, body: unknown) => Response.json(body, { status });
@@ -104,6 +102,15 @@ export function newestUserMessage(messages: unknown, kilo = false): { send: Send
 const SSE_HEADERS = { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" };
 const sseLine = (data: object | string) => `data: ${typeof data === "string" ? data : JSON.stringify(data)}\n\n`;
 
+/** A turn that did not reach the agent (agentForTurn's sentence): the same wire shape as a failed turn's, streamed or not. */
+function sendFailedTurn(body: any, model: string, failed: string): Response {
+  if (body?.stream !== true) return sendError(502, failed, "server_error", "agent_turn_failed");
+  const id = `chatcmpl-${randomUUID()}`, created = Math.floor(Date.now() / 1000);
+  const first = sseLine({ id, object: "chat.completion.chunk", created, model, choices: [{ index: 0, delta: { role: "assistant", content: "" }, finish_reason: null }] });
+  const error = sseLine({ error: { message: failed, type: "server_error", param: null, code: "agent_turn_failed" } });
+  return new Response(first + error + sseLine("[DONE]"), { status: 200, headers: SSE_HEADERS });
+}
+
 /** A complete answer without the agent: Kilo's helper calls and replayed retries. Same wire shape as a real answer, streamed or not. */
 function sendCanned(body: any, model: string, text: string): Response {
   const id = `chatcmpl-${randomUUID()}`, created = Math.floor(Date.now() / 1000);
@@ -133,6 +140,40 @@ function withFeedback(message: Sendable, block: string): Sendable {
   return [{ type: "text", text: block }, ...message];
 }
 
+/** What agentForTurn asks, each when it needs it; a test gives its own (setTurnReadinessDeps). */
+export type TurnReadinessDeps = {
+  hasAiAccount: () => boolean;
+  /** Letta Code answered its readiness check the last time the hub's sync loop asked (startupSync.ts). */
+  lettaCodeAnswered: () => boolean;
+  /** The agent, null when the sync has not created it yet; throws when Letta Code does not answer. */
+  findAgent: (key: string) => Promise<KnownAgent | null>;
+};
+let turnReadiness: TurnReadinessDeps = {
+  hasAiAccount: () => agentsHaveAiAccount(),
+  lettaCodeAnswered: () => syncStatus().ready,
+  findAgent: (key) => findKnownAgentByKey(key),
+};
+/** A test's own answers to what agentForTurn asks. */
+export const setTurnReadinessDeps = (d: Partial<TurnReadinessDeps>) => { turnReadiness = { ...turnReadiness, ...d }; };
+
+/** The agent to run the turn with, or the one sentence the door answers with instead, as it is. */
+export type AgentForTurn = { known: KnownAgent } | { answer: string };
+
+/**
+ * The one place that decides, for every agent turn, whether the agent can answer now. Every door asks it before its turn: the chat
+ * windows and Kilo Code, /chat2db's and /chat2mnemo's agent (handleChatCompletions), the Actions window (actions.ts), the prompts
+ * (prompts/send.ts), Agent2Agent (a2a.ts), calls and meetings (voice/callDeps.ts). First, no AI account: AI_ACCOUNT_NEEDED, which says
+ * where to set one up. Then the agents still being prepared, AGENTS_BEING_PREPARED, at once, never after a wait: Letta Code did not
+ * answer the sync loop's last check (it is being downloaded or started after the Agora, or restarted), does not answer now, or the sync
+ * has not created the agent yet. Each door passes the sentence on unchanged.
+ */
+export async function agentForTurn(key: string): Promise<AgentForTurn> {
+  if (!turnReadiness.hasAiAccount()) return { answer: AI_ACCOUNT_NEEDED };
+  if (!turnReadiness.lettaCodeAnswered()) return { answer: AGENTS_BEING_PREPARED };
+  const known = await turnReadiness.findAgent(key).catch(() => null);
+  return known ? { known } : { answer: AGENTS_BEING_PREPARED };
+}
+
 /**
  * One turn of the agent's lifelong conversation, in the agent's queue: `message` is sent and only its own run is read (ownRun.ts).
  * `onText` gets the answer as it comes. A run the App Server started by itself (a wake after a background task) can hold the
@@ -143,8 +184,8 @@ function withFeedback(message: Sendable, block: string): Sendable {
  * the call's or meeting's model too); after it, the conversation is compacted in the quiet time when it is nearly there (autoCompact.ts).
  */
 export async function runTurn(known: KnownAgent, message: Sendable, signal: AbortSignal, door: Door, onText: (t: string) => void, choice: TurnChoice | null = null, hooks: TurnHooks = {}): Promise<TurnOutcome> {
-  // No AI account yet (AI Providers): the agent could only fail with the provider's own words. Every door's turn passes here, so each
-  // gets the same sentence, which says where to set the account up; nothing reaches the agent's conversation.
+  // No AI account yet (AI Providers): the agent could only fail with the provider's own words. Every door asks agentForTurn first, which
+  // answers it; this stays for a turn that comes another way, so nothing reaches the agent's conversation.
   if (!agentsHaveAiAccount()) return { text: "", failed: AI_ACCOUNT_NEEDED, usage: zeroUsage() };
   const out = await withAgentTurn(known.def.key, door, async () => {
     try { hooks.onStart?.(); } catch { /* the caller's own */ }
@@ -212,11 +253,10 @@ export async function handleChatCompletions(req: Request, pathAgent: string): Pr
   if (kilo && !hasKiloSentinel(body?.messages)) { log("kilo helper call answered here"); return sendCanned(body, modelName(agentKey), "Chat"); }
   if (!getAgentDef(agentKey)) { log(404); return sendError(404, `The agent '${agentKey}' does not exist.`, "invalid_request_error", "model_not_found"); }
 
-  let known: KnownAgent | null;
-  try { known = await findKnownAgentByKey(agentKey); }
-  catch (e: any) { log(502); return sendError(502, `The agents' server is not reachable: ${e?.message || e}`, "server_error", "agent_server_unreachable"); }
-  // a registry agent Letta Code does not have yet: the hub's sync has not created it (it runs by itself at every start)
-  if (!known) { log("not provisioned"); return sendError(400, NOT_PROVISIONED, "invalid_request_error", "AGENTS_NOT_PROVISIONED"); }
+  // no AI account, or the agents still being prepared: the sentence at once, as a failed turn (agentForTurn, the one place that decides)
+  const ready = await agentForTurn(agentKey);
+  if ("answer" in ready) { log(`answered at once: ${ready.answer}`); return sendFailedTurn(body, modelName(agentKey), ready.answer); }
+  const known = ready.known;
 
   const parsed = newestUserMessage(body?.messages, kilo);
   if ("error" in parsed) { log(400); return sendError(400, parsed.error, "invalid_request_error", "invalid_messages"); }

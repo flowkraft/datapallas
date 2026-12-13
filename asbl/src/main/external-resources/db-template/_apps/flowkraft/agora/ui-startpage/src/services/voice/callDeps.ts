@@ -1,7 +1,6 @@
 import { DataPacket_Kind, RoomServiceClient } from "livekit-server-sdk";
 import { listShownAgentDefs } from "../../agents-lc/registry";
-import { findKnownAgentByKey } from "../letta-code/conversations";
-import { runTurn } from "../letta-code/openaiHandler";
+import { agentForTurn, runTurn } from "../letta-code/openaiHandler";
 import { padNote } from "../sensitive/pad";
 import { writeEvent } from "./history";
 import { internalUrl, liveKitKeys } from "./livekit";
@@ -26,9 +25,9 @@ export const hubAgents = (): AgentInfo[] =>
 export const liveDeps: CallDeps = {
   send: async (room, topic, m) => { await rooms().sendData(room, new TextEncoder().encode(JSON.stringify(m)), DataPacket_Kind.RELIABLE, { topic }); },
   turn: async (agent, message, signal, onText, door = "voice", choice = null) => {
-    const known = await findKnownAgentByKey(agent);
-    if (!known) return { text: "", failed: `The agent "${agent}" is not ready yet.` };
-    const r = await runTurn(known, message, signal, door, onText, choice);
+    const ready = await agentForTurn(agent); // no AI account, the agents still being prepared: its sentence, as the turn's failure
+    if ("answer" in ready) return { text: "", failed: ready.answer };
+    const r = await runTurn(ready.known, message, signal, door, onText, choice);
     return { text: r.text, failed: r.failed };
   },
   close: async (room) => { await rooms().deleteRoom(room).catch(() => {}); },

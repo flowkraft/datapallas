@@ -4,12 +4,14 @@
 export const AI_ACCOUNT_NEEDED =
   "The agents need an AI account to answer: in AI Providers (the settings gear \u2192 Team & AI Settings), save the API key of an AI account, then choose the agents' model.";
 
-/** True when the error is the endpoint's AGENTS_NOT_PROVISIONED signal: the agent is not on Letta
- *  Code yet (the hub's sync has not run). The chat turns this into a call-to-action linking to
- *  /agents, where the sync's progress shows, instead of the generic red error box. */
-export function isNoAgentsError(raw?: string): boolean {
-  const s = (raw || "").toUpperCase();
-  return s.includes("AGENTS_NOT_PROVISIONED") || s.includes("NO AI AGENTS ARE PROVISIONED");
+/** What every door of the agents answers while they are still being prepared, at once: after the Agora's start its agents' services are
+ *  set up in the background (DataPallas's AgoraBackgroundSetup), then the hub's sync creates the agents (startupSync.ts). A normal
+ *  moment, not a failure: agentForTurn (openaiHandler.ts) decides it for every door, and the chat pages show it as it is, calmly. */
+export const AGENTS_BEING_PREPARED = "We are still preparing the agents: ask again in a moment.";
+
+/** True when the answer is AGENTS_BEING_PREPARED, as it is or passed on by a client with its own words in front (Chat2DB's code). */
+export function isAgentsBeingPrepared(raw?: string): boolean {
+  return (raw || "").includes(AGENTS_BEING_PREPARED.slice(0, AGENTS_BEING_PREPARED.indexOf(":")));
 }
 
 /** Turn a raw error into a friendly headline by grepping the status / keywords.
@@ -20,6 +22,7 @@ export function isNoAgentsError(raw?: string): boolean {
 export function friendlyError(raw: string): string {
   // no AI account: the sentence says where to set one up. Found by its plain first words: Chat2DB passes it on with its own prefix
   if ((raw || "").includes(AI_ACCOUNT_NEEDED.slice(0, AI_ACCOUNT_NEEDED.indexOf(":")))) return AI_ACCOUNT_NEEDED;
+  if (isAgentsBeingPrepared(raw)) return AGENTS_BEING_PREPARED;
   const s = (raw || "").toLowerCase();
   // ── Data / query / serialization — the chat2db engine or the database, NOT the AI ──
   if (s.includes("serializable"))

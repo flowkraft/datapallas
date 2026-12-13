@@ -38,7 +38,6 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "@/lib/chat/prism-setup";
@@ -70,7 +69,7 @@ import { HtmlIframe } from "@/components/chat/HtmlIframe";
 import { AgentPromptsPanel, defaultAgentPromptsFilter } from "@/components/chat/AgentPromptsPanel";
 import { usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 import { krokiUrl, openHtmlInBrowser, openImageInBrowser } from "@/lib/chat/kroki";
-import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
+import { AGENTS_BEING_PREPARED, friendlyError, isAgentsBeingPrepared } from "@/lib/chat/errors";
 import { useChatQueue } from "@/lib/chat/useChatQueue";
 import { chat2dbStreamOne, openaiStreamOne, type StreamOne } from "@/lib/chat/transports";
 import { CHAT_AGENTS, type ChatAgentConfig } from "@/lib/chat/agents";
@@ -630,25 +629,12 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                           </>
                         )}
 
-                        {/* Error — actionable CTA when the agents aren't set up yet, else the friendly box. One id per
-                            box: the newest answer's is chat-last-error, an older one's chat-error-<message id>. */}
+                        {/* Error — the agents still being prepared (a normal moment after a start) said calmly as it is, else the
+                            friendly box. One id per box: the newest answer's is chat-last-error, an older one's chat-error-<message id>. */}
                         {r?.error &&
-                          (isNoAgentsError(r.error) ? (
-                            <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="not-set-up" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
-                              <div className="text-base font-semibold">{cfg.name} isn&apos;t set up yet</div>
-                              <div className="mt-1 text-amber-800">
-                                The Agora sets its agents up by itself, a minute or two after the
-                                Agora starts. The Agents page shows how far it got; the settings gear →{" "}
-                                <span className="font-medium">Team &amp; AI Settings</span> → <span className="font-medium">AI Providers</span> is where you connect the account the agents use.
-                              </div>
-                              <Link
-                                id="btn-open-agents-page"
-                                href="/agents"
-                                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-700"
-                              >
-                                Open the Agents page
-                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4 w-4"><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3" /></svg>
-                              </Link>
+                          (isAgentsBeingPrepared(r.error) ? (
+                            <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="being-prepared" className="rounded-2xl px-4 py-3 text-sm bg-base-200 text-base-content/80">
+                              {AGENTS_BEING_PREPARED}
                             </div>
                           ) : (
                             <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="error" className="rounded-2xl px-4 py-3 text-sm bg-red-50 text-red-700">

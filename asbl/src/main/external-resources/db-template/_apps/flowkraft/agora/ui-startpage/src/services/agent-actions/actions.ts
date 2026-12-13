@@ -135,10 +135,10 @@ const putRow = (batch: string, agent: string, change: Partial<RowData>) => dbTx(
 });
 
 async function defaultRun(agent: string, text: string, onStart: () => void) {
-  const [{ findKnownAgentByKey }, { runTurn }] = await Promise.all([import("../letta-code/conversations"), import("../letta-code/openaiHandler")]);
-  const known = await findKnownAgentByKey(agent).catch(() => undefined); // undefined: Letta Code did not answer
-  if (!known) return { text: "", failed: known === null ? "the agent is not ready yet" : "the agents' server is not reachable" };
-  return runTurn(known, text, new AbortController().signal, "actions", () => {}, null, { onStart, label: "an action sent from the Actions window" });
+  const { agentForTurn, runTurn } = await import("../letta-code/openaiHandler");
+  const ready = await agentForTurn(agent); // no AI account, the agents still being prepared: its sentence, as the row's failure
+  if ("answer" in ready) return { text: "", failed: ready.answer };
+  return runTurn(ready.known, text, new AbortController().signal, "actions", () => {}, null, { onStart, label: "an action sent from the Actions window" });
 }
 const busyNow = async (agent: string) => (await import("../letta-code/queue")).isBusy(agent);
 

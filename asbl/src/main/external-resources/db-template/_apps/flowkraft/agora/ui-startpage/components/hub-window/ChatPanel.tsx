@@ -8,7 +8,7 @@ import "@/lib/chat/prism-setup";
 import { markdownComponents } from "@/components/chat/MarkdownCode";
 import { CHAT_AGENTS, type ChatAgentConfig } from "@/lib/chat/agents";
 import { FeedbackBar, lookOf, useFeedback } from "@/components/feedback/Feedback";
-import { friendlyError, isNoAgentsError } from "@/lib/chat/errors";
+import { AGENTS_BEING_PREPARED, friendlyError, isAgentsBeingPrepared } from "@/lib/chat/errors";
 import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/chatSessions";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
 import { canShootTab, pageShot, subscribePageShot, tabShot } from "@/lib/hub-window/tabShot";
@@ -105,8 +105,9 @@ function Line({ l, agent, name, Avatar, last }: { l: WindowLine; agent: string; 
         {!!l.text && <div className="prose prose-sm max-w-none" data-testid="hub-chat-line-text"><ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{l.text}</ReactMarkdown></div>}
         {l.status === "stopped" && <div className="text-xs opacity-60 mt-1" data-testid="hub-chat-line-stopped">Stopped.</div>}
         {l.status === "error" && (
-          isNoAgentsError(l.error)
-            ? <div className="text-sm text-warning" data-testid="hub-chat-error" data-kind="not-set-up">{name} is not set up yet: the <Link href="/agents" className="link" data-testid="hub-chat-error-agents-link">Agents page</Link> shows the setup.</div>
+          // the agents still being prepared: a normal moment after a start, said as it is, never as an error
+          isAgentsBeingPrepared(l.error)
+            ? <div className="text-sm opacity-80" data-testid="hub-chat-error" data-kind="being-prepared">{AGENTS_BEING_PREPARED}</div>
             : <div className="text-sm text-error" data-testid="hub-chat-error" data-kind="error" title={l.error}>{friendlyError(l.error ?? "")}<details className="text-xs opacity-70" data-testid="hub-chat-error-details"><summary data-testid="hub-chat-error-details-toggle">technical details</summary>{l.error}</details></div>
         )}
       </div>
