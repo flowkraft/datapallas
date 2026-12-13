@@ -138,6 +138,12 @@ public class DockerAssembler extends AbstractAssembler {
             }
         }
 
+        // The release notes too, as the Windows zips ship them. /datapallas in the Agora's Code Server is this bundle's
+        // folder, and its DataPallas tab opens CHANGELOG.md the first time: without the file, Code Server showed an empty,
+        // unsaved CHANGELOG.md there.
+        FileUtils.copyFile(new File(verifiedRoot, "CHANGELOG.md"), new File(bundleRoot, "CHANGELOG.md"));
+        System.out.println("Copied CHANGELOG.md into the bundle root");
+
         // The mail settings stay the desktop's (localhost:1025, http://localhost:8025): the browser opens the
         // web URL on the user's machine, where MailHog's port is published, and inside the container the server
         // dials the 'mailhog' container for it through ContainerAddresses (plan §4 F2r CAT-1).
@@ -268,6 +274,9 @@ public class DockerAssembler extends AbstractAssembler {
         assertThat(FileUtils.readFileToString(bundleReadme, "UTF-8"))
                 .as("Bundle README must state the default credentials, or the login screen is a dead end")
                 .contains("burst");
+        // and the release notes, which the Agora's Code Server opens the first time (preparePackage)
+        File bundleChangelog = new File(hostVerifiedRoot, "CHANGELOG.md");
+        assertThat(bundleChangelog.exists()).as("Expected %s to exist", bundleChangelog.getPath()).isTrue();
 
         String hostDefaultsVersion = null;
         String hostBurstVersion = null;
