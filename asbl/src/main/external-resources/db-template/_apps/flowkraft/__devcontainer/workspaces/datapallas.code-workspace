@@ -8,10 +8,14 @@
   "settings": {
     "workbench.colorTheme": "Visual Studio Dark",
     "workbench.colorCustomizations": {
-      "activityBar.background": "#B22222",
-      "activityBar.foreground": "#ffffff",
-      "activityBar.inactiveForeground": "#000000",
-      "sideBar.border": "#B22222"
+      "activityBar.background": "#793f2a",
+      "activityBar.foreground": "#f8f2e8",
+      "activityBar.inactiveForeground": "#f8f2e8cc",
+      "activityBar.activeBorder": "#f8f2e8",
+      "activityBar.activeBackground": "#0000003d",
+      "activityBarBadge.background": "#f8f2e8",
+      "activityBarBadge.foreground": "#141f24",
+      "sideBar.border": "#793f2a"
     },
     "window.title": "${dirty} DataPallas > ${activeEditorShort}",
     "files.watcherExclude": {

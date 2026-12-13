@@ -18,12 +18,14 @@ type FileNode = {
 const PREVIEWABLE_EXTENSIONS = new Set(['html', 'htm', 'puml', 'plantuml', 'uml']);
 
 // The page's tabs after the offices: the Code Server on its two workspaces (../__devcontainer/workspaces), each in the
-// colour of its activity bar: the FlowKraft apps, blue; the whole DataPallas installation, red. The first time this
-// browser opens one, it opens its file (openFirst) too: the billing portal example's README, the CHANGELOG.
+// colour of its activity bar: the brand's two colours, in deep tones that stay calm next to the dark editor and keep
+// the bar's cream icons easy to read: the FlowKraft apps, amber gold; the whole DataPallas installation, terracotta.
+// The first time this browser opens one, it opens its file (openFirst) too: the billing portal example's README, the
+// CHANGELOG.
 const CODE_TABS = [
-  { key: 'code-flowkraft-apps', label: 'FlowKraft Apps', color: '#00CED1', workspace: '/workspaces/flowkraft-apps.code-workspace', what: 'the FlowKraft apps (_apps/flowkraft)',
+  { key: 'code-flowkraft-apps', label: 'FlowKraft Apps', color: '#74521b', workspace: '/workspaces/flowkraft-apps.code-workspace', what: 'the FlowKraft apps (_apps/flowkraft)',
     openFirst: '/datapallas/_apps/flowkraft/xx-custom/_examples/billing-portal-grails/_custom/README.md' },
-  { key: 'code-datapallas', label: 'DataPallas', color: '#B22222', workspace: '/workspaces/datapallas.code-workspace', what: 'the whole DataPallas installation',
+  { key: 'code-datapallas', label: 'DataPallas', color: '#793f2a', workspace: '/workspaces/datapallas.code-workspace', what: 'the whole DataPallas installation',
     openFirst: '/datapallas/CHANGELOG.md' },
 ];
 type CodeTab = (typeof CODE_TABS)[number];
