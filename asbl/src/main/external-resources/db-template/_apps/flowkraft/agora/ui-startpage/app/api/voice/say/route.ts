@@ -1,5 +1,6 @@
 import { getAgentDef } from '../../../../src/agents-lc/registry';
-import { liveKitKeys, workerKey } from '../../../../src/services/voice/livekit';
+import { liveKitKeys, sayUrl, workerKey } from '../../../../src/services/voice/livekit';
+import { READ_ALOUD_BEING_PREPARED } from '../../../../lib/chat/errors';
 
 /**
  * POST /api/voice/say { agent, text } -> 200 audio/wav
@@ -8,7 +9,6 @@ import { liveKitKeys, workerKey } from '../../../../src/services/voice/livekit';
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-const WORKER = process.env.VOICE_SAY_URL || 'http://datapallas-agora-vw:8082/say';
 export const SAY_MAX_CHARS = 4000;
 
 export async function POST(req: Request) {
@@ -18,13 +18,16 @@ export async function POST(req: Request) {
   if (!text) return Response.json({ error: 'Nothing to read.' }, { status: 400 });
   if (text.length > SAY_MAX_CHARS) return Response.json({ error: `At most ${SAY_MAX_CHARS} characters at once.` }, { status: 413 });
   const keys = liveKitKeys();
-  if (!keys) return Response.json({ error: 'The voice is not ready: LiveKit has not made its keys yet.' }, { status: 503 });
+  // voice is set up last, after the Agora: until its keys are made and its worker answers, the sentence
+  if (!keys) return Response.json({ error: READ_ALOUD_BEING_PREPARED }, { status: 503 });
   try {
-    const r = await fetch(WORKER, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': workerKey(keys.secret) }, body: JSON.stringify({ agent, text }), signal: AbortSignal.timeout(60000) });
+    const r = await fetch(sayUrl(), { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': workerKey(keys.secret) }, body: JSON.stringify({ agent, text }), signal: AbortSignal.timeout(60000) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); return Response.json({ error: `The voice worker: ${j.error || `answered ${r.status}`}` }, { status: r.status === 429 ? 429 : 502 }); }
     const audio = await r.arrayBuffer();
     return new Response(audio, { headers: { 'Content-Type': 'audio/wav', 'Content-Length': String(audio.byteLength), 'Cache-Control': 'no-store' } });
   } catch (e) {
-    return Response.json({ error: `The voice worker is not reachable: ${(e as Error)?.message || e}` }, { status: 502 });
+    // no answer at all: the worker is not up yet; a timeout is a slow reading, as before
+    if ((e as Error)?.name === 'TimeoutError') return Response.json({ error: `The voice worker is not reachable: ${(e as Error)?.message || e}` }, { status: 502 });
+    return Response.json({ error: READ_ALOUD_BEING_PREPARED }, { status: 503 });
   }
 }

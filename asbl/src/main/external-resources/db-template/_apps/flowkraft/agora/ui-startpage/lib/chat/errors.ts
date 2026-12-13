@@ -4,14 +4,33 @@
 export const AI_ACCOUNT_NEEDED =
   "The agents need an AI account to answer: in AI Providers (the settings gear \u2192 Team & AI Settings), save the API key of an AI account, then choose the agents' model.";
 
-/** What every door of the agents answers while they are still being prepared, at once: after the Agora's start its agents' services are
- *  set up in the background (DataPallas's AgoraBackgroundSetup), then the hub's sync creates the agents (startupSync.ts). A normal
- *  moment, not a failure: agentForTurn (openaiHandler.ts) decides it for every door, and the chat pages show it as it is, calmly. */
+/*
+ * The "still preparing" sentences. The Agora opens first; its other services are set up after it, in the background, one group after the
+ * other (DataPallas's AgoraBackgroundSetup): the agents with Chat2DB, then Code Server, then voice. On a first start that can take minutes.
+ * Until a service is ready, what needs it answers one of these, at once and only when the user asks for it (a message, a question, a
+ * call), never for opening a page: a normal moment, not a failure, shown as it is and calmly (beingPrepared).
+ */
+
+/** Every agent turn while the agents are still being prepared (agentForTurn, openaiHandler.ts, decides it for every door). */
 export const AGENTS_BEING_PREPARED = "We are still preparing the agents: ask again in a moment.";
 
-/** True when the answer is AGENTS_BEING_PREPARED, as it is or passed on by a client with its own words in front (Chat2DB's code). */
-export function isAgentsBeingPrepared(raw?: string): boolean {
-  return (raw || "").includes(AGENTS_BEING_PREPARED.slice(0, AGENTS_BEING_PREPARED.indexOf(":")));
+/** A question to Athena on /chat2db while the Chat2DB service does not answer yet (app/api/chat2db/route.ts). */
+export const CHAT2DB_BEING_PREPARED = "We are still preparing Chat2DB: ask again in a moment.";
+
+/** Starting a call or a meeting while voice is not up yet (app/api/voice/token/route.ts). */
+export const VOICE_BEING_PREPARED = "We are still preparing voice: start the call again in a moment.";
+
+/** Read it aloud while voice is not up yet (app/api/voice/say/route.ts). */
+export const READ_ALOUD_BEING_PREPARED = "We are still preparing voice: read it aloud again in a moment.";
+
+const BEING_PREPARED = [AGENTS_BEING_PREPARED, CHAT2DB_BEING_PREPARED, VOICE_BEING_PREPARED, READ_ALOUD_BEING_PREPARED];
+
+/**
+ * The "still preparing" sentence the answer is, or carries with a client's own words in front (Chat2DB adds its code), or null. Found by
+ * the whole sentence: the voice ones begin alike.
+ */
+export function beingPrepared(raw?: string): string | null {
+  return BEING_PREPARED.find((sentence) => (raw || "").includes(sentence)) ?? null;
 }
 
 /** Turn a raw error into a friendly headline by grepping the status / keywords.
@@ -22,7 +41,8 @@ export function isAgentsBeingPrepared(raw?: string): boolean {
 export function friendlyError(raw: string): string {
   // no AI account: the sentence says where to set one up. Found by its plain first words: Chat2DB passes it on with its own prefix
   if ((raw || "").includes(AI_ACCOUNT_NEEDED.slice(0, AI_ACCOUNT_NEEDED.indexOf(":")))) return AI_ACCOUNT_NEEDED;
-  if (isAgentsBeingPrepared(raw)) return AGENTS_BEING_PREPARED;
+  const preparing = beingPrepared(raw);
+  if (preparing) return preparing;
   const s = (raw || "").toLowerCase();
   // ── Data / query / serialization — the chat2db engine or the database, NOT the AI ──
   if (s.includes("serializable"))

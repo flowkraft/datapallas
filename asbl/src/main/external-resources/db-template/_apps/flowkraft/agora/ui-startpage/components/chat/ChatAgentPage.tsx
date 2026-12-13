@@ -69,7 +69,7 @@ import { HtmlIframe } from "@/components/chat/HtmlIframe";
 import { AgentPromptsPanel, defaultAgentPromptsFilter } from "@/components/chat/AgentPromptsPanel";
 import { usePromptsContext, withPrompt } from "@/lib/prompts/promptsOpener";
 import { krokiUrl, openHtmlInBrowser, openImageInBrowser } from "@/lib/chat/kroki";
-import { AGENTS_BEING_PREPARED, friendlyError, isAgentsBeingPrepared } from "@/lib/chat/errors";
+import { beingPrepared, friendlyError } from "@/lib/chat/errors";
 import { useChatQueue } from "@/lib/chat/useChatQueue";
 import { chat2dbStreamOne, openaiStreamOne, type StreamOne } from "@/lib/chat/transports";
 import { CHAT_AGENTS, type ChatAgentConfig } from "@/lib/chat/agents";
@@ -629,12 +629,12 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                           </>
                         )}
 
-                        {/* Error — the agents still being prepared (a normal moment after a start) said calmly as it is, else the
-                            friendly box. One id per box: the newest answer's is chat-last-error, an older one's chat-error-<message id>. */}
+                        {/* Error — the agents or Chat2DB still being prepared (a normal moment after a start) said calmly as it is,
+                            else the friendly box. One id per box: the newest answer's is chat-last-error, an older one's chat-error-<message id>. */}
                         {r?.error &&
-                          (isAgentsBeingPrepared(r.error) ? (
+                          (beingPrepared(r.error) ? (
                             <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="being-prepared" className="rounded-2xl px-4 py-3 text-sm bg-base-200 text-base-content/80">
-                              {AGENTS_BEING_PREPARED}
+                              {beingPrepared(r.error)}
                             </div>
                           ) : (
                             <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="error" className="rounded-2xl px-4 py-3 text-sm bg-red-50 text-red-700">

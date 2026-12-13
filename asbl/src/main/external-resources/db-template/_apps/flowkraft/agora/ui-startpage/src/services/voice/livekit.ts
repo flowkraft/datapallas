@@ -12,6 +12,21 @@ export type LiveKitKeys = { key: string; secret: string };
 
 export const keysFile = () => process.env.LIVEKIT_KEYS_FILE || "/livekit-keys/livekit.env";
 export const internalUrl = () => (process.env.LIVEKIT_INTERNAL_URL || "http://datapallas-agora-lk:7880").replace(/\/+$/, "");
+/** Where the voice worker reads a text aloud (POST); the worker answers any other request too (404), which says it is up. */
+export const sayUrl = () => process.env.VOICE_SAY_URL || "http://datapallas-agora-vw:8082/say";
+
+/**
+ * Voice is up: LiveKit has made its keys, and LiveKit and the voice worker both answer (any HTTP answer, within `timeoutMs`). Voice is set up
+ * last, after the Agora, the agents and Code Server (DataPallas's AgoraBackgroundSetup), so on a first start it can take minutes; until then
+ * a call or a meeting does not start, and the user is told voice is still being prepared. The keys alone say nothing: they outlive a stop.
+ */
+export async function voiceIsUp(keys: LiveKitKeys | null = liveKitKeys(), timeoutMs = 2000): Promise<boolean> {
+  if (!keys) return false;
+  const answers = (url: string) => fetch(url, { cache: "no-store", signal: AbortSignal.timeout(timeoutMs) }).then(() => true, () => false);
+  const [liveKit, worker] = await Promise.all([answers(internalUrl()), answers(new URL(sayUrl()).origin)]);
+  return liveKit && worker;
+}
+
 /** The worker's name in LiveKit: a room token dispatches it by this name. */
 export const voiceAgentName = () => process.env.VOICE_AGENT_NAME || "agora-voice";
 

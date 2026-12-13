@@ -83,13 +83,13 @@ test("the chat endpoint passes the sentence on as a failed turn, streamed or not
 });
 
 test("the chat pages show the sentence as it is, also when Chat2DB passes it on with its code in front", async () => {
-  const { AGENTS_BEING_PREPARED, AI_ACCOUNT_NEEDED, friendlyError, isAgentsBeingPrepared } = await import("../../../lib/chat/errors");
+  const { AGENTS_BEING_PREPARED, AI_ACCOUNT_NEEDED, beingPrepared, friendlyError } = await import("../../../lib/chat/errors");
   assert.equal(AGENTS_BEING_PREPARED, "We are still preparing the agents: ask again in a moment.");
   assert.equal(friendlyError(AGENTS_BEING_PREPARED), AGENTS_BEING_PREPARED);
   assert.equal(friendlyError(`agent_turn_failed: ${AGENTS_BEING_PREPARED}`), AGENTS_BEING_PREPARED);
-  assert.ok(isAgentsBeingPrepared(`agent_turn_failed: ${AGENTS_BEING_PREPARED}`));
-  assert.ok(!isAgentsBeingPrepared(AI_ACCOUNT_NEEDED));
-  assert.ok(!isAgentsBeingPrepared("502 service unavailable"));
+  assert.equal(beingPrepared(`agent_turn_failed: ${AGENTS_BEING_PREPARED}`), AGENTS_BEING_PREPARED);
+  assert.equal(beingPrepared(AI_ACCOUNT_NEEDED), null);
+  assert.equal(beingPrepared("502 service unavailable"), null);
 });
 
 test("every door asks agentForTurn, none looks the agent up itself", () => {

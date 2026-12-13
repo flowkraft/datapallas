@@ -8,7 +8,7 @@ import "@/lib/chat/prism-setup";
 import { markdownComponents } from "@/components/chat/MarkdownCode";
 import { CHAT_AGENTS, type ChatAgentConfig } from "@/lib/chat/agents";
 import { FeedbackBar, lookOf, useFeedback } from "@/components/feedback/Feedback";
-import { AGENTS_BEING_PREPARED, friendlyError, isAgentsBeingPrepared } from "@/lib/chat/errors";
+import { beingPrepared, friendlyError } from "@/lib/chat/errors";
 import { sendLine, stopTurn, useChat, type WindowLine } from "@/lib/hub-window/chatSessions";
 import { MAX_PICTURES, addPictures, picturesFrom } from "@/lib/hub-window/pictures";
 import { canShootTab, pageShot, subscribePageShot, tabShot } from "@/lib/hub-window/tabShot";
@@ -56,7 +56,7 @@ function CallBar({ call, name }: { call: CallState; name: string }) {
       <span className="font-semibold">📞 {over ? `The call with ${name} is over` : `In a call with ${name}`}</span>
       {!over && <span className="badge badge-sm text-white border-0" style={{ background: p.ink }} data-testid="hub-call-pose">{p.word}</span>}
       {!over && <RoomModelPick agent={call.agent} name={name} what="call" t={t[call.agent]} on={!over} onChanged={reload} testId="hub-call" />}
-      {(call.error || call.note) && <span className={call.error ? "text-error" : "opacity-70"} data-testid="hub-call-note">{call.error || call.note}</span>}
+      {(call.error || call.note) && <span className={call.error && !beingPrepared(call.error) ? "text-error" : "opacity-70"} data-testid="hub-call-note">{call.error || call.note}</span>}
       <span className="flex-1" />
       {call.todo && <StickyNote list={call.todo} onOpen={() => setTodoOpen(true)} />}
       {call.todo && <TodoChip count={call.todo} testid="hub-call-todo" onOpen={() => setTodoOpen(true)} />}
@@ -106,8 +106,8 @@ function Line({ l, agent, name, Avatar, last }: { l: WindowLine; agent: string; 
         {l.status === "stopped" && <div className="text-xs opacity-60 mt-1" data-testid="hub-chat-line-stopped">Stopped.</div>}
         {l.status === "error" && (
           // the agents still being prepared: a normal moment after a start, said as it is, never as an error
-          isAgentsBeingPrepared(l.error)
-            ? <div className="text-sm opacity-80" data-testid="hub-chat-error" data-kind="being-prepared">{AGENTS_BEING_PREPARED}</div>
+          beingPrepared(l.error)
+            ? <div className="text-sm opacity-80" data-testid="hub-chat-error" data-kind="being-prepared">{beingPrepared(l.error)}</div>
             : <div className="text-sm text-error" data-testid="hub-chat-error" data-kind="error" title={l.error}>{friendlyError(l.error ?? "")}<details className="text-xs opacity-70" data-testid="hub-chat-error-details"><summary data-testid="hub-chat-error-details-toggle">technical details</summary>{l.error}</details></div>
         )}
       </div>

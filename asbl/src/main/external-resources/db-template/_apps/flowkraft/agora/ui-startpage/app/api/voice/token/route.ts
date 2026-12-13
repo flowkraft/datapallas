@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { Mode } from '../../../../src/services/voice/call';
 import { hubAgents, liveDeps } from '../../../../src/services/voice/callDeps';
-import { callToken, deviceOf, liveKitKeys, publicUrl } from '../../../../src/services/voice/livekit';
+import { callToken, deviceOf, liveKitKeys, publicUrl, voiceIsUp } from '../../../../src/services/voice/livekit';
+import { VOICE_BEING_PREPARED } from '../../../../lib/chat/errors';
 import { continueRoom, startCall, startMeeting } from '../../../../src/services/voice/start';
 import { zoneOf } from '../../../../src/services/voice/meeting/minutes';
 import { syncPadToProxy } from '../../../../src/services/sensitive/pad';
@@ -14,7 +15,7 @@ import { syncPadToProxy } from '../../../../src/services/sensitive/pad';
  * Its room, the page's token for it (the room sends the voice worker in), and the room's brain (src/services/voice/call.ts or
  * meetingRoom.ts). `block` is what the user is looking at; `mode` "text" starts it with the microphone off; `tz` is the time zone of the page
  * (the times in a meeting's minutes). An agent's call that was still on
- * ends; an agent in another meeting is refused.
+ * ends; an agent in another meeting is refused. While voice is not up yet (it is set up last, after the Agora), VOICE_BEING_PREPARED (503).
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +25,7 @@ const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => ty
 export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const keys = liveKitKeys();
-  if (!keys) return Response.json({ error: 'Calls are not ready: LiveKit has not started (or made its keys) yet.' }, { status: 503 });
+  if (!keys || !(await voiceIsUp(keys))) return Response.json({ error: VOICE_BEING_PREPARED }, { status: 503 });
   void syncPadToProxy();
   const all = hubAgents();
   const device = deviceOf(req);

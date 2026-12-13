@@ -1,8 +1,7 @@
 import { NextRequest } from 'next/server';
-import { chat2dbHeaders, refuseUnlessAllowed, usernameOf } from '@/lib/chat2db-access';
-import { errorAnswer, messageOf } from '@/lib/error-answer';
-
-const CHAT2DB_URL = process.env.CHAT2DB_URL || 'http://datapallas-agora-ch2db:8888';
+import { chat2dbHeaders, chat2dbReadyFor, chat2dbUrl, refuseUnlessAllowed, usernameOf } from '@/lib/chat2db-access';
+import { errorAnswer } from '@/lib/error-answer';
+import { CHAT2DB_BEING_PREPARED } from '@/lib/chat/errors';
 
 /**
  * POST /api/chat2db — Proxy ask requests to the Chat2DB FastAPI backend and
@@ -21,6 +20,9 @@ const CHAT2DB_URL = process.env.CHAT2DB_URL || 'http://datapallas-agora-ch2db:88
  * one per id for everybody, so the caller's right to it is checked here on every question, not only
  * at connect. The caller's username goes along so the sidecar keeps their last result ("now chart
  * that") apart from everybody else's. A failure answers {error, message}.
+ *
+ * While the Chat2DB service does not answer yet (it is set up after the Agora, with the agents), the question gets
+ * CHAT2DB_BEING_PREPARED at once; the database it names is connected in Chat2DB first when needed (chat2dbReadyFor).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -31,8 +33,10 @@ export async function POST(request: NextRequest) {
       const refusal = await refuseUnlessAllowed(request, connectionId);
       if (refusal) return refusal;
     }
+    const notReady = await chat2dbReadyFor(connectionId);
+    if (notReady) return notReady;
 
-    const res = await fetch(`${CHAT2DB_URL}/api/ask/stream`, {
+    const res = await fetch(`${chat2dbUrl()}/api/ask/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-DataPallas-User': await usernameOf(request), ...chat2dbHeaders() },
       body: JSON.stringify({
@@ -63,6 +67,7 @@ export async function POST(request: NextRequest) {
     if (e instanceof Error && e.name === 'AbortError') {
       return new Response(null, { status: 499 });
     }
-    return errorAnswer(502, `Chat2DB could not be reached: ${messageOf(e)}`);
+    // it stopped answering since the check above (restarted): still being prepared
+    return errorAnswer(503, CHAT2DB_BEING_PREPARED);
   }
 }

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { errorAnswer, messageOf } from '@/lib/error-answer';
+import { CHAT2DB_BEING_PREPARED } from '@/lib/chat/errors';
 
 /**
  * What the Chat2DB routes ask DataPallas before they forward anything to the Chat2DB sidecar:
@@ -101,6 +102,44 @@ async function askDataPallas(
         : `You are not allowed to use the connection '${connectionId}'.`,
     ),
   };
+}
+
+/** Where the Chat2DB service answers, from this container. */
+export const chat2dbUrl = () => process.env.CHAT2DB_URL || 'http://datapallas-agora-ch2db:8888';
+
+/**
+ * Before a question goes to Athena on /chat2db: the Chat2DB service answers, and has the database the question names connected. Null
+ * when it is so, else the answer to send.
+ *
+ * Chat2DB is set up after the Agora, with the agents (DataPallas's AgoraBackgroundSetup), so on a first start it can take minutes:
+ * while it does not answer, the question gets CHAT2DB_BEING_PREPARED at once. Connect asks only DataPallas
+ * (app/api/chat2db/connect/route.ts), as /chat2mnemo's does, so it works before Chat2DB is there; the database is connected in
+ * Chat2DB here, at the first question that needs it, and again whenever Chat2DB has forgotten it (a restart, its idle sweep).
+ */
+export async function chat2dbReadyFor(connectionId: string): Promise<Response | null> {
+  let connected: string[];
+  try {
+    const health = await fetch(`${chat2dbUrl()}/api/health`, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    if (!health.ok) return errorAnswer(503, CHAT2DB_BEING_PREPARED);
+    const body: unknown = await health.json().catch(() => null);
+    connected = isRecord(body) && Array.isArray(body.connectionIds) ? body.connectionIds.map((id) => String(id).toLowerCase()) : [];
+  } catch {
+    return errorAnswer(503, CHAT2DB_BEING_PREPARED);
+  }
+  if (!connectionId || connected.includes(connectionId.toLowerCase())) return null;
+  try {
+    const res = await fetch(`${chat2dbUrl()}/api/connect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...chat2dbHeaders() },
+      body: JSON.stringify({ connectionId }),
+    });
+    if (res.ok) return null;
+    const answer: unknown = await res.json().catch(() => null);
+    const detail = isRecord(answer) ? answer.message ?? answer.detail : null;
+    return errorAnswer(res.status, typeof detail === 'string' ? detail : `Chat2DB could not connect '${connectionId}' (${res.status})`);
+  } catch {
+    return errorAnswer(503, CHAT2DB_BEING_PREPARED);
+  }
 }
 
 /** Where this install's Chat2DB key is: made by the datapallas-agora-ch2db service at its first start, in the datapallas-agora-ch2db-key volume. */
