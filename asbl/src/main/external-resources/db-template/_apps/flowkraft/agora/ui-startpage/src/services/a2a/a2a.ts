@@ -28,7 +28,7 @@ const WINDOW_MS = 10 * 60_000, STALE_MS = 30 * 60_000, OTHERS_FIRST_MS = 10 * 60
 async function defaultTurn(agent: string, text: string, onStart: () => void, label: string) {
   const [{ findKnownAgentByKey }, { runTurn }] = await Promise.all([import("../letta-code/conversations"), import("../letta-code/openaiHandler")]);
   const known = await findKnownAgentByKey(agent).catch(() => undefined); // undefined: Letta Code did not answer
-  if (!known) return { text: "", failed: known === null ? "the agent is not ready yet" : "Letta Code is not reachable" };
+  if (!known) return { text: "", failed: known === null ? "the agent is not ready yet" : "the agents' server is not reachable" };
   return runTurn(known, text, new AbortController().signal, "a2a", () => {}, null, { onStart, label });
 }
 let deps: Deps = {

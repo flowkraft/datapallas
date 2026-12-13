@@ -11,7 +11,7 @@ export async function agentOfUrl(key: string): Promise<{ def: AgentDef; a: any }
   const def = /^[a-z0-9-]{1,40}$/.test(key) ? getAgentDef(key) : undefined;
   if (!def) return Response.json({ error: `There is no agent "${key.slice(0, 40)}".` }, { status: 404 });
   const a = await agentRecordOf(key, 0);
-  if (!a) return Response.json({ error: `${def.displayName} is not on Letta Code yet: the sync creates it.` }, { status: 404 });
+  if (!a) return Response.json({ error: `${def.displayName} is not created yet: the sync creates it.` }, { status: 404 });
   return { def, a };
 }
 

@@ -36,6 +36,6 @@ export async function restartFromDebug(force: boolean, alive: () => boolean = ()
     if (r.status === 409 && Array.isArray(j.busy)) return { busy: j.busy };
     if (!r.ok) return { error: j.error || `HTTP ${r.status}` };
   } catch (e) { return { error: (e as Error).message }; }
-  if (!(await restartLettaCode())) return { error: "The DataPallas backend did not restart Letta Code (is it running, and are you signed in as an administrator?)." };
-  return (await waitForLettaCode(alive)) ? { ok: true } : { error: "Letta Code did not come back within 3 minutes." };
+  if (!(await restartLettaCode())) return { error: "The DataPallas backend did not restart the agents' server (is it running, and are you signed in as an administrator?)." };
+  return (await waitForLettaCode(alive)) ? { ok: true } : { error: "The agents' server did not come back within 3 minutes." };
 }

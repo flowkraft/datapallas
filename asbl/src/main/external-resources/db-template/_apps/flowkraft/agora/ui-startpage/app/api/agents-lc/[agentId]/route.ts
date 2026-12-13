@@ -10,6 +10,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ age
     const detail = await agentDetail(agentId);
     return detail ? Response.json(detail) : Response.json({ error: `The agent '${agentId}' does not exist.` }, { status: 404 });
   } catch (e) {
-    return Response.json({ error: `Letta Code is not reachable: ${(e as Error)?.message || e}` }, { status: 502 });
+    return Response.json({ error: `The agents' server is not reachable: ${(e as Error)?.message || e}` }, { status: 502 });
   }
 }

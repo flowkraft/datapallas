@@ -150,7 +150,7 @@ export async function saveAgentEffort(agentId: string, level: string): Promise<v
   const c: any = getLettaCodeClient();
   const a: any = await withTimeout(c.agents.retrieve(agentId), 8000, "agents.retrieve");
   const levels = await levelsOf(handleOf(a));
-  if (!levels.includes(level)) throw new Error(levels.length ? `The model offers ${levels.join(", ")}, not "${level}".` : "Letta Code has no thinking level to choose for this model.");
+  if (!levels.includes(level)) throw new Error(levels.length ? `The model offers ${levels.join(", ")}, not "${level}".` : "There is no thinking level to choose for this model.");
   if (effortOf(a) !== level) await withTimeout(c.agents.update(agentId, { modelSettings: { reasoning_effort: level } }), 8000, "agents.update");
 }
 
@@ -232,7 +232,7 @@ export async function setDefaultModel(account: string, model: string, effort: st
   const handle = modelHandle(account, model.trim(), account);
   // an account with Letta Code's own provider runs the models Letta Code knows for it
   const p = accountDef(account).letta;
-  if (p && model.trim() && !(await catalogModels(p)).includes(model.trim())) throw new Error(`Letta Code does not know "${model.trim()}" for ${accountDef(account).label}: choose one of the list.`);
+  if (p && model.trim() && !(await catalogModels(p)).includes(model.trim())) throw new Error(`The agents' server does not know "${model.trim()}" for ${accountDef(account).label}: choose one of the list.`);
   const levels = await levelsOf(handle);
   if (effort && levels.length && !levels.includes(effort)) throw new Error(`${model.trim()} offers ${levels.join(", ")}, not "${effort}".`);
   const level = levels.length ? effort : null;

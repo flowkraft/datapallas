@@ -14,7 +14,7 @@ const agentsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((k): k i
 
 export async function GET() {
   try { return Response.json(await autoCompactView()); }
-  catch (e) { return Response.json({ error: `Letta Code is not reachable: ${(e as Error)?.message || e}` }, { status: 502 }); }
+  catch (e) { return Response.json({ error: `The agents' server is not reachable: ${(e as Error)?.message || e}` }, { status: 502 }); }
 }
 
 export async function POST(request: Request) {

@@ -84,7 +84,7 @@ export function judge(agent: string, raw: Raw | undefined, quietMs: number | nul
   if (working && !raw.tools && !raw.background && quiet > QUIET_WORKING_MS)
     return { ...base, state: "stuck", why: `${loopWords(raw.loop)} for ${min} min with no tool, no process, nothing written and no model call` };
   if (!holder && !working && !raw.runIds.length && refused && now - refused.at < REFUSED_WINDOW_MS && quiet > 90_000)
-    return { ...base, state: "stuck", why: `Letta Code refuses new turns ("already has an active run"${refused.runId ? ` ${refused.runId}` : ""}) but nothing has moved for ${min} min` };
+    return { ...base, state: "stuck", why: `The agents' server refuses new turns ("already has an active run"${refused.runId ? ` ${refused.runId}` : ""}) but nothing has moved for ${min} min` };
   if (raw.loop === "WAITING_ON_APPROVAL") return { ...base, state: "waiting", why: "waiting for an approval" };
   if (working || raw.runIds.length) return { ...base, state: "working", why: loopWords(raw.loop) };
   return { ...base, state: "idle", why: "idle" };

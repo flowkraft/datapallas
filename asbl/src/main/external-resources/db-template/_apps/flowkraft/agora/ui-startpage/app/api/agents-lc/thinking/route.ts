@@ -25,6 +25,6 @@ export async function GET(request: NextRequest) {
     }));
     return Response.json({ agents: Object.fromEntries(rows.filter(([, v]) => v)) });
   } catch (e) {
-    return Response.json({ error: `Letta Code is not reachable: ${(e as Error)?.message || e}` }, { status: 502 });
+    return Response.json({ error: `The agents' server is not reachable: ${(e as Error)?.message || e}` }, { status: 502 });
   }
 }

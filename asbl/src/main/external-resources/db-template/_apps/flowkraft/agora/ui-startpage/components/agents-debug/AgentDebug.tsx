@@ -87,7 +87,7 @@ function Messages({ d, onChanged }: { d: Debug; onChanged: () => void }) {
   };
   return (
     <Section id="debug-messages" title={`Messages in context${data ? ` (${data.inContext})` : ""}`} right={<button type="button" className="btn btn-xs btn-outline btn-error" data-testid="history-clean" onClick={() => setClean(true)}>Clean older messages…</button>}>
-      {!d.inContextKnown && <p className="text-xs text-base-content/60" data-testid="messages-in-context-unknown">Letta Code did not say which messages are in context: the newest ones are shown.</p>}
+      {!d.inContextKnown && <p className="text-xs text-base-content/60" data-testid="messages-in-context-unknown">The agents&apos; server did not say which messages are in context: the newest ones are shown.</p>}
       <input type="search" className="input input-bordered input-sm w-full" placeholder="Search what the messages say" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="messages-search" />
       {error && <div className="text-error text-xs" data-testid="messages-error">{error}</div>}
       <div className="divide-y divide-base-300" data-testid="debug-messages-list">
@@ -173,13 +173,13 @@ function Sources({ d }: { d: Debug }) {
   const tools = d.tools?.tools ?? [];
   return (
     <Section id="debug-sources" title="Sources">
-      <div className="text-sm"><b>System prompt</b> (Letta Code&apos;s, ≈ {short(Math.round((d.baseSystem?.length ?? 0) / 4))} tokens) <button type="button" className="btn btn-xs btn-ghost" onClick={() => setOpen("system")} data-testid="sources-system">Show</button></div>
+      <div className="text-sm"><b>System prompt</b> (built in, ≈ {short(Math.round((d.baseSystem?.length ?? 0) / 4))} tokens) <button type="button" className="btn btn-xs btn-ghost" onClick={() => setOpen("system")} data-testid="sources-system">Show</button></div>
       <div className="text-sm"><b>Memory files</b> ({d.memory?.length ?? 0})
         <ul className="text-xs ml-4 list-disc" data-testid="sources-memory">{d.memory?.map((m) => <li key={m.name}>{m.name} <span className="text-base-content/60" data-testid="sources-memory-size">≈ {short(Math.round(m.size / 4))}{m.system ? " · system" : ""}</span></li>)}</ul></div>
       <div className="text-sm"><b>Skills</b> ({d.skills?.length ?? 0})
         <ul className="text-xs ml-4 list-disc" data-testid="sources-skills">{d.skills?.map((s) => <li key={s.name}>{s.name} <span className="text-base-content/60">{s.description}</span></li>)}</ul></div>
       <div className="text-sm"><b>Tools</b> ({tools.length}){d.tools ? <span className="text-xs text-base-content/60"> · as offered on {when(d.tools.at)}</span> : <span className="text-xs text-base-content/60"> · {d.usageLog === false ? "the key-proxy's usage log is not reachable" : "no request of this agent seen yet"}</span>} {tools.length > 0 && <button type="button" className="btn btn-xs btn-ghost" onClick={() => setOpen("tools")} data-testid="sources-tools">Show</button>}</div>
-      {open === "system" && <Modal testId="sources-system-modal" title="System prompt" wide onClose={() => setOpen(null)}><CopyBlock label="Letta Code's system prompt" text={d.baseSystem ?? ""} /></Modal>}
+      {open === "system" && <Modal testId="sources-system-modal" title="System prompt" wide onClose={() => setOpen(null)}><CopyBlock label="The built-in system prompt" text={d.baseSystem ?? ""} /></Modal>}
       {open === "tools" && <Modal testId="sources-tools-modal" title="Tools" wide onClose={() => setOpen(null)}>{tools.map((t) => <div key={t.name} className="mb-2" data-testid="sources-tool" data-tool={t.name}><b>{t.name}</b> <span className="text-xs text-base-content/60">≈ {short(Math.round(t.chars / 4))} tokens</span><pre className="text-xs whitespace-pre-wrap bg-base-200 rounded p-2 max-h-40 overflow-auto">{t.description}</pre></div>)}</Modal>}
       {(d.reminders?.length ?? 0) > 0 && <div className="text-sm" data-testid="sources-reminders"><b>Harness reminders in the messages</b><ul className="text-xs ml-4 list-disc">{d.reminders!.map((r) => <li key={r.kind}>{r.kind} × {r.n}</li>)}</ul></div>}
     </Section>
@@ -222,7 +222,7 @@ export function ModelContextCard({ d, onChanged }: { d: Debug; onChanged: () => 
       <div className="text-sm" data-testid="debug-context-size">
         {d.context ? <>Actual: <b>{short(d.context.used)}</b>{limit ? <> of {short(limit)} ({d.context.pct ?? 0} %)</> : null} <span className="text-xs text-base-content/60">· {d.context.fromCompaction ? "after its last compaction" : "its last model call"}, {ago(d.context.at)}</span></> : "No model call yet."}
         {d.newborn && <div className="text-xs mt-1" data-testid="debug-newborn">Newborn: {d.newborn.measured ? <>measured {short(d.newborn.measured.tokens)}</> : <>≈ {short(d.newborn.tokens)}</>} (system prompt {short(d.newborn.parts.system)} + memory {short(d.newborn.parts.memory)} + skills {short(d.newborn.parts.skills)} + tools {short(d.newborn.parts.tools)})</div>}
-        <div className="text-xs" data-testid="debug-autocompact">Auto Compact: {d.threshold ? <>at {short(d.threshold)} ({SOURCE[d.compactSource ?? ""] ?? "window − Letta Code's reserve"}; window {short(d.window ?? 0)} − Letta Code&apos;s reserve {short((d.window ?? 0) - d.threshold)}{d.modelWindow ? <>, the model holds {short(d.modelWindow)}</> : null})</> : "the window is not known"}. Changed on Team &amp; AI Settings, AI Providers, Auto Compact (Context).</div>
+        <div className="text-xs" data-testid="debug-autocompact">Auto Compact: {d.threshold ? <>at {short(d.threshold)} ({SOURCE[d.compactSource ?? ""] ?? "window − compaction reserve"}; window {short(d.window ?? 0)} − compaction reserve {short((d.window ?? 0) - d.threshold)}{d.modelWindow ? <>, the model holds {short(d.modelWindow)}</> : null})</> : "the window is not known"}. Changed on Team &amp; AI Settings, AI Providers, Auto Compact (Context).</div>
       </div>
       {d.context && limit ? <progress className={`progress ${(d.context.pct ?? 0) >= 90 ? "progress-error" : "progress-primary"} w-full`} value={d.context.pct ?? 0} max={100} /> : null}
     </Section>
@@ -231,7 +231,7 @@ export function ModelContextCard({ d, onChanged }: { d: Debug; onChanged: () => 
 
 /** The agent page's Debug tab (the data from useAgentDebug; `onChanged` reads it again). */
 export default function AgentDebug({ d, onChanged }: { d: Debug; onChanged: () => void }) {
-  if (!d.created) return <p className="text-sm text-base-content/60" id="agent-debug" data-testid="agent-debug-not-created">Not on Letta Code yet: the sync creates it.</p>;
+  if (!d.created) return <p className="text-sm text-base-content/60" id="agent-debug" data-testid="agent-debug-not-created">Not created yet: the sync creates it.</p>;
   return (
     <div className="flex flex-col gap-6" id="agent-debug">
       <div className="flex justify-end -mb-3"><button type="button" className="btn btn-sm" onClick={onChanged} data-testid="debug-refresh">Refresh</button></div>

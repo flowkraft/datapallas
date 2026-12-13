@@ -20,7 +20,7 @@ export function SyncStatus({ sync }: { sync: SyncStatusView | null }) {
     return (
       <div id="agents-sync-status" className={`${box} border-base-300 bg-base-200/50 text-base-content/70`}>
         <span className="loading loading-spinner loading-xs mr-2" />
-        Waiting for Letta Code to start. The agents are created or refreshed as soon as it is ready.
+        Getting the agents ready…
       </div>
     );
   if (sync.phase === "syncing")

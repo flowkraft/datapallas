@@ -637,7 +637,7 @@ export function ChatAgentPage({ config: cfg }: { config: ChatAgentConfig }) {
                             <div id={isLastAssistant ? "chat-last-error" : `chat-error-${msg.id}`} data-testid="chat-message-error" data-kind="not-set-up" className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
                               <div className="text-base font-semibold">{cfg.name} isn&apos;t set up yet</div>
                               <div className="mt-1 text-amber-800">
-                                The Agora sets its agents up by itself as soon as Letta Code is ready, a minute or two after the
+                                The Agora sets its agents up by itself, a minute or two after the
                                 Agora starts. The Agents page shows how far it got; the settings gear →{" "}
                                 <span className="font-medium">Team &amp; AI Settings</span> → <span className="font-medium">AI Providers</span> is where you connect the account the agents use.
                               </div>

@@ -289,7 +289,7 @@ export async function compactWhenIdle(known: KnownAgent): Promise<void> {
       console.log(`[auto-compact] ${key}: compacting in the quiet time (${now.used} of ${now.point})`);
       const conv = await lifelongConversationId(known.id);
       const r: any = await withClient((c) => c.request("conversation_compact", { conversation_id: conv, body: { agent_id: known.id } }, { timeoutMs: 300_000 }));
-      if (!r?.success) throw new Error(r?.error || "Letta Code refused the compaction");
+      if (!r?.success) throw new Error(r?.error || "The agents' server refused the compaction");
       console.log(`[auto-compact] ${key}: compacted`);
     }, { label: "compacting its conversation" });
   } catch (e: any) {

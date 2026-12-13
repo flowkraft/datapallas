@@ -56,7 +56,7 @@ export async function buildMap(io: MemoryIo = realIo): Promise<SkillsMapData> {
   const stored: Record<string, Awaited<ReturnType<typeof storedState>> | null> = {};
   for (const def of defs) {
     const agentId: string | undefined = (await agentRecordOf(def.key).catch(() => undefined))?.id;
-    if (!agentId) { agents.push({ key: def.key, agentId: null, error: "not on Letta Code yet: the sync creates it" }); stored[def.key] = null; continue; }
+    if (!agentId) { agents.push({ key: def.key, agentId: null, error: "not created yet: the sync creates it" }); stored[def.key] = null; continue; }
     try { stored[def.key] = await storedState(agentId, io, catalog.map((c) => c.name)); agents.push({ key: def.key, agentId }); }
     catch (e) { agents.push({ key: def.key, agentId, error: (e as Error)?.message || String(e) }); stored[def.key] = null; }
   }

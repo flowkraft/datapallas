@@ -50,7 +50,7 @@ const keyOf = (s: string) => s.replace(/^letta:/, "").trim().toLowerCase();
 export const HELD = { retryMs: 5000, releaseAfterMs: 120_000, maxMs: 600_000 };
 
 const NOT_PROVISIONED =
-  "The AI agents are not created yet: the Agora creates them by itself once Letta Code is ready. Open the Agents page to see how far it is.";
+  "The AI agents are not created yet: the Agora is getting them ready. Open the Agents page to see how far it is.";
 
 const zeroUsage = (): Usage => ({ prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 });
 const json = (status: number, body: unknown) => Response.json(body, { status });
@@ -214,7 +214,7 @@ export async function handleChatCompletions(req: Request, pathAgent: string): Pr
 
   let known: KnownAgent | null;
   try { known = await findKnownAgentByKey(agentKey); }
-  catch (e: any) { log(502); return sendError(502, `Letta Code is not reachable: ${e?.message || e}`, "server_error", "agent_server_unreachable"); }
+  catch (e: any) { log(502); return sendError(502, `The agents' server is not reachable: ${e?.message || e}`, "server_error", "agent_server_unreachable"); }
   // a registry agent Letta Code does not have yet: the hub's sync has not created it (it runs by itself at every start)
   if (!known) { log("not provisioned"); return sendError(400, NOT_PROVISIONED, "invalid_request_error", "AGENTS_NOT_PROVISIONED"); }
 

@@ -50,7 +50,7 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
     case "thinking": case "model": { // for this call or meeting only: the agent's own again drops the choice (roomChoices.ts)
       if (!live.agents.includes(who)) return no(`That agent is not in this ${live.kind}.`, 409);
       const a = await agentRecordOf(who).catch(() => undefined);
-      if (!a) return no("That agent is not on Letta Code yet.", 409);
+      if (!a) return no("That agent is not created yet.", 409);
       const r = b.action === "model" ? await chooseModel(live.choices, who, a, String(b.model ?? "").slice(0, 200)) : await chooseLevel(live.choices, who, a, String(b.level ?? "").slice(0, 20));
       if (typeof r === "string") return no(r);
       if (live.kind === "call") keepForContinue(live.room, who, live.choices.of(who));
@@ -87,7 +87,7 @@ export async function roomAction(b: Record<string, unknown>): Promise<{ status: 
 async function chooseLevel(choices: RoomChoices, who: string, a: any, level: string): Promise<{ level: string } | string> {
   const c = choices.of(who);
   const levels = c?.model ? c.model.levels : await levelsOf(handleOf(a));
-  if (!levels.includes(level)) return levels.length ? `The model offers ${levels.join(", ")}, not "${level}".` : "Letta Code has no thinking level to choose for this model.";
+  if (!levels.includes(level)) return levels.length ? `The model offers ${levels.join(", ")}, not "${level}".` : "There is no thinking level to choose for this model.";
   choices.set(who, { model: c?.model ?? null, level: !c?.model && level === effortOf(a) ? null : level });
   return { level };
 }

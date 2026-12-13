@@ -38,7 +38,7 @@ export async function cleanAgent(action: CleanAction, key: string, apply: boolea
       return { key, rewrite: p.rewrite.length, remove: p.remove.length, same: p.same, applied: p.applied, wiped: !!p.wiped };
     }
     const a = await agentRecordOf(key, 0);
-    if (!a) throw new Error("not on Letta Code yet");
+    if (!a) throw new Error("not created yet");
     const work = async (): Promise<CleanRow> => {
       if (action === "helpers") return { key, ...(await deleteHelpers(a.id, apply, apply && wipe)) };
       const r = wipeAllConversations(a.id, apply);

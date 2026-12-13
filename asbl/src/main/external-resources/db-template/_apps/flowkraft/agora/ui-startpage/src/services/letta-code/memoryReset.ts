@@ -25,7 +25,7 @@ export async function resetMemory(key: string, apply: boolean, wipe = false): Pr
   const def = getAgentDef(key);
   if (!def) throw new Error(`There is no agent "${key}".`);
   const known = await findKnownAgentByKey(key);
-  if (!known) throw new Error(`"${key}" is not on the Letta Code App Server yet: the sync creates it.`);
+  if (!known) throw new Error(`"${key}" is not created yet: the sync creates it.`);
   const agentId = known.id;
   const work = async (): Promise<ResetPlan> => {
     const seed = agentSeedFiles(def);

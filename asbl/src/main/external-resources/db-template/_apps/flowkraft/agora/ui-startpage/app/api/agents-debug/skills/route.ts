@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   if (!changes.length) return Response.json({ error: 'No change was asked for.' }, { status: 400 });
   try {
     const a = await agentRecordOf(def.key, 0);
-    if (!a) return Response.json({ error: `${def.displayName} is not on Letta Code yet.` }, { status: 404 });
+    if (!a) return Response.json({ error: `${def.displayName} is not created yet.` }, { status: 404 });
     return Response.json({ agent: def.key, apply: b.apply === true, results: await applySkillChanges(def, a.id, changes, b.apply === true) });
   } catch (e) { return fail(e); }
 }

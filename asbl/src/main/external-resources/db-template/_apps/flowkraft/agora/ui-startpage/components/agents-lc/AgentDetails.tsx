@@ -103,7 +103,7 @@ export function AgentStatusBanner({ agent, name }: { agent: string; name: string
 
 /** The Details tab. `d`: the Debug data (skills, tools, the model card), null while it loads or when it could not be read (`debugError`). */
 export function AgentDetailsTab({ a, d, debugError, onChanged }: { a: AgentDetail; d: Debug | null; debugError: string; onChanged: () => void }) {
-  if (!a.created) return <p id="agent-details-not-created" className="text-sm text-base-content/60">The agent is not created yet: the hub creates it once Letta Code is ready.</p>;
+  if (!a.created) return <p id="agent-details-not-created" className="text-sm text-base-content/60">The agent is not created yet: the Agora creates it by itself.</p>;
   const loading = debugError ? <span className="text-sm text-error" data-testid="agent-details-debug-error">{debugError}</span> : <span className="loading loading-dots loading-sm" data-testid="agent-details-loading" />;
   const tools = d?.tools?.tools ?? [];
   const files = [...a.memory].sort((x, y) => rank(x.path) - rank(y.path) || x.path.localeCompare(y.path));

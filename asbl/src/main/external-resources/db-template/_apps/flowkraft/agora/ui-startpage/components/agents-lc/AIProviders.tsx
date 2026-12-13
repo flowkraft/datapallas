@@ -209,8 +209,8 @@ export function AIProviders() {
     void loadAgents();
     if (r.reconnected.ok) toast.success(`${m.label ?? m.name} is the default now${r.level ? `, thinking ${capital(r.level)}` : ""}. Assign to agents gives it to them.`);
     else {
-      toast.warning(`Letta Code could not be connected again (${r.reconnected.error}). Restarting it...`);
-      toast[(await restartLettaCode()) ? "success" : "error"]("Letta Code restarts with the new model; the agents are set up again when it is ready.");
+      toast.warning(`The agents' server could not be connected again (${r.reconnected.error}). Restarting it...`);
+      toast[(await restartLettaCode()) ? "success" : "error"]("The agents' server restarts with the new model; the agents are set up again when it is ready.");
     }
   };
   const saveEffort = async (level: string) => {

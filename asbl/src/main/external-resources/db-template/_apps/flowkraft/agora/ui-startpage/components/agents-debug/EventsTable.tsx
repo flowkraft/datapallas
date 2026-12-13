@@ -53,7 +53,7 @@ function WarningBox({ e }: { e: EventItem }) {
   const w = e.warning!;
   return (
     <div className="alert alert-warning py-2 text-xs" data-testid="compaction-warning">
-      {nameOf(e.agent)} compacted from {short(w.size)} ({w.basis === "request" ? "the whole request" : "the chat history"}), past its Auto Compact point of {short(w.threshold)}: the request before it was bigger than the point Letta Code compacts at (a long tool result, or the window changed since).
+      {nameOf(e.agent)} compacted from {short(w.size)} ({w.basis === "request" ? "the whole request" : "the chat history"}), past its Auto Compact point of {short(w.threshold)}: the request before it was bigger than the point the agents&apos; server compacts at (a long tool result, or the window changed since).
     </div>
   );
 }
@@ -96,7 +96,7 @@ export default function EventsTable({ mode, agent, active = true, testId }: { mo
           <table className="table table-sm">
             <thead>
               {mode === "tools" && <tr><th className="w-48">Date/Time</th><th className="w-40">Tool</th><th className="w-24">Result</th><th>Brief Description</th></tr>}
-              {mode === "compactions" && <tr><th className="w-48">Date/Time</th><th title="Letta Code's own count: the chat history only">Chat history before</th><th title="After, as Letta Code recorded it; ~ marks an estimate">After</th><th>Reduction</th><th>Messages</th><th title="The whole request of the model call before it and after it">Whole context</th></tr>}
+              {mode === "compactions" && <tr><th className="w-48">Date/Time</th><th title="As the agents' server counts it: the chat history only">Chat history before</th><th title="After, as the agents' server recorded it; ~ marks an estimate">After</th><th>Reduction</th><th>Messages</th><th title="The whole request of the model call before it and after it">Whole context</th></tr>}
               {mode === "events" && <tr><th className="w-48">Date/Time</th><th className="w-40">Agent</th><th className="w-40">Type</th><th>Brief Description</th></tr>}
             </thead>
             <tbody>

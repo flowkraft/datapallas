@@ -92,7 +92,7 @@ function Newborn({ nb, limit, main }: { nb: NonNullable<GlanceRow["newborn"]>; l
   const parts = [["system prompt", k(nb.parts.system)], ["memory", k(nb.parts.memory)], ["skills", k(nb.parts.skills)], ["tools", k(nb.parts.tools)]] as const;
   const sum = parts.reduce((s, [, t]) => s + t, 0), estimate = sum * 100;
   const m = nb.measured, tokens = m ? m.tokens : estimate, pct = limit ? Math.min(100, Math.round((tokens / limit) * 100)) : null;
-  const title = `${m ? `Measured: what the model counted for the first request after the last fresh start (${when(m.at)}, ${m.model ?? "model"}). ` : ""}Estimate: rebuilt from the parts, characters ÷ 4. System prompt = Letta Code's; memory = the memory files; skills = ours and Letta Code's; tools = the tool definitions.`;
+  const title = `${m ? `Measured: what the model counted for the first request after the last fresh start (${when(m.at)}, ${m.model ?? "model"}). ` : ""}Estimate: rebuilt from the parts, characters ÷ 4. System prompt = the built-in one; memory = the memory files; skills = ours and the built-in ones; tools = the tool definitions.`;
   return (
     <div className={main ? "" : "mt-2"} title={title} data-testid="glance-newborn">
       <div className="text-xs">{m ? "" : "≈"}{short(tokens)}{m ? <span className="text-base-content/60"> measured</span> : null}{limit ? <> of {short(limit)} <span className="text-base-content/60">({pct} %)</span></> : null}</div>
@@ -122,7 +122,7 @@ export function ClearStuckRun({ agent }: { agent: string }) {
       {step === "sure" && <Sure testId="clear-stuck-sure" onYes={run} onNo={() => setStep("idle")} />}
       {step === "working" && <span className="inline-flex items-center gap-1" data-testid="clear-stuck-working"><span className="loading loading-spinner loading-xs" />Clearing …</span>}
       {step === "freed" && <span className="text-success" data-testid="clear-stuck-freed">The run is cleared.</span>}
-      {step === "still" && <span className="text-error" data-testid="clear-stuck-still">Still stuck{still?.why ? ` (${still.why})` : ""}. Restart Letta Code: <RestartLettaCode busyNames={still?.working.length ? still.working : undefined} /></span>}
+      {step === "still" && <span className="text-error" data-testid="clear-stuck-still">Still stuck{still?.why ? ` (${still.why})` : ""}. Restart the agents&apos; server: <RestartLettaCode busyNames={still?.working.length ? still.working : undefined} /></span>}
       {err && <span className="text-error" data-testid="clear-stuck-error">{err}</span>}
     </div>
   );
@@ -154,7 +154,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
       {rows && (
         <div className="overflow-x-auto">
           <table className="table table-sm">
-            <thead><tr><th className="w-60" title="Live, every 2 s">Agent</th><th>Model</th><th className="min-w-60" title="Tokens of its last model call (actual) and what a newborn agent carries, against the point where Letta Code compacts">Context</th><th title="Tool calls in the stored history, and how many reported an error">Tool calls</th><th>Last run</th></tr></thead>
+            <thead><tr><th className="w-60" title="Live, every 2 s">Agent</th><th>Model</th><th className="min-w-60" title="Tokens of its last model call (actual) and what a newborn agent carries, against the point where the agents' server compacts">Context</th><th title="Tool calls in the stored history, and how many reported an error">Tool calls</th><th>Last run</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const l = live?.rows.get(r.key);
@@ -168,7 +168,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
                         <StatusBadge r={r} l={l} />
                         {r.dormant && <span className="badge badge-sm badge-ghost" title="Only /chat2pythia, typed by the user, reaches her">dormant</span>}
                       </div>
-                      {!r.created && <div className="text-xs text-base-content/60 mt-1">not on Letta Code yet: the sync creates it</div>}
+                      {!r.created && <div className="text-xs text-base-content/60 mt-1">not created yet: the sync creates it</div>}
                       <StatusDetail l={l} now={live?.at ?? 0} />
                       {l?.state === "stuck" && <ClearStuckRun agent={r.key} />}
                     </td>
@@ -183,7 +183,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
                         <div className="text-xs font-bold mt-1" title={`measured ${when(r.ctx.at)}`}>Actual: {r.ctx.fromCompaction ? "after its last compaction" : "its last model call"}<span className="font-normal text-base-content/60"> · {ago(r.ctx.at)}</span></div>
                       </div> : !r.newborn ? <span className="text-xs text-base-content/60">no request yet</span> : null}
                       {r.newborn && <Newborn nb={r.newborn} limit={limit} main={!(r.ctx && r.ctx.used > 0 && limit)} />}
-                      <div className="text-xs mt-1" data-testid="glance-autocompact" data-source={r.autoCompact.source ?? ""} title="Set on Team & AI Settings, AI Providers, Auto Compact (Context), or with /autocompact in a chat">Auto Compact: {r.autoCompact.threshold ? <>at {short(r.autoCompact.threshold)} <span className="text-base-content/60">({SOURCE[r.autoCompact.source ?? ""] ?? "window − Letta Code's reserve"}{r.autoCompact.modelWindow ? ` · model window ${short(r.autoCompact.modelWindow)}` : ""})</span></> : "window not known"}</div>
+                      <div className="text-xs mt-1" data-testid="glance-autocompact" data-source={r.autoCompact.source ?? ""} title="Set on Team & AI Settings, AI Providers, Auto Compact (Context), or with /autocompact in a chat">Auto Compact: {r.autoCompact.threshold ? <>at {short(r.autoCompact.threshold)} <span className="text-base-content/60">({SOURCE[r.autoCompact.source ?? ""] ?? "window − compaction reserve"}{r.autoCompact.modelWindow ? ` · model window ${short(r.autoCompact.modelWindow)}` : ""})</span></> : "window not known"}</div>
                       <div className="text-xs" data-testid="glance-compactions">Compactions: {r.compactions}{r.lastCompaction ? <span className="text-base-content/60"> · last {ago(r.lastCompaction)}</span> : null}</div>
                     </td>
                     <td className="text-xs whitespace-nowrap align-top" title={r.lastToolCall ? `last: ${when(r.lastToolCall)}` : ""} data-testid="glance-tools">{r.toolCalls}{r.failed ? <span className="badge badge-sm badge-error ml-2">{r.failed} failed</span> : null}</td>

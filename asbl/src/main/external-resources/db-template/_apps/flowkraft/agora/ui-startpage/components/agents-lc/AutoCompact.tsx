@@ -110,7 +110,7 @@ export function AutoCompact() {
           </button>
         </div>
         <p className="text-xs text-base-content/60">
-          Once an agent&apos;s context passes this size, Letta Code summarizes the older part of its conversation (the model&apos;s own window does not change); when an agent
+          Once an agent&apos;s context passes this size, the older part of its conversation is summarized (the model&apos;s own window does not change); when an agent
           is nearly there, it is done while the agent is idle, so the next answer does not wait. A model that costs more for long requests has its own default:
           Claude Haiku costs 5× above 100K tokens, so an agent on it compacts at 95K unless the global value is lower or it has its own value. Sizes: 150k, 150000,
           1m (at least {short(v.min)}). <code>/autocompact</code> in any chat, call or meeting does the same (<code>/autocompact help</code>).
