@@ -1,5 +1,7 @@
 import { NextRequest } from 'next/server';
-import { chat2dbHeaders, chat2dbReadyFor, chat2dbUrl, refuseUnlessAllowed, usernameOf } from '@/lib/chat2db-access';
+import {
+  chat2dbForgotTheDatabase, chat2dbHeaders, chat2dbUrl, connectInChat2db, firstFrameOf, refuseUnlessAllowed, usernameOf,
+} from '@/lib/chat2db-access';
 import { errorAnswer } from '@/lib/error-answer';
 import { CHAT2DB_BEING_PREPARED } from '@/lib/chat/errors';
 
@@ -22,7 +24,9 @@ import { CHAT2DB_BEING_PREPARED } from '@/lib/chat/errors';
  * that") apart from everybody else's. A failure answers {error, message}.
  *
  * While the Chat2DB service does not answer yet (it is set up after the Agora, with the agents), the question gets
- * CHAT2DB_BEING_PREPARED at once; the database it names is connected in Chat2DB first when needed (chat2dbReadyFor).
+ * CHAT2DB_BEING_PREPARED at once. When Chat2DB's stream begins with "not open in Chat2DB" (it was restarted, its idle
+ * sweep forgot the database, or Connect was pressed before it answered), the database is connected in Chat2DB and the
+ * question asked once more (lib/chat2db-access.ts, connectInChat2db). Otherwise only POST /api/ask/stream goes to Chat2DB.
  */
 export async function POST(request: NextRequest) {
   try {
@@ -33,12 +37,11 @@ export async function POST(request: NextRequest) {
       const refusal = await refuseUnlessAllowed(request, connectionId);
       if (refusal) return refusal;
     }
-    const notReady = await chat2dbReadyFor(connectionId);
-    if (notReady) return notReady;
 
-    const res = await fetch(`${chat2dbUrl()}/api/ask/stream`, {
+    const user = await usernameOf(request);
+    const ask = () => fetch(`${chat2dbUrl()}/api/ask/stream`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-DataPallas-User': await usernameOf(request), ...chat2dbHeaders() },
+      headers: { 'Content-Type': 'application/json', 'X-DataPallas-User': user, ...chat2dbHeaders() },
       body: JSON.stringify({
         question: body?.question,
         sendSchema: body?.sendSchema,
@@ -48,14 +51,26 @@ export async function POST(request: NextRequest) {
       signal: request.signal,
     });
 
-    if (!res.ok || !res.body) {
-      const status = res.status || 502;
-      const answer = await res.json().catch(() => null);
-      return errorAnswer(status, typeof answer?.message === 'string' ? answer.message : `Chat2DB answered ${status}`);
+    let res = await ask();
+    if (!res.ok || !res.body) return await failed(res);
+    let stream: ReadableStream<Uint8Array> = res.body;
+
+    if (connectionId) {
+      const { first, stream: whole } = await firstFrameOf(res.body);
+      stream = whole;
+      if (chat2dbForgotTheDatabase(first)) {
+        await whole.cancel().catch(() => undefined);
+        const connected = await connectInChat2db(connectionId);
+        if (connected === 'unreachable') return errorAnswer(503, CHAT2DB_BEING_PREPARED);
+        if (connected !== 'connected') return connected;
+        res = await ask();
+        if (!res.ok || !res.body) return await failed(res);
+        stream = res.body;
+      }
     }
 
     // Pass the upstream SSE stream straight through to the browser.
-    return new Response(res.body, {
+    return new Response(stream, {
       headers: {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
@@ -67,7 +82,14 @@ export async function POST(request: NextRequest) {
     if (e instanceof Error && e.name === 'AbortError') {
       return new Response(null, { status: 499 });
     }
-    // it stopped answering since the check above (restarted): still being prepared
+    // Chat2DB does not answer: it is still being set up after the Agora, or it is restarting
     return errorAnswer(503, CHAT2DB_BEING_PREPARED);
   }
+}
+
+/** Chat2DB's failed answer, as {error, message}. */
+async function failed(res: Response): Promise<Response> {
+  const status = res.status || 502;
+  const answer = await res.json().catch(() => null);
+  return errorAnswer(status, typeof answer?.message === 'string' ? answer.message : `Chat2DB answered ${status}`);
 }

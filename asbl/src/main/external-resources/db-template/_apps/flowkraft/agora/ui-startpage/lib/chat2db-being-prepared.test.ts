@@ -1,6 +1,8 @@
-// /chat2db while the Chat2DB service is still being prepared (it is set up after the Agora, with the agents): Connect asks only DataPallas
-// and succeeds without it; asking Athena gives CHAT2DB_BEING_PREPARED at once; once it answers, a first question connects its database
-// in Chat2DB, then the answer streams. DataPallas and Chat2DB are stood in for by two small HTTP servers.
+// /chat2db while the Chat2DB service is still being prepared (it is set up after the Agora, with the agents): Connect succeeds with
+// DataPallas's answer; asking Athena gives CHAT2DB_BEING_PREPARED at once. Once it answers: a question whose database Chat2DB has not
+// connected is told so in its first frame, connected, then asked again; Connect connects it there; and while all is well only the
+// requests of contracts/chat2db/routes.txt go to Chat2DB (no health check). DataPallas and Chat2DB are stood in for by two small HTTP
+// servers; the Chat2DB one answers a question about a database it has not connected as chat2db.py does.
 // Run from ui-startpage/: node node_modules/tsx/dist/cli.mjs --test lib/chat2db-being-prepared.test.ts
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -43,6 +45,11 @@ const startChat2db = async () => {
     if (req.url === "/api/connect") { connectedInChat2db = [...connectedInChat2db, JSON.parse(body).connectionId]; return sendJson(res, 200, { connected: true }); }
     if (req.url === "/api/ask/stream") {
       res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const asked: unknown = JSON.parse(body).connectionId;
+      if (typeof asked === "string" && !connectedInChat2db.includes(asked)) {
+        const message = `The connection '${asked}' is not open in Chat2DB (it was restarted). Press Connect again.`;
+        return res.end(`data: ${JSON.stringify({ type: "error", message })}\n\ndata: [DONE]\n\n`);
+      }
       return res.end(`data: ${JSON.stringify({ type: "delta", text: "There are 91 customers." })}\n\ndata: ${JSON.stringify({ type: "done" })}\n\ndata: [DONE]\n\n`);
     }
     return sendJson(res, 404, { detail: "no such route" });
@@ -78,13 +85,36 @@ test("Chat2DB up: a first question connects its database in Chat2DB, then the an
   const { POST: ask } = await import("../app/api/chat2db/route");
   const first = await ask(post("/api/chat2db", { question: "How many customers?", connectionId: "northwind" }));
   assert.equal(first.status, 200);
-  assert.match(await first.text(), /There are 91 customers\./);
-  assert.deepEqual(chat2dbSaw, ["GET /api/health", "POST /api/connect northwind", "POST /api/ask/stream"]);
+  const answer = await first.text();
+  assert.match(answer, /There are 91 customers\./);
+  assert.doesNotMatch(answer, /not open in Chat2DB/, "the forgotten-database frame is never passed on");
+  assert.deepEqual(chat2dbSaw, ["POST /api/ask/stream", "POST /api/connect northwind", "POST /api/ask/stream"]);
   chat2dbSaw.length = 0;
   const next = await ask(post("/api/chat2db", { question: "And orders?", connectionId: "northwind" }));
   assert.equal(next.status, 200);
-  await next.text();
-  assert.deepEqual(chat2dbSaw, ["GET /api/health", "POST /api/ask/stream"], "already connected there: not connected again");
+  assert.match(await next.text(), /There are 91 customers\./);
+  assert.deepEqual(chat2dbSaw, ["POST /api/ask/stream"], "already connected there: only the question, as the contract says");
+});
+
+test("Chat2DB up: after it forgot the database (a restart, its idle sweep), the question connects it again", async () => {
+  const { POST: ask } = await import("../app/api/chat2db/route");
+  connectedInChat2db = [];
+  chat2dbSaw.length = 0;
+  const r = await ask(post("/api/chat2db", { question: "How many customers?", connectionId: "northwind" }));
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /There are 91 customers\./);
+  assert.deepEqual(chat2dbSaw, ["POST /api/ask/stream", "POST /api/connect northwind", "POST /api/ask/stream"]);
+});
+
+test("Chat2DB up: Connect connects the database in Chat2DB, with only its id", async () => {
+  const { POST: connect } = await import("../app/api/chat2db/connect/route");
+  connectedInChat2db = [];
+  chat2dbSaw.length = 0;
+  const ok = await connect(post("/api/chat2db/connect", { connectionId: "northwind" }));
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await ok.json(), { connected: true, connectionId: "northwind" });
+  assert.deepEqual(chat2dbSaw, ["POST /api/connect northwind"]);
+  assert.deepEqual(connectedInChat2db, ["northwind"]);
 });
 
 test("the chat pages show each sentence as it is, calmly", async () => {

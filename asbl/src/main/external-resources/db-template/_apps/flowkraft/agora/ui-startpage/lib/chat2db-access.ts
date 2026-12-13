@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { NextRequest } from 'next/server';
 import { errorAnswer, messageOf } from '@/lib/error-answer';
-import { CHAT2DB_BEING_PREPARED } from '@/lib/chat/errors';
 
 /**
  * What the Chat2DB routes ask DataPallas before they forward anything to the Chat2DB sidecar:
@@ -108,38 +107,81 @@ async function askDataPallas(
 export const chat2dbUrl = () => process.env.CHAT2DB_URL || 'http://datapallas-agora-ch2db:8888';
 
 /**
- * Before a question goes to Athena on /chat2db: the Chat2DB service answers, and has the database the question names connected. Null
- * when it is so, else the answer to send.
+ * Connects a database in Chat2DB: POST /api/connect with only its id, the request contracts/chat2db/routes.txt agrees (Chat2DB asks
+ * DataPallas itself what the database is). 'connected'; 'unreachable' while the Chat2DB service does not answer yet (it is set up
+ * after the Agora, with the agents, DataPallas's AgoraBackgroundSetup, so on a first start it can take minutes); else Chat2DB's
+ * refusal, as the answer to send.
  *
- * Chat2DB is set up after the Agora, with the agents (DataPallas's AgoraBackgroundSetup), so on a first start it can take minutes:
- * while it does not answer, the question gets CHAT2DB_BEING_PREPARED at once. Connect asks only DataPallas
- * (app/api/chat2db/connect/route.ts), as /chat2mnemo's does, so it works before Chat2DB is there; the database is connected in
- * Chat2DB here, at the first question that needs it, and again whenever Chat2DB has forgotten it (a restart, its idle sweep).
+ * Only the requests of the contract go to Chat2DB, and on a question only POST /api/ask/stream while all is well (the contract,
+ * argus/api-contracts chat2db/agora-side.test.ts): no health check before. Connect connects the database here (and still succeeds
+ * while Chat2DB is being prepared); a question whose database Chat2DB has forgotten (a restart, its idle sweep, or a Connect made
+ * before it answered) is told so in Chat2DB's first frame (chat2dbForgotTheDatabase), and is connected here, then asked again.
  */
-export async function chat2dbReadyFor(connectionId: string): Promise<Response | null> {
-  let connected: string[];
+export async function connectInChat2db(connectionId: string): Promise<'connected' | 'unreachable' | Response> {
+  let res: Response;
   try {
-    const health = await fetch(`${chat2dbUrl()}/api/health`, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
-    if (!health.ok) return errorAnswer(503, CHAT2DB_BEING_PREPARED);
-    const body: unknown = await health.json().catch(() => null);
-    connected = isRecord(body) && Array.isArray(body.connectionIds) ? body.connectionIds.map((id) => String(id).toLowerCase()) : [];
-  } catch {
-    return errorAnswer(503, CHAT2DB_BEING_PREPARED);
-  }
-  if (!connectionId || connected.includes(connectionId.toLowerCase())) return null;
-  try {
-    const res = await fetch(`${chat2dbUrl()}/api/connect`, {
+    res = await fetch(`${chat2dbUrl()}/api/connect`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...chat2dbHeaders() },
       body: JSON.stringify({ connectionId }),
     });
-    if (res.ok) return null;
-    const answer: unknown = await res.json().catch(() => null);
-    const detail = isRecord(answer) ? answer.message ?? answer.detail : null;
-    return errorAnswer(res.status, typeof detail === 'string' ? detail : `Chat2DB could not connect '${connectionId}' (${res.status})`);
   } catch {
-    return errorAnswer(503, CHAT2DB_BEING_PREPARED);
+    return 'unreachable';
   }
+  if (res.ok) return 'connected';
+  const answer: unknown = await res.json().catch(() => null);
+  const detail = isRecord(answer) ? answer.message ?? answer.detail : null;
+  return errorAnswer(res.status, typeof detail === 'string' ? detail : `Chat2DB could not connect '${connectionId}' (${res.status})`);
+}
+
+/**
+ * What Chat2DB's stream says first when the question names a database it has not connected (chat2db.py, _database_asked_about:
+ * "The connection '<id>' is not open in Chat2DB (it was restarted). Press Connect again."). Change both together.
+ */
+const CHAT2DB_FORGOT_THE_DATABASE = 'is not open in Chat2DB';
+
+/** Whether one SSE frame of Chat2DB's stream is its "not open in Chat2DB" error. */
+export function chat2dbForgotTheDatabase(frame: string): boolean {
+  const data = frame.split('\n').find((line) => line.startsWith('data:'))?.slice(5).trim();
+  if (!data || data === '[DONE]') return false;
+  try {
+    const event: unknown = JSON.parse(data);
+    return isRecord(event) && event.type === 'error' && typeof event.message === 'string'
+      && event.message.includes(CHAT2DB_FORGOT_THE_DATABASE);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads an SSE stream up to the end of its first frame. first: that frame's text; stream: the whole stream again, the bytes already
+ * read first, so it can be passed on as it is.
+ */
+export async function firstFrameOf(body: ReadableStream<Uint8Array>): Promise<{ first: string; stream: ReadableStream<Uint8Array> }> {
+  const reader = body.getReader();
+  const read: Uint8Array[] = [];
+  const decoder = new TextDecoder();
+  let text = '';
+  while (!text.includes('\n\n')) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    read.push(value);
+    text += decoder.decode(value, { stream: true });
+  }
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of read) controller.enqueue(chunk);
+    },
+    async pull(controller) {
+      const { done, value } = await reader.read();
+      if (done) controller.close();
+      else controller.enqueue(value);
+    },
+    cancel(reason) {
+      return reader.cancel(reason);
+    },
+  });
+  return { first: text.split('\n\n')[0], stream };
 }
 
 /** Where this install's Chat2DB key is: made by the datapallas-agora-ch2db service at its first start, in the datapallas-agora-ch2db-key volume. */
