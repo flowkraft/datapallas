@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -101,8 +102,40 @@ final class AgoraBackgroundSetup {
 	 * What the Agora's start asked for with the Apps tab's switches: build, {@code --build}; noCache, {@code --no-cache}
 	 * or {@code --full} (which removed the images first). None: Explore Data's start, or the Apps tab without a switch.
 	 */
-	record Switches(boolean build, boolean noCache) {
+	static final class Switches {
 		static final Switches NONE = new Switches(false, false);
+
+		private final boolean build;
+
+		private final boolean noCache;
+
+		Switches(boolean build, boolean noCache) {
+			this.build = build;
+			this.noCache = noCache;
+		}
+
+		boolean build() {
+			return build;
+		}
+
+		boolean noCache() {
+			return noCache;
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof Switches && ((Switches) o).build == build && ((Switches) o).noCache == noCache;
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(build, noCache);
+		}
+
+		@Override
+		public String toString() {
+			return "Switches[build=" + build + ", noCache=" + noCache + "]";
+		}
 	}
 
 	/**
@@ -111,8 +144,66 @@ final class AgoraBackgroundSetup {
 	 * this time. downloadsOrBuildsImages: one of its images is missing, or a build was asked for, so it takes minutes.
 	 * alreadyRunning: its services run (a server restarted during the setup), so it is only waited for.
 	 */
-	record GroupStart(Group group, List<String> builtServices, Switches switches, boolean downloadsOrBuildsImages,
-			boolean alreadyRunning) {
+	static final class GroupStart {
+		private final Group group;
+
+		private final List<String> builtServices;
+
+		private final Switches switches;
+
+		private final boolean downloadsOrBuildsImages;
+
+		private final boolean alreadyRunning;
+
+		GroupStart(Group group, List<String> builtServices, Switches switches, boolean downloadsOrBuildsImages,
+				boolean alreadyRunning) {
+			this.group = group;
+			this.builtServices = builtServices;
+			this.switches = switches;
+			this.downloadsOrBuildsImages = downloadsOrBuildsImages;
+			this.alreadyRunning = alreadyRunning;
+		}
+
+		Group group() {
+			return group;
+		}
+
+		List<String> builtServices() {
+			return builtServices;
+		}
+
+		Switches switches() {
+			return switches;
+		}
+
+		boolean downloadsOrBuildsImages() {
+			return downloadsOrBuildsImages;
+		}
+
+		boolean alreadyRunning() {
+			return alreadyRunning;
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			if (!(o instanceof GroupStart)) {
+				return false;
+			}
+			GroupStart g = (GroupStart) o;
+			return g.group == group && Objects.equals(g.builtServices, builtServices) && Objects.equals(g.switches, switches)
+					&& g.downloadsOrBuildsImages == downloadsOrBuildsImages && g.alreadyRunning == alreadyRunning;
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(group, builtServices, switches, downloadsOrBuildsImages, alreadyRunning);
+		}
+
+		@Override
+		public String toString() {
+			return "GroupStart[group=" + group + ", builtServices=" + builtServices + ", switches=" + switches
+					+ ", downloadsOrBuildsImages=" + downloadsOrBuildsImages + ", alreadyRunning=" + alreadyRunning + "]";
+		}
 	}
 
 	/**
@@ -120,8 +211,40 @@ final class AgoraBackgroundSetup {
 	 * cap). ready: from the end of its up until its services answer (their healthchecks). The ready cap starts only
 	 * once the up ended, so a slow download never counts against it, and two downloads never overlap.
 	 */
-	record Caps(long upSeconds, long readySeconds) {
+	static final class Caps {
 		static final Caps DEFAULT = new Caps(7200, 600);
+
+		private final long upSeconds;
+
+		private final long readySeconds;
+
+		Caps(long upSeconds, long readySeconds) {
+			this.upSeconds = upSeconds;
+			this.readySeconds = readySeconds;
+		}
+
+		long upSeconds() {
+			return upSeconds;
+		}
+
+		long readySeconds() {
+			return readySeconds;
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			return o instanceof Caps && ((Caps) o).upSeconds == upSeconds && ((Caps) o).readySeconds == readySeconds;
+		}
+
+		@Override
+		public int hashCode() {
+			return Objects.hash(upSeconds, readySeconds);
+		}
+
+		@Override
+		public String toString() {
+			return "Caps[upSeconds=" + upSeconds + ", readySeconds=" + readySeconds + "]";
+		}
 	}
 
 	private static final Logger log = LoggerFactory.getLogger(AgoraBackgroundSetup.class);
@@ -193,7 +316,9 @@ final class AgoraBackgroundSetup {
 		try {
 			Map<?, ?> written = JSON.readValue(Files.readString(folder.toAbsolutePath().normalize().resolve(STATE_FILE)),
 					Map.class);
-			if (written.get("switches") instanceof Map<?, ?> switches) {
+			Object kept = written.get("switches");
+			if (kept instanceof Map) {
+				Map<?, ?> switches = (Map<?, ?>) kept;
 				return new Switches(Boolean.TRUE.equals(switches.get("build")), Boolean.TRUE.equals(switches.get("noCache")));
 			}
 		} catch (Exception e) {

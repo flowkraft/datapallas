@@ -13,6 +13,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -393,7 +394,7 @@ public class AgoraBackgroundSetupTest {
 		assertFalse(Files.exists(cameUp), "no ended setup's up went on to its end");
 		assertEquals(0, ProcessHandle.current().descendants().filter(ProcessHandle::isAlive).count(), "no docker compose left");
 		assertFalse(Files.exists(agora.resolve(AgoraBackgroundSetup.STATE_FILE)), "nothing written after the stops");
-		try (var files = Files.list(agora)) {
+		try (Stream<Path> files = Files.list(agora)) {
 			assertEquals(List.of(), files.toList(), "not even a half-written state");
 		}
 	}
