@@ -231,7 +231,7 @@
             <!-- The vendor's license, which starting the pack accepts: a link to read, no extra step -->
             @if (pack.license) {
               <small [id]="'packLicense_' + pack.id" class="text-base-content/60" style="display: block; margin-top: 6px;">
-                Starting this pack accepts <a [href]="pack.license.url" target="_blank" rel="noopener noreferrer" class="link">{{ pack.license.name }}</a>.
+                <a [href]="pack.license.url" target="_blank" rel="noopener noreferrer" class="link">{{ pack.license.name }}</a>
               </small>
             }
             <br/>
