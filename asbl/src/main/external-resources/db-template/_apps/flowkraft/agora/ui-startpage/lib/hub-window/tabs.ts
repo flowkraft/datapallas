@@ -33,8 +33,26 @@ export const PROJECTS: Record<string, string> = {
 };
 /** The Code Server on one folder, written for this machine (lib/app-url.ts turns it into the viewer's address). */
 export const codeServerOn = (folder: string) => `http://localhost:8442/?folder=${encodeURIComponent(folder)}`;
-/** The Code Server on a workspace file (it has ../__devcontainer/workspaces at /workspaces): its folder, in its colours. */
-export const codeServerWorkspace = (file: string) => `http://localhost:8442/?workspace=${encodeURIComponent(file)}`;
+/**
+ * The Code Server on a workspace file (it has ../__devcontainer/workspaces at /workspaces): its folder, in its colours.
+ * With `openFile` (a path in the Code Server: /datapallas/...), that file opened in an editor too (VS Code's payload
+ * openFile).
+ */
+export const codeServerWorkspace = (file: string, openFile?: string) =>
+  `http://localhost:8442/?workspace=${encodeURIComponent(file)}` +
+  (openFile ? `&payload=${encodeURIComponent(JSON.stringify([["openFile", `vscode-remote://${openFile}`]]))}` : "");
+/**
+ * Whether this browser opened the Code Server on a workspace before (a tab of the Workspaces page, by its key): the first
+ * time it opens a file of its own as well; after that the Code Server reopens what the user had open. `store` is the
+ * browser's localStorage, null where there is none (then: never opened).
+ */
+const openedKey = (tab: string) => `agora-code-server-opened-${tab}`;
+export const codeServerOpenedBefore = (tab: string, store: Pick<Storage, "getItem"> | null): boolean => {
+  try { return !!store?.getItem(openedKey(tab)); } catch { return false; }
+};
+export const rememberCodeServerOpened = (tab: string, store: Pick<Storage, "setItem"> | null): void => {
+  try { store?.setItem(openedKey(tab), new Date().toISOString()); } catch { /* no storage */ }
+};
 /**
  * How the Agora opens a Code Server address, in a tab or in a frame: through /code-server, which waits while the Code Server
  * is not ready yet (it is set up in the background after the Agora starts) and then opens it (lib/code-server-state.ts).

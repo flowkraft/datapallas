@@ -147,4 +147,35 @@ test.describe('Agora: The Agents\' Offices', () => {
       await agora().unchangeAgoraApi(CODE_SERVER_PAGE).unchangeAgoraApi(CODE_SERVER);
     }
   });
+
+  test('A user opens each Code Server tab for the first time: it opens its own file too; after that, what the user left open', async () => {
+    // the stand-in says which file its address asks it to open (VS Code's payload openFile), or none
+    const OPENED = 'The Code Server, its address opening: ';
+    const SAYS_ITS_FILE = '<!DOCTYPE html><title>Code Server</title><body><script>document.body.textContent = '
+      + `${JSON.stringify(OPENED)} + (new URLSearchParams(location.search).get('payload') || 'no file');</script></body>`;
+    const opening = (file: string) => `${OPENED}[["openFile","vscode-remote://${file}"]]`;
+    const red = '#workspaces-code-frame-code-datapallas';
+    const blue = '#workspaces-code-frame-code-flowkraft-apps';
+    try {
+      await agora()
+        .changeAgoraPage(CODE_SERVER_PAGE, withState({ ready: true, downloadsOrBuildsImage: false }))
+        .fakeAppPage(CODE_SERVER, SAYS_ITS_FILE)
+        .gotoAgora('/workspaces');
+      // a browser that never opened them (this file's tests above open them)
+      await theAgora.page().evaluate(() => localStorage.clear());
+      await agora()
+        .gotoAgora('/workspaces')
+        .click('#workspaces-tab-code-datapallas')
+        .frameShouldContainText(red, opening('/datapallas/CHANGELOG.md'))
+        .click('#workspaces-tab-code-flowkraft-apps')
+        .frameShouldContainText(blue, opening('/datapallas/_apps/flowkraft/xx-custom/_examples/billing-portal-grails/_custom/README.md'))
+        .gotoAgora('/workspaces')
+        .click('#workspaces-tab-code-datapallas')
+        .frameShouldContainText(red, `${OPENED}no file`)
+        .click('#workspaces-tab-code-flowkraft-apps')
+        .frameShouldContainText(blue, `${OPENED}no file`);
+    } finally {
+      await agora().unchangeAgoraApi(CODE_SERVER_PAGE).unchangeAgoraApi(CODE_SERVER);
+    }
+  });
 });

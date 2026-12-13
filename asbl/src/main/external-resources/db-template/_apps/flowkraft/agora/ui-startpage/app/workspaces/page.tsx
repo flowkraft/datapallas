@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { CodeEditor } from '@/components/CodeEditor';
 import { PreviewPanel } from '@/components/PreviewPanel';
 import { toast } from 'sonner';
-import { codeServerWorkspace, whenCodeServerReady } from '@/lib/hub-window/tabs';
+import { codeServerOpenedBefore, codeServerWorkspace, rememberCodeServerOpened, whenCodeServerReady } from '@/lib/hub-window/tabs';
 
 type FileNode = {
   path: string;
@@ -18,11 +18,16 @@ type FileNode = {
 const PREVIEWABLE_EXTENSIONS = new Set(['html', 'htm', 'puml', 'plantuml', 'uml']);
 
 // The page's tabs after the offices: the Code Server on its two workspaces (../__devcontainer/workspaces), each in the
-// colour of its activity bar: the FlowKraft apps, blue; the whole DataPallas installation, red.
+// colour of its activity bar: the FlowKraft apps, blue; the whole DataPallas installation, red. The first time this
+// browser opens one, it opens its file (openFirst) too: the billing portal example's README, the CHANGELOG.
 const CODE_TABS = [
-  { key: 'code-flowkraft-apps', label: 'FlowKraft Apps', color: '#00CED1', workspace: '/workspaces/flowkraft-apps.code-workspace', what: 'the FlowKraft apps (_apps/flowkraft)' },
-  { key: 'code-datapallas', label: 'DataPallas', color: '#B22222', workspace: '/workspaces/datapallas.code-workspace', what: 'the whole DataPallas installation' },
+  { key: 'code-flowkraft-apps', label: 'FlowKraft Apps', color: '#00CED1', workspace: '/workspaces/flowkraft-apps.code-workspace', what: 'the FlowKraft apps (_apps/flowkraft)',
+    openFirst: '/datapallas/_apps/flowkraft/xx-custom/_examples/billing-portal-grails/_custom/README.md' },
+  { key: 'code-datapallas', label: 'DataPallas', color: '#B22222', workspace: '/workspaces/datapallas.code-workspace', what: 'the whole DataPallas installation',
+    openFirst: '/datapallas/CHANGELOG.md' },
 ];
+type CodeTab = (typeof CODE_TABS)[number];
+const browserStorage = () => { try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; } };
 
 const tabClass = (active: boolean) =>
   `px-3 pb-1 border-b-2 text-xl font-bold ${active ? 'border-primary text-base-content' : 'border-transparent text-base-content/50 hover:text-base-content'}`;
@@ -44,12 +49,22 @@ export default function WorkspacesPage() {
   const [agentDirMap, setAgentDirMap] = useState<Record<string, string>>({});
   const [draggedFile, setDraggedFile] = useState<FileNode | null>(null);
   const [dropTargetFolder, setDropTargetFolder] = useState<string | null>(null);
-  // 'offices' or a Code Server tab's key; a Code Server frame, once shown, stays (hidden behind the other tabs)
+  // 'offices' or a Code Server tab's key; a Code Server frame, once shown, stays (hidden behind the other tabs) on the
+  // address it was made with
   const [pageTab, setPageTab] = useState('offices');
-  const [codeOpened, setCodeOpened] = useState<string[]>([]);
-  const showCodeTab = (key: string) => {
-    setPageTab(key);
-    setCodeOpened((now) => (now.includes(key) ? now : [...now, key]));
+  const [codeFrames, setCodeFrames] = useState<Record<string, string>>({});
+  // A Code Server tab opened now (its frame, or its own browser tab): its address, with its file the first time this
+  // browser opens it; then remembered
+  const openCode = (t: CodeTab) => {
+    const first = !codeServerOpenedBefore(t.key, browserStorage());
+    rememberCodeServerOpened(t.key, browserStorage());
+    return whenCodeServerReady(codeServerWorkspace(t.workspace, first ? t.openFirst : undefined));
+  };
+  const showCodeTab = (t: CodeTab) => {
+    setPageTab(t.key);
+    if (t.key in codeFrames) return;
+    const url = openCode(t);
+    setCodeFrames((now) => ({ ...now, [t.key]: url }));
   };
 
   const showPreview = selectedFile
@@ -415,13 +430,15 @@ export default function WorkspacesPage() {
               {CODE_TABS.map((t) => (
                 <div key={t.key} className="flex items-end">
                   <button id={`workspaces-tab-${t.key}`} type="button" role="tab" aria-selected={pageTab === t.key}
-                    onClick={() => showCodeTab(t.key)} title={`The Code Server on ${t.what}`}
+                    onClick={() => showCodeTab(t)} title={`The Code Server on ${t.what}`}
                     className={`flex items-center gap-2 ${tabClass(pageTab === t.key)}`}>
                     <span className="inline-block h-3 w-3 rounded-sm" style={{ background: t.color }} />
                     Code Server &middot; {t.label}
                   </button>
                   {/* The same Code Server in its own browser tab, as big as the window (F11: the whole screen) */}
+                  {/* its address set at the click (the first time with its file): the page is made on the server too, with no storage */}
                   <a id={`workspaces-open-${t.key}`} href={whenCodeServerReady(codeServerWorkspace(t.workspace))} target="_blank"
+                    onClick={(e) => { e.currentTarget.href = openCode(t); }}
                     rel="noopener noreferrer" title={`Open the Code Server on ${t.what} in its own browser tab`}
                     aria-label={`Open the Code Server on ${t.what} in its own browser tab`}
                     className="-ml-1 px-1 pb-2 border-b-2 border-transparent text-base-content/50 hover:text-base-content">
@@ -632,8 +649,8 @@ export default function WorkspacesPage() {
       </div>
 
       {/* The Code Server tabs: each frame is made when its tab is first shown, then kept, so VS Code keeps its state */}
-      {CODE_TABS.filter((t) => codeOpened.includes(t.key)).map((t) => (
-        <iframe key={t.key} id={`workspaces-code-frame-${t.key}`} src={whenCodeServerReady(codeServerWorkspace(t.workspace))}
+      {CODE_TABS.filter((t) => t.key in codeFrames).map((t) => (
+        <iframe key={t.key} id={`workspaces-code-frame-${t.key}`} src={codeFrames[t.key]}
           title={`The Code Server on ${t.what}`} className="flex-1 min-h-0 w-full border-0"
           style={{ display: pageTab === t.key ? 'block' : 'none', background: '#1e1e1e' }} allow="clipboard-read; clipboard-write" />
       ))}
