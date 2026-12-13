@@ -7,7 +7,7 @@ import { forgetNewborn } from "./context";
 import { wipeHistory } from "./memoryGit";
 
 /*
- * "Reset the memory to its initial state": what the sync seeds from the agent's definition (its memory folder, the shared
+ * "Reset the memory to its initial state": what the setup writes into a new agent from its definition (its memory folder, the shared
  * files it lists, its skills with the Manage Skills choices). Files that differ are written back, files added on top are
  * removed, then the lifelong conversation is compiled again. The conversation history is not touched. Nothing is lost for
  * good: the memory is a git repository and every change is a commit; `before` names the commit to go back to. Unless `wipe`

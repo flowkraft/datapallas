@@ -8,13 +8,14 @@ import { setSkillWanted, skillCatalog, skillFiles, skillNames } from "./seeds";
 
 /*
  * Manage Skills (Agents Events & Debug): which agent has which skill, and what the user changes there (give a skill, take it
- * away, refresh it from the hub's .skills folder). A skill is a folder skills/<name>/ in the agent's memory repository (the
- * sync seeds it); a choice is kept in the hub's data folder (seeds.ts setSkillWanted), so a sync or a memory reset keeps it.
+ * away, refresh it from the hub's .skills folder). A skill is a folder skills/<name>/ in the agent's memory repository (written
+ * once, when the agent is created: seedPlan.ts); a choice is kept in the hub's data folder (seeds.ts setSkillWanted), so a sync or
+ * a memory reset keeps it.
  */
 export type CellState =
   | "ok"       // the agent has it and its copy is the hub's
-  | "stale"    // it has it, but a file differs from the hub's (a sync or a refresh brings the new text)
-  | "missing"  // it should have it, but it is not in its memory yet (a sync brings it)
+  | "stale"    // it has it, but a file differs from the hub's (an older copy, or one the agent changed itself): only a refresh replaces it
+  | "missing"  // it should have it, but it is not in its memory yet (a refresh brings it; the setup writes skills into new agents only)
   | "extra"    // it has it, though it should not (an old skill, or one it made for itself)
   | "none";
 export type MapCell = { state: CellState; wanted: boolean; stored: boolean; differ: number; files: number };

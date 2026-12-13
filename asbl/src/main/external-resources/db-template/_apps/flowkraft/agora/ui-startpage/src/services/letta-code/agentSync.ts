@@ -3,10 +3,10 @@ import type { AgentDef } from "../../agents-lc/common";
 import { listAgentDefs } from "../../agents-lc/registry";
 import { getLettaCodeClient, listAppServerAgents } from "./client";
 import { forgetLifelong } from "./lifelong";
-import { deleteMemoryFile, listMemory, recompileLifelong, updateMemoryFiles } from "./memoryApi";
+import { recompileLifelong, updateMemoryFiles } from "./memoryApi";
 import { withAgentTurn } from "./queue";
-import { agentSeedFiles, skillCatalog, type SeedFile } from "./seeds";
-import { seedCommitMessage, seedStep } from "./seedPlan";
+import { agentSeedFiles, type SeedFile } from "./seeds";
+import { writeMemoryOnce } from "./seedPlan";
 import { mainEffort, mainModelHandle } from "./aiProviders";
 import { moveToOwnProvider, saveAgentEffort } from "./modelChoice";
 import { applyAutoCompact } from "./autoCompact";
@@ -15,15 +15,12 @@ export type SyncResult = {
   key: string;
   agentId: string;
   action: "created" | "updated" | "unchanged";
-  /** Memory files written now: missing ones, the repository's files it changed (seedPlan.ts), the placeholder root index of a new agent,
-   *  MEMORY.md with the index lines of new files. */
+  /** Memory files written now: every file of the definition, for a new agent or one whose first write never happened (seedPlan.ts). */
   seeded: string[];
-  /** Memory files that exist and were left alone: the repository's unchanged ones, and the agent's own (human.md, MEMORY.md) even if they differ. */
+  /** The definition's memory files left as the agent has them: all of them once its first write happened. */
   kept: string[];
   /** Agent fields that were changed (description, tags, contextWindowLimit, model: the same model moved to its account's own provider). */
   updated: string[];
-  /** Skill files taken away: a hub skill the agent no longer has (Manage Skills, or a definition that dropped it). */
-  removed: string[];
 };
 
 export type SyncProgress = (event: { key: string; step: "start" | "done" | "error"; result?: SyncResult; error?: string }) => void;
@@ -37,18 +34,11 @@ async function findByName(key: string) {
   return same[0] as any | undefined;
 }
 
-/** Folder order for deleting: deeper files first, a folder's MEMORY.md index last (Letta refuses a folder left without its index). */
-const removalOrder = (paths: string[]) => {
-  const isIndex = (p: string) => (p.endsWith("/MEMORY.md") ? 1 : 0);
-  return [...paths].sort((a, b) => isIndex(a) - isIndex(b) || b.split("/").length - a.split("/").length || a.localeCompare(b));
-};
-
 /**
- * Idempotent. Creates the agent if no agent has its name; writes the memory files that are missing, and again the files of the
- * repository that it changed (persona, role, the shared files, skills: seedPlan.ts), so a fix reaches the agents that exist;
- * appends to MEMORY.md the index lines of new files; takes away the files of a hub skill the agent no longer has; changes
- * description, tags and context window when they differ. Never overwrites what the agent learned (human.md, files it made
- * itself) and never touches the conversation history. The lifelong conversation is compiled again when a file changed.
+ * Idempotent. Creates the agent if no agent has its name and writes its memory once, at its creation (seedPlan.ts: why, and the
+ * safety net for an agent whose first write never happened). For an agent that exists it writes and deletes no memory file: its
+ * memory is its own and the user's, changed back only by the reset options. Its description, tags and context window follow the
+ * definition, and its model moves to its account's own provider. Never touches the conversation history.
  */
 export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFiles(def)): Promise<SyncResult> {
   const client: any = getLettaCodeClient();
@@ -65,7 +55,7 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
     agent = await client.agents.retrieve(id);
   }
   const agentId: string = agent.id;
-  const result: SyncResult = { key: def.key, agentId, action: created ? "created" : "unchanged", seeded: [], kept: [], updated: [], removed: [] };
+  const result: SyncResult = { key: def.key, agentId, action: created ? "created" : "unchanged", seeded: [], kept: [], updated: [] };
 
   // The model of an agent that exists is the user's (AI Providers, the agent's page): the definition's model only creates the agent. The
   // same model only moves from the openai-compatible provider to its account's own provider in Letta Code (modelChoice.ts moveToOwnProvider).
@@ -82,27 +72,12 @@ export async function syncAgent(def: AgentDef, files: SeedFile[] = agentSeedFile
   const at = await applyAutoCompact(agentId, def.key);
   if (at?.window && at.window !== currentWindow) result.updated.push("contextWindowLimit");
 
-  // every file read, and those to write written in one commit, over one connection (a first start: all of them, one commit)
-  const repo = new Map(files.map((f) => [f.path, f.content]));
-  const { written, kept } = await updateMemoryFiles(agentId, files.map((f) => f.path), (path, current) => seedStep(path, current, repo.get(path)!), seedCommitMessage);
+  // the memory, once: a new agent (or one whose first write never happened) gets every file in one commit, any other nothing
+  const { written, kept } = await writeMemoryOnce(agentId, files, { update: updateMemoryFiles, recompile: recompileLifelong });
   result.seeded.push(...written);
   result.kept.push(...kept);
 
-  if (!created) {
-    // a hub skill (a folder of .skills) that is in the agent's memory but not in its list any more is taken away
-    const hubSkills = new Set(skillCatalog().map((s) => s.name));
-    const wanted = new Set(files.map((f) => f.path));
-    const extra = (await listMemory(agentId))
-      .map((e) => e.relative_path)
-      .filter((p) => { const m = /^skills\/([^/]+)\//.exec(p); return !!m && hubSkills.has(m[1]) && !wanted.has(p); });
-    for (const p of removalOrder(extra)) {
-      await deleteMemoryFile(agentId, p, `take ${p} away: the agent no longer has this skill`);
-      result.removed.push(p);
-    }
-  }
-
-  if (result.seeded.length || result.removed.length) await recompileLifelong(agentId);
-  if (!created && (result.updated.length || result.seeded.length || result.removed.length)) result.action = "updated";
+  if (!created && (result.updated.length || result.seeded.length)) result.action = "updated";
   return result;
 }
 

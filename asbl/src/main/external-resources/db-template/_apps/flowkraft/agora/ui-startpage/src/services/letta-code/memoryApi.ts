@@ -41,35 +41,31 @@ export async function readMemoryFiles(agentId: string, paths: string[]): Promise
   });
 }
 
-export type FileStep = { content: string; message: string };
-
 /**
- * Several files over one connection, written in one commit: each path is read, `step` says what to write over it (null: keep
- * it), and every file to write goes into one commit (write_memory_files) whose message `message` makes from the steps. The
- * paths written and the paths kept.
+ * Several files over one connection, written in one commit: every path is read first (null: the file does not exist), then
+ * `plan` says what to write from what is there (seedPlan.ts memoryWritesAtSetup), and every write goes into one commit
+ * (write_memory_files) whose message `message` makes from the writes. The paths written and the paths kept.
  */
 export async function updateMemoryFiles(
   agentId: string,
   paths: string[],
-  step: (path: string, current: string | null) => FileStep | null,
-  message: (steps: { path: string; message: string }[]) => string,
+  plan: (current: Map<string, string | null>) => { path: string; content: string; message: string }[],
+  message: (writes: { path: string; message: string }[]) => string,
 ): Promise<{ written: string[]; kept: string[] }> {
   return withClient(async (c) => {
-    const steps: ({ path: string } & FileStep)[] = [];
-    const kept: string[] = [];
-    for (const path of paths) {
-      const s = step(path, await readOn(c, agentId, path));
-      if (s) steps.push({ path, ...s }); else kept.push(path);
-    }
-    if (steps.length) {
+    const current = new Map<string, string | null>();
+    for (const path of paths) current.set(path, await readOn(c, agentId, path));
+    const writes = plan(current);
+    if (writes.length) {
       const r = await c.request<any>("write_memory_files", {
         agent_id: agentId,
-        files: steps.map((s) => ({ path: s.path, content: s.content })),
-        commit_message: message(steps.map((s) => ({ path: s.path, message: s.message }))),
+        files: writes.map((w) => ({ path: w.path, content: w.content })),
+        commit_message: message(writes.map((w) => ({ path: w.path, message: w.message }))),
       }, { timeoutMs: 60000 }) as FileResponse;
       if (!r.success) throw new Error(`write_memory_files failed: ${r.error ?? "unknown error"}`);
     }
-    return { written: steps.map((s) => s.path), kept };
+    const written = writes.map((w) => w.path);
+    return { written, kept: paths.filter((p) => !written.includes(p)) };
   });
 }
 

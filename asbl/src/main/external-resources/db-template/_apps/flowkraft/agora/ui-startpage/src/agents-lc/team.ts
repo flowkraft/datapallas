@@ -1,8 +1,9 @@
 /*
  * The team, in one place: the chart of the Team & AI Settings window (components/team/TeamChart.tsx) and the agents' shared memory file
- * team.md (teamMarkdown(), seeded by the sync: seeds.ts) both come from here, so they never say different things.
+ * team.md (teamMarkdown(), written into a new agent's memory: seeds.ts, seedPlan.ts) both come from here, so they never say different things.
  * The shown agents only: dormant Pythia is not in the team, and no person is in the chart (the people who use the installation have the last
- * word over all of it). Change the words or the chart here; the next sync gives every agent the new team.md.
+ * word over all of it). Change the words or the chart here; new agents get the new team.md, an agent that exists keeps its copy
+ * until a Reset Memory to Its Initial State (the agents' memory is written once: seedPlan.ts).
  */
 export type TeamMember = {
   key: string;

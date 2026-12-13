@@ -14,8 +14,8 @@ type Op = "add" | "remove" | "sync";
 type Result = { skill: string; op: Op; written: number; removed: number; error?: string };
 
 const LOOK: Record<State, { cls: string; glyph: string; word: string; help: string }> = {
-  ok: { cls: "bg-success text-success-content border-success", glyph: "✓", word: "has it", help: "has it, and its copy is the current one" },
-  stale: { cls: "bg-warning text-warning-content border-warning", glyph: "↻", word: "has an old copy", help: "has it, but its copy is out of date: refresh it" },
+  ok: { cls: "bg-success text-success-content border-success", glyph: "✓", word: "has it", help: "has it, and its copy is the shipped one" },
+  stale: { cls: "bg-warning text-warning-content border-warning", glyph: "↻", word: "has a different copy", help: "has it, but its copy differs from the shipped one (an older one, or one the agent changed itself): a refresh replaces it with the shipped one" },
   missing: { cls: "bg-base-100 text-error border-error border-dashed", glyph: "!", word: "should have it", help: "it should have it, but it is not in its memory yet: refresh it" },
   extra: { cls: "bg-neutral text-neutral-content border-neutral", glyph: "✓", word: "has it (own)", help: "has it, though it should not (an old skill, or one it made itself)" },
   none: { cls: "bg-base-100 text-base-content/30 border-base-300", glyph: "", word: "does not have it", help: "does not have it" },
@@ -61,8 +61,8 @@ export default function SkillsMap({ onClose }: { onClose: () => void }) {
   };
   const agents = data?.agents ?? [];
   const skills = data?.skills ?? [];
-  const outdated = agents.flatMap((a) => skills.filter((s) => ["stale", "missing"].includes(cellOf(a.key, s.name)?.state ?? "")).map((s) => [a.key, s.name] as [string, string]));
-  const refreshAll = () => setPending((p) => { const n = { ...p }; for (const [a, s] of outdated) n[k2(a, s)] = "sync"; return n; });
+  const notAsShipped = agents.flatMap((a) => skills.filter((s) => ["stale", "missing"].includes(cellOf(a.key, s.name)?.state ?? "")).map((s) => [a.key, s.name] as [string, string]));
+  const refreshAll = () => setPending((p) => { const n = { ...p }; for (const [a, s] of notAsShipped) n[k2(a, s)] = "sync"; return n; });
   const changes = Object.entries(pending).map(([k, op]) => { const [agent, skill] = k.split("|"); return { agent, skill, op }; });
   const count = (op: Op) => changes.filter((c) => c.op === op).length;
   const involved = agents.map((a) => a.key).filter((k) => changes.some((c) => c.agent === k));
@@ -118,10 +118,10 @@ export default function SkillsMap({ onClose }: { onClose: () => void }) {
       {!data && !error && <div className="text-base-content/60" data-testid="skills-loading"><span className="loading loading-spinner loading-xs mr-2" />Reading the agents and the hub&apos;s skills…</div>}
       {data && phase === "map" && (
         <>
-          <p className="text-xs text-base-content/60 mb-2">Which agent has which skill. Click a circle to change it, then review and apply: a skill given is written into the agent&apos;s memory, one taken away is deleted from it, a refresh brings the hub&apos;s current text. The choices stay across a sync or a memory reset.</p>
+          <p className="text-xs text-base-content/60 mb-2">Which agent has which skill. Click a circle to change it, then review and apply: a skill given is written into the agent&apos;s memory, one taken away is deleted from it, a refresh replaces the agent&apos;s copy with the shipped one. The skills are written once, when an agent is created, so a copy the agent changed stays until it is refreshed here. The choices stay across a sync or a memory reset.</p>
           <div className="flex flex-wrap gap-3 text-xs mb-3" data-testid="skills-legend">
             {(["ok", "stale", "missing", "extra", "none"] as State[]).map((s) => <span key={s} className="inline-flex items-center gap-1"><span className={`w-4 h-4 rounded-full border-2 text-[10px] leading-3 text-center ${LOOK[s].cls}`}>{LOOK[s].glyph}</span>{LOOK[s].word}</span>)}
-            {outdated.length > 0 && <button type="button" className="btn btn-xs btn-outline btn-primary" data-testid="skills-refresh-all" onClick={refreshAll}>↻ Refresh all {outdated.length} out of date</button>}
+            {notAsShipped.length > 0 && <button type="button" className="btn btn-xs btn-outline btn-primary" data-testid="skills-refresh-all" onClick={refreshAll}>↻ Refresh all {notAsShipped.length} to the shipped copy</button>}
           </div>
           <div className="overflow-x-auto">
             <table className="table table-sm" data-testid="skills-grid">
