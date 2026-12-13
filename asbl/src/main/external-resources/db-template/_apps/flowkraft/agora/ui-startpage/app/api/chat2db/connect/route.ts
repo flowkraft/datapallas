@@ -9,7 +9,7 @@ import { errorAnswer, messageOf } from '@/lib/error-answer';
  * itself, and DataPallas runs its queries. Answers {connected, connectionId}; a refusal answers {error, message}.
  *
  * The Chat2DB service is set up after the Agora, with the agents, so on a first start it may not answer yet: Connect succeeds all
- * the same, with DataPallas's answer, and the first question connects the database in Chat2DB (app/api/chat2db/route.ts).
+ * the same, with DataPallas's answer, and Chat2DB connects the database itself on the first question about it (chat2db.py).
  */
 export async function POST(request: NextRequest) {
   let connectionId = '';

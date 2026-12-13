@@ -49,7 +49,7 @@ class QueryResult:
 
 @dataclass
 class OpenDatabase:
-    """A database somebody connected on the Chat2DB page, for everybody who asks about it.
+    """A database somebody connected or asked about on the Chat2DB page, for everybody who asks about it.
 
     Keyed by connection id. Chat2DB holds no connection to it: DataPallas runs every query (datapallas.run_sql). What
     is kept here is what the questions need: its name and type, and the table index Athena is sent.
@@ -287,8 +287,8 @@ class Chat2DB:
             send_schema: If True (default), send table names as an index to help Athena.
                         She can grep the full schema on disk for column details.
                         Set False for chit-chat or non-database topics.
-            connection_id: The database the question is about, connected earlier with
-                        connect(). Empty for a DataPallas product question.
+            connection_id: The database the question is about, connected with connect(), or here
+                        when it is not held. Empty for a DataPallas product question.
             user: Who is asking; keeps their last result apart from everybody else's.
             images: Pictures sent with the question (data: URLs); Athena sees them after the prompt.
 
@@ -316,17 +316,15 @@ class Chat2DB:
     def _database_asked_about(self, connection_id: Optional[str]) -> Optional[OpenDatabase]:
         """The database a question names, or None for a product question (no code).
 
-        A code that is not connected here is an error rather than a quiet product question: the
-        browser believes it is connected (Chat2DB was restarted since), and answering without the
-        database would look like an answer about it.
+        A code not held here (Chat2DB was restarted, or its idle sweep forgot it, since the user pressed Connect) is
+        connected now, as /api/connect does: the Agora asks DataPallas whether the caller may use it before every question.
+        What DataPallas does not describe raises datapallas.Refused, in its own words: an error, never a quiet product
+        question, which would look like an answer about the database.
         """
         if not connection_id:
             return None
         database = self.database(connection_id)
-        if database is None:
-            raise LookupError(f"The connection '{connection_id}' is not open in Chat2DB "
-                              "(it was restarted). Press Connect again.")
-        return database
+        return database if database is not None else self.connect(connection_id)
 
     def ask_stream(self, question: str, send_schema: bool = True,
                    connection_id: Optional[str] = None, user: str = '',

@@ -116,7 +116,8 @@ class ConnectRequest(Wire):
 class AskRequest(Wire):
     question: str
     send_schema: bool = True
-    # The database the question is about, connected earlier through /api/connect.
+    # The database the question is about, connected through /api/connect or, if Chat2DB does not hold it (a restart, the
+    # idle sweep), on this question (the Agora checked first that the caller may use it).
     # Empty: a DataPallas product question, answered without a database.
     connection_id: Optional[str] = None
     # Pictures sent with the question (data: URLs), passed to Athena after the prompt.

@@ -1,7 +1,5 @@
 import { NextRequest } from 'next/server';
-import {
-  chat2dbForgotTheDatabase, chat2dbHeaders, chat2dbUrl, connectInChat2db, firstFrameOf, refuseUnlessAllowed, usernameOf,
-} from '@/lib/chat2db-access';
+import { chat2dbHeaders, chat2dbUrl, refuseUnlessAllowed, usernameOf } from '@/lib/chat2db-access';
 import { errorAnswer } from '@/lib/error-answer';
 import { CHAT2DB_BEING_PREPARED } from '@/lib/chat/errors';
 
@@ -24,9 +22,9 @@ import { CHAT2DB_BEING_PREPARED } from '@/lib/chat/errors';
  * that") apart from everybody else's. A failure answers {error, message}.
  *
  * While the Chat2DB service does not answer yet (it is set up after the Agora, with the agents), the question gets
- * CHAT2DB_BEING_PREPARED at once. When Chat2DB's stream begins with "not open in Chat2DB" (it was restarted, its idle
- * sweep forgot the database, or Connect was pressed before it answered), the database is connected in Chat2DB and the
- * question asked once more (lib/chat2db-access.ts, connectInChat2db). Otherwise only POST /api/ask/stream goes to Chat2DB.
+ * CHAT2DB_BEING_PREPARED at once. A question is one POST /api/ask/stream: a database Chat2DB does not hold (it was
+ * restarted, its idle sweep forgot it, or Connect was pressed before it answered) Chat2DB connects itself, once the
+ * check above let the caller use it (chat2db.py, _database_asked_about).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -39,7 +37,7 @@ export async function POST(request: NextRequest) {
     }
 
     const user = await usernameOf(request);
-    const ask = () => fetch(`${chat2dbUrl()}/api/ask/stream`, {
+    const res = await fetch(`${chat2dbUrl()}/api/ask/stream`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-DataPallas-User': user, ...chat2dbHeaders() },
       body: JSON.stringify({
@@ -51,26 +49,10 @@ export async function POST(request: NextRequest) {
       signal: request.signal,
     });
 
-    let res = await ask();
     if (!res.ok || !res.body) return await failed(res);
-    let stream: ReadableStream<Uint8Array> = res.body;
-
-    if (connectionId) {
-      const { first, stream: whole } = await firstFrameOf(res.body);
-      stream = whole;
-      if (chat2dbForgotTheDatabase(first)) {
-        await whole.cancel().catch(() => undefined);
-        const connected = await connectInChat2db(connectionId);
-        if (connected === 'unreachable') return errorAnswer(503, CHAT2DB_BEING_PREPARED);
-        if (connected !== 'connected') return connected;
-        res = await ask();
-        if (!res.ok || !res.body) return await failed(res);
-        stream = res.body;
-      }
-    }
 
     // Pass the upstream SSE stream straight through to the browser.
-    return new Response(stream, {
+    return new Response(res.body, {
       headers: {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
