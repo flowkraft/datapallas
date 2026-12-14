@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.7.6 - 2026-12-15
+
+### Fixed
+
+- **Stop stops the whole Agora** — Services still downloading or restarting no longer start after a Stop.
+- The Agents page no longer says "not created yet" while the agents are still starting.
+
 ## 16.7.5 - 2026-12-14
 
 ### Changed
