@@ -3014,8 +3014,10 @@ win_docker_e2e() {
     win_sync_repo || return $?
     vmc=$(win_ssh "git -C $WIN_REPO rev-parse HEAD" 2>/dev/null | tr -d '\r' | tail -1)
     # the record of the rehearsal that staged the download (its folder rehearsal/<version>-<commit>/ names the commit), so
-    # a main moved since (CI or tests only) checks it too; any other URL: the VM's commit, as before
+    # a main moved since (CI or tests only) checks it too; a published release (newest/, after MODE=public): the commit its
+    # docker-version.txt names, whose rehearsal record keeps the digest; any other URL: the VM's commit, as before
     staged=$(printf '%s\n' "$E2E_DOCKER_FROM_URL" | sed -n 's#.*/rehearsal/[^/]*-\([0-9a-f]\{7,40\}\)/[^/]*$#\1#p')
+    [ -n "$staged" ] || staged=$(curl -fsS --max-time 60 "${E2E_DOCKER_FROM_URL%/*}/docker-version.txt" 2>/dev/null | sed -n 's/^commit=\([0-9a-f]\{7,40\}\)$/\1/p')
     want=$(RELEASE_COMMIT="${staged:-$vmc}" bash "$REPO/asbl/ci/release-state.sh" get rehearsal.docker-stage digest 2>/dev/null)
     [ -n "$want" ] || { echo "FAIL  no rehearsal.docker-stage digest recorded for '${staged:-${vmc:0:8}}' - rehearse the Docker release first" >&2; return 2; }
     echo "WIN_DOCKER_IMAGE=the release's $SERVER_IMAGE_REPO@$want, pulled by compose"

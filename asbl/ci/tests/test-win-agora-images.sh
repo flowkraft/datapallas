@@ -15,7 +15,8 @@
 #      server image, and asks win_app_images_drop not to build; release-docker.sh's Windows proof passes the record;
 #   6. E2E_AGORA_FROM_DOCKER_HUB=yes (the first-time Windows user check after an upload): win_app_images_drop's PowerShell
 #      builds none of the Agora's images and says so, the app's first start pulls them; win_docker_e2e with
-#      E2E_DOCKER_FROM_URL reads the digest of the rehearsal that staged the download (its folder names the commit).
+#      E2E_DOCKER_FROM_URL reads the digest of the rehearsal that staged the download (its folder names the commit; for
+#      a published release in newest/, its docker-version.txt does).
 # The functions are read from dp-ci.sh and run with stubs: no VM, no ssh, no docker. Takes a second.
 # Callers: a person or an agent, from the shell, after changing how the Windows Docker proof gets the Agora's images.
 #   bash asbl/ci/tests/test-win-agora-images.sh
@@ -179,8 +180,25 @@ staged_of() {  # the sed of win_docker_e2e that reads the staged commit from E2E
 }
 check "win_docker_e2e: a staged download's commit from its folder (rehearsal/16.7.3-e4945990/)" \
   [ "$(staged_of https://downloads.example.com/file/b/rehearsal/16.7.3-e4945990/datapallas-server-docker.zip)" = e4945990 ]
-check "  any other URL: none, the VM's commit as before" \
+check "  newest/: no rehearsal folder in the URL" \
   [ -z "$(staged_of https://downloads.example.com/file/b/newest/datapallas-server-docker.zip)" ]
+published_of() {  # both lines of win_docker_e2e that read the commit, run on $1, curl stood in for by $2 (a version file or fail)
+  local lines; lines=$(grep -F -e "staged=\$(printf" -e 'docker-version.txt" 2>/dev/null' <<< "$e2e" | head -2)
+  [ "$(wc -l <<< "$lines")" = 2 ] || return 1
+  E2E_DOCKER_FROM_URL="$1" VERSION_FILE="$2" CURLS="$SCRATCH/curls" bash -c '
+    curl() { echo "${@: -1}" >> "$CURLS"; [ "$VERSION_FILE" = fail ] && return 22; printf "%s\n" "$VERSION_FILE"; }
+    '"$lines"'; printf "%s" "$staged"'
+}
+: > "$SCRATCH/curls"
+check "  a published release (newest/): the commit its docker-version.txt names, read next to the zip" \
+  [ "$(published_of https://downloads.example.com/file/b/newest/datapallas-server-docker.zip "$(printf 'version=16.7.5\ncommit=8580ae1a908a83261ddeeed9a880f9ae40edc410\nimage=x')")" = 8580ae1a908a83261ddeeed9a880f9ae40edc410 ] \
+  && grep -qxF https://downloads.example.com/file/b/newest/docker-version.txt "$SCRATCH/curls"
+check "  no version file there: none, the VM's commit as before" \
+  [ -z "$(published_of https://downloads.example.com/file/b/16.7.5/datapallas-server-docker.zip fail)" ]
+: > "$SCRATCH/curls"
+check "  a staged download: its folder's commit, no version file asked for" \
+  [ "$(published_of https://downloads.example.com/file/b/rehearsal/16.7.3-e4945990/datapallas-server-docker.zip fail)" = e4945990 ] \
+  && [ ! -s "$SCRATCH/curls" ]
 check "  the digest read for that commit, else the VM's" \
   bash -c 'grep -qF "want=\$(RELEASE_COMMIT=\"\${staged:-\$vmc}\" bash \"\$REPO/asbl/ci/release-state.sh\" get rehearsal.docker-stage digest" <<< "$0"' "$e2e"
 eval "$real_image_save_digest"
