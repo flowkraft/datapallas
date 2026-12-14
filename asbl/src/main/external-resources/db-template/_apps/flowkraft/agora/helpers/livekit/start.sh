@@ -30,6 +30,22 @@ for p in "$TCP_PORT" "$UDP_PORT"; do
     ''|*[!0-9]*) echo "livekit: LIVEKIT_RTC_TCP_PORT and LIVEKIT_RTC_UDP_PORT must be port numbers" >&2; exit 1 ;;
   esac
 done
+# The media sockets go only on the address Docker publishes the ports to: the network of the default route (Docker
+# maps the ports to the network that gives the container its gateway). This container is on two networks: LiveKit
+# opens the UDP port on each address and gives the browsers both as LIVEKIT_NODE_IP:<port>, ICE keeps the first of
+# the two equal candidates only, and when that one is the other network's, the browser's media reaches LiveKit on a
+# socket no candidate uses: the call never connects. Which network comes first changes from one start to the next.
+GW_DEV=$(ip -4 route show default 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit }}')
+MEDIA_IP=""
+if [ -n "$GW_DEV" ]; then
+  MEDIA_IP=$(ip -4 -o addr show dev "$GW_DEV" 2>/dev/null | awk '{split($4, a, "/"); print a[1]; exit}')
+fi
+IPS=""
+if [ -n "$MEDIA_IP" ]; then
+  IPS="  ips:
+    includes:
+      - $MEDIA_IP/32"
+fi
 CONFIG=/tmp/livekit.yaml
 cat > "$CONFIG" <<YAML
 port: 7880
@@ -39,6 +55,7 @@ rtc:
   udp_port: $UDP_PORT
   use_external_ip: false
   node_ip: $NODE_IP
+$IPS
 room:
   empty_timeout: 300
   departure_timeout: 20

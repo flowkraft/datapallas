@@ -10,7 +10,9 @@ start the stack again (the calls on the way end).
 
 The configuration is written at each start: signalling on 7880, media over TCP on 7881 and over UDP on 7882, one port every call
 shares (unless moved, below), no TURN. The compose opens these ports on `127.0.0.1` unless `LIVEKIT_PUBLISH_IP` says otherwise: on a
-desktop install only the browser on the same machine joins the calls, so nothing is open to the network.
+desktop install only the browser on the same machine joins the calls, so nothing is open to the network. LiveKit opens the
+media only on the address of the network Docker publishes these ports to (the container's default route). The container is on two
+networks, and a call whose media reached LiveKit on the other network's address never connected.
 
 | Setting | What it is |
 |---|---|
