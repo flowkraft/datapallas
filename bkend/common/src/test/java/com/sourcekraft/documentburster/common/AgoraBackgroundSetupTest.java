@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.ProcessBuilder.Redirect;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +14,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -470,6 +472,53 @@ public class AgoraBackgroundSetupTest {
 		assertFalse(AgoraBackgroundSetup.restartWouldStartAStoppedAgora(List.of(" datapallas-agora-fe ", "datapallas-agora-lc")));
 		// Docker could not tell: the restart goes ahead, as before
 		assertFalse(AgoraBackgroundSetup.restartWouldStartAStoppedAgora(null));
+	}
+
+	@Test
+	public void endingTheSetupsDockerEndsTheProgramsItStartedToo() throws Exception {
+		// as docker.exe starts docker-compose.exe: a program that starts another one and waits for it
+		Process docker = StartsAnotherProgram.java(StartsAnotherProgram.class).start();
+		List<ProcessHandle> started = new ArrayList<>();
+		try {
+			long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+			while (started.isEmpty() && System.nanoTime() < until) {
+				docker.descendants().forEach(started::add);
+				Thread.sleep(100);
+			}
+			assertFalse(started.isEmpty(), "the stand-in for docker started no program within 30 s");
+
+			AgoraBackgroundSetup.destroy(docker);
+
+			assertFalse(docker.isAlive());
+			for (ProcessHandle p : started) {
+				p.onExit().get(10, TimeUnit.SECONDS);
+				assertFalse(p.isAlive(), "a program the setup's docker started still runs after the Stop");
+			}
+		} finally {
+			started.forEach(ProcessHandle::destroyForcibly);
+			docker.destroyForcibly();
+		}
+	}
+
+	/** Stands in for docker: starts {@link RunsUntilEnded} and waits for it. Needs only the JDK and its own classes. */
+	public static final class StartsAnotherProgram {
+		public static void main(String[] args) throws Exception {
+			java(RunsUntilEnded.class).start().waitFor();
+		}
+
+		/** A java command that runs {@code main} from the folder or jar it was loaded from. */
+		static ProcessBuilder java(Class<?> main) throws Exception {
+			String classes = Path.of(main.getProtectionDomain().getCodeSource().getLocation().toURI()).toString();
+			return new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp",
+					classes, main.getName()).redirectOutput(Redirect.DISCARD).redirectError(Redirect.DISCARD);
+		}
+	}
+
+	/** Stands in for docker-compose: runs until something ends it. */
+	public static final class RunsUntilEnded {
+		public static void main(String[] args) throws Exception {
+			Thread.sleep(TimeUnit.MINUTES.toMillis(10));
+		}
 	}
 
 	@Test

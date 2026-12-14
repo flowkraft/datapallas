@@ -17,6 +17,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -390,17 +391,33 @@ final class AgoraBackgroundSetup {
 		}
 	}
 
-	/** Ends a docker compose that is still going: asked first, killed after 30 s. */
-	private static void destroy(Process process) {
+	/**
+	 * Ends a docker compose that is still going, with every program it started: asked first, killed after 30 s. The
+	 * programs it started are ended too because on Windows `docker compose` runs docker-compose.exe, which goes on when
+	 * only docker.exe is ended: 16.7.5's first-time check pressed Stop during a group's pull, and that group started 2
+	 * min 47 s later.
+	 */
+	static void destroy(Process process) {
 		if (process == null || !process.isAlive()) {
 			return;
 		}
+		List<ProcessHandle> started = process.descendants().collect(Collectors.toList());
+		started.forEach(ProcessHandle::destroy);
 		process.destroy();
+		long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
 		try {
 			if (!process.waitFor(30, TimeUnit.SECONDS)) {
 				process.destroyForcibly();
 			}
+			for (ProcessHandle p : started) {
+				try {
+					p.onExit().get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+				} catch (TimeoutException | ExecutionException e) {
+					p.destroyForcibly();
+				}
+			}
 		} catch (InterruptedException e) {
+			started.forEach(ProcessHandle::destroyForcibly);
 			Thread.currentThread().interrupt();
 		}
 	}
