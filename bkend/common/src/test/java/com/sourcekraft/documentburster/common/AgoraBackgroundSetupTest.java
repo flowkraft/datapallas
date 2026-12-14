@@ -460,6 +460,19 @@ public class AgoraBackgroundSetupTest {
 	}
 
 	@Test
+	public void aRestartOfLettaCodeThatFindsTheAgoraStoppedStartsNothing() {
+		// it waited for a Stop (the Agora's lock): after the down nothing of the Agora runs
+		assertTrue(AgoraBackgroundSetup.restartWouldStartAStoppedAgora(List.of()));
+		// the Agora is not running, whatever else Compose lists
+		assertTrue(AgoraBackgroundSetup.restartWouldStartAStoppedAgora(
+				List.of("WARN[0000] The \"X\" variable is not set. Defaulting to a blank string.", "datapallas-agora-kp")));
+		// the Agora runs: its services are recreated, as before
+		assertFalse(AgoraBackgroundSetup.restartWouldStartAStoppedAgora(List.of(" datapallas-agora-fe ", "datapallas-agora-lc")));
+		// Docker could not tell: the restart goes ahead, as before
+		assertFalse(AgoraBackgroundSetup.restartWouldStartAStoppedAgora(null));
+	}
+
+	@Test
 	public void theReasonIsShortAndNamesTheExitCode() {
 		assertEquals("docker compose ended with exit code 1", AgoraBackgroundSetup.reason(1, ""));
 		String cut = AgoraBackgroundSetup.reason(1, "x".repeat(500));

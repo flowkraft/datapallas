@@ -72,7 +72,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * ({@link ServicesManager#finishTheAgorasBackgroundSetupAfterAServerRestart}). AI Providers restarts Letta Code
  * through DataPallas ({@code app restart datapallas-agora-lc}, e.g. after the user saved an AI account); while its
  * group is still being set up, that restart is not a second docker compose beside the setup's: the setup does it right
- * after the group's up ({@link #restartAfterItsGroupIsUp}).
+ * after the group's up ({@link #restartAfterItsGroupIsUp}). That restart takes the Agora's lock, as its start and its Stop
+ * do, so it never runs beside a Stop; one that waited for a Stop finds the Agora stopped and starts nothing
+ * ({@link #restartWouldStartAStoppedAgora}).
  */
 final class AgoraBackgroundSetup {
 
@@ -338,6 +340,15 @@ final class AgoraBackgroundSetup {
 	 */
 	static boolean agoraRuns(List<String> runningServices) {
 		return runningServices.stream().map(String::trim).anyMatch(AGORA_SERVICE::equals);
+	}
+
+	/**
+	 * A restart of some of the Agora's services (AI Providers' {@code app restart datapallas-agora-lc}) that finds the
+	 * Agora stopped: it reached DataPallas while Stop ran and waited for Stop's lock. It must not start them again, alone,
+	 * after Stop's down. runningServices: the same lines, null when Docker could not tell (the restart goes ahead).
+	 */
+	static boolean restartWouldStartAStoppedAgora(List<String> runningServices) {
+		return runningServices != null && !agoraRuns(runningServices);
 	}
 
 	/** The same lines: the groups not all of whose services run. */

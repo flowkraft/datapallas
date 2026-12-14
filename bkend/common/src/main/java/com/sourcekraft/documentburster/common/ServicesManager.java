@@ -1169,17 +1169,11 @@ public class ServicesManager {
 			Path workingDir = composeFile.getParent();
 			String composeFileName = composeFile.getFileName().toString();
 			Map<String, String> env = new HashMap<>(System.getenv());
-			List<String> ps = new ArrayList<>(List.of("docker", "compose"));
-			addHostProjectDirectory(ps, workingDir);
-			ps.addAll(List.of("-f", composeFileName, "ps", "--status", "running", "--services"));
-			ProcessResult running = new ProcessExecutor().command(ps).directory(workingDir.toFile()).environment(env)
-					.readOutput(true).timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
-			if (running.getExitValue() != 0) {
-				log.info("Could not tell whether the Agora runs without some of its services (docker compose ps ended with exit code {})",
-						running.getExitValue());
+			List<String> runningServices = runningServices(workingDir, composeFileName, env);
+			if (runningServices == null) {
+				log.info("Could not tell whether the Agora runs without some of its services");
 				return;
 			}
-			List<String> runningServices = running.getOutput().getLinesAsUTF8();
 			if (AgoraBackgroundSetup.agoraRuns(runningServices)
 					&& !AgoraBackgroundSetup.groupsNotRunning(runningServices).isEmpty()) {
 				log.info("The Agora runs without {}: setting them up again",
@@ -1193,6 +1187,24 @@ public class ServicesManager {
 			}
 			log.info("Could not tell whether the Agora runs without some of its services: {}", e.toString());
 		}
+	}
+
+	/**
+	 * The services of the compose file that run now: the lines of {@code docker compose ps --status running --services}
+	 * (Compose's warnings may come with them), or null when Docker cannot tell (its exit code is logged).
+	 */
+	private static List<String> runningServices(Path workingDir, String composeFileName, Map<String, String> env)
+			throws Exception {
+		List<String> ps = new ArrayList<>(List.of("docker", "compose"));
+		addHostProjectDirectory(ps, workingDir);
+		ps.addAll(List.of("-f", composeFileName, "ps", "--status", "running", "--services"));
+		ProcessResult running = new ProcessExecutor().command(ps).directory(workingDir.toFile()).environment(env)
+				.readOutput(true).timeout(60, TimeUnit.SECONDS).stopper(DestroyProcessStopper.INSTANCE).execute();
+		if (running.getExitValue() != 0) {
+			log.info("docker compose ps in {} ended with exit code {}", workingDir, running.getExitValue());
+			return null;
+		}
+		return running.getOutput().getLinesAsUTF8();
 	}
 
 	/**
@@ -1460,8 +1472,21 @@ public class ServicesManager {
 	 * While the Agora's background setup still sets up the services' group (AgoraBackgroundSetup), the restart is
 	 * the setup's: it recreates them right after their group's up, so the new .env applies and no second docker
 	 * compose runs beside the setup's (two at once on the same services would race each other).
+	 *
+	 * It takes the app's lock, as start and Stop do, so it never runs beside a Stop's {@code docker compose down}; one
+	 * that waited for a Stop of the Agora finds it stopped and starts nothing, or its services would run on alone.
 	 */
 	private static void handleAppRestart(String serviceName, String args) throws Exception {
+		java.util.concurrent.locks.ReentrantLock lock = appLock(serviceName);
+		lock.lock();
+		try {
+			doAppRestart(serviceName, args);
+		} finally {
+			lock.unlock();
+		}
+	}
+
+	private static void doAppRestart(String serviceName, String args) throws Exception {
 		String composePath = getComposePath(serviceName);
 		log.info("handleAppRestart: composePath='{}' | jvm.cwd='{}'", composePath, System.getProperty("user.dir"));
 
@@ -1483,6 +1508,25 @@ public class ServicesManager {
 			log.info("handleAppRestart: '{}' are still being set up in the background: recreated once they are up", svcList);
 			out().println("✓ Service(s) '" + svcList + "' still being set up: recreated once up (re-read .env).");
 			return;
+		}
+
+		// A stopped Agora stays stopped: a restart that reached DataPallas while Stop ran waited for Stop's lock (above), and
+		// would otherwise start these services again after Stop's down, alone, with nothing to use them
+		if (composePath.equals(getComposePath(AgoraBackgroundSetup.AGORA_SERVICE))) {
+			List<String> running = null;
+			try {
+				running = runningServices(workingDir, composeFileName, new HashMap<>(System.getenv()));
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw e;
+			} catch (Exception e) {
+				log.info("handleAppRestart: could not tell whether the Agora runs: {}", e.toString());
+			}
+			if (AgoraBackgroundSetup.restartWouldStartAStoppedAgora(running)) {
+				log.info("handleAppRestart: the Agora is stopped: '{}' not started again", svcList);
+				out().println("✓ The Agora is stopped: '" + svcList + "' not started again (its next start reads .env).");
+				return;
+			}
 		}
 
 		List<String> command = new ArrayList<>();
