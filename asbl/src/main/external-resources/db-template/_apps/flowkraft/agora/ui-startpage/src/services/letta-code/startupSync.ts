@@ -5,7 +5,7 @@ import { lettaCodeReady } from "./readiness";
 /*
  * The hub creates and refreshes its agents by itself: no Provision button. Whenever Letta Code becomes ready (the hub's start,
  * and every start of Letta Code after it, a restart from AI Providers too) the sync runs once (agentSync.ts: missing agents
- * created and given their memory, once; the memory and history of an agent that exists never touched, but for a retired skill's copy: seedPlan.ts). The Agents
+ * created and given their memory, once; the memory and history of an agent that exists never touched: seedPlan.ts). The Agents
  * page shows its progress and errors from syncStatus(); `npm run agents-lc:sync` stays for developers.
  *
  * Steady on purpose (2026-12-13). The Agora opens before Letta Code, which DataPallas sets up after it in the background, so

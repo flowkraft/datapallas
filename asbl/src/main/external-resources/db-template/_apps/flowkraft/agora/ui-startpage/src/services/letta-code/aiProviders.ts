@@ -238,21 +238,6 @@ export function ensureAccountServices(): void {
 
 /** Whether the Vast.ai account is connected (the own GPUs can be rented). */
 /**
- * The key-proxy's private query went in 16.7.5, with the sensitive-data pad and the db-query skill. An install that had the pad on still
- * holds privateQuery in config.json and keys.json (the proxy no longer reads it, the tools key is no use any more): taken out at the hub's
- * start (instrumentation.ts). A file is written only when it holds it.
- */
-export function forgetPrivateQuery(): void {
-  for (const file of [keysFile(), configFile()]) {
-    const j = readJson(file);
-    if (j.privateQuery === undefined) continue;
-    const rest = { ...j };
-    delete rest.privateQuery;
-    writeJson(file, rest);
-  }
-}
-
-/**
  * The key-proxy's /_a2a (the agents' messages to each other, src/services/a2a/a2a.ts): where it asks the hub (config.json a2a.hub) and the
  * key it shows the hub (keys.json a2a.key, made once). The key first, so the proxy never asks the hub without it; written only when
  * something changed.

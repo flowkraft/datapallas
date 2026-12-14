@@ -73,10 +73,6 @@ function ensureDb() {
       data TEXT NOT NULL
     )
   `);
-  // The sensitive-data pad went in 16.7.5 (with the db-query skill): a call's or meeting's pad and private values, kept by an older
-  // install, go from the History (a no-op once none is left)
-  _sqlite.exec(`UPDATE voice_room SET data = json_remove(data, '$.pad', '$.values')
-    WHERE json_valid(data) AND (json_type(data, '$.pad') IS NOT NULL OR json_type(data, '$.values') IS NOT NULL)`);
 
   // The feedback on messages (src/services/feedback/feedback.ts): reactions and WhisperJunk marks per chat or room, the user's corrections of
   // their own messages, and what each agent is told at its next turn

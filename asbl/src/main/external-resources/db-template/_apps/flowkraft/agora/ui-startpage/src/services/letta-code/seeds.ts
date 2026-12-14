@@ -2,7 +2,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync,
 import { dirname, join, relative } from "node:path";
 import type { AgentDef } from "../../agents-lc/common";
 import { teamMarkdown } from "../../agents-lc/team";
-import { RETIRED_SKILLS } from "./seedPlan";
 
 /*
  * Where an agent's initial state comes from: its memory files (src/agents-lc/<key>/memory/ and the _shared/memory/ files it
@@ -88,21 +87,6 @@ export function skillNames(def: AgentDef, overrides: Overrides = readOverrides()
   const names = new Set(def.skills.filter((n) => !o.remove.includes(n)));
   for (const n of o.add) names.add(n);
   return Array.from(names).filter(skillExists).sort();
-}
-
-/** Forgets the Manage Skills choices about a skill DataPallas no longer ships (seedPlan.ts RETIRED_SKILLS); the file is written only when it held one. The keys of the agents whose choices changed. */
-export function forgetRetiredSkillChoices(): string[] {
-  const all = readOverrides();
-  const changed: string[] = [];
-  for (const [key, o] of Object.entries(all)) {
-    const add = o.add.filter((n) => !RETIRED_SKILLS.includes(n));
-    const remove = o.remove.filter((n) => !RETIRED_SKILLS.includes(n));
-    if (add.length === o.add.length && remove.length === o.remove.length) continue;
-    changed.push(key);
-    if (add.length || remove.length) all[key] = { add, remove }; else delete all[key];
-  }
-  if (changed.length) writeOverrides(all);
-  return changed;
 }
 
 /** Records the user's choice in Manage Skills: `wanted` true = the agent has the skill from now on. A choice equal to the definition leaves no trace. */

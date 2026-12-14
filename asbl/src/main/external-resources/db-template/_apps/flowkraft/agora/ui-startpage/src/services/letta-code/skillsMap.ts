@@ -4,7 +4,6 @@ import { forgetNewborn } from "./context";
 import { agentRecordOf } from "./lettaData";
 import { deleteMemoryFile, listMemory, readMemoryFiles, recompileLifelong, writeMemoryFile } from "./memoryApi";
 import { withAgentTurn } from "./queue";
-import { deleteOrder } from "./seedPlan";
 import { setSkillWanted, skillCatalog, skillFiles, skillNames } from "./seeds";
 
 /*
@@ -78,6 +77,9 @@ export async function buildMap(io: MemoryIo = realIo): Promise<SkillsMapData> {
   }
   return { agents, skills: rows, cells };
 }
+
+/** Deeper folders first (Letta Code refuses a commit that leaves a file whose folder is gone). */
+const deleteOrder = (paths: string[]) => [...paths].sort((a, b) => b.split("/").length - a.split("/").length || a.localeCompare(b));
 
 /**
  * Does (apply) or only describes the changes for ONE agent, inside its queue:
