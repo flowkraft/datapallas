@@ -7,6 +7,7 @@ import { compactPointOf, contextWindowOf, LETTA_CODE_RESERVE, newbornOf } from "
 import { autoCompactOf } from "./autoCompact";
 import type { Source } from "./autoCompactRules";
 import { eventSummaries, transcriptFacts } from "./events";
+import { createdAsKnown } from "./agentInfo";
 import { agentRecordOf, conversationDir } from "./lettaData";
 import { lifelongConversationId } from "./lifelong";
 import { listMemory, withClient } from "./memoryApi";
@@ -20,7 +21,7 @@ import { callsOf, recentShapes, refreshUsage, toolsOf, usageReachable } from "./
  * model call carried (events.ts); the key-proxy's usage log gives the model calls and the shape of the last requests (usageLog.ts).
  */
 export type GlanceRow = {
-  key: string; name: string; description: string; dormant: boolean; created: boolean; agentId: string | null;
+  key: string; name: string; description: string; dormant: boolean; created: boolean | null; agentId: string | null;
   model: string | null; thinking: { set: string | null; levels: string[] } | null; busy: string | null; lastRun: string | number | null;
   ctx: null | { used: number; window: number | null; threshold: number | null; pct: number | null; at: number; fromCompaction: boolean };
   newborn: null | { tokens: number; parts: { system: number; memory: number; skills: number; tools: number }; measured: { tokens: number; at: number; model: string | null } | null };
@@ -41,7 +42,8 @@ function busyLine(key: string): string | null {
 export async function glanceRows(): Promise<GlanceRow[]> {
   const sums = await eventSummaries();
   return Promise.all(listAgentDefs().map(async (def) => {
-    const a = await agentRecordOf(def.key).catch(() => undefined);
+    let answered = true; // Letta Code did not answer: whether the agent is created is not known (agentInfo.ts createdAsKnown)
+    const a = await agentRecordOf(def.key).catch(() => { answered = false; return undefined; });
     const facts = a ? await transcriptFacts(def.key).catch(() => null) : null;
     const window = contextWindowOf(a), threshold = compactPointOf(a);
     const ac = a ? await autoCompactOf(def.key, a).catch(() => null) : null;
@@ -49,7 +51,7 @@ export async function glanceRows(): Promise<GlanceRow[]> {
     const s = sums[def.key];
     const last = facts?.last ?? null;
     return {
-      key: def.key, name: def.displayName, description: def.description, dormant: !!def.dormant, created: !!a, agentId: a?.id ?? null,
+      key: def.key, name: def.displayName, description: def.description, dormant: !!def.dormant, created: createdAsKnown(answered, a), agentId: a?.id ?? null,
       model: a?.model ?? null, thinking: a ? await thinkingOf(a).catch(() => null) : null, busy: busyLine(def.key), lastRun: a?.last_run_completion ?? null,
       ctx: last ? { used: last.used, window, threshold, pct: pct(last.used, threshold ?? window), at: last.at, fromCompaction: last.fromCompaction } : null,
       newborn: nb ? { tokens: nb.tokens, parts: nb.parts, measured: facts?.newborn ?? null } : null,

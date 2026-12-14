@@ -16,7 +16,8 @@ export type CardView = {
   chatHref: string;
   hasBoard: boolean;
   pageHref: string;
-  created: boolean;
+  /** null: Letta Code does not answer yet (it is starting), so whether the agent is created is not known and the card says nothing. */
+  created: boolean | null;
   model: string | null;
 };
 
@@ -85,7 +86,7 @@ export function AgentCards({ cards, boards, now = 0, onTalk }: { cards: CardView
                   </ul>
                 </div>
               </div>
-              {!c.created && <span id={`agent-card-${c.key}-not-created`} className="inline-flex items-center gap-1.5 text-xs text-base-content/60"><span className="w-1.5 h-1.5 rounded-full bg-warning" />not created yet</span>}
+              {c.created === false && <span id={`agent-card-${c.key}-not-created`} className="inline-flex items-center gap-1.5 text-xs text-base-content/60"><span className="w-1.5 h-1.5 rounded-full bg-warning" />not created yet</span>}
             </div>
           </div>
           <p id={`agent-card-${c.key}-description`} className="text-sm text-base-content/70 flex-1">{c.description}</p>

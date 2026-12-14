@@ -43,21 +43,30 @@ export function teamCards(defs: AgentDef[] = listShownAgentDefs()): TeamCard[] {
   }));
 }
 
-/** The cards with what Letta Code knows of each agent: created yet, its id and model; and its voice (the Team & AI Settings window). */
-export async function teamOverview() {
+/**
+ * Whether an agent is created, as far as Letta Code said: null while it does not answer (it is starting, after every start of the
+ * Agora), so no page says "not created yet" of an agent that exists.
+ */
+export const createdAsKnown = (answered: boolean, record: unknown): boolean | null => (answered ? !!record : null);
+
+/**
+ * The cards with what Letta Code knows of each agent: created yet (null while Letta Code does not answer), its id and model; and its
+ * voice (the Team & AI Settings window). `list`: tests' own.
+ */
+export async function teamOverview(list: () => Promise<any[]> = listAppServerAgents) {
   const cards = teamCards();
   let voices: ReturnType<typeof loadDoc> | null = null;
   try { voices = loadDoc(); } catch { /* the hub's database is not there (a script): no voices */ }
   let agents: any[] = [];
   let reachable = true;
-  try { agents = await listAppServerAgents(); } catch { reachable = false; }
+  try { agents = await list(); } catch { reachable = false; }
   return {
     reachable,
     /** The switch AGENTS_KANBAN_BOARDS: off, no screen shows a board. */
     kanbanBoards: kanbanBoardsOn(),
     cards: cards.map((c) => {
       const a = agents.find((x) => x.name === c.key);
-      return { ...c, created: !!a, agentId: a?.id ?? null, model: a?.model ?? null, voice: voices ? voiceLabel(voices, c.key) : "" };
+      return { ...c, created: createdAsKnown(reachable, a), agentId: a?.id ?? null, model: a?.model ?? null, voice: voices ? voiceLabel(voices, c.key) : "" };
     }),
   };
 }

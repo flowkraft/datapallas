@@ -12,7 +12,7 @@ import RestartLettaCode from "./RestartLettaCode";
  * context, compactions, tool calls and failures, its last run. The agent's name opens its page's Debug tab; a stuck agent has Clear stuck run.
  */
 export type GlanceRow = {
-  key: string; name: string; dormant: boolean; created: boolean; agentId: string | null; model: string | null;
+  key: string; name: string; dormant: boolean; created: boolean | null; agentId: string | null; model: string | null;
   thinking: { set: string | null; levels: string[] } | null; busy: string | null; lastRun: string | number | null;
   ctx: null | { used: number; window: number | null; threshold: number | null; pct: number | null; at: number; fromCompaction: boolean };
   newborn: null | { tokens: number; parts: { system: number; memory: number; skills: number; tools: number }; measured: { tokens: number; at: number; model: string | null } | null };
@@ -168,7 +168,7 @@ export default function AgentsGlance({ active = true }: { active?: boolean }) {
                         <StatusBadge r={r} l={l} />
                         {r.dormant && <span className="badge badge-sm badge-ghost" title="Only /chat2pythia, typed by the user, reaches her">dormant</span>}
                       </div>
-                      {!r.created && <div className="text-xs text-base-content/60 mt-1">not created yet: the sync creates it</div>}
+                      {r.created === false && <div className="text-xs text-base-content/60 mt-1">not created yet: the sync creates it</div>}
                       <StatusDetail l={l} now={live?.at ?? 0} />
                       {l?.state === "stuck" && <ClearStuckRun agent={r.key} />}
                     </td>
