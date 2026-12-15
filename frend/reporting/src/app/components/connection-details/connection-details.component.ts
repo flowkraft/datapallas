@@ -1258,15 +1258,8 @@ export class ConnectionDetailsComponent implements OnInit {
     };
 
     if (this.aiManagerInstance()) {
-      // Cube context: the connection-details modal is nested inside the cube
-      // definition modal and uses an ultra-high z-index to stack above it.
-      // The AI Copilot (ngx-bootstrap modal) sits at the lower Bootstrap
-      // z-index, so it would render BEHIND this connection-details modal.
-      // Close the connection-details modal first — the user is done with
-      // table-picking; they want to interact with the AI Copilot now.
-      if (isCube) {
-        this.isModalDbConnectionVisible = false;
-      }
+      // The AI Copilot lives inside this connection window, so the window stays
+      // open: the Copilot (a dp-dialog) opens above it.
       this.aiManagerInstance().launchWithConfiguration(launchConfig);
     } else {
       this.messagesService.showError('AI Copilot component is not available.');

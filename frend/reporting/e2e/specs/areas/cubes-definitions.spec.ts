@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import _ from 'lodash';
 
 import { FluentTester } from '../../helpers/fluent-tester';
+import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 import { electronBeforeAfterAllTest } from '../../utils/common-setup';
 import { Constants } from '../../utils/constants';
 
@@ -449,6 +450,79 @@ cube('orders') {
         .elementCheckBoxShouldBeSelected('#chk-dim-City')
         // Nothing is saved: the file was only ever previewed.
         .click('#btnCloseCubeModal');
+
+      return ft;
+    },
+  );
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 4.7 — "Generate Cube DSL with Help From AI": the AI Copilot opens above the
+  //       connection window, with the Cube DSL prompt and the picked table
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  electronBeforeAfterAllTest(
+    '(cube-definitions) Generate Cube DSL with Help From AI opens the AI Copilot with the picked table',
+    async function ({ beforeAfterEach: firstPage }) {
+      test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
+
+      const connectionName = 'Cube AI Help';
+      const connectionCode = `db-${_.kebabCase(connectionName)}-sqlite`;
+
+      let ft = new FluentTester(firstPage);
+
+      // A new SQLite connection (Northwind). Its schema is loaded from the cube
+      // below, the way a user does it the first time.
+      ft = ConnectionsTestHelper.createAndAssertNewDatabaseConnection(ft, connectionName, 'sqlite');
+
+      // A new cube on that connection: "Hey AI, Help Me..." opens the connection
+      // window on its Database Schema tab.
+      ft = ft
+        .gotoCubeDefinitions()
+        .click('#btnCreateCube')
+        .waitOnElementToBecomeVisible('#cubeName')
+        .click('#cubeName')
+        .typeText('Cube AI Help Test')
+        .dropDownSelectOptionHavingValue('#cubeConnectionId', connectionCode)
+        .click('#btnAiHelpCubeDsl')
+        .waitOnElementToBecomeVisible('#modalDbConnection')
+        // The schema is not loaded yet: test the connection, then go back.
+        .waitOnElementToBecomeVisible('#btnTestDbConnectionDbSchema')
+        .click('#btnTestDbConnectionDbSchema')
+        .waitOnElementToBecomeEnabled('#btnTestDbConnection')
+        .click('#btnTestDbConnection')
+        .confirmDialogShouldBeVisible()
+        .clickYesDoThis()
+        .click('#tab-btn-databaseSchemaTab')
+        .waitOnElementToBecomeInvisible('#schemaNotLoadedDatabaseSchema')
+        .waitOnElementToBecomeVisible('#databaseSchemaPicklistContainer')
+        .elementShouldContainText('#btnGenerateWithAIDbSchema', 'Generate Cube DSL with Help From AI')
+        .elementShouldBeDisabled('#btnGenerateWithAIDbSchema')
+        // Pick Products, then ask the AI.
+        .click('#treeNodeproductssourceTreedatabaseSchemaPicklist')
+        .click('#btnMoveToTargetdatabaseSchemaPicklist')
+        .waitOnElementToBecomeEnabled('#btnGenerateWithAIDbSchema')
+        .click('#btnGenerateWithAIDbSchema')
+        // The AI Copilot opens and the connection window stays open under it.
+        // (Until 2026-12-15 the button closed the connection window, and the
+        // Copilot, which lives inside it, went with it.)
+        .waitOnElementToBecomeVisible('#btnCopyPromptText')
+        .elementShouldBeVisible('#modalDbConnection')
+        .click('#btnCopyPromptText')
+        .waitOnConfirmDialogToBecomeVisible()
+        .click('.dburst-button-question-confirm:visible')
+        .waitOnConfirmDialogToBecomeInvisible()
+        .clipboardShouldContainText('You are an expert at defining semantic data models using the Cube Groovy DSL')
+        .clipboardShouldContainText('"tableName": "Products"')
+        .clipboardShouldContainText('"columnName": "Discontinued"')
+        // Closing the Copilot goes back to the connection window, the table still picked.
+        .click('#btnCloseAiCopilotModal')
+        .waitOnElementToBecomeInvisible('#btnCopyPromptText')
+        .elementShouldBeVisible('#treeNodeproductstargetTreedatabaseSchemaPicklist')
+        .click('#btnCloseDbConnectionModal')
+        .waitOnElementToBecomeInvisible('#modalDbConnection')
+        // Nothing is saved: the cube was only drafted.
+        .click('#btnCloseCubeModal')
+        .waitOnElementToBecomeInvisible('#cubeName');
 
       return ft;
     },
