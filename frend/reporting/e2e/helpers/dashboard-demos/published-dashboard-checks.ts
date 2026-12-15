@@ -32,7 +32,7 @@
 // dashboard's own page is `#publishedDashboard`.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import { expect, type Frame, type Locator, type Page } from '@playwright/test';
+import { expect, type Frame, type Locator, type Page, type Request } from '@playwright/test';
 
 import {
   asQuery,
@@ -906,7 +906,8 @@ export interface ErrorWatch {
 /**
  * Watch a page for the errors a reader would never see but a broken dashboard leaves behind: a
  * console error, an uncaught exception, a request that came back 4xx or 5xx, or that got no answer
- * (one the network dropped and that was then asked again and answered excepted).
+ * (one the network dropped and that was then asked again and answered excepted, and one the page the
+ * test was leaving had asked, cancelled by the leaving: below).
  *
  * A dialog is a failure too, and deliberately so: a value out of a URL must never become script
  * (TODO 5f), so a page that opens one has run something it was handed. The browser's own "leave
@@ -916,6 +917,40 @@ export interface ErrorWatch {
  */
 export function watchForErrors(page: Page): ErrorWatch {
   const messages: string[] = [];
+
+  // A request asked by a page the test then leaves is cancelled by the leaving (net::ERR_ABORTED): it
+  // belongs to the page left, not to the one watched. The watch often begins on the page a test is
+  // about to leave (the Canvas, just before its dashboard opens), and an Agora page asks for its GPU
+  // bar every 15 s: in 16.7.6's round (2026-12-15) DD05's Canvas asked 14 ms after the goto began, the
+  // browser cancelled it, and the watch blamed the dashboard. So each request remembers how many times
+  // the main frame had begun to leave its page when it was asked, and whether it was leaving right
+  // then; the abort of one asked before a later departure, or during one, is let go. One asked before
+  // the watch began is let go once the page has been left since. Every other failure stays one, an
+  // abort the page made itself included.
+  let departures = 0;
+  let leaving = false;
+  const askedAt = new WeakMap<Request, { departures: number; leaving: boolean }>();
+  const frameOf = (request: Request): Frame | undefined => {
+    try {
+      return request.frame();
+    } catch {
+      return undefined; // a service worker's request has no frame
+    }
+  };
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && frameOf(request) === page.mainFrame()) {
+      departures++;
+      leaving = true;
+    } else askedAt.set(request, { departures, leaving });
+  });
+  page.on('framenavigated', (frame) => {
+    if (frame === page.mainFrame()) leaving = false;
+  });
+  const cancelledByLeavingItsPage = (request: Request): boolean => {
+    if (request.failure()?.errorText !== 'net::ERR_ABORTED' || request.isNavigationRequest()) return false;
+    const asked = askedAt.get(request);
+    return asked ? asked.leaving || departures > asked.departures : departures > 0;
+  };
 
   // A request the browser dropped because the machine's network changed under it is asked once more
   // by the web components (rb-client's fetchOnceMoreIfUnanswered). When that same request is then
@@ -957,6 +992,7 @@ export function watchForErrors(page: Page): ErrorWatch {
     // A map tile the map stopped loading is the map's own doing: Leaflet cancels the tiles of a
     // zoom it has moved on from (its box settling to its size moves it), and nothing failed.
     if (OSM_TILE.test(request.url()) && request.failure()?.errorText === 'net::ERR_ABORTED') return;
+    if (cancelledByLeavingItsPage(request)) return;
     if (request.failure()?.errorText === NETWORK_CHANGED)
       droppedNotYetAnswered.push(`${request.method()} ${request.url()}`);
     messages.push(`failed: ${request.method()} ${request.url()} (${request.failure()?.errorText})`);
