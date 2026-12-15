@@ -344,6 +344,7 @@ public class CliJob {
 
 		jobDetails.filepath = targetFilePath;
 		jobDetails.jobtype = jobType;
+		JobUtils.setThisProcess(jobDetails);
 
 		JobUtils.saveJobDetails(jobDetails, jobFilePath);
 

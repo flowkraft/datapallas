@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import org.slf4j.Logger;
@@ -15,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import com.flowkraft.common.AppPaths;
 import com.flowkraft.jobs.api.JobsApi;
 import com.flowkraft.jobs.models.FileInfo;
+import com.sourcekraft.documentburster.job.JobUtils;
 
 @Service
 public class JobsService implements JobsApi {
@@ -26,6 +29,18 @@ public class JobsService implements JobsApi {
 	}
 
 	public State state = new State();
+
+	/**
+	 * When the server starts: the job files of jobs whose process has ended (a server restarted or killed mid-job),
+	 * which the UI would show running for good (JobUtils.removeJobFilesOfEndedProcesses says which go).
+	 */
+	@EventListener(ApplicationReadyEvent.class)
+	public void removeJobFilesOfEndedProcesses() {
+
+		for (String removed : JobUtils.removeJobFilesOfEndedProcesses(AppPaths.JOBS_DIR_PATH))
+			log.info("Removed the job file {}: its process has ended", removed);
+
+	}
 
 	@Override
 	public Stream<FileInfo> fetchStats() throws Exception {
