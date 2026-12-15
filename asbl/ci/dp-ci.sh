@@ -4124,6 +4124,9 @@ start_dev_container() {
   agora_compose_project off || echo "dp-dev: the testground's Agora still names the e2e's compose project"
   docker ps -q --filter "name=^dp-ci\$" | grep -q . ||
     docker ps -aq --filter "label=com.docker.compose.project=$AGORA_E2E_PROJECT" | xargs -r docker rm -f >/dev/null
+  # The Agora's LiveKit TCP media port, away from its default 7881, as the e2e moves it (TASK=e2e below): another LiveKit
+  # on this host holds 7881, and then the Agora's compose fails on it and starts none of the Agora (the dev script's own
+  # start and the server's, which passes its environment on to the app's compose).
   docker run -d --rm --name "$DEV_CONTAINER" --network "$DEV_NETWORK" --ulimit core=0 \
     -v "$REPO":"$REPO" -w "$REPO" \
     -v /var/run/docker.sock:/var/run/docker.sock \
@@ -4131,7 +4134,7 @@ start_dev_container() {
     -v "$LOG_DIR":"$LOG_DIR" \
     -e REPO="$REPO" -e TASK=dev -e SHA="$sha" -e LOG="$log" \
     -e DP_API_URL="http://datapallas-server:9090/api" -e DP_APPS_URL="https://${host%%.*}-{port}.${host#*.}" \
-    -e SERVER_SERVLET_SESSION_COOKIE_DOMAIN="${host#*.}" -e DP_DEV_CONTAINER="$DEV_CONTAINER" \
+    -e SERVER_SERVLET_SESSION_COOKIE_DOMAIN="${host#*.}" -e DP_DEV_CONTAINER="$DEV_CONTAINER" -e LIVEKIT_RTC_TCP_PORT=7891 \
     "$CI_IMAGE" bash "$REPO/asbl/ci/dp-ci.sh" --inside >/dev/null || return 1
   docker network connect --alias datapallas-server "$APPS_NETWORK" "$DEV_CONTAINER" || return 1
   dev_app_proxies "${host%%.*}" "${host#*.}" || echo "dp-dev apps: the app hosts are not in place"
