@@ -4013,10 +4013,11 @@ dev_app_proxies() {  # $1 = the dev site's host label (dp-dev), $2 = its domain 
   # the proxy reaches each app by container name on the apps' network: host-published ports are dropped by ufw
   docker network inspect "$APPS_NETWORK" -f '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep -qx "$RPROXY_CONTAINER" ||
     docker network connect "$APPS_NETWORK" "$RPROXY_CONTAINER" || return 1
-  # one host per published port of every app (read from the apps' docker-compose files), made only when missing
+  # one host per published port of every app (read from the apps' docker-compose files), made when missing and made
+  # again when its app's container has another name now (the old host of a renamed app gives 502)
   while read -r port target; do
     conf="$RPROXY_CONF_DIR/$1-$port.subdomain.conf"
-    [ -f "$conf" ] && continue
+    grep -qF "\"http://$target\";" "$conf" 2>/dev/null && continue
     cat >"$conf" <<EOF
 # made by asbl/ci/dp-ci.sh (dev_app_proxies): app port $port of $1, behind the same Authelia login
 server {
@@ -4068,14 +4069,15 @@ for f in sorted(glob.glob(sys.argv[1] + "/**/docker-compose.yml", recursive=True
         m = re.match(r"^\s+container_name:\s*(\S+)", line)
         if m:
             name = m.group(1)
-        m = re.match(r'^\s+-\s*"?(?:\$\{\w+:-)?(\d+)\}?:(\d+)"?', line)
+        # a port published on 127.0.0.1 only as well (the Code Server): the proxy reaches the container by name
+        m = re.match(r'^\s+-\s*"?(?:(?:\$\{\w+:-)?\d+\.\d+\.\d+\.\d+\}?:)?(?:\$\{\w+:-)?(\d+)\}?:(\d+)"?', line)
         if m and service:
             print(m.group(1), "%s:%s" % (name, m.group(2)))
 PY
           )
   [ ${#made[@]} = 0 ] && return 0
   if docker exec "$RPROXY_CONTAINER" nginx -t >/dev/null 2>&1; then
-    docker exec "$RPROXY_CONTAINER" nginx -s reload >/dev/null 2>&1 && echo "dp-dev apps: ${#made[@]} app hosts added on the reverse proxy"
+    docker exec "$RPROXY_CONTAINER" nginx -s reload >/dev/null 2>&1 && echo "dp-dev apps: ${#made[@]} app hosts added or updated on the reverse proxy"
   else
     rm -f "${made[@]}"
     echo "FAIL  nginx refused the new app hosts, removed them again"; return 1
