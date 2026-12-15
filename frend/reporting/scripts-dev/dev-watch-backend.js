@@ -11,14 +11,15 @@
 // are consumed as JARS, and DevTools does not watch jars, so those get an install plus an explicit
 // nudge of a file it does watch.
 //
-// No new dependency and no OS branch: node's own fs.watch watches recursively on Windows, macOS and
-// (since node 20) Linux, which is what every lane here runs.
+// No new dependency and no OS branch: watch-tree.js watches each folder with node's own fs.watch (why not
+// its recursive mode: there).
 //
 //   npm run custom:dev-watch-backend        (dp-ci.sh dev --live starts it for you)
 
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const { watchTree } = require("./watch-tree");
 
 const TOP = path.resolve(__dirname, "../../..");
 const SERVER_CLASSES = path.join(TOP, "bkend/server/target/classes");
@@ -87,9 +88,7 @@ let watching = 0;
 for (const m of MODULES) {
   const src = path.join(m.dir, "src", "main");
   if (!fs.existsSync(src)) continue;
-  fs.watch(src, { recursive: true }, (_event, name) => {
-    if (name) onChange(path.join(src, name));
-  });
+  watchTree(src, onChange);
   watching++;
   console.log("dev-watch: watching " + path.relative(TOP, src));
 }

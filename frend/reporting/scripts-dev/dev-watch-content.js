@@ -16,6 +16,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { watchTree } = require("./watch-tree");
 
 const TOP = path.resolve(__dirname, "../../..");
 const SOURCE = path.join(TOP, "asbl/src/main/external-resources/db-template");
@@ -116,6 +117,5 @@ if (!fs.existsSync(TESTGROUND)) {
 }
 
 console.log(`content-watch: watching ${SOURCE}\n               -> ${TESTGROUND}`);
-fs.watch(SOURCE, { recursive: true }, (_event, name) => {
-  if (name) onChange(name);
-});
+// One watch per folder (watch-tree.js: a file saved by renaming a new one over it stays watched), none in SKIP_DIRS.
+watchTree(SOURCE, (full) => onChange(path.relative(SOURCE, full)), (name) => SKIP_DIRS.has(name));
