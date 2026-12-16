@@ -129,11 +129,9 @@ const generatedFile = (name: string): string => {
   return found[0];
 };
 
-/** The newest file of that name: the form's run made one of the same name earlier, in an older output folder. */
-const newestGeneratedFile = (name: string): string => {
-  const found = jetpack.find(process.env.PORTABLE_EXECUTABLE_DIR, { matching: `output/**/${name}` });
-  expect(found.length).toBeGreaterThan(0);
-  return found.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
+/** The form's files checked, out of the way: the rows run is checked on its own files (Generate checks all of output/). */
+const emptyTheOutputFolder = (): void => {
+  jetpack.dir(path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'output'), { empty: true });
 };
 
 /** The text FOP writes on the page, from the PDF's compressed content streams. */
@@ -348,11 +346,9 @@ function setParametersSpec(ft: FluentTester, spec: string): FluentTester {
     .sleep(3 * Constants.DELAY_ONE_SECOND);
 }
 
-/** The AI's answer pasted, its three blocks into the three editors (Excel: the output type first), the file name first. */
+/** The AI's answer pasted, its three blocks into the three editors (Excel: the output type first), the file name last. */
 function pasteTheAnswer(ft: FluentTester, howTo: AiHowTo): FluentTester {
   ft = ft
-    .setValue('#burstFileName', howTo.burstFileName)
-    .sleep(3 * Constants.DELAY_ONE_SECOND)
     .click('#leftMenuReportingSettings')
     .waitOnElementToBecomeVisible('#dsTypes')
     .waitOnElementToBecomeVisible('#groovyScriptEditor');
@@ -382,7 +378,14 @@ function pasteTheAnswer(ft: FluentTester, howTo: AiHowTo): FluentTester {
     .waitOnElementToBecomeVisible('#codeJarHtmlTemplateEditor')
     .sleep(3 * Constants.DELAY_ONE_SECOND)
     .setCodeJarContentSingleShot('#codeJarHtmlTemplateEditor', aiHowToFile(howTo, 'template'))
-    .sleep(3 * Constants.DELAY_ONE_SECOND);
+    .sleep(3 * Constants.DELAY_ONE_SECOND)
+    // last, once the output type is set: while the copy is still FOP2PDF, opening Reporting turns the name's
+    // extension back to .pdf
+    .click('#leftMenuGeneralSettings')
+    .waitOnElementToBecomeVisible('#burstFileName')
+    .setValue('#burstFileName', howTo.burstFileName)
+    .sleep(3 * Constants.DELAY_ONE_SECOND)
+    .inputShouldHaveValue('#burstFileName', howTo.burstFileName);
 }
 
 /** Processing, Generate Reports, the report picked. */
@@ -537,16 +540,17 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
         expect(bill).toContain(text);
       }
 
+      emptyTheOutputFolder();
       ft = new FluentTester(firstPage);
       ft = generateFromRows(ft, howTo);
       await ft;
 
       // One bill per row: Emma Clarke 437 kWh, 104.88 + 16.43 + VAT 6.07 = 127.38; Sofia Patel 585 kWh, 164.67
-      const first = pdfText(newestGeneratedFile('EB-2026-12-0001.pdf'));
+      const first = pdfText(generatedFile('EB-2026-12-0001.pdf'));
       for (const text of ['(EB-2026-12-0001)', '(Emma Clarke)', '(437 kWh)', '(1 Dec 2026 to 31 Dec 2026)', '127.38)']) {
         expect(first).toContain(text);
       }
-      const third = pdfText(newestGeneratedFile('EB-2026-12-0003.pdf'));
+      const third = pdfText(generatedFile('EB-2026-12-0003.pdf'));
       for (const text of ['(EB-2026-12-0003)', '(Sofia Patel)', '(585 kWh)', '(18 Jan 2027)', '164.67)']) {
         expect(third).toContain(text);
       }
@@ -590,12 +594,13 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
       expect(payslip.cells.get('D19')).toEqual('=SUM(D14:D16)');
       expect(payslip.cells.get('D20')).toEqual('=SUM(D18:D19)');
 
+      emptyTheOutputFolder();
       ft = new FluentTester(firstPage);
       ft = generateFromRows(ft, howTo);
       await ft;
 
       // One payslip per row: Ben Ortiz 14.5 h x 32 = 464 overtime, 18% of 3,864 = 695.52 income tax
-      const ben = xlsxContent(newestGeneratedFile('Payslip-E1002-2026-12.xlsx'));
+      const ben = xlsxContent(generatedFile('Payslip-E1002-2026-12.xlsx'));
       for (const text of ['Ben Ortiz', 'E1002', 'Shift Supervisor', 'Warehouse']) {
         expect(ben.strings).toContain(text);
       }
@@ -603,7 +608,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
       expect(Number(ben.cells.get('D10'))).toEqual(464);
       expect(Number(ben.cells.get('D14'))).toEqual(-695.52);
       expect(ben.cells.get('D20')).toEqual('=SUM(D18:D19)');
-      const anna = xlsxContent(newestGeneratedFile('Payslip-E1001-2026-12.xlsx'));
+      const anna = xlsxContent(generatedFile('Payslip-E1001-2026-12.xlsx'));
       expect(anna.strings).toContain('Anna Keller');
 
       ft = new FluentTester(firstPage);
