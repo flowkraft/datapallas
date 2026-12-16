@@ -258,7 +258,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		// <reportdistribution>false</reportdistribution>
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyDocxXmlConfigFilePath), "UTF-8");
 
-		content = content.replace("<template>My Reports</template>", "<template>Payslips Gen DOCX</template>");
+		content = content.replaceAll("<template>[^<]*</template>", "<template>Payslips Gen DOCX</template>");
 
 		content = content.replace("<reportdistribution>true</reportdistribution>",
 				"<reportdistribution>false</reportdistribution>");
@@ -294,7 +294,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		// <reportdistribution>false</reportdistribution>
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyHtmlXmlConfigFilePath), "UTF-8");
 
-		content = content.replace("<template>My Reports</template>", "<template>Payslips Gen HTML</template>");
+		content = content.replaceAll("<template>[^<]*</template>", "<template>Payslips Gen HTML</template>");
 
 		content = content.replace("<reportdistribution>true</reportdistribution>",
 				"<reportdistribution>false</reportdistribution>");
@@ -331,7 +331,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		// <reportdistribution>false</reportdistribution>
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyPdfXmlConfigFilePath), "UTF-8");
 
-		content = content.replace("<template>My Reports</template>", "<template>Payslips Gen PDF</template>");
+		content = content.replaceAll("<template>[^<]*</template>", "<template>Payslips Gen PDF</template>");
 
 		content = content.replace("<reportdistribution>true</reportdistribution>",
 				"<reportdistribution>false</reportdistribution>");
@@ -370,7 +370,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		// <reportdistribution>false</reportdistribution>
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyExcelXmlConfigFilePath), "UTF-8");
 
-		content = content.replace("<template>My Reports</template>", "<template>Payslips Gen Excel</template>");
+		content = content.replaceAll("<template>[^<]*</template>", "<template>Payslips Gen Excel</template>");
 
 		content = content.replace("<reportdistribution>true</reportdistribution>",
 				"<reportdistribution>false</reportdistribution>");
@@ -406,7 +406,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyExcelXlsxDatasourceXmlConfigFilePath),
 				"UTF-8");
 
-		content = content.replace("<template>My Reports</template>", "<template>Payslips Xlsx2Xlsx</template>");
+		content = content.replaceAll("<template>[^<]*</template>", "<template>Payslips Xlsx2Xlsx</template>");
 
 		content = content.replace("<reportdistribution>true</reportdistribution>",
 				"<reportdistribution>false</reportdistribution>");
@@ -449,7 +449,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(studentProfilesSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>StudentProfiles</template>");
 
 		// ensure burstfilename uses burst token + .pdf
@@ -559,7 +559,7 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		// set a friendly template name and ensure distribution/mailmerge settings are
 		// appropriate
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>CustomerStatements</template>");
 
 		// ensure burstfilename uses the burst token and .html extension
@@ -638,7 +638,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		// set a friendly template name and disable distribution/mailmerge for a
 		// single-file Excel sample
 		// handle both self-closing and empty/whitespace variants robustly
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>CustomerSales</template>");
 
 		// replace the burstfilename entry that used
@@ -703,7 +703,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(scriptedInvoiceSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>CustomerInvoices</template>");
 
 		// ensure burstfilename uses OrderID token pattern (invoice_${OrderID}.html)
@@ -774,7 +774,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(crosstabSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>CategoryRegionCrosstab</template>");
 
 		// single output file name
@@ -841,7 +841,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(trendSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>MonthlySalesTrend</template>");
 
 		// single output file name
@@ -916,7 +916,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(scorecardSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>SupplierScorecard</template>");
 
 		// ensure burstfilename uses supplier_${burst_token}_scorecard.html
@@ -991,7 +991,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(adhocSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>AdhocEmployeeProfile</template>");
 
 		// burst filename uses parameter values
@@ -1347,7 +1347,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(parEmployeeHireDatesSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>EmployeeHireDates</template>");
 
 		content = content.replaceAll(
@@ -1394,7 +1394,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(pivSalesRegionProdSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>SalesRegionProdQtr</template>");
 
 		content = content.replaceAll(
@@ -1442,7 +1442,7 @@ public class NoExeAssembler extends AbstractAssembler {
 				new File(pivWhBrowserSettingsFilePath));
 		content = FileUtils.readFileToString(new File(pivWhBrowserSettingsFilePath), "UTF-8");
 
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>NorthwindWarehouseBrowser</template>");
 		content = content.replaceAll(
 				"(?s)<reportdistribution\\s*/>|<reportdistribution>\\s*true\\s*</reportdistribution>",
@@ -1480,7 +1480,7 @@ public class NoExeAssembler extends AbstractAssembler {
 				new File(pivWhDuckdbSettingsFilePath));
 		content = FileUtils.readFileToString(new File(pivWhDuckdbSettingsFilePath), "UTF-8");
 
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>NorthwindWarehouseDuckdb</template>");
 		content = content.replaceAll(
 				"(?s)<reportdistribution\\s*/>|<reportdistribution>\\s*true\\s*</reportdistribution>",
@@ -1518,7 +1518,7 @@ public class NoExeAssembler extends AbstractAssembler {
 				new File(pivWhClickhouseSettingsFilePath));
 		content = FileUtils.readFileToString(new File(pivWhClickhouseSettingsFilePath), "UTF-8");
 
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>NorthwindWarehouseClickhouse</template>");
 		content = content.replaceAll(
 				"(?s)<reportdistribution\\s*/>|<reportdistribution>\\s*true\\s*</reportdistribution>",
@@ -1559,7 +1559,7 @@ public class NoExeAssembler extends AbstractAssembler {
 		content = FileUtils.readFileToString(new File(repEmployeePayslipSettingsFilePath), "UTF-8");
 
 		// friendly template name
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>EmployeePayslip</template>");
 
 		content = content.replaceAll(
@@ -1606,7 +1606,7 @@ public class NoExeAssembler extends AbstractAssembler {
 				new File(tabExamplesSettingsFilePath));
 		content = FileUtils.readFileToString(new File(tabExamplesSettingsFilePath), "UTF-8");
 
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>TabulatorExamples</template>");
 		content = content.replaceAll(
 				"(?s)<reportdistribution\\s*/>|<reportdistribution>\\s*true\\s*</reportdistribution>",
@@ -1644,7 +1644,7 @@ public class NoExeAssembler extends AbstractAssembler {
 				new File(chartsExamplesSettingsFilePath));
 		content = FileUtils.readFileToString(new File(chartsExamplesSettingsFilePath), "UTF-8");
 
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>ChartExamples</template>");
 		content = content.replaceAll(
 				"(?s)<reportdistribution\\s*/>|<reportdistribution>\\s*true\\s*</reportdistribution>",
@@ -1682,7 +1682,7 @@ public class NoExeAssembler extends AbstractAssembler {
 				new File(dashboardCfoSettingsFilePath));
 		content = FileUtils.readFileToString(new File(dashboardCfoSettingsFilePath), "UTF-8");
 
-		content = content.replaceAll("(?s)<template\\s*/>|<template>\\s*My Reports\\s*</template>",
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
 				"<template>CFODashboard</template>");
 		content = content.replaceAll(
 				"(?s)<reportdistribution\\s*/>|<reportdistribution>\\s*true\\s*</reportdistribution>",
