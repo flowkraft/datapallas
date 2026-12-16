@@ -1,6 +1,20 @@
 I use DataPallas to generate documents. I made a copy of its sample "Ad-hoc Multiple Invoices", a report that
-makes PDF invoices, and I want you to change it into a report that makes MY DOCUMENT, described at the end of this
-message.
+makes PDF invoices, and I want you to change it into a report that makes MY DOCUMENT, described just below.
+
+===== MY DOCUMENT (change this part) =====
+An electricity bill from my company, Lumen Valley Energy, to a household customer, in pounds (£).
+Values of one bill: account number, bill number, bill date, billing period (from and to), customer name, supply
+address, meter number, previous and current meter readings (kWh), unit rate (£ per kWh), standing charge (£ per
+day), VAT rate (%) and the customer's email.
+To compute: the days in the period (both ends counted), the kWh used, the energy charge (kWh x unit rate), the
+standing charge for the period (days x daily charge), the subtotal, the VAT on it, the total, the average kWh a day,
+and the due date, 14 days after the bill date.
+Layout: my company's name in a coloured band across the top, with "Electricity bill" and the bill number; the
+customer's name and supply address on the left and a large "Amount due" panel with the due date on the right; an
+account summary (account number, bill date, billing period, days); a meter readings table; a charges table that
+shows how each charge is calculated, then subtotal, VAT and total; at the bottom, under a dashed tear-off line, a
+payment slip with the account number, the due date and the amount due.
+===== END OF MY DOCUMENT =====
 
 How the report works:
 - File 1, the report parameters spec (Groovy DSL), declares the values of one document. Each parameter has an id, a
@@ -272,18 +286,3 @@ log.info("Ad-hoc multiple invoices script complete. Prepared {} invoice(s).", ct
     </fo:flow>
   </fo:page-sequence>
 </fo:root>
-
-===== MY DOCUMENT (change this part) =====
-An electricity bill from my company, Lumen Valley Energy, to a household customer, in pounds (£).
-Values of one bill: account number, bill number, bill date, billing period (from and to), customer name, supply
-address, meter number, previous and current meter readings (kWh), unit rate (£ per kWh), standing charge (£ per
-day), VAT rate (%) and the customer's email.
-To compute: the days in the period (both ends counted), the kWh used, the energy charge (kWh x unit rate), the
-standing charge for the period (days x daily charge), the subtotal, the VAT on it, the total, the average kWh a day,
-and the due date, 14 days after the bill date.
-Layout: my company's name in a coloured band across the top, with "Electricity bill" and the bill number; the
-customer's name and supply address on the left and a large "Amount due" panel with the due date on the right; an
-account summary (account number, bill date, billing period, days); a meter readings table; a charges table that
-shows how each charge is calculated, then subtotal, VAT and total; at the bottom, under a dashed tear-off line, a
-payment slip with the account number, the due date and the amount due.
-===== END OF MY DOCUMENT =====

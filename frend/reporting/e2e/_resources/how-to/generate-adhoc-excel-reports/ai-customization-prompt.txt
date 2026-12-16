@@ -1,6 +1,21 @@
 I use DataPallas to generate documents. I made a copy of its sample "Ad-hoc Multiple Invoices", a report that
-makes PDF invoices, and I want you to change it into a report that makes MY DOCUMENT, described at the end of this
-message, as an Excel workbook (.xlsx).
+makes PDF invoices, and I want you to change it into a report that makes MY DOCUMENT, described just below, as an
+Excel workbook (.xlsx).
+
+===== MY DOCUMENT (change this part) =====
+A monthly payslip from my company, Northwind Traders, to one employee, as a workbook with one sheet, "Payslip".
+Values of one payslip: employee ID, employee name, department, job title, pay month (yyyy-MM), base salary,
+overtime hours, overtime rate (per hour), bonus, income tax rate (%), pension rate (%), health insurance (a fixed
+amount) and the employee's email.
+To compute: the pay period (month name and year), the pay date (the last day of the month), the overtime pay
+(hours x rate), and the income tax and the pension, each a percentage of the gross pay (base salary + overtime pay +
+bonus).
+Layout: the title "Payslip, <month year>" and my company's name; the employee's details in two columns (name, ID,
+job title, department, pay period, pay date); an Earnings table (base salary, overtime with its hours and rate,
+bonus); a Deductions table (income tax and pension with their rates, health insurance) with negative amounts; then
+Gross pay, Total deductions and Net pay as SUM formulas, Net pay highlighted. Money as #,##0.00, rates as
+percentages, the pay date as a date.
+===== END OF MY DOCUMENT =====
 
 How the report works:
 - File 1, the report parameters spec (Groovy DSL), declares the values of one document. Each parameter has an id, a
@@ -286,18 +301,3 @@ log.info("Ad-hoc multiple invoices script complete. Prepared {} invoice(s).", ct
     </fo:flow>
   </fo:page-sequence>
 </fo:root>
-
-===== MY DOCUMENT (change this part) =====
-A monthly payslip from my company, Northwind Traders, to one employee, as a workbook with one sheet, "Payslip".
-Values of one payslip: employee ID, employee name, department, job title, pay month (yyyy-MM), base salary,
-overtime hours, overtime rate (per hour), bonus, income tax rate (%), pension rate (%), health insurance (a fixed
-amount) and the employee's email.
-To compute: the pay period (month name and year), the pay date (the last day of the month), the overtime pay
-(hours x rate), and the income tax and the pension, each a percentage of the gross pay (base salary + overtime pay +
-bonus).
-Layout: the title "Payslip, <month year>" and my company's name; the employee's details in two columns (name, ID,
-job title, department, pay period, pay date); an Earnings table (base salary, overtime with its hours and rate,
-bonus); a Deductions table (income tax and pension with their rates, health insurance) with negative amounts; then
-Gross pay, Total deductions and Net pay as SUM formulas, Net pay highlighted. Money as #,##0.00, rates as
-percentages, the pay date as a date.
-===== END OF MY DOCUMENT =====
