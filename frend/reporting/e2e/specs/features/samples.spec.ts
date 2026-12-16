@@ -1911,4 +1911,71 @@ test.describe('', async () => {
     },
   );
 
+  electronBeforeAfterAllTest(
+    'should work correctly (24_generate_adhoc_multiple_invoices_script2pdf)',
+    async ({ beforeAfterEach: firstPage }) => {
+      test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+
+      const header =
+        'InvoiceNumber,InvoiceDate,CustomerName,CustomerEmail,CustomerAddress,Description,Quantity,UnitPrice,TaxRate';
+
+      // one row per invoice; a quoted cell keeps its commas
+      const rows = [
+        header,
+        'INV-2026-0101,2026-12-01,Alfreds Futterkiste,maria.anders@example.com,"Obere Str. 57, 12209 Berlin, Germany",Consulting services (hours),10,95.00,20',
+        'INV-2026-0102,2026-12-02,Around the Horn,thomas.hardy@example.com,"120 Hanover Sq., London WA1 1DP, UK",Monthly website maintenance,1,450.00,20',
+        'INV-2026-0103,2026-12-03,Bon app\',laurence.lebihan@example.com,"12 rue des Bouchers, 13008 Marseille, France",Annual software subscription,3,120.00,20',
+      ].join('\n');
+
+      const expectedOutputFiles = [
+        'INV-2026-0101.pdf',
+        'INV-2026-0102.pdf',
+        'INV-2026-0103.pdf',
+      ];
+
+      let ft = new FluentTester(firstPage);
+
+      await ft
+        .click('#leftMenuSamples')
+        .scrollIntoViewIfNeeded(
+          '#trGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF',
+        )
+        .waitOnElementToContainText(
+          '#tdGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF',
+          'Ad-hoc Multiple Invoices',
+        );
+
+      ft = SamplesTestHelper.verifyLearnMoreModal(
+        ft,
+        'GENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF',
+        'Adhoc (user provided rows, one per invoice)',
+        'INV-2026-0001.pdf',
+        '',
+        'fo:layout-master-set',
+      );
+
+      await ft
+        .click('#trGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .click('#btnSampleTryItGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .clickNoDontDoThis()
+        .click('#btnSampleTryItGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .clickYesDoThis()
+        // the CSV editor replaces the form, prefilled with the header and one row of default values
+        .waitOnElementToBecomeVisible('#paramRowsEditor')
+        .codeJarShouldContainText('#paramRowsEditor', header)
+        .codeJarShouldContainText('#paramRowsEditor', 'INV-2026-0001,')
+        .waitOnElementToContainText('#paramRowsCount', '1 document')
+        .setCodeJarContentSingleShot('#paramRowsEditor', rows)
+        .waitOnElementToContainText('#paramRowsCount', '3 documents')
+        .waitOnElementToBecomeEnabled('#btnGenerateReports')
+        .click('#btnGenerateReports')
+        .clickYesDoThis()
+        .waitOnProcessingToStart(Constants.CHECK_PROCESSING_JAVA)
+        .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
+        .appStatusShouldBeGreatNoErrorsNoWarnings()
+        .processingShouldHaveGeneratedOutputFiles(expectedOutputFiles, 'pdf')
+        .appStatusShouldBeGreatNoErrorsNoWarnings();
+    },
+  );
+
 });

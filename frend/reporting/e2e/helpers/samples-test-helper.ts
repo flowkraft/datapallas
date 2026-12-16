@@ -114,6 +114,9 @@ export class SamplesTestHelper {
     if (sampleId.includes("ADHOC-EMPLOYEE-PROFILE"))
       expectedBurstFileName = '${EmployeeID}-${FirstName}-${LastName}.pdf';
 
+    if (sampleId.includes("ADHOC-MULTIPLE-INVOICES"))
+      expectedBurstFileName = '${InvoiceNumber}.pdf';
+
     if (sampleId.includes("NORTHWIND-SALES-DASHBOARD"))
       expectedBurstFileName = 'dashboard.html';
 

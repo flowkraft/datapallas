@@ -1042,6 +1042,78 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		FileUtils.writeStringToFile(new File(adhocReportingFilePath), content, "UTF-8");
 
+		// =========================
+		// 24. Ad-hoc Multiple Invoices - ScriptedReporter -> FOP2PDF (no database, one CSV row per invoice)
+		// =========================
+		String manyInvoSampleDir = packageDirPath + "/" + topFolderName + "/config/samples/g-scr2pdf-many-invo";
+		String manyInvoSettingsFilePath = manyInvoSampleDir + "/settings.xml";
+		String manyInvoReportingFilePath = manyInvoSampleDir + "/reporting.xml";
+
+		// copy base settings and tweak for this sample
+		FileUtils.copyFile(new File(packageDirPath + "/" + topFolderName + "/config/burst/settings.xml"),
+				new File(manyInvoSettingsFilePath));
+		content = FileUtils.readFileToString(new File(manyInvoSettingsFilePath), "UTF-8");
+
+		// friendly template name (the base settings name it "Bursting")
+		content = content.replaceAll("(?s)<template\\s*/>|<template>[^<]*</template>",
+				"<template>AdhocMultipleInvoices</template>");
+
+		// one PDF per invoice, named by its number
+		content = content.replaceAll(
+				"(?s)<burstfilename>\\s*\\$\\{burst_token\\}\\.\\$\\{output_type_extension\\}\\s*</burstfilename>",
+				Matcher.quoteReplacement("<burstfilename>${InvoiceNumber}.pdf</burstfilename>"));
+
+		// no distribution (turn it on to email each invoice to its row's CustomerEmail), enable mailmerge
+		content = content.replaceAll(
+				"(?s)<reportdistribution\\s*/>|<reportdistribution>\\s*true\\s*</reportdistribution>",
+				"<reportdistribution>false</reportdistribution>");
+		content = content.replaceAll(
+				"(?s)<reportgenerationmailmerge\\s*/>|<reportgenerationmailmerge>\\s*false\\s*</reportgenerationmailmerge>",
+				"<reportgenerationmailmerge>true</reportgenerationmailmerge>");
+
+		// the email of each invoice: to the row's CustomerEmail, its number in the subject
+		content = content.replaceAll("(?s)<to>\\s*\\$\\{burst_token\\}\\s*</to>",
+				Matcher.quoteReplacement("<to>${CustomerEmail}</to>"));
+		content = content.replaceAll("(?s)<subject>\\s*</subject>(\\s*)<text>\\s*</text>(\\s*)<html>\\s*</html>",
+				Matcher.quoteReplacement("<subject>Invoice ${InvoiceNumber} from Northwind Traders</subject>\n"
+						+ "\t\t\t<text>Dear ${CustomerName},\n\nPlease find attached invoice ${InvoiceNumber}, due by ${DueDate}."
+						+ "\n\nThank you for your business.\nNorthwind Traders</text>\n"
+						+ "\t\t\t<html>&lt;p&gt;Dear ${CustomerName},&lt;/p&gt;&lt;p&gt;Please find attached invoice "
+						+ "${InvoiceNumber}, due by ${DueDate}.&lt;/p&gt;&lt;p&gt;Thank you for your business.&lt;br&gt;"
+						+ "Northwind Traders&lt;/p&gt;</html>"));
+
+		FileUtils.writeStringToFile(new File(manyInvoSettingsFilePath), content, "UTF-8");
+
+		// prepare reporting.xml (defaults -> override for script datasource + FOP output)
+		FileUtils.copyFile(new File(packageDirPath + "/" + topFolderName + "/config/_defaults/reporting.xml"),
+				new File(manyInvoReportingFilePath));
+
+		content = FileUtils.readFileToString(new File(manyInvoReportingFilePath), "UTF-8");
+
+		// datasource -> ds.scriptfile
+		content = content.replaceAll("(?si)<type\\s*>\\s*ds\\.csvfile\\s*</type>", "<type>ds.scriptfile</type>");
+
+		// NO conncode - the invoices' data are the rows the user types (leave empty)
+
+		// set script name
+		content = content.replaceAll("(?s)<scriptname\\s*/>|<scriptname>\\s*</scriptname>",
+				"<scriptname>g-scr2pdf-many-invo-script.groovy</scriptname>");
+
+		// the parameters spec is found by its name, g-scr2pdf-many-invo-report-parameters-spec.groovy, beside settings.xml
+
+		// one invoice per row: its number is the burst token
+		content = content.replaceAll("(?s)<idcolumn\\s*/>|<idcolumn>\\s*[^<]*\\s*</idcolumn>",
+				"<idcolumn>InvoiceNumber</idcolumn>");
+
+		// output -> fop2pdf
+		content = content.replaceAll("(?s)output\\.none", "output.fop2pdf");
+
+		// document path -> XSL-FO template (full path from app root, config folder)
+		content = content.replaceAll("(?s)<documentpath\\s*/>|<documentpath>\\s*</documentpath>",
+				"<documentpath>config/samples/g-scr2pdf-many-invo/g-scr2pdf-many-invo-template.xsl</documentpath>");
+
+		FileUtils.writeStringToFile(new File(manyInvoReportingFilePath), content, "UTF-8");
+
 		// 18. g-dashboard (Sales Dashboard - interactive)
 
 		String dashNorthwindSampleDir = packageDirPath + "/" + topFolderName + "/config/samples/g-dashboard";

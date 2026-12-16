@@ -913,6 +913,35 @@ export class SamplesService {
       capReportGenerationMailMerge: true,
       activeClicked: false,
     },
+    {
+      id: 'GENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF',
+      name: '24. Ad-hoc Multiple Invoices (script2manyinvoices - report parameters, no database)',
+      visibility: 'visible',
+      jobType: 'generate',
+      input: {
+        data: ['Adhoc (user provided rows, one per invoice)'],
+        dataUrl: [],
+        numberOfPages: -1,
+        tokens: [],
+      },
+      step1: 'generate',
+      step2: '',
+      step3: '',
+      output: {
+        data: ['file:INV-2026-0001.pdf'],
+        folder: "output/AdhocMultipleInvoices/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+      },
+      outputHtmlHardcoded: '',
+      configurationFilePath: `config/samples/g-scr2pdf-many-invo/settings.xml`,
+      configurationFileName: 'g-scr2pdf-many-invo',
+      notes: ``,
+      recipientType: 'customer',
+      documentType: 'invoice',
+      capReportSplitting: false,
+      capReportDistribution: false,
+      capReportGenerationMailMerge: true,
+      activeClicked: false,
+    },
   ];
 
   samplesNotYetImplemented: Array<SampleInfo> = [
