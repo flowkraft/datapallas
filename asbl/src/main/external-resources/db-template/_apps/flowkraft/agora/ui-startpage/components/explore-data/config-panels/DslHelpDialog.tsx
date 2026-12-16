@@ -43,10 +43,7 @@ export function DslHelpDialog({
   // Load the AI target URL from RB settings (cached singleton in rb-api.ts).
   useEffect(() => {
     if (!open) return;
-    fetchCopilotUrl().then((url) => {
-      if (url && url !== "https://chatgpt.com/") setAiUrl(url);
-      else setAiUrl(url); // always set so we always show a link
-    });
+    fetchCopilotUrl().then(setAiUrl);
   }, [open]);
 
   const handleBuild = useCallback(async () => {

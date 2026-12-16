@@ -18,9 +18,9 @@ export class MoreSettingsComponent {
   onAppsUrlChanged = new Subject<string>();
 
   aiChatOptions = [
+    { name: 'Google', url: 'https://www.google.com/' },
     { name: 'ChatGPT', url: 'https://chatgpt.com/' },
     { name: 'Microsoft Copilot', url: 'https://copilot.microsoft.com/' },
-    { name: 'Z.ai (GLM model)', url: 'https://chat.z.ai/' },
   ];
 
   /** The option whose "Use this" waits for its Yes / No. */

@@ -141,10 +141,10 @@ export function fetchCopilotUrl(): Promise<string> {
   if (!_copilotUrlPromise) {
     _copilotUrlPromise = fetch(`${RB_BASE}/system/info/copilot-url`)
       .then((res) => {
-        if (!res.ok) return "https://chatgpt.com/";
-        return res.text().then((url) => url?.trim() || "https://chatgpt.com/");
+        if (!res.ok) return "https://www.google.com/";
+        return res.text().then((url) => url?.trim() || "https://www.google.com/");
       })
-      .catch(() => "https://chatgpt.com/");
+      .catch(() => "https://www.google.com/");
   }
   return _copilotUrlPromise;
 }

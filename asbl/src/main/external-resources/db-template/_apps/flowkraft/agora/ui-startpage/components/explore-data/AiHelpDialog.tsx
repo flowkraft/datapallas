@@ -33,7 +33,7 @@ export function AiHelpDialog({
   const [building, setBuilding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [copilotUrl, setCopilotUrl] = useState("https://chatgpt.com/");
+  const [copilotUrl, setCopilotUrl] = useState("https://www.google.com/");
 
   // ── "Pick more tables" state ──
   const [additionalTableNames, setAdditionalTableNames] = useState<string[]>([]);

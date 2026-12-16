@@ -17,7 +17,7 @@ export class PreferencesService {
         // to a path that does not exist, which answers 401 for the entire application and leaves no
         // login screen to recover through.
         backendurl: 'http://localhost:9090/api',
-        copiloturl: 'https://chatgpt.com/',
+        copiloturl: 'https://www.google.com/',
         appsurl: 'http://localhost:{port}',
         showsamples: false,
       },
@@ -70,7 +70,7 @@ export class PreferencesService {
   getCopilotUrl(): string {
     return (
       this.xmlInternalSettings?.documentburster?.settings?.copiloturl ||
-      'https://copilot.microsoft.com'
+      'https://www.google.com/'
     );
   }
 
