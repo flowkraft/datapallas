@@ -589,8 +589,10 @@ public class ReportsService {
 
 		if (Files.exists(paramsSpecPath)) {
 			try {
-				configDetails.reportParameters = ReportParametersHelper
-						.parseGroovyParametersDslCode(Files.readString(paramsSpecPath));
+				ReportParametersHelper.Spec spec = ReportParametersHelper
+						.parseGroovyParametersDsl(Files.readString(paramsSpecPath));
+				configDetails.reportParameters = spec.parameters;
+				configDetails.reportParametersType = spec.type;
 			} catch (Exception e) {
 				log.error("Failed to parse Report Parameters DSL for {}: {}", folderName, e.getMessage(), e);
 			}
@@ -843,8 +845,10 @@ public class ReportsService {
 					Path paramsSpecPath = itemDir.resolve(paramsSpecFileName);
 
 					if (Files.exists(paramsSpecPath)) {
-						configFile.reportParameters = ReportParametersHelper
-								.parseGroovyParametersDslCode(Files.readString(paramsSpecPath));
+						ReportParametersHelper.Spec spec = ReportParametersHelper
+								.parseGroovyParametersDsl(Files.readString(paramsSpecPath));
+						configFile.reportParameters = spec.parameters;
+						configFile.reportParametersType = spec.type;
 					}
 					
 					// Load Tabulator DSL

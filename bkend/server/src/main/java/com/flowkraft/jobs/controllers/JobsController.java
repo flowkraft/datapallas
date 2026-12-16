@@ -1,6 +1,7 @@
 package com.flowkraft.jobs.controllers;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -112,6 +113,9 @@ public class JobsController {
 		// A merge's list of files, written once the check below has passed (the engine deletes it).
 		String mergeListFile = null;
 
+		// A generate's rows of values (paramRows), written once the check below has passed; deleted when the job ends.
+		String paramRowsFile = null;
+
 		switch (type) {
 			case "burst": {
 				String inputFile = request.inputFile();
@@ -137,6 +141,10 @@ public class JobsController {
 					args.add(reportId);
 				}
 				addParamArgs(args, request);
+				if (!isBlank(request.paramRows())) {
+					paramRowsFile = Utils.resolvePathAgainstPortableDir("temp/param-rows-" + UUID.randomUUID() + ".csv");
+					args.add("--param-rows"); args.add(paramRowsFile);
+				}
 				addQaArgs(args, request);
 				jobSignalBaseName = reportId;
 				break;
@@ -173,8 +181,16 @@ public class JobsController {
 					request.files().stream().map(this::resolveFilePath).collect(Collectors.joining("\n")));
 		}
 
+		Runnable onComplete = null;
+		if (paramRowsFile != null) {
+			Path rows = Path.of(paramRowsFile);
+			Files.createDirectories(rows.getParent());
+			Files.writeString(rows, request.paramRows(), StandardCharsets.UTF_8);
+			onComplete = () -> FileUtils.deleteQuietly(rows.toFile());
+		}
+
 		JobRecord job = jobStore.create(type, Map.of("type", type), jobSignalBaseName);
-		jobExecutionService.executeTracked(args.toArray(new String[0]), job.id, jobStore);
+		jobExecutionService.executeTracked(args.toArray(new String[0]), job.id, jobStore, onComplete);
 		log.info("Dispatched {} job id={}", type, job.id);
 		return accepted(job);
 	}

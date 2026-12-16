@@ -30,6 +30,7 @@ DataPallas job generate -ta, --testall | option | flag | optional | exclusive wi
 DataPallas job generate -tl, --testlist | option | <testList> String | optional | exclusive with -ta, -tr
 DataPallas job generate -tr, --testrandom | option | <count> Integer | optional | exclusive with -ta, -tl
 DataPallas job generate -p, --param | option | KEY=VALUE Map<String, String> | optional | repeatable
+DataPallas job generate --param-rows | option | <paramRowsFile> File | optional
 DataPallas job generate --json | option | flag | optional
 DataPallas job generate [0] | parameter | <input> String | optional
 DataPallas job merge | command

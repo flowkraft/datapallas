@@ -51,7 +51,10 @@ public class ConfigurationFileInfo extends DumpToString {
 	public String jrxmlFilePath;
 
 	public List<ReportParameter> reportParameters = new ArrayList<>();
-	
+
+	// The parameters spec's own type: null (one form) or "loop-multiple-rows" (rows, one per document)
+	public String reportParametersType;
+
 	// Parsed Tabulator DSL options — flat map matching tabulator.info constructor options
 	public Map<String, Object> tabulatorOptions;
 	

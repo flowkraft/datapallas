@@ -11,6 +11,7 @@ import java.util.*;
  *
  * <pre>
  * reportParameters {
+ *   type 'loop-multiple-rows'   // optional: the values come as rows, one per document
  *   parameter('startDate') {
  *     type 'date'
  *     label 'Start Date'
@@ -46,6 +47,9 @@ import java.util.*;
 public abstract class ReportParametersScript extends Script {
     private final List<Map<String, Object>> paramsMetadataList = new ArrayList<>();
 
+    /** How the values are asked for: none (one form), or {@code loop-multiple-rows}. */
+    private String parametersType;
+
     /**
      * A name the script does not define ({@code endDate} in {@code max endDate}) is another
      * parameter: a ParamRef, resolved later against that parameter's value.
@@ -59,9 +63,23 @@ public abstract class ReportParametersScript extends Script {
         return paramsMetadataList;
     }
 
+    /** The {@code type} written at the {@code reportParameters} level; null when there is none. */
+    public String getParametersType() {
+        return parametersType;
+    }
+
     /** DSL entry point */
     public void reportParameters(Closure<?> body) {
         runWith(body, this);
+    }
+
+    /**
+     * {@code type 'loop-multiple-rows'} at the {@code reportParameters} level: the values come as rows
+     * (a CSV, one row per document), not from one form. A parameter's own {@code type} is its
+     * {@code ParameterDelegate}'s.
+     */
+    public void type(String word) {
+        parametersType = word;
     }
 
     /** One parameter: {@code parameter('id') { type 'date'; label 'From'; ... }}. */

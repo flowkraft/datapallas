@@ -116,6 +116,7 @@ The DSL, one block per parameter: parameter('id') { type; label; description; de
 - control is one of: text, date, datetime, select, multiselect, radio, checkbox, dateRange (leave it out and the type picks one).
 - min and max may name another parameter (max endDate); defaults may use the built-in variables ('{dataToday:minus 90 days}').
 - LocalDate and LocalDateTime are available without an import; the script needs no imports.
+- Only when the user asks for many documents in one run: write type 'loop-multiple-rows' first inside reportParameters. The user then types the values as CSV rows (one row per document, the header is the parameters' ids) and the data script reads them as paramRows, a list of maps typed like params.
 
 IMPORTANT — be minimalistic:
 - Return ONLY the parameters the user explicitly asked for — no assumptions, no extras.

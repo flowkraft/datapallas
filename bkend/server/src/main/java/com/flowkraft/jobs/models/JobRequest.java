@@ -8,7 +8,8 @@ import java.util.Map;
  * <ul>
  * <li>{@code burst}: {@code inputFile}, {@code reportId}? (the burst settings when absent)</li>
  * <li>{@code generate}: {@code reportId}, {@code input}? (a file or a value; the reportId when absent),
- * {@code params}? (the report's parameters, a {@code -p name=value} each)</li>
+ * {@code params}? (the report's parameters, a {@code -p name=value} each), {@code paramRows}? (the values of a
+ * report whose parameters loop multiple rows, as CSV: a header of parameter ids, then one row per document)</li>
  * <li>{@code merge}: {@code files} (the files to merge, in order), {@code outputName}?, {@code burst}? (burst the
  * merged file), {@code reportId}? (the report a burst runs; the burst settings when absent)</li>
  * </ul>
@@ -16,5 +17,6 @@ import java.util.Map;
  * {@code testRandom} (how many random tokens): quality assurance runs.
  */
 public record JobRequest(String type, String inputFile, String reportId, String input, Map<String, Object> params,
-		List<String> files, String outputName, Boolean burst, Boolean testAll, String testList, Integer testRandom) {
+		String paramRows, List<String> files, String outputName, Boolean burst, Boolean testAll, String testList,
+		Integer testRandom) {
 }

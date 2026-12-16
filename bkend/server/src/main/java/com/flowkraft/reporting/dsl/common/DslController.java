@@ -121,12 +121,13 @@ public class DslController {
             limitsService.assertConnectionAllowed(connectionId);
 
         try {
-            // reportparameters uses a dedicated parser and returns { parameters: [...] }
+            // reportparameters uses a dedicated parser and returns { type?, parameters: [...] }
             // (flat list) rather than the { options: {...} } envelope used by DSL widgets.
             if ("reportparameters".equals(type)) {
-                List<ReportParameter> params = dslCode.isBlank()
-                        ? List.of()
-                        : ReportParametersHelper.parseGroovyParametersDslCode(dslCode);
+                ReportParametersHelper.Spec spec = dslCode.isBlank()
+                        ? null
+                        : ReportParametersHelper.parseGroovyParametersDsl(dslCode);
+                List<ReportParameter> params = spec == null ? List.of() : spec.parameters;
                 if (connectionId != null && !connectionId.isEmpty()) {
                     reportingService.resolveParameterSqlOptions(params, connectionId);
                 }
@@ -134,6 +135,8 @@ public class DslController {
                         .map(DslController::reportParameterToMap)
                         .toList();
                 Map<String, Object> out = new LinkedHashMap<>();
+                if (spec != null && spec.type != null)
+                    out.put("type", spec.type);
                 out.put("parameters", paramMaps);
                 return ResponseEntity.ok(out);
             }

@@ -923,6 +923,9 @@ public class MainProgram implements Callable<Integer> {
 				"--param" }, description = "Report parameters in key=value format (can be repeated)", paramLabel = "KEY=VALUE")
 		private Map<String, String> parameters = new HashMap<>();
 
+		@Option(names = "--param-rows", paramLabel = "<paramRowsFile>", description = "A CSV of the values of a report whose parameters loop multiple rows: a header of parameter ids, then one row per document")
+		private File paramRowsFile;
+
 		@Mixin
 		JsonOutputMixin jsonOutput;
 
@@ -954,6 +957,11 @@ public class MainProgram implements Callable<Integer> {
 			// // System.out.println("[DEBUG] Parsed parameters: " + parameters);
 
 			job.setParameters(parameters);
+			if (paramRowsFile != null) {
+				if (!paramRowsFile.isFile())
+					throw new FileNotFoundException("Param rows file does not exist: " + paramRowsFile.getAbsolutePath());
+				job.setParamRowsFile(paramRowsFile);
+			}
 
 			job.doBurst(input != null ? input : reportId, qa.isTestAll(), qa.getTestList(), qa.getRandomTestsCount());
 

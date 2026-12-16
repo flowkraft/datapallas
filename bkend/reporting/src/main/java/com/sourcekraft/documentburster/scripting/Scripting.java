@@ -1,6 +1,7 @@
 package com.sourcekraft.documentburster.scripting;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -82,14 +83,27 @@ public class Scripting {
 
 	/**
 	 * Runs a report's data script with {@code ctx}, {@code log} and {@code params}, the report's
-	 * parameters typed ({@link DataScript}).
+	 * parameters typed ({@link DataScript}); {@code paramRows} is the one row {@code params}.
 	 */
 	public void executeDataScript(String scriptFileName, BurstingContext context, Map<String, Object> params)
 			throws Exception {
+		executeDataScript(scriptFileName, context, params, Collections.singletonList(params));
+	}
+
+	/**
+	 * The same, with the rows of values a {@code loop-multiple-rows} spec takes ({@code paramRows}), each
+	 * typed like {@code params}.
+	 */
+	public void executeDataScript(String scriptFileName, BurstingContext context, Map<String, Object> params,
+			List<Map<String, Object>> paramRows) throws Exception {
 
 		Binding binding = new Binding();
 		binding.setVariable("ctx", context);
 		binding.setVariable(DataScript.PARAMS, Collections.unmodifiableMap(params));
+		List<Map<String, Object>> rows = new ArrayList<>();
+		for (Map<String, Object> row : paramRows)
+			rows.add(Collections.unmodifiableMap(row));
+		binding.setVariable(DataScript.PARAM_ROWS, rows);
 		List<?> stored = context.reportData;
 		Object last = executeScript(scriptFileName, binding, dataScriptConfiguration());
 

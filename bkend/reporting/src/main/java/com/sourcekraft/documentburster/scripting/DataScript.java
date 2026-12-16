@@ -25,6 +25,8 @@ import groovy.lang.Script;
  * <ul>
  * <li>{@code params}: the report's parameters, typed as declared - a {@code date} a
  * {@code LocalDate}, a multiselect a list, no value {@code null};</li>
+ * <li>{@code paramRows}: the rows of values, each a map typed like {@code params}: the CSV rows of a
+ * {@code loop-multiple-rows} spec, one per document; otherwise one row, {@code params};</li>
  * <li>{@code component('id') { ... }}: a block that answers one component. It runs when that
  * component is asked for, or when none is; {@code ctx.reportData = rows} in it stores that
  * component's rows (or, shorter, the block ends with them: {@link DataScriptRows});</li>
@@ -40,6 +42,9 @@ public abstract class DataScript extends Script {
 
 	/** The name of the binding that holds the typed parameters. */
 	public static final String PARAMS = "params";
+
+	/** The name of the binding that holds the rows of typed values. */
+	public static final String PARAM_ROWS = "paramRows";
 
 	/** Where a canvas-internal value's name begins: a slicer's picks, a clicked group's value. */
 	private static final String CANVAS_VALUE = "__";

@@ -136,7 +136,37 @@ public class ReportParametersHelper {
 		}
 	}
 
+	/**
+	 * {@code type 'loop-multiple-rows'} at the {@code reportParameters} level: the values come as rows, one per
+	 * document (a CSV whose header is the parameters' ids), and the data script reads them as {@code paramRows}.
+	 */
+	public static final String LOOP_MULTIPLE_ROWS = "loop-multiple-rows";
+
+	/** A parameters spec: its {@code type} (null when it writes none) and its parameters. */
+	public static final class Spec {
+		public final String type;
+		public final List<ReportParameter> parameters;
+
+		Spec(String type, List<ReportParameter> parameters) {
+			this.type = type;
+			this.parameters = parameters;
+		}
+
+		public boolean loopsMultipleRows() {
+			return LOOP_MULTIPLE_ROWS.equals(type);
+		}
+	}
+
 	public static List<ReportParameter> parseGroovyParametersDslCode(String groovyParametersDslCode) throws Exception {
+		return parseGroovyParametersDsl(groovyParametersDslCode).parameters;
+	}
+
+	/**
+	 * The spec with its {@code type} too.
+	 *
+	 * @throws IllegalArgumentException when the {@code type} is not {@code loop-multiple-rows}
+	 */
+	public static Spec parseGroovyParametersDsl(String groovyParametersDslCode) throws Exception {
 
 		// 2) set up binding (if you still want to expose reportParametersProvided,
 		// etc.)
@@ -158,11 +188,16 @@ public class ReportParametersHelper {
 		script.setBinding(binding);
 		script.run();
 
+		String type = script.getParametersType();
+		if (type != null && !LOOP_MULTIPLE_ROWS.equals(type))
+			throw new IllegalArgumentException("reportParameters: type '" + type + "' is unknown; the one type is '"
+					+ LOOP_MULTIPLE_ROWS + "'");
+
 		List<ReportParameter> reportParameters = new ArrayList<>();
 		for (Map<String, Object> paramMap : script.getParamsMetadataList()) {
 			reportParameters.add(toReportParameter(paramMap));
 		}
-		return reportParameters;
+		return new Spec(type, reportParameters);
 	}
 
 	/** One parsed {@code parameter('id') { ... }} block as a ReportParameter. */

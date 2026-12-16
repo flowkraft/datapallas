@@ -91,6 +91,13 @@ public class CliJob {
 		this.parameters = parameters;
 	}
 
+	/** The CSV of a {@code loop-multiple-rows} report's values, one row per document; null when none was given. */
+	private File paramRowsFile;
+
+	public void setParamRowsFile(File paramRowsFile) {
+		this.paramRowsFile = paramRowsFile;
+	}
+
 	public CliJob(String configFilePath) {
 
 		log.debug("public CliJob(String configFilePath) constructor configurationFilePath = " + configFilePath);
@@ -247,6 +254,9 @@ public class CliJob {
 			// Pass parameters to AbstractReporter if applicable
 			if (burster instanceof AbstractReporter && parameters != null && !parameters.isEmpty()) {
 				((AbstractReporter) burster).setReportParameters(parameters);
+			}
+			if (burster instanceof AbstractReporter && paramRowsFile != null) {
+				((AbstractReporter) burster).setParamRowsFile(paramRowsFile);
 			}
 
 			burster.burst(filePath, testAll, listOfTestTokens, numberOfRandomTestTokens);

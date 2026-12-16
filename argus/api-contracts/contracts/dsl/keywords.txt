@@ -102,6 +102,7 @@ cube | MemberDelegate | where(String)
 cube | MemberDelegate | * (any other name)
 reportParameters | top level | parameter(String, Closure)
 reportParameters | top level | reportParameters(Closure)
+reportParameters | top level | type(String)
 reportParameters | top level | * (any other name)
 reportParameters | ChoicesDelegate | choice(Object)
 reportParameters | ChoicesDelegate | choice(Object, String)
@@ -121,6 +122,7 @@ reportParameters | ParameterDelegate | searchable(boolean)
 reportParameters | ParameterDelegate | type(String)
 data script | binding | ctx | com.sourcekraft.documentburster.context.BurstingContext
 data script | binding | log | org.slf4j.Logger
+data script | binding | paramRows | java.util.ArrayList
 data script | binding | params | java.util.Map
 data script | top level | component(String, Closure)
 data script | top level | query(Object, String)

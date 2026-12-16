@@ -522,7 +522,7 @@ class OwnerScenarioFullChainTest {
 
 	/** The body of POST /api/jobs that generates the report. */
 	private static JobRequest generate(String reportId) {
-		return new JobRequest("generate", null, reportId, null, null, null, null, null, null, null, null);
+		return new JobRequest("generate", null, reportId, null, null, null, null, null, null, null, null, null);
 	}
 
 	private JobsController jobsController() {

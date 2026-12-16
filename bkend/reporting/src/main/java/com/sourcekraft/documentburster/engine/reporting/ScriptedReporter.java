@@ -1,11 +1,14 @@
 package com.sourcekraft.documentburster.engine.reporting;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,6 +29,8 @@ import com.sourcekraft.documentburster.engine.AbstractReporter;
 import com.sourcekraft.documentburster.utils.CsvUtils;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.sourcekraft.documentburster.variables.Variables;
+
+import com.opencsv.CSVReader;
 
 import groovy.sql.Sql;
 
@@ -127,7 +132,8 @@ public class ScriptedReporter extends AbstractReporter {
 
 			log.info("Executing Groovy script '{}' using Scripting engine...", scriptName);
 
-			scripting.executeDataScript(scriptName, ctx, dataScriptParams());
+			Map<String, Object> params = dataScriptParams();
+			scripting.executeDataScript(scriptName, ctx, params, dataScriptParamRows(params));
 
 			log.info("Groovy script execution finished.");
 
@@ -290,14 +296,70 @@ public class ScriptedReporter extends AbstractReporter {
 	 * {@code entityCode} the request names, as text; none when the report has no spec.
 	 */
 	private Map<String, Object> dataScriptParams() throws Exception {
-		File spec = new File(new File(configurationFilePath).getParentFile(),
-				getReportFolderName() + "-report-parameters-spec.groovy");
 		Map<String, Object> sent = ctx.variables.getUserVariables(ctx.token == null ? "" : ctx.token);
-		Map<String, Object> params = ReportParametersHelper.typedValues(declaredParameters(spec), sent);
+		Map<String, Object> params = ReportParametersHelper.typedValues(declaredParameters(specFile()), sent);
 		Object entityCode = sent.get(ENTITY_CODE);
 		if (!params.containsKey(ENTITY_CODE) && entityCode != null && !entityCode.toString().isEmpty())
 			params.put(ENTITY_CODE, entityCode.toString());
 		return params;
+	}
+
+	/**
+	 * The data script's {@code paramRows}: the rows of the {@code --param-rows} CSV (a header of parameter ids,
+	 * then one row per document), each typed as the spec declares, like {@code params}; without a CSV, the one
+	 * row {@code params}.
+	 *
+	 * @throws IllegalArgumentException when a header names no parameter of the report, or a value does not read
+	 *                                  as its declared type (the message names the line)
+	 */
+	private List<Map<String, Object>> dataScriptParamRows(Map<String, Object> params) throws Exception {
+		if (paramRowsFile == null)
+			return Collections.singletonList(params);
+		List<Map<String, Object>> rows = readParamRows(paramRowsFile, declaredParameters(specFile()));
+		log.info("Read {} rows of parameter values from {}", rows.size(), paramRowsFile.getAbsolutePath());
+		return rows;
+	}
+
+	/** The rows of a CSV of parameter values, each typed as declared (blank lines left out). */
+	static List<Map<String, Object>> readParamRows(File csv, List<ReportParameter> declared) throws Exception {
+		List<String> ids = new ArrayList<>();
+		for (ReportParameter parameter : declared)
+			ids.add(parameter.id);
+
+		List<Map<String, Object>> rows = new ArrayList<>();
+		try (CSVReader reader = new CSVReader(new InputStreamReader(new FileInputStream(csv), StandardCharsets.UTF_8))) {
+			String[] header = reader.readNext();
+			if (header == null)
+				return rows;
+			for (int i = 0; i < header.length; i++) {
+				header[i] = StringUtils.removeStart(header[i], "\uFEFF").trim();
+				if (!ids.contains(header[i]))
+					throw new IllegalArgumentException("Param rows, line 1: '" + header[i]
+							+ "' is not a parameter of this report; its parameters are " + ids);
+			}
+			String[] line;
+			int lineNumber = 1;
+			while ((line = reader.readNext()) != null) {
+				lineNumber++;
+				if (line.length == 1 && line[0].trim().isEmpty())
+					continue;
+				Map<String, String> sent = new LinkedHashMap<>();
+				for (int i = 0; i < header.length; i++)
+					sent.put(header[i], i < line.length ? line[i].trim() : "");
+				try {
+					rows.add(ReportParametersHelper.typedValues(declared, sent));
+				} catch (IllegalArgumentException e) {
+					throw new IllegalArgumentException("Param rows, line " + lineNumber + ": " + e.getMessage(), e);
+				}
+			}
+		}
+		return rows;
+	}
+
+	/** {@code <report>-report-parameters-spec.groovy}, beside the report's settings. */
+	private File specFile() {
+		return new File(new File(configurationFilePath).getParentFile(),
+				getReportFolderName() + "-report-parameters-spec.groovy");
 	}
 
 	private static List<ReportParameter> declaredParameters(File spec) throws Exception {

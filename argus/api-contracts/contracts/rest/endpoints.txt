@@ -153,7 +153,7 @@ POST /api/iam/tokens | path: - | params: - | body: MachineTokenRequest {name, ro
 POST /api/iam/users | path: - | params: - | body: CreateUserRequestDto {email, groupIds, password, role, tenantCode, username} | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/disable | path: username | params: - | body: - | answer: ResponseEntity<?>
 POST /api/iam/users/{username}/enable | path: username | params: - | body: - | answer: ResponseEntity<?>
-POST /api/jobs | path: - | params: - | body: JobRequest {burst, files, input, inputFile, outputName, params, reportId, testAll, testList, testRandom, type} | answer: ResponseEntity<Map<String, Object>>
+POST /api/jobs | path: - | params: - | body: JobRequest {burst, files, input, inputFile, outputName, paramRows, params, reportId, testAll, testList, testRandom, type} | answer: ResponseEntity<Map<String, Object>>
 POST /api/jobs/logs/tailer | path: - | params: - | body: TailCommandInfo {command, fileName} | answer: Mono<ResponseEntity<Void>>
 POST /api/jobs/resume | path: - | params: - | body: JobResumeRequest {cleanupPath, jobFilePath} | answer: ResponseEntity<Map<String, Object>>
 POST /api/jobs/input-files | path: - | params: files (part) | body: - | answer: Flux<FileInfo>

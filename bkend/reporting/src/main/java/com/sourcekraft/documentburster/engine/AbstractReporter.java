@@ -117,6 +117,13 @@ public abstract class AbstractReporter extends AbstractBurster {
 		this.reportParameters = reportParameters;
 	}
 
+	/** The CSV of a {@code loop-multiple-rows} spec's values: a header of parameter ids, then one row per document. */
+	protected File paramRowsFile;
+
+	public void setParamRowsFile(File paramRowsFile) {
+		this.paramRowsFile = paramRowsFile;
+	}
+
 	@Override
 	protected void processAttachments() throws Exception {
 		// Assuming Variables.EXTRACTED_FILE_PATH exists as a constant string
