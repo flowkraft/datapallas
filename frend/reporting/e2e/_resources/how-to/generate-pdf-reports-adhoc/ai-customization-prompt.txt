@@ -1,20 +1,19 @@
 I use DataPallas to generate documents. I made a copy of its sample "Ad-hoc Multiple Invoices", a report that
-makes PDF invoices, and I want you to change it into a report that makes MY DOCUMENT, described just below, as an
-Excel workbook (.xlsx).
+makes PDF invoices, and I want you to change it into a report that makes MY DOCUMENT, described just below.
 
 ===== MY DOCUMENT (change this part) =====
-A monthly payslip from my company, Northwind Traders, to one employee, as a workbook with one sheet, "Payslip".
-Values of one payslip: employee ID, employee name, department, job title, pay month (yyyy-MM), base salary,
-overtime hours, overtime rate (per hour), bonus, income tax rate (%), pension rate (%), health insurance (a fixed
-amount) and the employee's email.
-To compute: the pay period (month name and year), the pay date (the last day of the month), the overtime pay
-(hours x rate), and the income tax and the pension, each a percentage of the gross pay (base salary + overtime pay +
-bonus).
-Layout: the title "Payslip, <month year>" and my company's name; the employee's details in two columns (name, ID,
-job title, department, pay period, pay date); an Earnings table (base salary, overtime with its hours and rate,
-bonus); a Deductions table (income tax and pension with their rates, health insurance) with negative amounts; then
-Gross pay, Total deductions and Net pay as SUM formulas, Net pay highlighted. Money as #,##0.00, rates as
-percentages, the pay date as a date.
+An electricity bill from my company, Lumen Valley Energy, to a household customer, in pounds (£).
+Values of one bill: account number, bill number, bill date, billing period (from and to), customer name, the
+customer's email (the bill is sent to it), supply address, meter number, previous and current meter readings (kWh),
+unit rate (£ per kWh), standing charge (£ per day) and VAT rate (%).
+To compute: the days in the period (both ends counted), the kWh used, the energy charge (kWh x unit rate), the
+standing charge for the period (days x daily charge), the subtotal, the VAT on it, the total, the average kWh a day,
+and the due date, 14 days after the bill date.
+Layout: my company's name in a coloured band across the top, with "Electricity bill" and the bill number; the
+customer's name and supply address on the left and a large "Amount due" panel with the due date on the right; an
+account summary (account number, bill date, billing period, days); a meter readings table; a charges table that
+shows how each charge is calculated, then subtotal, VAT and total; at the bottom, under a dashed tear-off line, a
+payment slip with the account number, the due date and the amount due.
 ===== END OF MY DOCUMENT =====
 
 How the report works:
@@ -25,23 +24,8 @@ How the report works:
   typed as the spec declares it (date: java.time.LocalDate, integer: Long, decimal: BigDecimal, string: String).
   It computes what the document needs and sets ctx.reportData (one LinkedHashMap per document) and
   ctx.reportColumnNames. java.time, java.time.format and java.math.RoundingMode need no import line.
-- File 3, the template. In the example it is XSL-FO for a PDF. For MY DOCUMENT write instead an HTML template that
-  DataPallas turns into an Excel workbook, one workbook per map of ctx.reportData. The rules of that HTML:
-  - one <table> per sheet, named by data-sheet-name="..." on the table; each <tr> is one row and each <td> or <th>
-    one cell, from column A; colspan merges cells;
-  - a number cell holds a plain number (5250.00: no thousands separator, no currency sign) and a format:
-    data-numeric-cell-format="#,##0.00", or "0%" to show 0.22 as 22%;
-  - a date cell holds yyyy-MM-dd and data-date-cell-format="yyyy-MM-dd";
-  - a text cell that could look like a number gets data-text-cell="true";
-  - formulas: data-group="name" puts a cell in a named group, and data-group-output="name" makes a cell the SUM of
-    that group (write 0 in it). The cells of a group are next to each other in one column. A SUM cell can itself be
-    in another group, so a total can add up totals. SUM is the only formula: compute any other value (a product, a
-    percentage) in the script, and to subtract, make the amount negative;
-  - CSS in one <style> block, with element selectors (td, th) and class selectors (.name) only, never td.name;
-    properties: font-family, font-size (a number, no unit), font-weight, color and background-color (#rrggbb),
-    text-align, border, border-top, border-bottom (thin, medium or thick, solid). The td and th rules each give a
-    border (border: thin solid #ffffff when no line should show), or the export fails;
-  - ${Name!} shows a value, ${Name!?html} a text value.
+- File 3, the template (XSL-FO with FreeMarker, rendered to PDF by Apache FOP), lays out one document from one map
+  of ctx.reportData: ${Name!} shows a value, ${Name!?xml} a text value.
 
 Write the 3 files for MY DOCUMENT, following the example files below (their structure, style and conventions):
 1. The report parameters spec: one parameter per value listed in MY DOCUMENT, each with a realistic default value
@@ -49,11 +33,12 @@ Write the 3 files for MY DOCUMENT, following the example files below (their stru
    it, DataPallas shows a form and makes one document; I add the line myself when I want many documents, one per
    CSV row.
 2. The script: compute everything MY DOCUMENT asks for, for each map in paramRows, whether there is one or many.
-   Round money to 2 decimals (RoundingMode.HALF_UP). Put every value in the map as text: the values of number and
-   date cells as the HTML rules above say, the others formatted for display.
-3. The template: the HTML for Excel described above, a layout made for MY DOCUMENT.
+   Round money to 2 decimals (RoundingMode.HALF_UP). Put every value in the map as text, already formatted for
+   display.
+3. The template: a new layout made for MY DOCUMENT, not the invoice's, on one A4 page. Use only the fonts Helvetica,
+   Times or Courier.
 Answer with 3 code blocks, in this order: the report parameters spec, the script, the template. After them, one line
-with the output file name to use, built from the values and ending in .xlsx (the example uses ${InvoiceNumber}.pdf).
+with the output file name to use, built from the values (the example uses ${InvoiceNumber}.pdf).
 
 ===== EXAMPLE FILE 1 OF 3: report parameters spec =====
 /*

@@ -25,6 +25,7 @@ ctx.reportData = paramRows.collect { p ->
     def row = new LinkedHashMap<String, Object>()
     row.put('EmployeeId',      p.EmployeeId)
     row.put('EmployeeName',    p.EmployeeName)
+    row.put('Email',           p.Email)
     row.put('Department',      p.Department)
     row.put('JobTitle',        p.JobTitle)
     row.put('PayMonth',        p.PayMonth)
@@ -41,7 +42,6 @@ ctx.reportData = paramRows.collect { p ->
     row.put('PensionRate',     plain(p.PensionRate / 100))
     row.put('Pension',         amount(-pension))
     row.put('HealthInsurance', amount(-p.HealthInsurance))
-    row.put('Email',           p.Email)
     row
 }
 ctx.reportColumnNames = ctx.reportData ? new ArrayList<>(ctx.reportData[0].keySet()) : []

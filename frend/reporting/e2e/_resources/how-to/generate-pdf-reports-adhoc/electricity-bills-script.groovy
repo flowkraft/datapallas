@@ -33,6 +33,7 @@ ctx.reportData = paramRows.collect { p ->
     row.put('PeriodTo',        p.PeriodTo.format(dates))
     row.put('Days',            String.valueOf(days))
     row.put('CustomerName',    p.CustomerName)
+    row.put('Email',           p.Email)
     row.put('SupplyAddress',   p.SupplyAddress)
     row.put('MeterNumber',     p.MeterNumber)
     row.put('PreviousReading', whole(p.PreviousReading))
@@ -47,7 +48,6 @@ ctx.reportData = paramRows.collect { p ->
     row.put('Subtotal',        money(subtotal))
     row.put('Vat',             money(vat))
     row.put('Total',           money(subtotal + vat))
-    row.put('Email',           p.Email)
     row
 }
 ctx.reportColumnNames = ctx.reportData ? new ArrayList<>(ctx.reportData[0].keySet()) : []

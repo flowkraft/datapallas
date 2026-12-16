@@ -55,6 +55,14 @@ reportParameters {
         required     true
     }
 
+    parameter('Email') {
+        type         'string'
+        label        'Customer Email'
+        description  'Where this bill is emailed'
+        defaultValue 'emma.clarke@example.com'
+        required     true
+    }
+
     parameter('SupplyAddress') {
         type         'string'
         label        'Supply Address'
@@ -101,14 +109,6 @@ reportParameters {
         type         'decimal'
         label        'VAT Rate (%)'
         defaultValue 5
-        required     true
-    }
-
-    parameter('Email') {
-        type         'string'
-        label        'Customer Email'
-        description  'Where this bill is emailed'
-        defaultValue 'emma.clarke@example.com'
         required     true
     }
 }

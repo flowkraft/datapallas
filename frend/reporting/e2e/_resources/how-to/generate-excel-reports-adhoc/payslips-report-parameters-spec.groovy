@@ -23,6 +23,14 @@ reportParameters {
         required     true
     }
 
+    parameter('Email') {
+        type         'string'
+        label        'Employee Email'
+        description  'Where this payslip is emailed'
+        defaultValue 'anna.keller@example.com'
+        required     true
+    }
+
     parameter('Department') {
         type         'string'
         label        'Department'
@@ -91,14 +99,6 @@ reportParameters {
         type         'decimal'
         label        'Health Insurance'
         defaultValue 180.00
-        required     true
-    }
-
-    parameter('Email') {
-        type         'string'
-        label        'Employee Email'
-        description  'Where this payslip is emailed'
-        defaultValue 'anna.keller@example.com'
         required     true
     }
 }

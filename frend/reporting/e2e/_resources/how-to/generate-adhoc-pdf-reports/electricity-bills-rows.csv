@@ -1,4 +1,0 @@
-AccountNumber,BillNumber,BillDate,PeriodFrom,PeriodTo,CustomerName,SupplyAddress,MeterNumber,PreviousReading,CurrentReading,UnitRate,StandingCharge,VatRate,Email
-4410-2290-17,EB-2026-12-0001,2027-01-04,2026-12-01,2026-12-31,Emma Clarke,"14 Larch Avenue, Leeds LS6 2QF",M-55102873,18803,19240,0.2400,0.5300,5,emma.clarke@example.com
-4410-3318-52,EB-2026-12-0002,2027-01-04,2026-12-01,2026-12-31,Oliver Grant,"7 Mill Lane, York YO1 7HB",M-55109914,30120,30498,0.2400,0.5300,5,oliver.grant@example.com
-4410-4471-08,EB-2026-12-0003,2027-01-04,2026-12-01,2026-12-31,Sofia Patel,"22 Quay Street, Bristol BS1 4DB",M-55117265,7710,8295,0.2400,0.5300,5,sofia.patel@example.com
