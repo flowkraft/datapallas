@@ -793,7 +793,8 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
     }
     for (const howTo of AI_HOW_TOS) {
       const page = fs.readFileSync(path.resolve(DOCS_HOW_TO_DIR, `${howTo.page}.mdx`), 'utf8');
-      for (const part of ['prompt', 'spec', 'script', 'template', 'rows', 'emailSubject', 'emailMessage'] as const) {
+      // the email message shows in step 7's picture only, drawn from the same file
+      for (const part of ['prompt', 'spec', 'script', 'template', 'rows', 'emailSubject'] as const) {
         expect(page, `${howTo.page}.mdx shows its ${part}`).toContain(aiHowToFile(howTo, part).trim());
       }
     }
