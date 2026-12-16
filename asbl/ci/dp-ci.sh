@@ -5083,6 +5083,7 @@ HTML
   dev_server() {
     # ng serve binds "localhost", which may be ::1 or 127.0.0.1: try both, in that order.
     tcp_forward "$DEV_PORT" 4201 ::1 127.0.0.1 &
+    rproxy_rejoin_apps_network &
     # dp-dev is reachable from the internet, and it is secured -- not because anything here says so, but
     # because every DataPallas is. The browser reaching it through ng serve holds no installation key, so it
     # meets the login screen and signs in as a real account, exactly like a browser pointed at a Server.
@@ -5098,6 +5099,18 @@ HTML
       agora_dev &
     fi
     (cd frend/reporting && npm run custom:start-server-and-ui-web)
+  }
+
+  # The reverse proxy reaches the app hosts (dev_app_proxies) by container name on the apps' network, which the
+  # launcher joined it to. The nightly backup takes the proxy's compose stack down and up again: the new container is
+  # on its own network only, and every app host answered 502 the next morning (2026-12-16). So it is joined again each
+  # time it starts, for as long as this dev site runs.
+  rproxy_rejoin_apps_network() {
+    docker events --filter type=container --filter "container=$RPROXY_CONTAINER" --filter event=start --format '{{.Action}}' |
+      while read -r _; do
+        docker network connect "$APPS_NETWORK" "$RPROXY_CONTAINER" 2>/dev/null &&
+          echo "dp-dev apps: $RPROXY_CONTAINER started again, joined to $APPS_NETWORK again  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      done
   }
 
   # The Agora of dp-dev: the app's own container, datapallas-agora-fe, running `next dev` from the sources of this
