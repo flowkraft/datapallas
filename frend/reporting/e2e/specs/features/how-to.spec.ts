@@ -11,6 +11,7 @@ import * as PATHS from '../../utils/paths';
 import { DOCS_IMAGES_DIR } from '../../utils/docs-screenshot-helper';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { ConfTemplatesTestHelper } from '../../helpers/areas/conf-templates-test-helper';
+import { ConfigurationTestHelper } from '../../helpers/areas/configuration-test-helper';
 import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-helper';
 
 // The docs' How-To pages "Generate PDF Reports" and "Generate Excel Reports", step by step, as a reader does them:
@@ -18,6 +19,10 @@ import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-help
 // then Generate. The script and the template are the files under e2e/_resources/how-to, which the pages show
 // verbatim for copy and paste, so a reader who follows a page gets the files this spec checks.
 // "Hey AI, Help Me ..." is opened and its prompt checked, the way the pages show it; no AI is called.
+//
+// The pages "Generate PDF Reports with AI" and "Generate Excel Reports with AI": Make a Copy of sample 24, paste the
+// AI's answer to the page's prompt (the files under e2e/_resources/how-to/<page>), one document from the form, then,
+// with type 'loop-multiple-rows' added, one per CSV row. The prompt embeds sample 24's three files as the example.
 
 const HOW_TO_DIR = `${PATHS.E2E_RESOURCES_PATH}/how-to`;
 
@@ -62,12 +67,73 @@ const HOW_TOS = [
 
 type HowTo = (typeof HOW_TOS)[number];
 
+const SAMPLE_24 = 'GENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF';
+const SAMPLE_24_DIR = path.resolve(PATHS.E2E_ASSEMBLY_EXTERNAL_RESOURCES_FOLDER_PATH, 'db-template', 'config', 'samples',
+  'g-scr2pdf-many-invo');
+const SAMPLE_24_FILES = ['g-scr2pdf-many-invo-report-parameters-spec.groovy', 'g-scr2pdf-many-invo-script.groovy',
+  'g-scr2pdf-many-invo-template.xsl'];
+
+const AI_HOW_TOS = [
+  {
+    page: 'generate-pdf-reports-with-ai',
+    reportName: 'Electricity Bills',
+    folder: 'electricity-bills',
+    sampleFileName: '${InvoiceNumber}.pdf',
+    burstFileName: '${BillNumber}.pdf',
+    outputType: 'output.fop2pdf',
+    formInput: { id: 'CustomerName', value: 'Daniel Hughes' },
+    formFile: 'EB-2026-11-0001.pdf',
+    rowFiles: ['EB-2026-12-0001.pdf', 'EB-2026-12-0002.pdf', 'EB-2026-12-0003.pdf'],
+    suffix: 'pdf',
+  },
+  {
+    page: 'generate-excel-reports-with-ai',
+    reportName: 'Payslips',
+    folder: 'payslips',
+    sampleFileName: '${InvoiceNumber}.pdf',
+    burstFileName: 'Payslip-${EmployeeId}-${PayMonth}.xlsx',
+    outputType: 'output.xlsx',
+    formInput: { id: 'EmployeeName', value: 'Laura Bennett' },
+    formFile: 'Payslip-E1001-2026-12.xlsx',
+    rowFiles: ['Payslip-E1001-2026-12.xlsx', 'Payslip-E1002-2026-12.xlsx', 'Payslip-E1003-2026-12.xlsx'],
+    suffix: 'xlsx',
+  },
+];
+
+type AiHowTo = (typeof AI_HOW_TOS)[number];
+
 const howToFile = (file: string): string => fs.readFileSync(path.resolve(HOW_TO_DIR, file), 'utf8');
+
+/** One of an AI page's files: the prompt, the answer's spec, script and template, the CSV rows. */
+const aiHowToFile = (howTo: AiHowTo, part: 'prompt' | 'spec' | 'script' | 'template' | 'rows'): string => {
+  const names = {
+    prompt: 'ai-customization-prompt.txt',
+    spec: `${howTo.folder}-report-parameters-spec.groovy`,
+    script: `${howTo.folder}-script.groovy`,
+    template: `${howTo.folder}-template.${howTo.suffix === 'pdf' ? 'xsl' : 'html'}`,
+    rows: `${howTo.folder}-rows.csv`,
+  };
+  return howToFile(`${howTo.page}/${names[part]}`);
+};
+
+/** The spec as the page's step "add one line" makes it: type 'loop-multiple-rows' first in reportParameters. */
+const withLoopMultipleRows = (spec: string): string => {
+  const looping = spec.replace('reportParameters {\n', "reportParameters {\n    type 'loop-multiple-rows'\n");
+  expect(looping).not.toEqual(spec);
+  return looping;
+};
 
 const generatedFile = (name: string): string => {
   const found = jetpack.find(process.env.PORTABLE_EXECUTABLE_DIR, { matching: `output/**/${name}` });
   expect(found.length).toEqual(1);
   return found[0];
+};
+
+/** The newest file of that name: the form's run made one of the same name earlier, in an older output folder. */
+const newestGeneratedFile = (name: string): string => {
+  const found = jetpack.find(process.env.PORTABLE_EXECUTABLE_DIR, { matching: `output/**/${name}` });
+  expect(found.length).toBeGreaterThan(0);
+  return found.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
 };
 
 /** The text FOP writes on the page, from the PDF's compressed content streams. */
@@ -252,8 +318,111 @@ function cleanUp(ft: FluentTester, howTo: HowTo): FluentTester {
   return ConnectionsTestHelper.deleteAndAssertDatabaseConnection(ft, CONNECTION_FILE, 'sqlite');
 }
 
-const templateFolderExists = (howTo: HowTo): boolean =>
+const templateFolderExists = (howTo: { folder: string }): boolean =>
   fs.existsSync(path.resolve(process.env.PORTABLE_EXECUTABLE_DIR, 'templates', 'reports', howTo.folder));
+
+/** Samples, sample 24, Make a Copy under the page's name: a report of its own that already works, opened. */
+function makeACopyOfSample24(ft: FluentTester, howTo: AiHowTo): FluentTester {
+  return ft
+    .click('#leftMenuSamples')
+    .scrollIntoViewIfNeeded(`#tr${SAMPLE_24}`)
+    .click(`#btnSampleMakeACopy${SAMPLE_24}`)
+    .waitOnElementToBecomeVisible('#sampleCopyName')
+    .inputValueShouldContainText('#sampleCopyName', 'Ad-hoc Multiple Invoices (copy)')
+    .setValue('#sampleCopyName', howTo.reportName)
+    .waitOnElementToContainText('#sampleCopyFolder', `/config/reports/${howTo.folder}/settings.xml`)
+    .waitOnElementToBecomeEnabled('#btnSampleMakeACopyConfirm')
+    .click('#btnSampleMakeACopyConfirm')
+    .waitOnElementToBecomeVisible('#burstFileName')
+    .inputValueShouldContainText('#burstFileName', howTo.sampleFileName);
+}
+
+/** Report Parameters, the tab next to the script, with the spec pasted. */
+function setParametersSpec(ft: FluentTester, spec: string): FluentTester {
+  return ft
+    .waitOnElementToBecomeEnabled('#tab-btn-tabScriptReportParameters')
+    .click('#tab-btn-tabScriptReportParameters')
+    .waitOnElementToBecomeVisible('#paramsSpecEditor')
+    .setCodeJarContentSingleShot('#paramsSpecEditor', spec)
+    .sleep(3 * Constants.DELAY_ONE_SECOND);
+}
+
+/** The AI's answer pasted, its three blocks into the three editors (Excel: the output type first), then the file name. */
+function pasteTheAnswer(ft: FluentTester, howTo: AiHowTo): FluentTester {
+  ft = ft
+    .setValue('#burstFileName', howTo.burstFileName)
+    .sleep(3 * Constants.DELAY_ONE_SECOND)
+    .click('#leftMenuReportingSettings')
+    .waitOnElementToBecomeVisible('#dsTypes')
+    .waitOnElementToBecomeVisible('#groovyScriptEditor');
+  ft = setParametersSpec(ft, aiHowToFile(howTo, 'spec'));
+  ft = ft
+    .click('#tab-btn-tabScriptCode')
+    .waitOnElementToBecomeVisible('#groovyScriptEditor')
+    .setCodeJarContentSingleShot('#groovyScriptEditor', aiHowToFile(howTo, 'script'))
+    .sleep(3 * Constants.DELAY_ONE_SECOND)
+    .click('#tab-btn-reportingTemplateOutputTab')
+    .waitOnElementToBecomeVisible('#reportOutputType');
+  if (howTo.outputType !== 'output.fop2pdf') {
+    ft = ft.dropDownSelectOptionHavingValue('#reportOutputType', howTo.outputType);
+  }
+  return ft
+    .waitOnElementToBecomeVisible('#codeJarHtmlTemplateEditor')
+    .sleep(3 * Constants.DELAY_ONE_SECOND)
+    .setCodeJarContentSingleShot('#codeJarHtmlTemplateEditor', aiHowToFile(howTo, 'template'))
+    .sleep(3 * Constants.DELAY_ONE_SECOND);
+}
+
+/** Processing, Generate Reports, the report picked. */
+function pickTheReport(ft: FluentTester, howTo: AiHowTo): FluentTester {
+  return ft
+    .gotoReportGenerationScreen()
+    .click('#selectMailMergeClassicReport')
+    .waitOnElementToBecomeVisible(`span.ng-option-label:has-text("${howTo.reportName} (input Script File)")`)
+    .click(`span.ng-option-label:has-text("${howTo.reportName} (input Script File)")`);
+}
+
+/** Generate, and the files are there by name. */
+function generateThem(ft: FluentTester, howTo: AiHowTo, files: string[]): FluentTester {
+  return ft
+    .waitOnElementToBecomeEnabled('#btnGenerateReports')
+    .click('#btnGenerateReports')
+    .clickYesDoThis()
+    .waitOnProcessingToStart(Constants.CHECK_PROCESSING_JAVA)
+    .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
+    .processingShouldHaveGeneratedOutputFiles(files, howTo.suffix)
+    .appStatusShouldBeGreatNoErrorsNoWarnings();
+}
+
+/** Without type 'loop-multiple-rows': a form with the defaults, one value typed in, one document. */
+function generateFromTheForm(ft: FluentTester, howTo: AiHowTo): FluentTester {
+  ft = pickTheReport(ft, howTo)
+    .waitOnElementToBecomeVisible(`#${howTo.formInput.id}`)
+    .elementShouldNotBeVisible('#paramRowsEditor')
+    .setValue(`#${howTo.formInput.id}`, howTo.formInput.value);
+  return generateThem(ft, howTo, [howTo.formFile]);
+}
+
+/** With type 'loop-multiple-rows' added: the rows box, its header and one row of defaults; the CSV rows, one each. */
+function generateFromRows(ft: FluentTester, howTo: AiHowTo): FluentTester {
+  const rows = aiHowToFile(howTo, 'rows').trim();
+  ft = ConfigurationTestHelper.loadConfiguration(ft, howTo.folder)
+    .waitOnElementToBecomeVisible('#leftMenuReportingSettings')
+    .waitOnElementToBecomeEnabled('#leftMenuReportingSettings')
+    .sleep(3 * Constants.DELAY_ONE_SECOND)
+    .click('#leftMenuReportingSettings')
+    .waitOnElementToBecomeVisible('#dsTypes');
+  ft = setParametersSpec(ft, withLoopMultipleRows(aiHowToFile(howTo, 'spec')));
+  ft = pickTheReport(ft, howTo)
+    .waitOnElementToBecomeVisible('#paramRowsEditor')
+    .inputValueShouldContainText('#paramRowsEditor', rows.split('\n')[0])
+    .waitOnElementToContainText('#paramRowsCount', '1 document')
+    .setValue('#paramRowsEditor', rows)
+    .waitOnElementToContainText('#paramRowsCount', `${howTo.rowFiles.length} documents`)
+    // the form's run wrote its log lines: Generate starts only on empty logs (as in reporting.spec)
+    .clearLogs();
+  return generateThem(ft, howTo, howTo.rowFiles);
+}
 
 test.describe('DataPallas - How-To pages, done for real', async () => {
 
@@ -335,13 +504,131 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
     },
   );
 
-  // The pages show the script and the template verbatim; on a machine with the docs repo, they must be these files.
-  test('the How-To pages show the same script and template this spec runs', async () => {
+  electronBeforeAfterAllTest(
+    'Generate PDF Reports with AI: a copy of sample 24 makes electricity bills, one from the form, three from CSV rows',
+    async ({ beforeAfterEach: firstPage }) => {
+      test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
+      const howTo = AI_HOW_TOS[0];
+
+      let ft = new FluentTester(firstPage);
+      ft = makeACopyOfSample24(ft, howTo);
+      ft = pasteTheAnswer(ft, howTo);
+      ft = generateFromTheForm(ft, howTo);
+      await ft;
+
+      // The form's bill: its defaults and the name typed in. 351 kWh x 0.24 = 84.24, 30 days x 0.53 = 15.90,
+      // VAT 5% of 100.14 = 5.01, 105.15 due 14 days after 2 Dec 2026 (the £ amounts are FOP's \243 escapes)
+      const bill = pdfText(generatedFile(howTo.formFile));
+      for (const text of ['(Lumen Valley Energy)', '(Electricity bill)', '(EB-2026-11-0001)', '(Daniel Hughes)',
+        '(14 Larch Avenue, Leeds LS6 2QF)', '(1 Nov 2026 to 30 Nov 2026)', '(351 kWh)', '(16 Dec 2026)',
+        '84.24)', '15.90)', '100.14)', '5.01)', '105.15)']) {
+        expect(bill).toContain(text);
+      }
+
+      ft = new FluentTester(firstPage);
+      ft = generateFromRows(ft, howTo);
+      await ft;
+
+      // One bill per row: Emma Clarke 437 kWh, 104.88 + 16.43 + VAT 6.07 = 127.38; Sofia Patel 585 kWh, 164.67
+      const first = pdfText(newestGeneratedFile('EB-2026-12-0001.pdf'));
+      for (const text of ['(EB-2026-12-0001)', '(Emma Clarke)', '(437 kWh)', '(1 Dec 2026 to 31 Dec 2026)', '127.38)']) {
+        expect(first).toContain(text);
+      }
+      const third = pdfText(newestGeneratedFile('EB-2026-12-0003.pdf'));
+      for (const text of ['(EB-2026-12-0003)', '(Sofia Patel)', '(585 kWh)', '(18 Jan 2027)', '164.67)']) {
+        expect(third).toContain(text);
+      }
+
+      ft = new FluentTester(firstPage);
+      ft = ConfTemplatesTestHelper.deleteTemplate(ft, howTo.folder);
+      await ft;
+      expect(templateFolderExists(howTo)).toBeFalsy();
+    },
+  );
+
+  electronBeforeAfterAllTest(
+    'Generate Excel Reports with AI: a copy of sample 24 makes payslips with SUM formulas, one from the form, three from CSV rows',
+    async ({ beforeAfterEach: firstPage }) => {
+      test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
+      const howTo = AI_HOW_TOS[1];
+
+      let ft = new FluentTester(firstPage);
+      ft = makeACopyOfSample24(ft, howTo);
+      ft = pasteTheAnswer(ft, howTo);
+      ft = generateFromTheForm(ft, howTo);
+      await ft;
+
+      // The form's payslip: its defaults and the name typed in. Overtime 6 x 45 = 270, gross 5,920: income tax 22%
+      // and pension 5% of it as negative amounts; gross, total deductions and net pay are SUM formulas
+      const payslip = xlsxContent(generatedFile(howTo.formFile));
+      expect(payslip.sheetName).toEqual('Payslip');
+      for (const text of ['Payslip, December 2026', 'Northwind Traders', 'Laura Bennett', 'E1001', 'Senior Accountant',
+        'Finance', 'Earnings', 'Deductions', 'Gross pay', 'Total deductions', 'Net pay']) {
+        expect(payslip.strings).toContain(text);
+      }
+      expect(Number(payslip.cells.get('D6'))).toEqual(46387); // the pay date, 2026-12-31, a date cell
+      expect(Number(payslip.cells.get('D9'))).toEqual(5250);
+      expect(Number(payslip.cells.get('D10'))).toEqual(270);
+      expect(Number(payslip.cells.get('D11'))).toEqual(400);
+      expect(Number(payslip.cells.get('B14'))).toEqual(0.22); // shown as 22%
+      expect(Number(payslip.cells.get('D14'))).toEqual(-1302.4);
+      expect(Number(payslip.cells.get('D15'))).toEqual(-296);
+      expect(Number(payslip.cells.get('D16'))).toEqual(-180);
+      expect(payslip.cells.get('D18')).toEqual('=SUM(D9:D11)');
+      expect(payslip.cells.get('D19')).toEqual('=SUM(D14:D16)');
+      expect(payslip.cells.get('D20')).toEqual('=SUM(D18:D19)');
+
+      ft = new FluentTester(firstPage);
+      ft = generateFromRows(ft, howTo);
+      await ft;
+
+      // One payslip per row: Ben Ortiz 14.5 h x 32 = 464 overtime, 18% of 3,864 = 695.52 income tax
+      const ben = xlsxContent(newestGeneratedFile('Payslip-E1002-2026-12.xlsx'));
+      for (const text of ['Ben Ortiz', 'E1002', 'Shift Supervisor', 'Warehouse']) {
+        expect(ben.strings).toContain(text);
+      }
+      expect(Number(ben.cells.get('B10'))).toEqual(14.5);
+      expect(Number(ben.cells.get('D10'))).toEqual(464);
+      expect(Number(ben.cells.get('D14'))).toEqual(-695.52);
+      expect(ben.cells.get('D20')).toEqual('=SUM(D18:D19)');
+      const anna = xlsxContent(newestGeneratedFile('Payslip-E1001-2026-12.xlsx'));
+      expect(anna.strings).toContain('Anna Keller');
+
+      ft = new FluentTester(firstPage);
+      ft = ConfTemplatesTestHelper.deleteTemplate(ft, howTo.folder);
+      await ft;
+      expect(templateFolderExists(howTo)).toBeFalsy();
+    },
+  );
+
+  // The AI pages' prompts carry sample 24's three files as the example: they must still be sample 24's files.
+  test('the AI customization prompts embed sample 24 as it is', async () => {
+    for (const howTo of AI_HOW_TOS) {
+      const prompt = aiHowToFile(howTo, 'prompt');
+      for (const file of SAMPLE_24_FILES) {
+        expect(prompt, `${howTo.page} prompt embeds ${file}`).toContain(
+          fs.readFileSync(path.resolve(SAMPLE_24_DIR, file), 'utf8').trim());
+      }
+      expect(prompt.split('===== MY DOCUMENT (change this part) =====').length, 'one part to change').toEqual(2);
+      // the answer runs from the form first: the prompt asks for the spec without the loop line, and the answer has none
+      expect(prompt).toContain("Leave out the line type 'loop-multiple-rows'");
+      expect(aiHowToFile(howTo, 'spec')).not.toMatch(/^\s*type\s+'loop-multiple-rows'\s*$/m);
+    }
+  });
+
+  // The pages show the files verbatim; on a machine with the docs repo, they must be these files.
+  test('the How-To pages show the same files this spec runs', async () => {
     test.skip(!fs.existsSync(DOCS_HOW_TO_DIR), `no docs repo at ${DOCS_HOW_TO_DIR}`);
     for (const howTo of HOW_TOS) {
       const page = fs.readFileSync(path.resolve(DOCS_HOW_TO_DIR, `${howTo.page}.mdx`), 'utf8');
       for (const file of [howTo.script, howTo.template]) {
         expect(page, `${howTo.page}.mdx shows ${file}`).toContain(howToFile(file).trim());
+      }
+    }
+    for (const howTo of AI_HOW_TOS) {
+      const page = fs.readFileSync(path.resolve(DOCS_HOW_TO_DIR, `${howTo.page}.mdx`), 'utf8');
+      for (const part of ['prompt', 'spec', 'script', 'template', 'rows'] as const) {
+        expect(page, `${howTo.page}.mdx shows its ${part}`).toContain(aiHowToFile(howTo, part).trim());
       }
     }
   });
