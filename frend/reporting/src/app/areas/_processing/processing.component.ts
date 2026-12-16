@@ -37,6 +37,7 @@ import { tabQualityAssuranceTemplate } from './templates/tab-quality-assurance';
 import { tabLogsTemplate } from './templates/tab-logs';
 import { tabSamplesTemplate } from './templates/tab-samples';
 import { modalSamplesLearnMoreTemplate } from './templates/modal-samples-learn-more';
+import { modalSampleMakeACopyTemplate } from './templates/modal-sample-make-a-copy';
 
 import { tabLicenseTemplate } from './templates/tab-license';
 
@@ -82,7 +83,7 @@ import { AiManagerComponent, AiManagerLaunchConfig } from '../../components/ai-m
     ${tabBurstTemplate} ${tabGenerateReportsTemplate}
     ${tabExploreDataTemplate} ${tabCustomerPortalTemplate} ${tabMergeBurstTemplate}
     ${tabQualityAssuranceTemplate} ${tabLogsTemplate} ${tabSamplesTemplate}
-    ${modalSamplesLearnMoreTemplate} ${tabLicenseTemplate} ${resumeJobsTemplate}
+    ${modalSamplesLearnMoreTemplate} ${modalSampleMakeACopyTemplate} ${tabLicenseTemplate} ${resumeJobsTemplate}
   `,
     standalone: true,
     schemas: [CUSTOM_ELEMENTS_SCHEMA],
@@ -1470,6 +1471,62 @@ export class ProcessingComponent implements OnInit, OnDestroy {
       ],
       { skipLocationChange: true },
     );
+  }
+
+  /** The Make a Copy dialog: the sample it copies and the new report's name. */
+  sampleCopy: { sample: SampleInfo; name: string; busy: boolean } | null = null;
+
+  /** Make a Copy: a new report, a full copy of the sample (the server copies whatever the sample has). */
+  doSampleMakeACopy(sample: SampleInfo) {
+    // "24. Ad-hoc Multiple Invoices (script2manyinvoices - ...)" -> "Ad-hoc Multiple Invoices (copy)"
+    const base =
+      sample.name.replace(/^\s*\d+\.\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim() || sample.name;
+    let name = `${base} (copy)`;
+    for (let n = 2; this.reportFolderExists(_.kebabCase(name)); n++) name = `${base} (copy ${n})`;
+    this.sampleCopy = { sample, name, busy: false };
+  }
+
+  sampleCopyFolderName(): string {
+    return _.kebabCase(this.sampleCopy?.name || '');
+  }
+
+  sampleCopyExists(): boolean {
+    return this.reportFolderExists(this.sampleCopyFolderName());
+  }
+
+  private reportFolderExists(folderName: string): boolean {
+    return this.settingsService.configurationFiles.some((c) => c.folderName === folderName);
+  }
+
+  doCloseSampleMakeACopy() {
+    this.sampleCopy = null;
+  }
+
+  async doConfirmSampleMakeACopy() {
+    const copy = this.sampleCopy;
+    if (!copy || copy.busy) return;
+    copy.busy = true;
+    try {
+      const sourceReportId = Utilities.basename(Utilities.dirname(copy.sample.configurationFilePath));
+      // the copy keeps the sample's capabilities, read as Configuration's Duplicate reads them
+      const source = await this.reportsService.loadReportSettings(sourceReportId);
+      const capabilities = source.documentburster.settings.capabilities;
+      const result = await this.reportsService.duplicateReport(
+        sourceReportId,
+        this.sampleCopyFolderName(),
+        copy.name.trim(),
+        capabilities.reportdistribution,
+        capabilities.reportgenerationmailmerge,
+      );
+      this.settingsService.configurationFiles.push(result);
+      this.sampleCopy = null;
+      this.router.navigate(
+        ['/configuration', 'generalSettingsMenuSelected', result.filePath, result.templateName],
+        { skipLocationChange: true },
+      );
+    } finally {
+      copy.busy = false;
+    }
   }
 
   doSampleTryIt(clickedSample: SampleInfo) {

@@ -27,6 +27,7 @@ export const tabSamplesTemplate = `<ng-template #tabSamplesTemplate>
               <th>
                 Expected Output
               </th>
+              <th style="width:10%"></th>
          
             </tr>  
       
@@ -134,6 +135,12 @@ export const tabSamplesTemplate = `<ng-template #tabSamplesTemplate>
             </td>
             <td id="tdInputSample{{sample.id}}" [innerHTML]="samplesService.getInputHtml(sample.id)"></td>
             <td id="tdOutputSample{{sample.id}}" [innerHTML]="samplesService.getOutputHtml(sample.id)"></td>
+            <td>
+              <!-- the copy opens in the Configuration editor, which is REPORT_AUTHOR and above (as View Configuration) -->
+              @if (authService.canViewConfiguration()) {
+              <button type="button" id="btnSampleMakeACopy{{sample.id}}" class="btn btn-xs btn-outline w-full" title="Creates a new report, a full copy of this sample, ready to change" (click)="doSampleMakeACopy(sample)">Make a Copy</button>
+              }
+            </td>
 
             </tr>
             }

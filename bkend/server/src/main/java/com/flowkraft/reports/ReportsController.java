@@ -1240,7 +1240,8 @@ public class ReportsController {
 		return resolvePathAgainstPortableDir(resolveRelativeTemplatePath(reportId, type));
 	}
 
-	private String resolveRelativeTemplatePath(String reportId, String type) {
+	/** Where the template editor keeps a report's template for one output type; a copy's template goes there too. */
+	static String resolveRelativeTemplatePath(String reportId, String type) {
 		// Docx uses a different naming convention: {reportId}-template.docx
 		if ("docx".equals(type)) {
 			return "templates/reports/" + reportId + "/" + reportId + "-template.docx";

@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -26,10 +27,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.flowkraft.common.AppPaths;
+import com.flowkraft.samples.SamplesFrendOnlyService;
 import com.flowkraft.system.dtos.FindCriteriaDto;
+import com.sourcekraft.documentburster.utils.ReportSettingsFiles;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.system.services.FileSystemService;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
@@ -59,6 +64,9 @@ public class ReportsService {
 
 	@Autowired
 	FileSystemService fileSystemService;
+
+	@Autowired
+	SamplesFrendOnlyService samplesFrendOnlyService;
 
 	/**
 	 * Helper method to safely extract XML tag content.
@@ -1373,10 +1381,16 @@ public class ReportsService {
 	/**
 	 * Create a new report configuration atomically.
 	 * Creates folder, settings.xml (from defaults or source), and reporting.xml.
+	 * With {@code copyFromReportId} (a report or a sample, not {@code burst}) the new report is a full copy of it:
+	 * see {@link #copyConfiguration}.
 	 */
 	public ConfigurationFileInfo createConfiguration(String reportId, String templateName,
 			boolean capReportDistribution, boolean capReportGenerationMailMerge,
 			String copyFromReportId) throws Exception {
+
+		if (StringUtils.isNotEmpty(copyFromReportId) && !"burst".equals(copyFromReportId))
+			return copyConfiguration(copyFromReportId, reportId, templateName, capReportDistribution,
+					capReportGenerationMailMerge);
 
 		String reportsDir = Utils.resolvePathAgainstPortableDir("config/reports");
 		String defaultsDir = Utils.resolvePathAgainstPortableDir("config/_defaults");
@@ -1385,19 +1399,10 @@ public class ReportsService {
 		// 1. Create folder
 		Files.createDirectories(Paths.get(targetDir));
 
-		// 2. Load source settings (defaults or another report)
-		String sourceSettingsPath;
-		if (copyFromReportId != null && !copyFromReportId.isEmpty()) {
-			String copyFromDir = reportsDir + "/" + copyFromReportId;
-			// If source is "burst" (the legacy fallback), use defaults
-			if ("burst".equals(copyFromReportId)) {
-				sourceSettingsPath = Utils.resolvePathAgainstPortableDir("config/burst/settings.xml");
-			} else {
-				sourceSettingsPath = copyFromDir + "/settings.xml";
-			}
-		} else {
-			sourceSettingsPath = defaultsDir + "/settings.xml";
-		}
+		// 2. Load source settings (defaults, or "burst", the legacy fallback)
+		String sourceSettingsPath = "burst".equals(copyFromReportId)
+				? Utils.resolvePathAgainstPortableDir("config/burst/settings.xml")
+				: defaultsDir + "/settings.xml";
 
 		DocumentBursterSettings settings = loadSettings(sourceSettingsPath);
 		settings.settings.template = templateName;
@@ -1417,20 +1422,84 @@ public class ReportsService {
 		String targetSettingsPath = targetDir + "/settings.xml";
 		saveSettings(settings, targetSettingsPath);
 
-		// 3. Copy reporting.xml from source or defaults
-		String sourceReportingPath;
-		if (copyFromReportId != null && !copyFromReportId.isEmpty() && !"burst".equals(copyFromReportId)) {
-			sourceReportingPath = reportsDir + "/" + copyFromReportId + "/reporting.xml";
-		} else {
-			sourceReportingPath = defaultsDir + "/reporting.xml";
-		}
-
-		File sourceReporting = new File(sourceReportingPath);
+		// 3. Copy reporting.xml from defaults
+		File sourceReporting = new File(defaultsDir + "/reporting.xml");
 		if (sourceReporting.exists()) {
 			org.apache.commons.io.FileUtils.copyFile(sourceReporting, new File(targetDir + "/reporting.xml"));
 		}
 
 		// 4. Build and return ConfigurationFileInfo
+		return newReportInfo(reportId, templateName, capReportDistribution, capReportGenerationMailMerge);
+	}
+
+	/**
+	 * A new report, {@code reportId}, made as a full copy of the report or sample {@code sourceReportId}, whatever
+	 * it holds (see {@link ReportCopy}); its name and capabilities are the ones given.
+	 *
+	 * @throws ResponseStatusException 400 for an id that is not a folder name, 404 when there is no such source, 409
+	 *                                 when a report or a sample already has the id
+	 */
+	private ConfigurationFileInfo copyConfiguration(String sourceReportId, String reportId, String templateName,
+			boolean capReportDistribution, boolean capReportGenerationMailMerge) throws Exception {
+
+		for (String id : new String[] { sourceReportId, reportId })
+			if (id == null || !id.matches("[A-Za-z0-9][A-Za-z0-9._-]*"))
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"A report id is letters, digits, '.', '-' and '_', not '" + id + "'.");
+
+		if (ReportSettingsFiles.find(reportId) != null)
+			throw new ResponseStatusException(HttpStatus.CONFLICT,
+					"A report or a sample already has the id '" + reportId + "'.");
+
+		// a front end sample gets its settings.xml and reporting.xml the first time it is used
+		if (ReportSettingsFiles.find(sourceReportId) == null)
+			samplesFrendOnlyService.getOrProvisionFrendSample(sourceReportId);
+		String sourceSettingsPath = ReportSettingsFiles.find(sourceReportId);
+		if (sourceSettingsPath == null)
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found: " + sourceReportId);
+
+		Path installation = Paths.get(Utils.resolvePathAgainstPortableDir("config")).toAbsolutePath().getParent();
+		Path target;
+		try {
+			target = ReportCopy.copy(installation, Paths.get(sourceSettingsPath).getParent(), reportId);
+		} catch (FileAlreadyExistsException e) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "A report already has the id '" + reportId + "'.");
+		}
+
+		// every report has its reporting.xml (a splitting sample has none)
+		Path reportingPath = target.resolve("reporting.xml");
+		File defaultReporting = new File(Utils.resolvePathAgainstPortableDir("config/_defaults/reporting.xml"));
+		if (!Files.exists(reportingPath) && defaultReporting.exists())
+			Files.copy(defaultReporting.toPath(), reportingPath);
+
+		String settingsPath = target.resolve("settings.xml").toString();
+		DocumentBursterSettings settings = loadSettings(settingsPath);
+		settings.settings.template = templateName;
+		settings.settings.capabilities.reportdistribution = capReportDistribution;
+		settings.settings.capabilities.reportgenerationmailmerge = capReportGenerationMailMerge;
+		saveSettings(settings, settingsPath);
+
+		// the copy's entry as the reports list makes it
+		ConfigurationFileInfo configFile = newReportInfo(reportId, templateName, capReportDistribution,
+				capReportGenerationMailMerge);
+		configFile.useEmlConn = settings.settings.emailserver.useconn;
+		configFile.emlConnCode = StringUtils.defaultString(settings.settings.emailserver.conncode);
+		configFile.dsInputType = StringUtils.EMPTY;
+		configFile.scriptOptionsSelectFileExplorer = "globpattern";
+		if (capReportGenerationMailMerge && Files.exists(reportingPath)) {
+			String reporting = Files.readString(reportingPath, java.nio.charset.StandardCharsets.UTF_8);
+			configFile.dsInputType = extractXmlTagValue(reporting, "type", StringUtils.EMPTY);
+			configFile.scriptOptionsSelectFileExplorer = extractXmlTagValue(reporting, "selectfileexplorer", "globpattern");
+			if (List.of("ds.sqlquery", "ds.scriptfile", "ds.dashboard").contains(configFile.dsInputType)) {
+				configFile.dbConnCode = extractXmlTagValue(reporting, "conncode", StringUtils.EMPTY);
+				configFile.useDbConn = !configFile.dbConnCode.isEmpty();
+			}
+		}
+		return configFile;
+	}
+
+	private ConfigurationFileInfo newReportInfo(String reportId, String templateName, boolean capReportDistribution,
+			boolean capReportGenerationMailMerge) {
 		ConfigurationFileInfo configFile = new ConfigurationFileInfo();
 		configFile.fileName = "settings.xml";
 		configFile.filePath = "config/reports/" + reportId + "/settings.xml";
@@ -1449,7 +1518,7 @@ public class ReportsService {
 	}
 
 	/**
-	 * Duplicate a report configuration atomically.
+	 * A new report made as a full copy of a report or a sample (see {@link #copyConfiguration}).
 	 */
 	public ConfigurationFileInfo duplicateConfiguration(String sourceReportId, String targetReportId,
 			String newTemplateName, boolean capReportDistribution,

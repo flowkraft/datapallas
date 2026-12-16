@@ -8,6 +8,7 @@ import { FluentTester } from '../../helpers/fluent-tester';
 import { SamplesTestHelper } from '../../helpers/samples-test-helper';
 import { assertDashboardRendersCorrectly } from '../../helpers/dashboard-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
+import { ConfTemplatesTestHelper } from '../../helpers/areas/conf-templates-test-helper';
 import { Helpers } from '../../utils/helpers';
 import {
   CUBE_STORIES_PAGE_CARDS,
@@ -1986,6 +1987,57 @@ test.describe('', async () => {
         .appStatusShouldBeGreatNoErrorsNoWarnings()
         .processingShouldHaveGeneratedOutputFiles(expectedOutputFiles, 'pdf')
         .appStatusShouldBeGreatNoErrorsNoWarnings();
+    },
+  );
+
+  electronBeforeAfterAllTest(
+    'should make a copy of a sample, a report of its own that runs (24_make_a_copy_adhoc_multiple_invoices)',
+    async ({ beforeAfterEach: firstPage }) => {
+      test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+
+      const rows = [
+        'InvoiceNumber,InvoiceDate,CustomerName,CustomerEmail,CustomerAddress,Description,Quantity,UnitPrice,TaxRate',
+        'INV-2026-0901,2026-12-09,Alfreds Futterkiste,maria.anders@example.com,"Obere Str. 57, 12209 Berlin, Germany",Consulting services (hours),2,95.00,20',
+      ].join('\n');
+
+      let ft = new FluentTester(firstPage);
+
+      ft = ft
+        .click('#leftMenuSamples')
+        .scrollIntoViewIfNeeded('#trGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        // the name is the sample's, marked as a copy; Cancel makes nothing
+        .click('#btnSampleMakeACopyGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .waitOnElementToBecomeVisible('#sampleCopyName')
+        .inputValueShouldContainText('#sampleCopyName', 'Ad-hoc Multiple Invoices (copy)')
+        .click('#btnSampleMakeACopyCancel')
+        .waitOnElementToBecomeInvisible('#sampleCopyName')
+        .click('#btnSampleMakeACopyGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .waitOnElementToBecomeVisible('#sampleCopyName')
+        .setValue('#sampleCopyName', 'My Ad-hoc Invoices')
+        .waitOnElementToContainText('#sampleCopyFolder', '/config/reports/my-ad-hoc-invoices/settings.xml')
+        .waitOnElementToBecomeEnabled('#btnSampleMakeACopyConfirm')
+        .click('#btnSampleMakeACopyConfirm')
+        // the copy opens in the Configuration editor
+        .waitOnElementToBecomeVisible('#burstFileName')
+        // and runs as a report of its own: its data script, its parameters (the rows editor) and its FOP template
+        .gotoReportGenerationScreen()
+        .click('#selectMailMergeClassicReport')
+        .waitOnElementToBecomeVisible('span.ng-option-label:has-text("My Ad-hoc Invoices (input Script File)")')
+        .click('span.ng-option-label:has-text("My Ad-hoc Invoices (input Script File)")')
+        .waitOnElementToBecomeVisible('#paramRowsEditor')
+        .inputValueShouldContainText('#paramRowsEditor', 'INV-2026-0001,')
+        .setValue('#paramRowsEditor', rows)
+        .waitOnElementToContainText('#paramRowsCount', '1 document')
+        .waitOnElementToBecomeEnabled('#btnGenerateReports')
+        .click('#btnGenerateReports')
+        .clickYesDoThis()
+        .waitOnProcessingToStart(Constants.CHECK_PROCESSING_JAVA)
+        .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
+        .appStatusShouldBeGreatNoErrorsNoWarnings()
+        .processingShouldHaveGeneratedOutputFiles(['INV-2026-0901.pdf'], 'pdf')
+        .appStatusShouldBeGreatNoErrorsNoWarnings();
+
+      return ConfTemplatesTestHelper.deleteTemplate(ft, 'my-ad-hoc-invoices');
     },
   );
 
