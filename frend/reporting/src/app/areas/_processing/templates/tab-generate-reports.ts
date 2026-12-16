@@ -243,15 +243,17 @@ export const tabGenerateReportsTemplate = `<ng-template
     >
       <div id="paramRowsSection" style="grid-column:span 12">
         <label for="paramRowsEditor"><strong>Values, one row per document</strong> (CSV: the first line names the parameters)</label>
-        <ngx-codejar
+        <!-- A plain text box, not a code editor: its text is exactly what it shows in every browser, whatever
+             Enter, paste or drag-and-drop did. One row per line (wrap off): a wrapped row reads as two. -->
+        <textarea
           id="paramRowsEditor"
-          [(code)]="paramRowsCsv"
-          (update)="onParamRowsChange($event)"
-          [highlightMethod]="highlightCsvCode"
-          [highlighter]="'prism'"
-          [showLineNumbers]="true"
-          style="height: 180px; border: 1px solid #ccc; border-radius: 4px; overflow-y: auto;"
-        ></ngx-codejar>
+          class="textarea textarea-bordered w-full font-mono text-sm"
+          rows="8"
+          wrap="off"
+          spellcheck="false"
+          [ngModel]="paramRowsCsv"
+          (ngModelChange)="onParamRowsChange($event)"
+        ></textarea>
         @if (paramRowsProblem) {
           <div id="paramRowsProblem" class="text-error text-sm mt-1">{{ paramRowsProblem }}</div>
         } @else {

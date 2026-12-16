@@ -1962,10 +1962,10 @@ test.describe('', async () => {
         .clickYesDoThis()
         // the CSV editor replaces the form, prefilled with the header and one row of default values
         .waitOnElementToBecomeVisible('#paramRowsEditor')
-        .codeJarShouldContainText('#paramRowsEditor', header)
-        .codeJarShouldContainText('#paramRowsEditor', 'INV-2026-0001,')
+        .inputValueShouldContainText('#paramRowsEditor', header)
+        .inputValueShouldContainText('#paramRowsEditor', 'INV-2026-0001,')
         .waitOnElementToContainText('#paramRowsCount', '1 document')
-        .setCodeJarContentSingleShot('#paramRowsEditor', rows)
+        .setValue('#paramRowsEditor', rows)
         .waitOnElementToContainText('#paramRowsCount', '3 documents')
         // View Data: the rows the data script makes of the typed rows, nothing generated
         .waitOnElementToBecomeEnabled('#btnViewData')

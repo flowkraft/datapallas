@@ -68,9 +68,6 @@ import { AppsManagerService, ManagedApp } from '../../components/apps-manager/ap
 import { DashboardService } from '../../providers/dashboard.service';
 import { ToastrMessagesService } from '../../providers/toastr-messages.service';
 import { AiManagerComponent, AiManagerLaunchConfig } from '../../components/ai-manager/ai-manager.component';
-import { CodeJarContainer } from 'ngx-codejar';
-import Prism from 'prismjs';
-import 'prismjs/components/prism-csv';
 
 @Component({
     selector: 'dburst-processing',
@@ -1663,14 +1660,6 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     }
     return lines;
   }
-
-  highlightCsvCode = (editor: CodeJarContainer) => {
-    if (!editor) return;
-    const code = editor.textContent ?? '';
-    editor.style.whiteSpace = 'pre-wrap';
-    if (Prism.languages.csv) editor.innerHTML = Prism.highlight(code, Prism.languages.csv, 'csv');
-    else editor.textContent = code;
-  };
 
   async onReportSelectionChange($event: any) {
     // Reset View Data state when report selection changes
