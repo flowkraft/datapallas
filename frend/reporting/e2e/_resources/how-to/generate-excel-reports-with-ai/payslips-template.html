@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Payslip</title>
+<style>
+  td { font-family: Calibri; font-size: 11; border: thin solid #ffffff; }
+  .title { font-size: 18; font-weight: bold; color: #4b2e83; }
+  .muted { color: #666666; }
+  .label { color: #666666; }
+  .value { font-weight: bold; }
+  th { font-family: Calibri; font-size: 11; font-weight: bold; color: #ffffff; background-color: #4b2e83;
+       border: thin solid #4b2e83; text-align: left; }
+  .cell { border: thin solid #d9d9d9; }
+  .number { border: thin solid #d9d9d9; text-align: right; }
+  .total-label { font-weight: bold; border-top: thin solid #4b2e83; }
+  .total { font-weight: bold; text-align: right; border-top: thin solid #4b2e83; }
+  .net-label { font-size: 13; font-weight: bold; color: #4b2e83; background-color: #efe9f7;
+                 border-top: medium solid #4b2e83; border-bottom: medium solid #4b2e83; }
+  .net { font-size: 13; font-weight: bold; color: #4b2e83; background-color: #efe9f7; text-align: right;
+           border-top: medium solid #4b2e83; border-bottom: medium solid #4b2e83; }
+</style>
+</head>
+<body>
+  <table data-sheet-name="Payslip">
+    <tr><td class="title" colspan="4" data-text-cell="true">Payslip, ${PayPeriod!}</td></tr>
+    <tr><td class="muted" colspan="4">Northwind Traders</td></tr>
+    <tr><td colspan="4"></td></tr>
+    <tr>
+      <td class="label">Employee</td>
+      <td class="value" data-text-cell="true">${EmployeeName!?html}</td>
+      <td class="label">Employee ID</td>
+      <td class="value" data-text-cell="true">${EmployeeId!?html}</td>
+    </tr>
+    <tr>
+      <td class="label">Job title</td>
+      <td class="value" data-text-cell="true">${JobTitle!?html}</td>
+      <td class="label">Department</td>
+      <td class="value" data-text-cell="true">${Department!?html}</td>
+    </tr>
+    <tr>
+      <td class="label">Pay period</td>
+      <td class="value" data-text-cell="true">${PayPeriod!}</td>
+      <td class="label">Pay date</td>
+      <td class="value" data-date-cell-format="yyyy-MM-dd">${PayDate!}</td>
+    </tr>
+    <tr><td colspan="4"></td></tr>
+    <tr><th>Earnings</th><th>Hours</th><th>Rate</th><th>Amount</th></tr>
+    <tr>
+      <td class="cell">Base salary</td>
+      <td class="cell"></td>
+      <td class="cell"></td>
+      <td class="number" data-numeric-cell-format="#,##0.00" data-group="earnings">${BaseSalary!}</td>
+    </tr>
+    <tr>
+      <td class="cell">Overtime</td>
+      <td class="number" data-numeric-cell-format="0.##">${OvertimeHours!}</td>
+      <td class="number" data-numeric-cell-format="#,##0.00">${OvertimeRate!}</td>
+      <td class="number" data-numeric-cell-format="#,##0.00" data-group="earnings">${OvertimePay!}</td>
+    </tr>
+    <tr>
+      <td class="cell">Bonus</td>
+      <td class="cell"></td>
+      <td class="cell"></td>
+      <td class="number" data-numeric-cell-format="#,##0.00" data-group="earnings">${Bonus!}</td>
+    </tr>
+    <tr><td colspan="4"></td></tr>
+    <tr><th>Deductions</th><th>Rate</th><th></th><th>Amount</th></tr>
+    <tr>
+      <td class="cell">Income tax</td>
+      <td class="number" data-numeric-cell-format="0%">${IncomeTaxRate!}</td>
+      <td class="cell"></td>
+      <td class="number" data-numeric-cell-format="#,##0.00" data-group="deductions">${IncomeTax!}</td>
+    </tr>
+    <tr>
+      <td class="cell">Pension</td>
+      <td class="number" data-numeric-cell-format="0%">${PensionRate!}</td>
+      <td class="cell"></td>
+      <td class="number" data-numeric-cell-format="#,##0.00" data-group="deductions">${Pension!}</td>
+    </tr>
+    <tr>
+      <td class="cell">Health insurance</td>
+      <td class="cell"></td>
+      <td class="cell"></td>
+      <td class="number" data-numeric-cell-format="#,##0.00" data-group="deductions">${HealthInsurance!}</td>
+    </tr>
+    <tr><td colspan="4"></td></tr>
+    <tr>
+      <td class="total-label" colspan="3">Gross pay</td>
+      <td class="total" data-numeric-cell-format="#,##0.00" data-group-output="earnings" data-group="net">0</td>
+    </tr>
+    <tr>
+      <td class="total-label" colspan="3">Total deductions</td>
+      <td class="total" data-numeric-cell-format="#,##0.00" data-group-output="deductions" data-group="net">0</td>
+    </tr>
+    <tr>
+      <td class="net-label" colspan="3">Net pay</td>
+      <td class="net" data-numeric-cell-format="#,##0.00" data-group-output="net">0</td>
+    </tr>
+  </table>
+</body>
+</html>
