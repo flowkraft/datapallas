@@ -5113,6 +5113,38 @@ HTML
       done
   }
 
+  # The reverse proxy reaches the Agora's pages (dp-dev-8440, -8442, -7880: dev_app_proxies) by container name. The three
+  # services it reaches also join the proxy's network, as this host's other apps do in their own compose files: compose
+  # puts them on it at every start (this one, the UI's Start), however often the proxy is replaced (the nightly backup
+  # recreates it, and the Agora gave 502 on 2026-12-16). Only the testground's copy of the compose file is changed: the
+  # product's file never names this host's network, and an e2e run starts from a fresh testground.
+  agora_join_rproxy_network() {
+    python3 - "$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora/docker-compose.yml" "$DEV_NETWORK" <<'AGORANET'
+import re, sys
+f, net = sys.argv[1:3]
+s = open(f, newline='').read()
+decl = "  # dp-dev only (dp-ci.sh agora_join_rproxy_network): the reverse proxy's network\n  %s:\n    external: true\n" % net
+if decl in s:
+    sys.exit(0)  # done by an earlier start on the same testground
+nets = "    networks:\n      - agora-network\n      - default\n"
+for svc in ("datapallas-agora-fe", "datapallas-agora-cs", "datapallas-agora-lk"):
+    head = "\n  %s:\n" % svc
+    if head not in s:
+        sys.exit("!!! agora: no service %s in %s" % (svc, f))
+    i = s.index(head)
+    m = re.compile(r"\n  [a-z0-9-]+:\n").search(s, i + 1)
+    j = m.start() if m else len(s)
+    if s[i:j].count(nets) != 1:
+        sys.exit("!!! agora: %s does not list its networks as expected in %s" % (svc, f))
+    s = s[:i] + s[i:j].replace(nets, nets + "      - %s\n" % net) + s[j:]
+own = "\n  agora-network:\n    driver: bridge\n"
+if s.count(own) != 1:
+    sys.exit("!!! agora: the networks of %s are not as expected" % f)
+s = s.replace(own, own + decl)
+open(f, "w", newline='').write(s)
+AGORANET
+  }
+
   # The Agora of dp-dev: the app's own container, datapallas-agora-fe, running `next dev` from the sources of this
   # checkout (agora_from_sources above), so it hot-reloads like the rest of the UI AND is wired as an installation's is:
   # its compose service mounts Letta Code's token, the key-proxy's files, Letta Code's data and the voice keys. (It was
@@ -5130,6 +5162,7 @@ HTML
     local u="$REPO/asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage"
     local t="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora"
     agora_from_sources || { echo "agora: not started"; return 0; }
+    agora_join_rproxy_network || echo "agora: its pages are on the apps' network only, reached while the reverse proxy is on it"
     # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
     (cd "$t" && docker compose rm -sfv datapallas-agora-fe >/dev/null 2>&1; docker compose up -d datapallas-agora-fe) ||
       { echo "agora: docker compose up datapallas-agora-fe failed, not started"; return 0; }
