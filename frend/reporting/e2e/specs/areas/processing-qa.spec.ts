@@ -248,6 +248,79 @@ test.describe('', async () => {
 
     await Helpers.appClose();
   });
+
+  // QA tests the documents Generate would make: the values typed in Generate Reports go with the test job. Sample 24,
+  // opened with Try It: its CSV rows, two of the three tested by their tokens (ID column Not Used: the row numbers,
+  // from 0), so exactly the first and the third invoices. With no rows sent, its script failed on the null values.
+  electronBeforeAfterAllTest(
+    'should QA-test the CSV rows typed in Generate Reports (sample 24, test-tokenlist 0,2)',
+    async function ({ beforeAfterEach: firstPage }) {
+      test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
+
+      const rows = [
+        'InvoiceNumber,InvoiceDate,CustomerName,CustomerEmail,CustomerAddress,Description,Quantity,UnitPrice,TaxRate',
+        'INV-QA-0001,2026-12-01,Alfreds Futterkiste,maria.anders@example.com,"Obere Str. 57, 12209 Berlin, Germany",Consulting services (hours),10,95.00,20',
+        'INV-QA-0002,2026-12-02,Around the Horn,thomas.hardy@example.com,"120 Hanover Sq., London WA1 1DP, UK",Monthly website maintenance,1,450.00,20',
+        'INV-QA-0003,2026-12-03,Berglunds snabbkop,christina.berglund@example.com,"Berguvsvagen 8, 958 22 Lulea, Sweden",Annual software subscription,3,120.00,25',
+      ].join('\n');
+
+      const ft = new FluentTester(firstPage);
+      await ft
+        .click('#leftMenuSamples')
+        .scrollIntoViewIfNeeded('#trGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .click('#trGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .click('#btnSampleTryItGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
+        .clickYesDoThis()
+        .waitOnElementToBecomeVisible('#paramRowsEditor')
+        .waitOnElementToContainText('#paramRowsCount', '1 document')
+        .setValue('#paramRowsEditor', rows)
+        .waitOnElementToContainText('#paramRowsCount', '3 documents')
+        .waitOnElementToBecomeVisible('#qaReminderLink')
+        .click('#qaReminderLink')
+        .waitOnElementToBecomeVisible('#goToQa')
+        .click('#goToQa')
+        .click('#testTokensList')
+        .setValue('#listOfTokens', '0,2')
+        .click('#btnRunTest')
+        .clickYesDoThis()
+        .waitOnProcessingToStart(Constants.CHECK_PROCESSING_STATUS_BAR)
+        .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_STATUS_BAR)
+        .appStatusShouldBeGreatNoErrorsNoWarnings()
+        .processingShouldHaveGeneratedOutputFiles(['INV-QA-0001.pdf', 'INV-QA-0003.pdf'], 'pdf');
+    },
+  );
+
+  // The same for a report with a form: sample 23 picked in Generate Reports, other values typed into its form, then
+  // the Quality Assurance reminder, Test All: its one document is named by the typed values (with none sent: null).
+  electronBeforeAfterAllTest(
+    'should QA-test the form values typed in Generate Reports (sample 23 picked from the list, test-all)',
+    async function ({ beforeAfterEach: firstPage }) {
+      test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
+
+      const ft = new FluentTester(firstPage);
+      await ft
+        .gotoReportGenerationScreen()
+        .click('#selectMailMergeClassicReport')
+        .waitOnElementToBecomeVisible('span.ng-option-label:has-text("AdhocEmployeeProfile")')
+        .click('span.ng-option-label:has-text("AdhocEmployeeProfile")')
+        .waitOnElementToBecomeVisible('#EmployeeID')
+        .setValue('#EmployeeID', 'E777')
+        .setValue('#FirstName', 'Jane')
+        .setValue('#LastName', 'Smith')
+        .waitOnElementToBecomeEnabled('#btnGenerateReports')
+        .waitOnElementToBecomeVisible('#qaReminderLink')
+        .click('#qaReminderLink')
+        .waitOnElementToBecomeVisible('#goToQa')
+        .click('#goToQa')
+        .click('#testTokensAll')
+        .click('#btnRunTest')
+        .clickYesDoThis()
+        .waitOnProcessingToStart(Constants.CHECK_PROCESSING_STATUS_BAR)
+        .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_STATUS_BAR)
+        .appStatusShouldBeGreatNoErrorsNoWarnings()
+        .processingShouldHaveGeneratedOutputFiles(['E777-Jane-Smith.pdf'], 'pdf');
+    },
+  );
   //generate END
 });
 

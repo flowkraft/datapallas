@@ -625,6 +625,8 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     this.processingService.procQualityAssuranceInfo.inputFileName = '';
     this.processingService.procQualityAssuranceInfo.reportName = '';
     this.processingService.procQualityAssuranceInfo.prefilledInputFilePath = '';
+    this.processingService.procQualityAssuranceInfo.params = undefined;
+    this.processingService.procQualityAssuranceInfo.paramRows = undefined;
 
     this.processingService.procMergeBurstInfo.inputFiles = [];
     this.processingService.procMergeBurstInfo.inputFilesNames = [];
@@ -769,9 +771,6 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     const doesSelectedReportRequiresAnInputFile =
       this.requiresInputFile();
 
-    const doesSelectedReportRequiresParameters =
-      this.requiresParameters();
-
     if (this.processingService.procReportingMailMergeInfo.isSample) {
       if (doesSelectedReportRequiresAnInputFile)
         this.processingService.procReportingMailMergeInfo.inputFileName =
@@ -816,21 +815,12 @@ export class ProcessingComponent implements OnInit, OnDestroy {
           input = selectedReport.templateName;
         }
 
-        // Build params map from reportParamsValues
-        let paramsMap: Record<string, string> | undefined;
-        if (doesSelectedReportRequiresParameters && this.reportParamsValues && Object.keys(this.reportParamsValues).length > 0) {
-          paramsMap = {};
-          for (const [key, value] of Object.entries(this.reportParamsValues)) {
-            paramsMap[key] = String(value);
-          }
-        }
-
         const { jobId: generateJobId } = await this.jobsService.submitJob('generate', {
           reportId: selectedReport.folderName,
           input,
-          params: paramsMap,
+          params: this.paramsToSend(),
           // a report whose parameters loop multiple rows: one document per CSV row
-          paramRows: this.loopsMultipleRows() ? this.paramRowsObjects() : undefined,
+          paramRows: this.paramRowsToSend(),
         });
         this.executionStatsService.jobStats.currentJobId = generateJobId;
 
@@ -1078,6 +1068,9 @@ export class ProcessingComponent implements OnInit, OnDestroy {
         // Resolve reportId for generate QA
         if (this.processingService.procQualityAssuranceInfo.whichAction === 'csv-generate-reports' && configFilePath) {
           qaParams.reportId = Utilities.basename(Utilities.dirname(configFilePath));
+          // the values typed in Generate Reports (its form or CSV rows): the test makes the documents Generate would
+          qaParams.params = this.processingService.procQualityAssuranceInfo.params;
+          qaParams.paramRows = this.processingService.procQualityAssuranceInfo.paramRows;
         }
 
         this.messagesService.showInfo(
@@ -1290,6 +1283,30 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     // Web component emits CustomEvent with data in .detail
     const values = (event as CustomEvent<{ [key: string]: any }>).detail;
     this.reportParamsValues = values;
+    this.armQualityAssuranceWithTheValues();
+  }
+
+  /** The form's values as Generate sends them: none when the report takes no parameters. */
+  private paramsToSend(): Record<string, string> | undefined {
+    if (!this.requiresParameters() || !this.reportParamsValues || Object.keys(this.reportParamsValues).length === 0)
+      return undefined;
+    const params: Record<string, string> = {};
+    for (const [key, value] of Object.entries(this.reportParamsValues)) params[key] = String(value);
+    return params;
+  }
+
+  /** The CSV rows as Generate sends them: only for a report whose parameters loop multiple rows. */
+  private paramRowsToSend(): Record<string, string>[] | undefined {
+    return this.loopsMultipleRows() ? this.paramRowsObjects() : undefined;
+  }
+
+  /**
+   * Quality Assurance tests what Generate would make, so it takes the values in Generate Reports with it, kept
+   * current as they are typed: its own screen has no form and no rows, and the values are gone once it opens.
+   */
+  private armQualityAssuranceWithTheValues() {
+    this.processingService.procQualityAssuranceInfo.params = this.paramsToSend();
+    this.processingService.procQualityAssuranceInfo.paramRows = this.paramRowsToSend();
   }
 
   groupReportsByType(report: any) {
@@ -1668,6 +1685,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     const lines = this.parseCsv(text).filter((cells) => cells.some((c) => c.trim() !== ''));
     this.paramRowsCount = Math.max(lines.length - 1, 0);
     this.paramRowsProblem = this.paramRowsProblemOf(lines, parameters);
+    this.armQualityAssuranceWithTheValues();
   }
 
   private paramRowsProblemOf(lines: string[][], parameters: ReportParameter[]): string {
@@ -1737,6 +1755,9 @@ export class ProcessingComponent implements OnInit, OnDestroy {
         this.processingService.procReportingMailMergeInfo.prefilledConfigurationFilePath;
       this.processingService.procQualityAssuranceInfo.whichAction =
         'csv-generate-reports';
+      // its own values come with its details and its form (armQualityAssuranceWithTheValues), not the previous report's
+      this.processingService.procQualityAssuranceInfo.params = undefined;
+      this.processingService.procQualityAssuranceInfo.paramRows = undefined;
 
       // Reports that take no input file carry no file to test with — clear any file left behind by
       // a previously selected report, or QA would test that stale file against this report. The

@@ -40,6 +40,11 @@ export class ProcessingService {
     prefilledInputFilePath: '',
     prefilledConfigurationFilePath: '',
     whichAction: 'burst',
+    // The values in Generate Reports for the report being tested, sent with the test job as Generate sends them: the
+    // form's (params) or, when its parameters loop multiple rows, the CSV rows (paramRows). Kept current as they are
+    // typed, because the Quality Assurance screen has no form or rows of its own: QA tests the documents Generate would make.
+    params: undefined as Record<string, string> | undefined,
+    paramRows: undefined as Record<string, string>[] | undefined,
     mode: 'ta',
     listOfTokens: '',
     numberOfRandomTokens: '2',
