@@ -427,7 +427,7 @@ public class SystemService {
 					&& !StringUtils.isBlank(internal.settings.copiloturl)) {
 				return internal.settings.copiloturl;
 			}
-			return "https://www.google.com/";
+			return "https://www.google.com/aimode";
 		});
 	}
 

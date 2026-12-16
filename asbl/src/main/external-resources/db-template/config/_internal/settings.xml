@@ -5,7 +5,7 @@
 
 		<theme>dark</theme>
 		<backendurl>http://localhost:9090/api</backendurl>
-		<copiloturl>https://www.google.com/</copiloturl>
+		<copiloturl>https://www.google.com/aimode</copiloturl>
 
 		<runtime>windows</runtime>
 

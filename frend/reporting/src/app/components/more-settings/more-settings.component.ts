@@ -18,7 +18,7 @@ export class MoreSettingsComponent {
   onAppsUrlChanged = new Subject<string>();
 
   aiChatOptions = [
-    { name: 'Google', url: 'https://www.google.com/' },
+    { name: 'Google', url: 'https://www.google.com/aimode' },
     { name: 'ChatGPT', url: 'https://chatgpt.com/' },
     { name: 'Microsoft Copilot', url: 'https://copilot.microsoft.com/' },
   ];
