@@ -55,7 +55,7 @@ reportParameters {
         required     true
     }
 
-    parameter('Email') {
+    parameter('CustomerEmail') {
         type         'string'
         label        'Customer Email'
         description  'Where this bill is emailed'

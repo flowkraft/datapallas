@@ -23,7 +23,7 @@ reportParameters {
         required     true
     }
 
-    parameter('Email') {
+    parameter('EmployeeEmail') {
         type         'string'
         label        'Employee Email'
         description  'Where this payslip is emailed'

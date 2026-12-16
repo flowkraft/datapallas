@@ -33,7 +33,7 @@ ctx.reportData = paramRows.collect { p ->
     row.put('PeriodTo',        p.PeriodTo.format(dates))
     row.put('Days',            String.valueOf(days))
     row.put('CustomerName',    p.CustomerName)
-    row.put('Email',           p.Email)
+    row.put('CustomerEmail',   p.CustomerEmail)
     row.put('SupplyAddress',   p.SupplyAddress)
     row.put('MeterNumber',     p.MeterNumber)
     row.put('PreviousReading', whole(p.PreviousReading))

@@ -25,7 +25,7 @@ ctx.reportData = paramRows.collect { p ->
     def row = new LinkedHashMap<String, Object>()
     row.put('EmployeeId',      p.EmployeeId)
     row.put('EmployeeName',    p.EmployeeName)
-    row.put('Email',           p.Email)
+    row.put('EmployeeEmail',   p.EmployeeEmail)
     row.put('Department',      p.Department)
     row.put('JobTitle',        p.JobTitle)
     row.put('PayMonth',        p.PayMonth)

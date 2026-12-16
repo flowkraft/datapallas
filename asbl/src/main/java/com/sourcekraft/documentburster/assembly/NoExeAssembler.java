@@ -1071,13 +1071,14 @@ public class NoExeAssembler extends AbstractAssembler {
 				"(?s)<reportgenerationmailmerge\\s*/>|<reportgenerationmailmerge>\\s*false\\s*</reportgenerationmailmerge>",
 				"<reportgenerationmailmerge>true</reportgenerationmailmerge>");
 
-		// the email of each invoice: to the row's CustomerEmail, its number in the subject
+		// the email of each invoice: to the row's CustomerEmail, its number in the subject, the message as HTML only:
+		// with HTML email on (the default) the Email Message tab edits only the HTML, so a text body set here would stay
+		// sample 24's in every copy, unseen, sent as the plain-text part and failing on the copy's own fields
 		content = content.replaceAll("(?s)<to>\\s*\\$\\{burst_token\\}\\s*</to>",
 				Matcher.quoteReplacement("<to>${CustomerEmail}</to>"));
 		content = content.replaceAll("(?s)<subject>\\s*</subject>(\\s*)<text>\\s*</text>(\\s*)<html>\\s*</html>",
 				Matcher.quoteReplacement("<subject>Invoice ${InvoiceNumber} from Northwind Traders</subject>\n"
-						+ "\t\t\t<text>Dear ${CustomerName},\n\nPlease find attached invoice ${InvoiceNumber}, due by ${DueDate}."
-						+ "\n\nThank you for your business.\nNorthwind Traders</text>\n"
+						+ "\t\t\t<text></text>\n"
 						+ "\t\t\t<html>&lt;p&gt;Dear ${CustomerName},&lt;/p&gt;&lt;p&gt;Please find attached invoice "
 						+ "${InvoiceNumber}, due by ${DueDate}.&lt;/p&gt;&lt;p&gt;Thank you for your business.&lt;br&gt;"
 						+ "Northwind Traders&lt;/p&gt;</html>"));

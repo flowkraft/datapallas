@@ -22,9 +22,9 @@ import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-help
 //
 // The pages "Generate PDF Reports Ad-hoc" and "Generate Excel Reports Ad-hoc": Make a Copy of sample 24, paste the
 // AI's answer to the page's prompt (the files under e2e/_resources/how-to/<page>), one document from the form, then,
-// with type 'loop-multiple-rows' added, one per CSV row; then step 7, each one emailed to its row's Email, into the
-// built-in test email server (as in the Quality Assurance tests: nothing leaves the machine). The prompt embeds
-// sample 24's three files as the example.
+// with type 'loop-multiple-rows' added, one per CSV row; then step 7, each one emailed to its row's email address,
+// into the built-in test email server (as in the Quality Assurance tests: nothing leaves the machine). The prompt
+// embeds sample 24's three files as the example.
 
 const HOW_TO_DIR = `${PATHS.E2E_RESOURCES_PATH}/how-to`;
 
@@ -85,6 +85,7 @@ const AI_HOW_TOS = [
     outputType: 'output.fop2pdf',
     formInput: { id: 'CustomerName', value: 'Daniel Hughes' },
     formFile: 'EB-2026-11-0001.pdf',
+    emailTo: '${CustomerEmail}', // as sample 24's, so the copy's To is already right
     rowFiles: ['EB-2026-12-0001.pdf', 'EB-2026-12-0002.pdf', 'EB-2026-12-0003.pdf'],
     // step 7, one email per CSV row: [To, Subject, the message's greeting, the attached file]
     emails: [
@@ -103,6 +104,7 @@ const AI_HOW_TOS = [
     outputType: 'output.xlsx',
     formInput: { id: 'EmployeeName', value: 'Laura Bennett' },
     formFile: 'Payslip-E1001-2026-12.xlsx',
+    emailTo: '${EmployeeEmail}',
     rowFiles: ['Payslip-E1001-2026-12.xlsx', 'Payslip-E1002-2026-12.xlsx', 'Payslip-E1003-2026-12.xlsx'],
     // step 7, one email per CSV row: [To, Subject, the message's greeting, the attached file]
     emails: [
@@ -449,8 +451,9 @@ function generateFromRows(ft: FluentTester, howTo: AiHowTo): FluentTester {
 }
 
 /** Step 7: Report Distribution on for the copy (a copy of sample 24 starts with it off), Send documents by Email, the
- *  email server, then the Email Message: To ${Email}, the page's subject and message. The server is the built-in test
- *  email server (localhost:1025), as in the Quality Assurance tests: it keeps every email, none leaves the machine. */
+ *  email server, then the Email Message: To the row's email field, the page's subject and message. The server is the
+ *  built-in test email server (localhost:1025), as in the Quality Assurance tests: it keeps every email, none leaves
+ *  the machine. */
 function turnOnEmail(ft: FluentTester, howTo: AiHowTo): FluentTester {
   return ft
     .gotoStartScreen()
@@ -478,7 +481,7 @@ function turnOnEmail(ft: FluentTester, howTo: AiHowTo): FluentTester {
     .click('#tab-btn-emailMessageTab')
     .waitOnElementToBecomeVisible('#emailToAddress')
     .inputShouldHaveValue('#emailToAddress', '${CustomerEmail}') // sample 24's email, still in the copy
-    .setValue('#emailToAddress', '${Email}')
+    .setValue('#emailToAddress', howTo.emailTo)
     .setValue('#emailSubject', aiHowToFile(howTo, 'emailSubject').trim())
     .elementShouldBeVisible('#wysiwygEmailMessage')
     .setQuillContent('#wysiwygEmailMessage', aiHowToFile(howTo, 'emailMessage').trim())
@@ -540,8 +543,8 @@ const emailText = (raw: string): string => {
   return parts.join('\n');
 };
 
-/** Step 7's proof, in the test email server: one email per CSV row, To the row's Email, the page's subject and
- *  message filled in with the row's values, the row's file attached. */
+/** Step 7's proof, in the test email server: one email per CSV row, To the row's email address, the page's subject
+ *  and message filled in with the row's values, the row's file attached. */
 async function emailsShouldHaveGone(howTo: AiHowTo): Promise<void> {
   let messages = { total: 0, items: [] as any[] };
   for (let i = 0; i < 30; i++) {
@@ -563,6 +566,7 @@ async function emailsShouldHaveGone(howTo: AiHowTo): Promise<void> {
     expect(email.subject).toEqual(subject);
     expect(emailText(email.raw)).toContain(greeting);
     expect(email.raw).not.toContain('${'); // every variable filled in
+    expect(emailText(email.raw)).not.toContain('Please find attached invoice'); // nothing left of sample 24's message
     expect(email.raw).toMatch(/Content-Disposition: attachment/i);
     expect(email.raw).toContain(file);
   }
@@ -684,7 +688,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
         expect(third).toContain(text);
       }
 
-      // Step 7: the same rows, each document emailed to its row's Email, into the test email server
+      // Step 7: the same rows, each document emailed to its row's email address, into the test email server
       emptyTheOutputFolder();
       ft = new FluentTester(firstPage);
       ft = turnOnEmail(ft, howTo);
@@ -750,7 +754,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
       const anna = xlsxContent(generatedFile('Payslip-E1001-2026-12.xlsx'));
       expect(anna.strings).toContain('Anna Keller');
 
-      // Step 7: the same rows, each document emailed to its row's Email, into the test email server
+      // Step 7: the same rows, each document emailed to its row's email address, into the test email server
       emptyTheOutputFolder();
       ft = new FluentTester(firstPage);
       ft = turnOnEmail(ft, howTo);

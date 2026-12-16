@@ -1,4 +1,4 @@
-EmployeeId,EmployeeName,Email,Department,JobTitle,PayMonth,BaseSalary,OvertimeHours,OvertimeRate,Bonus,IncomeTaxRate,PensionRate,HealthInsurance
+EmployeeId,EmployeeName,EmployeeEmail,Department,JobTitle,PayMonth,BaseSalary,OvertimeHours,OvertimeRate,Bonus,IncomeTaxRate,PensionRate,HealthInsurance
 E1001,Anna Keller,anna.keller@example.com,Finance,Senior Accountant,2026-12,5250.00,6,45.00,400.00,22,5,180.00
 E1002,Ben Ortiz,ben.ortiz@example.com,Warehouse,Shift Supervisor,2026-12,3400.00,14.5,32.00,0,18,5,180.00
 E1003,Chloe Martin,chloe.martin@example.com,Sales,Account Manager,2026-12,4100.00,0,0,1250.00,20,5,180.00
