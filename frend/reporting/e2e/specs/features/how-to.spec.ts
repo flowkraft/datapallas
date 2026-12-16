@@ -328,13 +328,14 @@ function makeACopyOfSample24(ft: FluentTester, howTo: AiHowTo): FluentTester {
     .scrollIntoViewIfNeeded(`#tr${SAMPLE_24}`)
     .click(`#btnSampleMakeACopy${SAMPLE_24}`)
     .waitOnElementToBecomeVisible('#sampleCopyName')
-    .inputValueShouldContainText('#sampleCopyName', 'Ad-hoc Multiple Invoices (copy)')
+    // exact values: the contains check reads its text as a regex, where ( ) $ { } . are not literal
+    .inputShouldHaveValue('#sampleCopyName', 'Ad-hoc Multiple Invoices (copy)')
     .setValue('#sampleCopyName', howTo.reportName)
     .waitOnElementToContainText('#sampleCopyFolder', `/config/reports/${howTo.folder}/settings.xml`)
     .waitOnElementToBecomeEnabled('#btnSampleMakeACopyConfirm')
     .click('#btnSampleMakeACopyConfirm')
     .waitOnElementToBecomeVisible('#burstFileName')
-    .inputValueShouldContainText('#burstFileName', howTo.sampleFileName);
+    .inputShouldHaveValue('#burstFileName', howTo.sampleFileName);
 }
 
 /** Report Parameters, the tab next to the script, with the spec pasted. */
