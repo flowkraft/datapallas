@@ -33,26 +33,13 @@ public class ExcelReporter extends AbstractReporter {
         log.trace("Entering fetchData..."); // Added logging
 
         // --- Read Excel Options ---
-        String idColumn = ctx.settings.getReportDataSource().exceloptions.idcolumn;
+        // (the ID column is read where the rows get their tokens, as for CSV: empty = Not Used, a header name works,
+        // a column it cannot find gives the row number with a warning)
         String headerSetting = ctx.settings.getReportDataSource().exceloptions.header;
         int userSkipLines = ctx.settings.getReportDataSource().exceloptions.skiplines;
         boolean ignoreLeadingWhitespace = ctx.settings.getReportDataSource().exceloptions.ignoreleadingwhitespace;
         boolean useFormulaResults = ctx.settings.getReportDataSource().exceloptions.useformularesults;
         int sheetIndex = ctx.settings.getReportDataSource().exceloptions.sheetindex;
-
-        // --- Validate idColumn --- (Kept from original)
-        if (StringUtils.isEmpty(idColumn)) {
-            throw new IllegalArgumentException(
-                    "idcolumn setting must be configured - use 'notused' for sequential numbering");
-        }
-        if (!idColumn.equalsIgnoreCase(CsvUtils.NOT_USED) && !idColumn.equalsIgnoreCase(CsvUtils.COLUMN_FIRST)
-                && !idColumn.equalsIgnoreCase(CsvUtils.COLUMN_LAST) && !StringUtils.isNumeric(idColumn)) {
-            // Allow header names later? For now, stick to original validation.
-            // Consider adding check if header name exists if hasHeader is true.
-            log.warn("idcolumn validation passed for: {}", idColumn);
-            throw new IllegalArgumentException(
-             		"idcolumn must be 'first', 'last', 'notused' or a numeric column index (e.g., 0, 1, ...)");
-        }
 
         // Ensure skipLines is non-negative
         if (userSkipLines < 0) {

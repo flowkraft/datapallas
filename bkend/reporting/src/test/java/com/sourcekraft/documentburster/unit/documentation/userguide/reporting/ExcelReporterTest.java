@@ -3,6 +3,7 @@ package com.sourcekraft.documentburster.unit.documentation.userguide.reporting;
 import static org.junit.Assert.*;
 
 import java.io.File;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -844,21 +845,41 @@ public class ExcelReporterTest {
 		}
 	}
 
-	@Test(expected = IllegalArgumentException.class)
-	public final void generateReportsFromInvalidIdColumn() throws Exception {
+	// The ID column works as for CSV: a column it cannot find gives the 1-based row numbers (with a warning),
+	// a header name picks that column, an empty setting is Not Used (0-based)
+	@Test
+	public final void generateReportsFromUnknownIdColumnUsesRowNumbers() throws Exception {
+		assertEquals(Arrays.asList("1", "2", "3", "4", "5"),
+				burstHeaderFileWithIdColumn("invalid-value", "generateReportsFromUnknownIdColumnUsesRowNumbers"));
+	}
+
+	@Test
+	public final void generateReportsFromIdColumnHeaderName() throws Exception {
+		assertEquals(Arrays.asList("Data Row 1", "Data Row 2", "Data Row 3", "Data Row 4", "Data Row 5"),
+				burstHeaderFileWithIdColumn("column 1", "generateReportsFromIdColumnHeaderName"));
+	}
+
+	@Test
+	public final void generateReportsFromEmptyIdColumnIsNotUsed() throws Exception {
+		assertEquals(Arrays.asList("0", "1", "2", "3", "4"),
+				burstHeaderFileWithIdColumn(StringUtils.EMPTY, "generateReportsFromEmptyIdColumnIsNotUsed"));
+	}
+
+	private List<String> burstHeaderFileWithIdColumn(final String idColumn, String testName) throws Exception {
 		ExcelReporter reporter = new TestBursterFactory.ExcelReporter(StringUtils.EMPTY,
-				"ExcelReporterTest-generateReportsFromInvalidIdColumn") {
+				"ExcelReporterTest-" + testName) {
 			@Override
 			protected void executeController() throws Exception {
 				super.executeController();
-
-				// Configure with invalid ID column
-				ctx.settings.getReportDataSource().exceloptions.idcolumn = "invalid-value";
+				ctx.settings.getReportDataSource().exceloptions.header = "firstline";
+				ctx.settings.getReportDataSource().exceloptions.skiplines = 1;
+				ctx.settings.getReportDataSource().exceloptions.idcolumn = idColumn;
 			}
 		};
 
-		// This should throw IllegalArgumentException
-		reporter.burst(EXCEL_INPUT_STANDARD_PATH, false, StringUtils.EMPTY, -1);
+		reporter.burst(EXCEL_INPUT_HEADER_PATH, false, StringUtils.EMPTY, -1);
+
+		return reporter.getCtx().burstTokens;
 	}
 
 	@Test(expected = Exception.class)
