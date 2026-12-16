@@ -97,9 +97,11 @@ const xlsxContent = (file: string): { sheetName: string; strings: string[]; cell
   const sheetName = /<sheet name="([^"]+)"/.exec(zip.readAsText('xl/workbook.xml'))[1];
   const strings = [...zip.readAsText('xl/sharedStrings.xml').matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map((m) => m[1]);
   const cells = new Map<string, string>();
-  for (const m of zip.readAsText('xl/worksheets/sheet1.xml').matchAll(/<c r="([A-Z]+\d+)"[^>]*>(.*?)<\/c>/g)) {
-    const formula = /<f>(.*?)<\/f>/.exec(m[2]);
-    const value = /<v>(.*?)<\/v>/.exec(m[2]);
+  // An empty styled cell is self-closing (<c r="D34" s="4"/>, the merged "Total" label's cells): read as ''
+  for (const m of zip.readAsText('xl/worksheets/sheet1.xml').matchAll(/<c r="([A-Z]+\d+)"[^>]*?(?:\/>|>(.*?)<\/c>)/g)) {
+    const content = m[2] ?? '';
+    const formula = /<f>(.*?)<\/f>/.exec(content);
+    const value = /<v>(.*?)<\/v>/.exec(content);
     cells.set(m[1], formula ? `=${formula[1]}` : value ? value[1] : '');
   }
   return { sheetName, strings, cells };
