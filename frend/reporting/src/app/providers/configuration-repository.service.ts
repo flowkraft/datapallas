@@ -160,6 +160,9 @@ export interface CfgTmplFileInfo {
 
   reportParameters: ReportParameter[];
 
+  // The parameters spec's own type: 'loop-multiple-rows' asks for CSV rows, one per document
+  reportParametersType?: string;
+
   // Parsed Tabulator DSL options — flat map matching tabulator.info constructor options
   tabulatorOptions?: {
     height?: string | number;
@@ -222,6 +225,7 @@ export class ConfigurationRepository {
   // Cache for loaded DSL details to avoid re-parsing
   private configDetailsCache: Map<string, {
     reportParameters?: ReportParameter[];
+    reportParametersType?: string;
     tabulatorOptions?: any;
     chartOptions?: any;
     pivotTableOptions?: any;
@@ -344,6 +348,7 @@ export class ConfigurationRepository {
     if (this.configDetailsCache.has(cacheKey)) {
       const cached = this.configDetailsCache.get(cacheKey);
       configFile.reportParameters = cached.reportParameters || [];
+      configFile.reportParametersType = cached.reportParametersType;
       configFile.tabulatorOptions = cached.tabulatorOptions;
       configFile.chartOptions = cached.chartOptions;
       configFile.pivotTableOptions = cached.pivotTableOptions;
@@ -355,12 +360,14 @@ export class ConfigurationRepository {
 
       if (details) {
         configFile.reportParameters = details.reportParameters || [];
+        configFile.reportParametersType = details.reportParametersType;
         configFile.tabulatorOptions = details.tabulatorOptions;
         configFile.chartOptions = details.chartOptions;
         configFile.pivotTableOptions = details.pivotTableOptions;
 
         this.configDetailsCache.set(cacheKey, {
           reportParameters: configFile.reportParameters,
+          reportParametersType: configFile.reportParametersType,
           tabulatorOptions: configFile.tabulatorOptions,
           chartOptions: configFile.chartOptions,
           pivotTableOptions: configFile.pivotTableOptions,

@@ -237,7 +237,29 @@ export const tabGenerateReportsTemplate = `<ng-template
     </div>
     }
 
-    @if (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport && processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.reportParameters &&processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.reportParameters.length > 0) {
+    @if (loopsMultipleRows()) {
+    <div
+      style="display:grid;grid-template-columns:repeat(12,1fr);gap:1rem;margin-top: 10px"
+    >
+      <div id="paramRowsSection" style="grid-column:span 12">
+        <label for="paramRowsEditor"><strong>Values, one row per document</strong> (CSV: the first line names the parameters)</label>
+        <ngx-codejar
+          id="paramRowsEditor"
+          [(code)]="paramRowsCsv"
+          (update)="onParamRowsChange($event)"
+          [highlightMethod]="highlightCsvCode"
+          [highlighter]="'prism'"
+          [showLineNumbers]="true"
+          style="height: 180px; border: 1px solid #ccc; border-radius: 4px; overflow-y: auto;"
+        ></ngx-codejar>
+        @if (paramRowsProblem) {
+          <div id="paramRowsProblem" class="text-error text-sm mt-1">{{ paramRowsProblem }}</div>
+        } @else {
+          <div id="paramRowsCount" class="text-sm mt-1">{{ paramRowsCount }} {{ paramRowsCount === 1 ? 'document' : 'documents' }} to generate</div>
+        }
+      </div>
+    </div>
+    } @else if (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport && processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.reportParameters &&processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.reportParameters.length > 0) {
     <div
       style="display:grid;grid-template-columns:repeat(12,1fr);gap:1rem;margin-top: 10px"
     >
@@ -252,7 +274,7 @@ export const tabGenerateReportsTemplate = `<ng-template
     </div>
     }
 
-    @if (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport && (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.sqlquery' || processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.scriptfile')) {
+    @if (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport && (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.sqlquery' || processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.scriptfile') && !loopsMultipleRows()) {
     <div
       style="display:grid;grid-template-columns:repeat(12,1fr);gap:1rem;margin-top: 10px"
     >

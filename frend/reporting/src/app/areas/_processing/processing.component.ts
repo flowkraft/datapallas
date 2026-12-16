@@ -68,6 +68,9 @@ import { AppsManagerService, ManagedApp } from '../../components/apps-manager/ap
 import { DashboardService } from '../../providers/dashboard.service';
 import { ToastrMessagesService } from '../../providers/toastr-messages.service';
 import { AiManagerComponent, AiManagerLaunchConfig } from '../../components/ai-manager/ai-manager.component';
+import { CodeJarContainer } from 'ngx-codejar';
+import Prism from 'prismjs';
+import 'prismjs/components/prism-csv';
 
 @Component({
     selector: 'dburst-processing',
@@ -828,6 +831,8 @@ export class ProcessingComponent implements OnInit, OnDestroy {
           reportId: selectedReport.folderName,
           input,
           params: paramsMap,
+          // a report whose parameters loop multiple rows: one document per CSV row
+          paramRows: this.loopsMultipleRows() ? this.paramRowsCsv : undefined,
         });
         this.executionStatsService.jobStats.currentJobId = generateJobId;
 
@@ -1550,10 +1555,110 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     this.reportDetailsLoads++;
     try {
       await this.settingsService.loadReportDetails(report);
+      this.paramRowsCsv = this.defaultParamRowsCsv(report);
+      this.onParamRowsChange(this.paramRowsCsv);
     } finally {
       this.reportDetailsLoads--;
     }
   }
+
+  // ==========================================================================
+  //  Parameters that loop multiple rows: a CSV editor instead of the form
+  // ==========================================================================
+
+  /** The values of a report whose parameters loop multiple rows: a header of parameter ids, then one row per document. */
+  paramRowsCsv = '';
+
+  /** Why the rows cannot run yet ('' when they can): shown under the editor, and Generate stays off. */
+  paramRowsProblem = '';
+
+  /** How many documents the rows make. */
+  paramRowsCount = 0;
+
+  loopsMultipleRows(): boolean {
+    return (
+      this.processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport?.reportParametersType ===
+      'loop-multiple-rows'
+    );
+  }
+
+  /** The header (the parameters' ids) and one row of their default values. */
+  private defaultParamRowsCsv(report: CfgTmplFileInfo): string {
+    const parameters = report?.reportParameters ?? [];
+    if (report?.reportParametersType !== 'loop-multiple-rows' || parameters.length === 0) return '';
+    const header = parameters.map((p) => p.id).join(',');
+    const row = parameters.map((p) => this.csvCell(p.defaultValue == null ? '' : String(p.defaultValue))).join(',');
+    return `${header}\n${row}\n`;
+  }
+
+  private csvCell(value: string): string {
+    return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  }
+
+  onParamRowsChange(text: string) {
+    this.paramRowsCsv = text;
+    const parameters =
+      this.processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport?.reportParameters ?? [];
+    const lines = this.parseCsv(text).filter((cells) => cells.some((c) => c.trim() !== ''));
+    this.paramRowsCount = Math.max(lines.length - 1, 0);
+    this.paramRowsProblem = this.paramRowsProblemOf(lines, parameters);
+  }
+
+  private paramRowsProblemOf(lines: string[][], parameters: ReportParameter[]): string {
+    if (lines.length < 2) return 'Write the header line and at least one row, one row per document.';
+    const header = lines[0].map((c) => c.trim());
+    const ids = parameters.map((p) => p.id);
+    const unknown = header.find((h) => !ids.includes(h));
+    if (unknown !== undefined) return `Line 1: '${unknown}' is not a parameter of this report (${ids.join(', ')}).`;
+    for (const parameter of parameters.filter((p) => p.required)) {
+      const column = header.indexOf(parameter.id);
+      if (column < 0) return `Line 1: the required '${parameter.id}' is missing.`;
+      const empty = lines.findIndex((cells, i) => i > 0 && (cells[column] ?? '').trim() === '');
+      if (empty > 0) return `Line ${empty + 1}: '${parameter.id}' is required.`;
+    }
+    return '';
+  }
+
+  /** The cells of each line; a quoted cell may hold commas, quotes ("") and line breaks. */
+  private parseCsv(text: string): string[][] {
+    const lines: string[][] = [];
+    let cells: string[] = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (quoted) {
+        if (c === '"' && text[i + 1] === '"') {
+          cell += '"';
+          i++;
+        } else if (c === '"') quoted = false;
+        else cell += c;
+      } else if (c === '"') quoted = true;
+      else if (c === ',') {
+        cells.push(cell);
+        cell = '';
+      } else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        cells.push(cell);
+        lines.push(cells);
+        cells = [];
+        cell = '';
+      } else cell += c;
+    }
+    if (cell !== '' || cells.length > 0) {
+      cells.push(cell);
+      lines.push(cells);
+    }
+    return lines;
+  }
+
+  highlightCsvCode = (editor: CodeJarContainer) => {
+    if (!editor) return;
+    const code = editor.textContent ?? '';
+    editor.style.whiteSpace = 'pre-wrap';
+    if (Prism.languages.csv) editor.innerHTML = Prism.highlight(code, Prism.languages.csv, 'csv');
+    else editor.textContent = code;
+  };
 
   async onReportSelectionChange($event: any) {
     // Reset View Data state when report selection changes
@@ -1668,7 +1773,10 @@ export class ProcessingComponent implements OnInit, OnDestroy {
         !this.processingService.procReportingMailMergeInfo.prefilledInputFilePath;
     } else {
       // no input file required
-      if (
+      if (this.loopsMultipleRows()) {
+        // the values are the CSV rows -> disable until they can run
+        shouldBeDisabled = !!this.paramRowsProblem;
+      } else if (
         selectedReport.reportParameters &&
         selectedReport.reportParameters.length > 0
       ) {
