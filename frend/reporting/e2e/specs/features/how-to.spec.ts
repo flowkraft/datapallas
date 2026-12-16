@@ -348,7 +348,7 @@ function setParametersSpec(ft: FluentTester, spec: string): FluentTester {
     .sleep(3 * Constants.DELAY_ONE_SECOND);
 }
 
-/** The AI's answer pasted, its three blocks into the three editors (Excel: the output type first), then the file name. */
+/** The AI's answer pasted, its three blocks into the three editors (Excel: the output type first), the file name first. */
 function pasteTheAnswer(ft: FluentTester, howTo: AiHowTo): FluentTester {
   ft = ft
     .setValue('#burstFileName', howTo.burstFileName)
@@ -362,6 +362,17 @@ function pasteTheAnswer(ft: FluentTester, howTo: AiHowTo): FluentTester {
     .waitOnElementToBecomeVisible('#groovyScriptEditor')
     .setCodeJarContentSingleShot('#groovyScriptEditor', aiHowToFile(howTo, 'script'))
     .sleep(3 * Constants.DELAY_ONE_SECOND)
+    // the copy still names sample 24's InvoiceNumber as the ID column (a column name, so the select shows the index
+    // box); the new rows have no such column: Not Used, the files are named by the output file name
+    .elementCheckBoxShouldNotBeSelected('#btnShowMoreScriptOptions')
+    .click('#lblShowMoreScriptOptions')
+    .waitOnElementToBecomeVisible('#scriptIdColumn')
+    .waitOnElementToBecomeVisible('#scriptCustomIdColumnIndex')
+    .dropDownSelectOptionHavingValue('#scriptIdColumn', 'notused')
+    .waitOnElementToBecomeInvisible('#scriptCustomIdColumnIndex')
+    .sleep(3 * Constants.DELAY_ONE_SECOND)
+    .click('#lblShowMoreScriptOptions')
+    .waitOnElementToBecomeInvisible('#scriptIdColumn')
     .click('#tab-btn-reportingTemplateOutputTab')
     .waitOnElementToBecomeVisible('#reportOutputType');
   if (howTo.outputType !== 'output.fop2pdf') {
