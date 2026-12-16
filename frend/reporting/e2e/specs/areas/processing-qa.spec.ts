@@ -8,6 +8,7 @@ import { Constants } from '../../utils/constants';
 import { FluentTester } from '../../helpers/fluent-tester';
 import { Helpers } from '../../utils/helpers';
 import { ConfigurationTestHelper } from '../../helpers/areas/configuration-test-helper';
+import { ConfTemplatesTestHelper } from '../../helpers/areas/conf-templates-test-helper';
 
 //DONE2
 test.describe('', async () => {
@@ -250,10 +251,10 @@ test.describe('', async () => {
   });
 
   // QA tests the documents Generate would make: the values typed in Generate Reports go with the test job. Sample 24,
-  // opened with Try It: its CSV rows, two of the three tested by their tokens (ID column Not Used: the row numbers,
-  // from 0), so exactly the first and the third invoices. With no rows sent, its script failed on the null values.
+  // opened with Try It: its CSV rows, two of the three tested by their tokens (ID column Not Used: a script report
+  // numbers its rows from 1), so exactly the first and the third invoices. With no rows sent, its script failed.
   electronBeforeAfterAllTest(
-    'should QA-test the CSV rows typed in Generate Reports (sample 24, test-tokenlist 0,2)',
+    'should QA-test the CSV rows typed in Generate Reports (sample 24, test-tokenlist 1,3)',
     async function ({ beforeAfterEach: firstPage }) {
       test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
 
@@ -280,7 +281,7 @@ test.describe('', async () => {
         .waitOnElementToBecomeVisible('#goToQa')
         .click('#goToQa')
         .click('#testTokensList')
-        .setValue('#listOfTokens', '0,2')
+        .setValue('#listOfTokens', '1,3')
         .click('#btnRunTest')
         .clickYesDoThis()
         .waitOnProcessingToStart(Constants.CHECK_PROCESSING_STATUS_BAR)
@@ -290,19 +291,29 @@ test.describe('', async () => {
     },
   );
 
-  // The same for a report with a form: sample 23 picked in Generate Reports, other values typed into its form, then
-  // the Quality Assurance reminder, Test All: its one document is named by the typed values (with none sent: null).
+  // The same for a report with a form, picked in Generate Reports (the list offers samples only after Try It, so a
+  // copy of sample 23, a report of its own): other values typed into its form, then the Quality Assurance reminder,
+  // Test All: its one document is named by the typed values (with none sent: null-null-null.pdf).
   electronBeforeAfterAllTest(
-    'should QA-test the form values typed in Generate Reports (sample 23 picked from the list, test-all)',
+    'should QA-test the form values typed in Generate Reports (a copy of sample 23 picked from the list, test-all)',
     async function ({ beforeAfterEach: firstPage }) {
       test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
 
-      const ft = new FluentTester(firstPage);
-      await ft
+      let ft = new FluentTester(firstPage);
+      ft = ft
+        .click('#leftMenuSamples')
+        .scrollIntoViewIfNeeded('#trGENERATE-ADHOC-EMPLOYEE-PROFILE-SCRIPT2PDF')
+        .click('#btnSampleMakeACopyGENERATE-ADHOC-EMPLOYEE-PROFILE-SCRIPT2PDF')
+        .waitOnElementToBecomeVisible('#sampleCopyName')
+        .setValue('#sampleCopyName', 'My QA Employee Profile')
+        .waitOnElementToContainText('#sampleCopyFolder', '/config/reports/my-qa-employee-profile/settings.xml')
+        .waitOnElementToBecomeEnabled('#btnSampleMakeACopyConfirm')
+        .click('#btnSampleMakeACopyConfirm')
+        .waitOnElementToBecomeVisible('#burstFileName')
         .gotoReportGenerationScreen()
         .click('#selectMailMergeClassicReport')
-        .waitOnElementToBecomeVisible('span.ng-option-label:has-text("AdhocEmployeeProfile")')
-        .click('span.ng-option-label:has-text("AdhocEmployeeProfile")')
+        .waitOnElementToBecomeVisible('span.ng-option-label:has-text("My QA Employee Profile (input Script File)")')
+        .click('span.ng-option-label:has-text("My QA Employee Profile (input Script File)")')
         .waitOnElementToBecomeVisible('#EmployeeID')
         .setValue('#EmployeeID', 'E777')
         .setValue('#FirstName', 'Jane')
@@ -319,6 +330,8 @@ test.describe('', async () => {
         .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_STATUS_BAR)
         .appStatusShouldBeGreatNoErrorsNoWarnings()
         .processingShouldHaveGeneratedOutputFiles(['E777-Jane-Smith.pdf'], 'pdf');
+
+      return ConfTemplatesTestHelper.deleteTemplate(ft, 'my-qa-employee-profile');
     },
   );
   //generate END
