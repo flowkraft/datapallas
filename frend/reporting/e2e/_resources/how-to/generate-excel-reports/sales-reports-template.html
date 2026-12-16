@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Sales Report</title>
+<style>
+  td { font-family: Calibri; font-size: 11; }
+  .title { font-size: 16; font-weight: bold; color: #1f4e79; }
+  .subtitle { font-size: 12; font-weight: bold; }
+  .muted { color: #666666; }
+  th { font-family: Calibri; font-size: 11; font-weight: bold; color: #ffffff; background-color: #1f4e79;
+       border: thin solid #1f4e79; text-align: left; }
+  td.cell { border: thin solid #d9d9d9; }
+  td.number { border: thin solid #d9d9d9; text-align: right; }
+  td.total-label { font-weight: bold; border-top: medium solid #1f4e79; }
+  td.total { font-weight: bold; text-align: right; border-top: medium solid #1f4e79; }
+</style>
+</head>
+<body>
+  <table data-sheet-name="Sales Report">
+    <tr><td class="title" colspan="5">Sales Report</td></tr>
+    <tr><td class="subtitle" colspan="5" data-text-cell="true">${FirstName} ${LastName}, ${Title}</td></tr>
+    <tr><td class="muted" colspan="5" data-text-cell="true">${OrderCount} orders, ${FirstOrder} to ${LastOrder}</td></tr>
+    <tr><td colspan="5"></td></tr>
+    <tr>
+      <th>Invoice No.</th>
+      <th>Order Date</th>
+      <th>Customer</th>
+      <th>Country</th>
+      <th>Sales (USD)</th>
+    </tr>
+    <#list orders as order>
+    <tr>
+      <td class="cell" data-text-cell="true">${order.invoiceNumber}</td>
+      <td class="cell" data-date-cell-format="yyyy-MM-dd">${order.orderDate}</td>
+      <td class="cell" data-text-cell="true">${order.customer}</td>
+      <td class="cell" data-text-cell="true">${order.country}</td>
+      <td class="number" data-numeric-cell-format="#,##0.00" data-group="sales">${order.sales?string("0.00")}</td>
+    </tr>
+    </#list>
+    <tr>
+      <td class="total-label" colspan="4">Total</td>
+      <td class="total" data-numeric-cell-format="#,##0.00" data-group-output="sales">0</td>
+    </tr>
+  </table>
+</body>
+</html>
