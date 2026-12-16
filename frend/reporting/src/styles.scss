@@ -35,14 +35,13 @@
   height: 250px !important;
 }
 
-/* codejar: internal <pre> must scroll horizontally, not wrap. */
-ngx-codejar .codejar pre {
+/* codejar: the editor (ngx-codejar's <pre class="editor">) scrolls horizontally, it does not wrap: a wrapped
+   line pushes the line numbers off their lines. !important beats the pre-wrap that CodeJar and the
+   highlight methods write inline on every highlight. */
+ngx-codejar pre.editor {
   white-space: pre !important;
   overflow-x: auto !important;
   overflow-y: auto !important;
-}
-ngx-codejar .codejar {
-  overflow-x: auto !important;
 }
 
 /* codejar: inherit the active daisyUI theme everywhere it's used.
