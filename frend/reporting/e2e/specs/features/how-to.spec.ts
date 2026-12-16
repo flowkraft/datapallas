@@ -346,7 +346,7 @@ function setParametersSpec(ft: FluentTester, spec: string): FluentTester {
     .sleep(3 * Constants.DELAY_ONE_SECOND);
 }
 
-/** The AI's answer pasted, its three blocks into the three editors (Excel: the output type first), the file name last. */
+/** The AI's answer pasted, its three blocks into the three editors (Excel: the output type first), then the file name. */
 function pasteTheAnswer(ft: FluentTester, howTo: AiHowTo): FluentTester {
   ft = ft
     .click('#leftMenuReportingSettings')
@@ -379,10 +379,10 @@ function pasteTheAnswer(ft: FluentTester, howTo: AiHowTo): FluentTester {
     .sleep(3 * Constants.DELAY_ONE_SECOND)
     .setCodeJarContentSingleShot('#codeJarHtmlTemplateEditor', aiHowToFile(howTo, 'template'))
     .sleep(3 * Constants.DELAY_ONE_SECOND)
-    // last, once the output type is set: while the copy is still FOP2PDF, opening Reporting turns the name's
-    // extension back to .pdf
     .click('#leftMenuGeneralSettings')
     .waitOnElementToBecomeVisible('#burstFileName')
+    // the copy's file name follows the output type picked (Excel: ${InvoiceNumber}.pdf became .xlsx)
+    .inputShouldHaveValue('#burstFileName', howTo.sampleFileName.replace(/\.pdf$/, `.${howTo.suffix}`))
     .setValue('#burstFileName', howTo.burstFileName)
     .sleep(3 * Constants.DELAY_ONE_SECOND)
     .inputShouldHaveValue('#burstFileName', howTo.burstFileName);

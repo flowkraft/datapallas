@@ -11,7 +11,7 @@
           id="reportOutputType"
           class="select select-bordered"
           [ngModel]="xmlReporting?.documentburster?.report?.template?.outputtype"
-          (ngModelChange)="setXmlReportingPath('documentburster.report.template.outputtype', $event); onReportOutputTypeChanged()"
+          (ngModelChange)="setXmlReportingPath('documentburster.report.template.outputtype', $event); onReportOutputTypeChanged(true)"
           [disabled]="isOutputTypeLocked"
         >
           <option value="output.none">

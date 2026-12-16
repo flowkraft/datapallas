@@ -884,7 +884,8 @@ export class ConfigurationComponent implements OnInit {
     }
   }
 
-  async onReportOutputTypeChanged() {
+  /** pickedByUser: the Output Type dropdown, not a config open or a data source switch. */
+  async onReportOutputTypeChanged(pickedByUser = false) {
     this.autosaveEnabled = false;
     try {
       const currentPath = this.xmlReporting.documentburster.report.template.documentpath;
@@ -892,7 +893,7 @@ export class ConfigurationComponent implements OnInit {
       const newOutputType = outputType.replace('output.', '');
 
       // Adjust burst filename extension for special output types
-      this.adjustBurstFilenameExtension(newOutputType);
+      this.adjustBurstFilenameExtension(newOutputType, pickedByUser);
 
       if (outputType === 'output.none') {
         this.xmlReporting.documentburster.report.template.documentpath = '';
@@ -962,12 +963,23 @@ export class ConfigurationComponent implements OnInit {
     }
   }
 
-  private adjustBurstFilenameExtension(outputType: string) {
+  private adjustBurstFilenameExtension(outputType: string, pickedByUser: boolean) {
     // fop2pdf always renders a PDF, so its burst files are always .pdf.
     if (outputType === 'fop2pdf') {
       const prevValue = this.xmlSettings?.documentburster?.settings?.burstfilename || '';
       const baseName = prevValue.replace(/\.[^\.]+$/, '');
       this.xmlSettings.documentburster.settings.burstfilename = baseName + '.pdf';
+    }
+    // These types always write one kind of file too. When the user picks one, a name with a concrete extension
+    // follows it: leaving FOP2PDF for Microsoft Excel turns Payslip-${EmployeeId}.pdf into .xlsx (it stayed .pdf
+    // and the Excel files were named .pdf). Only on a pick, so a config open never changes the name.
+    const fileExtensions: Record<string, string> = { pdf: 'pdf', xlsx: 'xlsx', docx: 'docx', html: 'html' };
+    if (pickedByUser && fileExtensions[outputType]) {
+      const prevValue = this.xmlSettings?.documentburster?.settings?.burstfilename || '';
+      if (/\.[a-zA-Z0-9]+$/.test(prevValue)) {
+        this.xmlSettings.documentburster.settings.burstfilename =
+          prevValue.replace(/\.[^\.]+$/, '.' + fileExtensions[outputType]);
+      }
     }
     // output.any is the raw / any-format type, and .xml is a deliberate, helpful DEFAULT: most Any
     // templates are XML, so a user who writes the template but forgets to set the Burst File Name
