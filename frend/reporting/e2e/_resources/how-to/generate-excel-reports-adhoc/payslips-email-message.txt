@@ -1,0 +1,7 @@
+Dear ${EmployeeName},
+
+Please find attached your payslip for ${PayPeriod},
+paid on ${PayDate}.
+
+Best regards,
+Northwind Traders Payroll

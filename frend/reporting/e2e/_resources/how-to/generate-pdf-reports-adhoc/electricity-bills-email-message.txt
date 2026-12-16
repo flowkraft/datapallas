@@ -1,0 +1,7 @@
+Dear ${CustomerName},
+
+Please find attached your electricity bill ${BillNumber}
+for ${PeriodFrom} to ${PeriodTo}: £${Total} to pay by ${DueDate}.
+
+Thank you,
+Lumen Valley Energy

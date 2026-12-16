@@ -22,7 +22,9 @@ import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-help
 //
 // The pages "Generate PDF Reports Ad-hoc" and "Generate Excel Reports Ad-hoc": Make a Copy of sample 24, paste the
 // AI's answer to the page's prompt (the files under e2e/_resources/how-to/<page>), one document from the form, then,
-// with type 'loop-multiple-rows' added, one per CSV row. The prompt embeds sample 24's three files as the example.
+// with type 'loop-multiple-rows' added, one per CSV row; then step 7, each one emailed to its row's Email, into the
+// built-in test email server (as in the Quality Assurance tests: nothing leaves the machine). The prompt embeds
+// sample 24's three files as the example.
 
 const HOW_TO_DIR = `${PATHS.E2E_RESOURCES_PATH}/how-to`;
 
@@ -84,6 +86,12 @@ const AI_HOW_TOS = [
     formInput: { id: 'CustomerName', value: 'Daniel Hughes' },
     formFile: 'EB-2026-11-0001.pdf',
     rowFiles: ['EB-2026-12-0001.pdf', 'EB-2026-12-0002.pdf', 'EB-2026-12-0003.pdf'],
+    // step 7, one email per CSV row: [To, Subject, the message's greeting, the attached file]
+    emails: [
+      ['emma.clarke@example.com', 'Your electricity bill EB-2026-12-0001 from Lumen Valley Energy', 'Dear Emma Clarke,', 'EB-2026-12-0001.pdf'],
+      ['oliver.grant@example.com', 'Your electricity bill EB-2026-12-0002 from Lumen Valley Energy', 'Dear Oliver Grant,', 'EB-2026-12-0002.pdf'],
+      ['sofia.patel@example.com', 'Your electricity bill EB-2026-12-0003 from Lumen Valley Energy', 'Dear Sofia Patel,', 'EB-2026-12-0003.pdf'],
+    ],
     suffix: 'pdf',
   },
   {
@@ -96,6 +104,12 @@ const AI_HOW_TOS = [
     formInput: { id: 'EmployeeName', value: 'Laura Bennett' },
     formFile: 'Payslip-E1001-2026-12.xlsx',
     rowFiles: ['Payslip-E1001-2026-12.xlsx', 'Payslip-E1002-2026-12.xlsx', 'Payslip-E1003-2026-12.xlsx'],
+    // step 7, one email per CSV row: [To, Subject, the message's greeting, the attached file]
+    emails: [
+      ['anna.keller@example.com', 'Your payslip for December 2026', 'Dear Anna Keller,', 'Payslip-E1001-2026-12.xlsx'],
+      ['ben.ortiz@example.com', 'Your payslip for December 2026', 'Dear Ben Ortiz,', 'Payslip-E1002-2026-12.xlsx'],
+      ['chloe.martin@example.com', 'Your payslip for December 2026', 'Dear Chloe Martin,', 'Payslip-E1003-2026-12.xlsx'],
+    ],
     suffix: 'xlsx',
   },
 ];
@@ -104,14 +118,20 @@ type AiHowTo = (typeof AI_HOW_TOS)[number];
 
 const howToFile = (file: string): string => fs.readFileSync(path.resolve(HOW_TO_DIR, file), 'utf8');
 
-/** One of an AI page's files: the prompt, the answer's spec, script and template, the CSV rows. */
-const aiHowToFile = (howTo: AiHowTo, part: 'prompt' | 'spec' | 'script' | 'template' | 'rows'): string => {
+/** One of an AI page's files: the prompt, the answer's spec, script and template, the CSV rows, the email's subject
+ *  and message (step 7). */
+const aiHowToFile = (
+  howTo: AiHowTo,
+  part: 'prompt' | 'spec' | 'script' | 'template' | 'rows' | 'emailSubject' | 'emailMessage',
+): string => {
   const names = {
     prompt: 'ai-customization-prompt.txt',
     spec: `${howTo.folder}-report-parameters-spec.groovy`,
     script: `${howTo.folder}-script.groovy`,
     template: `${howTo.folder}-template.${howTo.suffix === 'pdf' ? 'xsl' : 'html'}`,
     rows: `${howTo.folder}-rows.csv`,
+    emailSubject: `${howTo.folder}-email-subject.txt`,
+    emailMessage: `${howTo.folder}-email-message.txt`,
   };
   return howToFile(`${howTo.page}/${names[part]}`);
 };
@@ -428,6 +448,126 @@ function generateFromRows(ft: FluentTester, howTo: AiHowTo): FluentTester {
   return generateThem(ft, howTo, howTo.rowFiles);
 }
 
+/** Step 7: Report Distribution on for the copy (a copy of sample 24 starts with it off), Send documents by Email, the
+ *  email server, then the Email Message: To ${Email}, the page's subject and message. The server is the built-in test
+ *  email server (localhost:1025), as in the Quality Assurance tests: it keeps every email, none leaves the machine. */
+function turnOnEmail(ft: FluentTester, howTo: AiHowTo): FluentTester {
+  return ft
+    .gotoStartScreen()
+    .gotoConfigurationReports()
+    .clickAndSelectTableRow(`#${howTo.folder}_${PATHS.SETTINGS_CONFIG_FILE}`)
+    .waitOnElementToBecomeEnabled('#btnEdit')
+    .click('#btnEdit')
+    .waitOnElementToBecomeVisible('#btnCapReportDistribution')
+    .elementCheckBoxShouldNotBeSelected('#btnCapReportDistribution')
+    .click('#btnCapReportDistribution')
+    .clickYesDoThis() // Save & Continue Configuration
+    .waitOnElementToBecomeVisible('#burstFileName')
+    .waitOnElementToBecomeVisible('#leftMenuEnableDisableDistribution')
+    .click('#leftMenuEnableDisableDistribution')
+    .waitOnElementToBecomeVisible('#btnSendDocumentsEmail')
+    .elementCheckBoxShouldNotBeSelected('#btnSendDocumentsEmail')
+    .click('#btnSendDocumentsEmail')
+    .click('#leftMenuEmailSettings')
+    .waitOnElementToBecomeVisible('#btnUseExistingEmailConnection')
+    .elementCheckBoxShouldBeSelected('#btnUseExistingEmailConnection')
+    .click('#btnUseExistingEmailConnection') // this report's own server
+    .waitOnElementToBecomeVisible('#emailServerHost')
+    .setValue('#emailServerHost', 'localhost')
+    .setValue('#smtpPort', '1025')
+    .click('#tab-btn-emailMessageTab')
+    .waitOnElementToBecomeVisible('#emailToAddress')
+    .inputShouldHaveValue('#emailToAddress', '${CustomerEmail}') // sample 24's email, still in the copy
+    .setValue('#emailToAddress', '${Email}')
+    .setValue('#emailSubject', aiHowToFile(howTo, 'emailSubject').trim())
+    .elementShouldBeVisible('#wysiwygEmailMessage')
+    .setQuillContent('#wysiwygEmailMessage', aiHowToFile(howTo, 'emailMessage').trim())
+    .sleep(3 * Constants.DELAY_ONE_SECOND);
+}
+
+/** The built-in test email server, started where the Quality Assurance tests start it (Random first: in Test All
+ *  mode its button stays disabled). */
+function startTheTestEmailServer(ft: FluentTester): FluentTester {
+  return ft
+    .gotoBurstScreen()
+    .click('#leftMenuQualityAssurance')
+    .appShouldBeReadyToRunNewJobs()
+    .appStatusShouldBeGreatNoErrorsNoWarnings()
+    .click('#testTokensRandom')
+    .waitOnElementToBecomeEnabled('#startTestEmailServer')
+    .click('#startTestEmailServer')
+    .clickYesDoThis()
+    .waitOnElementToBecomeVisible('#stopTestEmailServer', Constants.DELAY_FIVE_THOUSANDS_SECONDS)
+    .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_STATUS_BAR);
+}
+
+function stopTheTestEmailServer(ft: FluentTester): FluentTester {
+  return ft
+    .gotoBurstScreen()
+    .click('#leftMenuQualityAssurance')
+    .click('#stopTestEmailServer')
+    .clickYesDoThis()
+    .waitOnElementToBecomeVisible('#startTestEmailServer', Constants.DELAY_FIVE_THOUSANDS_SECONDS);
+}
+
+/** Step 7's run: the same CSV rows, Generate: the files again, and now each one emailed. */
+function generateTheRowsAgain(ft: FluentTester, howTo: AiHowTo): FluentTester {
+  ft = pickTheReport(ft, howTo)
+    .waitOnElementToBecomeVisible('#paramRowsEditor')
+    .setValue('#paramRowsEditor', aiHowToFile(howTo, 'rows').trim())
+    .waitOnElementToContainText('#paramRowsCount', `${howTo.rowFiles.length} documents`)
+    .clearLogs();
+  return generateThem(ft, howTo, howTo.rowFiles);
+}
+
+/** A MIME header's encoded words (=?UTF-8?Q?...?= / ?B?) as text; a plain-ASCII header passes through. */
+const decodeMimeHeader = (s: string): string =>
+  s.replace(/=\?[^?]+\?([QqBb])\?([^?]*)\?=(?:\s+(?==\?))?/g, (_m, enc: string, text: string) =>
+    enc.toUpperCase() === 'B'
+      ? Buffer.from(text, 'base64').toString('utf8')
+      : Buffer.from(text.replace(/_/g, ' ').replace(/=([0-9A-Fa-f]{2})/g, (_x, hex: string) =>
+        String.fromCharCode(parseInt(hex, 16))), 'binary').toString('utf8'));
+
+/** What an email says: its raw body with quoted-printable undone, plus its base64 parts decoded. */
+const emailText = (raw: string): string => {
+  const unquoted = raw.replace(/=\r?\n/g, '').replace(/(?:=[0-9A-Fa-f]{2})+/g, (m) =>
+    Buffer.from(m.replace(/=/g, ''), 'hex').toString('utf8'));
+  const parts = [unquoted];
+  const base64 = /Content-Transfer-Encoding: base64\r?\n(?:[^\r\n]+\r?\n)*\r?\n([A-Za-z0-9+/=\r\n]+)/gi;
+  for (let m = base64.exec(raw); m; m = base64.exec(raw)) {
+    parts.push(Buffer.from(m[1].replace(/\s+/g, ''), 'base64').toString('utf8'));
+  }
+  return parts.join('\n');
+};
+
+/** Step 7's proof, in the test email server: one email per CSV row, To the row's Email, the page's subject and
+ *  message filled in with the row's values, the row's file attached. */
+async function emailsShouldHaveGone(howTo: AiHowTo): Promise<void> {
+  let messages = { total: 0, items: [] as any[] };
+  for (let i = 0; i < 30; i++) {
+    const res = await fetch('http://localhost:8025/api/v2/messages');
+    expect(res.status).toBe(200);
+    messages = await res.json();
+    if (messages.total >= howTo.emails.length) break;
+    await new Promise((resolve) => setTimeout(resolve, Constants.DELAY_ONE_SECOND));
+  }
+  expect(messages.total).toBe(howTo.emails.length);
+  const sent = messages.items.map((item) => ({
+    to: `${item.To[0].Mailbox}@${item.To[0].Domain}`,
+    subject: decodeMimeHeader(item.Content?.Headers?.Subject?.[0] ?? ''),
+    raw: (item.Content?.Body ?? '') as string,
+  }));
+  expect(sent.map((email) => email.to).sort()).toEqual(howTo.emails.map(([to]) => to).sort());
+  for (const [to, subject, greeting, file] of howTo.emails) {
+    const email = sent.find((one) => one.to === to)!;
+    expect(email.subject).toEqual(subject);
+    expect(emailText(email.raw)).toContain(greeting);
+    expect(email.raw).not.toContain('${'); // every variable filled in
+    expect(email.raw).toMatch(/Content-Disposition: attachment/i);
+    expect(email.raw).toContain(file);
+  }
+}
+
 test.describe('DataPallas - How-To pages, done for real', async () => {
 
   FluentTester.setGlobalClickWaitMs(Constants.DELAY_ONE_SECOND);
@@ -509,7 +649,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
   );
 
   electronBeforeAfterAllTest(
-    'Generate PDF Reports Ad-hoc: a copy of sample 24 makes electricity bills, one from the form, three from CSV rows',
+    'Generate PDF Reports Ad-hoc: a copy of sample 24 makes electricity bills, one from the form, three from CSV rows, each emailed',
     async ({ beforeAfterEach: firstPage }) => {
       test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
       const howTo = AI_HOW_TOS[0];
@@ -544,7 +684,17 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
         expect(third).toContain(text);
       }
 
+      // Step 7: the same rows, each document emailed to its row's Email, into the test email server
+      emptyTheOutputFolder();
       ft = new FluentTester(firstPage);
+      ft = turnOnEmail(ft, howTo);
+      ft = startTheTestEmailServer(ft);
+      ft = generateTheRowsAgain(ft, howTo);
+      await ft;
+      await emailsShouldHaveGone(howTo);
+
+      ft = new FluentTester(firstPage);
+      ft = stopTheTestEmailServer(ft);
       ft = ConfTemplatesTestHelper.deleteTemplate(ft, howTo.folder);
       await ft;
       expect(templateFolderExists(howTo)).toBeFalsy();
@@ -552,7 +702,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
   );
 
   electronBeforeAfterAllTest(
-    'Generate Excel Reports Ad-hoc: a copy of sample 24 makes payslips with SUM formulas, one from the form, three from CSV rows',
+    'Generate Excel Reports Ad-hoc: a copy of sample 24 makes payslips with SUM formulas, one from the form, three from CSV rows, each emailed',
     async ({ beforeAfterEach: firstPage }) => {
       test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
       const howTo = AI_HOW_TOS[1];
@@ -600,7 +750,17 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
       const anna = xlsxContent(generatedFile('Payslip-E1001-2026-12.xlsx'));
       expect(anna.strings).toContain('Anna Keller');
 
+      // Step 7: the same rows, each document emailed to its row's Email, into the test email server
+      emptyTheOutputFolder();
       ft = new FluentTester(firstPage);
+      ft = turnOnEmail(ft, howTo);
+      ft = startTheTestEmailServer(ft);
+      ft = generateTheRowsAgain(ft, howTo);
+      await ft;
+      await emailsShouldHaveGone(howTo);
+
+      ft = new FluentTester(firstPage);
+      ft = stopTheTestEmailServer(ft);
       ft = ConfTemplatesTestHelper.deleteTemplate(ft, howTo.folder);
       await ft;
       expect(templateFolderExists(howTo)).toBeFalsy();
@@ -633,7 +793,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
     }
     for (const howTo of AI_HOW_TOS) {
       const page = fs.readFileSync(path.resolve(DOCS_HOW_TO_DIR, `${howTo.page}.mdx`), 'utf8');
-      for (const part of ['prompt', 'spec', 'script', 'template', 'rows'] as const) {
+      for (const part of ['prompt', 'spec', 'script', 'template', 'rows', 'emailSubject', 'emailMessage'] as const) {
         expect(page, `${howTo.page}.mdx shows its ${part}`).toContain(aiHowToFile(howTo, part).trim());
       }
     }
