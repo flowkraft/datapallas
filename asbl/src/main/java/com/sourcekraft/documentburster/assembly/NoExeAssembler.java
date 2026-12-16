@@ -1101,9 +1101,10 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		// the parameters spec is found by its name, g-scr2pdf-many-invo-report-parameters-spec.groovy, beside settings.xml
 
-		// one invoice per row: its number is the burst token
+		// ID column Not Used: each invoice's file and email are named by its own columns (${InvoiceNumber}), and
+		// a copy whose rows have other columns runs without a warning
 		content = content.replaceAll("(?s)<idcolumn\\s*/>|<idcolumn>\\s*[^<]*\\s*</idcolumn>",
-				"<idcolumn>InvoiceNumber</idcolumn>");
+				"<idcolumn>notused</idcolumn>");
 
 		// output -> fop2pdf
 		content = content.replaceAll("(?s)output\\.none", "output.fop2pdf");

@@ -215,7 +215,7 @@ public class ScriptedReporter extends AbstractReporter {
 			return; // Nothing to parse
 		}
 
-		// Determine the ID column name (must be final for lambda usage)
+		// The ID column: Not Used (the default), First Column, Last Column, a column number or a name
 		String rawIdColumn = ctx.settings.getReportDataSource().scriptoptions.idcolumn;
 		final String idColumn;
 		if (StringUtils.isEmpty(rawIdColumn)) {
@@ -245,21 +245,8 @@ public class ScriptedReporter extends AbstractReporter {
 				token = String.valueOf(lineIndex + 1);
 				log.debug("Using 1-based index as token (NOT_USED): '{}'", token);
 			} else {
-				Object idValue = row.entrySet().stream().filter(entry -> idColumn.equalsIgnoreCase(entry.getKey()))
-						.map(Map.Entry::getValue).findFirst().orElse(null);
-
-				log.trace("Attempted to retrieve idValue for column '{}' (case-insensitive): {}", idColumn, idValue);
-
-				if (idValue != null) {
-					token = String.valueOf(idValue);
-					log.debug("Using value from column '{}' as token: '{}'", idColumn, token);
-				} else {
-					token = String.valueOf(lineIndex + 1);
-					log.warn(
-							"idValue was null or column '{}' not found in script row at index {}. Falling back to 1-based index token: '{}'",
-							idColumn, lineIndex, token);
-					log.debug("Available columns in row: {}", row.keySet());
-				}
+				// First Column, Last Column, a column number or a name, as for the other data sources
+				token = idColumnToken(row, idColumn, lineIndex);
 			}
 
 			ctx.variables.parseUserVariablesFromMap(token, row);

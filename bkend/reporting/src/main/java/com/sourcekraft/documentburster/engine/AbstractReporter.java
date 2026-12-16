@@ -234,78 +234,12 @@ public abstract class AbstractReporter extends AbstractBurster {
 		for (Map<String, Object> row : ctx.reportData) {
 			String token = null; // Initialize token for this row
 
-			switch (lowerIdColumnSetting) {
-			case CsvUtils.NOT_USED:
+			if (lowerIdColumnSetting.equals(CsvUtils.NOT_USED)) {
 				// token = String.valueOf(index + 1);
 				token = String.valueOf(index);
 				log.trace("Using index as token (idcolumn=notused): {}", token);
-				break;
-			case CsvUtils.COLUMN_FIRST:
-				if (!row.isEmpty()) {
-					// Fallback to index if value is null
-					token = Objects.toString(row.values().iterator().next(), String.valueOf(index + 1));
-				} else {
-					token = String.valueOf(index + 1); // Fallback if row is empty
-				}
-				log.trace("Using first column value as token: {}", token);
-				break;
-			case CsvUtils.COLUMN_LAST:
-				Object lastValue = null;
-				if (!row.isEmpty()) {
-					for (Object v : row.values()) {
-						lastValue = v;
-					}
-					// Fallback to index if value is null
-					token = Objects.toString(lastValue, String.valueOf(index + 1));
-				} else {
-					token = String.valueOf(index + 1); // Fallback if row is empty
-				}
-				log.trace("Using last column value as token: {}", token);
-				break;
-			default:
-				// Handle numeric index case
-				if (StringUtils.isNumeric(idColumnSetting)) {
-					try {
-						List<String> keys = new ArrayList<>(row.keySet());
-						int pos = Integer.parseInt(idColumnSetting);
-						if (pos >= 0 && pos < keys.size()) {
-							String key = keys.get(pos);
-							token = Objects.toString(row.get(key), String.valueOf(index + 1)); // Fallback to index
-							log.trace("Using numeric index {} (key='{}') as token: {}", pos, key, token);
-						} else {
-							log.warn(
-									"Numeric idcolumn index {} out of bounds for row with {} columns. Falling back to index.",
-									pos, keys.size());
-							token = String.valueOf(index + 1);
-						}
-					} catch (NumberFormatException e) {
-						log.error("Error parsing numeric idcolumn '{}'. Falling back to index.", idColumnSetting, e);
-						token = String.valueOf(index + 1);
-					}
-				}
-				// Handle named column case (case-insensitive)
-				else {
-					boolean found = false;
-					for (Map.Entry<String, Object> entry : row.entrySet()) {
-						String currentKey = entry.getKey();
-						if (currentKey != null && currentKey.toLowerCase().equals(lowerIdColumnSetting)) {
-							token = Objects.toString(entry.getValue(), String.valueOf(index + 1)); // Fallback to
-																									// index
-							log.trace("Found token using case-insensitive idcolumn '{}' (original key '{}'): {}",
-									idColumnSetting, currentKey, token);
-							found = true;
-							break; // Found the key, stop searching this row
-						}
-					}
-					// Fallback if named column not found
-					if (!found) {
-						log.warn("idcolumn '{}' not found (case-insensitive) in row keys {}. Falling back to index.",
-								idColumnSetting, row.keySet());
-						token = String.valueOf(index + 1);
-					}
-				}
-				break; // End of default case
-			} // End of switch
+			} else
+				token = idColumnToken(row, idColumnSetting, index);
 
 			// Ensure token is never null (should be handled by fallbacks, but as a
 			// safeguard)
@@ -338,6 +272,86 @@ public abstract class AbstractReporter extends AbstractBurster {
 			index++;
 		}
 		log.debug("Generated {} burst tokens.", ctx.burstTokens.size());
+	}
+
+	/**
+	 * One row's burst token from its ID column: the first column, the last column, a 0-based column number or a
+	 * column name (any case). A column that is missing gives the 1-based row number, with a warning; an empty value
+	 * gives it too. Not Used is the caller's (the reporters number rows differently).
+	 */
+	protected String idColumnToken(Map<String, Object> row, String idColumnSetting, int index) {
+		String token = null;
+		String lowerIdColumnSetting = idColumnSetting.toLowerCase();
+
+		switch (lowerIdColumnSetting) {
+		case CsvUtils.COLUMN_FIRST:
+			if (!row.isEmpty()) {
+				// Fallback to index if value is null
+				token = Objects.toString(row.values().iterator().next(), String.valueOf(index + 1));
+			} else {
+				token = String.valueOf(index + 1); // Fallback if row is empty
+			}
+			log.trace("Using first column value as token: {}", token);
+			break;
+		case CsvUtils.COLUMN_LAST:
+			Object lastValue = null;
+			if (!row.isEmpty()) {
+				for (Object v : row.values()) {
+					lastValue = v;
+				}
+				// Fallback to index if value is null
+				token = Objects.toString(lastValue, String.valueOf(index + 1));
+			} else {
+				token = String.valueOf(index + 1); // Fallback if row is empty
+			}
+			log.trace("Using last column value as token: {}", token);
+			break;
+		default:
+			// Handle numeric index case
+			if (StringUtils.isNumeric(idColumnSetting)) {
+				try {
+					List<String> keys = new ArrayList<>(row.keySet());
+					int pos = Integer.parseInt(idColumnSetting);
+					if (pos >= 0 && pos < keys.size()) {
+						String key = keys.get(pos);
+						token = Objects.toString(row.get(key), String.valueOf(index + 1)); // Fallback to index
+						log.trace("Using numeric index {} (key='{}') as token: {}", pos, key, token);
+					} else {
+						log.warn(
+								"Numeric idcolumn index {} out of bounds for row with {} columns. Falling back to index.",
+								pos, keys.size());
+						token = String.valueOf(index + 1);
+					}
+				} catch (NumberFormatException e) {
+					log.error("Error parsing numeric idcolumn '{}'. Falling back to index.", idColumnSetting, e);
+					token = String.valueOf(index + 1);
+				}
+			}
+			// Handle named column case (case-insensitive)
+			else {
+				boolean found = false;
+				for (Map.Entry<String, Object> entry : row.entrySet()) {
+					String currentKey = entry.getKey();
+					if (currentKey != null && currentKey.toLowerCase().equals(lowerIdColumnSetting)) {
+						token = Objects.toString(entry.getValue(), String.valueOf(index + 1)); // Fallback to
+																								// index
+						log.trace("Found token using case-insensitive idcolumn '{}' (original key '{}'): {}",
+								idColumnSetting, currentKey, token);
+						found = true;
+						break; // Found the key, stop searching this row
+					}
+				}
+				// Fallback if named column not found
+				if (!found) {
+					log.warn("idcolumn '{}' not found (case-insensitive) in row keys {}. Falling back to index.",
+							idColumnSetting, row.keySet());
+					token = String.valueOf(index + 1);
+				}
+			}
+			break; // End of default case
+		} // End of switch
+
+		return token;
 	}
 
 	private String getIdColumnSetting() {
