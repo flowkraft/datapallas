@@ -20,7 +20,7 @@ import { ConnectionsTestHelper } from '../../helpers/areas/connections-test-help
 // verbatim for copy and paste, so a reader who follows a page gets the files this spec checks.
 // "Hey AI, Help Me ..." is opened and its prompt checked, the way the pages show it; no AI is called.
 //
-// The pages "Generate PDF Reports with AI" and "Generate Excel Reports with AI": Make a Copy of sample 24, paste the
+// The pages "Generate Ad-hoc PDF Reports" and "Generate Ad-hoc Excel Reports": Make a Copy of sample 24, paste the
 // AI's answer to the page's prompt (the files under e2e/_resources/how-to/<page>), one document from the form, then,
 // with type 'loop-multiple-rows' added, one per CSV row. The prompt embeds sample 24's three files as the example.
 
@@ -75,7 +75,7 @@ const SAMPLE_24_FILES = ['g-scr2pdf-many-invo-report-parameters-spec.groovy', 'g
 
 const AI_HOW_TOS = [
   {
-    page: 'generate-pdf-reports-with-ai',
+    page: 'generate-adhoc-pdf-reports',
     reportName: 'Electricity Bills',
     folder: 'electricity-bills',
     sampleFileName: '${InvoiceNumber}.pdf',
@@ -87,7 +87,7 @@ const AI_HOW_TOS = [
     suffix: 'pdf',
   },
   {
-    page: 'generate-excel-reports-with-ai',
+    page: 'generate-adhoc-excel-reports',
     reportName: 'Payslips',
     folder: 'payslips',
     sampleFileName: '${InvoiceNumber}.pdf',
@@ -509,7 +509,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
   );
 
   electronBeforeAfterAllTest(
-    'Generate PDF Reports with AI: a copy of sample 24 makes electricity bills, one from the form, three from CSV rows',
+    'Generate Ad-hoc PDF Reports: a copy of sample 24 makes electricity bills, one from the form, three from CSV rows',
     async ({ beforeAfterEach: firstPage }) => {
       test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
       const howTo = AI_HOW_TOS[0];
@@ -552,7 +552,7 @@ test.describe('DataPallas - How-To pages, done for real', async () => {
   );
 
   electronBeforeAfterAllTest(
-    'Generate Excel Reports with AI: a copy of sample 24 makes payslips with SUM formulas, one from the form, three from CSV rows',
+    'Generate Ad-hoc Excel Reports: a copy of sample 24 makes payslips with SUM formulas, one from the form, three from CSV rows',
     async ({ beforeAfterEach: firstPage }) => {
       test.setTimeout(Constants.DELAY_FIVE_HUNDRED_SECONDS);
       const howTo = AI_HOW_TOS[1];
