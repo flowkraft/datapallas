@@ -1572,9 +1572,6 @@ public class ReportsService {
 	}
 
 	/**
-	 * Delete a report configuration (entire folder).
-	 */
-	/**
 	 * Find the connection code of the current default email connection.
 	 * Scans config/connections/ for eml-*.xml files and returns the one marked as default.
 	 */
@@ -1591,11 +1588,24 @@ public class ReportsService {
 		}
 	}
 
+	/**
+	 * Delete a report: its folder under config/reports and its template folder under
+	 * templates/reports, where the template editor (and Make a Copy) keep its templates.
+	 */
 	public void deleteConfiguration(String reportId) throws Exception {
-		String reportsDir = Utils.resolvePathAgainstPortableDir("config/reports");
-		File targetDir = new File(reportsDir + "/" + reportId);
-		if (targetDir.exists() && targetDir.isDirectory()) {
-			org.apache.commons.io.FileUtils.deleteDirectory(targetDir);
+		Path installation = Paths.get(Utils.resolvePathAgainstPortableDir("config")).toAbsolutePath().getParent();
+		deleteReportFolders(installation, reportId);
+	}
+
+	/** An id that would reach outside config/reports or templates/reports deletes nothing. */
+	static void deleteReportFolders(Path installation, String reportId) throws Exception {
+		for (String parent : new String[] { "config/reports", "templates/reports" }) {
+			Path parentDir = installation.resolve(parent).normalize();
+			Path folder = parentDir.resolve(reportId).normalize();
+			if (!folder.startsWith(parentDir) || folder.equals(parentDir))
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not a report id: " + reportId);
+			if (Files.isDirectory(folder))
+				org.apache.commons.io.FileUtils.deleteDirectory(folder.toFile());
 		}
 	}
 

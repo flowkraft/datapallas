@@ -200,4 +200,40 @@ public class ReportCopyTest {
 		assertThat(new String(Files.readAllBytes(home.resolve("samples/reports/payslips/payslips-template.html")),
 				StandardCharsets.UTF_8)).isEqualTo("<p/>");
 	}
+
+	@Test
+	void aDeletedCopyLeavesNoTemplateFolderBehindAndTouchesNothingElse() throws Exception {
+		String sample = "config/samples/g-scr2pdf-many-invo/";
+		write(sample + "settings.xml", "<documentburster/>");
+		write(sample + "reporting.xml", reporting("config/samples/g-scr2pdf-many-invo/g-scr2pdf-many-invo-template.xsl",
+				"output.fop2pdf", "g-scr2pdf-many-invo-script.groovy"));
+		write(sample + "g-scr2pdf-many-invo-script.groovy", "ctx.reportData = []");
+		write(sample + "g-scr2pdf-many-invo-template.xsl", "<xsl:stylesheet/>");
+		write("config/reports/my-invoices-2/settings.xml", "another report");
+		write("templates/reports/my-invoices-2/my-invoices-2-fop2pdf.xsl", "its template");
+		ReportCopy.copy(home, home.resolve(sample), "my-invoices");
+		assertThat(home.resolve("templates/reports/my-invoices/my-invoices-fop2pdf.xsl")).exists();
+
+		ReportsService.deleteReportFolders(home, "my-invoices");
+
+		assertThat(home.resolve("config/reports/my-invoices")).doesNotExist();
+		assertThat(home.resolve("templates/reports/my-invoices")).doesNotExist();
+		assertThat(filesUnder("config/samples/g-scr2pdf-many-invo")).containsExactly("g-scr2pdf-many-invo-script.groovy",
+				"g-scr2pdf-many-invo-template.xsl", "reporting.xml", "settings.xml");
+		assertThat(read("templates/reports/my-invoices-2/my-invoices-2-fop2pdf.xsl")).isEqualTo("its template");
+		assertThat(read("config/reports/my-invoices-2/settings.xml")).isEqualTo("another report");
+
+		// a report that never had a template folder is deleted all the same
+		ReportsService.deleteReportFolders(home, "my-invoices-2");
+		write("config/reports/no-template/settings.xml", "");
+		ReportsService.deleteReportFolders(home, "no-template");
+		assertThat(home.resolve("config/reports/no-template")).doesNotExist();
+
+		// an id that reaches outside the two folders deletes nothing
+		for (String id : new String[] { "..", "../samples", "", "." })
+			assertThatThrownBy(() -> ReportsService.deleteReportFolders(home, id)).hasMessageContaining("Not a report id");
+		assertThat(home.resolve("config/samples/g-scr2pdf-many-invo/settings.xml")).exists();
+		assertThat(home.resolve("config/reports")).exists();
+		assertThat(home.resolve("templates/reports")).exists();
+	}
 }
