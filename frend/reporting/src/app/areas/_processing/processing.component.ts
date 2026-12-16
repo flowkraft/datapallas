@@ -832,7 +832,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
           input,
           params: paramsMap,
           // a report whose parameters loop multiple rows: one document per CSV row
-          paramRows: this.loopsMultipleRows() ? this.paramRowsCsv : undefined,
+          paramRows: this.loopsMultipleRows() ? this.paramRowsObjects() : undefined,
         });
         this.executionStatsService.jobStats.currentJobId = generateJobId;
 
@@ -1595,6 +1595,18 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
   }
 
+  /** The rows as the server takes them: one object of parameter values per document, keyed by the header's ids. */
+  paramRowsObjects(): Record<string, string>[] {
+    const lines = this.parseCsv(this.paramRowsCsv).filter((cells) => cells.some((c) => c.trim() !== ''));
+    if (lines.length < 2) return [];
+    const header = lines[0].map((c) => c.trim());
+    return lines.slice(1).map((cells) => {
+      const row: Record<string, string> = {};
+      header.forEach((id, i) => (row[id] = cells[i] ?? ''));
+      return row;
+    });
+  }
+
   onParamRowsChange(text: string) {
     this.paramRowsCsv = text;
     const parameters =
@@ -1665,6 +1677,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     this.isViewDataLoading = false;
     this.showViewDataTabulator = false;
     this.viewDataResult = null;
+    this.viewDataRowsResult = null;
 
     // Arm Quality Assurance for the selected report. onMailMergeClassicReportFileSelected does this
     // too, but only fires once an input FILE is picked — ds.scriptfile / ds.sqlquery / ds.jasper
@@ -1802,6 +1815,9 @@ export class ProcessingComponent implements OnInit, OnDestroy {
     // disable until a report is selected
     if (!selectedReport) return true;
 
+    // a report whose parameters loop multiple rows: disable while the rows cannot run
+    if (this.loopsMultipleRows()) return !!this.paramRowsProblem;
+
     // if the selected report requires parameters, disable when params are invalid
     if (this.requiresParameters()) {
       return !this.reportParamsValid;
@@ -1821,6 +1837,7 @@ export class ProcessingComponent implements OnInit, OnDestroy {
 
   async doViewData() {
     if (this.blockedByDirtyLogs()) return;
+    if (this.loopsMultipleRows()) return this.doViewDataForRows();
 
     const dialogQuestion = `Execute the SQL query associated with this report?`;
 
@@ -1856,6 +1873,44 @@ export class ProcessingComponent implements OnInit, OnDestroy {
           this.showViewDataTabulator = true;
           this.changeDetectorRef.detectChanges();
         }, 0);
+      },
+    });
+  }
+
+  /** The rows a report that loops multiple rows made of the typed rows of values (View Data), shown as they came. */
+  viewDataRowsResult: { data: any[]; reportColumnNames: string[] } | null = null;
+
+  private doViewDataForRows() {
+    const rows = this.paramRowsObjects();
+    this.confirmService.askConfirmation({
+      message: `Run the report's data script for ${rows.length} ${rows.length === 1 ? 'row' : 'rows'} of values? Nothing is generated.`,
+      confirmAction: async () => {
+        const report = this.processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport;
+        this.isViewDataLoading = true;
+        this.viewDataResult = null;
+        this.viewDataRowsResult = null;
+        this.viewDataTabulatorTable = null;
+        this.viewDataHasActiveFilters = false;
+        this.showViewDataTabulator = false;
+        this.changeDetectorRef.detectChanges();
+        try {
+          const result = await this.reportsService.fetchReportDataForRows(report.folderName, rows);
+          const columns = result?.reportColumnNames || [];
+          this.viewDataRowsResult = { data: result?.data || [], reportColumnNames: columns };
+          this.viewDataResult = {
+            executionTimeMs: result?.executionTimeMs || 0,
+            totalRows: result?.totalRows || result?.data?.length || 0,
+          };
+          this.showViewDataTabulator = true;
+          if (columns.length === 1 && columns[0] === 'ERROR_MESSAGE')
+            this.messagesService.showError(`Error running the data script: ${result.data?.[0]?.ERROR_MESSAGE}`);
+          else this.messagesService.showSuccess('Data script executed successfully');
+        } catch (error) {
+          this.messagesService.showError(`Error running the data script: ${error?.message || error}`);
+        } finally {
+          this.isViewDataLoading = false;
+          this.changeDetectorRef.detectChanges();
+        }
       },
     });
   }

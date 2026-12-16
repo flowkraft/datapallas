@@ -31,6 +31,8 @@ import com.sourcekraft.documentburster.utils.Utils;
 import com.sourcekraft.documentburster.variables.Variables;
 
 import com.opencsv.CSVReader;
+import com.opencsv.CSVReaderBuilder;
+import com.opencsv.RFC4180ParserBuilder;
 
 import groovy.sql.Sql;
 
@@ -327,7 +329,9 @@ public class ScriptedReporter extends AbstractReporter {
 			ids.add(parameter.id);
 
 		List<Map<String, Object>> rows = new ArrayList<>();
-		try (CSVReader reader = new CSVReader(new InputStreamReader(new FileInputStream(csv), StandardCharsets.UTF_8))) {
+		// RFC 4180, as the CSV editor writes it: a backslash is a character like any other, not an escape
+		try (CSVReader reader = new CSVReaderBuilder(new InputStreamReader(new FileInputStream(csv), StandardCharsets.UTF_8))
+				.withCSVParser(new RFC4180ParserBuilder().build()).build()) {
 			String[] header = reader.readNext();
 			if (header == null)
 				return rows;

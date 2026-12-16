@@ -43,6 +43,7 @@ import com.flowkraft.jobs.models.JobActionRequest;
 import com.flowkraft.jobs.models.JobRecord;
 import com.flowkraft.jobs.models.JobRequest;
 import com.flowkraft.jobs.models.JobResumeRequest;
+import com.flowkraft.jobs.services.ParamRowsCsv;
 import com.sourcekraft.documentburster.utils.ReportSettingsFiles;
 import com.sourcekraft.documentburster.utils.Utils;
 import com.flowkraft.jobs.services.JobExecutionService;
@@ -141,8 +142,8 @@ public class JobsController {
 					args.add(reportId);
 				}
 				addParamArgs(args, request);
-				if (!isBlank(request.paramRows())) {
-					paramRowsFile = Utils.resolvePathAgainstPortableDir("temp/param-rows-" + UUID.randomUUID() + ".csv");
+				if (request.paramRows() != null && !request.paramRows().isEmpty()) {
+					paramRowsFile = ParamRowsCsv.newTempFile().toString();
 					args.add("--param-rows"); args.add(paramRowsFile);
 				}
 				addQaArgs(args, request);
@@ -185,7 +186,7 @@ public class JobsController {
 		if (paramRowsFile != null) {
 			Path rows = Path.of(paramRowsFile);
 			Files.createDirectories(rows.getParent());
-			Files.writeString(rows, request.paramRows(), StandardCharsets.UTF_8);
+			Files.writeString(rows, ParamRowsCsv.of(request.paramRows()), StandardCharsets.UTF_8);
 			onComplete = () -> FileUtils.deleteQuietly(rows.toFile());
 		}
 

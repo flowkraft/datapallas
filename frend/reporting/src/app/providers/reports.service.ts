@@ -475,6 +475,17 @@ export class ReportsService {
   }
 
   /**
+   * The rows of a report whose parameters loop multiple rows, for the given rows of values (one object of
+   * parameter values per document): what Generate would make documents of, nothing generated (View Data).
+   */
+  async fetchReportDataForRows(
+    reportId: string,
+    paramRows: Record<string, string>[],
+  ): Promise<{ data: any[]; reportColumnNames: string[]; executionTimeMs: number; totalRows: number }> {
+    return this.apiService.post(`/reports/${encodeURIComponent(reportId)}/data`, { paramRows });
+  }
+
+  /**
    * Invalidate cached details for a specific configuration.
    * Call this when DSL files are saved/modified to ensure fresh data on next load.
    */

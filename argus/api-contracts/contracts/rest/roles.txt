@@ -242,6 +242,11 @@ POST /api/reports/{reportId}/cube/{componentId}/query -> (none)
 # reportAccess.assertReportReadable), and narrowed again in the handler by the widget's own
 # showSql, which a dashboard's author turns on per widget: where it is off the answer is 403.
 POST /api/reports/{reportId}/cube/{componentId}/sql -> (none)
+# The rows of a report whose parameters loop multiple rows, for rows of values the body gives (one per document):
+# View Data for such a report. A POST because rows do not fit a URL, not because it changes anything; the same
+# door as GET /data (dashboardAccess.check plus reportAccess.assertReportReadable), refused (403) where a share
+# link or embed token locks the parameters.
+POST /api/reports/{reportId}/data -> (none)
 POST /api/reports/{reportId}/duplicate -> REPORT_AUTHOR
 # One filter's options asked again for the values the viewer picked (#17, cascading filters): the
 # options SELECT /config already runs for the defaults, read from the report's own folder and bound to

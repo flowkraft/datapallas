@@ -70,6 +70,13 @@ public class ScriptedReporterParamRowsTest {
 	}
 
 	@Test
+	public void givenABackslashAndADoubledQuote_whenRead_thenBothAreKeptAsTyped() throws Exception {
+		List<Map<String, Object>> rows = read("InvoiceNumber,CustomerName\nINV-007,\"C:\\Clients\\Bon app' \"\"Paris\"\"\"\n");
+
+		assertEquals("C:\\Clients\\Bon app' \"Paris\"", rows.get(0).get("CustomerName"));
+	}
+
+	@Test
 	public void givenAHeaderThatNamesNoParameter_whenRead_thenTheMessageNamesItAndTheParameters() throws Exception {
 		try {
 			read("InvoiceNumber,Total\nINV-004,10\n");

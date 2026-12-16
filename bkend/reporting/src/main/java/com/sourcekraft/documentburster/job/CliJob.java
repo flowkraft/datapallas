@@ -514,6 +514,9 @@ public class CliJob {
 				// System.out.println("doFetchData: setPreviewMode called");
 
 				((AbstractReporter) burster).setReportParameters(parameters);
+				// the rows of values of a report whose parameters loop multiple rows (View Data shows what Generate would make)
+				if (paramRowsFile != null)
+					((AbstractReporter) burster).setParamRowsFile(paramRowsFile);
 				// System.out.println("doFetchData: setReportParameters called with: "
 				// + (parameters != null ? parameters.toString() : "null"));
 			} else {

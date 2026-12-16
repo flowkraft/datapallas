@@ -164,6 +164,7 @@ POST /api/reports/{reportId}/cube/{componentId}/drill | path: reportId, componen
 POST /api/reports/{reportId}/cube/{componentId}/filter-options | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
 POST /api/reports/{reportId}/cube/{componentId}/query | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
 POST /api/reports/{reportId}/cube/{componentId}/sql | path: reportId, componentId | params: - | body: Map? | answer: Mono<Map<String, Object>>
+POST /api/reports/{reportId}/data | path: reportId | params: - | body: Map | answer: Mono<ReportDataResult>
 POST /api/reports/{reportId}/duplicate | path: reportId | params: - | body: Map | answer: Mono<ResponseEntity<ConfigurationFileInfo>>
 POST /api/reports/{reportId}/parameter-options | path: reportId | params: - | body: Map? | answer: Mono<Map<String, Object>>
 POST /api/reports/{reportId}/restore-defaults | path: reportId | params: - | body: - | answer: Mono<ResponseEntity<Void>>

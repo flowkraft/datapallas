@@ -1,5 +1,6 @@
 package com.flowkraft.reporting.services;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -47,6 +48,7 @@ import com.flowkraft.reporting.dsl.slicer.SlicerOptionsParser;
 import com.sourcekraft.documentburster.common.reportparameters.BuiltinVariables;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParameter;
 import com.sourcekraft.documentburster.common.reportparameters.ReportParametersHelper;
+import com.flowkraft.jobs.services.ParamRowsCsv;
 import com.sourcekraft.documentburster.common.settings.Settings;
 import com.sourcekraft.documentburster.common.settings.model.ConfigurationFileInfo;
 import com.flowkraft.reporting.dsl.tabulator.TabulatorOptionsParser;
@@ -670,35 +672,8 @@ public class ReportingService {
 			@Nullable String componentId, boolean testMode) throws Exception {
 		log.debug("fetchReportData - START, reportCode=" + reportCode + ", parameters=" + parameters);
 		
-		// Build config file path
-		Path reportsDir = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "reports", reportCode);
-		Path samplesDir = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "samples", reportCode);
-		
-		log.debug("fetchReportData - reportsDir=" + reportsDir + ", exists=" + Files.exists(reportsDir));
-		log.debug("fetchReportData - samplesDir=" + samplesDir + ", exists=" + Files.exists(samplesDir));
-		
-		String cfgFilePath;
-		Path itemDir;
-		if (Files.exists(reportsDir)) {
-			cfgFilePath = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "reports", reportCode, "settings.xml").toString();
-			itemDir = reportsDir;
-			log.debug("fetchReportData - using reportsDir, cfgFilePath=" + cfgFilePath);
-		} else if (Files.exists(samplesDir)) {
-			cfgFilePath = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "samples", reportCode, "settings.xml").toString();
-			itemDir = samplesDir;
-			log.debug("fetchReportData - using samplesDir, cfgFilePath=" + cfgFilePath);
-		} else {
-			// Try frend-only samples under config/samples/_frend/{reportCode}
-			Path frendSamplesDir = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "samples", SamplesFrendOnlyService.FREND_SAMPLES_SUBFOLDER, reportCode);
-			log.debug("Checking frendSamplesDir (data fetch): " + frendSamplesDir + " exists=" + Files.exists(frendSamplesDir));
-			if (Files.exists(frendSamplesDir)) {
-				samplesFrendOnlyService.getOrProvisionFrendSample(reportCode);
-				cfgFilePath = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "samples", SamplesFrendOnlyService.FREND_SAMPLES_SUBFOLDER, reportCode, "settings.xml").toString();
-				itemDir = frendSamplesDir;
-			} else {
-				throw new RuntimeException("Report not found: " + reportCode);
-			}
-		}
+		String cfgFilePath = settingsPathOf(reportCode);
+		Path itemDir = Paths.get(cfgFilePath).getParent();
 		
 		// Fetch the report data (entityCode flows through as a parameter to SQL/Script)
 		log.debug("fetchReportData - about to call fetchData with cfgFilePath=" + cfgFilePath);
@@ -782,6 +757,65 @@ public class ReportingService {
 		
 		log.debug("fetchReportData - END, returning result with renderedHtml=" + (result.renderedHtml != null ? result.renderedHtml.length() + " chars" : "null"));
 		return result;
+	}
+
+	/**
+	 * The settings.xml of a report named by its code: in config/reports, else config/samples, else a frend-only
+	 * sample (provisioned on first use).
+	 *
+	 * @throws RuntimeException when there is no such report
+	 */
+	private String settingsPathOf(String reportCode) throws Exception {
+		Path reportsDir = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "reports", reportCode);
+		Path samplesDir = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "samples", reportCode);
+
+		log.debug("fetchReportData - reportsDir=" + reportsDir + ", exists=" + Files.exists(reportsDir));
+		log.debug("fetchReportData - samplesDir=" + samplesDir + ", exists=" + Files.exists(samplesDir));
+
+		if (Files.exists(reportsDir))
+			return reportsDir.resolve("settings.xml").toString();
+		if (Files.exists(samplesDir))
+			return samplesDir.resolve("settings.xml").toString();
+
+		// Try frend-only samples under config/samples/_frend/{reportCode}
+		Path frendSamplesDir = Paths.get(AppPaths.PORTABLE_EXECUTABLE_DIR_PATH, "config", "samples", SamplesFrendOnlyService.FREND_SAMPLES_SUBFOLDER, reportCode);
+		log.debug("Checking frendSamplesDir (data fetch): " + frendSamplesDir + " exists=" + Files.exists(frendSamplesDir));
+		if (Files.exists(frendSamplesDir)) {
+			samplesFrendOnlyService.getOrProvisionFrendSample(reportCode);
+			return frendSamplesDir.resolve("settings.xml").toString();
+		}
+		throw new RuntimeException("Report not found: " + reportCode);
+	}
+
+	/**
+	 * The rows of a report whose parameters loop multiple rows, for the rows of values given (one object of
+	 * parameter values per document, as {@code POST /api/reports/{reportId}/data} takes them): the rows Generate would
+	 * make documents of, made by the same data script, nothing generated. {@code parameters} are the server's own
+	 * values (the signed-in user's dp_ names).
+	 *
+	 * @throws ResponseStatusException 400 when the report's parameters do not loop multiple rows
+	 */
+	public ReportDataResult fetchReportDataForRows(String reportCode, List<Map<String, Object>> paramRows,
+			Map<String, String> parameters) throws Exception {
+
+		String cfgFilePath = settingsPathOf(reportCode);
+		Path spec = specBeside(cfgFilePath);
+		if (spec == null || !Files.isRegularFile(spec) || !ReportParametersHelper
+				.parseGroovyParametersDsl(Files.readString(spec, StandardCharsets.UTF_8)).loopsMultipleRows())
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The report '" + reportCode
+					+ "' does not loop multiple rows: its parameters take one value each (GET /api/reports/"
+					+ reportCode + "/data).");
+
+		Path rows = ParamRowsCsv.newTempFile();
+		try {
+			Files.createDirectories(rows.getParent());
+			Files.writeString(rows, ParamRowsCsv.of(paramRows), StandardCharsets.UTF_8);
+			CliJob cliJob = new CliJob(cfgFilePath);
+			cliJob.setParamRowsFile(rows.toFile());
+			return cliJob.doFetchData(parameters, false, 0);
+		} finally {
+			Files.deleteIfExists(rows);
+		}
 	}
 	
 	/**

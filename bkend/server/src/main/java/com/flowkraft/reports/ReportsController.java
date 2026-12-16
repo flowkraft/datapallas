@@ -36,6 +36,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -391,6 +392,41 @@ public class ReportsController {
 		ReportDataResult result = reportingService.fetchReportData(reportId, parameters, componentId, testMode);
 		result = reportingService.applyServerSideOperations(result, page, size, sort, filter);
 		return Mono.just(result);
+	}
+
+	@Operation(summary = "The rows of a report whose parameters loop multiple rows, for the rows of values in the body (one per document): what Generate would make documents of, nothing generated")
+	@Tag(name = ApiAreas.REPORT_DATA)
+	@PostMapping(value = "/{reportId}/data", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+	public Mono<ReportDataResult> fetchReportDataForRows(@PathVariable String reportId,
+			@RequestBody Map<String, Object> request, HttpServletRequest httpRequest) throws Exception {
+
+		// The same door as GET /data, with the values in the body: they are rows, too many for a URL.
+		dashboardAccess.check(reportId, httpRequest);
+		reportAccess.assertReportReadable(reportId, httpRequest);
+
+		// A share link or embed token that locks parameters fixes the values the report runs with; rows the
+		// caller writes would be a second, unlocked way to produce data.
+		if (!LockedParams.of(httpRequest).isEmpty())
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+					"The parameters of this view are locked: it cannot run the report for other values.");
+
+		List<Map<String, Object>> paramRows = castRows(request.get("paramRows"));
+		if (paramRows.isEmpty())
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"paramRows is required: one object of parameter values per document.");
+
+		return Mono.just(reportingService.fetchReportDataForRows(reportId, paramRows, userVariables.of(httpRequest)));
+	}
+
+	/** The body's {@code paramRows}, as rows: the JSON objects in it, nothing else. */
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> castRows(Object paramRows) {
+		List<Map<String, Object>> rows = new ArrayList<>();
+		if (paramRows instanceof List)
+			for (Object row : (List<Object>) paramRows)
+				if (row instanceof Map)
+					rows.add((Map<String, Object>) row);
+		return rows;
 	}
 
 	// ── W2: the live cube of a published dashboard ──

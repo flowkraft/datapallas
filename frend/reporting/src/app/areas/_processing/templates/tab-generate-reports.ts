@@ -274,7 +274,7 @@ export const tabGenerateReportsTemplate = `<ng-template
     </div>
     }
 
-    @if (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport && (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.sqlquery' || processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.scriptfile') && !loopsMultipleRows()) {
+    @if (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport && (processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.sqlquery' || processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport.dsInputType == 'ds.scriptfile')) {
     <div
       style="display:grid;grid-template-columns:repeat(12,1fr);gap:1rem;margin-top: 10px"
     >
@@ -319,17 +319,31 @@ export const tabGenerateReportsTemplate = `<ng-template
                  3. Only Tabulator is shown here (no Chart/Pivot), so no need to share data across components
                  Unlike Config > Test button (Mode 1) where one fetch feeds Tabulator + Chart + Pivot,
                  here the component fetches its own data independently. -->
-            <rb-tabulator
-              [reportId]="processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport?.folderName"
-              [apiBaseUrl]="reportsService.apiBaseUrl"
-              [reportParams]="viewDataParams || {}"
-              (dataFetched)="onViewDataFetched($any($event))"
-              (dataLoaded)="onViewDataFetched($any($event))"
-              (dataFiltered)="onViewDataFiltered($any($event))"
-              (fetchError)="onViewDataError($any($event))"
-              (ready)="onTabReady($any($event))"
-              (renderError)="onTabError($any($event).detail.message)"
-            ></rb-tabulator>
+            @if (loopsMultipleRows()) {
+              <!-- MODE 1 for a report whose parameters loop multiple rows: doViewData POSTs the typed rows once
+                   (they do not fit a URL) and the rows the data script made are shown as they came -->
+              @if (viewDataRowsResult) {
+              <rb-tabulator
+                [data]="viewDataRowsResult.data"
+                [columns]="viewDataRowsResult.reportColumnNames | tabulatorColumns"
+                (dataFiltered)="onViewDataFiltered($any($event))"
+                (ready)="onTabReady($any($event))"
+                (renderError)="onTabError($any($event).detail.message)"
+              ></rb-tabulator>
+              }
+            } @else {
+              <rb-tabulator
+                [reportId]="processingService.procReportingMailMergeInfo.selectedMailMergeClassicReport?.folderName"
+                [apiBaseUrl]="reportsService.apiBaseUrl"
+                [reportParams]="viewDataParams || {}"
+                (dataFetched)="onViewDataFetched($any($event))"
+                (dataLoaded)="onViewDataFetched($any($event))"
+                (dataFiltered)="onViewDataFiltered($any($event))"
+                (fetchError)="onViewDataError($any($event))"
+                (ready)="onTabReady($any($event))"
+                (renderError)="onTabError($any($event).detail.message)"
+              ></rb-tabulator>
+            }
 
             @if (viewDataResult) {
               <div>
