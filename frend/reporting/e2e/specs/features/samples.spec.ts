@@ -769,9 +769,12 @@ test.describe('', async () => {
           .toHaveAttribute('data-theme', appTheme as string);
 
         // The palettes that theme name refers to are served next to the bundle, from the same
-        // daisyUI the application compiles its own themes with.
-        await expect(page.locator('link[href="/rb-webcomponents/themes.css"]'),
-          'the page links the theme palettes').toHaveCount(1);
+        // daisyUI the application compiles its own themes with. The page names them, and the bundle, by
+        // an address that carries a hash of the file (?v=), so no cache can pair it with older ones.
+        await expect(page.locator('link[href^="/rb-webcomponents/themes.css?v="]'),
+          'the page links the theme palettes, by their versioned address').toHaveCount(1);
+        await expect(page.locator('script[src^="/rb-webcomponents/rb-webcomponents.umd.js?v="]'),
+          'and the bundle by its versioned address').toHaveCount(1);
         const palettes = await page.request.get('http://localhost:9090/rb-webcomponents/themes.css');
         expect(palettes.ok(), 'and they are really served').toBe(true);
         // The served file is minified: its attribute selector may or may not keep the quotes.

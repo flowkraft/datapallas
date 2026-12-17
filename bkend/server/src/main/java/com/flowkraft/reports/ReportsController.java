@@ -24,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.flowkraft.common.ApiAreas;
 import com.flowkraft.common.MimeTypeUtils;
+import com.flowkraft.common.config.WebComponentsAddress;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -817,7 +818,7 @@ public class ReportsController {
 			if (rawHtml.contains("<rb-tabulator") || rawHtml.contains("<rb-chart")
 					|| rawHtml.contains("<rb-pivot-table") || rawHtml.contains("<rb-parameters")) {
 				doc.body().appendElement("script")
-						.attr("src", "/rb-webcomponents/rb-webcomponents.umd.js");
+						.attr("src", WebComponentsAddress.of("rb-webcomponents.umd.js"));
 			}
 
 			// Convert back to HTML string
