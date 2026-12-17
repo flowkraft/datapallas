@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## 16.8.0 - 2026-12-18
+
+### Added
+
+- **Generate multiple reports from data you provide** — A report can take many rows at once: type or paste them in Generate Reports and get one document per row. Sample 24, Ad-hoc Multiple Invoices, shows how.
+- **Make a Copy** — Start a new report from a full copy of any sample.
+
+### Changed
+
+- The AI Assistant opens Google's AI Mode by default, instead of Z.ai.
+
+### Fixed
+
+- Generate Cube DSL with AI opens the AI Copilot again, instead of closing the window and doing nothing.
+- Code editors no longer wrap long lines, so the line numbers match their lines.
+- Picking Excel, Word or HTML as the output type changes the file name's extension too: Excel files were named .pdf.
+- Deleting a report also deletes its template folder.
+- Samples keep their own names in the package.
+
 ## 16.7.6 - 2026-12-15
 
 ### Fixed
