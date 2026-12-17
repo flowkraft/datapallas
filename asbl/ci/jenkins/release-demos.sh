@@ -1,7 +1,8 @@
 #!/bin/bash
-# The public demo (decision OD4 (a), 2026-10-22): job dp-ci-release-step4-demo-public, step 4 of a release. Plain script, run on
-# the host: Jenkins calls it over SSH, it also runs by hand. The preview dp-demo.bkstg was retired on 2026-10-22: dp-dev.bkstg
-# (dp-ci-dev-server) shows the code under development.
+# The public demo (decision OD4 (a), 2026-10-22): step 4 of a release. asbl/ci/jenkins/release-docker.sh's MODE=public runs it
+# after its copy (RESET_DEMO_DATA=yes; owner, 2026-12-17), and job dp-ci-release-step4-demo-public runs it again. Plain script,
+# run on the host: Jenkins calls it over SSH, it also runs by hand. The preview dp-demo.bkstg was retired on 2026-10-22:
+# dp-dev.bkstg (dp-ci-dev-server) shows the code under development.
 #
 #   DEMO=demo.datapallas.com  RESET_DEMO_DATA=no|yes  DRY_RUN=no|yes  bash asbl/ci/jenkins/release-demos.sh
 #

@@ -436,7 +436,7 @@ publish() {
   bash "$HERE/release-state.sh" removed "$ch" "$folder"
   if [ "$ch" = docker ]; then
     dockerhub_pages "$c"
-    echo "MANUAL  not done by this job: the public demo, Jenkins job dp-ci-release-step4-demo-public (it installs this release)"
+    echo "DEMO  the public demo: release-docker.sh's MODE=public installs this release on demo.datapallas.com next (release-demos.sh); this script alone does not: Jenkins job dp-ci-release-step4-demo-public"
   fi
   echo "RELEASE_PUBLIC PASS $ch $v: newest/ and $v/ = $folder (the rehearsal of $c8)$([ "$ch" = docker ] && echo ", $RELEASE_IMAGE_REPO:latest = $digest")"
 }

@@ -71,6 +71,13 @@
 #            <version>/, :latest pointed at the rehearsed :<version>, newest/docker-version.txt, public.docker recorded;
 #     none:  "no passed rehearsal of <version> on the docker channel: rehearsing first", the rehearsal above on origin/main
 #            (UPLOAD=yes), then the copy, only when the rehearsal is green. A red rehearsal leaves the public files as they are.
+#   DOCKER PUBLIC DEMO, after a copy that passed: step 4 inside MODE=public (owner, 2026-12-17: "it would simply run with
+#   every release without anything having to approve or manually run"): demo.datapallas.com installs the release just made
+#   public (asbl/ci/jenkins/release-demos.sh, DEMO=demo.datapallas.com RESET_DEMO_DATA=yes: with no backward compatibility the
+#   new version starts from the bundle's own data; what visitors made stays in the previous version's folder). A demo that
+#   fails leaves the release public (public=PASS stays): one DOCKER_RELEASE_DEMO FAIL line says so and names the job to run
+#   it again, dp-ci-release-step4-demo-public, and the run ends non-zero. DRY_RUN=yes runs nothing of the demo: it says what
+#   the demo would get.
 # DRY_RUN=yes, all modes: builds, proves, keeps, pushes, uploads and copies nothing: the gate, the prerequisites (UPLOAD=yes:
 # the bucket listed, not written), the guards, which rehearsal it would copy or that it would rehearse first, and what each
 # part would do. One Windows run at a time: part 4 refuses to start while another Windows run is going (the prerequisites check
@@ -154,7 +161,7 @@ main() {
   rehearse "$v" "$c" || return 1
   [ "$MODE" = public ] || return 0
   if [ "$DRY" = yes ]; then
-    echo "dry run: then would copy that rehearsal to the public places (release-publish.sh publish docker $v ${c:0:8})"
+    echo "dry run: then would copy that rehearsal to the public places (release-publish.sh publish docker $v ${c:0:8}) and install $v on demo.datapallas.com (release-demos.sh)"
     return 0
   fi
   copy "$v" "$c"
@@ -396,15 +403,31 @@ finish_red() {
   $KEEP finish docker "$1" "$2" FAIL "${RELEASE_LOG:-}"
 }
 
-# copy <version> <commit>: MODE=public's copy of the rehearsal that passed on <commit>
+# copy <version> <commit>: MODE=public's copy of the rehearsal that passed on <commit>, then the public demo (demo)
 copy() {
   local rc
   mark_start "DOCKER PUBLIC" "the rehearsal of $1 on ${2:0:8} copied to the public places (release-publish.sh publish docker)"
   DRY_RUN=$DRY bash asbl/ci/release-publish.sh publish docker "$1" "$2"; rc=$?
   mark_end "$rc"
-  if [ "$rc" != 0 ]; then echo "DOCKER_RELEASE_RESULT commit=${2:0:8} version=$1 public=FAIL"
+  if [ "$rc" != 0 ]; then echo "DOCKER_RELEASE_RESULT commit=${2:0:8} version=$1 public=FAIL"; return "$rc"
   elif [ "$DRY" = yes ]; then echo "DOCKER_RELEASE_RESULT commit=${2:0:8} version=$1 public=DRY_RUN (nothing copied)"
   else echo "DOCKER_RELEASE_RESULT commit=${2:0:8} version=$1 public=PASS"; fi
+  demo "$1"
+}
+
+# demo <version>: DOCKER PUBLIC DEMO (the header): demo.datapallas.com installs the release the copy just made public
+demo() {
+  local rc
+  mark_start "DOCKER PUBLIC DEMO" "demo.datapallas.com installs $1 (asbl/ci/jenkins/release-demos.sh, RESET_DEMO_DATA=yes)"
+  if [ "$DRY" = yes ]; then
+    echo "dry run: would install $1 on demo.datapallas.com once it is public (DEMO=demo.datapallas.com RESET_DEMO_DATA=yes bash asbl/ci/jenkins/release-demos.sh): nothing run"
+    mark_end 0
+    return 0
+  fi
+  DEMO=demo.datapallas.com RESET_DEMO_DATA=yes DRY_RUN=no bash asbl/ci/jenkins/release-demos.sh; rc=$?
+  mark_end "$rc"
+  if [ "$rc" = 0 ]; then echo "DOCKER_RELEASE_DEMO PASS version=$1: demo.datapallas.com runs it"
+  else echo "DOCKER_RELEASE_DEMO FAIL version=$1: the release IS public; only demo.datapallas.com did not take it (above). Run it again: Jenkins job dp-ci-release-step4-demo-public, RESET_DEMO_DATA=yes"; fi
   return "$rc"
 }
 

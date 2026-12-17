@@ -1,5 +1,6 @@
-// Job datapallas/dp-ci-release-step4-demo-public: step 4 of a release, after the Docker release's MODE=public: demo.datapallas.com
-// installs the published release, nothing built (asbl/ci/jenkins/release-demos.sh with DEMO=demo.datapallas.com).
+// Job datapallas/dp-ci-release-step4-demo-public: step 4 of a release, which the Docker release's MODE=public runs itself after its
+// copy (release-docker.sh, RESET_DEMO_DATA=yes); this job runs it again, by hand: demo.datapallas.com installs the published
+// release, nothing built (asbl/ci/jenkins/release-demos.sh with DEMO=demo.datapallas.com).
 // Its full description (what, when, order, needs, time, examples, log) is in asbl/ci/jenkins/seed.groovy, which makes the job;
 // the guide is asbl/ci/jenkins/jenkins.md, section dp-ci-release-step4-demo-public.
 // The work is the plain script named below, run on the host over SSH exactly as it is run by hand; this file only starts it and
