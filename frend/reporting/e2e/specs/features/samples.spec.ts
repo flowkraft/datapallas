@@ -2011,7 +2011,8 @@ test.describe('', async () => {
         // the name is the sample's, marked as a copy; Cancel makes nothing
         .click('#btnSampleMakeACopyGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
         .waitOnElementToBecomeVisible('#sampleCopyName')
-        .inputValueShouldContainText('#sampleCopyName', 'Ad-hoc Multiple Invoices (copy)')
+        // the exact value: the "contains" check reads its text as a regex, where (copy) is a group, not the brackets
+        .waitOnInputToHaveValue('#sampleCopyName', 'Ad-hoc Multiple Invoices (copy)')
         .click('#btnSampleMakeACopyCancel')
         .waitOnElementToBecomeInvisible('#sampleCopyName')
         .click('#btnSampleMakeACopyGENERATE-ADHOC-MULTIPLE-INVOICES-SCRIPT2PDF')
