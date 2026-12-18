@@ -17,8 +17,12 @@
 #       upload-kept takes the kept files as they are). One line per file, then REPACK_CHECK OK or REPACK_CHECK REFUSED;
 #       exit 0 or 1.
 #
-#   REPACK_APPROVAL='owner approved ...' [REPACK_APPROVAL_USER=<who>] DRY_RUN=no|yes bash asbl/ci/release-repack.sh run [docker|windows]
-#       The repack of this checkout (on origin/main, no change to a tracked file), both channels or one:
+#   REPACK_APPROVAL='owner approved ...' [REPACK_APPROVAL_USER=<who>] [REPACK_COMMIT=<commit>] DRY_RUN=no|yes
+#   bash asbl/ci/release-repack.sh run [docker|windows]
+#       The repack of this checkout (on origin/main, no change to a tracked file), both channels or one. REPACK_COMMIT:
+#       the repack of that commit instead, when origin/main moved past it by never-shipped files only (release-state.sh
+#       moved-main, the rule of upload-kept): only parts it already kept can then be taken (a part to build needs the
+#       checkout on it: refused), and the checks' tests run from this checkout, not pinned;
 #       1. the check above, against the newest kept run of this version in its history that is green on both channels
 #          (MANIFEST.txt docker.result and windows.result PASS, REPACK_KEPT_DIR another), and the passed rehearsals of
 #          that commit (release-state.sh require rehearsal.<channel>): a repack stands in for steps 2 and 3 only after
@@ -31,7 +35,9 @@
 #          the image, its zip and the Agora's images (release-docker.sh DOCKER_RELEASE_PART=build: the version gate, the
 #          step 1 guard, the build, the folder begun) and the Windows pack on the VM (win-e2e.sh release,
 #          WIN_RELEASE_HALF=pack: the pack kept); then the docker files kept as step 2 keeps them (release-keep.sh keep
-#          docker: the zip, the image and its file, the Agora's images, with their sha256s);
+#          docker: the zip, the image and its file, the Agora's images, with their sha256s). A part this commit's folder
+#          already holds, kept by its passed steps and unchanged since (release-keep.sh check), is taken as it is: a run
+#          that stopped after it does not build it again;
 #       4. fast checks only, no test set: the files checked from inside (release-keep.sh inside, each this version and
 #          this commit); the addresses (release-repack.py addresses: each kept file of the repack against the same file of
 #          the kept run, every archive inside them read: no old address left, each old one replaced by its new one);
@@ -272,9 +278,23 @@ vm_checks() {
 }
 verdict() { [ "$1" = 0 ] && echo PASS || echo FAIL; }
 
+# kept_part docker|windows: this commit's folder already holds the part, kept by its passed steps (the build and its keep;
+# the pack and its keep) and unchanged since (release-keep.sh check): taken as it is, not built again (a run that stopped
+# after it). Reads nothing when the folder is not there (a dry run creates nothing)
+kept_part() {
+  [ -f "$R/MANIFEST.txt" ] || return 1
+  case "$1" in
+    docker)  [ "$($KEEP step-verdict docker "$V" "$C" "DOCKER RELEASE STEP 2/6")" = PASS ] &&
+             [ "$($KEEP step-verdict docker "$V" "$C" "REPACK keep")" = PASS ] && [ -s "$R/.docker-proven" ] ;;
+    windows) [ "$($KEEP step-verdict windows "$V" "$C" "RELEASE STEP 1/5")" = PASS ] &&
+             [ "$($KEEP step-verdict windows "$V" "$C" "RELEASE STEP 1/5 keep")" = PASS ] ;;
+  esac && $KEEP check "$R" "$1" >/dev/null 2>&1
+}
+
 # run [docker|windows]: the header
 run() {
   local chs="${1:-docker windows}" dry=0 kept main rc rc_d=0 rc_w=0 ch res reds n tag image_id zip_sha sums agora=asbl/ci/release-agora-images.sh
+  local take_d=0 take_w=0 pid_d="" pid_w="" head out
   case "$chs" in docker|windows|"docker windows") ;; *) echo "usage: $0 run [docker|windows]"; return 2 ;; esac
   case "${DRY_RUN:-no}" in no) ;; yes|1) dry=1 ;; *) echo "FAIL  DRY_RUN must be no or yes (got '$DRY_RUN')"; return 2 ;; esac
   DO_DOCKER=0 DO_WINDOWS=0 CHS="$chs"
@@ -282,9 +302,15 @@ run() {
   case " $chs " in *" windows "*) DO_WINDOWS=1 ;; esac
   unset E2E_APPROVAL   # the parts' step 1 guards read the record as always: an approval of step 1 is no repack's
   git fetch -q origin && main=$(full origin/main) || { echo "REPACK REFUSED: origin/main could not be read"; return 1; }
-  C=$(full HEAD)
-  [ "$C" = "$main" ] || { echo "REPACK REFUSED: this checkout ${C:0:8} is not origin/main ${main:0:8}: the repack is of what main would release"; return 1; }
+  head=$(full HEAD)
+  [ "$head" = "$main" ] || { echo "REPACK REFUSED: this checkout ${head:0:8} is not origin/main ${main:0:8}: the repack is of what main would release"; return 1; }
   [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "REPACK REFUSED: this checkout has changes to tracked files: a repack is of a commit"; return 1; }
+  C=$(full "${REPACK_COMMIT:-HEAD}") || { echo "REPACK REFUSED: git cannot read REPACK_COMMIT='${REPACK_COMMIT:-}'"; return 1; }
+  if [ "$C" != "$head" ]; then
+    out=$(env -u RELEASE_PIN $STATE moved-main "$C" "$main"); rc=$?
+    printf '%s\n' "$out"
+    [ "$rc" = 0 ] || { echo "REPACK REFUSED: origin/main ${main:0:8} is not ${C:0:8} moved past by never-shipped files only (above): the repack is of what main would release"; return 1; }
+  fi
   V=$(version_at "$C")
   kept=$(kept_of "$V" "$C") || true
   [ -n "$kept" ] || { echo "REPACK REFUSED: no kept run of $V green on both channels in the history of ${C:0:8} ($RELEASE_ARTIFACTS_DIR/$V-<commit8>)"; return 1; }
@@ -298,40 +324,58 @@ run() {
   mark_next "REPACK STEP 2/6" "the owner's decision (REPACK_APPROVAL)"
   approve "$K" "$C" "$V" || { mark_end 1; return 1; }
   R="$RELEASE_ARTIFACTS_DIR/$V-${C:0:8}"
+  [ "$DO_DOCKER" = 1 ] && kept_part docker && take_d=1
+  [ "$DO_WINDOWS" = 1 ] && kept_part windows && take_w=1
+  if [ "$C" != "$head" ] && { [ "$DO_DOCKER$take_d" = 10 ] || [ "$DO_WINDOWS$take_w" = 10 ]; }; then
+    echo "REPACK REFUSED: a part of ${C:0:8} that is not kept yet is built on it, and this checkout ${head:0:8} is past it (REPACK_COMMIT): only kept parts can be taken from a later checkout"
+    mark_end 1; return 1
+  fi
   if [ "$dry" = 1 ]; then
     mark_end 0
+    [ "$take_d" = 1 ] && echo "dry run: would take the docker part kept in $R (its build and keep passed, its files unchanged), not build it again"
+    [ "$take_w" = 1 ] && echo "dry run: would take the Windows pack kept in $R (its pack and keep passed, its files unchanged), not pack again"
     echo "dry run: would build ${C:0:8} pinned (RELEASE_PIN): $([ "$DO_DOCKER" = 1 ] && echo "the image, its zip and the Agora's images (release-docker.sh DOCKER_RELEASE_PART=build) and keep them in $R; ")$([ "$DO_WINDOWS" = 1 ] && echo "the Windows pack on VM ${WIN_VM:-a} (win-e2e.sh release, WIN_RELEASE_HALF=pack), kept in $R")"
     echo "dry run: then would check the kept files from inside and their addresses against $K_DIR, and install them with one test each: $([ "$DO_DOCKER" = 1 ] && echo "the docker zip on this host and in the VM's Docker Desktop; ")$([ "$DO_WINDOWS" = 1 ] && echo "the server zip on the VM")"
     echo "dry run: then would write each channel's verdict (release-keep.sh finish) and record repack.<channel> on ${C:0:8}: nothing built, kept or recorded"
     echo "REPACK_RESULT dry run: $V on ${C:0:8} from ${K:0:8}"
     return 0
   fi
-  export RELEASE_PIN="$C"
+  if [ "$C" = "$head" ]; then export RELEASE_PIN="$C"
+  else unset RELEASE_PIN; echo "REPACK the checks' tests run from this checkout ${head:0:8}, past ${C:0:8} by never-shipped files only (not pinned)"; fi
   RUN_DIR="$LOG_DIR/runs/$(date -u +%Y%m%dT%H%M%SZ)-release-repack-$V-${C:0:8}"; mkdir -p "$RUN_DIR" || return 2
   : > "$RUN_DIR/results"
   exec > >(tee -a "$RUN_DIR/run.log") 2>&1   # the run's console, beside its steps' logs
   echo "REPACK_RUN_DIR=$RUN_DIR"
 
+  # shellcheck disable=SC1091  # the VM's driver lock and logs (win_vm_pidfile, win_vm_latest_log), before the pack
+  . "$HERE/win-vm.sh"
   mark_next "REPACK STEP 3/6" "the parts rebuilt on ${C:0:8}: the image, its zip and the Agora's images on this host, the Windows pack on the VM, at the same time"
-  if [ "$DO_DOCKER" = 1 ]; then
+  if [ "$take_d" = 1 ]; then
+    echo "the docker part kept in $R is taken as it is (its build and keep passed, its files unchanged)"
+    step docker "REPACK taken" PASS "the docker part an earlier run of this repack built and kept, unchanged (release-keep.sh check)"
+  elif [ "$DO_DOCKER" = 1 ]; then
     MODE=rehearsal UPLOAD=no DRY_RUN=no DOCKER_RELEASE_PART=build bash asbl/ci/jenkins/release-docker.sh > "$RUN_DIR/docker-build.log" 2>&1 &
-    local pid_d=$!
+    pid_d=$!
   fi
-  if [ "$DO_WINDOWS" = 1 ]; then
+  if [ "$take_w" = 1 ]; then
+    echo "the Windows pack kept in $R is taken as it is (its pack and keep passed, its files unchanged)"
+    step windows "REPACK taken" PASS "the Windows pack an earlier run of this repack made and kept, unchanged (release-keep.sh check)"
+  elif [ "$DO_WINDOWS" = 1 ]; then
     # each part begins its own channel in the same folder (release-keep.sh begin); a minute apart, the folder's first
     # MANIFEST.txt lines are never written by both at once
-    sleep 60
+    [ -z "$pid_d" ] || sleep 60
     MODE=rehearsal UPLOAD=no DRY_RUN=no WIN_RELEASE_HALF=pack FOLLOW_PIDFILE="$(win_vm_pidfile)" \
       bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh release > "$RUN_DIR/windows-pack.log" 2>&1 &
-    local pid_w=$!
+    pid_w=$!
   fi
-  [ "$DO_DOCKER" = 1 ] && { wait "$pid_d"; rc_d=$?; grep -aE '^(DOCKER_RELEASE_RESULT|DOCKER_RELEASE=|FAILED|REFUSED)' "$RUN_DIR/docker-build.log" | tail -3; }
-  [ "$DO_WINDOWS" = 1 ] && { wait "$pid_w"; rc_w=$?; grep -aE '^(RELEASE_RESULT|PIPELINE_RESULT|FAILED|REFUSED)' "$RUN_DIR/windows-pack.log" | tail -3; }
-  echo "build=$([ "$rc_d" = 0 ] && echo PASS || echo FAIL)" >> "$RUN_DIR/results"
-  echo "pack=$([ "$rc_w" = 0 ] && echo PASS || echo FAIL)" >> "$RUN_DIR/results"
-  [ "$(git rev-parse HEAD)" = "$C" ] || { echo "REPACK FAILED: the checkout moved off ${C:0:8} during the build"; rc_d=1 rc_w=1; }
+  [ -n "$pid_d" ] && { wait "$pid_d"; rc_d=$?; grep -aE '^(DOCKER_RELEASE_RESULT|DOCKER_RELEASE=|FAILED|REFUSED)' "$RUN_DIR/docker-build.log" | tail -3; }
+  [ -n "$pid_w" ] && { wait "$pid_w"; rc_w=$?; grep -aE '^(RELEASE_RESULT|PIPELINE_RESULT|FAILED|REFUSED)' "$RUN_DIR/windows-pack.log" | tail -3; }
+  [ "$DO_DOCKER" = 1 ] && echo "build=$([ "$rc_d" = 0 ] && echo PASS || echo FAIL)$([ "$take_d" = 1 ] && echo ' taken')" >> "$RUN_DIR/results"
+  [ "$DO_WINDOWS" = 1 ] && echo "pack=$([ "$rc_w" = 0 ] && echo PASS || echo FAIL)$([ "$take_w" = 1 ] && echo ' taken')" >> "$RUN_DIR/results"
+  [ "$(git rev-parse HEAD)" = "$head" ] || { echo "REPACK FAILED: the checkout moved off ${head:0:8} during the build"; rc_d=1 rc_w=1; }
+  [ "$take_d" = 1 ] && { AGORA_IDS=$(sed -n 's/^agora_ids=//p' "$R/.docker-proven"); echo "keep_docker=PASS taken" >> "$RUN_DIR/results"; }
 
-  if [ "$DO_DOCKER" = 1 ] && [ "$rc_d" = 0 ]; then
+  if [ -n "$pid_d" ] && [ "$rc_d" = 0 ]; then
     mark_next "REPACK STEP 3/6 KEEP" "the docker files kept as step 2 keeps them (release-keep.sh keep docker)"
     tag="$V-$(git rev-parse --short HEAD)"
     image_id=$(sed -n 's/^image_id=//p' "$R/.docker-proven"); zip_sha=$(sed -n 's/^zip_sha256=//p' "$R/.docker-proven")
@@ -354,8 +398,6 @@ run() {
 
   mark_next "REPACK STEP 4/6" "fast checks: from inside, the addresses, the installs with one test each (this host and the VM at the same time)"
   if [ "$rc_d" = 0 ] && [ "$rc_w" = 0 ]; then
-    # shellcheck disable=SC1091
-    . "$HERE/win-vm.sh"
     host_checks > "$RUN_DIR/host-checks.log" 2>&1 &
     local pid_h=$!
     vm_checks > "$RUN_DIR/vm-checks.log" 2>&1 &
@@ -371,7 +413,7 @@ run() {
   for ch in $chs; do
     case "$ch" in
       docker)  res=PASS; for p in build keep_docker inside_docker addresses_docker linux_start vm_docker_start; do
-                 [ "$(field "$RUN_DIR/results" "$p")" = PASS ] || { res=FAIL; reds="$reds docker:$p=$(field "$RUN_DIR/results" "$p" | grep . || echo NOT_RUN)"; }
+                 [ "$(field "$RUN_DIR/results" "$p" | cut -d' ' -f1)" = PASS ] || { res=FAIL; reds="$reds docker:$p=$(field "$RUN_DIR/results" "$p" | grep . || echo NOT_RUN)"; }
                done
                sums="datapallas-server-docker.zip:$(sha256sum "$R/datapallas-server-docker.zip" 2>/dev/null | cut -d' ' -f1)"
                $KEEP finish docker "$V" "$C" "$res" "$RUN_DIR/run.log" | tail -3
@@ -381,16 +423,16 @@ run() {
                  "built_as=$(sed -n 's/^docker\.image=.* built_as=//p' "$R/MANIFEST.txt" | tail -1)" "sha256=$sums" \
                  "build=$(field "$RUN_DIR/results" build)" "keep=$(field "$RUN_DIR/results" keep_docker)" "inside=$(field "$RUN_DIR/results" inside_docker)" \
                  "addresses=$(field "$RUN_DIR/results" addresses_docker)" "linux_start=$(field "$RUN_DIR/results" linux_start)" \
-                 "vm_docker_start=$(field "$RUN_DIR/results" vm_docker_start)" "tests=one install check each, no test set" "run=$RUN_DIR" ;;
+                 "vm_docker_start=$(field "$RUN_DIR/results" vm_docker_start)" "tests=one install check each, no test set" "checks_from=$head" "run=$RUN_DIR" ;;
       windows) res=PASS; for p in pack inside_windows addresses_windows server_start; do
-                 [ "$(field "$RUN_DIR/results" "$p")" = PASS ] || { res=FAIL; reds="$reds windows:$p=$(field "$RUN_DIR/results" "$p" | grep . || echo NOT_RUN)"; }
+                 [ "$(field "$RUN_DIR/results" "$p" | cut -d' ' -f1)" = PASS ] || { res=FAIL; reds="$reds windows:$p=$(field "$RUN_DIR/results" "$p" | grep . || echo NOT_RUN)"; }
                done
                sums=""; for n in datapallas.zip datapallas-server.zip datapallas-src.zip; do sums="$sums $n:$(sha256sum "$R/$n" 2>/dev/null | cut -d' ' -f1)"; done
                $KEEP finish windows "$V" "$C" "$res" "$RUN_DIR/run.log" | tail -3
                RELEASE_COMMIT="$C" $STATE record repack.windows "$res" "version=$V" "repack_of=$K" "approval=$(field "$RELEASE_STATE_DIR/$C/approval.repack" time)" \
                  "sha256=${sums# }" "pack=$(field "$RUN_DIR/results" pack)" "inside=$(field "$RUN_DIR/results" inside_windows)" \
                  "addresses=$(field "$RUN_DIR/results" addresses_windows)" "server_start=$(field "$RUN_DIR/results" server_start)" \
-                 "tests=one install check, no test set" "run=$RUN_DIR" ;;
+                 "tests=one install check, no test set" "checks_from=$head" "run=$RUN_DIR" ;;
     esac
   done
   mark_end 0

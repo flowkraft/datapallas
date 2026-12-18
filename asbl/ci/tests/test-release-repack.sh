@@ -15,7 +15,11 @@
 #   4. upload-kept with DRY_RUN=yes on R's kept folder (fixtures/make-kept-files.py) with repack.<channel> and
 #      approval.repack on R, the rehearsals and step 1 on K only: each channel accepted through the repack, the check
 #      from inside before the upload lines; refused: approval.repack missing, its text not "owner approved", the files
-#      not the ones the repack kept, a red repack, no repack record (as before the repack: no rehearsal on R).
+#      not the ones the repack kept, a red repack, no repack record (as before the repack: no rehearsal on R);
+#   5. a part R's folder already holds, kept by its passed steps and unchanged, is taken by the run, not built again (the
+#      dry run says so): both parts; the docker part only when the pack's step is red; none before the folder exists;
+#      REPACK_COMMIT=R from a checkout past R by a never-shipped file: both kept parts taken; refused when a part would
+#      have to be built (the pack's step red), and for K, which main moved past by a shipped file.
 # Every commit is a scratch one in a scratch object folder, every folder a scratch one; docker, curl, ssh and virsh are
 # stubs. Nothing is built, pushed, uploaded or started. Takes about 2 minutes.
 # Callers: a person or an agent, from the shell, after changing release-repack.sh, release-repack.py or upload-kept.
@@ -264,6 +268,7 @@ check "the owner's approval: accepted, printed, the dry run's plan (exit 0)" ran
   "REPACK_CHECK OK ${K:0:8}..${R:0:8}" "REPACK_APPROVAL ACCEPTED on ${R:0:8} by the owner (test) at " \
   "REPACK_APPROVAL text: Owner approved in chat: repackage with the new URLs, no slow e2e" "REPACK_RESULT dry run: $V on ${R:0:8} from ${K:0:8}"
 check "  the approval before the plan" before "REPACK_APPROVAL ACCEPTED" "dry run: would build ${R:0:8}" "$out"
+check "  no part of R kept yet: none taken" lacks "would take" "$out"
 check "  nothing recorded (no approval.repack, no repack.*)" bash -c '[ ! -e "$0/approval.repack" ] && ! ls "$0"/repack.* >/dev/null 2>&1' "$RELEASE_STATE_DIR/$R"
 out=$(REPACK_APPROVAL="approved by the team" dry_run); rc=$?
 check "an approval that does not say 'owner approved': refused, the text shown (exit 1)" ran 1 "$rc" "$out" \
@@ -315,6 +320,36 @@ refused_upload "the files not the ones the repack kept" "the kept docker files a
   "sed -i 's/^sha256=.*/sha256=datapallas-server-docker.zip:$(sha "$KEPT_K/datapallas-server-docker.zip")/' repack.docker"
 refused_upload "a red repack" "repack.docker is FAIL" 'sed -i "s/^result=PASS/result=FAIL/" repack.docker'
 refused_upload "no repack record (as before the repack)" "the release record has no passed rehearsal.docker of $V on ${R:0:8}" 'rm repack.docker repack.windows'
+
+echo "---- 5. a part R already kept is taken, not built again ----"
+keep_step() { ( cd "$SANDBOX" && bash asbl/ci/release-keep.sh step "$1" "$V" "$R" "$2" "$3" "test-release-repack.sh" >/dev/null ); }
+echo "image_id=$IMAGE_ID" > "$KEPT_R/.docker-proven"
+keep_step docker "DOCKER RELEASE STEP 2/6" PASS; keep_step docker "REPACK keep" PASS
+keep_step windows "RELEASE STEP 1/5" PASS; keep_step windows "RELEASE STEP 1/5 keep" PASS
+out=$(REPACK_APPROVAL="owner approved" dry_run); rc=$?
+check "both parts kept on R by their passed steps: the dry run would take them (exit 0)" ran 0 "$rc" "$out" \
+  "dry run: would take the docker part kept in $KEPT_R" "dry run: would take the Windows pack kept in $KEPT_R"
+keep_step windows "RELEASE STEP 1/5" FAIL
+out=$(REPACK_APPROVAL="owner approved" dry_run); rc=$?
+check "the pack's step red: the docker part taken, the pack made again (exit 0)" ran 0 "$rc" "$out" "dry run: would take the docker part kept in $KEPT_R"
+check "  the pack not taken" lacks "would take the Windows pack" "$out"
+# D: R and one more never-shipped file, origin/main on it
+rm -f "$SCRATCH/index"; echo "one more never-shipped file" > "$SCRATCH/never2.txt"
+D=$(wgit read-tree "$R" && put asbl/ci/tests/fixtures/added-by-test-release-repack-2.txt "$SCRATCH/never2.txt" &&
+    tree=$(wgit write-tree) && echo "scratch: a never-shipped file on R (test-release-repack.sh)" | wgit commit-tree "$tree" -p "$R")
+SANDBOX_D="$SCRATCH/sandbox-d"; sandbox "$SANDBOX_D" "$D"
+dry_run_d() { ( cd "$SANDBOX_D" && DRY_RUN=yes bash asbl/ci/release-repack.sh run 2>&1 ); }
+out=$(REPACK_APPROVAL="owner approved" REPACK_COMMIT="$R" dry_run_d); rc=$?
+check "REPACK_COMMIT=R from D (past R by a never-shipped file), the pack's step red: refused, a part to build (exit 1)" ran 1 "$rc" "$out" \
+  "MOVED_MAIN ok" "REPACK REFUSED: a part of ${R:0:8} that is not kept yet is built on it, and this checkout ${D:0:8} is past it"
+keep_step windows "RELEASE STEP 1/5" PASS
+out=$(REPACK_APPROVAL="owner approved" REPACK_COMMIT="$R" dry_run_d); rc=$?
+check "REPACK_COMMIT=R from D, both parts kept: taken (exit 0)" ran 0 "$rc" "$out" "REPACK $V: ${K:0:8} (kept in $KEPT_K) -> ${R:0:8}" \
+  "dry run: would take the docker part kept in $KEPT_R" "dry run: would take the Windows pack kept in $KEPT_R" "REPACK_RESULT dry run: $V on ${R:0:8} from ${K:0:8}"
+out=$(REPACK_APPROVAL="owner approved" REPACK_COMMIT="$K" dry_run); rc=$?
+check "REPACK_COMMIT=K from R (past K by README.md, shipped): refused (exit 1)" ran 1 "$rc" "$out" \
+  "REPACK REFUSED: origin/main ${R:0:8} is not ${K:0:8} moved past by never-shipped files only"
+
 check "nothing pushed, uploaded or loaded" lacks "docker push" "$(cat "$STUB_CALLS")"
 check "  no image loaded either" lacks "docker load" "$(cat "$STUB_CALLS")"
 
