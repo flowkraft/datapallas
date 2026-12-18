@@ -329,10 +329,11 @@ keep_step windows "RELEASE STEP 1/5" PASS; keep_step windows "RELEASE STEP 1/5 k
 out=$(REPACK_APPROVAL="owner approved" dry_run); rc=$?
 check "both parts kept on R by their passed steps: the dry run would take them (exit 0)" ran 0 "$rc" "$out" \
   "dry run: would take the docker part kept in $KEPT_R" "dry run: would take the Windows pack kept in $KEPT_R"
+check "  nothing would be built" lacks "would build" "$out"
 keep_step windows "RELEASE STEP 1/5" FAIL
 out=$(REPACK_APPROVAL="owner approved" dry_run); rc=$?
 check "the pack's step red: the docker part taken, the pack made again (exit 0)" ran 0 "$rc" "$out" "dry run: would take the docker part kept in $KEPT_R"
-check "  the pack not taken" lacks "would take the Windows pack" "$out"
+check "  the pack not taken, it would be made again" bash -c '[[ "$0" != *"would take the Windows pack"* ]] && [[ "$0" == *"would build"*"the Windows pack on VM"* ]] && [[ "$0" != *"would build"*"the Agora"* ]]' "$out"
 # D: R and one more never-shipped file, origin/main on it
 rm -f "$SCRATCH/index"; echo "one more never-shipped file" > "$SCRATCH/never2.txt"
 D=$(wgit read-tree "$R" && put asbl/ci/tests/fixtures/added-by-test-release-repack-2.txt "$SCRATCH/never2.txt" &&
@@ -345,7 +346,8 @@ check "REPACK_COMMIT=R from D (past R by a never-shipped file), the pack's step 
 keep_step windows "RELEASE STEP 1/5" PASS
 out=$(REPACK_APPROVAL="owner approved" REPACK_COMMIT="$R" dry_run_d); rc=$?
 check "REPACK_COMMIT=R from D, both parts kept: taken (exit 0)" ran 0 "$rc" "$out" "REPACK $V: ${K:0:8} (kept in $KEPT_K) -> ${R:0:8}" \
-  "dry run: would take the docker part kept in $KEPT_R" "dry run: would take the Windows pack kept in $KEPT_R" "REPACK_RESULT dry run: $V on ${R:0:8} from ${K:0:8}"
+  "dry run: would take the docker part kept in $KEPT_R" "dry run: would take the Windows pack kept in $KEPT_R" "REPACK_RESULT dry run: $V on ${R:0:8} from ${K:0:8}" \
+  "install them with one test each: the kept image and docker zip (E2E_KEPT_BUILD) on this host and in the VM's Docker Desktop"
 out=$(REPACK_APPROVAL="owner approved" REPACK_COMMIT="$K" dry_run); rc=$?
 check "REPACK_COMMIT=K from R (past K by README.md, shipped): refused (exit 1)" ran 1 "$rc" "$out" \
   "REPACK REFUSED: origin/main ${R:0:8} is not ${K:0:8} moved past by never-shipped files only"

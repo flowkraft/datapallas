@@ -44,7 +44,10 @@
 #          the install steps the proofs use, each with one quick test of the light set (LANE_SPEC, LANE_GREP: the app's UI
 #          opens on the installed files and does a round trip to the server): the docker zip on this host
 #          (docker-server, E2E_MODE=production-packaged), the server zip on the VM (windows-vm-server, RELEASE_KEPT) and
-#          the docker zip in the VM's Docker Desktop (windows-vm-docker); the host's and the VM's run at the same time;
+#          the docker zip in the VM's Docker Desktop (windows-vm-docker); the host's and the VM's run at the same time.
+#          Both docker installs take the kept image and zip (E2E_KEPT_BUILD, as release-rerun.sh's re-runs do: checked
+#          against the manifest); run from a checkout past this commit, E2E_REUSE_BUILD=image-and-zips lets
+#          reuse-or-rebuild.sh say whether that image stands for it (nothing it ships changed since), never the newest build;
 #       5. each channel's verdict: release-keep.sh finish (the manifest's <channel>.result, the failure report) and
 #          repack.<channel> on the commit (release-state.sh record: PASS with repack_of, approval, the files' sha256s,
 #          each check; FAIL naming the red one). Only a PASS uploads, through upload-kept.
@@ -238,7 +241,7 @@ host_checks() {
   if [ "$DO_DOCKER" = 1 ]; then
     t0=$(date +%s)
     E2E_TARGET=docker-server E2E_MODE=production-packaged E2E_SPEC="$LANE_SPEC" E2E_GREP="$LANE_GREP" E2E_RETRIES=0 E2E_DOCKER_FROM_URL="" \
-      E2E_BUILD_IMAGE_FILE="$R/datapallas-server-image.tar" FOLLOW_PIDFILE="" \
+      E2E_KEPT_BUILD="$R" E2E_REUSE_BUILD=image-and-zips E2E_TARGETED_RUN_PACKAGE_SHORTCUT=no FOLLOW_PIDFILE="" \
       bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/dp-ci.sh e2e > "$RUN_DIR/linux-start.log" 2>&1; rc=$?
     log=$(newest_log "$LOG_DIR/latest.log" "$t0"); json="${log:+${log%.log}-playwright.json}"
     grep -aE '^(E2E_RESULT|PIPELINE_RESULT)' "$RUN_DIR/linux-start.log" | tail -2
@@ -266,7 +269,7 @@ vm_checks() {
   if [ "$DO_DOCKER" = 1 ]; then
     t0=$(date +%s)
     E2E_MODE=production-packaged E2E_SPEC="$LANE_SPEC" E2E_GREP="$LANE_GREP" E2E_RETRIES=0 E2E_DOCKER_FROM_URL="" \
-      E2E_BUILD_IMAGE_FILE="$R/datapallas-server-image.tar" E2E_AGORA_IDS="$AGORA_IDS" E2E_AGORA_IMAGES_FILE="$R/datapallas-agora-images.tar" \
+      E2E_KEPT_BUILD="$R" E2E_REUSE_BUILD=image-and-zips \
       FOLLOW_PIDFILE="$(win_vm_pidfile)" bash asbl/ci/jenkins/follow-ci.sh run bash asbl/ci/jenkins/win-e2e.sh docker-e2e > "$RUN_DIR/vm-docker-start.log" 2>&1; rc=$?
     log=$(newest_log "$(win_vm_latest_log)" "$t0"); json=$([ -n "$log" ] && grep -aoP '^WIN_E2E_REPORT=\K\S+' "$log" | tail -1)
     grep -aE '^(WIN_E2E_RESULT|PIPELINE_RESULT)' "$RUN_DIR/vm-docker-start.log" | tail -2
@@ -334,8 +337,11 @@ run() {
     mark_end 0
     [ "$take_d" = 1 ] && echo "dry run: would take the docker part kept in $R (its build and keep passed, its files unchanged), not build it again"
     [ "$take_w" = 1 ] && echo "dry run: would take the Windows pack kept in $R (its pack and keep passed, its files unchanged), not pack again"
-    echo "dry run: would build ${C:0:8} pinned (RELEASE_PIN): $([ "$DO_DOCKER" = 1 ] && echo "the image, its zip and the Agora's images (release-docker.sh DOCKER_RELEASE_PART=build) and keep them in $R; ")$([ "$DO_WINDOWS" = 1 ] && echo "the Windows pack on VM ${WIN_VM:-a} (win-e2e.sh release, WIN_RELEASE_HALF=pack), kept in $R")"
-    echo "dry run: then would check the kept files from inside and their addresses against $K_DIR, and install them with one test each: $([ "$DO_DOCKER" = 1 ] && echo "the docker zip on this host and in the VM's Docker Desktop; ")$([ "$DO_WINDOWS" = 1 ] && echo "the server zip on the VM")"
+    out=""   # the parts not taken: built
+    [ "$DO_DOCKER$take_d" = 10 ] && out="the image, its zip and the Agora's images (release-docker.sh DOCKER_RELEASE_PART=build) and keep them in $R; "
+    [ "$DO_WINDOWS$take_w" = 10 ] && out="${out}the Windows pack on VM ${WIN_VM:-a} (win-e2e.sh release, WIN_RELEASE_HALF=pack), kept in $R"
+    [ -z "$out" ] || echo "dry run: would build ${C:0:8} pinned (RELEASE_PIN): $out"
+    echo "dry run: then would check the kept files from inside and their addresses against $K_DIR, and install them with one test each: $([ "$DO_DOCKER" = 1 ] && echo "the kept image and docker zip (E2E_KEPT_BUILD) on this host and in the VM's Docker Desktop; ")$([ "$DO_WINDOWS" = 1 ] && echo "the server zip on the VM")"
     echo "dry run: then would write each channel's verdict (release-keep.sh finish) and record repack.<channel> on ${C:0:8}: nothing built, kept or recorded"
     echo "REPACK_RESULT dry run: $V on ${C:0:8} from ${K:0:8}"
     return 0
@@ -373,7 +379,7 @@ run() {
   [ "$DO_DOCKER" = 1 ] && echo "build=$([ "$rc_d" = 0 ] && echo PASS || echo FAIL)$([ "$take_d" = 1 ] && echo ' taken')" >> "$RUN_DIR/results"
   [ "$DO_WINDOWS" = 1 ] && echo "pack=$([ "$rc_w" = 0 ] && echo PASS || echo FAIL)$([ "$take_w" = 1 ] && echo ' taken')" >> "$RUN_DIR/results"
   [ "$(git rev-parse HEAD)" = "$head" ] || { echo "REPACK FAILED: the checkout moved off ${head:0:8} during the build"; rc_d=1 rc_w=1; }
-  [ "$take_d" = 1 ] && { AGORA_IDS=$(sed -n 's/^agora_ids=//p' "$R/.docker-proven"); echo "keep_docker=PASS taken" >> "$RUN_DIR/results"; }
+  [ "$take_d" = 1 ] && echo "keep_docker=PASS taken" >> "$RUN_DIR/results"
 
   if [ -n "$pid_d" ] && [ "$rc_d" = 0 ]; then
     mark_next "REPACK STEP 3/6 KEEP" "the docker files kept as step 2 keeps them (release-keep.sh keep docker)"
