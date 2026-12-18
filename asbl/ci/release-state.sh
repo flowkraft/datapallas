@@ -82,6 +82,10 @@
 #                            staged in rehearsal/; upload=no = proven with UPLOAD=no, nothing staged
 #   public.docker            dp-ci-release-step2-release-docker, MODE=public: the rehearsed zip in newest/ and <version>/, :latest
 #   public.windows           dp-ci-release-step3-release-windows-vm, MODE=public: the rehearsed zips in newest/ and <version>/
+#   repack.docker, repack.windows   asbl/ci/release-repack.sh run: a links-only repack of a kept commit (repack_of=), rebuilt
+#                            on this one with no test run again, on the owner's approval (approval.repack beside it): its
+#                            files' sha256s and each fast check; release-publish.sh upload-kept takes such a commit's kept
+#                            files through it (release-repack.sh accepted), with the rehearsal of repack_of for the parts
 # Until 2026-10-22 they were step2.docker-stage, step2.docker, step3.windows and step4.publish (none was ever recorded for real).
 # WHAT EACH UPLOAD WAITS FOR (owner, 2026-11-02 and 2026-11-03: each step one channel): step 1 (`require step1`), and its
 # channel's rehearsal with each of its parts PASS, named in the verdict as <part>=PASS (REHEARSAL_PARTS_*, below). `record`
@@ -170,7 +174,7 @@ version_of_asked_commit() {
   printf '%s\n' "$v"
 }
 version_at() { git show "$1:$SETTINGS_XML" 2>/dev/null | grep -m1 -oP '(?<=<version>)[^<]+'; }  # version_at <commit>
-valid_name() { printf '%s' "$1" | grep -qE '^(step1|step3|rehearsal|public)\.[a-z0-9-]+$'; }
+valid_name() { printf '%s' "$1" | grep -qE '^(step1|step3|rehearsal|public|repack)\.[a-z0-9-]+$'; }
 field() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1; }  # field <file> <key>
 # the parts each channel's rehearsal needs PASS (WHAT EACH UPLOAD WAITS FOR, above)
 REHEARSAL_PARTS_DOCKER="linux windows"                             # step 2: its Linux proof, its Windows Docker proof (windows-vm-docker)
@@ -474,7 +478,7 @@ esac
 case "$cmd" in
   record)
     name="${1:-}"; result="${2:-}"
-    valid_name "$name" || { echo "FAIL  record: '$name' is not a verdict name (step1.<lane>, step3.<lane>, rehearsal.<channel>, public.<channel>)"; exit 2; }
+    valid_name "$name" || { echo "FAIL  record: '$name' is not a verdict name (step1.<lane>, step3.<lane>, rehearsal.<channel>, public.<channel>, repack.<channel>)"; exit 2; }
     case "$result" in PASS|FAIL) ;; *) echo "FAIL  record: the result must be PASS or FAIL (got '$result')"; exit 2 ;; esac
     shift 2
     mkdir -p "$dir" || exit 2
@@ -749,7 +753,7 @@ case "$cmd" in
     echo "release record of commit ${commit:0:8} ($dir)"
     printf '%-34s %-6s %-10s %-21s %s\n' VERDICT RESULT VERSION TIME MORE
     found=0
-    for f in "$dir"/step1.* "$dir"/approval.* "$dir"/step3.* "$dir"/rehearsal.* "$dir"/public.*; do
+    for f in "$dir"/step1.* "$dir"/approval.* "$dir"/step3.* "$dir"/repack.* "$dir"/rehearsal.* "$dir"/public.*; do
       [ -f "$f" ] || continue; found=1
       printf '%-34s %-6s %-10s %-21s %s\n' "$(basename "$f")" "$(field "$f" result)" "$(field "$f" version)" "$(field "$f" time)" \
         "$(grep -vE '^(result|commit|version|time)=' "$f" | tr '\n' ' ' | cut -c1-120)"

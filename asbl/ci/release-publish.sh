@@ -67,6 +67,12 @@
 #       (dp-ci.sh win put-dist), then stage-files (the VM uploads them). MODE=public then copies them as always. UPLOAD=no or
 #       DRY_RUN=yes: every check, then the commands it would run (the stages with the switch off), nothing written, nothing
 #       copied to the VM. Steps 2 and 3 run it as MODE=upload.
+#       A LINKS-ONLY REPACK (asbl/ci/release-repack.sh, owner 2026-12-17): when the kept commit's record has repack.<channel>,
+#       its files were rebuilt there from an earlier kept commit (repack_of) with no test run again: release-repack.sh
+#       accepted must say so (PASS, the owner's approval.repack, the links-only check still true), the files must be the
+#       ones repack.<channel> kept (its sha256=), and the rehearsal whose parts the upload waits for is repack_of's; the
+#       upload's record names repack_of. Without a repack record every check above is as it was; a red or refused one is
+#       refused.
 #
 #   DRY_RUN=no|yes  bash asbl/ci/release-publish.sh publish docker|windows <version> <commit>
 #       MODE=public's copy, minutes, parts marked PUBLIC STEP n/N: the version gate of the channel (nothing to release:
@@ -456,7 +462,8 @@ kept_folder_of() {
 
 # upload_kept [docker|windows]: release day's upload of the files a rehearsal kept (the top of this file)
 upload_kept() {
-  local chs="${1:-docker windows}" ch dry=0 c v f bad=0 out rc list n size sha name want got tmp head main
+  local chs="${1:-docker windows}" ch dry=0 c v f bad=0 out rc list n size sha name want got tmp head main rk rkc
+  local -A rks=()   # per channel: the kept commit a links-only repack was made from (release-repack.sh), else empty
   case "${DRY_RUN:-no}" in no) ;; yes|1) dry=1 ;; *) echo "FAIL  DRY_RUN must be no or yes (got '$DRY_RUN')"; return 2 ;; esac
   case "$chs" in docker|windows|"docker windows") ;; *) echo "usage: $0 upload-kept [docker|windows]"; return 2 ;; esac
   refuse() { echo "REFUSED  $1"; echo "UPLOAD_KEPT REFUSED: nothing pushed, uploaded or recorded"; }
@@ -485,25 +492,39 @@ upload_kept() {
     out=$(bash "$HERE/release-keep.sh" check "$f" "$ch"); rc=$?
     printf '%s\n' "$out"
     [ "$rc" = 0 ] || { refuse "a kept $ch file or the image is not what the manifest says: $(printf '%s\n' "$out" | grep -E '^(CHANGED|MISSING)' | head -3 | tr '\n' ' ')"; return 1; }
-    # the record of the rehearsal that proved them: passed, this version, these very files
     rec() { RELEASE_COMMIT="$c" bash "$HERE/release-state.sh" get "$@" 2>/dev/null; }
-    [ "$(rec "rehearsal.$ch" result)" = PASS ] && [ "$(rec "rehearsal.$ch" version)" = "$v" ] ||
-      { refuse "the release record has no passed rehearsal.$ch of $v on ${c:0:8}: bash asbl/ci/release-state.sh show ${c:0:8}"; return 1; }
+    # a links-only repack (the top of this file): accepted, then the rehearsal that counts is the one of the commit it
+    # was made from
+    rk=""
+    if [ -n "$(rec "repack.$ch" result)" ]; then
+      out=$(bash "$HERE/release-repack.sh" accepted "$c" "$ch"); rc=$?
+      printf '%s\n' "$out"
+      [ "$rc" = 0 ] || { refuse "the kept $ch files of ${c:0:8} are a repack its record does not accept: $(printf '%s\n' "$out" | grep -m1 '^REPACK_REFUSED' | sed 's/^REPACK_REFUSED //')"; return 1; }
+      rk=$(rec "repack.$ch" repack_of)
+    fi
+    rks[$ch]="$rk"; rkc="${rk:-$c}"
+    # the record of the rehearsal that proved them: passed, this version, these very files
+    recp() { RELEASE_COMMIT="$rkc" bash "$HERE/release-state.sh" get "$@" 2>/dev/null; }
+    [ "$(recp "rehearsal.$ch" result)" = PASS ] && [ "$(recp "rehearsal.$ch" version)" = "$v" ] ||
+      { refuse "the release record has no passed rehearsal.$ch of $v on ${rkc:0:8}: bash asbl/ci/release-state.sh show ${rkc:0:8}"; return 1; }
     # what the channel's upload waits for (owner, 2026-11-03): each part of its step green, as that rehearsal recorded them
-    out=$(RELEASE_COMMIT="$c" bash "$HERE/release-state.sh" require "rehearsal.$ch"); rc=$?
+    out=$(RELEASE_COMMIT="$rkc" bash "$HERE/release-state.sh" require "rehearsal.$ch"); rc=$?
     printf '%s\n' "$out"
-    [ "$rc" = 0 ] || { refuse "rehearsal.$ch on ${c:0:8} does not name each part its upload waits for green: $(printf '%s\n' "$out" | grep -m1 '^  RED' | sed 's/^  RED *//')"; return 1; }
+    [ "$rc" = 0 ] || { refuse "rehearsal.$ch on ${rkc:0:8} does not name each part its upload waits for green: $(printf '%s\n' "$out" | grep -m1 '^  RED' | sed 's/^  RED *//')"; return 1; }
     # the files the channel uploads; the kept Agora images (docker) are checked and pushed by stage-docker
     want=$(sed -n "s/^$ch\.file=\([^ ]*\) size=[0-9]* sha256=\([0-9a-f]*\)$/\1:\2/p" "$f/MANIFEST.txt" |
       grep -E "^($(channel_files "$ch" | sed 's/\./\\./g; s/ /|/g')):" | sort | tr '\n' ' ')
-    if [ "$ch" = docker ]; then
+    if [ -n "$rk" ]; then
+      got=$(rec "repack.$ch" sha256 | tr ' ' '\n' | grep . | sort | tr '\n' ' ')
+    elif [ "$ch" = docker ]; then
       got="datapallas-server-docker.zip:$(rec rehearsal.docker zip_sha256) "
       [ "$got" = "$want" ] || got="$(rec rehearsal.docker-stage sha256) "
     else
       got=$(rec rehearsal.windows sha256 | tr ' ' '\n' | grep . | sort | tr '\n' ' ')
     fi
-    [ "$got" = "$want" ] || { refuse "the kept $ch files are not the ones the rehearsal on ${c:0:8} proved (record: ${got:-none}; manifest: $want)"; return 1; }
-    echo "ok: the kept $ch files are the ones rehearsal.$ch proved on ${c:0:8}"
+    [ "$got" = "$want" ] || { refuse "the kept $ch files are not the ones the $([ -n "$rk" ] && echo repack || echo rehearsal) on ${c:0:8} $([ -n "$rk" ] && echo kept || echo proved) (record: ${got:-none}; manifest: $want)"; return 1; }
+    if [ -n "$rk" ]; then echo "ok: the kept $ch files are the ones repack.$ch kept on ${c:0:8}, a links-only repack of ${rk:0:8}, whose rehearsal.$ch passed"
+    else echo "ok: the kept $ch files are the ones rehearsal.$ch proved on ${c:0:8}"; fi
     out=$(bash "$HERE/release-state.sh" version-check "$ch"); rc=$?
     printf '%s\n' "$out"
     case "$rc" in
@@ -517,6 +538,7 @@ upload_kept() {
   # a dry run uploads nothing: the stages run with the switch off, printing what they would do
   [ "$dry" = 1 ] && UPLOAD=no
   for ch in $chs; do
+    rk="${rks[$ch]:-}"; rkc="${rk:-$c}"   # a repack's parts are those of the rehearsal it was made from
     if [ "$ch" = docker ]; then
       RELEASE_KEPT_DIR="$f" RELEASE_COMMIT="$c" \
         RELEASE_PROVEN_IMAGE_ID=$(sed -n 's/^docker\.image=[^ ]* id=\([^ ]*\) .*/\1/p' "$f/MANIFEST.txt") \
@@ -524,8 +546,10 @@ upload_kept() {
         UPLOAD=$UPLOAD bash "$0" stage-docker || { echo "UPLOAD_KEPT FAIL docker (above)"; return 1; }
       if [ "$UPLOAD" = yes ]; then
         out=$(rec rehearsal.docker-stage rehearsal)
-        RELEASE_COMMIT="$c" bash "$HERE/release-state.sh" record rehearsal.docker PASS "version=$v" "linux=$(rec rehearsal.docker linux)" \
-          "windows=$(rec rehearsal.docker windows)" "upload=yes" "zip=$RELEASE_DOWNLOAD_BASE/${out%/}/datapallas-server-docker.zip" "kept=$f"
+        RELEASE_COMMIT="$c" bash "$HERE/release-state.sh" record rehearsal.docker PASS "version=$v" \
+          "linux=$(RELEASE_COMMIT="$rkc" bash "$HERE/release-state.sh" get rehearsal.docker linux 2>/dev/null)" \
+          "windows=$(RELEASE_COMMIT="$rkc" bash "$HERE/release-state.sh" get rehearsal.docker windows 2>/dev/null)" \
+          "upload=yes" "zip=$RELEASE_DOWNLOAD_BASE/${out%/}/datapallas-server-docker.zip" "kept=$f" ${rk:+"repack_of=$rk"}
       fi
     else
       list=$(mktemp) || return 2
@@ -538,7 +562,7 @@ upload_kept() {
       bash "$HERE/dp-ci.sh" win put-dist $([ "$UPLOAD" = yes ] || echo --check) "$f" $(sed -n 's/^windows\.file=\([^ ]*\) size=[0-9]* sha256=\([0-9a-f]*\)$/\1:\2/p' "$f/MANIFEST.txt") ||
         { rm -f "$list"; echo "UPLOAD_KEPT FAIL windows: the VM's asbl\\dist does not hold the kept files (above)"; return 1; }
       RELEASE_KEPT_DIR="$f" RELEASE_COMMIT="$c" UPLOAD=$UPLOAD \
-        RELEASE_PROVEN_PARTS="$(RELEASE_COMMIT="$c" bash "$HERE/release-state.sh" parts rehearsal.windows)" \
+        RELEASE_PROVEN_PARTS="$(RELEASE_COMMIT="$rkc" bash "$HERE/release-state.sh" parts rehearsal.windows)${rk:+ repack_of=$rk}" \
         bash "$0" stage-files "$v" "$list" || { rm -f "$list"; echo "UPLOAD_KEPT FAIL windows (above)"; return 1; }
       rm -f "$list"
     fi
