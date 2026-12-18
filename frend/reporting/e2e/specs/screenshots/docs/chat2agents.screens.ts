@@ -7,7 +7,7 @@
 // window's chat box (:8440/agents?chat=<agent>: the window on their tab; their old
 // /chat2<agent> pages redirect there) — replacing the hand-authored simulated
 // <ChatDemo>/<MatrixChatDemo>/<HermesChatDemo>/<ApolloChatDemo> components in
-// content/docs/ai-crew/{athena,hephaestus,hermes,apollo,chat-client-apps}.mdx with
+// content/docs/ai/{athena,hephaestus,hermes,apollo,chat-client-apps}.mdx with
 // authentic screenshots. Each shot is `<variant>-dp.png`, dropped BELOW its
 // simulated component in the mdx (old-vs-new side by side).
 //

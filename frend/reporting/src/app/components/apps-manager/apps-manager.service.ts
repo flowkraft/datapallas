@@ -111,7 +111,7 @@ export class AppsManagerService {
         tags: ['flowkraft', 'backend', 'etl', 'automation', 'crons-job-scheduling', 'DataPallas\'s App'],
         visible: true,
         launch: false, // No UI - API/automation only
-        tutorialLink: { label: 'Want to get your own automation & job scheduling backend application? See a real walkthrough →', url: 'https://datapallas.com/docs/ai-crew/hephaestus#billing-portal--payment-reminders-for-overdue-bills' },
+        tutorialLink: { label: 'Want to get your own automation & job scheduling backend application? See a real walkthrough →', url: 'https://datapallas.com/docs/ai/hephaestus#billing-portal--payment-reminders-for-overdue-bills' },
       },
       {
         id: 'flowkraft-next',

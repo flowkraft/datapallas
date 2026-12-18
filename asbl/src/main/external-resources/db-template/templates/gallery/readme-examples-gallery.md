@@ -2,7 +2,7 @@
 
 <br/><br/>
 
-##### 1. Don't be shy and ask **Artificial Intelligence** to help you!&nbsp;&nbsp;&nbsp;<a href="https://datapallas.com/docs/artificial-intelligence" target="_blank">**See How**</a>
+##### 1. Don't be shy and ask **Artificial Intelligence** to help you!&nbsp;&nbsp;&nbsp;<a href="https://datapallas.com/docs/ai/overview" target="_blank">**See How**</a>
 
 <br/><br/>
 
