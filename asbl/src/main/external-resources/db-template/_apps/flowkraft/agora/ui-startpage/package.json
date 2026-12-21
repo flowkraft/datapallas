@@ -35,7 +35,7 @@
     "livekit-client": "2.22.3",
     "livekit-server-sdk": "2.19.1",
     "lucide-react": "^0.468.0",
-    "next": "16.1.6",
+    "next": "16.5.3",
     "pako": "^2.1.0",
     "prism-react-renderer": "^2.4.1",
     "prismjs": "^1.30.0",
@@ -59,7 +59,7 @@
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.8",
     "eslint": "^9",
-    "eslint-config-next": "16.1.6",
+    "eslint-config-next": "16.5.3",
     "postcss": "^8",
     "tailwindcss": "4.1.8",
     "typescript": "^5"
