@@ -76,7 +76,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
-    await InterfaceTestHelper.assertOutputFiles(['0.docx', '1.docx', '2.docx'], 'docx');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.docx'), 'docx');
   });
 
   test('07_generate_payslips_csv2html', async () => {
@@ -86,7 +86,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
-    await InterfaceTestHelper.assertOutputFiles(['0.html', '1.html', '2.html'], 'html');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.html'), 'html');
   });
 
   test('08_generate_payslips_csv2pdf', async () => {
@@ -96,7 +96,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
-    await InterfaceTestHelper.assertOutputFiles(['0.pdf', '1.pdf', '2.pdf'], 'pdf');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.pdf'), 'pdf');
   });
 
   test('09_generate_payslips_csv2xlsx', async () => {
@@ -106,7 +106,7 @@ test.describe('CLI — Generate CSV (samples.spec.ignore)', () => {
       'samples/reports/payslips/Payslips.csv',
     ]);
     expect(result.exitCode).toEqual(0);
-    await InterfaceTestHelper.assertOutputFiles(['0.xlsx', '1.xlsx', '2.xlsx'], 'xlsx');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.xlsx'), 'xlsx');
   });
 
   test('10_generate_payslips_xls2xls', async () => {
@@ -337,14 +337,14 @@ test.describe('CLI — Job (additional)', () => {
       'samples/reports/payslips/Payslips.csv', '-ta',
     ]);
     expect(result.exitCode).toEqual(0);
-    await InterfaceTestHelper.assertOutputFiles(['0.html', '1.html', '2.html'], 'html');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.html'), 'html');
   });
 
   test('job generate --testlist single token', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     const result = InterfaceTestHelper.execCli([
       'job', 'generate', '--report-id', 'g-csv2htm',
-      'samples/reports/payslips/Payslips.csv', '-tl', '0',
+      'samples/reports/payslips/Payslips.csv', '-tl', 'kyle.butford@northridgehealth.org',
     ]);
     expect(result.exitCode).toEqual(0);
     await InterfaceTestHelper.assertOutputFileCount(1, 'html');

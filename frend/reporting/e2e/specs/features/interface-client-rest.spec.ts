@@ -74,7 +74,7 @@ test.describe('REST — Generate CSV (samples.spec.ignore)', () => {
     await InterfaceTestHelper.execRest('generate', {
       reportId: 'g-csv2docx', input: 'samples/reports/payslips/Payslips.csv',
     }, BASE_URL);
-    await InterfaceTestHelper.assertOutputFiles(['0.docx', '1.docx', '2.docx'], 'docx');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.docx'), 'docx');
   });
 
   test('07_generate_payslips_csv2html', async () => {
@@ -82,7 +82,7 @@ test.describe('REST — Generate CSV (samples.spec.ignore)', () => {
     await InterfaceTestHelper.execRest('generate', {
       reportId: 'g-csv2htm', input: 'samples/reports/payslips/Payslips.csv',
     }, BASE_URL);
-    await InterfaceTestHelper.assertOutputFiles(['0.html', '1.html', '2.html'], 'html');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.html'), 'html');
   });
 
   test('08_generate_payslips_csv2pdf', async () => {
@@ -90,7 +90,7 @@ test.describe('REST — Generate CSV (samples.spec.ignore)', () => {
     await InterfaceTestHelper.execRest('generate', {
       reportId: 'g-csv2pdf', input: 'samples/reports/payslips/Payslips.csv',
     }, BASE_URL);
-    await InterfaceTestHelper.assertOutputFiles(['0.pdf', '1.pdf', '2.pdf'], 'pdf');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.pdf'), 'pdf');
   });
 
   test('09_generate_payslips_csv2xlsx', async () => {
@@ -98,7 +98,7 @@ test.describe('REST — Generate CSV (samples.spec.ignore)', () => {
     await InterfaceTestHelper.execRest('generate', {
       reportId: 'g-csv2xls', input: 'samples/reports/payslips/Payslips.csv',
     }, BASE_URL);
-    await InterfaceTestHelper.assertOutputFiles(['0.xlsx', '1.xlsx', '2.xlsx'], 'xlsx');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.xlsx'), 'xlsx');
   });
 
   test('10_generate_payslips_xls2xls', async () => {
@@ -320,13 +320,13 @@ test.describe('REST — Job (additional)', () => {
     await InterfaceTestHelper.execRest('generate', {
       reportId: 'g-csv2htm', input: 'samples/reports/payslips/Payslips.csv', testAll: true,
     }, BASE_URL);
-    await InterfaceTestHelper.assertOutputFiles(['0.html', '1.html', '2.html'], 'html');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.html'), 'html');
   });
 
   test('generate with testList single token', async () => {
     InterfaceTestHelper.cleanOutputAndLogs();
     await InterfaceTestHelper.execRest('generate', {
-      reportId: 'g-csv2htm', input: 'samples/reports/payslips/Payslips.csv', testList: '0',
+      reportId: 'g-csv2htm', input: 'samples/reports/payslips/Payslips.csv', testList: 'kyle.butford@northridgehealth.org',
     }, BASE_URL);
     await InterfaceTestHelper.assertOutputFileCount(1, 'html');
   });

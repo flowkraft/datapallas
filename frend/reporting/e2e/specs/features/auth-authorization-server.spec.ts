@@ -746,7 +746,7 @@ test.describe('Auth — Server: each role can do its own job', () => {
     );
 
     await InterfaceTestHelper.waitForJobCompletion(120_000);
-    await InterfaceTestHelper.assertOutputFiles(['0.html', '1.html', '2.html'], 'html');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.html'), 'html');
   });
 
   test('(roles) REPORT_AUTHOR — deletes a report they built', async () => {
@@ -796,7 +796,7 @@ test.describe('Auth — Server: each role can do its own job', () => {
     );
 
     await InterfaceTestHelper.waitForJobCompletion(120_000);
-    await InterfaceTestHelper.assertOutputFiles(['0.docx', '1.docx', '2.docx'], 'docx');
+    await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.docx'), 'docx');
 
     await statusAs(author, 'DELETE', `/api/reports/${reportId}`);
   });
@@ -3553,7 +3553,7 @@ test.describe('Auth — Server: the reports a caller may run', () => {
       ).toContain(accepted.status);
 
       await InterfaceTestHelper.waitForJobCompletion(120_000);
-      await InterfaceTestHelper.assertOutputFiles(['0.html', '1.html', '2.html'], 'html');
+      await InterfaceTestHelper.assertOutputFiles(Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.html'), 'html');
     }
   });
 

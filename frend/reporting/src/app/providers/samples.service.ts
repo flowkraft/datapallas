@@ -105,7 +105,7 @@ export class SamplesService {
           'file:alfreda.waldback@northridgehealth.org.pdf',
         ],
         folder:
-          "output/Payslips.pdf/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/Payslips.pdf/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       //configurationFilePath: `${this.settingsService.PORTABLE_EXECUTABLE_DIR}/config/samples/split-only/settings.xml`,
@@ -136,22 +136,21 @@ export class SamplesService {
         ],
         numberOfPages: -1,
         tokens: [
-          'clyde.grew@northridgehealth.org',
-          'kyle.butford@northridgehealth.orgf',
-          'alfreda.waldback@northridgehealth.org',
+          'cgrew@northridgehealth.org',
+          'kbutford@northridgehealth.org',
+          'awaldback@northridgehealth.org',
         ],
       },
       output: {
         data: [
-          'file:clyde.grew@northridgehealth.org.xls',
-          'file:kyle.butford@northridgehealth.org.xls',
-          'file:alfreda.waldback@northridgehealth.org.xls',
+          'file:cgrew@northridgehealth.org.xls',
+          'file:kbutford@northridgehealth.org.xls',
+          'file:awaldback@northridgehealth.org.xls',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
-      outputHtmlHardcoded:
-        `${iconSvg('file-excel-o')} clyde.grew@northridgehealth.org.xls employee payslip<br>${iconSvg('file-excel-o')} kyle.butford@northridgehealth.org.xls employee payslip<br>${iconSvg('file-excel-o')} alfreda.waldback@northridgehealth.org.xls employee payslip`,
+      outputHtmlHardcoded: '',
       //configurationFilePath: `${this.settingsService.PORTABLE_EXECUTABLE_DIR}/config/samples/split-only/settings.xml`,
       configurationFilePath: `config/samples/split-only/settings.xml`,
       configurationFileName: 'split-only',
@@ -184,10 +183,10 @@ export class SamplesService {
       output: {
         data: [],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded:
-        `${iconSvg('file-excel-o')} United States of America.xls<br>${iconSvg('file-excel-o')} Australia.xls<br>${iconSvg('file-excel-o')} Canada.xls<br>${iconSvg('file-excel-o')} United Kingdom.xls<br>${iconSvg('file-excel-o')} Germany.xls<br>etc... (separate file containing customer list for each country)`,
+        `${iconSvg('file-excel-o')} Germany.xls<br>${iconSvg('file-excel-o')} USA.xls<br>${iconSvg('file-excel-o')} UK.xls<br>${iconSvg('file-excel-o')} Canada.xls<br>${iconSvg('file-excel-o')} France.xls<br>etc... (separate file containing customer list for each country)`,
       //configurationFilePath: `${this.settingsService.PORTABLE_EXECUTABLE_DIR}/config/samples/split-only/settings.xml`,
       configurationFilePath: `config/samples/split-only/settings.xml`,
       configurationFileName: 'split-only',
@@ -217,18 +216,21 @@ export class SamplesService {
       },
       output: {
         data: [
-          'file:10.pdf (for accounting@alphainsurance.biz)',
-          'file:9.pdf (for accounting@alphainsurance.biz)',
-          'file:8.pdf (for accounting@alphainsurance.biz)',
-          'file:7.pdf (for accounting@alphainsurance.biz)',
-          'file:6.pdf (for accounting@betainsurance.biz)',
-          'file:5.pdf (for accounting@betainsurance.biz)',
-          'file:4.pdf (for accounting@betainsurance.biz)',
-          'file:3.pdf (for accounting@gammahealth.biz)',
-          'file:2.pdf (for accounting@gammahealth.biz)',
+          'file:accounting@alphainsurance.biz.pdf',
+          'file:accounting@betainsurance.biz.pdf',
+          'file:accounting@gammahealth.biz.pdf',
+          'file:accounting@alphainsurance.biz/7.pdf',
+          'file:accounting@alphainsurance.biz/8.pdf',
+          'file:accounting@alphainsurance.biz/9.pdf',
+          'file:accounting@alphainsurance.biz/10.pdf',
+          'file:accounting@betainsurance.biz/4.pdf',
+          'file:accounting@betainsurance.biz/5.pdf',
+          'file:accounting@betainsurance.biz/6.pdf',
+          'file:accounting@gammahealth.biz/2.pdf',
+          'file:accounting@gammahealth.biz/3.pdf',
         ],
         folder:
-          "output/Payslips.pdf/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/Split2Times.pdf/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       //configurationFilePath: `${this.settingsService.PORTABLE_EXECUTABLE_DIR}/config/samples/split-two-times/settings.xml`,
@@ -279,9 +281,9 @@ export class SamplesService {
           'file:0019.pdf',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/merged.pdf/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
-      outputHtmlHardcoded: '',
+      outputHtmlHardcoded: `${iconSvg('file-pdf-o')} merged.pdf (the 3 input files merged into one)<br>${['0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019'].map((n) => `${iconSvg('file-pdf-o')} ${n}.pdf customer invoice`).join('<br>')}`,
       //configurationFilePath: `${this.settingsService.PORTABLE_EXECUTABLE_DIR}/config/samples/split-only/settings.xml`,
       configurationFilePath: `config/samples/split-only/settings.xml`,
       configurationFileName: 'split-only',
@@ -318,7 +320,7 @@ export class SamplesService {
           'file:alfreda.waldback@northridgehealth.org.docx',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-csv2docx/settings.xml`,
@@ -356,7 +358,7 @@ export class SamplesService {
           'file:alfreda.waldback@northridgehealth.org.html',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-csv2htm/settings.xml`,
@@ -394,7 +396,7 @@ export class SamplesService {
           'file:alfreda.waldback@northridgehealth.org.pdf',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-csv2pdf/settings.xml`,
@@ -432,7 +434,7 @@ export class SamplesService {
           'file:alfreda.waldback@northridgehealth.org.xlsx',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-csv2xls/settings.xml`,
@@ -470,7 +472,7 @@ export class SamplesService {
           'file:alfreda.waldback@northridgehealth.org.xlsx',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-xls2xls/settings.xml`,
@@ -499,7 +501,7 @@ export class SamplesService {
       step3: '',
       output: {
         data: ['file:Andrew-Fuller.pdf', 'file:Janet-Leverling.pdf', 'file:Nancy-Davolio.pdf'],
-        folder: "output/StudentProfiles/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/StudentProfiles/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-sql2fop-stud/settings.xml`,
@@ -555,7 +557,7 @@ export class SamplesService {
           'file:TOMSP.html',
           'file:WANDK.html'
         ],
-        folder: "output/CustomerStatements/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/CustomerStatements/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-sql2htm-cst-stmt/settings.xml`,
@@ -584,7 +586,7 @@ export class SamplesService {
       step3: '',
       output: {
         data: ['file:CustomerSalesSummary.xlsx'],
-        folder: "output/CustomerSales/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/CustomerSales/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-sql2xls-cst-sles/settings.xml`,
@@ -625,7 +627,7 @@ export class SamplesService {
           'file:invoice_58.html',
           'file:invoice_59.html',
         ],
-        folder: "output/CustomerInvoices/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/CustomerInvoices/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-scr2htm-cst-invo/settings.xml`,
@@ -656,7 +658,7 @@ export class SamplesService {
       output: {
         // single representative output file
         data: ['file:CategoryRegionCrosstab.html'],
-        folder: "output/CategoryRegionCrosstab/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/CategoryRegionCrosstab/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-scr2htm-cross/settings.xml`,
@@ -686,7 +688,7 @@ export class SamplesService {
       output: {
         // single representative output file
         data: ['file:MonthlySalesTrend.html'],
-        folder: "output/MonthlySalesTrend/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/MonthlySalesTrend/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-scr2htm-trend/settings.xml`,
@@ -723,7 +725,7 @@ export class SamplesService {
           'file:supplier_5_scorecard.html',
           'file:supplier_6_scorecard.html',
         ],
-        folder: "output/SupplierScorecards/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/SupplierScorecard/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-scr2htm-supc/settings.xml`,
@@ -752,7 +754,7 @@ export class SamplesService {
       step3: '',
       output: {
         data: ['file:E001-John-Doe.pdf'],
-        folder: "output/AdhocEmployeeProfile/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/AdhocEmployeeProfile/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-scr2pdf-adhoc/settings.xml`,
@@ -781,7 +783,7 @@ export class SamplesService {
       step3: '',
       output: {
         data: ['file:INV-2026-0001.pdf'],
-        folder: "output/AdhocMultipleInvoices/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+        folder: 'output/AdhocMultipleInvoices/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       configurationFilePath: `config/samples/g-scr2pdf-many-invo/settings.xml`,
@@ -969,7 +971,7 @@ export class SamplesService {
           'email:alfreda.waldback@northridgeschool.edu',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded:
         `${iconSvg('envelope')} letter to student clyde.grew@northridgeschool.edu<br>${iconSvg('envelope')} letter to student kyle.butford@northridgeschool.edu<br>${iconSvg('envelope')} letter to student alfreda.waldback@northridgeschool.edu`,
@@ -1008,7 +1010,7 @@ export class SamplesService {
           'email-file-attached:alfreda.waldback@northridgeschool.edu.docx',
         ],
         folder:
-          "output/${input_document_name}/${timestamp?format['yyyy.MM.dd_HH.mm.ss.SSS']}",
+          'output/${input_document_name}/${now?string["yyyy.MM.dd_HH.mm.ss.SSS"]}',
       },
       outputHtmlHardcoded: '',
       //configurationFilePath: `${this.settingsService.PORTABLE_EXECUTABLE_DIR}/config/samples/newsletter-1/settings.xml`,
@@ -1105,13 +1107,13 @@ export class SamplesService {
 
     let outputHtml = '';
     if (fullDetails) {
+      // the sample's own output folder; ${input_document_name} is the name of its one input file
       const inputs: string[] = sample.input.data;
-      if (inputs.length == 1) {
-        const inputFileName = Utilities.basename(inputs[0]);
-
-        //outputHtml = `<strong>Folder</strong><br>${this.settingsService.PORTABLE_EXECUTABLE_DIR}/output/${inputFileName}/\${now?format["yyyy.MM.dd_HH.mm.ss.SSS"]}<br>${outputHtml}`;
-        outputHtml = `<strong>Folder</strong><br>output/${inputFileName}/\${now?format["yyyy.MM.dd_HH.mm.ss.SSS"]}<br>${outputHtml}`;
-      }
+      let folder = sample.output.folder;
+      if (folder && inputs.length == 1)
+        folder = folder.replace('${input_document_name}', Utilities.basename(inputs[0]));
+      if (folder && !folder.includes('${input_document_name}'))
+        outputHtml = `<strong>Folder</strong><br>${folder}<br>${outputHtml}`;
     } else {
       if (sample.capReportDistribution)
         outputHtml = `${SVG_ENVELOPE} ${sample.recipientType} with ${SVG_AT} ${sample.documentType} ${fileIcon(outputLabel)} ${outputLabel}`;

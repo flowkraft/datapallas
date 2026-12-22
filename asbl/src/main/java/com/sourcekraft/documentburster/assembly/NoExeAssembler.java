@@ -277,6 +277,9 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyDocxReportingXmlConfigFilePath), "UTF-8");
 		content = content.replace("output.none", "output.docx");
+		// one file per employee, named by the email in the last column of Payslips.csv
+		content = content.replaceFirst("(?s)(<csvoptions>.*?)<idcolumn>notused</idcolumn>",
+				"$1<idcolumn>lastcolumn</idcolumn>");
 
 		content = content.replace("<documentpath/>",
 				"<documentpath>samples/reports/payslips/payslips-template.docx</documentpath>");
@@ -313,6 +316,9 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyHtmlReportingXmlConfigFilePath), "UTF-8");
 		content = content.replace("output.none", "output.html");
+		// one file per employee, named by the email in the last column of Payslips.csv
+		content = content.replaceFirst("(?s)(<csvoptions>.*?)<idcolumn>notused</idcolumn>",
+				"$1<idcolumn>lastcolumn</idcolumn>");
 
 		content = content.replace("<documentpath/>",
 				"<documentpath>samples/reports/payslips/payslips-template.html</documentpath>");
@@ -350,6 +356,9 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyPdfReportingXmlConfigFilePath), "UTF-8");
 		content = content.replace("output.none", "output.pdf");
+		// one file per employee, named by the email in the last column of Payslips.csv
+		content = content.replaceFirst("(?s)(<csvoptions>.*?)<idcolumn>notused</idcolumn>",
+				"$1<idcolumn>lastcolumn</idcolumn>");
 
 		content = content.replace("<documentpath/>",
 				"<documentpath>samples/reports/payslips/payslips-template.html</documentpath>");
@@ -389,6 +398,9 @@ public class NoExeAssembler extends AbstractAssembler {
 
 		content = FileUtils.readFileToString(new File(payslipsGenerateOnlyExcelReportingXmlConfigFilePath), "UTF-8");
 		content = content.replace("output.none", "output.xlsx");
+		// one file per employee, named by the email in the last column of Payslips.csv
+		content = content.replaceFirst("(?s)(<csvoptions>.*?)<idcolumn>notused</idcolumn>",
+				"$1<idcolumn>lastcolumn</idcolumn>");
 
 		content = content.replace("<documentpath/>",
 				"<documentpath>samples/reports/payslips/payslips-template-excel.html</documentpath>");
@@ -427,6 +439,9 @@ public class NoExeAssembler extends AbstractAssembler {
 				.readFileToString(new File(payslipsGenerateOnlyExcelReportingXlsxDatasourceXmlConfigFilePath), "UTF-8");
 		content = content.replace("ds.csvfile", "ds.excelfile");
 		content = content.replace("output.none", "output.xlsx");
+		// one file per employee, named by the email in the last column of Payslips.xlsx
+		content = content.replaceFirst("(?s)(<exceloptions>.*?)<idcolumn>notused</idcolumn>",
+				"$1<idcolumn>lastcolumn</idcolumn>");
 
 		content = content.replace("<documentpath/>",
 				"<documentpath>samples/reports/payslips/payslips-template-excel.html</documentpath>");

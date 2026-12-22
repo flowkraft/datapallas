@@ -890,7 +890,7 @@ test.describe('', async () => {
         'EXCEL-DISTINCT-SHEETS-SPLIT-ONLY',
         //['config/samples/split-only/settings.xml'],
         'Payslips-Distinct-Sheets.xls',
-        'alfreda.waldback@northridgehealth.org.xls',
+        'awaldback@northridgehealth.org.xls',
       );
 
       await ft
@@ -1145,7 +1145,7 @@ test.describe('', async () => {
         .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
         .appStatusShouldBeGreatNoErrorsNoWarnings()
         .processingShouldHaveGeneratedOutputFiles(
-          ['0.docx', '1.docx', '2.docx'],
+          Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.docx'),
           'docx',
         )
         .appStatusShouldBeGreatNoErrorsNoWarnings();
@@ -1198,7 +1198,7 @@ test.describe('', async () => {
         .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
         .appStatusShouldBeGreatNoErrorsNoWarnings()
         .processingShouldHaveGeneratedOutputFiles(
-          ['0.html', '1.html', '2.html'],
+          Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.html'),
           'html',
         )
         .appStatusShouldBeGreatNoErrorsNoWarnings();
@@ -1249,7 +1249,7 @@ test.describe('', async () => {
         .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
         .appStatusShouldBeGreatNoErrorsNoWarnings()
         .processingShouldHaveGeneratedOutputFiles(
-          ['0.pdf', '1.pdf', '2.pdf'],
+          Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.pdf'),
           'pdf',
         )
         .appStatusShouldBeGreatNoErrorsNoWarnings();
@@ -1302,7 +1302,7 @@ test.describe('', async () => {
         .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
         .appStatusShouldBeGreatNoErrorsNoWarnings()
         .processingShouldHaveGeneratedOutputFiles(
-          ['0.xlsx', '1.xlsx', '2.xlsx'],
+          Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.xlsx'),
           'xlsx',
         )
         .appStatusShouldBeGreatNoErrorsNoWarnings();
@@ -1355,7 +1355,7 @@ test.describe('', async () => {
         .waitOnProcessingToFinish(Constants.CHECK_PROCESSING_LOGS)
         .appStatusShouldBeGreatNoErrorsNoWarnings()
         .processingShouldHaveGeneratedOutputFiles(
-          ['0.xlsx', '1.xlsx', '2.xlsx'],
+          Constants.PAYSLIPS_PDF_BURST_TOKENS.map((burstToken) => burstToken + '.xlsx'),
           'xlsx',
         )
         .appStatusShouldBeGreatNoErrorsNoWarnings();
