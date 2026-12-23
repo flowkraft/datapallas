@@ -13,8 +13,9 @@ python3 <skill directory>/scripts/search.py "your query"                 # resul
 python3 <skill directory>/scripts/fetch.py https://example.com/page      # one page as clean markdown
 ```
 
-- `search.py` tries three public SearX instances in order until one answers; `--max-chars N` cuts a long answer (default 12000).
-- `fetch.py` reads a page through the Jina reader (it renders JavaScript and drops menus and ads); `--max-chars N` (default 20000). A page that is cut says so; I raise the limit only if I need more.
+- `search.py` tries several public SearX instances in order until one answers.
+- `fetch.py` reads a page through the Jina reader (it renders JavaScript and drops menus and ads).
+- Both cut a long answer and say so; `--help` shows the limit and how I raise it, which I do only if I need more.
 - If every instance fails, I say so and try again later or with other words. I do not invent results.
 
 ## Rules

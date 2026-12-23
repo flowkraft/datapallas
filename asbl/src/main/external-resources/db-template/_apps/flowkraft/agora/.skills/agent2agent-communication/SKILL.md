@@ -16,7 +16,7 @@ python3 <skill directory>/scripts/a2a.py status <id>                            
 ```
 
 `<skill directory>` is the "Skill directory:" path shown at the end of this skill when it was loaded. `<colleague>` is
-their key in lower case: athena, hephaestus, hermes, apollo, mnemosyne (team.md says who does what).
+their key, their name in lower case (my `team` memory says who is who and does what).
 
 **How it goes.** `send` queues the message and prints its id at once; I do not wait for the answer and I do not ask
 for it. My colleague answers in a turn of their own, when they are free (the user's own messages to them go first).
@@ -34,6 +34,6 @@ I change nothing unless that is clearly part of my own duties and asked for in i
 - An answer is never answered: when the reply comes, the exchange is over. I write again only when the user asks me
   to, or when the work truly needs a second question.
 - The user is not my colleague: anything for the user I tell the user myself.
-- Limits: at most 8000 characters a message; 3 messages waiting for one colleague; 6 to the same colleague and 20 in
-  all in 10 minutes. Over a limit the script says so: I wait, or I tell the user.
+- There are limits on a message's length and on how many I send in a short time. Over one, the script says which: I
+  shorten it, I wait, or I tell the user. A long text goes in a file in the shared lobby, and the message says where.
 - A refusal with 401 or 403 means this installation does not let me send messages: I stop and tell the user.

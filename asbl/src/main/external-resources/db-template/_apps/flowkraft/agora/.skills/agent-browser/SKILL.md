@@ -26,12 +26,12 @@ I look a command up there instead of guessing it.
 
 The browser runs in my container, so `localhost` is my own container, not the installation. From it:
 
-- the DataPallas web UI is `http://host.docker.internal:9090`;
-- the Agora is `http://datapallas-agora-fe:3000`;
-- every other app (an app the user built in `/datapallas/_apps/flowkraft/xx-custom/<app-id>/`, the playgrounds, the examples, the tools
-  such as CloudBeaver) is `http://<container_name>:<port inside the container>`, both read in that app's `docker-compose.yml` under
-  `/datapallas/_apps/` (the port inside is the number after the last colon in `ports:`; `find /datapallas/_apps -name docker-compose.yml`
-  lists them all);
+- the DataPallas web UI: `echo $DP_API_URL` prints the server's API as my container reaches it; the web UI is the same address without
+  the `/api` at the end;
+- the Agora (its web page is the container `datapallas-agora-fe`) and every other app (an app the user built in
+  `/datapallas/_apps/flowkraft/xx-custom/<app-id>/`, the playgrounds, the examples, the tools such as CloudBeaver):
+  `http://<container_name>:<port inside the container>`, both read in that app's `docker-compose.yml` under `/datapallas/_apps/` (the port
+  inside is the number after the last colon in `ports:`; `find /datapallas/_apps -name docker-compose.yml` lists them all);
 - public sites are their normal `https://` address.
 
 An app answers only while it runs (the user starts it in DataPallas: Help & Support, Apps / Starter Packs / Extra Utils, the Apps tab). If

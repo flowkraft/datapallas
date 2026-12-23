@@ -8,98 +8,41 @@ description: >-
 
 # Troubleshoot CloudBeaver
 
-## When to Use This Skill
+For a CloudBeaver that is **broken, misconfigured or misses a connection** ("CloudBeaver doesn't have my connection",
+"I get a driver not found error"). Not for data questions ("my top 10 products?"): those I answer with SQL.
 
-Use this skill ONLY when CloudBeaver is **broken, misconfigured, or not working as expected**:
-- "CloudBeaver doesn't have my connection"
-- "I get a driver not found error"
+## How it runs
 
-## NOT for This Skill
+CloudBeaver is a web database manager that DataPallas runs as a **standalone app**, not part of the Agora. I read
+`/datapallas/_apps/cloudbeaver/docker-compose.yml` as it is today: the service and the container, the port its page is on
+(on the user's machine, `http://localhost:<that port>`), its network and its volumes.
 
-Do NOT use this skill for normal data work. If the user asks data questions like "Which are my top 10 products?" or "Show me revenue by month" — just answer the question directly using SQL knowledge and database skills. This skill is about fixing infrastructure, not querying data.
-
----
-
-## Architecture Overview
-
-CloudBeaver is a web database manager that DataPallas runs as a **standalone app** (its own docker-compose, not part
-of the Agora):
-- Compose file: `/datapallas/_apps/cloudbeaver/docker-compose.yml`, service `cloudbeaver`, container `rb-cloudbeaver`.
-  Its UI is at `http://localhost:8978` (the host port can be changed with `HOST_PORT`).
+What follows from it, and explains most complaints:
+- **It sees only its own workspace folder**, nothing else of the installation. Not the sample SQLite and DuckDB files, so
+  the `rbt-sample-*` connections cannot be opened in CloudBeaver; and not DataPallas's JDBC drivers: its drivers are
+  CloudBeaver's own.
+- **Inside it, `localhost` is CloudBeaver's own container.** A database in a container on the same Docker network is
+  reached by its container name.
 - The user starts and stops it in DataPallas: on a connection's screen, the apps menu lists **CloudBeaver (Database
   Manager)**.
-- **Its only volume is its workspace**: `workspace/` next to the compose file, mounted at
-  `/opt/cloudbeaver/workspace`. It sees nothing else of the installation: not the sample SQLite and DuckDB files
-  (`/datapallas/db/sample-northwind-*`), so the `rbt-sample-*` connections cannot be opened in CloudBeaver, and not
-  DataPallas's JDBC drivers: its drivers are CloudBeaver's own.
-- It is on the `datapallas` Docker network. Inside it, `localhost` is CloudBeaver's own container; a database
-  container on that network is reached by its container name.
 
----
+## "My DataPallas connection isn't in CloudBeaver"
 
-## Troubleshoot: CloudBeaver
+CloudBeaver keeps its own connections; DataPallas's do not appear there by themselves. I turn it into a copy-paste:
+1. I read the connection's `.xml` in `/datapallas/config/connections/<code>/`: the vendor, host, port, database, user
+   name, whether SSL is on.
+2. I give the user those values, and where they go: a **new connection** in CloudBeaver, the vendor's driver, the
+   values, a test, save. For a `localhost` host I give the name CloudBeaver can reach (above).
+3. **The password the user types themselves.** It is stored encrypted, and I never put a password into a reply.
 
-### When User Asks
-- "Can you help me configure my database into CloudBeaver?"
-- "How do I add my DataPallas connection to CloudBeaver?"
-- "My database is in DataPallas but I don't see it in CloudBeaver"
+What is already configured there: `find /datapallas/_apps/cloudbeaver/workspace -name data-sources.json`, and I read it.
+An empty workspace means CloudBeaver never ran, or no connection was added yet.
 
-### What I Can Do
+## Restarting it
 
-I can **read the DataPallas connection XML** and give the user the exact values to type into CloudBeaver's UI. This turns a guessing game into a 2-step copy-paste.
-
-### Step-by-Step Procedure
-
-**Step 1: I Read the Connection XML**
-
-I read `/datapallas/config/connections/db-<name>/db-<name>.xml` and extract:
-- Database type, host, port, database name
-- Username and password
-- Whether SSL is required
-
-**Step 2: User Opens CloudBeaver**
-
-Navigate to `http://localhost:8978`.
-
-**Step 3: User Creates the Connection (I dictate, they click)**
-
-1. Click **"New Connection"** → select the database driver (PostgreSQL, MySQL, etc.)
-2. Enter the values I extracted:
-   - **Host**: `<value from XML>`
-   - **Port**: `<value from XML>`
-   - **Database**: `<value from XML>`
-   - **Username**: `<value from XML>`
-   - **Password**: `<value from XML>`
-3. Click **"Test Connection"** → then **"Save"**
-
-### CloudBeaver's Workspace
-
-The workspace is a folder of the installation, which I see under `/datapallas`, so I can read
-`/datapallas/_apps/cloudbeaver/workspace/`. Once a connection was added in the UI, CloudBeaver lists its connections
-in a `data-sources.json` there; `find /datapallas/_apps/cloudbeaver/workspace -name data-sources.json` finds it, and I
-read it to see what is already configured. An empty workspace means CloudBeaver never ran, or no connection was added
-yet.
-
----
-
-## Restarting CloudBeaver
-
-I can't restart it myself: none of the Agora's containers can run Docker. I give the user the command, to run in the
-DataPallas installation folder:
+I can't: none of the Agora's containers can run Docker. The user stops and starts it from DataPallas's apps menu, or runs,
+in the DataPallas installation folder (the service's name is in the compose file):
 
 ```bash
 docker compose -f _apps/cloudbeaver/docker-compose.yml restart cloudbeaver
 ```
-
-or they stop and start it from DataPallas's apps menu (**CloudBeaver (Database Manager)**).
-
----
-
-## Quick Reference
-
-| Task | Location/Command |
-|------|------------------|
-| CloudBeaver UI | `http://localhost:8978` |
-| DataPallas connections | `/datapallas/config/connections/` |
-| CloudBeaver workspace | `/datapallas/_apps/cloudbeaver/workspace/` |
-| Restart (the user runs it) | `docker compose -f _apps/cloudbeaver/docker-compose.yml restart cloudbeaver` |

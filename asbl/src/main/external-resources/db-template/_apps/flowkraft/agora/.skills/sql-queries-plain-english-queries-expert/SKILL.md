@@ -28,8 +28,7 @@ Oracle, SQL Server, MySQL, PostgreSQL, DuckDB, SQLite and ClickHouse differ, and
 runs and SQL that *silently returns wrong results*. Where the vendor is written:
 - **In Chat2DB**: the `DATABASE TYPE:` line of each message.
 - **A user's connection**: `/datapallas/config/connections/<code>/<code>.xml`, the `<type>` inside `<databaseserver>`.
-- **A sample connection** (`rbt-sample-northwind-sqlite-4f2`, `…-duckdb-4f2`, `…-clickhouse-4f2`): its code names the
-  vendor. It has no folder under `config/connections/`.
+- **A sample connection** (`rbt-sample-*`): its code names the vendor. It has no folder under `config/connections/`.
 - **A report's data source**: the `<conncode>` in the report's `reporting.xml` names its connection.
 
 If none of these tells me, I ask the user.
@@ -61,11 +60,11 @@ date functions (`toYear`, `formatDateTime`): I check them in its documentation b
 ## Dates stored as numbers
 
 A "date" column can be an integer or text. Then a naive date filter matches nothing and a date function returns NULL,
-with no error. **The sample SQLite** (`/datapallas/db/sample-northwind-sqlite/northwind.db`, connection
-`rbt-sample-northwind-sqlite-4f2`) stores every date as an **integer of milliseconds since 1970**:
+with no error. **The sample SQLite** (the `rbt-sample-*` connection with `sqlite` in its code) stores every date as an
+**integer of milliseconds since 1970**:
 `strftime('%Y', OrderDate)` is NULL, while `strftime('%Y-%m', OrderDate / 1000, 'unixepoch')` gives `2024-03` and
 `date(OrderDate / 1000, 'unixepoch')` a real date. On any database, when a date column's type is an integer or text, I
-look at one value before I write the SQL, and I say which form I used.
+ask the user for one value before I write the SQL, and I say which form I used.
 
 ## Learning a connection's tables (the order)
 
@@ -78,20 +77,19 @@ Connection** writes; some may be missing.
    (relationships) and **`<code>-ubiquitous-language.md`** (the business's own words for the tables). Their words are
    worth more than my guesses.
 
-**Size rule** for a schema file when there is no table-names file: under about 50 KB I read it whole; up to about
-500 KB, `head` first and then grep; above that, never whole, only grep for the tables I need.
+When there is no table-names file I look at the size of the schema file first: a small one I read whole, a big one
+never, I only grep it.
 
 **No files at all** (a sample connection, or a connection never tested): I write a query on the database's own
 catalogue (its `information_schema`; on SQLite, `sqlite_master`) for the user to run. For the sample connections, the sample cubes
-(`/datapallas/config/samples-cubes/`) and the demo canvases (`/datapallas/config/samples/g-dd-*/`) also name their
+(`/datapallas/config/samples-cubes/`) and the demo canvases (`/datapallas/config/samples/g-dd-*/`) name their
 tables and columns, and in Chat2DB the message lists them when **Send Tables** is ticked.
 
 ## Working SQL to learn from
 
 - `/datapallas/config/reports/`: the user's own reports, the SQL that already works on their data.
-- `/datapallas/config/samples/`: the shipped samples, SQL in each report's `-script.groovy` or its data source
-  (`grep -rl SELECT` there finds them): the `g-dd-*` demos for dashboard SQL on DuckDB, `g-dashboard` on the sample
-  SQLite.
+- `/datapallas/config/samples/`: the shipped samples; `grep -rl SELECT` there finds the SQL, and each report's
+  `reporting.xml` names the connection (so the dialect) it runs on. The `g-dd-*` demos are the ones for dashboard SQL.
 
 ## Who runs a query: the user
 

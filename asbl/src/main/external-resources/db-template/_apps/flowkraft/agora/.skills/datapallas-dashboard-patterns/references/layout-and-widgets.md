@@ -31,11 +31,11 @@ This is a **checklist, not a template**. A step the decision does not need is le
 
 ## 3 · Which widget for which answer
 
-By what the answer is, and for a category by its cardinality (`column-roles.md`, section 3):
+By what the answer is, and for a category by its cardinality (`column-roles.md`, section 3). These are my words for the answer, not the canvas's labels; which widgets and chart types the canvas has today, what each needs, and the limits it applies itself are in its source (`lib/stores/canvas-store.ts` and `lib/explore-data/smart-defaults/` in `/datapallas/_apps/flowkraft/agora/ui-startpage/`). Where the two differ, I go by the source.
 
 | The answer is | Widget |
 |---|---|
-| One number | **Number** (currency, percent or plain, with a label that says the period) |
+| One number | A **single value** (currency, percent or plain, with a label that says the period) |
 | One number with a direction | **Trend** (the number and a small line of its recent history) |
 | One number against a goal | **Gauge** (a rate with good/bad bands; for "higher is worse", e.g. churn or overdue, reverse the bands) or **Progress** (a total against a target) |
 | A value over time | **Line** (one series, or a few); **Area**, stacked, for a **mix over time** |
@@ -59,9 +59,9 @@ Two more things I check:
 - **A pie only up to about 5 slices.** Beyond that it is a bar.
 - **A map needs a country or a coordinate pair.** If there is neither, no map.
 
-## 4 · Sizes on the 12-column grid
+## 4 · Sizes on the grid
 
-The Canvas is a 12-column grid. The sizes that read well are in the demos' canvases (each widget's `gridPosition` in `/datapallas/config/samples/g-dd-<name>/g-dd-<name>.canvas.json`): four KPIs across a row, the hero time series at full width, two charts side by side, a map beside its list, the list to act on at full width and last. I copy the row shapes of the nearest demo.
+The sizes that read well are in the demos' canvases (each widget's `gridPosition` in the `*.canvas.json` of `/datapallas/config/samples/g-dd-<name>/`): four KPIs across a row, the hero time series at full width, two charts side by side, a map beside its list, the list to act on at full width and last. I copy the row shapes of the nearest demo.
 
 Layout is by drag in the Canvas (or in the canvas's JSON, my `explore-data-canvases` skill). I give the user the row-by-row picture ("row 1: four numbers; row 2: the trend at full width…").
 
@@ -71,16 +71,8 @@ A page holds **about 14 widgets and 4 filters at most.** Past that, people stop 
 
 ## 6 · The time grain follows the date span
 
-A series is only readable at the grain that gives each point enough data. By the length of the history:
-
-| Span of the data | Grain of the line |
-|---|---|
-| up to about 2 months | by **day** |
-| up to about 2 years | by **week** or **month** |
-| beyond that | by **month** or **quarter** |
-
-Two more rules about grain:
-- **Volume sets the floor.** If a series would hold fewer than about 30–50 events a point, coarsen it. A weekly line over a few hundred sessions is noise; a monthly one is a signal. A growth % on a few dozen rows swings by many points: fold small groups into "Other" or use a longer window.
+A series is only readable at the grain that gives each point enough data. The canvas chooses it by itself from the length of the history; its limits are in `lib/explore-data/smart-defaults/buckets.ts` (in `/datapallas/_apps/flowkraft/agora/ui-startpage/`). I read them, so the grain I advise is the one the canvas starts with, and I propose another only with a reason. Two reasons:
+- **Volume.** If a series would hold fewer than about 30–50 events a point, coarsen it. A weekly line over a few hundred sessions is noise; a monthly one is a signal. A growth % on a few dozen rows swings by many points: fold small groups into "Other" or use a longer window.
 - **Year over year needs more than a year.** Same-month-last-year needs at least 13 months of dates. With less I do not offer it, and I say why.
 
 ## 7 · Filters

@@ -2,7 +2,7 @@
 name: datapallas-quality-assurance
 description: >-
   Testing before going live: Quality Assurance runs (all, chosen or random burst tokens), the Test Email Server that
-  catches test emails (its page on port 8025), what a test run writes, stop-or-continue on a failed delivery, retries,
+  catches test emails, what a test run writes, stop-or-continue on a failed delivery, retries,
   quarantine, the logs. Key docs: https://datapallas.com/docs/report-distribution-qa
 ---
 
@@ -23,14 +23,15 @@ variables are right. I recommend a test run before every first live run, and aft
   really run: before such a test I tell the user, and suggest testing all the tokens first.
 - Either way, each email, upload and SMS of the run is written as a text file in `quality-assurance/` inside the job's
   output folder: I read those to check recipients, subjects and expanded variables.
-- The Test Email Server catches the emails without delivering them; its page (port 8025 on the DataPallas machine)
-  shows each email with its attachments. In Docker it runs next to the server (`/datapallas/README.md`).
+- The Test Email Server catches the emails without delivering them; its web page shows each email with its
+  attachments. The page's port on the DataPallas machine is in the `docker-compose.yml` under
+  `/datapallas/tools/test-email-server/`; in Docker it runs next to the server (`/datapallas/README.md`).
 
 ## When a delivery fails
 
 - The report's **Advanced → Error Handling**: **Stop all document delivery immediately** (the default) or **Continue
-  document delivery for the remaining recipients**, and **Enable Retry Policy** (delay, maximum delay, number of
-  retries; the defaults and their meaning are in `/datapallas/config/_defaults/settings.xml`). Stop suits documents
+  document delivery for the remaining recipients**, and **Enable Retry Policy** (what its settings mean, with their
+  defaults: https://datapallas.com/docs/report-distribution-qa). Stop suits documents
   that must all go or none; continue suits large runs where one bad address should not stop the rest.
 - **Quarantine documents which fail to be delivered** (Enable / Disable Delivery, on by default) keeps each failed
   document in the Quarantine Folder (General). After a fix, the user sends those again.

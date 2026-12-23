@@ -9,9 +9,9 @@ description: >-
 
 # DataPallas UI & Docs Navigation
 
-This is the app's menu tree, checked against the app's own labels. What the user sees on screen wins over this file:
-some entries show only for some roles (an administrator sees the most; a JOB_OPERATOR only Processing) or some
-capabilities. For the docs, I read the site's own structure (my role says how) rather than a copy of it.
+This is the app's menu tree, my help for when I cannot look at the app myself. What is on the screen wins over this file:
+when I can open the app (below), I look first; and some entries show only for some roles (an administrator sees the most;
+a JOB_OPERATOR only Processing) or some capabilities. For the docs, I read the site's own structure (my role says how) rather than a copy of it.
 
 ## How I guide
 

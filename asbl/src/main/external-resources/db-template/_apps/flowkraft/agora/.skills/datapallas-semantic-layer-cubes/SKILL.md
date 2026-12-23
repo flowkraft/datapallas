@@ -36,23 +36,20 @@ one, the user clicks **Duplicate**, which makes an editable copy of their own.
 
 ## Where cubes live on disk
 
-- **The sample cubes**: `/datapallas/config/samples-cubes/<domain>/`, one folder per business domain: `northwind/`,
-  `dashboard-demos/` (the `dd-*` cubes behind the demo dashboards), and the domains of the cube demo data
-  (`crm-sales/`, `customer-support/`, `retail-ecommerce/`, `transport-logistics/`, `erp-finance/`, `education/`, …). I
-  list the folder rather than trust a list.
+- **The sample cubes**: `/datapallas/config/samples-cubes/<domain>/`, one folder per business domain, the cubes behind
+  the demo dashboards among them. I list the folder to see which there are.
 - **One cube = three files** named after it: `<name>-cube-config.groovy` (the Cube DSL), `<name>-cube.xml` (its name,
   description and the connection it runs on, `<connectionId>`) and `<name>-hints.json` (ready-made questions it
-  answers). The connection differs per cube: some sample cubes run on the sample SQLite, most on the sample DuckDB.
-  I read `<connectionId>` before I write SQL for a cube, since the dialect follows it.
-- **Named cubes**: most sets hold one unnamed `cube { }`, whose id is `<name>`. A set can also hold several named
-  cubes, `cube('customer-invoices') { }` and `cube('customer-payments') { }` in `erp-finance/customer-billing-*`: its
-  `-cube.xml` then has a `<cubes>` root with one `<cube>` per named cube (its `<cubeName>`, name, description,
-  connection), and every hint in its `-hints.json` names its cube in `query.cubeName`. Each named cube is still its
-  own cube in the UI, with its name as its id.
-- **The user's own cubes**: `/datapallas/config/cubes/<cube-id>/`, as `cube.xml` + `<cube-id>-cube-config.groovy`.
+  answers). The connection differs per cube: I read `<connectionId>` before I write SQL for a cube, since the dialect
+  follows it.
+- **Named cubes**: most sets hold one unnamed `cube { }`, whose id is `<name>`. A set can also hold several named ones
+  (`cube('<cube-name>') { }`; `grep -rl "cube('" /datapallas/config/samples-cubes` finds the samples): its `-cube.xml` and
+  its hints then name each cube. Each named cube is still its own cube in the UI, with its name as its id.
+- **The user's own cubes**: `/datapallas/config/cubes/<cube-id>/`, as `cube.xml` + `<cube-id>-cube-config.groovy`
+  (the folder is there once the first one was made).
   DataPallas looks in `config/cubes/` first, then in the read-only `config/samples-cubes/`. I read either the same way.
-- **Cubes inside a published dashboard**: `/datapallas/config/samples/g-cube-country-sales/` and `g-cube-stories/`,
-  with their templates in `/datapallas/samples/reports/cubes/`.
+- **Cubes inside a published dashboard**: the `g-cube-*` folders in `/datapallas/config/samples/`, with their templates in
+  `/datapallas/samples/reports/cubes/`.
 
 ## Writing the DSL
 
@@ -110,11 +107,5 @@ right (no joins, no aggregations, no renames).
 
 ## Docs
 
-- Overview: https://datapallas.com/docs/semantic-layer
-- Your first cube: https://datapallas.com/docs/semantic-layer/quickstart
-- Cube DSL reference: https://datapallas.com/docs/semantic-layer/dsl-reference
-- AI-drafted cubes: https://datapallas.com/docs/semantic-layer/ai
-- Embedding cube widgets: https://datapallas.com/docs/semantic-layer/embedding
-- Database connections (below the cube): https://datapallas.com/docs/data-exploration/database-connections
-- Explore Data canvas (uses cubes): https://datapallas.com/docs/data-exploration/canvas
-- Dashboards (use cubes): https://datapallas.com/docs/bi-analytics/dashboards
+https://datapallas.com/docs/semantic-layer and the pages of its section (the first cube, the DSL reference, AI-drafted
+cubes, embedding).

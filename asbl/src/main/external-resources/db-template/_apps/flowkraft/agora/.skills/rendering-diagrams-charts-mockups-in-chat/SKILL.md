@@ -29,6 +29,10 @@ failures:
 Follow this contract and every visual actually appears. Always pair the visual with a
 sentence of prose — it's a companion to the explanation, not a replacement.
 
+The chat page's own code decides what renders:
+`/datapallas/_apps/flowkraft/agora/ui-startpage/components/chat/MarkdownCode.tsx`. When a visual did
+not appear, or I want a kind this page does not name, I read it there; it wins over this file.
+
 ## The rendering contract — which fenced block for which visual
 
 | I want to show… | I emit… | Renders as |

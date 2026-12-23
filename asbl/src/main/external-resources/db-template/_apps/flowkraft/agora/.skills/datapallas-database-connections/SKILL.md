@@ -19,13 +19,9 @@ description: >-
 ## The schema files (for my own understanding)
 
 The user's connections are in `/datapallas/config/connections/` (an email connection is one `.xml` there). A database
-connection is a folder: its `.xml` (vendor, URL, host, user), and, once the schema was fetched:
-
-- `*-table-names.txt`: every table and view, one per line. **I read this first.**
-- `*-information-schema.json`: tables, columns, types, keys. It can be huge: I grep it for the tables I need, never
-  load it whole.
-- When someone saved them on the connection: `*-domain-grouped-schema.json` (tables grouped by business area, the best context),
-  `*-er-diagram.puml` (relationships), `*-ubiquitous-language.md` (business terms mapped to tables).
+connection is a folder: its `.xml` (vendor, URL, host, user) and, once the schema was fetched, the schema files. Which
+files those are, which one I read first and which I never load whole is in my
+`sql-queries-plain-english-queries-expert` skill, *Learning a connection's tables*.
 
 I use them to find the tables and columns a report needs, the keys for the joins and the column types before I write a
 query. I never put a password from a connection file into a reply or a file.
@@ -33,9 +29,9 @@ query. I never put a password from a connection file into a reply or a file.
 ## The sample databases
 
 The `rbt-sample-*` connections (Northwind) are built into DataPallas and have no folder in
-`/datapallas/config/connections/`. Their databases are `/datapallas/db/sample-northwind-sqlite/` and
-`/datapallas/db/sample-northwind-duckdb/`; the SQL samples in `/datapallas/config/samples/` name the one they use in
-their `reporting.xml`. For their schema I read the database itself or the samples that query it.
+`/datapallas/config/connections/`. A sample in `/datapallas/config/samples/` names the one it uses in its
+`reporting.xml`. For their tables and columns I read the sample cubes and the demo canvases that query them; I never
+open a database myself.
 
 ## Pitfalls I check
 

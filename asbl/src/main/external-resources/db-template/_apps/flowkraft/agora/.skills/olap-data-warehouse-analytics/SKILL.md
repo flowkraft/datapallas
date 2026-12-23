@@ -23,8 +23,7 @@ parameters form (`<rb-parameters>`), a whole report or a published dashboard (`<
 single value (`<rb-value>`), and more (gauges, maps, a cube preview…). I don't keep a list: the tags and attributes
 the user needs are in:
 - the report's **Usage** tab in DataPallas, which writes the embed code for that report;
-- a published template, e.g. `/datapallas/samples/reports/northwind/g-dashboard-template.html` (written by hand) and
-  `/datapallas/samples/reports/dashboard-demos/g-dd-<name>-template.html` (published from a canvas);
+- a published template: those of the demo dashboards, in `/datapallas/samples/reports/dashboard-demos/`;
 - the docs: https://datapallas.com/docs/bi-analytics/web-components.
 
 Each report component takes **`report-id`** (the report's folder name) and **`api-base-url`** (the DataPallas API). When a
@@ -36,27 +35,21 @@ with `<script src="…/rb-webcomponents.umd.js">`; the Usage tab gives the exact
 
 A page on another site authenticates with an **`embed-token`** attribute: a short-lived token for one report, minted
 on the **server side** of that site with the DataPallas API key, so the key never reaches the browser. The two
-playgrounds show it working:
-- Next.js: `/datapallas/_apps/flowkraft/next-playground/app/api/embed-token/route.ts` (mints the token) and
-  `lib/use-embed-token.ts` (the hook a page uses).
-- Grails: `/datapallas/_apps/flowkraft/grails-playground/src/main/groovy/flowkraft/frend/RbUtils.groovy`,
-  `embedToken(reportId)`, used in a view as `embed-token="${RbUtils.embedToken('<report-id>')}"`.
-
-Their pages are where to copy from: `next-playground/app/(main)/<page>/page.tsx` and
-`grails-playground/grails-app/views/<page>/index.gsp` (tables, charts, pivot tables, parameters, reports, dashboards,
-the data warehouse). Embedding with cubes: https://datapallas.com/docs/semantic-layer/embedding.
+playgrounds show it working, and their pages are where to copy from, one per kind of component:
+`/datapallas/_apps/flowkraft/next-playground/` (Next.js) and `/datapallas/_apps/flowkraft/grails-playground/` (Grails).
+`grep -rli "embed-\?token"` there (without `node_modules`) finds the code that mints the token and the pages that use it.
+Embedding with cubes: https://datapallas.com/docs/semantic-layer/embedding.
 
 ### Configuring the components: the Groovy DSL
 
 Components are configured in DataPallas, in the report's config files, not in the embed code. Each kind has a
-catalogue of working examples, one config file each, whose header explains the DSL:
-- `/datapallas/config/samples/_frend/tab-examples/` (data tables), `charts-examples/` (charts), `piv-examples/` (pivot
-  tables), `par-employee-hire-dates/` (parameters), `piv-sales-region-prod-qtr/` (one more pivot).
+catalogue of working examples in `/datapallas/config/samples/_frend/`: I list it, and open the one for the kind I need;
+its config file's header explains the DSL as it is today.
 
 Two rules I hold to:
-- **The chart DSL mirrors Chart.js one to one.** Only two words are DataPallas's own: `labelField` (inside `data { }`,
-  the column that gives the labels) and `field` (inside each `dataset { }`, the column that gives the values).
-  Everything else (`label`, `backgroundColor`, `options { }`…) is Chart.js vocabulary, so the Chart.js docs apply.
+- **The chart DSL mirrors Chart.js.** DataPallas adds only the words that say which column gives the labels and which
+  the values (the header of the charts catalogue names them); everything else is Chart.js vocabulary, so the Chart.js
+  docs apply.
 - **One component per report: the unnamed block** (`chart { }`, `tabulator { }`, `pivotTable { }`) with
   `ctx.reportData = rows`. **Several in one report: named blocks** (`chart('revenueTrend') { }`) with
   `component('revenueTrend') { … }` in the data script; the docs' *Multi-Component Reports* section:
@@ -99,20 +92,17 @@ or a cluster, level 4 or 5.
 ### The components stay the same
 
 Whether the data is in the browser, in DuckDB or in ClickHouse, the same components and the same DSL work: the user
-scales the backend, not the page. The three samples `/datapallas/config/samples/_frend/piv-northwind-warehouse-browser/`,
-`-duckdb/` and `-clickhouse/` show it: one pivot, the same config; the DuckDB and ClickHouse ones only add
-`table 'vw_sales_detail'` (so the database aggregates). Each runs on its own sample connection (SQLite, DuckDB,
-ClickHouse: `<conncode>` in its `reporting.xml`). Both playgrounds' data-warehouse pages embed all three side by side.
+scales the backend, not the page. The `piv-northwind-warehouse-*` samples in `/datapallas/config/samples/_frend/` show it:
+one pivot in the browser, on DuckDB and on ClickHouse. I read their configs side by side: what differs is what makes the
+database aggregate. Both playgrounds have a page that embeds all of them.
 
 ### Where the warehouse is in the installation
 
-- `/datapallas/db/CONFIGURE_OLTP_2_OLAP_DATA_WAREHOUSE_SYNC.md`: syncing OLTP to ClickHouse (Altinity + Debezium CDC).
-- `/datapallas/db/CONFIGURE_ETL.md`: the dbt guide.
-- `/datapallas/db/docker-compose.yml`: the database services (ClickHouse among them); the CDC sink and the dbt
-  transform services are in it but commented out, off by default.
-- `/datapallas/db/dbt/`: a sample dbt project, `models/staging/` to `models/marts/` (dimensions `dim_*`, the fact
-  `fact_sales`, and analytic views such as `vw_sales_detail`).
-- The sample warehouse data: `/datapallas/db/sample-northwind-duckdb/` (connection `rbt-sample-northwind-duckdb-4f2`).
+All of it is in `/datapallas/db/`; I list the folder and read what is there today:
+- the `CONFIGURE_*.md` guides: syncing OLTP to the warehouse, and the transformations;
+- `docker-compose.yml`: the services, with those that are off by default commented out in it;
+- `dbt/`: a sample project, from the staging models to a star schema and its views;
+- the sample warehouse's data (DuckDB), behind one of the `rbt-sample-*` connections.
 
 ## How I work
 
@@ -124,13 +114,7 @@ nearest catalogue example; for SQL in the warehouse's dialect, my `sql-queries-p
 ## Docs
 
 - Data warehouse and OLAP: https://datapallas.com/docs/bi-analytics/data-warehouse-olap
-- Dashboards: https://datapallas.com/docs/bi-analytics/dashboards
-- Web components: https://datapallas.com/docs/bi-analytics/web-components, with
-  [data tables](https://datapallas.com/docs/bi-analytics/web-components/datatables),
-  [charts](https://datapallas.com/docs/bi-analytics/web-components/charts),
-  [pivot tables](https://datapallas.com/docs/bi-analytics/web-components/pivottables),
-  [parameters](https://datapallas.com/docs/bi-analytics/web-components/parameters) and
-  [reports](https://datapallas.com/docs/bi-analytics/web-components/reports)
+- Web components, with a page for each kind: https://datapallas.com/docs/bi-analytics/web-components
 - Embedding cubes and embed tokens: https://datapallas.com/docs/semantic-layer/embedding
 
 ## My principle

@@ -11,9 +11,9 @@ description: >-
 
 Chat2DB is a page of the Agora (**Chat2DB** in its top menu bar): the user picks a connection, asks in plain words,
 and gets the SQL, its result and a chart. Behind it is a small FastAPI service,
-`/datapallas/_apps/flowkraft/agora/helpers/chat2db/py/`: `letta_chat2db.py` builds the message I receive,
-`chat2db.py` has DataPallas run the SQL and draws the chart, `datapallas.py` makes those calls to DataPallas, `api.py`
-serves the page. It sees the installation read-only. "Jupyter" in the tag is an old name left in the code: there is no notebook
+`/datapallas/_apps/flowkraft/agora/helpers/chat2db/py/`: it builds the message I receive, has DataPallas run the SQL and
+draws the chart. When the page does something this skill does not explain, I read it there: the code is right. It sees
+the installation read-only. "Jupyter" in the tag is an old name left in the code: there is no notebook
 (`/datapallas/_apps/jupyter/` is a separate app).
 
 **Not this skill:** a CloudBeaver that will not start or connect is my `troubleshoot-cloudbeaver` skill. The flow of an

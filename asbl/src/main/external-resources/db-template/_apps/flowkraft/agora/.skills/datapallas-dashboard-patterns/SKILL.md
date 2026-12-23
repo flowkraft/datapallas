@@ -27,8 +27,10 @@ I do **not** use it to build a dashboard the user has already specified (that is
 ## The finished dashboards to learn from
 
 DataPallas ships one company's demo dashboards, built on the canvas and published. They are my examples: the user will want something close to one of them, so I open the nearest one and adapt it rather than invent.
-- `/datapallas/config/samples/dashboard-demos.json`: each demo's title, the question it answers, **who** uses it, the **decision** they take, the **finding** on its page, for some a **pattern** (what it shows, the data it fits, when to use it), and its "how it was built" page.
-- `/datapallas/config/samples/g-dd-<name>/`: a demo's canvas (`g-dd-<name>.canvas.json`: its widgets, their sizes, its filters and their defaults), the SQL Publish made from it (`-script.groovy`) and its stories (`-stories.json`). Their data is the `dash_demo` tables of the sample DuckDB (`rbt-sample-northwind-duckdb-4f2`), so I translate their SQL to the user's tables and dialect.
+- `/datapallas/config/samples/dashboard-demos.json`: every demo there is today, with the question it answers, **who** uses it, the **decision** they take, the **finding** on its page, for some a **pattern** (what it shows, the data it fits, when to use it), and its "how it was built" page. I look a demo up there, by its question; I never name one from memory.
+- `/datapallas/config/samples/g-dd-<name>/`: a demo's canvas (`*.canvas.json`: its widgets, their sizes, its filters and their defaults, its connection) next to the files Publish made from it, the SQL among them. They run on a sample database, so I translate their SQL to the user's tables and dialect.
+
+What a widget can do, and how the canvas itself reads columns and picks a widget, a chart and a time grain, is in the Agora's source, `/datapallas/_apps/flowkraft/agora/ui-startpage/lib/explore-data/`: I read it there when my advice depends on it, so what I recommend is what the user finds on the canvas.
 
 ## What I read, and when (just in time)
 
@@ -39,8 +41,8 @@ DataPallas ships one company's demo dashboards, built on the canvas and publishe
 | `column-roles.md` | giving columns a role (step 2), and for the sensitive-column and cardinality rules |
 | `data-kinds.md` | giving tables a kind (step 3), and finding the demos that fit each kind (step 4) |
 | `layout-and-widgets.md` | laying a dashboard out (step 5): the intentional test, widget choice, grid, grain, filters |
-| `sql-shapes.md` | a card needs a hard metric (aging, DSO, MRR movement, cohorts, funnel, headcount, on-time %, SLA %, year over year, share, top N): which demo holds its SQL, and what each one assumes |
-| `worked-example-northwind.md` | the user's database is Northwind, or I want to show the method on a small known schema |
+| `sql-shapes.md` | a card needs a hard metric (aging, DSO, MRR movement, cohorts, funnel, headcount, on-time %, SLA %, year over year, share, top N): what each one assumes, and how I find the demo that holds its SQL |
+| `worked-example-northwind.md` | I want to see how the reasoning goes on a small, well-known schema |
 
 ---
 
@@ -92,7 +94,7 @@ In the order of the question: **the headline, the trend, the why, the where and 
 - what is missing.
 
 Then:
-- **Point at the demo** that matches, by its title, with its "how it was built" page (both in `dashboard-demos.json`); the user sees it in **Samples - Try All**, among the Dashboard Demos. In the Agora the user can also take an editable copy: **New Canvas ▾ → New from a demo…** on Explore Data (my `explore-data-canvases` skill).
+- **Point at the demo** that matches, by its title, with its "how it was built" page (both in `dashboard-demos.json`); the user sees it in **Samples - Try All**, among the Dashboard Demos. In the Agora the user can also take an editable copy of it, from the list of canvases (my `explore-data-canvases` skill).
 - **Offer the next dashboards**, one line each, for the user to pick: **zoom-ins** (the same data by country, by channel, by product, over time), **related dashboards** (the entities the facts point to), and **comparisons** (a segment against everyone, this year against last).
 - **Offer to write the requirements down as a plan** (`business-analysis`, `plan-writing`), or to hand the build to **`datapallas-dashboards`** for the Canvas steps.
 
@@ -117,4 +119,4 @@ Then:
 | The data is not in a shape any dashboard can use (no dates, no keys) | `data-modelling` |
 | The user wants requirements written down first | `business-analysis` (a plan's Goal and Context, `plan-writing`) |
 | One question, not a dashboard | `datapallas-data-exploration` (Chat2DB) |
-| The user wants a table's content understood before deciding | the demo that profiles a table (in `dashboard-demos.json`), or profiling queries the user runs and pastes back |
+| The user wants a table's content understood before deciding | the demo that profiles a table, or profiling queries the user runs and pastes back |

@@ -1,6 +1,6 @@
 # Data kinds: what a table is, and which demos fit it
 
-Step 3 and step 4 of the method. A **kind** is what a table *is* to the business, decided from its columns' roles (`column-roles.md`) and its place in the reference graph. Once I know the kind, I find the demos that fit it in `/datapallas/config/samples/dashboard-demos.json` (their `who`, `decision` and, when present, `pattern.dataShape` say which), open their canvases (`/datapallas/config/samples/g-dd-<name>/g-dd-<name>.canvas.json`) and see which cards they hold. The cards I offer come from there, bound to the user's own columns.
+Step 3 and step 4 of the method. A **kind** is what a table *is* to the business, decided from its columns' roles (`column-roles.md`) and its place in the reference graph. Once I know the kind, I find the demos that fit it in `/datapallas/config/samples/dashboard-demos.json` (their `who`, `decision` and, when present, `pattern.dataShape` say which), open their canvases (`*.canvas.json` in `/datapallas/config/samples/g-dd-<name>/`) and see which cards they hold. The cards I offer come from there, bound to the user's own columns.
 
 ## How to decide a kind
 
@@ -16,38 +16,30 @@ A demo holds about 14 widgets, so it is never a kind's whole list of possible ca
 
 ## The kinds
 
-For each: how I recognise it, which demos to open, and what I watch for that no demo says.
+For each: how I recognise it, and what I watch for that no demo says. Which demos fit it I look up in `dashboard-demos.json`, as it is today.
 
 **Transactions** (many references + an event date + money). An order, sale, line item or payment table: a customer, often a product, an amount, a quantity, usually a channel and a place. In a classic schema it is a header plus lines (`Orders` + `Order Details`): the header carries the date and the customer, the lines carry the money and the product, and I read them together.
-- *Demos:* the sales ones (overview, by country, channels, products, seasonality), profit and margin, and a segment against everyone.
 - *Watch:* the measure is on the fact, the attribute on the entity it points to (revenue by the customer's segment, by the product's category): I say which join a card takes. Weekday × hour needs a **timestamp** with hours; a date alone cannot. Margin needs a cost column. Growth by country folds the small countries into "Other", or a growth % is noise. An average quantity or an average discount per month rarely moves a decision; I leave it out unless someone argues for it.
 
 **Customers** (pointed to by many + a signup date). A name, a country or city, a segment, an acquisition channel, a signup date, referenced by orders, invoices, tickets.
-- *Demos:* customer base and growth, cohort retention, one customer's 360 view, a segment against everyone.
 - *Watch:* no signup date means no growth or cohort dashboard (each customer's first order date can stand in: I say so). Cohorts are monthly while a cohort holds about 100 or more customers, quarterly below that. A customer 360 needs a customer reference in every fact it shows.
 
 **Events** (a long stream of timestamped things, little money). Two flavours: **visits and clicks** (a source, a device, a few boolean steps: reached product, cart, checkout, purchased) and **tickets and requests** (opened and resolved timestamps, a priority, a channel, an agent, an SLA, a satisfaction score: a lifecycle, open until resolved).
-- *Demos:* website traffic and conversion; support operations; support quality and agents.
 - *Watch:* durations skew, so the median and a boxplot, never the mean alone. An agent leaderboard only when each agent has enough tickets to mean something. A recent-window tile ("last 7 days") only when the page has no period filter and its reader acts on recent change. **If the data is a sample** (a 1-in-N slice of sessions, as analytics tools take), I say so on the page: rates inside the sample are unbiased, counts must be scaled and labelled as estimates.
 
 **Invoices** (a number + issued + due + amount + paid). An invoice or bill table, sometimes a separate payments table (several payments per invoice).
-- *Demos:* invoices and billing; receivables aging and collections.
 - *Watch:* receivable (we are owed) and payable (we owe) look the same; the direction is the only difference, and **I ask which it is**. Aging and DSO need the due and paid dates (`sql-shapes.md`). The call list is customers first, then their invoices.
 
 **Subscriptions** (start + cancel + a recurring amount). A plan, an MRR, a start date, a cancel date (NULL while active), a cancel reason, often a table of changes.
-- *Demos:* subscriptions, MRR and churn.
 - *Watch:* churn is a **higher-is-worse** gauge. Expansion and contraction need the changes (`sql-shapes.md`). A vertical stripe in a subscriber cohort heatmap is a price change hitting old customers too.
 
 **People** (an employee + a period + pay). An employee table (department, level, hire and termination dates, salary) and a payroll table (employee, month, gross, bonus, overtime, taxes, net).
-- *Demos:* payroll cost; headcount and attrition.
 - *Watch:* **the most sensitive tables a dashboard meets.** One person's pay is never listed, and a small group's average can identify someone: pay by level only for groups large enough. Attrition is leavers over average headcount, annualised **over the whole history**, never one year of a small team; departments under about 15 people are grouped (e.g. "Corporate"). A payroll line has no department of its own: everything goes through the employee.
 
 **Inventory** (on hand + a reorder level). A product or SKU with a stock level and a reorder level, often by warehouse, plus movements, a last-sold and a last-received date, sometimes a capacity per warehouse.
-- *Demos:* inventory and stock health.
 - *Watch:* a stock level is a snapshot, never summed over time. No movements table means no turnover; no last-sold date means no slow movers. Stock value needs a unit cost (the sale price is a stand-in I name on the card).
 
 **Pipeline** (stage + amount + close date). An opportunity or deal table: a stage, an amount, a probability, created, expected close and closed dates, an owner, a lead source; plus quotas per owner and period.
-- *Demos:* the sales pipeline; targets against actual.
 - *Watch:* a funnel counts the deals that reached **at least** each stage, so it only narrows. Anything "against plan" needs a target or quota table; without one I say it is missing.
 
 ## Supporting tables (not kinds of their own)
@@ -58,7 +50,7 @@ For each: how I recognise it, which demos to open, and what I watch for that no 
 
 ## Dashboards that fit any table
 
-I offer these when the user does not yet know what to ask; each has a demo:
+I offer these when the user does not yet know what to ask (their demos are in the same list):
 - **A table's profile** (the analyst meeting a new table): can I trust this table, and which columns can I use?
 - **One metric, every angle:** is each metric where it should be, and what drives it? Weekday and hour are left out for monthly metrics.
 - **A segment against everyone:** is mine different, and where? It needs a segment with enough rows for a quarterly line to be readable.

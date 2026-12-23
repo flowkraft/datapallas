@@ -16,13 +16,13 @@ The shared rules (UI first, the exact labels, the defaults) are in my `datapalla
 - A report generates when its **Report Generation & Dashboards** capability is ticked (Configuration → Reports,
   Connections & Cubes → Reports). Its left menu then has **Reporting**: data source, parameters, template, output.
 - On disk: `/datapallas/config/reports/<id>/reporting.xml` next to its `settings.xml`;
-  `/datapallas/config/_defaults/reporting.xml` explains every option.
+  `/datapallas/config/_defaults/reporting.xml` has the default of every option. What an option does: the docs, and a
+  sample that uses it (`grep -rl` its name in `/datapallas/config/samples/`).
 - The user runs it from Processing → **Generate Reports**.
 
 ## Where I start
 
-The generation samples are the `g-*` folders in `/datapallas/config/samples/`, named `g-<source>2<output>`
-(`g-csv2pdf`, `g-sql2htm-cst-stmt`, `g-scr2htm-cross`, ...). Their data and templates are in
+The generation samples are the `g-*` folders in `/datapallas/config/samples/`, named `g-<source>2<output>`. Their data and templates are in
 `/datapallas/samples/reports/`; the template gallery, with readmes and AI instructions, is
 `/datapallas/templates/gallery/` (https://datapallas.com/docs/report-generation/template-gallery). JasperReports:
 `/datapallas/config/samples-jasper/`, and `/datapallas/config/reports-jasper/README.md` for dropping in existing

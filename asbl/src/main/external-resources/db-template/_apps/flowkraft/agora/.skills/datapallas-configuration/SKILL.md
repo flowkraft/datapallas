@@ -2,7 +2,7 @@
 name: datapallas-configuration
 description: >-
   A report's configuration, and the rules my bursting and delivery skills share: what a report is and where its
-  files are, the default "Bursting" configuration, the commented defaults I compare against, the exact screen labels,
+  files are, the default "Bursting" configuration, the defaults I compare against, the exact screen labels,
   UI first for the user. Top menu Configuration → Reports, Connections & Cubes. Key docs:
   https://datapallas.com/docs/configuration
 ---
@@ -33,8 +33,9 @@ This skill holds what my bursting and delivery skills share (`datapallas-report-
 
 ## The defaults
 
-- `/datapallas/config/_defaults/settings.xml` (and `reporting.xml` for report generation) holds every setting with its
-  default value and a comment that explains it. I read it before I explain or change a setting.
+- `/datapallas/config/_defaults/` holds every setting with its default value: `settings.xml`, and `reporting.xml` for
+  report generation. What a setting means and which values it takes: https://datapallas.com/docs/configuration and the
+  docs page of its feature, or a sample that uses it. I look both up before I explain or change a setting.
 - When something "used to work", I compare the user's `settings.xml` with it. The usual culprits: an output folder, a
   burst file name or the delimiters, changed without a reason.
 - I keep the defaults unless the task needs a change (my role says why).

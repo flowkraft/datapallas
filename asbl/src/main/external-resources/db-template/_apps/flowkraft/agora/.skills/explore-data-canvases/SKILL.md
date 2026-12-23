@@ -6,13 +6,13 @@ description: >-
   one, change one's widgets or settings. Use when the user, on a canvas or about one, asks me to build or change a
   dashboard's canvas. Publishing stays the user's button; before it the canvas is the dashboard, after it the code may be (how I
   tell, and where a change goes). Also: the dashboard demos DataPallas ships (where they are,
-  how a user starts from one, what to learn from them) and the canvas screen's map, to guide the user click by click.
-compatibility: python3; DataPallas running (its backend on port 9090).
+  how a user starts from one, what to learn from them) and where the canvas screen's source is, to guide the user click by click.
+compatibility: python3; DataPallas running.
 ---
 
 # Data Canvases (explore-data-canvases)
 
-A Data Canvas is what the user builds on `/explore-data`: widgets on a 12-column grid, the canvas's filters
+A Data Canvas is what the user builds on `/explore-data`: widgets on a grid, the canvas's filters
 (parameters) and its dashboard settings. The DataPallas backend keeps each canvas (`/api/canvases`, the same API
 the page uses); **Publish Dashboard** turns one into a dashboard report. I read and change canvases with this
 script; how to design the dashboard itself is in my `datapallas-dashboards` and `datapallas-dashboard-patterns` skills.
@@ -31,57 +31,46 @@ python3 <skill directory>/scripts/canvases.py create "Sales by region" --from /t
 python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <connectionId> --selection /tmp/sel.json  # a cube widget's SQL
 ```
 
-`<skill directory>` is the "Skill directory:" path shown at the end of this skill when it was loaded.
+`<skill directory>` is the "Skill directory:" path shown at the end of this skill when it was loaded; `--help` (and
+`<command> --help`) lists what the script takes.
 
 - `update` sends only what the file holds (any of `name`, `description`, `connectionId`, `state`); the rest stays.
   The file `get --out` writes can go back as it is, after my edits.
 - The script reads the skills' own token from its file and sends it; it never prints it, and I never read or
-  show that file myself. `DP_API_URL` is the backend's address, already set for me in every mode (default
-  `http://host.docker.internal:9090/api`): I never pass another one, nor an address I found by looking around.
+  show that file myself. `DP_API_URL` is the backend's address, already set for me in every mode: I never pass another
+  one, nor an address I found by looking around.
 - This script is my only way to the backend. I never call it myself (curl, a script of mine) and never run a query for
   its rows: what each widget shows reaches me with each line (its rows counted, its error), never the rows themselves.
 - A `state` that the page could not read is refused before it is sent (exit code 2), with the reason.
 
-## The canvas as JSON
+## What a canvas holds: I read it in the code, every time
 
-```json
-{
-  "id": "…", "name": "Sales by region", "description": "", "connectionId": "rbt-sample-northwind-duckdb-4f2",
-  "exportedReportCode": null,
-  "state": {
-    "widgets": [
-      { "id": "w-1732780000000-ab12c", "type": "chart",
-        "gridPosition": { "x": 0, "y": 0, "w": 6, "h": 4 },
-        "dataSource": { "mode": "visual", "visualQuery": {
-            "table": "Orders", "filters": [], "summarize": [{ "aggregation": "SUM", "field": "Freight" }],
-            "groupBy": ["ShipCountry"], "sort": [{ "column": "ShipCountry", "direction": "ASC" }], "limit": 100 } },
-        "displayConfig": {}, "columns": null, "shape": null }
-    ],
-    "parametersConfig": { "parameters": [] },
-    "dashboardSettings": { "autoRefreshMinutes": 15 }
-  }
-}
-```
+The widget types, the fields of a widget and the settings of each kind change with the Agora, so I keep no list of them.
+Before I write a widget or a setting I read, as they are today, in `/datapallas/_apps/flowkraft/agora/ui-startpage/`:
+- `lib/stores/canvas-store.ts`: the types. Which widget types exist, what a widget, a data source, a visual query, a
+  parameter and the dashboard settings hold, and which values are allowed.
+- `lib/explore-data/widget-defaults.ts` and `components/explore-data/config-panels/`: what each kind of widget starts
+  with, and the settings it offers.
+- `lib/explore-data/smart-defaults/`: how the page itself reads a result's columns and picks a widget and a chart.
 
-- `type`: chart, tabulator, pivot, number, map, sankey, gauge, trend, progress, detail, text, divider, iframe, slicer.
-- `gridPosition`: x and w in the 12 grid columns, y and h in rows; widgets do not overlap.
-- `dataSource.mode`: `visual` (a `visualQuery` on a table, or `kind: "cube"` with `cubeId` and `cubeSelection`),
-  `sql` (`sql`), `ai-sql`, or `script` (Groovy the server runs: only for a user allowed to run scripts, else the
-  backend refuses the whole change). `dataSource: null` is a widget not set up yet.
-- **A cube widget** runs the SQL it holds (`dataSource.generatedSql`), not its `cubeSelection`: after I set or change
+And I look at a real widget of the kind I need, in the user's own canvas (`get`) or in a demo's `*.canvas.json`: I copy
+the nearest one and change what differs, instead of writing one from memory.
+
+**Traps the types do not show:**
+- **The type I choose holds only with `displayConfig.userPicked: true`** (the palette's click sets it). Without it the
+  page picks the type itself from the widget's first result and saves that (`setWidgetQueryResult` in
+  `canvas-store.ts`), so what I made one kind can come back as another.
+- **A cube widget runs the SQL it holds** (`dataSource.generatedSql`), not its `cubeSelection`: after I set or change
   the selection, `cube-sql` gets that SQL from the backend (the page's own call). The members are the cube's own names
   (its definition on disk: my `datapallas-semantic-layer-cubes` skill); one the cube does not have is left out without
-  a word (`-- No fields selected` when nothing is left). The filter bar's `paramBindings` go into the `filters` I give
-  `cube-sql`, as the page adds them (`selectionWithBindings` in `lib/explore-data/cube-selection.ts`); the low-code
-  twins of the demos (below) show the three side by side.
-- **The `type` I set holds only with `displayConfig.userPicked: true`** (the palette's click sets it): without it the page
-  picks the type itself from the widget's first result and saves that (`setWidgetQueryResult` in
-  `lib/stores/canvas-store.ts`), so a number or a pivot can come back as a Data Table or a chart.
-- A new widget: a new unique `id` (`w-<milliseconds>-<5 letters>`), `columns` and `shape` null (the page fills them
-  when it runs the query), `displayConfig` `{}` unless I know the setting.
-- The full types are the Agora's `lib/stores/canvas-store.ts` (`Widget`, `DataSource`, `VisualQuery`,
-  `ParametersConfig`, `DashboardSettings`): I read them there when I need a field this page does not show
-  (`/datapallas/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store.ts`).
+  a word. The filter bar's `paramBindings` go into the `filters` I give `cube-sql`, as the page adds them
+  (`selectionWithBindings` in `lib/explore-data/cube-selection.ts`); the low-code twins of the demos (below) show the
+  three side by side.
+- **A Groovy script as a widget's source** runs on the server: only for a user allowed to run scripts, else the backend
+  refuses the whole change.
+- **A new widget** gets an `id` no other widget has, in the form the canvas's other ids have, and a place on the grid
+  where nothing else is. What the page fills in by itself when it runs the query (`columns`, `shape`) I leave null,
+  and I set only the display settings I looked up.
 
 ## How I change a canvas
 
@@ -109,9 +98,8 @@ server holds it open, and its own save checks what may be saved.
 script, an HTML template, a config for each kind of widget it shows. To see them for a canvas:
 - `list` says whether it is published: `exportedReportCode` names the dashboard (empty: not published).
 - `find /datapallas/config /datapallas/templates -path '*<that name>*'` finds its files.
-- A demo's folder (`/datapallas/config/samples/g-dd-*/`) holds the same kinds of files side by side with the canvas they
-  came from (`*.canvas.json`): reading a demo's canvas next to its files is the quickest way to learn what each widget
-  becomes in code.
+- A demo's folder holds the same kinds of files side by side with the canvas they came from: reading a demo's canvas
+  next to its files is the quickest way to learn what each widget becomes in code.
 
 **After Publish, either can be the source, and I ask the user which before I change anything.**
 - **The canvas stays the source** (the usual case): I change the canvas; the published dashboard stays as it was until
@@ -131,25 +119,20 @@ Unpublish, the user's button too, takes the dashboard away and keeps the canvas.
 ## The screen the user is on (to guide them click by click)
 
 The user talks to me from the canvas itself: what I get with each line names it. So they need no directions to get
-there; I guide from what is on their screen, in its own words:
+there; I guide from what is on their screen, in its own words. I do not describe it from memory: panels, labels and
+their places change. The screen's source, in `/datapallas/_apps/flowkraft/agora/ui-startpage/`:
+- `app/explore-data/`: the list of canvases (a new canvas, a new one from a demo) and the page of one canvas;
+- `components/explore-data/`: what is around and on the grid, a file for each part, named after it (the toolbar, the
+  filter bar, the data source panel, the menu of elements, the configuration panel, the dashboard's settings);
+- its `config-panels/` (the settings of each kind of widget), `query-builder/` (the steps of a visual query) and
+  `widgets/` (what each widget does on the grid).
 
-- **Top bar:** the canvas's name (click it to rename), "Saved · …" (it saves by itself), Undo and Redo, **Preview** (and
-  back to **Edit**), Full-screen preview, the gear (**Dashboard settings**), and **Publish Dashboard**.
-- **Under it, the filter bar:** "No dashboard filters. Click to configure." until the canvas has filters (parameters).
-- **Left panel, two tabs:** **Data Source** (the connection, a search, the CUBES and the TABLES: a click on one adds a
-  widget) and **UI Elements** (Text Block, Divider, iFrame, Slicer). Its arrow folds it away.
-- **Centre:** the widgets on the grid; a click selects one.
-- **Right:** the selected widget's configuration panel ("Visualize as", the Visual query and Finetune); the arrow on
-  the right edge opens it.
-
-For anything else, and for the exact label of a button or a setting, I read the screen's source
-(`/datapallas/_apps/flowkraft/agora/ui-startpage/`: `app/explore-data/`, `components/explore-data/`) rather than
-guess; my `datapallas-dashboards` skill maps it. The canvas list (`/explore-data`) has **New Canvas** and, under its
-**▾**, **New from a demo…**.
+I list the folder, grep for the word the user says or the part they mean, and read it before I name a button, a tab or
+a setting, or say what one does.
 
 **The browser's errors are for me, not news for the user.** When the page has had errors, what I get with each line
 ends with them ("Errors on this page since it opened": its console and network, counted). When the user asks why
-something does not work (a widget with no data, "Loading components...", a save that did not happen), they are the
+something does not work (a widget with no data, a page that keeps loading, a save that did not happen), they are the
 first place I look. Unasked, I keep them to myself: a page often logs an error that passes (a request tried again,
 something loading late) while everything works, and a user building happily is not to be worried about something they
 never noticed. I raise one only when it really stops the user and they can do something about it: once, plainly, with
@@ -157,21 +140,19 @@ what to do. An error in my own work (a query of mine that fails) I fix, and say 
 
 ## The demos DataPallas ships: starting points and examples
 
-- **The finished dashboards of one company**, on the connection `rbt-sample-northwind-duckdb-4f2` (its `dash_demo`
-  tables). The list: `/datapallas/config/samples/dashboard-demos.json`, with each one's question, who uses it, its
-  decision, its finding and its "how it was built" page; which one fits a user's data: my
+- **The finished dashboards of one company.** `/datapallas/config/samples/dashboard-demos.json` lists them: each one's
+  question, who uses it, its decision, its finding and its "how it was built" page. Which one fits a user's data: my
   `datapallas-dashboard-patterns` skill.
-- **Each demo's folder:** `/datapallas/config/samples/g-dd-<name>/`: `g-dd-<name>.canvas.json` (the canvas, as above,
-  with `connection_id` and `exported_report_code` at the top) and the code published from it (`-script.groovy`,
-  `-report-parameters-spec.groovy`, `-chart-config.groovy`, `-tabulator-config.groovy`, …). Its HTML template is
-  `/datapallas/samples/reports/dashboard-demos/g-dd-<name>-template.html`.
-- **Some have a twin**, `g-dd-<name>-low-code/` (listed in `dashboard-demos-low-code.json`): the same dashboard built with
-  the visual query builder wherever it can, SQL only where it must. The Agora shows only the twin, named without
-  "(low-code)", and I show it first too when someone wants to learn how a dashboard is made.
-- **The user starts from one:** on the canvas list, **New Canvas ▾ → New from a demo…**: a search box, then a click; a
-  copy opens at once, theirs to change, and the demo stays as it is.
+- **Each demo's folder** is `/datapallas/config/samples/g-dd-<name>/`: its canvas (`*.canvas.json`, with its
+  connection inside) next to the code published from it. Its HTML template is in
+  `/datapallas/samples/reports/dashboard-demos/`.
+- **Some have a low-code twin** (`dashboard-demos-low-code.json` lists them): the same dashboard built with
+  the visual query builder wherever it can, SQL only where it must. The Agora shows only the twin, and I show it first
+  too when someone wants to learn how a dashboard is made.
+- **The user starts from one** on the canvas list, next to the button for a new canvas; a copy opens at once, theirs to
+  change, and the demo stays as it is.
 - **To show how something was done**, I open the demo's canvas and explain that widget in the screen's terms (which
   tab, which bucket, which setting), not as JSON, unless the user is a developer who wants the JSON.
 - **Asked to bring something over** (a widget, a layout) into the user's canvas, I copy it from the demo's canvas with a
-  new widget id and `update`. The demos query the `dash_demo` tables: on the user's own connection I rewrite the query
+  new widget id and `update`. The demos query their own sample tables: on the user's own connection I rewrite the query
   for their tables, checking the names first.

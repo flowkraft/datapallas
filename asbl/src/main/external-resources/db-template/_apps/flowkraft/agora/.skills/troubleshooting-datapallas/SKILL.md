@@ -18,10 +18,10 @@ fixed, not the blame placed.
 
 ## Where I look, in order
 
-1. **The logs, `/datapallas/logs/`.** I list the folder, then read the end of `errors.log` (stack traces; the first
-   exception in the chain is the cause), then `warnings.log` and `info.log` (what the job did). `services.log` is for
-   apps and services that would not start. A command-line run writes its output to `datapallas.sh.log` (Docker,
-   Linux) or `datapallas.bat.log` (Windows). The user sees the same logs in Processing → **Logging, Tracing**.
+1. **The logs, `/datapallas/logs/`.** I list the folder, newest first; the files are named for what they hold. I read
+   the end of `errors.log` first (stack traces; the first exception in the chain is the cause), then what the job did
+   around that time, and the services' log when an app or a service would not start. A command-line run writes a log
+   named after the program. The user sees the same logs in Processing → **Logging, Tracing**.
 2. **The configuration against the defaults:** `diff` of the report's `settings.xml` (or `reporting.xml`) with
    `/datapallas/config/_defaults/`. Users often change settings they did not need to.
 3. **A working sample:** the nearest one in `/datapallas/config/samples/`, with its input in `/datapallas/samples/`.
@@ -50,7 +50,7 @@ fixed, not the blame placed.
 - In Docker: `/datapallas/README.md` (the server's own log: `docker compose logs -f datapallas-server`, run by the
   user on the host).
 - On Windows (a hanging `DataPallas.exe`, the prerequisites, Java): https://datapallas.com/docs/troubleshooting; the
-  desktop also writes `rbsj-exe.log` and `electron.log` in `/datapallas/logs/` while it starts. A first install and
+  desktop also writes its own logs in `/datapallas/logs/` while it starts. A first install and
   first run: https://datapallas.com/docs/quickstart and https://datapallas.com/docs/server/installation.
 
 Docs: https://datapallas.com/docs/troubleshooting | https://datapallas.com/docs/report-distribution-qa |

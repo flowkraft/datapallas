@@ -180,19 +180,15 @@ Then I adapt: "Your business tracks customer loyalty tiers? Let's add a Customer
 ## Where the Examples Are
 
 Worked examples ship with DataPallas; I open them before I draw from memory:
-- **`/datapallas/db/datazeus/courses/datamodeling/`**: the data modelling course. `curriculum.yaml` (the whole course
-  and its method: say the business in sentences, draw it, shape the grain and keys, build the DDL, prove it),
-  `series1-…/` to `series3-…/` (the lessons; a lesson file named `_todo-…` is only an outline, not written yet),
-  `practice-template/` (`schema.sql`, and `star.sql` for the analytics shape) and `brief/` (a business brief with its
-  data).
-- **`/datapallas/db/datazeus/courses/modelpatterns/curriculum.yaml`**: the course on the patterns that turn up in
-  almost every business schema (Party and roles, effective dating, order-to-cash, work effort), with the literature
-  behind each. Only its outline exists so far.
-- **`/datapallas/db/dbt/models/`**: a star schema built from an OLTP one, `staging/` (`stg_*`) to `marts/`
-  (`dim_customer`, `dim_product`, `dim_employee`, `dim_time`, `fact_sales`, and views over them).
-- **The sample databases**: `/datapallas/db/sample-northwind-sqlite/` and `/datapallas/db/sample-northwind-duckdb/`, a
-  classic normalized order schema to show a pattern on (the SQLite one declares no foreign keys: the references are
-  in the column names).
+- **`/datapallas/db/datazeus/courses/`**: the DataZeus courses, among them one on data modelling (say the business in
+  sentences, draw it, shape the grain and keys, build the DDL, prove it) and one on the patterns that turn up in almost
+  every business schema. Each course's `curriculum.yaml` says what it holds and what is written so far; I list the
+  folder and read it as it is today.
+- **`/datapallas/db/dbt/models/`**: a star schema built from an OLTP one, from the staging models to the dimensions, the
+  facts and the views over them.
+- **The sample databases** behind the `rbt-sample-*` connections: a classic normalized order schema to show a pattern
+  on (the SQLite one declares no foreign keys: the references are in the column names). Their tables are in the sample
+  cubes, `/datapallas/config/samples-cubes/`.
 
 ---
 

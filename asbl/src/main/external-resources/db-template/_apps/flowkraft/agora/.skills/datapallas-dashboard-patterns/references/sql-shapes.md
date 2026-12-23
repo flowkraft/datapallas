@@ -1,12 +1,12 @@
 # SQL shapes for the hard metrics
 
-When a card needs more than a sum and a group-by, the SQL has a well-known shape, and the demo dashboards already hold it, working. I find the demo for the metric in `/datapallas/config/samples/dashboard-demos.json` (the receivables one for aging and DSO, the subscriptions one for MRR movement and churn, cohort retention, the web funnel, headcount and attrition, fulfillment for on-time %, support for SLA %, the sales ones for year over year, share and top N) and read its SQL in `/datapallas/config/samples/g-dd-<name>/` (`g-dd-<name>-script.groovy`, and the widget's query in its `.canvas.json`).
+When a card needs more than a sum and a group-by, the SQL has a well-known shape, and the demo dashboards already hold it, working. I find the demo for the metric in `/datapallas/config/samples/dashboard-demos.json` by its question (or grep the demos' files for the words of the metric), and read its SQL in `/datapallas/config/samples/g-dd-<name>/`: the widget's query in the `*.canvas.json`, and the data script published from it.
 
 How I use them:
 - I **adapt** a shape to the user's tables; I do not paste it. I name the columns I bound it to.
-- The demos run on DuckDB (`dash_demo` tables). **I confirm the user's vendor first** (`sql-queries-plain-english-queries-expert`) and keep the SQL ANSI wherever ANSI can do the job; the few places it cannot are below.
-- **"Today."** On a real database I use `CURRENT_DATE`. The demos read `dash_demo.as_of` instead, because their data is frozen at one day and "last 30 days" must mean the last 30 days *of the data*. When the user's data stops before today, I suggest the same trick: a one-row "as of" value (`SELECT MAX(<event date>)`) in place of `CURRENT_DATE`.
-- **Parameters.** In a Canvas SQL widget a `${name}` is a **bound** parameter, never pasted into the text. A filter that is off is written so that an empty value matches everything (`AND (${country} IS NULL OR c.country = ${country})`).
+- The demos run on the sample DuckDB. **I confirm the user's vendor first** (`sql-queries-plain-english-queries-expert`) and keep the SQL ANSI wherever ANSI can do the job; the few places it cannot are below.
+- **"Today."** On a real database I use `CURRENT_DATE`. The demos read a one-row "as of" table instead, because their data is frozen at one day and "last 30 days" must mean the last 30 days *of the data*. When the user's data stops before today, I suggest the same trick: an "as of" value (`SELECT MAX(<event date>)`) in place of `CURRENT_DATE`.
+- **Parameters.** In a Canvas SQL widget a `${name}` is a **bound** parameter, never pasted into the text. A filter with no value needs nothing from me: DataPallas switches its condition off. So I write the plain condition, each on a line of its own (`AND c.country = ${country}`), as the demos' canvases do.
 - **Exclude what is not a sale**: cancelled and test rows, and say that I did.
 
 ## The few places ANSI does not reach

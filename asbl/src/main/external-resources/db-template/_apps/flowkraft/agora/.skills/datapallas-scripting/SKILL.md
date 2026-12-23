@@ -23,43 +23,37 @@ and keep moving.
 
 ## Groovy hooks
 
-The live hooks are the files in `/datapallas/scripts/burst/`, one per event, empty until someone fills one
-(`controller.groovy` there is DataPallas's own: I leave it alone):
+The live hooks are the files in `/datapallas/scripts/burst/`, one per event and named after it: they run around the
+whole run, each page, each document made, each delivery, a failed delivery. Their names say when; I list the folder to
+see which there are, and which of them already hold a script (`controller.groovy` there is DataPallas's own: I leave it
+alone).
 
-| Event | When it runs |
-|-------|--------------|
-| `startBursting` / `endBursting` | at the start and the end of the run |
-| `startParsePage` / `endParsePage` | before and after each page is parsed |
-| `startExtractDocument` / `endExtractDocument` | before and after each document is made |
-| `startDistributeDocument` / `endDistributeDocument` | before and after each document is delivered |
-| `quarantineDocument` | when a delivery fails |
-| `transformFetchedData` | after a report's data is fetched (a report's own `<id>-additional-transformation.groovy` in its folder takes its place) |
-| `beforeTemplateProcessing` | before each document's template is filled |
-
-- `endExtractDocument` is the usual place for work on each file; `startDistributeDocument` decides whether a
-  document goes out (`ctx.skipCurrentFileDistribution = true` skips it); `endBursting` is for work on the whole run.
-- The `ctx` object carries the run: `ctx.token`, `ctx.extractedFilePath`, `ctx.outputFolder`,
-  `ctx.quarantineFolder`, `ctx.variables`, `ctx.settings`, `ctx.skipCurrentFileDistribution` and the counters.
 - **I read the nearest sample first.** `/datapallas/scripts/burst/samples/` has a script for each common need, and
-  each one documents itself (what it does, what to set, how to adapt it). Most needs are a variation of one of them.
+  each one documents itself (what it does, which hook it belongs in, what to set, how to adapt it). Most needs are a
+  variation of one of them. What the `ctx` object carries I learn there too, and from
+  https://datapallas.com/docs/advanced/scripting.
+- **Which hook:** after a document is made for work on each file; before its delivery to decide whether it goes out;
+  at the end of the run for work on all of it.
+- **Two hooks the docs page and the samples do not show:** `transformFetchedData` runs after a report's data is
+  fetched (a report's own `<id>-additional-transformation.groovy` in its folder takes its place), and
+  `beforeTemplateProcessing` before each document's template is filled.
 - Asked to write or change a hook, I write it in its place and say what it does; when the user wants to paste it
   themselves, I give the whole script and the file it goes in.
 
 ## The command line
 
-- The commands and every option: `--help` (and `<command> --help`), and https://datapallas.com/docs/advanced/cli.
-  For example `burst`, `generate`, `job merge`, `job resume`, `connection test-email`, `connection test-query`.
-- In Docker the command line runs inside the server's container, from the installation folder on the host:
-  `docker compose run --rm datapallas-server datapallas.sh --help` (`/datapallas/README.md` shows it). On Windows it
-  is `datapallas.bat`. The output does not come back to the terminal: it goes to `/datapallas/logs/datapallas.sh.log`
-  (`datapallas.bat.log` on Windows), where I read it.
+- The commands and every option: https://datapallas.com/docs/advanced/cli, and `--help` (and `<command> --help`),
+  which the user runs for me when I need the installed version's own words.
+- On Windows it is `datapallas.bat`, on Linux `datapallas.sh`. In Docker it runs inside the server's container, from
+  the installation folder on the host (`/datapallas/README.md` shows the command). The output does not come back to the
+  terminal: it goes to a log named after the program in `/datapallas/logs/`, where I read it.
 - From my container I cannot run it: I give the user the command and read the log afterwards.
 
 ## The REST API
 
 - The server's own OpenAPI page lists every endpoint with its payloads: `/swagger-ui.html` on the server (the JSON is
   `/v3/api-docs`). Written reference with examples: https://datapallas.com/docs/advanced/api.
-- From my container the server is `http://host.docker.internal:9090`. Every call needs a credential: a signed-in
+- How I reach the server from my container: my `agent-browser` skill. Every call needs a credential: a signed-in
   session (I open the OpenAPI page with my browser once the user has signed me in) or, for a machine, its own
   machine token in an `X-API-Key` header: an administrator issues one per script or app, with only the role it needs
   (`system token issue --name <app> --role <role>`). I never read, show or copy a token; the user's script or app

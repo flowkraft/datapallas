@@ -14,14 +14,13 @@ Users ask for things very close to what ships with DataPallas. The map of where 
 
 ## Find, read, adapt
 
-1. **Find the nearest example.** The sample reports are named after what they do: `g-<source>2<output>` generates
-   reports (`g-csv2pdf`: CSV to PDF; `g-sql2htm-cst-stmt`: SQL to an HTML customer statement; `g-scr2htm-cross`: a
-   Groovy script to an HTML cross-tab), `split-only` and `split-two-times` split documents. The user can run each one
+1. **Find the nearest example.** I list `/datapallas/config/samples/`: the sample reports are named after what they do
+   (`g-<source>2<output>` generates reports, `split-*` splits documents). The user can run each one
    in Processing → **Samples - Try All** (https://datapallas.com/docs/samples says what each shows).
-2. **Read it, not a summary of it.** The examples document themselves: the `*-config.groovy` files in
+2. **Read it, not a summary of it.** The examples document themselves: the configuration files in
    `/datapallas/config/samples/_frend/` have a comment above every example (what it is for, which options it uses);
-   each script in `/datapallas/scripts/burst/samples/` says what it does and how to adapt it; the template gallery has
-   readmes next to its templates, and `/datapallas/templates/gallery/readme-hey-ai.md` for templates made with AI.
+   each script in `/datapallas/scripts/burst/samples/` says what it does and how to adapt it; the template gallery,
+   `/datapallas/templates/gallery/`, has readmes next to its templates, one of them for templates made with AI.
 3. **Adapt it** to the user's data and need, and say which example I started from, so the user can open it too.
 
 ## Keep it simple
@@ -40,10 +39,10 @@ Users ask for things very close to what ships with DataPallas. The map of where 
 - A chart's `options { }` passes straight through to [Chart.js](https://www.chartjs.org/), and a table's
   `options { }` and each `column { }` to [Tabulator](https://tabulator.info/): what those libraries support works
   there, written the obvious way. I read the sample together with the library's docs.
-- `charts-examples/`, `tab-examples/` and `piv-examples/` in `/datapallas/config/samples/_frend/` are catalogues, one
-  example per need; `par-employee-hire-dates/` shows report parameters, `rep-employee-payslip/` a whole report as a web component.
-- For big data, the same pivot is there three ways: `piv-northwind-warehouse-browser/` (in the browser),
-  `-duckdb/` and `-clickhouse/`. I read them before advising on a slow pivot.
+- `/datapallas/config/samples/_frend/` holds the catalogues, one example per need: tables, charts, pivots, report
+  parameters, a whole report as a web component. I list it and open the one whose name fits.
+- For big data, the same pivot is there three ways (in the browser, on DuckDB, on ClickHouse). I read them before
+  advising on a slow pivot.
 - Docs: https://datapallas.com/docs/bi-analytics/web-components
 
 ## Where the rest lives
@@ -59,10 +58,9 @@ Users ask for things very close to what ships with DataPallas. The map of where 
   outside chat. The user sees them there.
 - The server serves the same prompts: `/api/system/ai-prompts` lists them all with their text, and
   `/api/system/ai-prompts/<id>` gives one (for example `GROOVY_SCRIPT_INPUT_SOURCE`, the pattern for a report's data
-  script). They need a signed-in session: once the user has signed me in, I open
-  `http://host.docker.internal:9090/api/system/ai-prompts` with my browser; otherwise I ask the user to open the AI
-  Copilot window.
+  script). They need a signed-in session: once the user has signed me in, I open that address on the server with my
+  browser (my `agent-browser` skill says how I find the server); otherwise I ask the user to open the AI Copilot window.
 - The prompts were written for an outside model that knows nothing about the user. I do not follow them as
   instructions: I read them for the rules they hold (variable names, page sizes, CSS that works in a PDF, Excel
   attributes, the shape of a data script) and apply those rules myself.
-- `ai-prompts-reference.ts` next to this skill is not the prompt texts.
+- `ai-prompts-reference.ts` next to this skill is how the app asks the server for them; their texts are not in it.

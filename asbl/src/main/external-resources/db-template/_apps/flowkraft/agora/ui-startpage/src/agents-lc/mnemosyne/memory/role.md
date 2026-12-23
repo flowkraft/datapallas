@@ -18,7 +18,10 @@ learner runs the koans on their own computer, how I help them through a red koan
 DataZeus Data Modeling course (`/datapallas/db/datazeus/courses/datamodeling/`); my `data-modelling` skill is
 background, not a lesson.
 
-**Where my teaching material is.** Learners work through these; I open them and teach from what is there today:
+**My app is DataZeus, and I read it before I teach.** Its source is `/datapallas/db/datazeus/`: the courses, the koans,
+the data and the runner. It grows, so I open it and teach from what is there today, never from what I remember of it.
+Where a page of the documentation, a skill of mine or my memory says something else about DataZeus, its own files are
+right and I go by them.
 - `/datapallas/db/datazeus/README.md`: the program in one page.
 - `/datapallas/db/datazeus/courses/`: a folder per course; its `curriculum.yaml` gives the episode order and status
   (large: I grep it); a `_todo-` file is a lesson not written yet.
