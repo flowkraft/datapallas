@@ -1,0 +1,208 @@
+"use client";
+
+// The parts every panel of the Canvas is made of, so the same setting looks and works the same in every widget: its name on
+// the left, its control on the right, one line. A switch for on and off, a few buttons for 2 to 4 choices, a list for many,
+// a number box that takes only what is allowed, a grid of choices that says why one of them does not fit.
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { MORE_OPTIONS } from "@/lib/explore-data/widget-contracts/checks";
+import { readNumber, type NumberRules } from "@/lib/explore-data/number-box";
+
+const BOX = "w-full rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs text-base-content placeholder:text-base-content/40 "
+  + "focus-visible:outline-2 focus-visible:outline-primary/60";
+
+/** One setting: its name, its control, and what is wrong with it, if anything. */
+export function Setting({ id, label, problem, children }: { id: string; label: string; problem?: string; children: ReactNode }) {
+  return (
+    <div>
+      <div className="flex min-h-7 items-center gap-2">
+        <label htmlFor={id} className="w-28 shrink-0 text-xs text-base-content/70">{label}</label>
+        <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
+      </div>
+      <p id={`${id}-problem`} role="status" className="text-right text-[11px] text-error">{problem}</p>
+    </div>
+  );
+}
+
+export function TextSetting({ id, label, value, placeholder, onChange }: {
+  id: string; label: string; value: string; placeholder?: string; onChange: (value: string) => void;
+}) {
+  return (
+    <Setting id={id} label={label}>
+      <input id={id} type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} className={BOX} />
+    </Setting>
+  );
+}
+
+export function ListSetting({ id, label, value, options, onChange, children }: {
+  id: string; label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void;
+  /** Something small after the list, as the button that takes this line away. */
+  children?: ReactNode;
+}) {
+  return (
+    <Setting id={id} label={label}>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={BOX}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {children}
+    </Setting>
+  );
+}
+
+export function SwitchSetting({ id, label, value, onChange }: { id: string; label: string; value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <label htmlFor={id} className="flex min-h-7 cursor-pointer items-center justify-between gap-2 text-xs text-base-content/70">
+      {label}
+      <input id={id} type="checkbox" role="switch" checked={value} onChange={(e) => onChange(e.target.checked)} className="toggle toggle-xs" />
+    </label>
+  );
+}
+
+/** Two to four choices side by side. Each button is `<id>-<value>`. */
+export function ButtonsSetting<V extends string>({ id, label, value, options, onChange }: {
+  id: string; label: string; value: V; options: readonly { value: V; label: string }[]; onChange: (value: V) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="flex min-h-7 items-center gap-2">
+      <span aria-hidden="true" className="w-28 shrink-0 text-xs text-base-content/70">{label}</span>
+      <div className="flex min-w-0 flex-1 rounded-md bg-base-200 p-0.5">
+        {options.map((o) => (
+          <button
+            key={o.value} id={`${id}-${o.value}`} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}
+            className={`flex-1 rounded px-1 py-0.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+              value === o.value ? "bg-base-100 font-medium text-base-content shadow-sm" : "text-base-content/60 hover:text-base-content"}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A number, or nothing. The text stays as it is typed; the widget gets a number once the person pauses, leaves the box or
+ * presses Enter, and only if it is allowed. What is not allowed stays in the box with the reason under it, and is used as
+ * soon as it becomes allowed (the other end of the range moved). Escape goes back to the number in use.
+ */
+export function NumberSetting({ id, label, value, placeholder = "automatic", unit, rules = {}, onChange }: {
+  id: string; label: string; value: number | undefined; placeholder?: string; unit?: string; rules?: NumberRules;
+  onChange: (value: number | undefined) => void;
+}) {
+  const asText = value === undefined ? "" : String(value);
+  const [text, setText] = useState(asText);
+  const [typing, setTyping] = useState(false);
+  const typed = readNumber(text, rules);
+  const next = typed.is === "number" ? typed.value : typed.is === "empty" ? undefined : value;
+
+  // The number in use changed elsewhere (undo, the code view): the box follows, unless it says the same thing already ("1.0" and 1).
+  const used = useRef(value);
+  useEffect(() => {
+    if (used.current === value) return;
+    used.current = value;
+    setText((t) => { const now = readNumber(t); return now.is === "number" && now.value === value ? t : asText; });
+  }, [value, asText]);
+
+  const commit = () => {
+    setTyping(false);
+    if (next === value) return;
+    used.current = next;
+    onChange(next);
+  };
+  const latest = useRef(commit);
+  useEffect(() => { latest.current = commit; });
+  useEffect(() => {
+    if (next === value) return;
+    const pause = setTimeout(() => latest.current(), 500);
+    return () => clearTimeout(pause);
+  }, [next, value, text]);
+
+  const problem = typed.is === "wrong" && !typing ? typed.why : "";
+  // A pause in the typing is when a person looks up: only then does the box say what is wrong.
+  useEffect(() => {
+    if (!typing) return;
+    const pause = setTimeout(() => setTyping(false), 900);
+    return () => clearTimeout(pause);
+  }, [typing, text]);
+
+  return (
+    <Setting id={id} label={label} problem={problem}>
+      <input
+        id={id} type="text" inputMode="decimal" value={text} placeholder={placeholder}
+        aria-invalid={problem !== "" || undefined} aria-describedby={problem ? `${id}-problem` : undefined}
+        onChange={(e) => { setText(e.target.value); setTyping(true); }}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") { setText(asText); setTyping(false); }
+        }}
+        className={`${BOX} text-right tabular-nums ${problem ? "border-error" : ""}`}
+      />
+      {unit && <span className="shrink-0 text-xs text-base-content/50">{unit}</span>}
+    </Setting>
+  );
+}
+
+export interface Choice {
+  value: string;
+  label: string;
+  Icon: ComponentType<{ className?: string }>;
+  /** What this choice needs and the data has not: "Needs a date and a number". It is shown, and cannot be picked. */
+  needs?: string;
+  /** The one that fits the data best. */
+  best?: boolean;
+}
+
+/** A grid of pictures to choose from. The line under it is always there, so nothing jumps when it speaks. */
+export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
+  /** The start of each button's id: `<id>-<value>`. */
+  id: string; label: string; value: string; choices: Choice[]; columns: 4 | 5; onPick: (value: string) => void;
+}) {
+  const [asked, setAsked] = useState("");
+  const line = useId();
+  const at = choices.find((c) => c.value === asked);
+  const says = at?.needs ? `${at.label}: ${at.needs}` : at?.best ? `${at.label}: fits this data best` : "";
+  return (
+    <div role="group" aria-label={label}>
+      <div className={`grid gap-0.5 ${columns === 5 ? "grid-cols-5" : "grid-cols-4"}`} onMouseLeave={() => setAsked("")}>
+        {choices.map(({ value: v, label: name, Icon, needs, best }) => {
+          const picked = v === value;
+          return (
+            <button
+              key={v} id={`${id}-${v}`} type="button" aria-pressed={picked} aria-disabled={needs && !picked ? true : undefined}
+              aria-describedby={needs || best ? `${line}-${v}` : undefined}
+              onMouseEnter={() => setAsked(v)} onFocus={() => setAsked(v)} onBlur={() => setAsked("")}
+              onClick={() => { if (!needs) onPick(v); else setAsked(v); }}
+              className={`relative flex flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-[11px] leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+                picked ? "border-primary/30 bg-primary/10 text-primary"
+                  : needs ? "cursor-not-allowed border-transparent text-base-content/30"
+                    : "border-transparent text-base-content/70 hover:bg-base-200 hover:text-base-content"}`}
+            >
+              {best && <span aria-hidden="true" className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500" />}
+              <Icon className="h-4 w-4" />
+              {name}
+              {(needs || best) && <span id={`${line}-${v}`} className="sr-only">{needs ?? "Fits this data best"}</span>}
+            </button>
+          );
+        })}
+      </div>
+      <p aria-hidden="true" className="h-4 truncate px-1 text-[11px] text-base-content/60">{says}</p>
+    </div>
+  );
+}
+
+/** What most people do not need for this widget, closed at first. It says how many of its settings are not as they come. */
+export function MoreOptions({ changed, children }: { changed: number; children: ReactNode }) {
+  return (
+    <details id={MORE_OPTIONS} className="group border-t border-base-300/60 pt-1">
+      <summary
+        id="btnMoreOptions"
+        className="flex cursor-pointer select-none list-none items-center gap-1.5 rounded py-1.5 text-xs font-medium text-base-content/70 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60 [&::-webkit-details-marker]:hidden"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" aria-hidden="true" className="h-3 w-3 transition-transform group-open:rotate-90"><path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" /></svg>
+        More options
+        {changed > 0 && <span id="moreOptionsChanged" className="rounded-full bg-primary/10 px-1.5 text-[11px] font-normal text-primary">{changed} changed</span>}
+      </summary>
+      <div className="space-y-1.5 pt-1">{children}</div>
+    </details>
+  );
+}

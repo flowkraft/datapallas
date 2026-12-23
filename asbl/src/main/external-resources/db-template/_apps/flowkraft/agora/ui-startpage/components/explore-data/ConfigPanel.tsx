@@ -698,7 +698,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
         {/* Display tab */}
         {isDataWidget && activeTab === "display" && (
           <div className="space-y-4">
-          <div id="widgetSettings" className="space-y-4">
+          <div id="widgetSettings" key={`${selectedWidget.id}-${selectedWidget.type}`} className="space-y-4">
             {/* Column-detection helper.  Hidden once columns are populated — with
                 the auto-populate effect above, a Run in the Data tab fills this
                 in automatically, so the button is a quiet fallback for the

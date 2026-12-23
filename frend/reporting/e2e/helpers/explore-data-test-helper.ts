@@ -1065,6 +1065,13 @@ export async function waitForWidgetData(
   }
 }
 
+/** Opens "More options" on the Display tab, where the settings most people do not need wait. Open already: nothing to do. */
+export async function openMoreOptions(page: Page): Promise<void> {
+  const more = page.locator('#moreOptions');
+  await more.waitFor({ state: 'attached', timeout: 10_000 });
+  if (!(await more.evaluate((e) => (e as HTMLDetailsElement).open))) await page.locator('#btnMoreOptions').click();
+}
+
 /** After switchToWidget('chart'), open Display tab and pick the chart subtype.
  *  Optional `captureBeforeReturn` runs after the value is set, while the panel
  *  is naturally on Display — used by docs/blog specs to capture the configured

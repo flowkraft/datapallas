@@ -19,6 +19,8 @@ export function useCanvasHistory() {
   const futureRef = useRef<Snapshot[]>([]);
   const skipRef = useRef(false);
   const lastSnapshotRef = useRef<string>("");
+  // The text box whose typing the last step holds: a word typed is one step back, not one per letter.
+  const typedInRef = useRef<Element | null>(null);
 
   // Auto-record: subscribe to Zustand and push snapshot when widgets/parametersConfig change
   useEffect(() => {
@@ -36,7 +38,11 @@ export function useCanvasHistory() {
         return;
       }
 
-      if (lastSnapshotRef.current) {
+      const box = document.activeElement?.matches("input[type=text],input:not([type]),textarea") ? document.activeElement : null;
+      const stillTyping = box !== null && box === typedInRef.current;
+      typedInRef.current = box;
+
+      if (lastSnapshotRef.current && !stillTyping) {
         const prev = JSON.parse(lastSnapshotRef.current);
         pastRef.current.push({ widgets: prev.w, parametersConfig: prev.p, connectionId: prev.c });
         if (pastRef.current.length > MAX_HISTORY) pastRef.current.shift();
@@ -55,6 +61,7 @@ export function useCanvasHistory() {
   const undo = useCallback(() => {
     if (pastRef.current.length === 0) return;
     skipRef.current = true;
+    typedInRef.current = null;
     futureRef.current.push(takeSnapshot());
     const prev = pastRef.current.pop()!;
     applySnapshot(prev);

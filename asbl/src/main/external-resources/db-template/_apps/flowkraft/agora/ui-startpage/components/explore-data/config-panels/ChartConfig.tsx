@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 // lucide-react removed
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 
@@ -39,6 +38,7 @@ const _BarChart2 = ({ className }: { className?: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4.125C3 3.504 3.504 3 4.125 3h2.25c.621 0 1.125.504 1.125 1.125v17.25c0 .621-.504 1.125-1.125 1.125h-2.25A1.125 1.125 0 0 1 3 21.375V4.125ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v12.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 13.125c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125v-8.25Z" /></svg>
 );
 import type { ColumnSchema } from "@/lib/explore-data/types";
+import { MoreOptions, NumberSetting } from "./parts";
 import { getFieldKind } from "@/lib/explore-data/field-utils";
 import { isSensibleChartSubtype, rankChartSubtypes, type ChartRankingHints } from "@/lib/explore-data/smart-defaults";
 import type { ChartDslOptions, ChartDataBlock } from "@/lib/explore-data/dsl-sync/chart-mapping";
@@ -313,43 +313,6 @@ export function moveAxisBounds(map: ChartDslOptions, from: "x" | "y" | null, to:
     if (to !== null) next = setAxisBound(next, to, bound, value);
   }
   return next;
-}
-
-/** What is typed into an axis bound: a number, undefined for an empty box (Chart.js picks), or
- *  null while it is not a number yet ("-", "1e"). */
-export function parseAxisBound(text: string): number | undefined | null {
-  const t = text.trim();
-  if (t === "") return undefined;
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
-}
-
-/** One end of the value axis. The text is kept while it is typed, so a "-" on its way to "-5" is not lost. */
-function AxisBoundInput({ id, value, placeholder, onCommit }: {
-  id: string;
-  value: number | undefined;
-  placeholder: string;
-  onCommit: (value: number | undefined) => void;
-}) {
-  const [draft, setDraft] = useState(value === undefined ? "" : String(value));
-  useEffect(() => {
-    setDraft((d) => (parseAxisBound(d) === value ? d : value === undefined ? "" : String(value)));
-  }, [value]);
-  return (
-    <input
-      id={id}
-      type="text"
-      inputMode="decimal"
-      value={draft}
-      placeholder={placeholder}
-      onChange={(e) => {
-        setDraft(e.target.value);
-        const next = parseAxisBound(e.target.value);
-        if (next !== null) onCommit(next);
-      }}
-      className="w-full text-sm bg-base-100 border border-base-300 rounded-md px-2 py-1.5 text-base-content placeholder:text-base-content/60/40"
-    />
-  );
 }
 
 /** Update options.plugins.* immutably. */
@@ -843,22 +806,6 @@ export function ChartConfig({ config, columns, onChange, rankingHints }: ChartCo
         </div>
       )}
 
-      {valueAxis && (
-        <div>
-          <span className="text-xs text-base-content/60">Value axis</span>
-          <div className="flex items-center gap-1.5 mt-1">
-            <AxisBoundInput id="inputChartAxisMin" value={axisMin} placeholder="min: auto"
-              onCommit={(v) => setAxis("min", v)} />
-            <span className="text-xs text-base-content/60">to</span>
-            <AxisBoundInput id="inputChartAxisMax" value={axisMax} placeholder="max: auto"
-              onCommit={(v) => setAxis("max", v)} />
-          </div>
-          {axisMin !== undefined && axisMax !== undefined && axisMin >= axisMax && (
-            <p id="chartAxisBoundsError" className="mt-1 text-[10px] text-error">The min must be below the max.</p>
-          )}
-        </div>
-      )}
-
       {TOP_N_TYPES.has(chartType) && (
         <div>
           <span className="text-xs text-base-content/60">Show the top</span>
@@ -935,6 +882,15 @@ export function ChartConfig({ config, columns, onChange, rankingHints }: ChartCo
           {clicksFilter ? "a click filters every widget on this table" : "clicks do nothing"}
         </span>
       </label>
+
+      {valueAxis && (
+        <MoreOptions changed={[axisMin, axisMax].filter((v) => v !== undefined).length}>
+          <NumberSetting id="inputChartAxisMin" label="Axis minimum" value={axisMin} onChange={(v) => setAxis("min", v)}
+            rules={{ below: { value: axisMax, name: "the maximum" } }} />
+          <NumberSetting id="inputChartAxisMax" label="Axis maximum" value={axisMax} onChange={(v) => setAxis("max", v)}
+            rules={{ above: { value: axisMin, name: "the minimum" } }} />
+        </MoreOptions>
+      )}
     </div>
   );
 }

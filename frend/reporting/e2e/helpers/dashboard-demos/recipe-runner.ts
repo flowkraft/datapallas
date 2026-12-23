@@ -35,6 +35,7 @@ import {
   getLastWidgetId,
   hideTabulatorColumns,
   layoutWidgetsByDrag,
+  openMoreOptions,
   publishDashboard,
   runGroovyScript,
   runSqlQuery,
@@ -490,6 +491,7 @@ async function doChartByPickers(page: Page, config: DisplayConfig): Promise<void
   }
   const valueAxis = dsl.type === 'row' ? 'x' : 'y';
   const ends = dsl.options?.scales?.[valueAxis];
+  if (ends?.min !== undefined || ends?.max !== undefined) await openMoreOptions(page);
   if (ends?.min !== undefined) await page.locator('#inputChartAxisMin').fill(String(ends.min));
   if (ends?.max !== undefined) await page.locator('#inputChartAxisMax').fill(String(ends.max));
   if (dsl.options?.rbTopN !== undefined) {

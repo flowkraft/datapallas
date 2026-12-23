@@ -60,6 +60,7 @@ import {
   goToVisualTab,
   layoutWidgetsByDrag,
   openDslEditor,
+  openMoreOptions,
   pickVisualCube,
   pickVisualTable,
   publishDashboard,
@@ -5653,6 +5654,7 @@ test('(canvas mechanics) M75 Chart axis min and max', async () => {
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await page.locator('#btnDisplayTab').click();
+      await openMoreOptions(page);
       await page.locator('#inputChartAxisMin').fill(String(min));
       await page.locator('#inputChartAxisMax').fill(String(max));
       await expect.poll(async () => m75Bounds(cViz(page, id), 'y'), { timeout: 15_000 }).toEqual({ min, max });
@@ -5669,11 +5671,12 @@ test('(canvas mechanics) M75 Chart axis min and max', async () => {
 
       // − a min above the max is pointed out; emptied boxes give the axis back to the chart.
       await page.locator('#btnDisplayTab').click();
+      await openMoreOptions(page);
       await page.locator('#inputChartAxisMin').fill(String(max + 1));
-      await expect(page.locator('#chartAxisBoundsError')).toBeVisible();
+      await expect(page.locator('#inputChartAxisMin-problem')).toContainText('Must be less than');
       await page.locator('#inputChartAxisMin').fill('');
       await page.locator('#inputChartAxisMax').fill('');
-      await expect(page.locator('#chartAxisBoundsError')).toHaveCount(0);
+      await expect(page.locator('#inputChartAxisMin-problem')).toBeEmpty();
       stored = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.scales === undefined);
       expect(stored[0].displayConfig.dslConfig.options?.scales, 'no bounds stored').toBeUndefined();
       await expect.poll(async () => (await m75Bounds(cViz(page, id), 'x'))?.max, { timeout: 15_000 }).not.toBe(max);
@@ -5686,6 +5689,7 @@ test('(canvas mechanics) M75 Chart axis min and max', async () => {
       // + a bar chart again, bounded, draws the same once published.
       await setChartType(page, 'bar');
       await page.locator('#btnDisplayTab').click();
+      await openMoreOptions(page);
       await page.locator('#inputChartAxisMin').fill(String(min));
       await page.locator('#inputChartAxisMax').fill(String(max));
       await expect.poll(async () => m75Bounds(cViz(page, id), 'y'), { timeout: 15_000 }).toEqual({ min, max });
