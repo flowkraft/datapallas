@@ -1,11 +1,12 @@
 // Fast checks of how the Apps and Starter Packs cards end the wait of a start that failed, say a start that first builds,
-// and keep a stop on Stopping until its container is gone
+// keep a stop on Stopping until its container is gone, and show a container that fails its health check as an error
 // (DockerLifecycleService and the progress the backend keeps for each start): a made-up backend and clock, no app, no server, no browser.
 // Named *.unit.ts so the sets (*.spec.ts) never pick it up; run it alone:
 //   cd frend/reporting && E2E_SPEC='apps-start-failure\.unit\.ts' npx playwright test --config e2e/playwright.config.ts
 import { test, expect } from '@playwright/test';
 
 import { DockerLifecycleService } from '../../../src/app/providers/docker-lifecycle.service';
+import { PollingHelper } from '../../../src/app/providers/polling.helper';
 
 let now = 0;
 const realNow = Date.now;
@@ -177,4 +178,26 @@ test('a start that first builds its images says so while it goes on; one that bu
   await settle();
   expect(lifecycle.startDownloadsOrBuildsImages('flowkraft-data-canvas')).toBe(false);
   expect(lifecycle.startDownloadsOrBuildsImages('never-started')).toBe(false);
+});
+
+test('a container that runs but fails its health check is an error, not a Starting that never ends', async () => {
+  const { lifecycle, progress, tick } = setUp();
+  // The backend says 'error' for a running container whose health check fails ("Up 12 hours (unhealthy)")
+  const unhealthy = PollingHelper.mapBackendStatusToUiState('error');
+  expect(unhealthy).toBe('error');
+
+  // Started by something else (a dev server's own launcher): no start of ours to wait for
+  expect(lifecycle.resolveNextStatus('flowkraft-data-canvas', undefined, unhealthy)).toEqual({ status: 'error', clearInFlight: true });
+  // A card left on Starting by an earlier poll moves to the error too
+  expect(lifecycle.resolveNextStatus('flowkraft-data-canvas', 'starting', unhealthy)).toEqual({ status: 'error', clearInFlight: true });
+
+  // Our own start: Starting while the start command runs, the error once it ended
+  progress.p1 = { text: 'Containers are up, waiting for the app to answer', ageMs: 0, done: false, failed: false };
+  lifecycle.markCommandStart('chat2db');
+  lifecycle.followStart('chat2db', 'p1');
+  await settle();
+  expect(lifecycle.resolveNextStatus('chat2db', 'starting', unhealthy)).toEqual({ status: 'starting', clearInFlight: false });
+  progress.p1 = { text: 'Containers are up, waiting for the app to answer', ageMs: 0, done: true, failed: false };
+  await tick(3);
+  expect(lifecycle.resolveNextStatus('chat2db', 'starting', unhealthy)).toEqual({ status: 'error', clearInFlight: true });
 });

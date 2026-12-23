@@ -280,11 +280,7 @@ public class DockerService {
 					String state = (String) service.get("State");
 					String statusText = (String) service.get("Status");
 					info.health = extractHealthStatus(statusText);
-					if ("running".equals(state) && info.health != null && !"healthy".equals(info.health)) {
-						info.status = "starting";
-					} else {
-						info.status = state;
-					}
+					info.status = statusOf(state, info.health);
 					info.ports = service.get("Ports") != null ? service.get("Ports").toString() : "N/A";
 					info.foreign = isForeignComposeContainer((String) service.get("Labels"),
 							AppPaths.PORTABLE_EXECUTABLE_DIR_PATH);
@@ -306,11 +302,7 @@ public class DockerService {
 							String state = (String) service.get("State");
 							String statusText = (String) service.get("Status");
 							info.health = extractHealthStatus(statusText);
-							if ("running".equals(state) && info.health != null && !"healthy".equals(info.health)) {
-								info.status = "starting";
-							} else {
-								info.status = state;
-							}
+							info.status = statusOf(state, info.health);
 							info.ports = service.get("Ports") != null ? service.get("Ports").toString() : "N/A";
 							info.foreign = isForeignComposeContainer((String) service.get("Labels"),
 									AppPaths.PORTABLE_EXECUTABLE_DIR_PATH);
@@ -338,9 +330,20 @@ public class DockerService {
 	}
 
 	/**
+	 * What the Apps and Starter Packs cards show for one container. A running container whose health check
+	 * has not passed yet is still starting. One whose health check fails is an error: it runs but does not
+	 * answer. Reported as starting, its card stayed on Starting for good, with the button disabled.
+	 */
+	static String statusOf(String state, String health) {
+		if (!"running".equals(state) || health == null || "healthy".equals(health))
+			return state;
+		return "unhealthy".equals(health) ? "error" : "starting";
+	}
+
+	/**
 	 * Extract health status from Docker's Status string.
 	 */
-	private String extractHealthStatus(String statusText) {
+	static String extractHealthStatus(String statusText) {
 		if (statusText == null)
 			return null;
 		if (statusText.contains("(healthy)"))

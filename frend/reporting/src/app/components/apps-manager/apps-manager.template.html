@@ -117,13 +117,14 @@
           [ngClass]="{
             'text-info': isAppRunning(app),
             'text-primary': isStartingOrStopping(app),
-            'text-base-content/60': isAppStopped(app)
+            'text-error': isAppError(app),
+            'text-base-content/60': isAppStopped(app) && !isAppError(app)
           }"
           style="font-weight: 600;">
           @if (isStartingOrStopping(app)) {
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="inline-block w-4 h-4 animate-spin" style="margin-right: 5px;"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/></svg>
           }
-          {{ isAppRunning(app) ? 'running' : isAppStarting(app) ? 'starting' : isAppStopping(app) ? 'stopping' : 'stopped' }}
+          {{ isAppRunning(app) ? 'running' : isAppStarting(app) ? 'starting' : isAppStopping(app) ? 'stopping' : isAppError(app) ? 'error' : 'stopped' }}
         </strong>
       </h2>
       <!-- App Source Badge (right-aligned via ml-auto, plain neutral badge) -->
@@ -327,6 +328,15 @@
                           style="flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
                           [title]="failure"
                           >{{ failure }}</span>
+                      }
+                      <!-- Its container runs but fails its health check: say so beside Start, which recreates the container -->
+                      @if (isAppError(app) && app.health === 'unhealthy' && !startFailure(app)) {
+                        <span
+                          [id]="'appUnhealthy_' + sanitizeAppId(app.id)"
+                          class="text-xs text-error"
+                          style="flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"
+                          title="Its container runs, but its health check keeps failing. Start restarts it."
+                          >Not answering: its health check keeps failing. Start restarts it.</span>
                       }
                       <div>
                         <!-- Launch Button — unified: hidden if launch===false, native disabled button when stopped -->

@@ -19,6 +19,8 @@ export interface ManagedApp {
   url?: string;
   website?: string;
   state?: 'running' | 'stopped' | 'unknown' | 'starting' | 'stopping' | 'error';
+  // Docker's health check of the app's container: 'healthy' | 'starting' | 'unhealthy', or unset (none, or no container)
+  health?: string;
   index?: number;
   value?: string;
   startCmd?: string;
@@ -443,6 +445,7 @@ export class AppsManagerService {
           dockerStatus,
         );
         this.appStates[app.id] = resolved.status as NonNullable<ManagedApp['state']>;
+        app.health = service?.health;
         if (resolved.clearInFlight) {
           this.clearTransitionalState(app.id);
           this.dockerLifecycle.markCommandEnd(app.id);

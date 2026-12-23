@@ -52,4 +52,33 @@ public class DockerServiceTest {
 		assertThat(DockerService.isForeignComposeContainer(labels, "")).isFalse();
 		assertThat(DockerService.isForeignComposeContainer(labels, null)).isFalse();
 	}
+
+	// The status a card shows comes from Docker's own Status text. A container that runs but fails its health
+	// check showed as Starting for good (a dev Agora: 12 hours, the button disabled); it is an error.
+
+	@Test
+	void aRunningContainerThatFailsItsHealthCheckIsAnError() {
+		assertThat(statusOf("running", "Up 12 hours (unhealthy)")).isEqualTo("error");
+	}
+
+	@Test
+	void aRunningContainerWhoseHealthCheckHasNotPassedYetIsStarting() {
+		assertThat(statusOf("running", "Up 8 seconds (health: starting)")).isEqualTo("starting");
+	}
+
+	@Test
+	void aHealthyContainerOrOneWithoutAHealthCheckIsRunning() {
+		assertThat(statusOf("running", "Up 12 hours (healthy)")).isEqualTo("running");
+		assertThat(statusOf("running", "Up 12 hours")).isEqualTo("running");
+	}
+
+	@Test
+	void aContainerThatIsNotRunningKeepsDockersState() {
+		assertThat(statusOf("exited", "Exited (1) 2 minutes ago")).isEqualTo("exited");
+		assertThat(statusOf("restarting", "Restarting (1) 3 seconds ago")).isEqualTo("restarting");
+	}
+
+	private static String statusOf(String state, String dockerStatusText) {
+		return DockerService.statusOf(state, DockerService.extractHealthStatus(dockerStatusText));
+	}
 }
