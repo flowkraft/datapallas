@@ -60,9 +60,8 @@ export interface WidgetState {
   widget: WidgetType;
   /** The data. None: the widget was just added. */
   question?: Question;
-  /** What a person has set on top of it. Empty: the widget is untouched, and good enough to publish as it is. */
-  set: Record<string, unknown>;
-  /** The settings then in force, set or picked: what the spec compares with what it reached by clicks. */
+  /** The widget's settings, what the Canvas picked for the data and what a person set: the page prepares them, the spec compares
+   *  them with what it reached by clicks. */
   settings: Record<string, unknown>;
   /** What the widget shows, in a sentence. */
   shows: string;

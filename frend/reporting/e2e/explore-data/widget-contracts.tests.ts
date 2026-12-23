@@ -7,8 +7,9 @@
 import * as fs from "fs";
 import * as path from "path";
 
+import { pageExtensionsOf } from "@/lib/page-extensions";
 import {
-  WIDGET_STATES, SETTINGS_CHAIN, stateById, controlDifferences, dataSourceOf, sameControl, settingDifferences,
+  WIDGET_STATES, SETTINGS_CHAIN, stateById, controlDifferences, dataSourceOf, sameControl, settingDifferences, wordDifferences,
   type ContractControl, type SeenControl, type WidgetSettings, type WidgetState,
 } from "@/lib/explore-data/widget-contracts";
 
@@ -153,6 +154,38 @@ describe("CONTROLS — the check goes red for each way a panel can differ from i
   });
   it("an empty panel misses everything", () => {
     expect(controlDifferences(BAR, []).length).toBe(BAR.visible.length + BAR.moreOptions.length);
+  });
+});
+
+describe("WORDS — the check reads what the widget says", () => {
+  const state = changed((s) => {
+    s.widgetSays = ["Total revenue"];
+    s.traps = [{ what: "Prior what?", why: "Nobody knows which month is meant.", widgetNeverSays: "vs prior" }];
+  });
+  it("goes red when the words are not there, and when the trap's are", () => {
+    expect(wordDifferences(state, "Total revenue 12 vs November")).toEqual([]);
+    expect(wordDifferences(state, "12 vs November")).toEqual(['the widget does not say "Total revenue"']);
+    expect(wordDifferences(state, "total revenue 12 vs prior")).toEqual(['the trap "Prior what?": the widget says "vs prior"']);
+  });
+});
+
+describe("THE PAGE OF ALL STATES — a page for developers, not in the Agora we ship", () => {
+  const dir = path.join(UI, "app/explore-data/feels-just-right");
+  const pages = [dir, path.join(dir, "[stateId]")];
+  it("is a page for next dev alone", () => {
+    for (const p of pages) expect(fs.readdirSync(p).filter((f) => f.startsWith("page."))).toEqual(["page.dev.tsx"]);
+    expect(pageExtensionsOf("development")).toContain("dev.tsx");
+    for (const mode of ["production", "test", undefined]) expect(pageExtensionsOf(mode)).toEqual(["tsx", "ts", "jsx", "js"]);
+  });
+  it("and nothing else of the Agora uses its parts", () => {
+    const users: string[] = [];
+    const read = (d: string) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+      const file = path.join(d, e.name);
+      if (e.isDirectory()) read(file);
+      else if (/\.tsx?$/.test(e.name) && fs.readFileSync(file, "utf8").includes("components/feels-just-right")) users.push(path.relative(UI, file));
+    });
+    ["app", "components", "lib"].forEach((d) => read(path.join(UI, d)));
+    expect(users.sort()).toEqual(["app/explore-data/feels-just-right/[stateId]/page.dev.tsx", "app/explore-data/feels-just-right/page.dev.tsx"]);
   });
 });
 

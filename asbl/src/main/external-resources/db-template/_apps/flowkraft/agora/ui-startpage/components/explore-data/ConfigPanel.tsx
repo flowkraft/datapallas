@@ -698,6 +698,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
         {/* Display tab */}
         {isDataWidget && activeTab === "display" && (
           <div className="space-y-4">
+          <div id="widgetSettings" className="space-y-4">
             {/* Column-detection helper.  Hidden once columns are populated — with
                 the auto-populate effect above, a Run in the Data tab fills this
                 in automatically, so the button is a quiet fallback for the
@@ -764,6 +765,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
             {selectedWidget.type === "detail" && (
               <DetailConfig config={selectedWidget.displayConfig} columns={columns} onChange={handleDisplayChange} />
             )}
+          </div>
 
             {/* DSL Customizer — only the 3 widget types that have a DSL surface. */}
             {(selectedWidget.type === "chart" ||
@@ -783,7 +785,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
 
         {/* Text widget — textarea; rendered as markdown in the widget */}
         {isText && (
-          <div className="space-y-2">
+          <div id="widgetSettings" className="space-y-2">
             <label className="text-xs font-medium text-base-content/60">Text</label>
             <textarea
               id="txtWidgetTextContent"
@@ -808,7 +810,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
 
         {/* iFrame widget — embed an external page. Sandboxed by default. */}
         {isIframe && (
-          <div className="space-y-2">
+          <div id="widgetSettings" className="space-y-2">
             <label className="text-xs font-medium text-base-content/60">URL</label>
             <input
               id="txtIframeUrl"
@@ -862,7 +864,9 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
                   </p>
                 </div>
               )}
-              <SlicerConfig config={selectedWidget.displayConfig} columns={columns} table={selectedWidget.dataSource?.visualQuery?.table} onChange={handleDisplayChange} />
+              <div id="widgetSettings">
+                <SlicerConfig config={selectedWidget.displayConfig} columns={columns} table={selectedWidget.dataSource?.visualQuery?.table} onChange={handleDisplayChange} />
+              </div>
               <div className="pt-2">
                 <BidirectionalDslCustomizer
                   widgetId={selectedWidget.id}

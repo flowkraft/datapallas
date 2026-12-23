@@ -1,0 +1,128 @@
+"use client";
+
+// One state of a widget: the real widget and its real panel, on the real sample data. Nothing is saved, so a reload puts it back.
+import { useEffect, useState } from "react";
+import { Canvas } from "@/components/explore-data/Canvas";
+import { ConfigPanel } from "@/components/explore-data/ConfigPanel";
+import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { useCanvasHistory } from "@/lib/stores/use-canvas-history";
+import { useCanvasShortcuts } from "@/lib/stores/use-canvas-shortcuts";
+import {
+  controlsOnScreen, dataSourceOf, stateById, wordsOf, MORE_OPTIONS, SAMPLE_CONNECTION, SETTINGS_AREA, type WidgetState,
+} from "@/lib/explore-data/widget-contracts";
+import { tellThePage } from "./frame-report";
+
+/** The state as the only widget of a canvas nobody saves, wide enough to read, selected. */
+function putOnCanvas(state: WidgetState) {
+  const s = useCanvasStore.getState();
+  s.loadCanvas({
+    id: "", name: state.name, description: "", connectionId: SAMPLE_CONNECTION, widgets: [], parametersConfig: { parameters: [] },
+    dashboardSettings: {}, filterValues: {}, filterVersion: 0, selectedWidgetId: null, editMode: true, exportedReportCode: null,
+    exploreSelections: [], exploreVersion: 0,
+  });
+  const id = s.addWidget(state.widget);
+  const { gridPosition } = useCanvasStore.getState().widgets[0];
+  s.updateWidgetPosition(id, { ...gridPosition, w: Math.min(12, gridPosition.w * 2) }); // the frame is about half a canvas wide
+  const question = dataSourceOf(state.question);
+  if (question) s.updateWidgetDataSource(id, question);
+  s.updateWidgetDisplayConfig(id, { ...structuredClone(state.settings), userPicked: true });
+}
+
+/** The answers the sample data cannot give. Only the widget's own question is answered here, everything else goes to the server. */
+function fakeAnswer(answer: WidgetState["answer"]) {
+  const real = window.fetch;
+  window.fetch = (input, init) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (!url.includes("/queries/run-sql")) return real(input, init);
+    if (answer === "slow") return new Promise(() => undefined);
+    if (answer === "empty") return Promise.resolve(Response.json({ data: [], columns: [], totalRows: 0, executionTimeMs: 1 }));
+    return Promise.resolve(Response.json({ error: "query_failed", message: "Connection refused" }, { status: 500 }));
+  };
+  return () => { window.fetch = real; };
+}
+
+/** The warnings and errors of the browser from now on, in `into`. */
+function listenToTheBrowser(into: string[]) {
+  const add = (...parts: unknown[]) => into.push(parts.map((p) => (p instanceof Error ? p.message : String(p))).join(" ").slice(0, 300));
+  const { error, warn } = console;
+  console.error = (...a) => { add(...a); error(...a); };
+  console.warn = (...a) => { add(...a); warn(...a); };
+  const onError = (e: ErrorEvent) => add(e.message);
+  const onRejection = (e: PromiseRejectionEvent) => add(e.reason);
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    Object.assign(console, { error, warn });
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onRejection);
+  };
+}
+
+export function StateFrame({ stateId }: { stateId: string }) {
+  const [ready, setReady] = useState(false);
+  const [messages] = useState<string[]>([]);
+
+  useEffect(() => {
+    const state = stateById(stateId);
+    const stopListening = listenToTheBrowser(messages);
+    const stopFaking = state.answer ? fakeAnswer(state.answer) : undefined;
+    putOnCanvas(state);
+    setReady(true);
+    return () => { stopFaking?.(); stopListening(); setReady(false); };
+  }, [stateId, messages]);
+
+  // The theme picked on the page around it.
+  useEffect(() => {
+    const follow = (e: StorageEvent) => {
+      if (e.key === "rb-theme" && e.newValue) document.documentElement.setAttribute("data-theme", e.newValue);
+    };
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
+  }, []);
+
+  return (
+    <div className="fixed inset-0 z-[1000] flex bg-base-100">
+      {ready && <LiveState stateId={stateId} messages={messages} />}
+    </div>
+  );
+}
+
+function LiveState({ stateId, messages }: { stateId: string; messages: string[] }) {
+  const history = useCanvasHistory();
+  useCanvasShortcuts({ onUndo: history.undo, onRedo: history.redo });
+
+  // The panel opens on its Data tab; a contract is about the other one.
+  useEffect(() => { document.getElementById("btnDisplayTab")?.click(); }, []);
+
+  // Tells the page what is on the screen, once it has stood still for a moment.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      const { widgets, queryResults } = useCanvasStore.getState();
+      const widget = widgets[0];
+      const panel = document.getElementById(SETTINGS_AREA)?.closest(".overflow-y-auto");
+      tellThePage({
+        stateId,
+        seen: controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]),
+        widget: { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} },
+        words: widget ? wordsOf(`widgetDragHandle-${widget.id}`) : "",
+        panel: { shown: panel?.clientHeight ?? 0, needed: panel?.scrollHeight ?? 0 },
+        messages: [...messages],
+      });
+      if (widget && queryResults[widget.id]?.loading) later();
+    };
+    const later = () => { clearTimeout(timer); timer = setTimeout(look, 600); };
+    const watch = new MutationObserver(later);
+    watch.observe(document.getElementById("canvasWorkArea")!, { subtree: true, childList: true, attributes: true, characterData: true });
+    const stop = useCanvasStore.subscribe(later);
+    later();
+    return () => { clearTimeout(timer); watch.disconnect(); stop(); };
+  }, [stateId, messages]);
+
+  return (
+    <div id="canvasWorkArea" className="flex flex-1 overflow-hidden">
+      <Canvas />
+      <ConfigPanel />
+    </div>
+  );
+}

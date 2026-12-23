@@ -1,0 +1,223 @@
+"use client";
+
+// Every state of the Canvas' widgets on one page: the real widget, its real panel, and what that panel owes a person.
+// The checks are not a picture: each frame says what is on its screen, and the shared checks compare it with the contract.
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  controlDifferences, controlVerdicts, settingDifferences, wordDifferences, WIDGET_STATES, type ControlVerdict, type WidgetState,
+} from "@/lib/explore-data/widget-contracts";
+import type { WidgetType } from "@/lib/stores/canvas-store";
+import { onReport, type FrameReport } from "./frame-report";
+
+const WIDGET_NAMES: Record<WidgetType, string> = {
+  chart: "Chart", tabulator: "Table", pivot: "Pivot", value: "Value", map: "Map", sankey: "Sankey", gauge: "Gauge", trend: "Trend",
+  progress: "Progress", detail: "Detail", text: "Text", divider: "Divider", iframe: "Frame", slicer: "Slicer",
+};
+
+/** What the checks say of a frame. `wrong`: how many things differ; `missing`: how many controls are still to be built. */
+interface Judgement {
+  verdicts: ControlVerdict[];
+  tooMuch: string[];
+  words: string[];
+  settings: string[];
+  tooLong: number;
+  messages: string[];
+  wrong: number;
+  missing: number;
+}
+
+function judge(state: WidgetState, report: FrameReport): Judgement {
+  const verdicts = controlVerdicts(state, report.seen);
+  const said = new Set(verdicts.map((v) => v.problem).filter(Boolean));
+  const tooMuch = controlDifferences(state, report.seen).filter((d) => !said.has(d));
+  const words = wordDifferences(state, report.words);
+  const settings = settingDifferences(state, report.widget);
+  const tooLong = Math.max(0, report.panel.needed - report.panel.shown);
+  const missing = verdicts.filter((v) => v.problem && v.control.missingToday).length;
+  const wrong = said.size - missing + tooMuch.length + words.length + (tooLong ? 1 : 0) + (report.messages.length ? 1 : 0);
+  return { verdicts, tooMuch, words, settings, tooLong, messages: report.messages, wrong, missing };
+}
+
+export function StatesPage() {
+  const [judged, setJudged] = useState<Record<string, Judgement>>({});
+  const groups = useMemo(() => {
+    const out = new Map<WidgetType, WidgetState[]>();
+    WIDGET_STATES.forEach((s) => out.set(s.widget, [...(out.get(s.widget) ?? []), s]));
+    return Array.from(out);
+  }, []);
+  const seen = Object.values(judged);
+  const right = seen.filter((j) => j.wrong === 0 && j.missing === 0).length;
+
+  return (
+    <div id="statesPage" className="mx-auto flex max-w-[1560px] gap-8 px-6 py-8">
+      <nav aria-label="Widgets" className="sticky top-24 hidden w-36 shrink-0 self-start text-sm xl:block">
+        {groups.map(([type, states]) => (
+          <a key={type} href={`#${type}`} className="flex justify-between rounded-md px-2 py-1 text-base-content/70 hover:bg-base-200 hover:text-base-content">
+            {WIDGET_NAMES[type]} <span className="tabular-nums text-base-content/40">{states.length}</span>
+          </a>
+        ))}
+      </nav>
+      <div className="min-w-0 flex-1">
+        <header className="mb-10 max-w-2xl">
+          <h1 className="text-3xl">The Canvas, state by state</h1>
+          <p className="mt-2 text-base-content/70">
+            Each row is the real widget and its real panel, on the sample data. Try anything: nothing is saved, and
+            &ldquo;Start over&rdquo; puts a state back as it was.
+          </p>
+          <p id="statesSummary" className="mt-3 text-sm text-base-content/60">
+            {seen.length === 0 ? "Looking at the first ones…" : `${right} of the ${seen.length} looked at are just right. ${WIDGET_STATES.length} in all.`}
+          </p>
+        </header>
+        {groups.map(([type, states]) => (
+          <section key={type} id={type} className="scroll-mt-24">
+            <h2 className="mb-6 border-b border-base-300 pb-2 text-2xl">{WIDGET_NAMES[type]}</h2>
+            {states.map((state) => (
+              <StateRow key={state.id} state={state} judgement={judged[state.id]} onJudged={(j) => setJudged((all) => ({ ...all, [state.id]: j }))} />
+            ))}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function StateRow({ state, judgement, onJudged }: { state: WidgetState; judgement?: Judgement; onJudged: (j: Judgement) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const [round, setRound] = useState(0); // Start over: a new frame
+
+  // The whole Canvas runs in each frame, so only those near the screen are open.
+  useEffect(() => {
+    const watch = new IntersectionObserver((e) => setNear(e[e.length - 1].isIntersecting), { rootMargin: "900px 0px" });
+    watch.observe(row.current!);
+    return () => watch.disconnect();
+  }, []);
+  const tell = useRef(onJudged);
+  useEffect(() => { tell.current = onJudged; });
+  useEffect(() => onReport(state.id, (report) => tell.current(judge(state, report))), [state]);
+
+  return (
+    <article ref={row} id={state.id} data-state={state.id} className="mb-14 scroll-mt-24">
+      <div className="mb-3 flex items-baseline gap-3">
+        <h3 className="text-lg" style={{ fontFamily: "inherit", letterSpacing: 0 }}>{state.name}</h3>
+        <Verdict judgement={judgement} />
+        <button type="button" onClick={() => setRound((n) => n + 1)} className="ml-auto text-xs text-base-content/60 underline-offset-4 hover:text-base-content hover:underline">
+          Start over
+        </button>
+      </div>
+      <p className="mb-4 text-sm text-base-content/70">{state.shows}</p>
+      <div className="flex flex-col gap-6 lg:flex-row">
+        <div className="h-[740px] w-full max-w-[900px] shrink-0 overflow-hidden rounded-lg border border-base-300 bg-base-200/40 lg:w-[62%]">
+          {near && <iframe key={round} src={`/explore-data/feels-just-right/${state.id}`} title={state.name} className="h-full w-full" />}
+        </div>
+        <Contract state={state} judgement={judgement} />
+      </div>
+    </article>
+  );
+}
+
+function Verdict({ judgement }: { judgement?: Judgement }) {
+  if (!judgement) return <span className="text-xs text-base-content/40">not looked at yet</span>;
+  const { wrong, missing } = judgement;
+  if (!wrong && !missing) return <span data-verdict="right" className="text-xs font-medium text-success">just right</span>;
+  return (
+    <span data-verdict={wrong ? "wrong" : "missing"} className="text-xs font-medium">
+      {wrong > 0 && <span className="text-error">{wrong} to fix</span>}
+      {wrong > 0 && missing > 0 && ", "}
+      {missing > 0 && <span className="text-warning">{missing} missing today</span>}
+    </span>
+  );
+}
+
+const MARKS = {
+  right: { sign: "✓", color: "text-success", says: "as it should be" },
+  wrong: { sign: "✗", color: "text-error", says: "wrong" },
+  missing: { sign: "○", color: "text-warning", says: "missing today" },
+  waiting: { sign: "·", color: "text-base-content/40", says: "not looked at yet" },
+};
+
+function Line({ mark, title, children }: { mark: keyof typeof MARKS; title?: string; children?: React.ReactNode }) {
+  const { sign, color, says } = MARKS[mark];
+  return (
+    <li className="flex gap-2 py-1">
+      <span role="img" aria-label={says} className={`w-4 shrink-0 text-center font-semibold ${color}`}>{sign}</span>
+      <span className="min-w-0 break-words">{title && <b className="font-semibold">{title}. </b>}<span className="text-base-content/70">{children}</span></span>
+    </li>
+  );
+}
+
+function Contract({ state, judgement }: { state: WidgetState; judgement?: Judgement }) {
+  const [open, setOpen] = useState(false);
+  const controls = (list: WidgetState["visible"]) => list.map((control) => {
+    const problem = judgement?.verdicts.find((v) => v.control.id === control.id)?.problem;
+    const mark = !judgement ? "waiting" : !problem ? "right" : control.missingToday ? "missing" : "wrong";
+    return (
+      <Line key={control.id} mark={mark} title={mark === "wrong" ? undefined : control.label}>
+        {mark === "wrong" ? <span className="text-error">{problem}. </span> : null}{control.why}
+      </Line>
+    );
+  });
+  const heading = "mb-1 mt-4 text-xs font-medium text-base-content/60 first:mt-0";
+  return (
+    <div className="min-w-0 flex-1 text-sm leading-snug">
+      <div className="flex items-start justify-between gap-2">
+        <h4 className={heading}>In sight</h4>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          title="What must not be here"
+          aria-label="What must not be here"
+          className="flex h-5 w-5 items-center justify-center rounded-full border border-orange-500/60 text-xs font-bold text-orange-500 hover:bg-orange-500/10"
+        >
+          !
+        </button>
+      </div>
+      {open && (
+        <div className="mb-3 rounded-md border border-orange-500/40 bg-orange-500/5 p-3">
+          <p className="mb-1 font-semibold">What must not be here</p>
+          <ul>
+            {state.traps.map((t) => (
+              <li key={t.what} className="py-1">
+                <b className="font-semibold">{t.what}.</b> {t.why}{" "}
+                <span className="text-base-content/50">
+                  Checked: {t.control ? `no ${t.control} in the panel` : ""}{t.control && t.widgetNeverSays ? ", " : ""}{t.widgetNeverSays ? `the widget never says "${t.widgetNeverSays}"` : ""}.
+                </span>
+              </li>
+            ))}
+          </ul>
+          {state.leftOut.length > 0 && <p className="mb-1 mt-2 font-semibold">Left out on purpose</p>}
+          <ul>
+            {state.leftOut.map((l) => (
+              <li key={l.what} className="py-1">
+                <b className="font-semibold">{l.what}.</b> {l.why}
+                {l.code && <span className="text-base-content/50"> In the code view: <code>{l.code}</code>.</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ul>{controls(state.visible)}</ul>
+      {state.moreOptions.length > 0 && <h4 className={heading}>Under &ldquo;More options&rdquo;</h4>}
+      <ul>{controls(state.moreOptions)}</ul>
+      {judgement && judgement.tooMuch.length + judgement.words.length > 0 && (
+        <>
+          <h4 className={heading}>Too much, or wrong</h4>
+          <ul>{[...judgement.tooMuch, ...judgement.words].map((d) => <Line key={d} mark="wrong">{d}</Line>)}</ul>
+        </>
+      )}
+      <h4 className={heading}>Besides</h4>
+      <ul>
+        <Line mark={!judgement ? "waiting" : judgement.tooLong ? "wrong" : "right"}>
+          {judgement?.tooLong ? `The panel is ${judgement.tooLong} px too long for a laptop screen.` : "The panel fits a laptop screen without scrolling."}
+        </Line>
+        <Line mark={!judgement ? "waiting" : judgement.messages.length ? "wrong" : "right"}>
+          {judgement?.messages.length ? `The browser complains: ${judgement.messages[0]}${judgement.messages.length > 1 ? ` (and ${judgement.messages.length - 1} more)` : ""}` : "The browser has nothing to complain about."}
+        </Line>
+        <Line mark={!judgement ? "waiting" : judgement.settings.length ? "missing" : "right"}>
+          {judgement?.settings.length ? `Not the state's settings any more: ${judgement.settings.join("; ")}` : "The widget has the settings of this state."}
+        </Line>
+      </ul>
+    </div>
+  );
+}

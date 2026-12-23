@@ -12,7 +12,6 @@ export const CHART_STATES: WidgetState[] = [
       summarize: [{ aggregation: "sum", field: "total_amount" }],
       groupBy: ["channel"],
     },
-    set: {},
     settings: {
       dslConfig: {
         type: "bar",

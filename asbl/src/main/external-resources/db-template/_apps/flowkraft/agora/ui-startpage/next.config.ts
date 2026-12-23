@@ -1,10 +1,12 @@
 import type { NextConfig } from "next";
+import { pageExtensionsOf } from "./lib/page-extensions";
 
 /** The builders' old chat pages: their chat is the Agora window's, on their tab (/agents?chat=<agent> opens it there). */
 export const OLD_CHAT_PAGES = ["hephaestus", "hermes", "apollo"];
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  pageExtensions: pageExtensionsOf(process.env.NODE_ENV),
   async redirects() {
     return OLD_CHAT_PAGES.map((agent) => ({ source: `/chat2${agent}`, destination: `/agents?chat=${agent}`, permanent: false }));
   },

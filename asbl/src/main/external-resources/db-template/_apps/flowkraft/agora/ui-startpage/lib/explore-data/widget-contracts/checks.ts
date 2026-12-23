@@ -1,5 +1,6 @@
-// The two questions the page and the spec ask of every state, answered once, here:
+// The questions the page and the spec ask of every state, answered once, here:
 //  - do the controls on the screen follow the contract (all there, in order, no other, no trap)?
+//  - does the widget say what it should, and nothing it must not?
 //  - are the widget's settings the state's settings?
 // Plain TypeScript, no React, no Playwright: the page calls it on its own panel, the spec on what it read in the browser.
 import type { DataSource } from "@/lib/stores/canvas-store";
@@ -98,6 +99,29 @@ export function controlDifferences(state: WidgetState, seen: SeenControl[]): str
   return out;
 }
 
+// ── The words on the widget ─────────────────────────────────────────────────
+
+/** All words an element shows, those inside the web components too. It stands alone, as `controlsOnScreen` does. */
+export function wordsOf(id: string): string {
+  const read = (n: Node): string => {
+    if (n.nodeType === Node.TEXT_NODE) return n.textContent ?? "";
+    if (n instanceof Element && (n.matches("style,script") || n.getClientRects().length === 0 && n.childElementCount === 0)) return "";
+    const inside = n instanceof Element && n.shadowRoot ? n.shadowRoot : n;
+    return Array.from(inside.childNodes).map(read).join(" ");
+  };
+  const e = document.getElementById(id);
+  return e ? read(e).replace(/\s+/g, " ").trim() : "";
+}
+
+/** What the widget should say and does not, and what it must never say and does. */
+export function wordDifferences(state: WidgetState, words: string): string[] {
+  const has = (text: string) => words.toLowerCase().includes(text.toLowerCase());
+  return [
+    ...(state.widgetSays ?? []).filter((t) => !has(t)).map((t) => `the widget does not say "${t}"`),
+    ...state.traps.filter((t) => t.widgetNeverSays && has(t.widgetNeverSays)).map((t) => `the trap "${t.what}": the widget says "${t.widgetNeverSays}"`),
+  ];
+}
+
 // ── The settings ────────────────────────────────────────────────────────────
 
 /** What a widget says, as the Canvas saves it. */
@@ -114,6 +138,7 @@ const NOT_COMPARED = new Set([
   "generatedSql", "sql", "slicerSql", "slicerValuesSql", "rowsSql", "rowsFields", // written from the question (a question in SQL is compared, see below)
   "userPicked", // how the type came: by a click or by the data
 ]);
+const notCompared = (name: string) => NOT_COMPARED.has(name) || name.startsWith("_auto_"); // _auto_<setting>: the Canvas picked it
 
 /** Each setting of the widget that is not the state's, by its path: `chart type: "bar" expected, it is "line"`. Empty: the same. */
 export function settingDifferences(state: WidgetState, widget: WidgetSettings): string[] {
@@ -126,7 +151,7 @@ export function settingDifferences(state: WidgetState, widget: WidgetSettings): 
     if (want && is && typeof want === "object" && typeof is === "object" && Array.isArray(want) === Array.isArray(is)) {
       const [w, i] = [want as Record<string, unknown>, is as Record<string, unknown>];
       for (const key of Array.from(new Set(Object.keys(w).concat(Object.keys(i))))) {
-        if (!NOT_COMPARED.has(key)) walk(path ? `${path}.${key}` : key, w[key], i[key]);
+        if (!notCompared(key)) walk(path ? `${path}.${key}` : key, w[key], i[key]);
       }
       return;
     }
