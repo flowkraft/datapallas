@@ -92,8 +92,8 @@ describe('The canvas preview runs the author\'s own SQL as the author', () => {
     await freshRbApi().executeQuery('demo', 'SELECT 1 WHERE d <= ${dp_today} AND ts <= ${dp_now} AND u = ${dp_user_id}');
 
     const body = runSqlBody(sent);
-    expect(body.paramTypes.dp_today).toBe('Date');
-    expect(body.paramTypes.dp_now).toBe('DateTime');
+    expect(body.paramTypes.dp_today).toBe('date');
+    expect(body.paramTypes.dp_now).toBe('datetime');
     // Everything else is text, and a type nobody declared is not invented here.
     expect(body.paramTypes.dp_user_id).toBeUndefined();
   });

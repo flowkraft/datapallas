@@ -1,0 +1,107 @@
+// What the right panel of the Canvas owes the person using it, one contract per state.
+//
+// A state is a widget type plus the kind of data behind it: "bar chart: one category, one number". Its contract says which
+// settings are there and why, which wait under "More options", which were left out on purpose, and the one or two that must
+// not be there. No more, no less.
+//
+// The contracts are written by hand, from what a person needs. The panel never reads them: a panel built from its contract
+// could not be caught being wrong. Two things read them, and both get everything from this folder:
+//  - the page that shows every state (`/explore-data/feels-just-right`, development only), to look at and to try;
+//  - `canvas-human-interactions-feel-just-right-nomore-noless.spec.ts`, which goes to each state by clicks.
+import type { DataSource, TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
+
+/** The data of a state, asked the way a person asks for it: a table and what is done with it, or SQL. */
+export type Question =
+  | {
+      /** `schema.table` of the sample connection, as the schema browser names it. */
+      table: string;
+      summarize?: { aggregation: string; field: string }[];
+      groupBy?: string[];
+      groupByBuckets?: Record<string, TimeBucket>;
+    }
+  | { sql: string }
+  | { cube: string; dimensions: string[]; measures: string[]; granularities?: Record<string, TimeBucket> };
+
+/** One setting a person finds in the panel. */
+export interface ContractControl {
+  /** The control's id. A row of buttons shares a beginning: `btnChartType-*` is all of them. */
+  id: string;
+  /** The words beside it, as a person reads them. */
+  label: string;
+  /** Why a person needs it in this state. */
+  why: string;
+  /** Not built yet. The page shows it as missing, and so does the check. */
+  missingToday?: true;
+}
+
+/** Something somebody could look for here, and why it is not in the panel. */
+export interface LeftOut {
+  what: string;
+  why: string;
+  /** The word of the code view that still does it, where there is one. */
+  code?: string;
+}
+
+/** A mistake this state invites, and how it would show. One or two per state, the obvious ones. */
+export interface Trap {
+  what: string;
+  why: string;
+  /** This control must not be in the panel. */
+  control?: string;
+  /** The widget must not say this. */
+  widgetNeverSays?: string;
+}
+
+export interface WidgetState {
+  /** Stable, for an address: `bar-one-category-one-number`. */
+  id: string;
+  /** The state's one plain name: the same on the page, in the spec's step and in a report. */
+  name: string;
+  widget: WidgetType;
+  /** The data. None: the widget was just added. */
+  question?: Question;
+  /** What a person has set on top of it. Empty: the widget is untouched, and good enough to publish as it is. */
+  set: Record<string, unknown>;
+  /** The settings then in force, set or picked: what the spec compares with what it reached by clicks. */
+  settings: Record<string, unknown>;
+  /** What the widget shows, in a sentence. */
+  shows: string;
+  /** Words that are on the widget. */
+  widgetSays?: string[];
+  /** The answer the sample cannot give; the page makes it up. */
+  answer?: "slow" | "failed" | "empty";
+  /** What a person sees at once, in this order, the most often changed first. */
+  visible: ContractControl[];
+  /** What waits under "More options", in this order. Short too. */
+  moreOptions: ContractControl[];
+  leftOut: LeftOut[];
+  traps: Trap[];
+}
+
+/** The connection every state asks: the DuckDB sample that ships with DataPallas. */
+export const SAMPLE_CONNECTION = "rbt-sample-northwind-duckdb-4f2";
+
+const LIMIT = 500; // what a table dropped on the Canvas starts with
+
+/** The question as the Canvas stores it on a widget. */
+export function dataSourceOf(question: Question | undefined): DataSource | null {
+  if (!question) return null;
+  if ("sql" in question) return { mode: "sql", sql: question.sql, executeVersion: 1 };
+  if ("cube" in question) {
+    const { cube, dimensions, measures, granularities = {} } = question;
+    return {
+      mode: "visual",
+      visualQuery: {
+        kind: "cube", cubeId: cube, table: "", filters: [], summarize: [], groupBy: [], sort: [], limit: LIMIT,
+        cubeSelection: { dimensions, measures, segments: [], filters: [], granularities, order: [], limit: null },
+      },
+    };
+  }
+  const [schema, table] = question.table.split(".");
+  const visualQuery: VisualQuery = {
+    kind: "table", table, tableSchema: schema, filters: [],
+    summarize: question.summarize ?? [], groupBy: question.groupBy ?? [], sort: [], limit: LIMIT,
+    ...(question.groupByBuckets ? { groupByBuckets: question.groupByBuckets } : {}),
+  };
+  return { mode: "visual", visualQuery };
+}
