@@ -4666,6 +4666,11 @@ open(f, "w", newline='').write(s[:i] + blk + s[j:])
 AGORAPY
     mkdir -p "$u/.next" && chown -R 1001:65533 "$u/.next" ||
       { echo "!!! agora: could not give $u/.next to the hub's user"; return 1; }
+    # next dev rewrites next-env.d.ts whenever the content it would write differs (Next 16.5.3 added a line), and that
+    # user may not write the root-owned sources: the rewrite failed (EACCES) and the start page never answered (dp-dev,
+    # 2026-12-22). The file is gitignored, so giving it to that user changes nothing in git.
+    touch "$u/next-env.d.ts" && chown 1001:65533 "$u/next-env.d.ts" ||
+      { echo "!!! agora: could not give $u/next-env.d.ts to the hub's user"; return 1; }
     echo "AGORA_FROM_SOURCES=$u (image datapallas-agora-fe:dev, stage devserver, user 1001)"
   }
 
