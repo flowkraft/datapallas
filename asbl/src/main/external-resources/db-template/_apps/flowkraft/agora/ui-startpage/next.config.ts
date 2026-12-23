@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
   // Next.js 16 writes an AGENTS.md (notes for AI coding agents) into this folder on every `next dev`.
   // Off, so the folder stays as shipped.
   agentRules: false,
+  // Only `next dev` reads this. Next.js 16.5 refuses its live-reload connection to any address but localhost unless it
+  // is listed here, and the pages then stay on "Loading...". A dev server opened at another address (behind a reverse
+  // proxy) gets that address from AGORA_ALLOWED_DEV_ORIGINS, comma-separated, wildcards allowed (*.example.com).
+  allowedDevOrigins: process.env.AGORA_ALLOWED_DEV_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean),
   experimental: {
     // Requests pass the middleware, which cuts their body at 10 MB by default: Kilo Code sends its whole transcript,
     // images as base64, on every turn to the OpenAI-compatible endpoint.

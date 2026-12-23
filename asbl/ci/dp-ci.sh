@@ -4599,6 +4599,17 @@ if [ "${1:-}" = "--inside" ]; then
     return $rc
   }
 
+  # agora_dev_origins: what the dev Agora's `next dev` accepts besides localhost (next.config.ts reads it from
+  # AGORA_ALLOWED_DEV_ORIGINS): the domain of the dev site's app hosts, from DP_APPS_URL (https://dp-dev-{port}.<domain>),
+  # so *.<domain>. Next.js 16.5 refuses its live-reload connection to any other address, and the Agora's pages opened
+  # there stayed on "Loading..." (dp-dev, 2026-12-23). Nothing without DP_APPS_URL (the e2e opens the Agora at localhost).
+  agora_dev_origins() {
+    [ -n "${DP_APPS_URL:-}" ] || return 0
+    local h="${DP_APPS_URL#*://}"
+    h="${h%%/*}"
+    echo "*.${h#*.}"
+  }
+
   # The Agora start page served from the ui-startpage SOURCES instead of from the
   # datapallas-agora-fe image. What it changes, and why:
   #   - the start page is a Next app, and `next dev` compiles the page that is asked for from the
@@ -4634,34 +4645,40 @@ if [ "${1:-}" = "--inside" ]; then
     echo "agora: building the dev image from the sources (cached after the first time)"
     timeout 3600 docker build --target devserver -t datapallas-agora-fe:dev "$u" >/dev/null ||
       { echo "!!! agora: docker build --target devserver failed"; return 1; }
-    python3 - "$f" "$u" <<'AGORAPY' || { echo "!!! agora: could not point the app's compose file at the sources"; return 1; }
+    python3 - "$f" "$u" "$(agora_dev_origins)" <<'AGORAPY' || { echo "!!! agora: could not point the app's compose file at the sources"; return 1; }
 import re, sys
-f, u = sys.argv[1], sys.argv[2]
+f, u, origins = sys.argv[1], sys.argv[2], sys.argv[3]
 s = open(f, newline='').read()
 i, j = s.index("\n  datapallas-agora-fe:\n"), s.index("\n  datapallas-agora-tools:\n")
 blk = s[i:j]
-# already pointed at the sources: dev --live starting again on the same testground (an e2e run starts from a fresh one)
-if "      target: devserver\n" in blk:
-    sys.exit(0 if '    user: "1001:65533"\n' in blk else
-             "pointed at the sources by an older dp-ci.sh, without the hub's user: the next e2e run makes a fresh testground")
 def one(old, new):
     global blk
     assert blk.count(old) == 1, old
     blk = blk.replace(old, new)
-# the version of the prebuilt image the service names (flowkraft/datapallas-agora:<version>-fe)
-v = re.search(r"\n    image: flowkraft/datapallas-agora:([^\s]+)-fe\n", blk).group(1)
-# the dev stage of the app's own Dockerfile, built from the sources in this checkout
-one("      context: ./ui-startpage\n      dockerfile: Dockerfile\n",
-    "      context: %s\n      dockerfile: Dockerfile\n      target: devserver\n" % u)
-# its own tag, so the production image of this app is never overwritten; the production image's user and group
-# (nextjs, nogroup), so every file the hub writes is the one it writes in production
-one("    container_name: datapallas-agora-fe\n    image: flowkraft/datapallas-agora:%s-fe\n" % v,
-    '    container_name: datapallas-agora-fe\n    image: datapallas-agora-fe:dev\n    user: "1001:65533"\n')
-# `next dev` compiles what is asked for; that uid has no home in the dev image, npm and next keep their few files there
-one("      - NODE_ENV=production\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
-# the modules stay in the container; next dev writes into the sources' .next, given to that user below
-one("    volumes:\n",
-    "    volumes:\n      - %s:/app\n      - /app/node_modules\n" % u)
+# already pointed at the sources: dev --live starting again on the same testground (an e2e run starts from a fresh one)
+pointed = "      target: devserver\n" in blk
+if pointed and '    user: "1001:65533"\n' not in blk:
+    sys.exit("pointed at the sources by an older dp-ci.sh, without the hub's user: the next e2e run makes a fresh testground")
+if not pointed:
+    # the version of the prebuilt image the service names (flowkraft/datapallas-agora:<version>-fe)
+    v = re.search(r"\n    image: flowkraft/datapallas-agora:([^\s]+)-fe\n", blk).group(1)
+    # the dev stage of the app's own Dockerfile, built from the sources in this checkout
+    one("      context: ./ui-startpage\n      dockerfile: Dockerfile\n",
+        "      context: %s\n      dockerfile: Dockerfile\n      target: devserver\n" % u)
+    # its own tag, so the production image of this app is never overwritten; the production image's user and group
+    # (nextjs, nogroup), so every file the hub writes is the one it writes in production
+    one("    container_name: datapallas-agora-fe\n    image: flowkraft/datapallas-agora:%s-fe\n" % v,
+        '    container_name: datapallas-agora-fe\n    image: datapallas-agora-fe:dev\n    user: "1001:65533"\n')
+    # `next dev` compiles what is asked for; that uid has no home in the dev image, npm and next keep their few files there
+    one("      - NODE_ENV=production\n", "      - NODE_ENV=development\n      - HOME=/tmp\n")
+    # the modules stay in the container; next dev writes into the sources' .next, given to that user below
+    one("    volumes:\n",
+        "    volumes:\n      - %s:/app\n      - /app/node_modules\n" % u)
+# the addresses next dev accepts besides localhost (agora_dev_origins), set again at every start, a testground pointed
+# at the sources by an earlier start included
+blk = re.sub(r"      - AGORA_ALLOWED_DEV_ORIGINS=.*\n", "", blk)
+if origins:
+    one("      - HOME=/tmp\n", "      - HOME=/tmp\n      - AGORA_ALLOWED_DEV_ORIGINS=%s\n" % origins)
 open(f, "w", newline='').write(s[:i] + blk + s[j:])
 AGORAPY
     mkdir -p "$u/.next" && chown -R 1001:65533 "$u/.next" ||
@@ -5196,6 +5213,9 @@ AGORANET
     # Reachable from outside this container, which is what the route needs (next dev would otherwise
     # be free to listen on the loopback only). The port stays the one package.json asks for.
     export HOSTNAME=0.0.0.0
+    # Opened at the dev site's address, not localhost: next dev has to accept it (agora_dev_origins)
+    AGORA_ALLOWED_DEV_ORIGINS="$(agora_dev_origins)"
+    export AGORA_ALLOWED_DEV_ORIGINS
     # The SQLite file the start page keeps its own state in: the production image is built with the
     # schema already pushed, a dev run has to push it once. Idempotent, under a second afterwards.
     npm run db:push >/dev/null 2>&1 || echo "agora: db:push failed, the start page may have no state of its own"
