@@ -4002,7 +4002,9 @@ PS
 
 # The apps DataPallas starts (Agora, playgrounds, CloudBeaver, ...) work from dp-dev as from an installation:
 # - their servers find DataPallas as `datapallas-server` on the `datapallas` network, the Docker server's own name
-#   and network (asbl/docker/docker-compose.yml): DP_API_URL for the Agora, Grails' RbUtils tries it first;
+#   and network (asbl/docker/docker-compose.yml): Grails' RbUtils tries it first. The Agora and the proxy are on
+#   $DEV_NETWORK too, where the public demo has that same name: they are told $DEV_CONTAINER, which only dp-dev has
+#   (with the shared name the dev Canvas read from and published to the demo);
 # - a browser finds each app at https://<dev host>-<port>.<domain>: DP_APPS_URL is the Apps URL DataPallas uses
 #   until one is saved in More Settings, and dev_app_proxies() makes those hosts on the reverse proxy;
 # - the sign-in cookie covers the whole domain, so the app hosts see the same signed-in user.
@@ -4055,7 +4057,7 @@ server {
 }
 EOF
     made+=("$conf")
-  done < <(echo "9090 datapallas-server:9090"
+  done < <(echo "9090 $DEV_CONTAINER:9090"
            python3 - "$REPO/asbl/src/main/external-resources/db-template/_apps" <<'PY'
 import glob, re, sys
 for f in sorted(glob.glob(sys.argv[1] + "/**/docker-compose.yml", recursive=True)):
@@ -4138,7 +4140,7 @@ start_dev_container() {
     -v "$DEV_M2":/root/.m2 -v dp-ci-npm:/root/.npm -v dp-ci-cache:/root/.cache \
     -v "$LOG_DIR":"$LOG_DIR" \
     -e REPO="$REPO" -e TASK=dev -e SHA="$sha" -e LOG="$log" \
-    -e DP_API_URL="http://datapallas-server:9090/api" -e DP_APPS_URL="https://${host%%.*}-{port}.${host#*.}" \
+    -e DP_API_URL="http://$DEV_CONTAINER:9090/api" -e DP_APPS_URL="https://${host%%.*}-{port}.${host#*.}" \
     -e SERVER_SERVLET_SESSION_COOKIE_DOMAIN="${host#*.}" -e DP_DEV_CONTAINER="$DEV_CONTAINER" -e LIVEKIT_RTC_TCP_PORT=7891 \
     -e RUNNING_IN_DOCKER=true \
     "$CI_IMAGE" bash "$REPO/asbl/ci/dp-ci.sh" --inside >/dev/null || return 1
@@ -5185,7 +5187,7 @@ AGORANET
     local t="$REPO/frend/reporting/testground/e2e/_apps/flowkraft/agora"
     agora_from_sources || { echo "agora: not started"; return 0; }
     agora_join_rproxy_network || echo "agora: its pages are on the apps' network only, reached while the reverse proxy is on it"
-    # Started from here, so DP_API_URL is this container's (datapallas-server, the alias on the apps' network)
+    # Started from here, so DP_API_URL is this container's (its own name: see dev_app_proxies)
     (cd "$t" && docker compose rm -sfv datapallas-agora-fe >/dev/null 2>&1; docker compose up -d datapallas-agora-fe) ||
       { echo "agora: docker compose up datapallas-agora-fe failed, not started"; return 0; }
     # This lane starts the fe with its depends_on (all but code-server at once, as by hand); DataPallas's own start starts the fe
