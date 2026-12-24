@@ -12,6 +12,6 @@ export const apollo: AgentDef = {
   permissionMode: "unrestricted",
   sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md", "meetings.md", "spelling.md", "working-with-the-user.md", "feedback.md"],
   memoryDir: "memory",
-  skills: [...COMMON_SKILLS, "building-custom-apps", "olap-data-warehouse-analytics", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
+  skills: [...COMMON_SKILLS, "building-custom-apps", "building-ai-agents-in-custom-apps", "olap-data-warehouse-analytics", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
   voice: { vocabulary: ["Apollo", "DataPallas", "Next.js", "React", "TypeScript", "Tailwind", "daisyUI", "shadcn", "Drizzle"] },
 };

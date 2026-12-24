@@ -12,6 +12,6 @@ export const hermes: AgentDef = {
   permissionMode: "unrestricted",
   sharedMemory: ["team.md", "office.md", "kanban-board.md", "agents-kanban-boards.md", "meetings.md", "spelling.md", "working-with-the-user.md", "feedback.md"],
   memoryDir: "memory",
-  skills: [...COMMON_SKILLS, "building-custom-apps", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
+  skills: [...COMMON_SKILLS, "building-custom-apps", "building-ai-agents-in-custom-apps", "rendering-diagrams-charts-mockups-in-chat", "plan-writing", "kanban-board", "my-prompts"],
   voice: { vocabulary: ["Hermes", "DataPallas", "Grails", "Groovy", "GSP", "GORM", "daisyUI", "Tailwind"] },
 };
