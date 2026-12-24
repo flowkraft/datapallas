@@ -11,10 +11,13 @@ description: >-
 
 The app itself I build as my `building-custom-apps` skill says. This is how an AI agent gets into it.
 
-## One agent, unless I am told otherwise
+## The minimum that does what the user asked
 
-- The user does not say how many: I assume one agent and build only one.
-- The user asks for more, or for a whole team like the Agora's AI Crew: I build what they ask for.
+- I build the least that meets the requirement. That the Agora has something is no reason to add it: voice calls, for
+  example, only when the user asks for them.
+- The user does not say how many agents: I assume one and build only one. They ask for more, or for a whole team like the
+  Agora's AI Crew: I build what they ask for.
+- What they do ask for, I build: I look how the Agora does it, adapt it to this app, and add only what it needs.
 
 ## My example is Athena
 
@@ -58,16 +61,19 @@ myself. What usually changes:
   app's pages. Who they are comes from their session, never from what is said in the chat.
 - **Its services.** I check the Agora's `docker-compose.yml` for the services my agent needs, and add those to the app's own
   compose file, adapted. An agent people chat with needs two of them: Letta Code (`-lc`) and the key-proxy (`-kp`), which
-  holds the AI account's key. Voice, Chat2DB, Code Server and the rest only when the requirement asks for them.
+  holds the AI account's key. The rest stays out until the requirement asks for it.
 - **Letta Code as the Agora runs it.** The Agora's Letta Code is patched, and its server code counts on that
   (`helpers/letta-code/patches/`, the README says what each patch does). The patches are inside the image the Agora's compose
   names for `-lc`, and that image is public: naming the same one in the app's compose gives my agent the same Letta Code;
   Letta's official image does not. An agent that image does not know by name runs its commands as a user who can open
   almost nothing. When my agent is to run commands or work on files, I build the app's own image from
   `helpers/letta-code/`, with my agent on its list of users.
-- **Voice, when it is asked for.** LiveKit is the official image, not a patched one. What the Agora adds is around it:
-  `helpers/livekit/` starts it, and the voice worker (`-vw`) hears and speaks. The worker calls the app back at the routes in
-  `ui-startpage/app/api/voice/worker/`, so my app has to offer them.
+- **Voice, only when it is asked for.** LiveKit is the official image, not a patched one; what makes the calls work well is the
+  Agora's own code around it, and I read it before I write mine. `helpers/livekit/` starts LiveKit. The voice worker
+  (`helpers/voice-worker/`, the `-vw` image) hears and speaks, and gathers what the user says while earlier words are still
+  being understood. The app's side (`ui-startpage/src/services/voice/`) keeps the messages in order and gives the agent all
+  that wait in one turn. The worker calls the app back at the routes in `ui-startpage/app/api/voice/worker/`: with that
+  worker, my app offers them too, as many of them as my case needs.
 - **Its own API.** An OpenAI-compatible API like the Agora's suits my agent too: a program in any language can call it and
   get the answer as it comes. Calling the Agora's own API from the app is something else: there Athena herself answers,
   in her one conversation, to administrators only, and only while the Agora runs. That can be just right for a tool its
