@@ -81,10 +81,10 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'overdue_90_plus', label: 'Overdue 90+ days', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'overdue_90_plus', widgetTitle: 'Overdue 90+ days', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up overdue 90 plus',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -127,13 +127,13 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
         field: 'current_not_overdue',
         min: 0,
         max: 1,
-        label: 'Current, not overdue',
+        widgetTitle: 'Current, not overdue',
         format: 'percent',
         gaugeBands: [{ to: 0.8, color: '#ef8c8c' }, { to: 0.9, color: '#f9d45c' }, { to: 1, color: '#88bf4d' }],
       },
       shot: {
         title: 'Set up current not overdue',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {
@@ -187,10 +187,10 @@ ORDER BY m.month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', field: 'dso_days', format: 'number', label: 'DSO per month, days' },
+      config: { dateField: 'month', field: 'dso_days', format: 'number', widgetTitle: 'DSO per month, days' },
       shot: {
         title: 'Set up dso',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {
@@ -228,10 +228,10 @@ WHERE i.status IN ('open', 'overdue', 'partially_paid')
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'customers_overdue', label: 'Customers overdue', format: 'number' },
+      config: { field: 'customers_overdue', widgetTitle: 'Customers overdue', format: 'number' },
       shot: {
         title: 'Set up customers overdue',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

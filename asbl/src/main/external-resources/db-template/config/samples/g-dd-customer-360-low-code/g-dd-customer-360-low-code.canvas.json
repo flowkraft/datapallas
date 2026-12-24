@@ -268,7 +268,7 @@
           "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
-          "label": "Lifetime revenue"
+          "widgetTitle": "Lifetime revenue"
         },
         "columns": [
           {
@@ -342,7 +342,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Open invoices"
+          "widgetTitle": "Open invoices"
         },
         "columns": [
           {
@@ -416,7 +416,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Tickets not closed"
+          "widgetTitle": "Tickets not closed"
         },
         "columns": [
           {
@@ -472,7 +472,7 @@
           "currency": "EUR",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Care plan MRR"
+          "widgetTitle": "Care plan MRR"
         },
         "columns": [
           {

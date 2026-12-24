@@ -51,7 +51,7 @@
   //   Used in: dashboards / saved report viewers where the value is bound to a
   //   stored report id.
   //
-  // Both modes converge at one line: written(rawValue, how).
+  // Both modes converge at one line: written(rows[0][column], how).
   // ============================================================================
 
   // ============================================================================
@@ -89,17 +89,21 @@
 
   // Internal state
   let container: HTMLSpanElement;
-  let rawValue: unknown = undefined;
   let loading = true;
   let error: string | null = null;
 
   /** What the value's own configuration says; an attribute or a prop of the element wins over it. */
   let own: NumberFormat & { field?: string } = {};
-  /** The column the value is read from. */
-  let resolvedField = '';
+  /** The rows it asked for itself (Mode 2). */
+  let fetched: Record<string, any>[] = [];
 
   $: how = numberSettings({ format, currency, decimals, compact, prefix, suffix }, own);
-  $: displayValue = written(rawValue, how, resolvedField);
+  $: rows = data && data.length > 0 ? data : fetched;
+  /** The column the value is read from: the one that is named, else the first one there is. */
+  $: column = field || own.field || Object.keys(rows[0] ?? {})[0] || '';
+  $: displayValue = written(rows[0]?.[column], how, column);
+  // How long it is, for a card that keeps it in one line (`--rb-value-length` in its style sheet).
+  $: container?.closest<HTMLElement>('rb-value')?.style.setProperty('--rb-value-length', String(displayValue.length || 1));
 
   function written(value: unknown, as: NumberFormat, name: string): string {
     if (value === null || value === undefined || value === '') return '';
@@ -107,12 +111,6 @@
     if (as.format) return writeNumber(value, as);
     // Text without a format stays text: "007" is no 7.
     return writeNumber(value, { ...as, ...(typeof value === 'number' ? formatOfColumn(name, [value]) : { format: 'raw' }) });
-  }
-
-  /** The value to show: the field's, or the first column's, in the first row. */
-  function takeValue(rows: Record<string, any>[]) {
-    resolvedField = field || own.field || Object.keys(rows[0] ?? {})[0] || '';
-    rawValue = rows[0]?.[resolvedField];
   }
 
   async function fetchAndDisplay() {
@@ -128,10 +126,9 @@
       if (testMode) dataQueryParams.set('testMode', 'true');
       if (componentId) dataQueryParams.set('componentId', componentId);
       const dataResult = await fetchDataCached(client(), reportId, dataQueryParams);
-      const rows = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
+      fetched = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
       // Said the way every other data widget says it: a dashboard shows its words for no rows (#30).
-      dispatch('dataFetched', { data: rows });
-      takeValue(rows);
+      dispatch('dataFetched', { data: fetched });
     } catch (err: any) {
       error = err.message || 'Failed to load value';
       console.error('[rb-value] fetch error:', err);
@@ -169,11 +166,7 @@
     // ====================================================================
     // MODE 1: Data Push — if data prop is provided, skip all fetching
     // ====================================================================
-    if (data && data.length > 0) {
-      takeValue(data);
-      loading = false;
-      return;
-    }
+    if (data && data.length > 0) return;
 
     // ====================================================================
     // MODE 2: Self-Fetch — if reportId + apiBaseUrl + field provided
@@ -207,11 +200,8 @@
     if (_reportRoot) _reportRoot.removeEventListener('submit', _onReportSubmit as EventListener);
   });
 
-  // Rows pushed after the mount (Mode 1), or another field of them.
-  $: if (data && data.length > 0 && field) {
-    takeValue(data);
-    loading = false;
-  }
+  // Rows pushed by the parent (Mode 1), on the mount or later: there is nothing to wait for.
+  $: if (data && data.length > 0) loading = false;
 </script>
 
 <span bind:this={container} class="rb-value-root" id={componentId ? `widgetValue-${componentId}` : undefined}>

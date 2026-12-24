@@ -142,11 +142,11 @@ class CubeCountrySalesDashboardTest {
 	private static List<Map<String, Object>> canvas(boolean bound) throws Exception {
 		return List.of(
 				widget("w-kpi-net", "value", selection(List.of(), List.of("NetSales"), bound),
-						ordered("field", "NetSales", "label", "Net Sales",
+						ordered("field", "NetSales", "widgetTitle", "Net Sales",
 								"format", "currency", "currency", "EUR", "decimals", 0),
 						0, 1, 3, 2),
 				widget("w-kpi-units", "value", selection(List.of(), List.of("Units"), bound),
-						ordered("field", "Units", "label", "Units", "format", "number"),
+						ordered("field", "Units", "widgetTitle", "Units", "format", "number"),
 						3, 1, 3, 2),
 				widget("w-orders-channel", "chart",
 						selection(List.of("Channel"), List.of("Orders"), bound),
@@ -323,13 +323,12 @@ class CubeCountrySalesDashboardTest {
 				shippedCanvas(true), parameters(), REPORT_ID, API, CONNECTION);
 		String script = ScriptAssembler.assemble(shippedCanvas(true), parameters()).text();
 
-		assertEquals(shipped(REPORT_ID + "-script.groovy"), script,
-				"The shipped script is the one the exporter writes for the story's canvas");
-		assertEquals(shipped(REPORT_ID + "-template.html"), files.templateHtml());
-		assertEquals(shipped(REPORT_ID + "-report-parameters-spec.groovy"), files.parametersSpecGroovy());
-		assertEquals(shipped(REPORT_ID + "-chart-config.groovy"), files.chartConfigGroovy());
-		assertEquals(shipped(REPORT_ID + "-tabulator-config.groovy"), files.tabulatorConfigGroovy());
-		assertEquals(shipped(REPORT_ID + "-value-config.json"), files.valueConfigJson());
+		assertShips("-script.groovy", script);
+		assertShips("-template.html", files.templateHtml());
+		assertShips("-report-parameters-spec.groovy", files.parametersSpecGroovy());
+		assertShips("-chart-config.groovy", files.chartConfigGroovy());
+		assertShips("-tabulator-config.groovy", files.tabulatorConfigGroovy());
+		assertShips("-value-config.json", files.valueConfigJson());
 
 		// The page opens with what it is: the title widget's heading and the line under it, above
 		// everything else the reader sees. A dashboard reached by a share link has nothing else to
@@ -341,7 +340,7 @@ class CubeCountrySalesDashboardTest {
 				< files.templateHtml().indexOf("<rb-value"), files.templateHtml());
 
 		// Both modes on one dashboard: four tiles carry frozen SQL, and the fifth is the cube.
-		assertEquals(shipped(REPORT_ID + "-cube-widgets.json"), files.cubeWidgetsJson());
+		assertShips("-cube-widgets.json", files.cubeWidgetsJson());
 
 		// The live tile offers exactly these six stories, in this order (D7): a reader opening the
 		// dashboard cold is told what the cube can answer, in the words of this dashboard.
@@ -570,6 +569,13 @@ class CubeCountrySalesDashboardTest {
 		CubeOptions cube = CubeOptionsParser.parseGroovyCubeDslCode(Files.readString(Path.of(SHOP)));
 		CubeQuery query = CubeSqlGenerator.buildQuery(cube, selection, "duckdb");
 		return query.toInlineSql("duckdb");
+	}
+
+	/** The sample ships what the exporter writes; a run with {@code -Ddd.write=true} ships it, as for the other demos. */
+	private static void assertShips(String file, String written) throws Exception {
+		if (Boolean.getBoolean(DashboardDemosExporter.WRITE))
+			Files.writeString(Paths.get(SAMPLE_DIR, REPORT_ID + file), written);
+		assertEquals(shipped(REPORT_ID + file), written, "regenerate with -Ddd.write=true: " + file);
 	}
 
 	/** One of the sample's shipped files. */

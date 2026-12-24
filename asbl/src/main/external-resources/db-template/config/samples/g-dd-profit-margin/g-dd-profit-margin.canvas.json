@@ -82,7 +82,7 @@
         },
         "displayConfig": {
           "field": "MarginPct",
-          "label": "Gross margin %",
+          "widgetTitle": "Gross margin %",
           "format": "percent"
         },
         "columns": null,
@@ -144,7 +144,7 @@
         },
         "displayConfig": {
           "field": "GrossProfit",
-          "label": "Gross profit",
+          "widgetTitle": "Gross profit",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -167,7 +167,7 @@
         },
         "displayConfig": {
           "field": "discounts_given",
-          "label": "Discounts given",
+          "widgetTitle": "Discounts given",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0

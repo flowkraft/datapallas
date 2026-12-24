@@ -2419,7 +2419,7 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
         "SELECT AVG(CASE WHEN status = 'completed' THEN 1.0 ELSE 0.0 END) AS completed_rate FROM dash_demo.orders");
       await switchToWidget(page, 'gauge');
       await setGaugeField(page, 'completed_rate');
-      await setGaugeConfig(page, { label: 'Completed orders', min: 0, max: 1, format: 'percent', bands: [0.5, 0.8, 1] });
+      await setGaugeConfig(page, { title: 'Completed orders', min: 0, max: 1, format: 'percent', bands: [0.5, 0.8, 1] });
 
       // Trend: orders per month, labelled and formatted.
       await addTableToCanvas(page, 'dash_demo.orders');
@@ -2427,7 +2427,7 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
       await runSqlQuery(page,
         "SELECT strftime(order_ts, '%Y-%m') AS order_month, COUNT(*) AS orders FROM dash_demo.orders GROUP BY 1 ORDER BY 1");
       await switchToWidget(page, 'trend');
-      await setTrendConfig(page, { date: 'order_month', value: 'orders', format: 'number', label: 'Orders per month' });
+      await setTrendConfig(page, { date: 'order_month', value: 'orders', format: 'number', title: 'Orders per month' });
 
       // Progress: completed orders against all orders as the goal.
       await addTableToCanvas(page, 'dash_demo.orders');
@@ -2435,7 +2435,7 @@ test('(canvas mechanics) M22 Gauge, Trend and Progress settings', async () => {
       await runSqlQuery(page, "SELECT COUNT(*) AS completed_orders FROM dash_demo.orders WHERE status = 'completed'");
       await switchToWidget(page, 'progress');
       await setProgressConfig(page, {
-        field: 'completed_orders', goal: orders.length, format: 'number', label: 'Completed against all orders',
+        field: 'completed_orders', goal: orders.length, format: 'number', title: 'Completed against all orders',
       });
 
       // + on the Canvas: what each widget was handed.
@@ -4701,6 +4701,7 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
     await g4ScalarIs(page, money, pOrders.length, 'the KPI counts every order');
     await clickDisplayTab(page);
     await page.locator('#selectValueFormat').selectOption('number');
+    await openMoreOptions(page);
     await page.locator('#inputValuePrefix').fill('€ ');
     await expect(page.locator(`#widgetViz-${money}`), 'the Canvas puts the sign before the number')
       .toHaveText(`€ ${orders}`, { timeout: 15_000 });
@@ -4717,6 +4718,7 @@ test('(canvas mechanics) M61 What the author puts before and after a number, in 
     await switchToWidget(page, 'value');
     await clickDisplayTab(page);
     await page.locator('#selectValueFormat').selectOption('number');
+    await openMoreOptions(page);
     await page.locator('#inputValueSuffix').fill(' %');
     await expect(page.locator(`#widgetViz-${unit}`), 'and the unit after it')
       .toHaveText(`${orders} %`, { timeout: 15_000 });
@@ -6308,9 +6310,9 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await expect(page.locator(`[id="widgetTitle-${chart}"]`)).toHaveText('Orders by channel');
       await expect(page.locator(`[id="widgetSubtitle-${chart}"]`), 'shown as typed, never as markup')
         .toHaveText('Every order, <b>as placed</b>');
-      await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'a widget with no title shows none').toHaveCount(0);
+      await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'a KPI with no title is called after its column').toHaveText('Order ID count');
 
-      // + the published tiles say the same, the KPI's none.
+      // + the published tiles say the same.
       let ids: Record<string, string[]> = {};
       await expect.poll(async () => {
         ids = await getCanvasComponentIds(page, canvasId);
@@ -6328,7 +6330,7 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await openPublished(page, reportId);
       await expect(page.locator(`[id="tileTitle-${ids.chart[0]}"]`)).toHaveText('Orders by channel');
       await expect(page.locator(`[id="tileSubtitle-${ids.chart[0]}"]`)).toHaveText('Every order, <b>as placed</b>');
-      await expect(page.locator(`[id="tileTitle-${ids.value[0]}"]`)).toHaveCount(0);
+      await expect(page.locator(`[id="tileTitle-${ids.value[0]}"]`)).toHaveText('Order ID count');
       await expect(page.locator(`[id="widgetChart-${ids.chart[0]}"]`), 'and the chart under them').toBeVisible();
     });
   } finally {
@@ -6696,6 +6698,7 @@ test('(canvas mechanics) M90 The words a widget says when its query answers no r
       await switchToWidget(page, 'value');
       await g4ScalarIs(page, kpi, pOrders.length, 'the KPI counts every order');
       await page.locator('#btnDisplayTab').click();
+      await openMoreOptions(page);
       await page.locator('#inputNoDataMessage').fill(words);
       await page.locator('#btnDataTab').click();
 

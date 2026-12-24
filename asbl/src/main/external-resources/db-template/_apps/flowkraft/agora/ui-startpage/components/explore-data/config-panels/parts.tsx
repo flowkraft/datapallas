@@ -8,7 +8,7 @@ import { MORE_OPTIONS } from "@/lib/explore-data/widget-contracts/checks";
 import { readNumber, type NumberRules } from "@/lib/explore-data/number-box";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 
-const BOX = "w-full rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs text-base-content placeholder:text-base-content/40 "
+const BOX = "w-full text-ellipsis rounded-md border border-base-300 bg-base-100 px-2 py-1 text-xs text-base-content placeholder:text-base-content/40 "
   + "focus-visible:outline-2 focus-visible:outline-primary/60";
 
 /** One setting: its name, its control, and what is wrong with it, if anything. */
@@ -16,7 +16,7 @@ export function Setting({ id, label, problem, children }: { id: string; label: R
   return (
     <div>
       <div className="flex min-h-7 items-center gap-2">
-        <label htmlFor={id} className="w-28 shrink-0 text-xs text-base-content/70">{label}</label>
+        <label htmlFor={id} className="w-24 shrink-0 text-xs text-base-content/70">{label}</label>
         <div className="flex min-w-0 flex-1 items-center gap-1">{children}</div>
       </div>
       <p id={`${id}-problem`} role="status" className="text-right text-[11px] text-error">{problem}</p>
@@ -88,7 +88,7 @@ export function SwatchesSetting({ id, label, value, sets, onChange }: {
 }) {
   return (
     <div role="group" aria-label={label} className="flex min-h-7 items-center gap-2">
-      <span aria-hidden="true" className="w-28 shrink-0 text-xs text-base-content/70">{label}</span>
+      <span aria-hidden="true" className="w-24 shrink-0 text-xs text-base-content/70">{label}</span>
       <div className="flex min-w-0 flex-1 justify-between gap-1">
         {sets.map((s) => (
           <button
@@ -120,7 +120,7 @@ export function ButtonsSetting<V extends string>({ id, label, value, options, on
 }) {
   return (
     <div role="group" aria-label={label} className="flex min-h-7 items-center gap-2">
-      <span aria-hidden="true" className="w-28 shrink-0 text-xs text-base-content/70">{label}</span>
+      <span aria-hidden="true" className="w-24 shrink-0 text-xs text-base-content/70">{label}</span>
       <div className="flex min-w-0 flex-1 rounded-md bg-base-200 p-0.5">
         {options.map((o) => (
           <button

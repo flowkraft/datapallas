@@ -89,12 +89,12 @@ WHERE true
       widget: 'value',
       config: {
         field: 'estimated_sessions',
-        label: 'Estimated sessions (sampled 1 in 8)',
+        widgetTitle: 'Estimated sessions (sampled 1 in 8)',
         format: 'number',
       },
       shot: {
         title: 'Set up estimated sessions',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -135,7 +135,7 @@ WHERE true
         field: 'conversion_rate',
         min: 0,
         max: 0.08,
-        label: 'Conversion rate',
+        widgetTitle: 'Conversion rate',
         format: 'percent',
         gaugeBands: [
           { to: 0.03, color: '#ef8c8c' },
@@ -145,7 +145,7 @@ WHERE true
       },
       shot: {
         title: 'Set up conversion rate',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {
@@ -190,11 +190,11 @@ WHERE true
         dateField: 'started_ts',
         field: 'session_id_count',
         format: 'number',
-        label: 'Sessions per week (sampled 1 in 8)',
+        widgetTitle: 'Sessions per week (sampled 1 in 8)',
       },
       shot: {
         title: 'Set up sessions per week',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {

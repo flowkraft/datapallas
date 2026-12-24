@@ -77,7 +77,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Customers"
+          "widgetTitle": "Customers"
         },
         "columns": [
           {
@@ -132,7 +132,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "New in the last 30 days"
+          "widgetTitle": "New in the last 30 days"
         },
         "columns": [
           {
@@ -222,7 +222,7 @@
           "_auto_field": true,
           "userPicked": true,
           "format": "number",
-          "label": "New customers per month"
+          "widgetTitle": "New customers per month"
         },
         "columns": [
           {
@@ -297,7 +297,7 @@
           "format": "percent",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Repeat buyers"
+          "widgetTitle": "Repeat buyers"
         },
         "columns": [
           {

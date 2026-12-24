@@ -116,7 +116,7 @@
         },
         "displayConfig": {
           "field": "retention_pct",
-          "label": "Average 6-month retention",
+          "widgetTitle": "Average 6-month retention",
           "format": "percent"
         },
         "columns": null,

@@ -1195,17 +1195,17 @@ export async function setChartDsl(page: Page, dslCode: string): Promise<void> {
   await page.waitForTimeout(500);
 }
 
-/** Open Display tab, set the value widget's label, return to Data tab. */
-export async function setValueLabel(
+/** Open Display tab, give the widget its title (a tile without one is called after its column), return to Data tab. */
+export async function setWidgetTitle(
   page: Page,
-  label: string,
+  title: string,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
-  const input = page.locator('#inputValueLabel');
+  const input = page.locator('#inputWidgetTitle');
   await input.waitFor({ state: 'visible', timeout: 10_000 });
   await input.click();
-  await input.fill(label);
+  await input.fill(title);
   await page.waitForTimeout(500);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();
@@ -1247,7 +1247,7 @@ export async function setValueFormat(
 export async function setGaugeConfig(
   page: Page,
   opts: {
-    label?: string;
+    title?: string;
     min?: number;
     max?: number;
     higherIsWorse?: boolean;
@@ -1258,11 +1258,11 @@ export async function setGaugeConfig(
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
-  if (opts.label !== undefined) {
-    const input = page.locator('#inputGaugeLabel');
+  if (opts.title !== undefined) {
+    const input = page.locator('#inputWidgetTitle');
     await input.waitFor({ state: 'visible', timeout: 10_000 });
     await input.click();
-    await input.fill(opts.label);
+    await input.fill(opts.title);
     await page.waitForTimeout(300);
   }
   if (opts.min !== undefined) {
@@ -1489,10 +1489,10 @@ export async function setValueField(
   await page.waitForTimeout(300);
 }
 
-/** Open Display tab, set the Trend widget's date, value, format and label, return to Data tab. */
+/** Open Display tab, set the Trend widget's date, value, format and title, return to Data tab. */
 export async function setTrendConfig(
   page: Page,
-  opts: { date?: string; value?: string; label?: string } & NumberFormat,
+  opts: { date?: string; value?: string; title?: string } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
@@ -1500,7 +1500,7 @@ export async function setTrendConfig(
   if (opts.date !== undefined) await pickOption(page.locator('#selectTrendDate'), opts.date);
   if (opts.value !== undefined) await pickOption(page.locator('#selectTrendValue'), opts.value);
   await setNumberFormat(page, 'Trend', opts);
-  if (opts.label !== undefined) await page.locator('#inputTrendLabel').fill(opts.label);
+  if (opts.title !== undefined) await page.locator('#inputWidgetTitle').fill(opts.title);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();
@@ -1510,7 +1510,7 @@ export async function setTrendConfig(
 /** Open Display tab, set the Progress widget's goal (`setProgressGoal` is `{ goal }`) and the rest. */
 export async function setProgressConfig(
   page: Page,
-  opts: { field?: string; goal?: number; label?: string } & NumberFormat,
+  opts: { field?: string; goal?: number; title?: string } & NumberFormat,
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
@@ -1518,7 +1518,7 @@ export async function setProgressConfig(
   if (opts.field !== undefined) await pickOption(page.locator('#selectProgressField'), opts.field);
   if (opts.goal !== undefined) await page.locator('#inputProgressGoal').fill(String(opts.goal));
   await setNumberFormat(page, 'Progress', opts);
-  if (opts.label !== undefined) await page.locator('#inputProgressLabel').fill(opts.label);
+  if (opts.title !== undefined) await page.locator('#inputWidgetTitle').fill(opts.title);
   await page.waitForTimeout(400);
   if (captureBeforeReturn) await captureBeforeReturn();
   await page.locator('#btnDataTab').click();

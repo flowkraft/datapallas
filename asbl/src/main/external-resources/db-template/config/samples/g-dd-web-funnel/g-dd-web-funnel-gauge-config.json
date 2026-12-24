@@ -1,10 +1,10 @@
 {
   "gauge_conversion_rate_rate" : {
     "field" : "conversion_rate",
+    "format" : "percent",
+    "label" : "Conversion rate",
     "min" : 0,
     "max" : 0.08,
-    "label" : "Conversion rate",
-    "format" : "percent",
     "bands" : [ {
       "to" : 0.03,
       "color" : "#ef8c8c"

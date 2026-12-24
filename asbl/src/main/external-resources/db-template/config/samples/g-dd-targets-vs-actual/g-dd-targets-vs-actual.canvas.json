@@ -42,7 +42,7 @@
         "displayConfig": {
           "field": "pct_of_target",
           "goal": 1,
-          "label": "EMEA vs target",
+          "widgetTitle": "EMEA vs target",
           "format": "percent"
         },
         "columns": null,
@@ -64,7 +64,7 @@
         "displayConfig": {
           "field": "pct_of_target",
           "goal": 1,
-          "label": "NA vs target",
+          "widgetTitle": "NA vs target",
           "format": "percent"
         },
         "columns": null,
@@ -86,7 +86,7 @@
         "displayConfig": {
           "field": "pct_of_target",
           "goal": 1,
-          "label": "APAC vs target",
+          "widgetTitle": "APAC vs target",
           "format": "percent"
         },
         "columns": null,
@@ -108,7 +108,7 @@
         "displayConfig": {
           "field": "pct_of_target",
           "goal": 1,
-          "label": "LATAM vs target",
+          "widgetTitle": "LATAM vs target",
           "format": "percent"
         },
         "columns": null,
@@ -174,7 +174,7 @@
           "field": "pct_of_target",
           "min": 0,
           "max": 1.5,
-          "label": "YTD attainment",
+          "widgetTitle": "YTD attainment",
           "format": "percent",
           "gaugeBands": [
             {

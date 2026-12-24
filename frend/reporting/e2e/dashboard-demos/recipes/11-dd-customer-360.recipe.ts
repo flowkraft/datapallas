@@ -131,10 +131,10 @@ WHERE o.status <> 'cancelled'
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'lifetime_revenue', label: 'Lifetime revenue', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'lifetime_revenue', widgetTitle: 'Lifetime revenue', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up lifetime revenue',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -170,10 +170,10 @@ WHERE status IN ('open', 'overdue', 'partially_paid')
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'open_invoices', label: 'Open invoices', format: 'number' },
+      config: { field: 'open_invoices', widgetTitle: 'Open invoices', format: 'number' },
       shot: {
         title: 'Set up open invoices',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -211,12 +211,12 @@ WHERE status <> 'closed'
       widget: 'value',
       config: {
         field: 'tickets_not_closed',
-        label: 'Tickets not closed',
+        widgetTitle: 'Tickets not closed',
         format: 'number',
       },
       shot: {
         title: 'Set up tickets not closed',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -252,10 +252,10 @@ WHERE cancel_date IS NULL
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'care_plan_mrr', label: 'Care plan MRR', format: 'currency', currency: 'EUR' },
+      config: { field: 'care_plan_mrr', widgetTitle: 'Care plan MRR', format: 'currency', currency: 'EUR' },
       shot: {
         title: 'Set up care plan mrr',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

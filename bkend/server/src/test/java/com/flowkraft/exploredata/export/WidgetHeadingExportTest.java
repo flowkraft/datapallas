@@ -14,8 +14,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A data widget's title and subtitle (#23) are the first lines of its published tile, as typed and
- * escaped; a widget with neither, and a layout piece, are written exactly as before. A divider is a
- * line between tiles, with no card behind it.
+ * escaped; a widget with neither, and a layout piece, are written exactly as before. One number has
+ * its title inside its tile and its subtitle under it. A divider is a line between tiles, with no
+ * card behind it.
  */
 class WidgetHeadingExportTest {
 
@@ -73,6 +74,38 @@ class WidgetHeadingExportTest {
 		String template = templateOf(widget("tabulator", Map.of("noDataMessage", "No \"orders\" yet")));
 		assertTrue(template.contains("<div class=\"grid-item\" data-no-data=\"No &quot;orders&quot; yet\" style=\""), template);
 		assertFalse(templateOf(widget("tabulator", Map.of())).contains("data-no-data"), "none set, none written");
+	}
+
+	@Test
+	void a_number_is_called_by_its_title_and_has_its_subtitle_under_it() throws Exception {
+		String template = templateOf(widget("value",
+				Map.of("field", "total_amount_sum", "widgetTitle", "Revenue", "widgetSubtitle", "This year")));
+		String tile = template.substring(template.indexOf("<div class=\"grid-item value-card\""));
+		assertTrue(Pattern.compile("<p class=\"value-label\" id=\"tileTitle-[^\"]+\">Revenue</p>\n"
+				+ "\\s*<p class=\"value-figure\"><rb-value [^>]*></rb-value></p>\n"
+				+ "\\s*<div class=\"rb-tile-subtitle\" id=\"tileSubtitle-[^\"]+\"[^>]*>This year</div>\n    </div>").matcher(tile).find(), tile);
+	}
+
+	@Test
+	void a_number_without_a_title_is_called_after_its_column() throws Exception {
+		assertTrue(templateOf(widget("value", Map.of("field", "total_amount_sum"))).contains(">Total amount</p>"));
+		assertTrue(templateOf(widget("value", Map.of("field", "UnitPrice_avg"))).contains(">Average UnitPrice</p>"));
+		assertTrue(templateOf(widget("value", Map.of("field", "order_ts_max"))).contains(">Latest order time</p>"));
+		assertTrue(templateOf(widget("value", Map.of("field", "orders_sum_pct"))).contains(">Orders %</p>"));
+		assertTrue(templateOf(widget("value", Map.of("field", "NetSales",
+				"columnSettings", Map.of("NetSales", Map.of("columnTitle", "Net sales"))))).contains(">Net sales</p>"), "what the cube calls it");
+	}
+
+	@Test
+	void a_gauge_a_trend_and_a_progress_write_their_title_themselves() throws Exception {
+		for (String type : List.of("gauge", "trend", "progress")) {
+			Map<String, Object> widget = widget(type, Map.of("field", "n", "widgetTitle", "Orders", "suffix", " km"));
+			assertFalse(templateOf(widget).contains("rb-tile-title"), type);
+			DashboardFileGenerator.GeneratedFiles files = DashboardFileGenerator.generate(List.of(widget), List.of(), "e2e-heading",
+					"http://localhost:9090/api", "conn");
+			String settings = files.gaugeConfigJson() + files.trendConfigJson() + files.progressConfigJson();
+			assertTrue(settings.contains("\"label\" : \"Orders\"") && settings.contains("\"suffix\" : \" km\""), settings);
+		}
 	}
 
 	@Test

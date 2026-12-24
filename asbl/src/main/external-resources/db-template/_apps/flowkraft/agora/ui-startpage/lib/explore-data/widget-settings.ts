@@ -16,7 +16,7 @@ import {
   pickDefaultAxes, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, type Misfit,
 } from "./smart-defaults";
 import { cellFormatOf, formatOfCells, type CellFormat } from "./cell-format";
-import type { ColumnSettingsMap } from "./column-settings";
+import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, numberIn } from "./number-format";
 
 type Settings = WidgetDisplayConfig;
@@ -477,7 +477,7 @@ export function withPersonsChanges(before: Settings, after: Settings): Settings 
   // none for a quantity.
   if (before.field !== after.field) {
     forget(picked(["min", "max", "currency", "decimals"]));
-    if (kindOfName(String(before.field ?? "")) !== kindOfName(String(after.field ?? ""))) forget(["format", "decimals", "compact"]);
+    if (kindOfName(String(before.field ?? "")) !== kindOfName(String(after.field ?? ""))) forget(["format", "decimals", "compact", "prefix", "suffix"]);
   }
   if (before.format !== after.format || before.compact !== after.compact) forget(picked(["decimals"]));
   for (const key of Object.keys(after)) {
@@ -496,11 +496,13 @@ export function pickedAgain(config: Settings, part: string): Settings {
 /** The settings each type has for itself. */
 const CHART_PARTS = ["chartType", "chartX", "chartSeries", "chartY", "bubbleSize", "dslFormat", "dslCurrency"];
 const NUMBER = ["format", "currency", "decimals", "compact"];
+/** How a tile writes its one number. */
+const TILE_NUMBER = [...NUMBER, "prefix", "suffix"];
 const OWN: Partial<Record<WidgetType, string[]>> = {
-  value: ["field", ...NUMBER, "label", "prefix", "suffix"],
-  gauge: ["field", ...NUMBER, "min", "max", "label", "gaugeBands", "gaugeBandsReverse"],
-  progress: ["field", ...NUMBER, "goal", "label", "color"],
-  trend: ["dateField", "field", ...NUMBER, "label"],
+  value: ["field", ...TILE_NUMBER],
+  gauge: ["field", ...TILE_NUMBER, "min", "max", "gaugeBands", "gaugeBandsReverse"],
+  progress: ["field", ...TILE_NUMBER, "goal", "color"],
+  trend: ["dateField", "field", ...TILE_NUMBER],
   sankey: ["sourceField", "targetField", "field", "sankeyPalette"],
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
   detail: ["hiddenColumns", "columnTitles", "columnFormats", "interactive", "rowIndex", "columnSettings", "currency"],
@@ -511,9 +513,24 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
 };
 const SOMEBODYS = new Set(Object.values(OWN).flat());
 /** The settings that mean the same in every type that has them: a choice made in one is kept in the next. */
-const SHARED = ["field", ...NUMBER, "label", "columnSettings"];
+const SHARED = ["field", ...TILE_NUMBER, "columnSettings"];
 
 const partOf = (key: string) => (key.startsWith(MARK) ? key.slice(MARK.length) : key);
+
+/** The types that are one number and its name: the title is part of the drawing, and a subtitle stands under it. */
+export function isTile(type: WidgetType): boolean {
+  return type === "value" || type === "gauge" || type === "progress" || type === "trend";
+}
+
+/** What a tile without a title is called: its column. */
+export function tileName(config: Settings): string {
+  return typeof config.field === "string" && config.field ? titleOfColumn(config.field, config.columnSettings as ColumnSettingsMap | undefined) : "";
+}
+
+/** What stands on a tile: its title, else its column. */
+export function tileTitle(config: Settings): string {
+  return (typeof config.widgetTitle === "string" && config.widgetTitle.trim()) || tileName(config);
+}
 
 /** True for the types that draw rows, false for a slicer, a text, a divider or an embedded page. */
 export function drawsData(type: WidgetType): boolean {
@@ -528,6 +545,11 @@ export function changesOwnSettings(type: WidgetType, before: Settings, after: Se
 /** The settings to hand to the web component that draws the widget: without the canvas' own notes. */
 export function drawnWith(config: Settings | undefined): Settings {
   return Object.fromEntries(Object.entries(config ?? {}).filter(([key]) => !key.startsWith("_") && key !== "userPicked"));
+}
+
+/** The same for a tile, which writes its title itself. */
+export function tileDrawnWith(config: Settings | undefined): Settings {
+  return { ...drawnWith(config), label: tileTitle(config ?? {}) };
 }
 
 /** What a type keeps for the day the widget is that type again. */
@@ -556,7 +578,7 @@ export function settingsForType(to: WidgetType, config: Settings, remembered: Se
 export function withoutColumns(config: Settings): Settings {
   const next: Settings = { ...config };
   for (const part of ["field", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
-    "hiddenColumns", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact"]) write(next, part, undefined, false);
+    "hiddenColumns", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact", "prefix", "suffix"]) write(next, part, undefined, false);
   for (const part of ["min", "max", "gaugeBands", "currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of ["region", "mapType"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);

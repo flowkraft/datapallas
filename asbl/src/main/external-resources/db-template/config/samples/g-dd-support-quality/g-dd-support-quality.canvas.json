@@ -43,7 +43,7 @@
           "dateField": "month",
           "field": "avg_csat",
           "format": "number",
-          "label": "CSAT per month"
+          "widgetTitle": "CSAT per month"
         },
         "columns": null,
         "shape": null
@@ -64,7 +64,7 @@
         "displayConfig": {
           "field": "pct_of_target",
           "goal": 1,
-          "label": "Team SLA vs target",
+          "widgetTitle": "Team SLA vs target",
           "format": "percent"
         },
         "columns": null,
@@ -85,7 +85,7 @@
         },
         "displayConfig": {
           "field": "reopened_rate",
-          "label": "Reopened %",
+          "widgetTitle": "Reopened %",
           "format": "percent"
         },
         "columns": null,

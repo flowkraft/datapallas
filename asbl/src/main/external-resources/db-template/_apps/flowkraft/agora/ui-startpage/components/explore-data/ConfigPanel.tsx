@@ -5,7 +5,7 @@ import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { DataSource, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
 import { factsOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
-import { drawsData, hasSettings } from "@/lib/explore-data/widget-settings";
+import { drawsData, hasSettings, isTile, tileName } from "@/lib/explore-data/widget-settings";
 import type { ComponentType } from "react";
 import type { WidgetType } from "@/lib/stores/canvas-store";
 import { QueryBuilder } from "./query-builder/QueryBuilder";
@@ -22,7 +22,7 @@ import { ProgressConfig } from "./config-panels/ProgressConfig";
 import { DetailConfig } from "./config-panels/DetailConfig";
 import { SlicerConfig } from "./config-panels/SlicerConfig";
 import { BidirectionalDslCustomizer } from "./config-panels/BidirectionalDslCustomizer";
-import { WidgetHeadingConfig } from "./config-panels/WidgetHeadingConfig";
+import { TitleSetting, WidgetHeadingConfig } from "./config-panels/WidgetHeadingConfig";
 
 // Stable empty array for the `widget.columns ?? EMPTY_COLS` fallback so
 // downstream useMemo/useEffect deps don't invalidate on every render of a
@@ -180,10 +180,12 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
               </div>
             )}
 
-            <WidgetHeadingConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />
+            {!isTile(selectedWidget.type) && <WidgetHeadingConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />}
 
             {/* The settings of the type itself, once there is something to set. A chart has its kind to choose before that. */}
-            {facts && TypeConfig && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts)) && <TypeConfig config={selectedWidget.displayConfig} facts={facts} onChange={handleDisplayChange} />}
+            {facts && TypeConfig && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
+              ? <TypeConfig config={selectedWidget.displayConfig} facts={facts} onChange={handleDisplayChange} />
+              : isTile(selectedWidget.type) && <TitleSetting config={selectedWidget.displayConfig} onChange={handleDisplayChange} placeholder={tileName(selectedWidget.displayConfig) || "none"} />}
           </div>
 
             {/* DSL Customizer — only the 3 widget types that have a DSL surface. */}

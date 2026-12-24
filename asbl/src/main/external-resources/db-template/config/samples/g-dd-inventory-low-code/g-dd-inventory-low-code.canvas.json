@@ -82,7 +82,7 @@
           "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
-          "label": "Stock value"
+          "widgetTitle": "Stock value"
         },
         "columns": [
           {
@@ -153,7 +153,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "SKUs below reorder level"
+          "widgetTitle": "SKUs below reorder level"
         },
         "columns": [],
         "shape": {
@@ -199,7 +199,7 @@
           "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
-          "label": "Slow-mover value, no sale in 90 days"
+          "widgetTitle": "Slow-mover value, no sale in 90 days"
         },
         "columns": [
           {

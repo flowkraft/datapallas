@@ -16,6 +16,7 @@
   import { reportQuery } from '../shared/report-query';
   import { rbClient } from '../shared/rb-client';
   import { writeNumber } from '../shared/number-format';
+  import { nameForReader } from '../shared/column-titles';
 
   export let reportId: string = "";
   export let apiBaseUrl: string = "";
@@ -36,6 +37,8 @@
     currency?: string;
     decimals?: number;
     compact?: boolean;
+    prefix?: string;
+    suffix?: string;
     color?: string;
   } = {};
 
@@ -71,7 +74,7 @@
 
       // How much is all of it is for the author to say: 100 made up here showed "1,354,458.6 / 100".
       const goal = Number(options.goal) > 0 ? Number(options.goal) : null;
-      const label = options.label ?? field;
+      const label = options.label || nameForReader(field);
       const baseColor = options.color ?? "var(--rb-accent, var(--color-primary, #509ee3))";
 
       const pct = goal ? value / goal : 0;

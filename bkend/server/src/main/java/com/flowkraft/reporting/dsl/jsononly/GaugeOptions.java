@@ -24,7 +24,7 @@ public class GaugeOptions {
     // Colored bands along the arc, defined as { to, color } stops, each after the one before (default: three equal ones)
     private List<Band> bands = new ArrayList<>();
 
-    // Display label under the gauge (default: field name)
+    // Display label under the gauge (default: the column's name, as a reader writes it)
     private String label;
 
     // How the number is written: 'number', 'currency', 'percent' (0.34 is 34%), 'percent100' (34 is 34%) or 'raw'
@@ -39,6 +39,10 @@ public class GaugeOptions {
 
     // 1.2K for 1,234
     private Boolean compact;
+
+    // What stands immediately before and after the number, spaces included
+    private String prefix;
+    private String suffix;
 
     // Named blocks for multi-component reports
     private Map<String, GaugeOptions> namedOptions = new LinkedHashMap<>();
@@ -69,6 +73,12 @@ public class GaugeOptions {
 
     public Boolean getCompact() { return compact; }
     public void setCompact(Boolean compact) { this.compact = compact; }
+
+    public String getPrefix() { return prefix; }
+    public void setPrefix(String prefix) { this.prefix = prefix; }
+
+    public String getSuffix() { return suffix; }
+    public void setSuffix(String suffix) { this.suffix = suffix; }
 
     public Map<String, GaugeOptions> getNamedOptions() { return namedOptions; }
     public void setNamedOptions(Map<String, GaugeOptions> namedOptions) { this.namedOptions = namedOptions; }

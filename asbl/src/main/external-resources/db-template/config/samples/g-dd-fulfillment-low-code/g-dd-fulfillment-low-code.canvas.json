@@ -84,7 +84,7 @@
           },
           "userPicked": true,
           "field": "OnTimePct",
-          "label": "On-time delivery",
+          "widgetTitle": "On-time delivery",
           "min": 0.8,
           "max": 1,
           "format": "percent",
@@ -154,7 +154,7 @@
           "userPicked": true,
           "field": "average_days_to_deliver",
           "format": "number",
-          "label": "Average days to deliver"
+          "widgetTitle": "Average days to deliver"
         },
         "columns": [
           {
@@ -233,7 +233,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Late orders"
+          "widgetTitle": "Late orders"
         },
         "columns": [],
         "shape": {
@@ -327,7 +327,7 @@
           "userPicked": true,
           "field": "OnTimePct",
           "format": "percent",
-          "label": "On-time % per week"
+          "widgetTitle": "On-time % per week"
         },
         "columns": [],
         "shape": {

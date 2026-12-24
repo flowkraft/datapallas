@@ -25,6 +25,7 @@ import { notFilteredNote, slicerFilterPlanFor } from "@/lib/explore-data/slicer-
 import { ChartWidget } from "./ChartWidget";
 import { TabulatorWidget } from "./TabulatorWidget";
 import { PivotWidget } from "./PivotWidget";
+import { TileTitle } from "./TileTitle";
 import { ValueWidget } from "./ValueWidget";
 import { MapWidget } from "./MapWidget";
 import { SankeyWidget } from "./SankeyWidget";
@@ -36,6 +37,7 @@ import { SlicerWidget } from "./SlicerWidget";
 import { CubeRendererWidget } from "./CubeRendererWidget";
 import { WidgetErrorBoundary } from "./WidgetErrorBoundary";
 import { widgetHeadingOf } from "../config-panels/WidgetHeadingConfig";
+import { isTile } from "@/lib/explore-data/widget-settings";
 
 const WIDGET_META: Record<WidgetType, { label: string; icon: React.ElementType; color: string }> = {
   chart: { label: "Chart", icon: _BarChart3, color: "text-blue-500" },
@@ -106,8 +108,17 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
   const heading = widgetHeadingOf(widget?.displayConfig);
   // #30: a query that answered no rows shows the author's words instead, when there are any.
   const answer = useCanvasStore((s) => s.queryResults[widgetId]);
-  const showsNoData = !!heading.noData && !!answer?.result && !answer.loading && !answer.error
-    && (answer.result.data?.length ?? 0) === 0;
+  const isEmpty = !!answer?.result && !answer.loading && !answer.error && (answer.result.data?.length ?? 0) === 0;
+  const showsNoData = !!heading.noData && isEmpty;
+  // A tile writes its title itself, and its subtitle stands under the number. Without a row there is no number: the title
+  // says what is missing.
+  const drawsItsTitle = isTile(type) && !showsCube;
+  const title = drawsItsTitle ? "" : heading.title;
+  // The name, the number and the subtitle stand together in the middle of their tile; only a gauge takes all the room there is.
+  const isCompact = drawsItsTitle && type !== "gauge";
+  const subtitle = heading.subtitle && (
+    <div id={`widgetSubtitle-${widgetId}`} className={`shrink-0 text-xs text-base-content/60 truncate ${!drawsItsTitle ? "" : isCompact ? "px-2 pt-1.5" : "text-center"}`}>{heading.subtitle}</div>
+  );
 
   // Divider — minimal chrome: just a line. Selectable for delete.
   if (type === "divider") {
@@ -251,18 +262,15 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
             </div>
           )
         ) : hasData ? (
-          <div className="p-2 h-full flex flex-col">
-            {(heading.title || heading.subtitle) && (
+          <div className={`p-2 h-full flex flex-col ${isCompact ? "justify-center" : ""}`}>
+            {drawsItsTitle && isEmpty && <div className="px-2"><TileTitle widgetId={widgetId} config={widget?.displayConfig} /></div>}
+            {(title || (subtitle && !drawsItsTitle)) && (
               <div className="px-1 pb-1 shrink-0">
-                {heading.title && (
-                  <div id={`widgetTitle-${widgetId}`} className="text-sm font-semibold text-base-content truncate">{heading.title}</div>
-                )}
-                {heading.subtitle && (
-                  <div id={`widgetSubtitle-${widgetId}`} className="text-xs text-base-content/60 truncate">{heading.subtitle}</div>
-                )}
+                {title && <div id={`widgetTitle-${widgetId}`} className="text-sm font-semibold text-base-content truncate">{title}</div>}
+                {!drawsItsTitle && subtitle}
               </div>
             )}
-            <div className="flex-1 min-h-0">
+            <div className={`min-h-0 ${isCompact ? "" : "flex-1"}`}>
             {showsNoData ? (
               <div id={`widgetNoData-${widgetId}`} className="h-full flex items-center justify-center p-2 text-center text-xs text-base-content/60">
                 {heading.noData}
@@ -275,6 +283,7 @@ export function WidgetShell({ widgetId, type }: WidgetShellProps) {
             </WidgetErrorBoundary>
             )}
             </div>
+            {drawsItsTitle && subtitle}
           </div>
         ) : (
           <div className="flex items-center justify-center h-full p-2">

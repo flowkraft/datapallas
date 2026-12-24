@@ -41,6 +41,7 @@
       min-height: 0;
     }
     .rb-dashboard-root .value-card {
+      container-type: inline-size;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -62,12 +63,20 @@
       background: var(--color-primary, #0f766e);
     }
     .rb-dashboard-root .kpi-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
       background: var(--color-base-100, #ffffff);
       border: 1px solid var(--color-base-300, #e2e8f0);
       border-radius: 10px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
       position: relative;
       overflow: hidden;
+    }
+    /* The number and what stands under it, together in the middle; only a gauge takes all the room there is. */
+    .rb-dashboard-root .kpi-card > rb-gauge {
+      flex: 1 1 auto;
+      min-height: 0;
     }
     .rb-dashboard-root .value-label {
       font-size: 11px;
@@ -78,11 +87,18 @@
       margin: 0 0 6px 0;
     }
     .rb-dashboard-root .value-figure {
-      font-size: 28px;
       font-weight: 800;
       color: var(--color-primary, #064e3b);
       margin: 0;
       line-height: 1.1;
+    }
+    /* The figure fills its card and never leaves it: larger in a wide one, smaller for a long number,
+       whose length rb-value says. */
+    .rb-dashboard-root .value-figure rb-value {
+      display: block;
+      font-size: 28px;
+      font-size: clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 1)), 48px);
+      overflow-wrap: anywhere;
     }
     .rb-dashboard-root .text-block {
       font-size: 14px;
@@ -142,15 +158,15 @@
 </div>
     </div>
     <div class="grid-item value-card" style="grid-column: 1 / span 4; grid-row: 2 / span 2;">
-      <p class="value-label">Headcount</p>
+      <p class="value-label" id="tileTitle-value_headcount_headcount">Headcount</p>
       <p class="value-figure"><rb-value report-id="g-dd-headcount" api-base-url="http://localhost:9090/api" component-id="value_headcount_headcount"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 5 / span 4; grid-row: 2 / span 2;">
-      <p class="value-label">Hires YTD</p>
+      <p class="value-label" id="tileTitle-value_hires_ytd_ytd">Hires YTD</p>
       <p class="value-figure"><rb-value report-id="g-dd-headcount" api-base-url="http://localhost:9090/api" component-id="value_hires_ytd_ytd"></rb-value></p>
     </div>
     <div class="grid-item value-card" style="grid-column: 9 / span 4; grid-row: 2 / span 2;">
-      <p class="value-label">Leavers YTD</p>
+      <p class="value-label" id="tileTitle-value_leavers_ytd_ytd">Leavers YTD</p>
       <p class="value-figure"><rb-value report-id="g-dd-headcount" api-base-url="http://localhost:9090/api" component-id="value_leavers_ytd_ytd"></rb-value></p>
     </div>
     <div class="grid-item rb-chart-tile" style="grid-column: 1 / span 8; grid-row: 4 / span 4; min-height: 320px;">

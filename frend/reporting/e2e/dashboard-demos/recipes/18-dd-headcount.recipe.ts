@@ -80,10 +80,10 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'headcount', label: 'Headcount', format: 'number' },
+      config: { field: 'headcount', widgetTitle: 'Headcount', format: 'number' },
       shot: {
         title: 'Set up headcount',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -120,10 +120,10 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'hires_ytd', label: 'Hires YTD', format: 'number' },
+      config: { field: 'hires_ytd', widgetTitle: 'Hires YTD', format: 'number' },
       shot: {
         title: 'Set up hires ytd',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -160,10 +160,10 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'leavers_ytd', label: 'Leavers YTD', format: 'number' },
+      config: { field: 'leavers_ytd', widgetTitle: 'Leavers YTD', format: 'number' },
       shot: {
         title: 'Set up leavers ytd',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

@@ -3,8 +3,10 @@
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import { datesOf } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { NumberFormatSetting } from "./NumberFormatSetting";
-import { ColumnSetting, TextSetting } from "./parts";
+import { tileName } from "@/lib/explore-data/widget-settings";
+import { AROUND, AroundTheNumber, NumberFormatSetting } from "./NumberFormatSetting";
+import { ColumnSetting } from "./parts";
+import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
 interface TrendConfigProps {
   config: WidgetDisplayConfig;
@@ -21,8 +23,11 @@ export function TrendConfig({ config, facts, onChange }: TrendConfigProps) {
       <ColumnSetting id="selectTrendValue" label="Value" value={field} columns={facts.numbers} onChange={(v) => set({ field: v })} />
       <ColumnSetting id="selectTrendDate" label="Date" value={config.dateField as string | undefined}
         columns={facts.columns.filter((c) => dates.includes(c.columnName))} onChange={(v) => set({ dateField: v })} />
-      <TextSetting id="inputTrendLabel" label="Label" value={(config.label as string) ?? ""} placeholder={field} onChange={(v) => set({ label: v })} />
+      <TitleSetting config={config} onChange={onChange} placeholder={tileName(config)} />
       <NumberFormatSetting name="Trend" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
+      <MoreSettings config={config} onChange={onChange} parts={AROUND}>
+        <AroundTheNumber name="Trend" how={config} onChange={set} />
+      </MoreSettings>
     </div>
   );
 }

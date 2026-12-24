@@ -9,7 +9,7 @@ import java.util.Map;
  * Mirrors the RbValue.wc.svelte prop shape. Unlike the other JSON-only widgets,
  * RbValue has these as props of its own rather than inside an `options` object, so
  * a value can also be written in the text of a page: an attribute of the element
- * wins over this file. The label is the published card's own, above the component.
+ * wins over this file. The title is the published card's own, above the component.
  */
 public class ValueOptions {
 

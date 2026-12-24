@@ -243,12 +243,12 @@ WHERE c.signup_date >= DATE '2024-01-01'
       widget: 'value',
       config: {
         field: 'retention_pct',
-        label: 'Average 6-month retention',
+        widgetTitle: 'Average 6-month retention',
         format: 'percent',
       },
       shot: {
         title: 'Set up average 6 month retention',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

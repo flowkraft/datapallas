@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "field": "aov_here",
-          "label": "Average order here",
+          "widgetTitle": "Average order here",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -64,7 +64,7 @@
         },
         "displayConfig": {
           "field": "aov_everywhere",
-          "label": "Average order everywhere",
+          "widgetTitle": "Average order everywhere",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -87,7 +87,7 @@
         },
         "displayConfig": {
           "field": "return_rate_here",
-          "label": "Return rate here",
+          "widgetTitle": "Return rate here",
           "format": "percent"
         },
         "columns": null,
@@ -108,7 +108,7 @@
         },
         "displayConfig": {
           "field": "return_rate_everywhere",
-          "label": "Return rate everywhere",
+          "widgetTitle": "Return rate everywhere",
           "format": "percent"
         },
         "columns": null,

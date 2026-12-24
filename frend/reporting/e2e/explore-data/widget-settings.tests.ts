@@ -6,7 +6,7 @@ import type { DataSource, VisualQuery, WidgetDisplayConfig, WidgetType } from "@
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
 import { factsOf, readWidgetData, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import {
-  changesOwnSettings, isPickedFromData, ownSettings, pickedAgain, problemOf, settingsForType, settle, withoutColumns, withPersonsChanges,
+  changesOwnSettings, isPickedFromData, ownSettings, pickedAgain, problemOf, settingsForType, settle, tileDrawnWith, tileTitle, withoutColumns, withPersonsChanges,
 } from "@/lib/explore-data/widget-settings";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
@@ -366,5 +366,21 @@ describe("WIDGET SETTINGS — another table", () => {
     expect(withoutColumns(own) as unknown).toEqual({ widgetTitle: "Sales", dslConfig: { type: "line", options: { palette: "warm" } } });
     expect(withoutColumns({ dslConfig: { field: "region", label: "Where" } } as never) as unknown).withContext("a slicer").toEqual({ dslConfig: { label: "Where" } });
     expect(withoutColumns({ field: "amount_sum", max: 10, format: "currency", decimals: 2, currency: "EUR" })).toEqual({ max: 10, currency: "EUR" });
+  });
+});
+
+describe("WIDGET SETTINGS — the name and the unit of a tile with one number", () => {
+  it("is called what the person says, else what its column says", () => {
+    const config = settle("value", {}, total);
+    expect(tileTitle(config)).toBe("Amount");
+    expect(tileTitle({ ...config, widgetTitle: " Sales " })).toBe("Sales");
+    expect(tileDrawnWith({ ...config, widgetTitle: "Sales" }).label).withContext("the component writes it").toBe("Sales");
+  });
+  it("a unit goes with the kind of number it was typed for", () => {
+    const f = facts(bySql, answer({ distance: 12, revenue: 90 }), null);
+    const own = person("value", settle("value", {}, f), { suffix: " km" }, f);
+    expect(own.suffix).toBe(" km");
+    expect(person("value", own, { widgetTitle: "Way" }, f).suffix).toBe(" km");
+    expect(person("value", own, { field: "revenue" }, f).suffix).withContext("revenue in km").toBeUndefined();
   });
 });

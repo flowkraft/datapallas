@@ -43,7 +43,7 @@
           "field": "on_time_rate",
           "min": 0.8,
           "max": 1,
-          "label": "On-time delivery",
+          "widgetTitle": "On-time delivery",
           "format": "percent",
           "gaugeBands": [
             {
@@ -78,7 +78,7 @@
         },
         "displayConfig": {
           "field": "average_days_to_deliver",
-          "label": "Average days to deliver",
+          "widgetTitle": "Average days to deliver",
           "format": "number"
         },
         "columns": null,
@@ -99,7 +99,7 @@
         },
         "displayConfig": {
           "field": "late_orders",
-          "label": "Late orders",
+          "widgetTitle": "Late orders",
           "format": "number"
         },
         "columns": null,
@@ -122,7 +122,7 @@
           "dateField": "week",
           "field": "on_time_rate",
           "format": "percent",
-          "label": "On-time % per week"
+          "widgetTitle": "On-time % per week"
         },
         "columns": null,
         "shape": null

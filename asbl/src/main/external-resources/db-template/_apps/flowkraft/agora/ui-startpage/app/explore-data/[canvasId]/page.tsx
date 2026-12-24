@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 // heroicons replace lucide ChevronRight / ChevronLeft
 import { persistedStateOf, useCanvasStore, type DashboardSettings, type ParametersConfig } from "@/lib/stores/canvas-store";
 import { useSaveStatusStore } from "@/lib/stores/save-status-store";
-import { usePublishStatusStore, publishSignature, editedSincePublish } from "@/lib/stores/publish-status-store";
+import { usePublishStatusStore, publishSignature, isAsPublished } from "@/lib/stores/publish-status-store";
 import { usePublishDirty } from "@/lib/stores/use-publish-dirty";
 import { fetchCanvas } from "@/lib/rb-api";
 import { useCanvasAutosave } from "@/lib/stores/use-canvas-autosave";
@@ -65,7 +65,7 @@ function canvasIntoStore(canvasId: string, canvas: Record<string, unknown>, keep
     exploreVersion: 0,
   });
   const signature = publishSignature(canvas.name as string, (canvas.connectionId as string) || null, (canvas.state as string) || "{}");
-  usePublishStatusStore.getState().reset(!!canvas.exportedReportCode && !editedSincePublish(canvasId, signature));
+  usePublishStatusStore.getState().reset(!!canvas.exportedReportCode && isAsPublished(canvasId, signature));
 }
 
 interface PageProps {

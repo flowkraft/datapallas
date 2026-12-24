@@ -66,7 +66,7 @@
         },
         "displayConfig": {
           "field": "customer_id_count",
-          "label": "Customers",
+          "widgetTitle": "Customers",
           "format": "number"
         },
         "columns": null,
@@ -87,7 +87,7 @@
         },
         "displayConfig": {
           "field": "new_customers",
-          "label": "New in the last 30 days",
+          "widgetTitle": "New in the last 30 days",
           "format": "number"
         },
         "columns": null,
@@ -145,7 +145,7 @@
           "dateField": "signup_date",
           "field": "customer_id_count",
           "format": "number",
-          "label": "New customers per month"
+          "widgetTitle": "New customers per month"
         },
         "columns": null,
         "shape": null
@@ -165,7 +165,7 @@
         },
         "displayConfig": {
           "field": "repeat_buyer_pct",
-          "label": "Repeat buyers",
+          "widgetTitle": "Repeat buyers",
           "format": "percent"
         },
         "columns": null,

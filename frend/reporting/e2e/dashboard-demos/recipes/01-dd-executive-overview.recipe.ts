@@ -77,11 +77,11 @@ ORDER BY 1`,
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
-        label: 'Revenue YTD vs last year',
+        widgetTitle: 'Revenue YTD vs last year',
       },
       shot: {
         title: 'Set up revenue',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {
@@ -117,10 +117,10 @@ ORDER BY 1`,
     {
       kind: 'displayConfig',
       widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, label: 'Revenue vs annual target', format: 'percent' },
+      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'Revenue vs annual target', format: 'percent' },
       shot: {
         title: 'Set up revenue vs target',
-        caption: 'On the **Display** tab, set the progress\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
       },
     },
     {
@@ -152,10 +152,10 @@ WHERE s.start_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SE
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'mrr', label: 'MRR', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'mrr', widgetTitle: 'MRR', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up mrr',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -190,10 +190,10 @@ WHERE s.start_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SE
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'dso_days', label: 'DSO, days', format: 'number' },
+      config: { field: 'dso_days', widgetTitle: 'DSO, days', format: 'number' },
       shot: {
         title: 'Set up dso',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -229,13 +229,13 @@ WHERE o.delivered_ts IS NOT NULL
         field: 'on_time_pct',
         min: 0,
         max: 1,
-        label: 'On-time delivery %',
+        widgetTitle: 'On-time delivery %',
         format: 'percent',
         gaugeBands: [{ to: 0.925, color: '#c62828' }, { to: 1, color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up on time',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {
@@ -267,10 +267,10 @@ WHERE e.hire_date <= least(make_date(year(CAST(\${year} AS DATE)), 12, 31), (SEL
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'headcount', label: 'Headcount', format: 'number' },
+      config: { field: 'headcount', widgetTitle: 'Headcount', format: 'number' },
       shot: {
         title: 'Set up headcount',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -306,10 +306,10 @@ WHERE o.status <> 'cancelled'
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'gross_margin_pct', label: 'Gross margin %', format: 'percent' },
+      config: { field: 'gross_margin_pct', widgetTitle: 'Gross margin %', format: 'percent' },
       shot: {
         title: 'Set up gross margin',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -344,13 +344,13 @@ WHERE year(t.opened_ts) = year(CAST(\${year} AS DATE))`,
         field: 'sla_met_pct',
         min: 0,
         max: 1,
-        label: 'SLA met %',
+        widgetTitle: 'SLA met %',
         format: 'percent',
         gaugeBands: [{ to: 0.9, color: '#c62828' }, { to: 1, color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up sla met',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {

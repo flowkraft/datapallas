@@ -5,7 +5,7 @@
 import { writeCellText } from "@/lib/explore-data/cell-format";
 import { CURRENCIES } from "@/lib/explore-data/currencies";
 import { DEFAULT_CURRENCY, numberIn, type NumberFormat } from "@/lib/explore-data/number-format";
-import { ListSetting, NumberSetting, SwitchSetting } from "./parts";
+import { ListSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
 
 /** 0.34 as 34 %, and 34 as 34 %: what the number becomes says which of the two it is. */
 const FORMATS = [
@@ -40,6 +40,21 @@ export function CurrencySetting({ name, value, onChange }: { name: string; value
   const options = CURRENCIES.map((c) => ({ value: c.code, label: `${c.code} ${c.name}` }));
   if (!options.some((o) => o.value === value)) options.unshift({ value, label: value });
   return <ListSetting id={`select${name}Currency`} label="Currency" value={value} options={options} onChange={onChange} />;
+}
+
+/** What stands around the one number of a tile, by their names in the settings. */
+export const AROUND = ["prefix", "suffix"];
+
+/** A unit as " km", written as typed, spaces and all. Few numbers need one once they have a currency: it is under More options. */
+export function AroundTheNumber({ name, how, onChange }: {
+  name: string; how: Pick<NumberFormat, "prefix" | "suffix">; onChange: (change: Pick<NumberFormat, "prefix" | "suffix">) => void;
+}) {
+  return (
+    <>
+      <TextSetting id={`input${name}Prefix`} label="Prefix" value={how.prefix ?? ""} onChange={(v) => onChange({ prefix: v })} />
+      <TextSetting id={`input${name}Suffix`} label="Suffix" value={how.suffix ?? ""} placeholder=" km" onChange={(v) => onChange({ suffix: v })} />
+    </>
+  );
 }
 
 /** The number that shows a format best: the largest one. */

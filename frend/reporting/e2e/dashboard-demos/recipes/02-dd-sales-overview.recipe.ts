@@ -90,10 +90,10 @@ Every month this year except August runs above the same month a year earlier, mo
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'total_amount_sum', format: 'currency', currency: 'EUR', decimals: 0, label: 'Revenue' },
+      config: { field: 'total_amount_sum', format: 'currency', currency: 'EUR', decimals: 0, widgetTitle: 'Revenue' },
       shot: {
         title: 'Set up revenue',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -128,10 +128,10 @@ Every month this year except August runs above the same month a year earlier, mo
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'order_id_count', format: 'number', label: 'Orders' },
+      config: { field: 'order_id_count', format: 'number', widgetTitle: 'Orders' },
       shot: {
         title: 'Set up orders',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -174,11 +174,11 @@ Every month this year except August runs above the same month a year earlier, mo
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
-        label: 'Average order value',
+        widgetTitle: 'Average order value',
       },
       shot: {
         title: 'Set up average order value',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -216,10 +216,10 @@ Every month this year except August runs above the same month a year earlier, mo
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'customer_id_count distinct', format: 'number', label: 'Customers who ordered' },
+      config: { field: 'customer_id_count distinct', format: 'number', widgetTitle: 'Customers who ordered' },
       shot: {
         title: 'Set up customers who ordered',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

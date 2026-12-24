@@ -70,10 +70,10 @@ WHERE o.status <> 'cancelled'
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'aov_here', label: 'Average order here', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'aov_here', widgetTitle: 'Average order here', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up aov here',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -110,14 +110,14 @@ WHERE o.status <> 'cancelled'
       widget: 'value',
       config: {
         field: 'total_amount_avg',
-        label: 'Average order everywhere',
+        widgetTitle: 'Average order everywhere',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up aov everywhere',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -152,12 +152,12 @@ WHERE o.status <> 'cancelled'
       widget: 'value',
       config: {
         field: 'ReturnRatePct',
-        label: 'Return rate here',
+        widgetTitle: 'Return rate here',
         format: 'percent',
       },
       shot: {
         title: 'Set up return rate here',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -191,12 +191,12 @@ WHERE o.status <> 'cancelled'
       widget: 'value',
       config: {
         field: 'ReturnRatePct',
-        label: 'Return rate everywhere',
+        widgetTitle: 'Return rate everywhere',
         format: 'percent',
       },
       shot: {
         title: 'Set up return rate everywhere',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

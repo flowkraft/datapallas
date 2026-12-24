@@ -45,7 +45,7 @@
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
-          "label": "Revenue YTD vs last year"
+          "widgetTitle": "Revenue YTD vs last year"
         },
         "columns": null,
         "shape": null
@@ -66,7 +66,7 @@
         "displayConfig": {
           "field": "pct_of_target",
           "goal": 1,
-          "label": "Revenue vs annual target",
+          "widgetTitle": "Revenue vs annual target",
           "format": "percent"
         },
         "columns": null,
@@ -87,7 +87,7 @@
         },
         "displayConfig": {
           "field": "mrr",
-          "label": "MRR",
+          "widgetTitle": "MRR",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -110,7 +110,7 @@
         },
         "displayConfig": {
           "field": "dso_days",
-          "label": "DSO, days",
+          "widgetTitle": "DSO, days",
           "format": "number"
         },
         "columns": null,
@@ -133,7 +133,7 @@
           "field": "on_time_pct",
           "min": 0,
           "max": 1,
-          "label": "On-time delivery %",
+          "widgetTitle": "On-time delivery %",
           "format": "percent",
           "gaugeBands": [
             {
@@ -164,7 +164,7 @@
         },
         "displayConfig": {
           "field": "headcount",
-          "label": "Headcount",
+          "widgetTitle": "Headcount",
           "format": "number"
         },
         "columns": null,
@@ -185,7 +185,7 @@
         },
         "displayConfig": {
           "field": "gross_margin_pct",
-          "label": "Gross margin %",
+          "widgetTitle": "Gross margin %",
           "format": "percent"
         },
         "columns": null,
@@ -208,7 +208,7 @@
           "field": "sla_met_pct",
           "min": 0,
           "max": 1,
-          "label": "SLA met %",
+          "widgetTitle": "SLA met %",
           "format": "percent",
           "gaugeBands": [
             {

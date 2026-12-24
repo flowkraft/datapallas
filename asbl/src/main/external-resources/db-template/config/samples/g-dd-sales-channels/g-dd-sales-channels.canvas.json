@@ -160,8 +160,7 @@
           "widgetTitle": "Revenue from channel to category",
           "sourceField": "channel",
           "targetField": "category",
-          "field": "revenue",
-          "label": "Channel → category revenue"
+          "field": "revenue"
         },
         "columns": null,
         "shape": null

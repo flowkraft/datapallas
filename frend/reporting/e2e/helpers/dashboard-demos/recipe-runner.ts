@@ -53,7 +53,6 @@ import {
   setNumberFormat,
   setValueField,
   setValueFormat,
-  setValueLabel,
   setProgressConfig,
   setSankeyFields,
   setTabulatorOptions,
@@ -328,7 +327,6 @@ async function doDisplayConfig(
     case 'value':
       if (config.field) await setValueField(page, String(config.field));
       if (config.format) await setValueFormat(page, numberFormatOf(config));
-      if (config.label) await setValueLabel(page, String(config.label));
       return;
 
     case 'trend':
@@ -336,7 +334,6 @@ async function doDisplayConfig(
         date: config.dateField as string | undefined,
         value: config.field as string | undefined,
         ...numberFormatOf(config),
-        label: config.label as string | undefined,
       });
       return;
 
@@ -345,14 +342,12 @@ async function doDisplayConfig(
         field: config.field as string | undefined,
         goal: config.goal as number | undefined,
         ...numberFormatOf(config),
-        label: config.label as string | undefined,
       });
       return;
 
     case 'gauge': {
       if (config.field) await setGaugeField(page, String(config.field));
       await setGaugeConfig(page, {
-        label: config.label as string | undefined,
         min: config.min as number | undefined,
         max: config.max as number | undefined,
         ...numberFormatOf(config),

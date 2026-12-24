@@ -25,6 +25,8 @@ gauge | format | String
 gauge | label | String
 gauge | max | Double
 gauge | min | Double
+gauge | prefix | String
+gauge | suffix | String
 map | attribution | String
 map | center | List<Double>
 map | clicksFilter | Boolean
@@ -48,6 +50,8 @@ progress | field | String
 progress | format | String
 progress | goal | Double
 progress | label | String
+progress | prefix | String
+progress | suffix | String
 sankey | field | String
 sankey | nodePadding | Double
 sankey | nodeWidth | Double
@@ -61,6 +65,8 @@ trend | decimals | Integer
 trend | field | String
 trend | format | String
 trend | label | String
+trend | prefix | String
+trend | suffix | String
 value | compact | Boolean
 value | currency | String
 value | decimals | Integer

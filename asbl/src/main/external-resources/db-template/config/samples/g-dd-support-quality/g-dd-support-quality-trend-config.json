@@ -1,8 +1,8 @@
 {
   "trend_month_csat" : {
-    "dateField" : "month",
     "field" : "avg_csat",
     "format" : "number",
-    "label" : "CSAT per month"
+    "label" : "CSAT per month",
+    "dateField" : "month"
   }
 }

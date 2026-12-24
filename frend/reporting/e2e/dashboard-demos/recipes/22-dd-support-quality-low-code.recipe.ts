@@ -92,11 +92,11 @@ Quality over time first - CSAT month by month, the SLA against its target from \
         dateField: 'OpenedAt',
         field: 'AvgCsat',
         format: 'number',
-        label: 'CSAT per month',
+        widgetTitle: 'CSAT per month',
       },
       shot: {
         title: 'Set up csat',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {
@@ -134,10 +134,10 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, label: 'Team SLA vs target', format: 'percent' },
+      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'Team SLA vs target', format: 'percent' },
       shot: {
         title: 'Set up team sla',
-        caption: 'On the **Display** tab, set the progress\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
       },
     },
     {
@@ -171,10 +171,10 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'reopened_rate', label: 'Reopened %', format: 'percent' },
+      config: { field: 'reopened_rate', widgetTitle: 'Reopened %', format: 'percent' },
       shot: {
         title: 'Set up reopened',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

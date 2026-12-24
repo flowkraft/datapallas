@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "field": "row_count",
-          "label": "Rows",
+          "widgetTitle": "Rows",
           "format": "number"
         },
         "columns": null,
@@ -62,7 +62,7 @@
         },
         "displayConfig": {
           "field": "column_count",
-          "label": "Columns",
+          "widgetTitle": "Columns",
           "format": "number"
         },
         "columns": null,
@@ -83,7 +83,7 @@
         },
         "displayConfig": {
           "field": "rows_added",
-          "label": "Rows added in the last 30 days",
+          "widgetTitle": "Rows added in the last 30 days",
           "format": "number"
         },
         "columns": null,
@@ -104,7 +104,7 @@
         },
         "displayConfig": {
           "field": "columns_with_nulls",
-          "label": "Columns with NULLs",
+          "widgetTitle": "Columns with NULLs",
           "format": "number"
         },
         "columns": null,

@@ -53,7 +53,6 @@ export const KNOWN_GAPS: ReadonlyArray<{
   /** When set, only the keys inside `key` listed here are left out (a band's colour, not its limit). */
   only?: (cfg: Json) => boolean;
 }> = [
-  { widget: 'sankey', key: 'label', why: 'the Sankey panel has no label input' },
   {
     widget: 'map',
     key: 'regionField',

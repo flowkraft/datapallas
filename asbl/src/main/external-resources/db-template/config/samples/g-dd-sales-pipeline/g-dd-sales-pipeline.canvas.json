@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "field": "open_pipeline",
-          "label": "Open pipeline",
+          "widgetTitle": "Open pipeline",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -64,7 +64,7 @@
         },
         "displayConfig": {
           "field": "weighted_pipeline",
-          "label": "Weighted pipeline",
+          "widgetTitle": "Weighted pipeline",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -89,7 +89,7 @@
           "field": "quota_attainment",
           "min": 0,
           "max": 1.5,
-          "label": "Quota attainment this quarter",
+          "widgetTitle": "Quota attainment this quarter",
           "format": "percent",
           "gaugeBands": [
             {
@@ -120,7 +120,7 @@
         },
         "displayConfig": {
           "field": "next_quarter_cover",
-          "label": "Next quarter's pipeline / its quota",
+          "widgetTitle": "Next quarter's pipeline / its quota",
           "format": "number"
         },
         "columns": null,

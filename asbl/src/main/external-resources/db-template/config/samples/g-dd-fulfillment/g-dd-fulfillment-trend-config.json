@@ -1,8 +1,8 @@
 {
   "trend_week_week" : {
-    "dateField" : "week",
     "field" : "on_time_rate",
     "format" : "percent",
-    "label" : "On-time % per week"
+    "label" : "On-time % per week",
+    "dateField" : "week"
   }
 }

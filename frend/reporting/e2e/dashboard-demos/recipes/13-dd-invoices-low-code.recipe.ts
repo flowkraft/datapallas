@@ -97,14 +97,14 @@ WHERE date_trunc('month', i.issue_date) = date_trunc('month', (SELECT a.as_of FR
       widget: 'value',
       config: {
         field: 'billed_this_month',
-        label: 'Billed this month',
+        widgetTitle: 'Billed this month',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up billed this month',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -140,14 +140,14 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       widget: 'value',
       config: {
         field: 'collected_this_month',
-        label: 'Collected this month',
+        widgetTitle: 'Collected this month',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up collected this month',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -173,10 +173,10 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'OpenAmount', label: 'Open amount', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'OpenAmount', widgetTitle: 'Open amount', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up open amount',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -205,10 +205,10 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'OverdueAmount', label: 'Overdue amount', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'OverdueAmount', widgetTitle: 'Overdue amount', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up overdue amount',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

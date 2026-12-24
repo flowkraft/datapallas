@@ -5,10 +5,8 @@
  * files (config + template). The two concerns must not interfere.
  *
  * Flow:
- *   - Canvas loads: dirty = true  if no exportedReportCode (never published)
- *                   dirty = false if exportedReportCode is set (assume the
- *                   currently-persisted state matches the last publish —
- *                   true in practice because autosave is always in sync).
+ *   - Canvas loads: dirty = false only when this browser knows that the canvas is
+ *                   what was published last (`isAsPublished`).
  *   - Any persisted-slice change (widgets / name / parametersConfig / connectionId)
  *     → markDirty().
  *   - Publish dialog reports success → markClean().
@@ -28,7 +26,8 @@ interface PublishStatusState {
  * What a canvas was when it was last published, kept by this browser. The saved state cannot say
  * it: autosave keeps writing edits made after the publish, so on a later load "published once"
  * does not mean "nothing to publish". With no signature kept (another browser, cleared storage)
- * a published canvas is taken as unchanged, as before.
+ * nobody knows, and the button works: publishing the same once more does no harm, and edits made on
+ * another computer can be published from this one.
  */
 export function publishSignature(name: string, connectionId: string | null, state: string): string {
   const text = JSON.stringify([name, connectionId, state]);
@@ -43,10 +42,9 @@ export function rememberPublished(canvasId: string, signature: string): void {
   try { localStorage.setItem(publishedKey(canvasId), signature); } catch { /* storage not available */ }
 }
 
-export function editedSincePublish(canvasId: string, signature: string): boolean {
+export function isAsPublished(canvasId: string, signature: string): boolean {
   try {
-    const kept = localStorage.getItem(publishedKey(canvasId));
-    return kept !== null && kept !== signature;
+    return localStorage.getItem(publishedKey(canvasId)) === signature;
   } catch {
     return false;
   }

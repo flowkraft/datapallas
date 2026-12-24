@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "field": "estimated_sessions",
-          "label": "Estimated sessions (sampled 1 in 8)",
+          "widgetTitle": "Estimated sessions (sampled 1 in 8)",
           "format": "number"
         },
         "columns": null,
@@ -64,7 +64,7 @@
           "field": "conversion_rate",
           "min": 0,
           "max": 0.08,
-          "label": "Conversion rate",
+          "widgetTitle": "Conversion rate",
           "format": "percent",
           "gaugeBands": [
             {
@@ -137,7 +137,7 @@
           "dateField": "started_ts",
           "field": "session_id_count",
           "format": "number",
-          "label": "Sessions per week (sampled 1 in 8)"
+          "widgetTitle": "Sessions per week (sampled 1 in 8)"
         },
         "columns": null,
         "shape": null

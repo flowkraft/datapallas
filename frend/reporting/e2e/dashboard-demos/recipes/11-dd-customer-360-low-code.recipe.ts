@@ -136,14 +136,14 @@ WHERE c.customer_id = \${customerId}`,
       widget: 'value',
       config: {
         field: 'total_amount_sum',
-        label: 'Lifetime revenue',
+        widgetTitle: 'Lifetime revenue',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up lifetime revenue',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -181,10 +181,10 @@ WHERE c.customer_id = \${customerId}`,
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'count', label: 'Open invoices', format: 'number' },
+      config: { field: 'count', widgetTitle: 'Open invoices', format: 'number' },
       shot: {
         title: 'Set up open invoices',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -222,10 +222,10 @@ WHERE c.customer_id = \${customerId}`,
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'count', label: 'Tickets not closed', format: 'number' },
+      config: { field: 'count', widgetTitle: 'Tickets not closed', format: 'number' },
       shot: {
         title: 'Set up tickets not closed',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -261,10 +261,10 @@ WHERE cancel_date IS NULL
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'care_plan_mrr', label: 'Care plan MRR', format: 'currency', currency: 'EUR' },
+      config: { field: 'care_plan_mrr', widgetTitle: 'Care plan MRR', format: 'currency', currency: 'EUR' },
       shot: {
         title: 'Set up care plan mrr',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

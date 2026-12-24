@@ -12,7 +12,8 @@ to the DSL-powered `.groovy` sidecars.
 `contracts/common/glossary.json`): `field` for the column a widget reads, `<role>Field`
 for another one (`dateField`, `sourceField`, `targetField`, `regionField`,
 `latitudeField`, `longitudeField`), `label`, and how a number is written: `format`,
-`currency`, `decimals`, `compact`. The canvas config panels write these same names.
+`currency`, `decimals`, `compact`, `prefix`, `suffix`. The canvas config panels write these same names; the title of
+any widget is `widgetTitle` there, and a tile that writes its title itself is given it as `label`.
 
 **Why JSON-only?** Each of these has a small, flat option shape (field
 pickers, format strings, a goal, a region). A Groovy DSL would add ceremony

@@ -17,6 +17,7 @@
   import { reportQuery } from '../shared/report-query';
   import { trendDelta } from '../shared/kpi-format';
   import { writeNumber } from '../shared/number-format';
+  import { nameForReader } from '../shared/column-titles';
   import { rbClient } from '../shared/rb-client';
 
   export let reportId: string = "";
@@ -38,6 +39,8 @@
     currency?: string;
     decimals?: number;
     compact?: boolean;
+    prefix?: string;
+    suffix?: string;
   } = {};
 
   export let width: string | number | undefined = undefined;
@@ -82,7 +85,7 @@
       const series: number[] = raw.length > MAX_POINTS ? raw.slice(-MAX_POINTS) : raw;
       if (series.length === 0) { container.innerHTML = '<div class="rb-trend-error">No numeric values.</div>'; return; }
 
-      const label = options.label ?? valueField;
+      const label = options.label || nameForReader(valueField);
       const current = series[series.length - 1];
       const prior = series.length >= 2 ? series[series.length - 2] : NaN;
       const delta = Number.isFinite(prior) && prior !== 0 ? (current - prior) / Math.abs(prior) : NaN;

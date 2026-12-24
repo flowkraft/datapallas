@@ -1,9 +1,9 @@
 {
   "trend_month_month" : {
-    "dateField" : "month",
     "field" : "value",
     "format" : "number",
     "decimals" : 0,
-    "label" : "Per month"
+    "label" : "Per month",
+    "dateField" : "month"
   }
 }

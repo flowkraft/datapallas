@@ -29,7 +29,11 @@ public class TrendOptions {
     // 1.2K for 1,234
     private Boolean compact;
 
-    // Display label (default: the field's name)
+    // What stands immediately before and after the number, spaces included
+    private String prefix;
+    private String suffix;
+
+    // Display label (default: the column's name, as a reader writes it)
     private String label;
 
     // Named blocks for multi-component reports
@@ -52,6 +56,12 @@ public class TrendOptions {
 
     public Boolean getCompact() { return compact; }
     public void setCompact(Boolean compact) { this.compact = compact; }
+
+    public String getPrefix() { return prefix; }
+    public void setPrefix(String prefix) { this.prefix = prefix; }
+
+    public String getSuffix() { return suffix; }
+    public void setSuffix(String suffix) { this.suffix = suffix; }
 
     public String getLabel() { return label; }
     public void setLabel(String label) { this.label = label; }

@@ -169,6 +169,7 @@ import { FluentTester } from '../../helpers/fluent-tester';
 import { ConnectionsTestHelper, DB_VENDORS_SUPPORTED } from '../../helpers/areas/connections-test-helper';
 import { SelfServicePortalsTestHelper } from '../../helpers/areas/self-service-portals-test-helper';
 import type { WidgetType } from '../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/stores/canvas-store';
+import { nameForReader } from '../../../../../asbl/src/main/external-resources/db-template/_apps/flowkraft/agora/ui-startpage/lib/explore-data/column-titles';
 import {
   NUMBER_PER_DATE,
   NUMBER_PER_DATE_AND_NAME,
@@ -574,7 +575,8 @@ async function assertVisualizeAs(
  *
  * Supported keys in expectedConfig:
  *   chart   → chartType (aria-pressed on #btnChartType-{val})
- *   value   → valueField (the column shown; the list #selectValueField is only there with two or more)
+ *   value   → valueField (the column shown, by its name for the reader where the title goes; the list #selectValueField is only
+ *             there with two or more)
  *   trend   → trendDateField, trendValueField (#selectTrendDate, #selectTrendValue)
  *   map     → mapType (aria-pressed on #btnMapType-{val})
  *   gauge   → gaugeField (#selectGaugeField), gaugeMin (#inputGaugeMin), gaugeMax (#inputGaugeMax)
@@ -643,7 +645,7 @@ async function assertDefaultConfig(
 
       // ── value widget ──────────────────────────────────────────────────────
       case 'valueField': {
-        await expect(page.locator('#inputValueLabel')).toHaveAttribute('placeholder', expectedValue, { timeout: 3_000 });
+        await expect(page.locator('#inputWidgetTitle')).toHaveAttribute('placeholder', nameForReader(expectedValue), { timeout: 3_000 });
         break;
       }
 

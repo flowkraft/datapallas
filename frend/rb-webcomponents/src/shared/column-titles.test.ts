@@ -21,6 +21,26 @@ describe('the header of a column named by a query', () => {
     assert.equal(readerTitle('sku'), 'SKU');
   });
 
+  test('a sum is called after what it adds up, the other summaries say what they are', () => {
+    assert.equal(readerTitle('total_amount_sum'), 'Total amount');
+    assert.equal(readerTitle('rating_avg'), 'Average rating');
+    assert.equal(readerTitle('unit_cost_max'), 'Maximum unit cost');
+    assert.equal(readerTitle('order_id_count'), 'Order ID count');
+    assert.equal(readerTitle('customer_id_count distinct'), 'Distinct customer ID count');
+    assert.equal(readerTitle('order_ts_max'), 'Latest order time');
+    assert.equal(readerTitle('signup_date_min'), 'First signup date');
+    assert.equal(readerTitle('Freight_sum'), 'Freight');
+    assert.equal(readerTitle('UnitPrice_avg'), 'Average UnitPrice');
+    assert.equal(readerTitle('sum'), 'Sum');
+    assert.equal(readerTitle('count'), 'Count');
+  });
+
+  test('a summary read as a share, a rank or over time says so', () => {
+    assert.equal(readerTitle('total_amount_sum_pct'), 'Total amount %');
+    assert.equal(readerTitle('total_amount_sum_running'), 'Total amount running total');
+    assert.equal(readerTitle('rating_avg_change'), 'Average rating change');
+  });
+
   test('a name written for the reader already is kept', () => {
     assert.equal(readerTitle('On hand'), null);
     assert.equal(readerTitle('Days overdue'), null);

@@ -67,7 +67,7 @@
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
-          "label": "MRR per month"
+          "widgetTitle": "MRR per month"
         },
         "columns": [
           {
@@ -154,7 +154,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Active subscribers"
+          "widgetTitle": "Active subscribers"
         },
         "columns": [
           {
@@ -206,7 +206,7 @@
           },
           "userPicked": true,
           "field": "churn_last_month",
-          "label": "Churn last month",
+          "widgetTitle": "Churn last month",
           "max": 0.05,
           "format": "percent",
           "gaugeBands": [

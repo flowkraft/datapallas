@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { drawnWith } from "@/lib/explore-data/widget-settings";
+import { tileDrawnWith } from "@/lib/explore-data/widget-settings";
 import { useRbElementReady } from "./useRbElementReady";
 import { useWidgetData } from "./useWidgetData";
 import { WidgetBody } from "./WidgetBody";
@@ -15,7 +15,7 @@ export function ProgressWidget({ widgetId }: { widgetId: string }) {
   const ready = useRbElementReady("rb-progress");
   const { result } = answer;
 
-  const options = useMemo(() => drawnWith(settings), [settings]);
+  const options = useMemo(() => tileDrawnWith(settings), [settings]);
 
   useEffect(() => {
     const el = ref.current as (HTMLElement & { data?: unknown; options?: unknown }) | null;

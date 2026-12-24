@@ -506,11 +506,11 @@ public class ScriptAssembler {
         if (!raw.isBlank()) return slugify(raw);
         // Fallback: user-provided title/label — semantic because the user chose it
         String label = switch (type) {
-            case "value"       -> strOr(dc, "label",           "");
+            case "value"       -> strOr(dc, "widgetTitle",     "");
             case "chart"       -> strOr(dc, "chartTitle",      "");
             case "slicer" -> slicerLabel(widget);
-            case "gauge"       -> strOr(dc, "label",           "");
-            case "trend"       -> strOr(dc, "label",           "");
+            case "gauge"       -> strOr(dc, "widgetTitle",     "");
+            case "trend"       -> strOr(dc, "widgetTitle",     "");
             default            -> "";
         };
         return label.isBlank() ? "" : slugify(label);

@@ -95,7 +95,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
         field: 'OnTimePct',
         min: 0.8,
         max: 1,
-        label: 'On-time delivery',
+        widgetTitle: 'On-time delivery',
         format: 'percent',
         gaugeBands: [
           { to: 0.9, color: '#ef8c8c' },
@@ -105,7 +105,7 @@ Are we on time and which way it is going, then whether it is one carrier and how
       },
       shot: {
         title: 'Set up on time delivery',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {
@@ -144,12 +144,12 @@ WHERE o.delivered_ts IS NOT NULL
       widget: 'value',
       config: {
         field: 'average_days_to_deliver',
-        label: 'Average days to deliver',
+        widgetTitle: 'Average days to deliver',
         format: 'number',
       },
       shot: {
         title: 'Set up average days to deliver',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -183,10 +183,10 @@ WHERE o.delivered_ts IS NOT NULL
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'Late', label: 'Late orders', format: 'number' },
+      config: { field: 'Late', widgetTitle: 'Late orders', format: 'number' },
       shot: {
         title: 'Set up late orders',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -232,11 +232,11 @@ WHERE o.delivered_ts IS NOT NULL
         dateField: 'DeliveredAt',
         field: 'OnTimePct',
         format: 'percent',
-        label: 'On-time % per week',
+        widgetTitle: 'On-time % per week',
       },
       shot: {
         title: 'Set up on time per week',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {

@@ -78,10 +78,10 @@ FROM dash_demo.\${params.tableName}""", [])`,
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'row_count', label: 'Rows', format: 'number' },
+      config: { field: 'row_count', widgetTitle: 'Rows', format: 'number' },
       shot: {
         title: 'Set up rows',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -115,10 +115,10 @@ WHERE table_schema = 'dash_demo'
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'column_count', label: 'Columns', format: 'number' },
+      config: { field: 'column_count', widgetTitle: 'Columns', format: 'number' },
       shot: {
         title: 'Set up columns',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -163,12 +163,12 @@ WHERE \${created} >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY
       widget: 'value',
       config: {
         field: 'rows_added',
-        label: 'Rows added in the last 30 days',
+        widgetTitle: 'Rows added in the last 30 days',
         format: 'number',
       },
       shot: {
         title: 'Set up rows added last 30 days',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -208,12 +208,12 @@ WHERE null_percentage > 0""", [])`,
       widget: 'value',
       config: {
         field: 'columns_with_nulls',
-        label: 'Columns with NULLs',
+        widgetTitle: 'Columns with NULLs',
         format: 'number',
       },
       shot: {
         title: 'Set up columns with nulls',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

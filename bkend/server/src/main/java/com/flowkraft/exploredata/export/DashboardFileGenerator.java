@@ -110,8 +110,8 @@ public class DashboardFileGenerator {
             generateMapConfig(byType(widgets, "map")),
             generateJsonSidecar(byType(widgets, "sankey"),   "sourceField", "targetField", "field", "nodePadding", "nodeWidth", "palette"),
             generateGaugeConfig(byType(widgets, "gauge")),
-            generateJsonSidecar(byType(widgets, "trend"),    "dateField", "field", "format", "currency", "decimals", "compact", "label"),
-            generateJsonSidecar(byType(widgets, "progress"), "field", "goal", "label", "format", "currency", "decimals", "compact", "color"),
+            generateTileSidecar(byType(widgets, "trend"),    "dateField"),
+            generateTileSidecar(byType(widgets, "progress"), "goal", "color"),
             generateDetailConfig(byType(widgets, "detail")),
             // The live cubes this dashboard declares - the file the runtime reads its cube, its
             // cube name and its connection from, and never from a request.
@@ -226,6 +226,7 @@ public class DashboardFileGenerator {
                "      min-height: 0;\n" +
                "    }\n" +
                "    .rb-dashboard-root .value-card {\n" +
+               "      container-type: inline-size;\n" +
                "      display: flex;\n" +
                "      flex-direction: column;\n" +
                "      align-items: flex-start;\n" +
@@ -247,12 +248,20 @@ public class DashboardFileGenerator {
                "      background: var(--color-primary, #0f766e);\n" +
                "    }\n" +
                "    .rb-dashboard-root .kpi-card {\n" +
+               "      display: flex;\n" +
+               "      flex-direction: column;\n" +
+               "      justify-content: center;\n" +
                "      background: var(--color-base-100, #ffffff);\n" +
                "      border: 1px solid var(--color-base-300, #e2e8f0);\n" +
                "      border-radius: 10px;\n" +
                "      box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);\n" +
                "      position: relative;\n" +
                "      overflow: hidden;\n" +
+               "    }\n" +
+               "    /* The number and what stands under it, together in the middle; only a gauge takes all the room there is. */\n" +
+               "    .rb-dashboard-root .kpi-card > rb-gauge {\n" +
+               "      flex: 1 1 auto;\n" +
+               "      min-height: 0;\n" +
                "    }\n" +
                "    .rb-dashboard-root .value-label {\n" +
                "      font-size: 11px;\n" +
@@ -263,11 +272,18 @@ public class DashboardFileGenerator {
                "      margin: 0 0 6px 0;\n" +
                "    }\n" +
                "    .rb-dashboard-root .value-figure {\n" +
-               "      font-size: 28px;\n" +
                "      font-weight: 800;\n" +
                "      color: var(--color-primary, #064e3b);\n" +
                "      margin: 0;\n" +
                "      line-height: 1.1;\n" +
+               "    }\n" +
+               "    /* The figure fills its card and never leaves it: larger in a wide one, smaller for a long number,\n" +
+               "       whose length rb-value says. */\n" +
+               "    .rb-dashboard-root .value-figure rb-value {\n" +
+               "      display: block;\n" +
+               "      font-size: 28px;\n" +
+               "      font-size: clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 1)), 48px);\n" +
+               "      overflow-wrap: anywhere;\n" +
                "    }\n" +
                "    .rb-dashboard-root .text-block {\n" +
                "      font-size: 14px;\n" +
@@ -332,6 +348,9 @@ public class DashboardFileGenerator {
     private static final Set<String> HEADED_TYPES = Set.of(
         "chart", "tabulator", "pivot", "value", "map", "sankey", "gauge", "trend", "progress", "detail");
 
+    /** One number and its name: they write their title themselves, and a subtitle stands under the number. */
+    private static final Set<String> TILE_TYPES = Set.of("value", "gauge", "trend", "progress");
+
     /**
      * A data widget's title and subtitle (#23), set in its Display tab, as the first lines of its
      * tile: {@code tileTitle-<component id>} and {@code tileSubtitle-<component id>}. A widget with
@@ -340,7 +359,8 @@ public class DashboardFileGenerator {
     private static String withHeading(Map<String, Object> w, String id, String html) {
         if (html.isEmpty() || !(HEADED_TYPES.contains(str(w, "type")) || LiveCubeWidgets.isLive(w))) return html;
         Map<String, Object> dc = displayConfig(w);
-        String title    = strOr(dc, "widgetTitle", "").trim();
+        boolean isTile  = TILE_TYPES.contains(str(w, "type")) && !LiveCubeWidgets.isLive(w);
+        String title    = isTile ? "" : strOr(dc, "widgetTitle", "").trim();
         String subtitle = strOr(dc, "widgetSubtitle", "").trim();
         if (title.isEmpty() && subtitle.isEmpty()) return html;
         StringBuilder heading = new StringBuilder();
@@ -350,10 +370,23 @@ public class DashboardFileGenerator {
                 id, escapeHtml(title)));
         if (!subtitle.isEmpty())
             heading.append(String.format(
-                "      <div class=\"rb-tile-subtitle\" id=\"tileSubtitle-%s\" style=\"font-size: 12px; opacity: 0.7; margin: 0 0 8px 0;\">%s</div>\n",
-                id, escapeHtml(subtitle)));
+                "      <div class=\"rb-tile-subtitle\" id=\"tileSubtitle-%s\" style=\"font-size: 12px; opacity: 0.7; margin: %s;\">%s</div>\n",
+                id, isTile ? underTheNumber(str(w, "type")) : "0 0 8px 0", escapeHtml(subtitle)));
+        if (isTile) {
+            int close = html.lastIndexOf("    </div>");
+            return html.substring(0, close) + heading + html.substring(close);
+        }
         int open = html.indexOf(">\n");
         return open < 0 ? html : html.substring(0, open + 2) + heading + html.substring(open + 2);
+    }
+
+    /** The margin that puts the subtitle of a tile under its number: a gauge has it in the middle, the others at the left. */
+    private static String underTheNumber(String type) {
+        return switch (type) {
+            case "gauge" -> "0; text-align: center";
+            case "value" -> "6px 0 0 0";
+            default      -> "0 8px";
+        };
     }
 
     /**
@@ -416,13 +449,13 @@ public class DashboardFileGenerator {
             case "pivot" ->
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-pivot-table %s></rb-pivot-table>\n    </div>", style, attrs);
             case "value" -> {
-                Map<String, Object> dc = displayConfig(w);
+                String title = tileTitle(w);
                 yield String.format(
                     "    <div class=\"grid-item value-card\" style=\"%s\">\n" +
-                    "      <p class=\"value-label\">%s</p>\n" +
+                    "      <p class=\"value-label\" id=\"tileTitle-%s\">%s</p>\n" +
                     "      <p class=\"value-figure\"><rb-value %s></rb-value></p>\n" +
-                    "    </div>", style,
-                    escapeHtml(strOr(dc, "label", strOr(dc, "field", ""))), attrs);
+                    "    </div>", style, id,
+                    escapeHtml(title.isEmpty() ? ReaderNames.of(strOr(displayConfig(w), "field", "")) : title), attrs);
             }
             case "map" ->
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-map %s></rb-map>\n    </div>", style, attrs);
@@ -668,10 +701,37 @@ public class DashboardFileGenerator {
 
     /**
      * What rb-value reads ({@code ValueOptions}): the field, how its number is written and what stands
-     * around it. The label is the published card's, above the component ({@link #widgetHtml}).
+     * around it. The title is the published card's, above the component ({@link #widgetHtml}).
      */
     private static String generateValueConfig(List<Map<String, Object>> values) throws Exception {
-        return generateJsonSidecar(values, "field", "format", "currency", "decimals", "compact", "prefix", "suffix");
+        return generateJsonSidecar(values, TILE_NUMBER);
+    }
+
+    /** What every tile reads of its one number. */
+    private static final String[] TILE_NUMBER = { "field", "format", "currency", "decimals", "compact", "prefix", "suffix" };
+
+    /** What a tile is called: the title its author gave it, else what the cube calls its column, else "" for the column's own name. */
+    private static String tileTitle(Map<String, Object> widget) {
+        Map<String, Object> dc = displayConfig(widget);
+        Map<String, Object> said = asMap(asMap(dc.get("columnSettings")).get(strOr(dc, "field", "")));
+        return strOr(dc, "widgetTitle", strOr(said, COLUMN_TITLE, "")).trim();
+    }
+
+    /** The settings of a tile that draws its title itself: its number, its {@code label}, and those it has for itself. */
+    private static Map<String, Object> tileEntry(Map<String, Object> widget, String... own) {
+        Map<String, Object> entry = new LinkedHashMap<>();
+        forward(displayConfig(widget), entry, TILE_NUMBER);
+        String title = tileTitle(widget);
+        if (!title.isEmpty()) entry.put("label", title);
+        forward(displayConfig(widget), entry, own);
+        return entry;
+    }
+
+    private static String generateTileSidecar(List<Map<String, Object>> tiles, String... own) throws Exception {
+        if (tiles.isEmpty()) return "";
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map<String, Object> w : tiles) out.put(componentId(w), tileEntry(w, own));
+        return PRETTY_JSON.writeValueAsString(out) + "\n";
     }
 
     // ── Gauge Config (JSON) ───────────────────────────────────────────────────
@@ -686,16 +746,7 @@ public class DashboardFileGenerator {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> w : widgets) {
             Map<String, Object> cfg = displayConfig(w);
-            Map<String, Object> entry = new LinkedHashMap<>();
-
-            String field = strOr(cfg, "field", "");
-            if (!field.isEmpty()) entry.put("field", field);
-            if (cfg.get("min")   instanceof Number mn) entry.put("min",   mn);
-            if (cfg.get("max")   instanceof Number mx) entry.put("max",   mx);
-            String label = strOr(cfg, "label", "");
-            if (!label.isEmpty()) entry.put("label", label);
-
-            forward(cfg, entry, "format", "currency", "decimals", "compact");
+            Map<String, Object> entry = tileEntry(w, "min", "max");
 
             // Bands: pass-through, with optional color swap when "Higher = worse" is on.
             Object bandsObj = cfg.get("gaugeBands");
@@ -838,11 +889,11 @@ public class DashboardFileGenerator {
         if (!raw.isBlank()) return slugify(raw);
         // Fallback: user-provided title/label — semantic because the user chose it
         String label = switch (type) {
-            case "value"       -> strOr(dc, "label",           "");
+            case "value"       -> strOr(dc, "widgetTitle",     "");
             case "chart"       -> strOr(dc, "chartTitle",      "");
             case "slicer" -> slicerLabel(widget);
-            case "gauge"       -> strOr(dc, "label",           "");
-            case "trend"       -> strOr(dc, "label",           "");
+            case "gauge"       -> strOr(dc, "widgetTitle",     "");
+            case "trend"       -> strOr(dc, "widgetTitle",     "");
             default            -> "";
         };
         return label.isBlank() ? "" : slugify(label);

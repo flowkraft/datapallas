@@ -37,6 +37,9 @@ function idsInTheSources(): string[] {
         for (const [, name] of Array.from(src.matchAll(/<NumberFormatSetting name="(\w+)"/g))) {
           [`select${name}Format`, `select${name}Currency`, `input${name}Decimals`, `chk${name}Compact`].forEach((id) => out.add(id));
         }
+        for (const [, name] of Array.from(src.matchAll(/<AroundTheNumber name="(\w+)"/g))) {
+          [`input${name}Prefix`, `input${name}Suffix`].forEach((id) => out.add(id));
+        }
       }
     }
   };

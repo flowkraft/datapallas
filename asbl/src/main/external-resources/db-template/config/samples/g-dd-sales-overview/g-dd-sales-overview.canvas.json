@@ -80,7 +80,7 @@
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
-          "label": "Revenue"
+          "widgetTitle": "Revenue"
         },
         "columns": null,
         "shape": null
@@ -137,7 +137,7 @@
         "displayConfig": {
           "field": "order_id_count",
           "format": "number",
-          "label": "Orders"
+          "widgetTitle": "Orders"
         },
         "columns": null,
         "shape": null
@@ -196,7 +196,7 @@
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
-          "label": "Average order value"
+          "widgetTitle": "Average order value"
         },
         "columns": null,
         "shape": null
@@ -253,7 +253,7 @@
         "displayConfig": {
           "field": "customer_id_count distinct",
           "format": "number",
-          "label": "Customers who ordered"
+          "widgetTitle": "Customers who ordered"
         },
         "columns": null,
         "shape": null

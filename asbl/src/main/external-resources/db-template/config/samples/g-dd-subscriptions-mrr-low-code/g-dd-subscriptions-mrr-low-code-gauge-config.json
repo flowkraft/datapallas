@@ -1,9 +1,9 @@
 {
   "gauge_churn_last_month_month" : {
     "field" : "churn_last_month",
-    "max" : 0.05,
-    "label" : "Churn last month",
     "format" : "percent",
+    "label" : "Churn last month",
+    "max" : 0.05,
     "bands" : [ {
       "to" : 0.01,
       "color" : "#88bf4d"

@@ -85,10 +85,10 @@ WHERE c.stage NOT IN ('won', 'lost')
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'open_pipeline', label: 'Open pipeline', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'open_pipeline', widgetTitle: 'Open pipeline', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up open pipeline',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -127,14 +127,14 @@ WHERE c.stage NOT IN ('won', 'lost')
       widget: 'value',
       config: {
         field: 'weighted_pipeline',
-        label: 'Weighted pipeline',
+        widgetTitle: 'Weighted pipeline',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up weighted pipeline',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -180,13 +180,13 @@ WHERE c.stage NOT IN ('won', 'lost')
         field: 'quota_attainment',
         min: 0,
         max: 1.5,
-        label: 'Quota attainment this quarter',
+        widgetTitle: 'Quota attainment this quarter',
         format: 'percent',
         gaugeBands: [{ to: 1, color: '#c62828' }, { to: 1.5, color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up quota attainment',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {
@@ -230,12 +230,12 @@ WHERE c.stage NOT IN ('won', 'lost')
       widget: 'value',
       config: {
         field: 'next_quarter_cover',
-        label: 'Next quarter\'s pipeline / its quota',
+        widgetTitle: 'Next quarter\'s pipeline / its quota',
         format: 'number',
       },
       shot: {
         title: 'Set up next quarter cover',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

@@ -58,7 +58,7 @@
           "format": "number",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Estimated sessions (sampled 1 in 8)"
+          "widgetTitle": "Estimated sessions (sampled 1 in 8)"
         },
         "columns": [
           {
@@ -140,7 +140,7 @@
           "field": "conversion_avg",
           "_auto_field": true,
           "userPicked": true,
-          "label": "Conversion rate",
+          "widgetTitle": "Conversion rate",
           "max": 0.08,
           "format": "percent",
           "gaugeBands": [
@@ -246,7 +246,7 @@
           "userPicked": true,
           "dateField": "started_ts",
           "format": "number",
-          "label": "Sessions per week (sampled 1 in 8)"
+          "widgetTitle": "Sessions per week (sampled 1 in 8)"
         },
         "columns": [
           {

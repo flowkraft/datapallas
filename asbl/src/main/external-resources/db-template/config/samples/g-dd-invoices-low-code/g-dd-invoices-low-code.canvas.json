@@ -58,7 +58,7 @@
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
-          "label": "Billed this month"
+          "widgetTitle": "Billed this month"
         },
         "columns": [
           {
@@ -113,7 +113,7 @@
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
-          "label": "Collected this month"
+          "widgetTitle": "Collected this month"
         },
         "columns": [
           {
@@ -180,7 +180,7 @@
           "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
-          "label": "Open amount"
+          "widgetTitle": "Open amount"
         },
         "columns": [],
         "shape": {
@@ -236,7 +236,7 @@
           "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
-          "label": "Overdue amount"
+          "widgetTitle": "Overdue amount"
         },
         "columns": [],
         "shape": {

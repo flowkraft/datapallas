@@ -1,10 +1,10 @@
 {
   "trend_year_start_revenue" : {
-    "dateField" : "year_start",
     "field" : "revenue",
     "format" : "currency",
     "currency" : "EUR",
     "decimals" : 0,
-    "label" : "Revenue YTD vs last year"
+    "label" : "Revenue YTD vs last year",
+    "dateField" : "year_start"
   }
 }

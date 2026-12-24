@@ -16,7 +16,7 @@ public class ProgressOptions {
     // Goal / target value (none: the number is shown without a bar)
     private Double goal;
 
-    // Display label (default: field name)
+    // Display label (default: the column's name, as a reader writes it)
     private String label;
 
     // How the number is written: 'number', 'currency', 'percent' (0.34 is 34%), 'percent100' (34 is 34%) or 'raw'
@@ -31,6 +31,10 @@ public class ProgressOptions {
 
     // 1.2K for 1,234
     private Boolean compact;
+
+    // What stands immediately before and after the number, spaces included
+    private String prefix;
+    private String suffix;
 
     // Bar color (default: '#509ee3')
     private String color;
@@ -58,6 +62,12 @@ public class ProgressOptions {
 
     public Boolean getCompact() { return compact; }
     public void setCompact(Boolean compact) { this.compact = compact; }
+
+    public String getPrefix() { return prefix; }
+    public void setPrefix(String prefix) { this.prefix = prefix; }
+
+    public String getSuffix() { return suffix; }
+    public void setSuffix(String suffix) { this.suffix = suffix; }
 
     public String getColor() { return color; }
     public void setColor(String color) { this.color = color; }

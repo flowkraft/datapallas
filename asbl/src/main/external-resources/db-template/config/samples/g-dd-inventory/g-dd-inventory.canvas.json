@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "field": "stock_value",
-          "label": "Stock value",
+          "widgetTitle": "Stock value",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -64,7 +64,7 @@
         },
         "displayConfig": {
           "field": "skus_below_reorder",
-          "label": "SKUs below reorder level",
+          "widgetTitle": "SKUs below reorder level",
           "format": "number"
         },
         "columns": null,
@@ -85,7 +85,7 @@
         },
         "displayConfig": {
           "field": "slow_mover_value",
-          "label": "Slow-mover value, no sale in 90 days",
+          "widgetTitle": "Slow-mover value, no sale in 90 days",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0

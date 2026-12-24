@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { drawnWith } from "@/lib/explore-data/widget-settings";
+import { tileDrawnWith } from "@/lib/explore-data/widget-settings";
 import { useRbElementReady } from "./useRbElementReady";
 import { useWidgetData } from "./useWidgetData";
 import { WidgetBody } from "./WidgetBody";
@@ -16,7 +16,7 @@ export function GaugeWidget({ widgetId }: { widgetId: string }) {
   const { result } = answer;
 
   const options = useMemo(() => {
-    const drawn = drawnWith(settings);
+    const drawn = tileDrawnWith(settings);
     const bands = drawn.gaugeBands as { to: number; color: string }[] | undefined;
     return {
       ...drawn,

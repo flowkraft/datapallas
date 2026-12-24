@@ -124,10 +124,10 @@ ORDER BY month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', field: 'value', format: 'number', decimals: 0, label: 'Per month' },
+      config: { dateField: 'month', field: 'value', format: 'number', decimals: 0, widgetTitle: 'Per month' },
       shot: {
         title: 'Set up metric per month',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {
@@ -204,10 +204,10 @@ WHERE f.metric = \${metric}
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'metric_ytd', label: 'Year to date', format: 'number', decimals: 0 },
+      config: { field: 'metric_ytd', widgetTitle: 'Year to date', format: 'number', decimals: 0 },
       shot: {
         title: 'Set up metric ytd',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -293,10 +293,10 @@ WHERE f.metric = \${metric}
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'vs_last_year', label: 'vs last year', format: 'percent' },
+      config: { field: 'vs_last_year', widgetTitle: 'vs last year', format: 'percent' },
       shot: {
         title: 'Set up vs last year',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

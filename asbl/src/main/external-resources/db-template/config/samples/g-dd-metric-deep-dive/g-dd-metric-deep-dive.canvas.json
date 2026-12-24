@@ -44,7 +44,7 @@
           "field": "value",
           "format": "number",
           "decimals": 0,
-          "label": "Per month"
+          "widgetTitle": "Per month"
         },
         "columns": null,
         "shape": null
@@ -64,7 +64,7 @@
         },
         "displayConfig": {
           "field": "metric_ytd",
-          "label": "Year to date",
+          "widgetTitle": "Year to date",
           "format": "number",
           "decimals": 0
         },
@@ -86,7 +86,7 @@
         },
         "displayConfig": {
           "field": "vs_last_year",
-          "label": "vs last year",
+          "widgetTitle": "vs last year",
           "format": "percent"
         },
         "columns": null,

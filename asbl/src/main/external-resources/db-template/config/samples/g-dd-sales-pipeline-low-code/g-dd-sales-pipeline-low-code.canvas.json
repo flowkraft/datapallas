@@ -89,7 +89,7 @@
           "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
-          "label": "Open pipeline"
+          "widgetTitle": "Open pipeline"
         },
         "columns": [
           {
@@ -184,7 +184,7 @@
           "decimals": 0,
           "_auto_format": true,
           "userPicked": true,
-          "label": "Weighted pipeline"
+          "widgetTitle": "Weighted pipeline"
         },
         "columns": [
           {
@@ -237,7 +237,7 @@
           "field": "quota_attainment",
           "_auto_field": true,
           "userPicked": true,
-          "label": "Quota attainment this quarter",
+          "widgetTitle": "Quota attainment this quarter",
           "max": 1.5,
           "format": "percent",
           "gaugeBands": [
@@ -302,7 +302,7 @@
           "userPicked": true,
           "field": "next_quarter_cover",
           "format": "number",
-          "label": "Next quarter's pipeline / its quota"
+          "widgetTitle": "Next quarter's pipeline / its quota"
         },
         "columns": [
           {

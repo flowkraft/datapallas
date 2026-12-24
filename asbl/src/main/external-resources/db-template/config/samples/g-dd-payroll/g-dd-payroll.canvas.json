@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "field": "payroll_cost",
-          "label": "Payroll cost in the period",
+          "widgetTitle": "Payroll cost in the period",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -64,7 +64,7 @@
         },
         "displayConfig": {
           "field": "average_gross_pay",
-          "label": "Average gross pay",
+          "widgetTitle": "Average gross pay",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -87,7 +87,7 @@
         },
         "displayConfig": {
           "field": "overtime_hours",
-          "label": "Overtime hours",
+          "widgetTitle": "Overtime hours",
           "format": "number"
         },
         "columns": null,

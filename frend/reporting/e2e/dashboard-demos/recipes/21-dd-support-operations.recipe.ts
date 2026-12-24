@@ -90,10 +90,10 @@ How much is open, what came in this week and how fast we answer, then when the l
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'OpenTickets', label: 'Open tickets', format: 'number' },
+      config: { field: 'OpenTickets', widgetTitle: 'Open tickets', format: 'number' },
       shot: {
         title: 'Set up open tickets',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -133,12 +133,12 @@ WHERE true
       widget: 'value',
       config: {
         field: 'opened_last_7_days',
-        label: 'Opened in the last 7 days',
+        widgetTitle: 'Opened in the last 7 days',
         format: 'number',
       },
       shot: {
         title: 'Set up opened last 7 days',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -179,12 +179,12 @@ WHERE true
       widget: 'value',
       config: {
         field: 'AvgFirstResponseMinutes',
-        label: 'Average first response, minutes',
+        widgetTitle: 'Average first response, minutes',
         format: 'number',
       },
       shot: {
         title: 'Set up average first response',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -221,13 +221,13 @@ WHERE true
         field: 'sla_met_rate',
         min: 0.75,
         max: 1,
-        label: 'SLA met',
+        widgetTitle: 'SLA met',
         format: 'percent',
         gaugeBands: [{ to: 0.85, color: '#ef8c8c' }, { to: 0.9, color: '#f9d45c' }, { to: 1, color: '#88bf4d' }],
       },
       shot: {
         title: 'Set up sla met',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {

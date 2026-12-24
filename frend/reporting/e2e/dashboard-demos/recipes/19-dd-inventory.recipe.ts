@@ -85,10 +85,10 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'stock_value', label: 'Stock value', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'stock_value', widgetTitle: 'Stock value', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up stock value',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -129,12 +129,12 @@ WHERE true
       widget: 'value',
       config: {
         field: 'skus_below_reorder',
-        label: 'SKUs below reorder level',
+        widgetTitle: 'SKUs below reorder level',
         format: 'number',
       },
       shot: {
         title: 'Set up skus below reorder',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -175,14 +175,14 @@ WHERE true
       widget: 'value',
       config: {
         field: 'slow_mover_value',
-        label: 'Slow-mover value, no sale in 90 days',
+        widgetTitle: 'Slow-mover value, no sale in 90 days',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up slow mover value',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

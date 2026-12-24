@@ -84,14 +84,14 @@ WHERE true
       widget: 'value',
       config: {
         field: 'payroll_cost',
-        label: 'Payroll cost in the period',
+        widgetTitle: 'Payroll cost in the period',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up payroll cost',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -131,14 +131,14 @@ WHERE true
       widget: 'value',
       config: {
         field: 'average_gross_pay',
-        label: 'Average gross pay',
+        widgetTitle: 'Average gross pay',
         format: 'currency',
         currency: 'EUR',
         decimals: 0,
       },
       shot: {
         title: 'Set up average gross pay',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -176,10 +176,10 @@ WHERE true
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'overtime_hours', label: 'Overtime hours', format: 'number' },
+      config: { field: 'overtime_hours', widgetTitle: 'Overtime hours', format: 'number' },
       shot: {
         title: 'Set up overtime hours',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

@@ -300,7 +300,6 @@ ORDER BY revenue DESC`,
         sourceField: 'channel',
         targetField: 'category',
         field: 'revenue',
-        label: 'Channel → category revenue',
       },
       shot: {
         title: 'Set up channel to category',

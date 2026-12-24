@@ -108,7 +108,7 @@
           "userPicked": true,
           "dateField": "OpenedAt",
           "format": "number",
-          "label": "CSAT per month"
+          "widgetTitle": "CSAT per month"
         },
         "columns": [
           {
@@ -176,7 +176,7 @@
           "userPicked": true,
           "goal": 1,
           "format": "percent",
-          "label": "Team SLA vs target"
+          "widgetTitle": "Team SLA vs target"
         },
         "columns": [
           {
@@ -231,7 +231,7 @@
           "format": "percent",
           "_auto_format": true,
           "userPicked": true,
-          "label": "Reopened %"
+          "widgetTitle": "Reopened %"
         },
         "columns": [
           {

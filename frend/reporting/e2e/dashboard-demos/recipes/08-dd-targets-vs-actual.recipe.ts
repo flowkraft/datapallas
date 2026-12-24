@@ -82,10 +82,10 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     {
       kind: 'displayConfig',
       widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, label: 'EMEA vs target', format: 'percent' },
+      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'EMEA vs target', format: 'percent' },
       shot: {
         title: 'Set up emea',
-        caption: 'On the **Display** tab, set the progress\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
       },
     },
     {
@@ -125,10 +125,10 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     {
       kind: 'displayConfig',
       widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, label: 'NA vs target', format: 'percent' },
+      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'NA vs target', format: 'percent' },
       shot: {
         title: 'Set up na',
-        caption: 'On the **Display** tab, set the progress\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
       },
     },
     {
@@ -168,10 +168,10 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     {
       kind: 'displayConfig',
       widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, label: 'APAC vs target', format: 'percent' },
+      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'APAC vs target', format: 'percent' },
       shot: {
         title: 'Set up apac',
-        caption: 'On the **Display** tab, set the progress\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
       },
     },
     {
@@ -211,10 +211,10 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
     {
       kind: 'displayConfig',
       widget: 'progress',
-      config: { field: 'pct_of_target', goal: 1, label: 'LATAM vs target', format: 'percent' },
+      config: { field: 'pct_of_target', goal: 1, widgetTitle: 'LATAM vs target', format: 'percent' },
       shot: {
         title: 'Set up latam',
-        caption: 'On the **Display** tab, set the progress\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the progress\'s fields, title and format.',
       },
     },
     {
@@ -347,13 +347,13 @@ WHERE year(t.month) = year(CAST(\${year} AS DATE))
         field: 'pct_of_target',
         min: 0,
         max: 1.5,
-        label: 'YTD attainment',
+        widgetTitle: 'YTD attainment',
         format: 'percent',
         gaugeBands: [{ to: 1, color: '#c62828' }, { to: 1.5, color: '#2e7d32' }],
       },
       shot: {
         title: 'Set up ytd attainment',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {

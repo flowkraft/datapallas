@@ -1,8 +1,8 @@
 {
   "trend_month_dso" : {
-    "dateField" : "month",
     "field" : "dso_days",
     "format" : "number",
-    "label" : "DSO per month, days"
+    "label" : "DSO per month, days",
+    "dateField" : "month"
   }
 }

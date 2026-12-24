@@ -74,7 +74,7 @@
         },
         "displayConfig": {
           "field": "OpenTickets",
-          "label": "Open tickets",
+          "widgetTitle": "Open tickets",
           "format": "number"
         },
         "columns": null,
@@ -95,7 +95,7 @@
         },
         "displayConfig": {
           "field": "opened_last_7_days",
-          "label": "Opened in the last 7 days",
+          "widgetTitle": "Opened in the last 7 days",
           "format": "number"
         },
         "columns": null,
@@ -149,7 +149,7 @@
         },
         "displayConfig": {
           "field": "AvgFirstResponseMinutes",
-          "label": "Average first response, minutes",
+          "widgetTitle": "Average first response, minutes",
           "format": "number"
         },
         "columns": null,
@@ -172,7 +172,7 @@
           "field": "sla_met_rate",
           "min": 0.75,
           "max": 1,
-          "label": "SLA met",
+          "widgetTitle": "SLA met",
           "format": "percent",
           "gaugeBands": [
             {

@@ -73,10 +73,10 @@ Referral signups more than doubled after the loyalty programme of March 2025, fr
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'customer_id_count', label: 'Customers', format: 'number' },
+      config: { field: 'customer_id_count', widgetTitle: 'Customers', format: 'number' },
       shot: {
         title: 'Set up customers',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -116,12 +116,12 @@ WHERE true
       widget: 'value',
       config: {
         field: 'new_customers',
-        label: 'New in the last 30 days',
+        widgetTitle: 'New in the last 30 days',
         format: 'number',
       },
       shot: {
         title: 'Set up new in 30 days',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -163,11 +163,11 @@ WHERE true
         dateField: 'signup_date',
         field: 'customer_id_count',
         format: 'number',
-        label: 'New customers per month',
+        widgetTitle: 'New customers per month',
       },
       shot: {
         title: 'Set up new customers per month',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {
@@ -207,10 +207,10 @@ FROM (SELECT (SELECT count(*) FROM dash_demo.orders o
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'repeat_buyer_pct', label: 'Repeat buyers', format: 'percent' },
+      config: { field: 'repeat_buyer_pct', widgetTitle: 'Repeat buyers', format: 'percent' },
       shot: {
         title: 'Set up repeat buyers',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

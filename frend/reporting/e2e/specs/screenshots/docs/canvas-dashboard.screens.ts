@@ -479,22 +479,15 @@ async function waitForVizRender(page: Page, vizType: WidgetType): Promise<void> 
   await page.waitForTimeout(1000);
 }
 
-/** Drive the right-panel "Display" tab → Label input to override the auto-
- *  generated label (which falls back to the field/measure name — e.g. raw
- *  cube measure names "OrderCount" or Groovy keys like "Top 20% Share" leak
- *  to the user). Setting the label via the Display panel writes
- *  `displayConfig.label`, which is preserved through Publish into the
- *  exported DSL — so the published dashboard renders the friendly label too.
+/** Drive the right-panel "Display" tab → Title input. A tile without a title is called after its column ("OrderCount",
+ *  "Top 20% Share"); the title typed here is on the published dashboard too.
  *
  *  Switches back to the Data tab afterwards so the next step (which expects
  *  the cube tree / SQL editor) sees a familiar panel state. */
-async function setValueLabel(page: Page, label: string): Promise<void> {
+async function setWidgetTitle(page: Page, title: string): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.waitForTimeout(800);
-  // ValueConfig.tsx renders one <input> inside #configPanel-value — the
-  // Label field. The placeholder uniquely identifies it among the panel's
-  // <select>s and dim/measure pickers.
-  await page.locator('#configPanel-value input[placeholder*="Auto"]').fill(label);
+  await page.locator('#inputWidgetTitle').fill(title);
   await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(800);
@@ -510,17 +503,6 @@ async function setValueFormat(
   await page.locator('#btnDisplayTab').click();
   await page.waitForTimeout(800);
   await page.locator('#selectValueFormat').selectOption(format);
-  await page.waitForTimeout(800);
-  await page.locator('#btnDataTab').click();
-  await page.waitForTimeout(800);
-}
-
-/** Same idea as setValueLabel but for the Trend widget — TrendConfig.tsx
- *  writes its label into `displayConfig.label`, the key the value widget uses too. */
-async function setTrendLabel(page: Page, label: string): Promise<void> {
-  await page.locator('#btnDisplayTab').click();
-  await page.waitForTimeout(800);
-  await page.locator('#configPanel-trend input[placeholder*="Auto"]').fill(label);
   await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click();
   await page.waitForTimeout(800);
@@ -618,8 +600,8 @@ electronBeforeAfterAllTest(
       // ZERO dimensions ticked the cube emits `SELECT SUM(Revenue) FROM cube`
       // (no GROUP BY) — exactly what a top-line KPI needs.
       //
-      // The auto-generated label would be the raw cube field name "Revenue",
-      // which is fine here, but we override it with `setValueLabel` to show
+      // Without a title the number is called after its field, "Revenue",
+      // which is fine here, but we give it one with `setWidgetTitle` to show
       // the same flow we'll need for less-readable field names below.
       console.log('[STEP 3] KPI 1 — Total Revenue (Visual)');
       await addCubeToCanvas(page, 'northwind-sales');
@@ -634,7 +616,7 @@ electronBeforeAfterAllTest(
       // waitForVizRender with a vague "rb-value not visible".
       await waitForWidgetData(page, widgetId3);
       await setVisualization(page, 'value');
-      await setValueLabel(page, 'Total Revenue');
+      await setWidgetTitle(page, 'Total Revenue');
       await waitForVizRender(page, 'value');
       // Compact-arrange the 2 widgets-so-far (title + KPI 1), reselect this
       // widget so the cube tree shows the Revenue tick, paint the blue ring.
@@ -649,9 +631,9 @@ electronBeforeAfterAllTest(
       // ───────────────────────────────────────────────────────────────────────
       // Same flow as KPI #1, different measure. The cube measure name is
       // CamelCase ("OrderCount"), which leaks straight to the user as the
-      // label if we don't override — `setValueLabel('Total Orders')` makes
+      // label if we don't override — `setWidgetTitle('Total Orders')` makes
       // it human-readable on both the canvas AND the published dashboard
-      // (the override is persisted in `displayConfig.label`).
+      // (it is kept in `displayConfig.widgetTitle`).
       console.log('[STEP 4] KPI 2 — Total Orders (Visual)');
       await addCubeToCanvas(page, 'northwind-sales');
       await selectLastWidget(page);
@@ -659,7 +641,7 @@ electronBeforeAfterAllTest(
       await tickFields(page, [], ['OrderCount']);
       await waitForWidgetData(page, widgetId4);
       await setVisualization(page, 'value');
-      await setValueLabel(page, 'Total Orders');
+      await setWidgetTitle(page, 'Total Orders');
       await waitForVizRender(page, 'value');
       const dispose4 = await arrangeAndHighlight(
         page, canvasId, 3, widgetId4, 'visual', { dims: [], measures: ['OrderCount'] },
@@ -691,7 +673,7 @@ electronBeforeAfterAllTest(
       // comes from the top 20% of customers". A label like "Top 20% Share"
       // forces the reader to guess. Spelling it out — even at the cost of a
       // slightly longer label — leaves zero ambiguity.
-      await setValueLabel(page, '% of Revenue from Top 20% Customers');
+      await setWidgetTitle(page, '% of Revenue from Top 20% Customers');
       // Format → Percent. The Groovy returns a fraction (0.36); rb-value's
       // percent formatter renders it as "36%". Without this, the headline
       // would show "0.36" — informative but visually confusing on a KPI card.
@@ -737,7 +719,7 @@ electronBeforeAfterAllTest(
       // delta below it ("▼/▲ Y% vs prior") then reads as "vs prior MONTH"
       // by context. Without spelling out the comparison period in the label,
       // readers see "$682 ▼ 85% vs prior" and have to guess what "prior" is.
-      await setTrendLabel(page, "Last month's revenue (vs. prior month)");
+      await setWidgetTitle(page, "Last month's revenue (vs. prior month)");
       await waitForVizRender(page, 'trend');
       // Trend is Finetune SQL — right panel must show the SQL editor with
       // STRFTIME visible, otherwise the docs reader sees the headline

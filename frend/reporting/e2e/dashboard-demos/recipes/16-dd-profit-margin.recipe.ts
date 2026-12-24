@@ -87,10 +87,10 @@ The board pack, in reading order: what the margin is, what it left and how much 
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'MarginPct', label: 'Gross margin %', format: 'percent' },
+      config: { field: 'MarginPct', widgetTitle: 'Gross margin %', format: 'percent' },
       shot: {
         title: 'Set up gross margin',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -127,10 +127,10 @@ The board pack, in reading order: what the margin is, what it left and how much 
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'GrossProfit', label: 'Gross profit', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'GrossProfit', widgetTitle: 'Gross profit', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up gross profit',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -169,10 +169,10 @@ WHERE o.status <> 'cancelled'
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'discounts_given', label: 'Discounts given', format: 'currency', currency: 'EUR', decimals: 0 },
+      config: { field: 'discounts_given', widgetTitle: 'Discounts given', format: 'currency', currency: 'EUR', decimals: 0 },
       shot: {
         title: 'Set up discounts given',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {

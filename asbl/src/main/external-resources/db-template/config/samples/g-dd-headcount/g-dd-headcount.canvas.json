@@ -41,7 +41,7 @@
         },
         "displayConfig": {
           "field": "headcount",
-          "label": "Headcount",
+          "widgetTitle": "Headcount",
           "format": "number"
         },
         "columns": null,
@@ -62,7 +62,7 @@
         },
         "displayConfig": {
           "field": "hires_ytd",
-          "label": "Hires YTD",
+          "widgetTitle": "Hires YTD",
           "format": "number"
         },
         "columns": null,
@@ -83,7 +83,7 @@
         },
         "displayConfig": {
           "field": "leavers_ytd",
-          "label": "Leavers YTD",
+          "widgetTitle": "Leavers YTD",
           "format": "number"
         },
         "columns": null,

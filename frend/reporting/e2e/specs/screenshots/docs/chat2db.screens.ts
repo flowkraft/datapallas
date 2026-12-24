@@ -589,7 +589,7 @@ electronBeforeAfterAllTest(
         await tickFields(canvas, [], ['NetRevenue']);
         await waitForWidgetData(canvas, id);
         await setVisualization(canvas, 'value');
-        await setValueLabel(canvas, 'Total Revenue');
+        await setWidgetTitle(canvas, 'Total Revenue');
         await waitForVizRender(canvas, id, 'value');
         await captureWidgetCube(canvas, id, [], ['NetRevenue'], '280_20_kpi-revenue-cube');
         await shotConfigPanel('280_21_kpi-revenue-config', '#configPanel-value'); // right panel Athena described
@@ -610,7 +610,7 @@ electronBeforeAfterAllTest(
         await tickFields(canvas, [], ['TransactionCount']);
         await waitForWidgetData(canvas, id);
         await setVisualization(canvas, 'value');
-        await setValueLabel(canvas, 'Total Sales');
+        await setWidgetTitle(canvas, 'Total Sales');
         await waitForVizRender(canvas, id, 'value');
         await captureWidgetCube(canvas, id, [], ['TransactionCount'], '280_30_kpi-sales-cube');
         await shotConfigPanel('280_31_kpi-sales-config', '#configPanel-value'); // right-panel Number config
@@ -642,7 +642,7 @@ electronBeforeAfterAllTest(
           await runSqlQuery(canvas, SQL_PARETO);
           await waitForWidgetData(canvas, id);
         }
-        await setValueLabel(canvas, '% of Revenue from Top 20% Customers');
+        await setWidgetTitle(canvas, '% of Revenue from Top 20% Customers');
         await setValueFormat(canvas, 'percent');
         await waitForVizRender(canvas, id, 'value');
         await captureWidgetSql(canvas, id, '280_42_pareto-sql'); // ring-highlighted widget + its Finetune SQL, pre-arrange
@@ -661,7 +661,7 @@ electronBeforeAfterAllTest(
         await tickFields(canvas, ['YearQuarter'], ['NetRevenue']);
         await waitForWidgetData(canvas, id);
         await setVisualization(canvas, 'trend');
-        await setTrendLabel(canvas, "Latest quarter's revenue (vs. prior quarter)");
+        await setWidgetTitle(canvas, "Latest quarter's revenue (vs. prior quarter)");
         await waitForVizRender(canvas, id, 'trend');
         await captureWidgetCube(canvas, id, ['YearQuarter'], ['NetRevenue'], '280_50_trend-cube');
         await shotConfigPanel('280_52_trend-config', '#configPanel-trend');
@@ -1448,21 +1448,15 @@ async function waitForVizRender(page: Page, widgetId: string, vizType: WidgetTyp
   await page.waitForTimeout(1000);
 }
 
-async function setValueLabel(page: Page, label: string): Promise<void> {
+async function setWidgetTitle(page: Page, title: string): Promise<void> {
   await page.locator('#btnDisplayTab').click(); await page.waitForTimeout(800);
-  await page.locator('#inputValueLabel').fill(label); await page.waitForTimeout(800);
+  await page.locator('#inputWidgetTitle').fill(title); await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click(); await page.waitForTimeout(800);
 }
 
 async function setValueFormat(page: Page, format: 'number' | 'currency' | 'percent' | 'raw'): Promise<void> {
   await page.locator('#btnDisplayTab').click(); await page.waitForTimeout(800);
   await page.locator('#selectValueFormat').selectOption(format); await page.waitForTimeout(800);
-  await page.locator('#btnDataTab').click(); await page.waitForTimeout(800);
-}
-
-async function setTrendLabel(page: Page, label: string): Promise<void> {
-  await page.locator('#btnDisplayTab').click(); await page.waitForTimeout(800);
-  await page.locator('#inputTrendLabel').fill(label); await page.waitForTimeout(800);
   await page.locator('#btnDataTab').click(); await page.waitForTimeout(800);
 }
 

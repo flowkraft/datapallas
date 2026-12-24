@@ -71,7 +71,7 @@
         },
         "displayConfig": {
           "field": "lifetime_revenue",
-          "label": "Lifetime revenue",
+          "widgetTitle": "Lifetime revenue",
           "format": "currency",
           "currency": "EUR",
           "decimals": 0
@@ -94,7 +94,7 @@
         },
         "displayConfig": {
           "field": "open_invoices",
-          "label": "Open invoices",
+          "widgetTitle": "Open invoices",
           "format": "number"
         },
         "columns": null,
@@ -115,7 +115,7 @@
         },
         "displayConfig": {
           "field": "tickets_not_closed",
-          "label": "Tickets not closed",
+          "widgetTitle": "Tickets not closed",
           "format": "number"
         },
         "columns": null,
@@ -136,7 +136,7 @@
         },
         "displayConfig": {
           "field": "care_plan_mrr",
-          "label": "Care plan MRR",
+          "widgetTitle": "Care plan MRR",
           "format": "currency",
           "currency": "EUR"
         },

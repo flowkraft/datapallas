@@ -84,10 +84,10 @@ ORDER BY m.month`,
     {
       kind: 'displayConfig',
       widget: 'trend',
-      config: { dateField: 'month', field: 'mrr', format: 'currency', currency: 'EUR', decimals: 0, label: 'MRR per month' },
+      config: { dateField: 'month', field: 'mrr', format: 'currency', currency: 'EUR', decimals: 0, widgetTitle: 'MRR per month' },
       shot: {
         title: 'Set up mrr',
-        caption: 'On the **Display** tab, set the trend\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the trend\'s fields, title and format.',
       },
     },
     {
@@ -125,10 +125,10 @@ ORDER BY m.month`,
     {
       kind: 'displayConfig',
       widget: 'value',
-      config: { field: 'count', label: 'Active subscribers', format: 'number' },
+      config: { field: 'count', widgetTitle: 'Active subscribers', format: 'number' },
       shot: {
         title: 'Set up active subscribers',
-        caption: 'On the **Display** tab, set the value\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the value\'s fields, title and format.',
       },
     },
     {
@@ -170,7 +170,7 @@ WHERE true
         field: 'churn_last_month',
         min: 0,
         max: 0.05,
-        label: 'Churn last month',
+        widgetTitle: 'Churn last month',
         format: 'percent',
         gaugeBands: [
           { to: 0.01, color: '#ef8c8c' },
@@ -181,7 +181,7 @@ WHERE true
       },
       shot: {
         title: 'Set up churn last month',
-        caption: 'On the **Display** tab, set the gauge\'s fields, label and format.',
+        caption: 'On the **Display** tab, set the gauge\'s fields, title and format.',
       },
     },
     {

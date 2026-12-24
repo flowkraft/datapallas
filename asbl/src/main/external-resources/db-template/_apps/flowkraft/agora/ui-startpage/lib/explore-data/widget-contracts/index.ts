@@ -1,13 +1,14 @@
 // The contracts of the Canvas' panel: the states, and the two checks the page and the spec share. See form.ts.
 import type { WidgetState } from "./form";
 import { CHART_STATES } from "./chart-states";
+import { VALUE_STATES } from "./value-states";
 
 export * from "./form";
 export * from "./checks";
 export * from "./settings-chain";
 
 /** Every state, in the order of the page. */
-export const WIDGET_STATES: WidgetState[] = [...CHART_STATES];
+export const WIDGET_STATES: WidgetState[] = [...VALUE_STATES, ...CHART_STATES];
 
 /** A state by its id, for the page's address and for the spec. */
 export function stateById(id: string): WidgetState {

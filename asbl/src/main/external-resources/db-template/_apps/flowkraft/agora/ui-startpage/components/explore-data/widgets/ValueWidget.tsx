@@ -1,12 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
+import { TileTitle } from "./TileTitle";
 import { useRbElementReady } from "./useRbElementReady";
 import { useWidgetData } from "./useWidgetData";
 import { WidgetBody } from "./WidgetBody";
 
-/** One big number: `<rb-value>` with the settings of the widget. */
+/** The figure fills its tile and never leaves it: larger in a wide one, smaller for a long number, whose length `<rb-value>`
+ *  says. The published card is written the same (`.value-card` in DashboardFileGenerator.java). */
+const FIGURE: CSSProperties = {
+  display: "block", fontSize: "clamp(16px, min(max(28px, 10cqw), 155cqw / var(--rb-value-length, 1)), 48px)", overflowWrap: "anywhere",
+};
+
+/** One big number and its name: `<rb-value>` with the settings of the widget. */
 export function ValueWidget({ widgetId }: { widgetId: string }) {
   const answer = useWidgetData(widgetId);
   const widget = useCanvasStore((s) => s.widgets.find((w) => w.id === widgetId));
@@ -14,7 +21,7 @@ export function ValueWidget({ widgetId }: { widgetId: string }) {
   const ready = useRbElementReady("rb-value");
   const { result } = answer;
   const settings = widget?.displayConfig;
-  const { field, label } = (settings ?? {}) as Record<string, string | undefined>;
+  const field = settings?.field;
 
   useEffect(() => {
     const el = ref.current as (HTMLElement & Record<string, unknown>) | null;
@@ -25,12 +32,12 @@ export function ValueWidget({ widgetId }: { widgetId: string }) {
 
   return (
     <WidgetBody widgetId={widgetId} answer={answer} ready={ready}>
-      <div className="flex flex-col items-center justify-center h-full">
-        <div className="text-3xl font-bold text-base-content tabular-nums">
+      <div className="flex h-full flex-col justify-center px-2" style={{ containerType: "inline-size" }}>
+        <TileTitle widgetId={widgetId} config={settings} />
+        <div className="font-extrabold leading-tight text-primary">
           {/* @ts-expect-error - Web component custom element */}
-          <rb-value ref={ref} id={`widgetViz-${widgetId}`} />
+          <rb-value ref={ref} id={`widgetViz-${widgetId}`} style={FIGURE} />
         </div>
-        <div className="text-xs text-base-content/60 mt-1">{label || field}</div>
       </div>
     </WidgetBody>
   );

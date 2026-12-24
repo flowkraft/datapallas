@@ -2,9 +2,10 @@
 
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { isPickedFromData, pickedAgain } from "@/lib/explore-data/widget-settings";
-import { NumberFormatSetting } from "./NumberFormatSetting";
-import { ColumnSetting, NumberSetting, SwitchSetting, TextSetting } from "./parts";
+import { isPickedFromData, pickedAgain, tileName } from "@/lib/explore-data/widget-settings";
+import { AROUND, AroundTheNumber, NumberFormatSetting } from "./NumberFormatSetting";
+import { ColumnSetting, NumberSetting, SwitchSetting } from "./parts";
+import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
 interface GaugeConfigProps {
   config: WidgetDisplayConfig;
@@ -21,9 +22,9 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
   return (
     <div id="configPanel-gauge" className="space-y-1.5">
       <ColumnSetting id="selectGaugeField" label="Value" value={field} columns={facts.numbers} onChange={(v) => set({ field: v })} />
+      <TitleSetting config={config} onChange={onChange} placeholder={tileName(config)} />
       <NumberSetting id="inputGaugeMin" label="Minimum" value={min} rules={{ below: { value: max, name: "the maximum" } }} onChange={(v) => set({ min: v })} />
       <NumberSetting id="inputGaugeMax" label="Maximum" value={max} rules={{ above: { value: min, name: "the minimum" } }} onChange={(v) => set({ max: v })} />
-      <TextSetting id="inputGaugeLabel" label="Label" value={(config.label as string) ?? ""} placeholder={field} onChange={(v) => set({ label: v })} />
       <NumberFormatSetting name="Gauge" how={config} numbers={facts.rows.map((r) => r[field ?? ""])} onChange={set} />
       {bands.map((band, i) => (
         <NumberSetting
@@ -43,6 +44,9 @@ export function GaugeConfig({ config, facts, onChange }: GaugeConfigProps) {
         </button>
       )}
       <SwitchSetting id="cbGaugeHigherIsWorse" label="Higher is worse" value={isReversed} onChange={(v) => set({ gaugeBandsReverse: v })} />
+      <MoreSettings config={config} onChange={onChange} parts={AROUND}>
+        <AroundTheNumber name="Gauge" how={config} onChange={set} />
+      </MoreSettings>
     </div>
   );
 }
