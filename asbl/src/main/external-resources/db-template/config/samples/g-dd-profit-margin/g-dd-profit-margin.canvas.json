@@ -189,6 +189,7 @@
           "sql": "SELECT strftime(date_trunc('month', o.order_ts), '%Y-%m') AS month,\n       round(sum(l.line_amount), 2) AS revenue,\n       round(100.0 * sum(l.line_amount - l.line_cost) / sum(l.line_amount), 2) AS margin_pct\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND p.category = ${category}\nGROUP BY month\nORDER BY month"
         },
         "displayConfig": {
+          "widgetTitle": "Revenue and margin % per month",
           "dslConfig": {
             "type": "combo",
             "currency": "EUR",
@@ -205,33 +206,6 @@
                   "yAxisID": "y1"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Revenue and margin % per month"
-                }
-              },
-              "scales": {
-                "y": {
-                  "position": "left",
-                  "title": {
-                    "display": true,
-                    "text": "Revenue"
-                  }
-                },
-                "y1": {
-                  "position": "right",
-                  "title": {
-                    "display": true,
-                    "text": "Margin %"
-                  },
-                  "grid": {
-                    "drawOnChartArea": false
-                  }
-                }
-              }
             }
           }
         },
@@ -252,6 +226,7 @@
           "sql": "WITH scope AS (\n  SELECT l.qty * l.unit_price AS list_amount,\n         l.qty * l.unit_price * l.discount_pct / 100.0 AS discount_amount,\n         l.line_amount AS revenue,\n         l.line_cost AS cost\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.products p ON p.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n    AND o.order_ts >= ${dateFrom}\n    AND o.order_ts < ${dateTo__next_day}\n    AND p.category = ${category}\n)\nSELECT 1 AS ord, 'Revenue at list price' AS step, round(sum(list_amount), 2) AS amount FROM scope\nUNION ALL SELECT 2, 'Discounts', -round(sum(discount_amount), 2) FROM scope\nUNION ALL SELECT 3, 'Cost of goods sold', -round(sum(cost), 2) FROM scope\nORDER BY ord"
         },
         "displayConfig": {
+          "widgetTitle": "From list price to gross profit: discounts and cost of goods",
           "dslConfig": {
             "type": "waterfall",
             "currency": "EUR",
@@ -263,14 +238,6 @@
                   "label": "From list price to gross profit"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "From list price to gross profit: discounts and cost of goods"
-                }
-              }
             }
           }
         },

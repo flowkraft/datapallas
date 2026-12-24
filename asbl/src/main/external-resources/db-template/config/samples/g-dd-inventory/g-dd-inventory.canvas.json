@@ -107,6 +107,7 @@
           "sql": "SELECT w.name AS warehouse,\n       round(100.0 * sum(sl.qty_on_hand) / max(w.capacity_units), 2) AS capacity_pct\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\nGROUP BY w.name\nORDER BY capacity_pct DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Space used by warehouse, % of capacity",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -119,15 +120,6 @@
               ]
             },
             "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Space used by warehouse, % of capacity"
-                },
-                "legend": {
-                  "display": false
-                }
-              },
               "scales": {
                 "y": {
                   "suggestedMax": 100
@@ -153,6 +145,7 @@
           "sql": "SELECT pr.sku || ' ' || pr.name AS product,\n       round(sum(sl.qty_on_hand * pr.unit_cost), 2) AS stuck_value\nFROM dash_demo.stock_levels sl\nJOIN dash_demo.products pr ON pr.product_id = sl.product_id\nJOIN dash_demo.warehouses w ON w.warehouse_id = sl.warehouse_id\nWHERE true\n  AND w.name = ${warehouse}\n  AND pr.category IN (${category})\n  AND (sl.last_sold_date IS NULL OR sl.last_sold_date < (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY)\nGROUP BY pr.sku, pr.name\nORDER BY stuck_value DESC\nLIMIT 10"
         },
         "displayConfig": {
+          "widgetTitle": "Slow movers by value, no sale in 90 days",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -164,17 +157,6 @@
                   "label": "Value stuck"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Slow movers by value, no sale in 90 days"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

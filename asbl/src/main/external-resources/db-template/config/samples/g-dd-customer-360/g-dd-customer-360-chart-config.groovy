@@ -15,22 +15,6 @@ chart('chart_dd11-chart-orders-per-month') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Orders per month'
-      }
-    }
-    scales {
-      y1 {
-        position 'right'
-        grid {
-          drawOnChartArea false
-        }
-      }
-    }
-  }
 }
 
 
@@ -43,14 +27,6 @@ chart('chart_dd11-chart-spend-by-category') {
       dataset {
         field 'spend'
         label 'Spend'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Spend by category'
       }
     }
   }

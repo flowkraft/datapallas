@@ -19,40 +19,11 @@ public class ChartOptions {
 	private Map<String, Object> options = new LinkedHashMap<>();
 	private List<Map<String,Object>> datasets = new ArrayList<>(); // Series/dataset configurations
 	/**
-	 * Whether a click on a bar of this chart selects the value its label stands for, the way a
-	 * slicer pick does ({@code clicksFilter} in the chart's DSL). Null means the author never
-	 * ticked it, which is every chart until one is.
-	 *
-	 * <p>LOGIC-MIRROR of {@code clicksFilterOf} in
-	 * {@code ui-startpage/lib/explore-data/slicer-filters.ts}: the canvas writes the condition for
-	 * every field a click can select into the OTHER widgets' SQL, and this is what tells the
-	 * published chart it may make such a selection.
+	 * The chart's own settings by their keywords in the DSL ({@code sort}, {@code topN}, {@code stacked},
+	 * {@code goal}, {@code format}, {@code palette}, {@code clicksFilter}, ...), as far as they are written:
+	 * {@code <rb-chart>} reads them by the same names.
 	 */
-	private Boolean clicksFilter;
-	/**
-	 * Which of the named colour sets this chart is drawn in ({@code palette 'warm'} in the chart's
-	 * DSL): one of {@code warm}, {@code cool}, {@code pastel}, {@code mono}. Null or empty is the
-	 * house colours, which is every chart whose author never picked another set.
-	 *
-	 * <p>LOGIC-MIRROR of {@code PALETTE_COLORS} in
-	 * {@code ui-startpage/components/explore-data/widgets/ChartWidget.tsx} and of
-	 * {@code RB_NAMED_PALETTES} in {@code RbChart.wc.svelte}: the canvas and the published page
-	 * draw the same chart in the same colours because all three know the same names.
-	 */
-	private String palette;
-
-	/**
-	 * How the chart's numbers are written, on its axes, in its tooltips and in its labels: {@code number},
-	 * {@code currency}, {@code percent} (0.34 is 34%), {@code percent100} (34 is 34%) or {@code raw}. Null is what the
-	 * column of each series says by its name.
-	 */
-	private String format;
-	/** The currency of the {@code currency} format, as an ISO code. */
-	private String currency;
-	/** How many decimals; null is as many as the format needs. */
-	private Integer decimals;
-	/** 1.2K for 1,234. */
-	private Boolean compact;
+	private Map<String, Object> settings = new LinkedHashMap<>();
 
 	private Map<String, ChartOptions> namedOptions = new LinkedHashMap<>(); // Named blocks for aggregator reports
 	/**
@@ -77,27 +48,24 @@ public class ChartOptions {
 	public List<Map<String, Object>> getDatasets() { return datasets; }
 	public void setDatasets(List<Map<String, Object>> datasets) { this.datasets = datasets; }
 
-	public Boolean getClicksFilter() { return clicksFilter; }
-	public void setClicksFilter(Boolean clicksFilter) { this.clicksFilter = clicksFilter; }
-
-	public String getPalette() { return palette; }
-	public void setPalette(String palette) { this.palette = palette; }
-
-	public String getFormat() { return format; }
-	public void setFormat(String format) { this.format = format; }
-
-	public String getCurrency() { return currency; }
-	public void setCurrency(String currency) { this.currency = currency; }
-
-	public Integer getDecimals() { return decimals; }
-	public void setDecimals(Integer decimals) { this.decimals = decimals; }
-
-	public Boolean getCompact() { return compact; }
-	public void setCompact(Boolean compact) { this.compact = compact; }
+	public Map<String, Object> getSettings() { return settings; }
+	public void setSettings(Map<String, Object> settings) { this.settings = settings; }
 
 	public Map<String, ChartOptions> getNamedOptions() { return namedOptions; }
 	public void setNamedOptions(Map<String, ChartOptions> namedOptions) { this.namedOptions = namedOptions; }
 
 	public List<Map<String, Object>> getWarnings() { return warnings; }
 	public void setWarnings(List<Map<String, Object>> warnings) { this.warnings = warnings; }
+
+	/** The chart as {@code <rb-chart>} reads it: what its DSL says, and nothing for what it leaves out. */
+	public Map<String, Object> toConfigMap() {
+		Map<String, Object> out = new LinkedHashMap<>();
+		if (type != null) out.put("type", type);
+		if (labelField != null) out.put("labelField", labelField);
+		if (seriesField != null) out.put("seriesField", seriesField);
+		out.putAll(settings);
+		if (options != null && !options.isEmpty()) out.put("options", options);
+		if (datasets != null && !datasets.isEmpty()) out.put("datasets", datasets);
+		return out;
+	}
 }

@@ -13,14 +13,6 @@ chart('chart_dd25-chart-category-share-here-vs-everyone') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Category share: here vs everyone'
-      }
-    }
-  }
 }
 
 
@@ -39,14 +31,6 @@ chart('chart_dd25-chart-quarterly-index') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Quarterly revenue index, here vs everyone, first quarter = 100'
-      }
-    }
-  }
 }
 
 
@@ -58,14 +42,6 @@ chart('chart_dd25-chart-channel-mix-here') {
       dataset {
         field 'share_pct'
         label '% of orders'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Channel mix here'
       }
     }
   }

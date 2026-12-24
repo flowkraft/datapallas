@@ -10,12 +10,4 @@ chart('chart_dd10-chart-retention-curve') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Retention curve: the ten months either side of March 2025'
-      }
-    }
-  }
 }

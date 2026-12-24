@@ -59,7 +59,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Average order here"
         },
         "columns": [
@@ -130,7 +129,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Average order everywhere"
         },
         "columns": [
@@ -201,7 +199,6 @@
           "_auto_field": true,
           "format": "percent",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Return rate here"
         },
         "columns": [],
@@ -254,7 +251,6 @@
           "_auto_field": true,
           "format": "percent",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Return rate everywhere"
         },
         "columns": [],
@@ -288,6 +284,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Category share: here vs everyone",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -302,18 +299,8 @@
                   "label": "Everywhere, % of revenue"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Category share: here vs everyone"
-                }
-              }
             }
-          },
-          "grouped": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -379,6 +366,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Quarterly revenue index, here vs everyone, first quarter = 100",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -393,17 +381,8 @@
                   "label": "Everywhere"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Quarterly revenue index, here vs everyone, first quarter = 100"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -469,6 +448,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Channel mix here",
           "dslConfig": {
             "type": "pie",
             "data": {
@@ -479,17 +459,8 @@
                   "label": "% of orders"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Channel mix here"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {

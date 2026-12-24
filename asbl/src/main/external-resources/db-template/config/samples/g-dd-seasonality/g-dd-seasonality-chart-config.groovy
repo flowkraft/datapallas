@@ -9,17 +9,6 @@ chart('chart_dd06-chart-orders-by-month-of-year') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Orders by month of year'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 
 
@@ -34,17 +23,6 @@ chart('chart_dd06-chart-average-by-day-of-month') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Average orders per day, by day of month'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 
 
@@ -56,17 +34,6 @@ chart('chart_dd06-chart-daily-orders-black-friday') {
       dataset {
         field 'orders'
         label 'Orders'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Daily orders around last year\'s Black Friday, 1 November - 15 December'
-      }
-      legend {
-        display false
       }
     }
   }

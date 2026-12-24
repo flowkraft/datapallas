@@ -260,11 +260,11 @@ Every month this year except August runs above the same month a year earlier, mo
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Revenue per month',
         dslConfig: {
           type: 'line',
           currency: 'EUR',
           data: { labelField: 'order_ts', datasets: [{ field: 'total_amount_sum', label: 'Revenue' }] },
-          options: { plugins: { title: { display: true, text: 'Revenue per month' } } },
         },
       },
       dsl: `chart {
@@ -279,19 +279,11 @@ Every month this year except August runs above the same month a year earlier, mo
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue per month'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up revenue per month',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -335,11 +327,11 @@ ORDER BY revenue DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Revenue by category',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'category', datasets: [{ field: 'revenue', label: 'Revenue' }] },
-          options: { plugins: { title: { display: true, text: 'Revenue by category' } } },
         },
       },
       dsl: `chart {
@@ -354,19 +346,11 @@ ORDER BY revenue DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue by category'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up revenue by category',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -407,11 +391,11 @@ ORDER BY revenue DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Revenue by channel',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'channel', datasets: [{ field: 'total_amount_sum', label: 'Revenue' }] },
-          options: { plugins: { title: { display: true, text: 'Revenue by channel' } } },
         },
       },
       dsl: `chart {
@@ -426,19 +410,11 @@ ORDER BY revenue DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue by channel'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up revenue by channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

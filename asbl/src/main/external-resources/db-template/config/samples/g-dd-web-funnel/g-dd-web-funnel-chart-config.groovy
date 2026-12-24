@@ -9,14 +9,6 @@ chart('chart_dd12-chart-funnel') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Session to product to cart to checkout to purchase'
-      }
-    }
-  }
 }
 
 
@@ -29,14 +21,6 @@ chart('chart_dd12-chart-sessions-per-week-by-device') {
       dataset {
         field 'session_id_count'
         label 'Sessions'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Sessions per week by device (sampled 1 in 8)'
       }
     }
   }
@@ -54,17 +38,6 @@ chart('chart_dd12-chart-mobile-checkout-per-month') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Checkout to purchase % per month - filter to mobile for the June story'
-      }
-    }
-    legend {
-      display false
-    }
-  }
 }
 
 
@@ -76,17 +49,6 @@ chart('chart_dd12-chart-conversion-by-traffic-source') {
       dataset {
         field 'conversion_pct'
         label 'Conversion %'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Conversion rate by traffic source'
-      }
-      legend {
-        display false
       }
     }
   }

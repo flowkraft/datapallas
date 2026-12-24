@@ -10,14 +10,6 @@ chart('chart_dd15-chart-waterfall-mrr-movement') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'MRR movement over the last 12 months'
-      }
-    }
-  }
 }
 
 
@@ -31,17 +23,6 @@ chart('chart_dd15-chart-churn-reasons') {
       }
     }
     labelField 'cancel_reason'
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Churn reasons'
-      }
-      legend {
-        display false
-      }
-    }
   }
 }
 
@@ -58,13 +39,5 @@ chart('chart_dd15-chart-mrr-by-plan') {
       }
     }
     seriesField 'plan'
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'MRR by plan'
-      }
-    }
   }
 }

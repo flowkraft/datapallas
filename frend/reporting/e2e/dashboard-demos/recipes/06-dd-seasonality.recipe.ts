@@ -120,15 +120,10 @@ GROUP BY 1, 2`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Orders by month of year',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'order_ts', datasets: [{ field: 'order_id_count', label: 'Orders' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Orders by month of year' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -142,22 +137,11 @@ GROUP BY 1, 2`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Orders by month of year'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up orders by month of year',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -206,17 +190,12 @@ ORDER BY 1`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Average orders per day, by day of month',
         dslConfig: {
           type: 'bar',
           data: {
             labelField: 'day_of_month',
             datasets: [{ field: 'avg_orders', label: 'Average orders' }],
-          },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Average orders per day, by day of month' },
-              legend: { display: false },
-            },
           },
         },
       },
@@ -231,22 +210,11 @@ ORDER BY 1`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Average orders per day, by day of month'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up average by day of month',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -286,18 +254,10 @@ ORDER BY 1`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: "Daily orders around last year's Black Friday, 1 November - 15 December",
         dslConfig: {
           type: 'line',
           data: { labelField: 'day', datasets: [{ field: 'orders', label: 'Orders' }] },
-          options: {
-            plugins: {
-              title: {
-                display: true,
-                text: 'Daily orders around last year\'s Black Friday, 1 November - 15 December',
-              },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -311,22 +271,11 @@ ORDER BY 1`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Daily orders around last year\\'s Black Friday, 1 November - 15 December'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up daily orders black friday',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

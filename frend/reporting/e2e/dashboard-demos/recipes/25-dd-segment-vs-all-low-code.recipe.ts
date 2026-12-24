@@ -244,6 +244,7 @@ ORDER BY share_here_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Category share: here vs everyone',
         dslConfig: {
           type: 'bar',
           data: {
@@ -253,12 +254,11 @@ ORDER BY share_here_pct DESC`,
               { field: 'share_everywhere_pct', label: 'Everywhere, % of revenue' },
             ],
           },
-          options: { plugins: { title: { display: true, text: 'Category share: here vs everyone' } } },
         },
       },
       shot: {
         title: 'Set up category share here vs everyone',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {
@@ -304,6 +304,7 @@ ORDER BY q.quarter`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Quarterly revenue index, here vs everyone, first quarter = 100',
         dslConfig: {
           type: 'line',
           data: {
@@ -313,19 +314,11 @@ ORDER BY q.quarter`,
               { field: 'index_everywhere', label: 'Everywhere' },
             ],
           },
-          options: {
-            plugins: {
-              title: {
-                display: true,
-                text: 'Quarterly revenue index, here vs everyone, first quarter = 100',
-              },
-            },
-          },
         },
       },
       shot: {
         title: 'Set up quarterly index',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {
@@ -365,15 +358,15 @@ ORDER BY share_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Channel mix here',
         dslConfig: {
           type: 'pie',
           data: { labelField: 'channel', datasets: [{ field: 'share_pct', label: '% of orders' }] },
-          options: { plugins: { title: { display: true, text: 'Channel mix here' } } },
         },
       },
       shot: {
         title: 'Set up channel mix here',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {

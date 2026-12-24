@@ -15,33 +15,6 @@ chart('chart_dd16-chart-revenue-and-margin-per-month') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue and margin % per month'
-      }
-    }
-    scales {
-      y {
-        position 'left'
-        title {
-          display true
-          text 'Revenue'
-        }
-      }
-      y1 {
-        position 'right'
-        title {
-          display true
-          text 'Margin %'
-        }
-        grid {
-          drawOnChartArea false
-        }
-      }
-    }
-  }
 }
 
 
@@ -54,14 +27,6 @@ chart('chart_dd16-chart-waterfall-list-price-to-gross-profit') {
       dataset {
         field 'amount'
         label 'From list price to gross profit'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'From list price to gross profit: discounts and cost of goods'
       }
     }
   }

@@ -10,12 +10,4 @@ chart('chart_dd03-chart-average-order-value-by-country') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Average order value by country, top 10'
-      }
-    }
-  }
 }

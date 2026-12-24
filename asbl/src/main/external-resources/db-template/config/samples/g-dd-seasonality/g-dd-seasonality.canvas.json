@@ -106,6 +106,7 @@
           "generatedSql": "SELECT *\nFROM (\n  SELECT CAST(month(\"order_ts\") AS INTEGER) AS \"order_ts\", COUNT(\"order_id\") AS \"order_id_count\"\n  FROM \"dash_demo\".\"orders\"\n  WHERE \"channel\" = ${channel}\n  GROUP BY CAST(month(\"order_ts\") AS INTEGER)\n) grouped_rows\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" ASC\nLIMIT 12"
         },
         "displayConfig": {
+          "widgetTitle": "Orders by month of year",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -116,17 +117,6 @@
                   "label": "Orders"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Orders by month of year"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },
@@ -147,6 +137,7 @@
           "sql": "WITH per_day AS (\n  SELECT date_trunc('month', o.order_ts) AS month,\n         day(o.order_ts) AS day_of_month,\n         count(*) AS n\n  FROM dash_demo.orders o\n  WHERE o.channel = ${channel}\n  GROUP BY 1, 2\n), month_average AS (\n  SELECT month, avg(n) AS avg_n FROM per_day GROUP BY 1\n)\nSELECT p.day_of_month AS day_of_month,\n       round(avg(p.n), 2) AS avg_orders,\n       round(100.0 * avg(p.n / m.avg_n), 4) AS pct_of_daily_average\nFROM per_day p\nJOIN month_average m USING (month)\nGROUP BY 1\nORDER BY 1"
         },
         "displayConfig": {
+          "widgetTitle": "Average orders per day, by day of month",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -157,17 +148,6 @@
                   "label": "Average orders"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Average orders per day, by day of month"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },
@@ -188,6 +168,7 @@
           "sql": "SELECT o.order_ts::DATE AS day,\n       count(*) AS orders\nFROM dash_demo.orders o\nWHERE o.order_ts >= date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 2 MONTH\n  AND o.order_ts < date_trunc('year', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 16 DAY\n  AND o.channel = ${channel}\nGROUP BY 1\nORDER BY 1"
         },
         "displayConfig": {
+          "widgetTitle": "Daily orders around last year's Black Friday, 1 November - 15 December",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -198,17 +179,6 @@
                   "label": "Orders"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Daily orders around last year's Black Friday, 1 November - 15 December"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

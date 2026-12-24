@@ -33,8 +33,8 @@ LIMIT 500
 ''')
 }
 
-// ─── Widget: chart_channel_channel (type=chart, dataSource=visual) ───
-component('chart_channel_channel') {
+// ─── Widget: chart_orders-channel (type=chart, dataSource=visual) ───
+component('chart_orders-channel') {
     ctx.reportData = query('''
 SELECT
   cube_demo.shop_orders.channel AS "Channel",

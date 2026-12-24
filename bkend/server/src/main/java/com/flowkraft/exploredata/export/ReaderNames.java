@@ -8,7 +8,7 @@ import java.util.stream.Collectors;
 
 /**
  * What a column is called in front of a reader when nobody gave it a name: {@code total_amount_sum} is "Total amount",
- * {@code rating_avg} "Average rating". The web components and the Canvas say the same ({@code column-titles.ts}); this one
+ * {@code rating_avg} "Average rating", {@code order_id_count} "Order count". The web components and the Canvas say the same ({@code column-titles.ts}); this one
  * is for the words the exporter writes into the page itself.
  */
 final class ReaderNames {
@@ -40,8 +40,10 @@ final class ReaderNames {
         String name = isSummary ? summarized.group(1) : field;
         boolean isQueryName = QUERY_NAME.matcher(name).matches();
         if (!isQueryName && !isSummary) return field;
+        // Who counts ids counts what they stand for.
+        String counted = isSummary && summarized.group(2).startsWith("count") ? name.replaceFirst("_id$", "") : name;
         String title = !isQueryName ? name
-            : Arrays.stream(name.split("_")).map(word -> WORDS.getOrDefault(word, word)).collect(Collectors.joining(" "));
+            : Arrays.stream(counted.split("_")).map(word -> WORDS.getOrDefault(word, word)).collect(Collectors.joining(" "));
         if (isSummary) {
             String summary = summarized.group(2);
             boolean isTime = TIMES.containsKey(summary) && TIME.matcher(name).matches();

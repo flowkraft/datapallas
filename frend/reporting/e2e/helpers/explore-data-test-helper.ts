@@ -1091,44 +1091,6 @@ export async function setClicksFilter(
   await page.waitForTimeout(300);
 }
 
-/** Open Display tab, click the legend choice button (show / hide / auto), close.
- *  ChartConfig.tsx renders the buttons as `#btnChartLegend-${choice}`. */
-export async function setChartLegend(
-  page: Page,
-  choice: 'show' | 'hide' | 'auto',
-  captureBeforeReturn?: () => Promise<void>,
-): Promise<void> {
-  await page.locator('#btnDisplayTab').click();
-  await page.locator(`#btnChartLegend-${choice}`).waitFor({ state: 'visible', timeout: 10_000 });
-  await page.locator(`#btnChartLegend-${choice}`).click();
-  await page.waitForTimeout(400);
-  if (captureBeforeReturn) await captureBeforeReturn();
-  await page.locator('#btnDataTab').click();
-  await page.waitForTimeout(300);
-}
-
-/** Open Display tab, fill the Chart title input, close. Persisted by
- *  ChartConfig into `options.plugins.title.text` of the chart DSL — Chart.js
- *  then renders it as the chart's centred title at the top of the canvas. */
-export async function setChartTitle(
-  page: Page,
-  title: string,
-  captureBeforeReturn?: () => Promise<void>,
-): Promise<void> {
-  await page.locator('#btnDisplayTab').click();
-  const input = page.locator('#inputChartTitle');
-  await input.waitFor({ state: 'visible', timeout: 10_000 });
-  await input.click();
-  await input.fill(title);
-  // Blur so the onChange commits. fill() already triggers React onChange via
-  // synthetic input event, but a tiny settle lets the DSL writeback propagate
-  // to the canvas-store before the next step's rerender races it.
-  await page.waitForTimeout(300);
-  if (captureBeforeReturn) await captureBeforeReturn();
-  await page.locator('#btnDataTab').click();
-  await page.waitForTimeout(300);
-}
-
 /** Open Display tab, pick the X-axis dimension and/or Y-axis measure for a
  *  Chart widget. Drives the first X/Y axis slots (`#selectChartXAxis-0`,
  *  `#selectChartYAxis-0`) — sufficient for single-series charts (bar, line,

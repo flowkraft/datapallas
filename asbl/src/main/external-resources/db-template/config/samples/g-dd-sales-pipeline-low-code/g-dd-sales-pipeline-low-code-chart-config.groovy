@@ -9,14 +9,6 @@ chart('chart_dd07-chart-deals-by-stage') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Open deals by stage, any close date'
-      }
-    }
-  }
 }
 
 
@@ -28,17 +20,6 @@ chart('chart_dd07-chart-win-rate-by-lead-source') {
       dataset {
         field 'win_rate_pct'
         label 'Win rate %'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Win rate by lead source'
-      }
-      legend {
-        display false
       }
     }
   }

@@ -35,12 +35,11 @@
      theme's primary/surface so accents (selected rows, active page, pivot overlays)
      match the theme. The components hardcode NO daisyUI — this mapping lives in the host. --%>
 <style>
-  rb-tabulator, rb-pivot-table, rb-chart {
+  rb-tabulator, rb-pivot-table {
     --rb-table-accent: var(--color-primary);
     --rb-table-accent-text: var(--color-primary-content);
     --rb-pivot-accent: var(--color-primary);
     --rb-pivot-surface: var(--color-base-100);
-    --rb-chart-accent: var(--color-primary);
   }
   /* Report document viewer inherits the theme from outside (the host page). */
   rb-report {

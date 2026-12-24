@@ -395,21 +395,21 @@ ORDER BY a.month`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Revenue actual vs target per month',
         dslConfig: {
-          type: 'bar',
+          type: 'combo',
           currency: 'EUR',
           data: {
             labelField: 'month',
             datasets: [
-              { field: 'revenue', label: 'Revenue', type: 'bar' },
-              { field: 'revenue_target', label: 'Target', type: 'line' },
+              { field: 'revenue', label: 'Revenue' },
+              { field: 'revenue_target', label: 'Target' },
             ],
           },
-          options: { plugins: { title: { display: true, text: 'Revenue actual vs target per month' } } },
         },
       },
       dsl: `chart {
-  type 'bar'
+  type 'combo'
   currency 'EUR'
   data {
     labelField 'month'
@@ -417,20 +417,10 @@ ORDER BY a.month`,
       dataset {
         field 'revenue'
         label 'Revenue'
-        type 'bar'
       }
       dataset {
         field 'revenue_target'
         label 'Target'
-        type 'line'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue actual vs target per month'
       }
     }
   }
@@ -438,7 +428,7 @@ ORDER BY a.month`,
 `,
       shot: {
         title: 'Set up revenue vs target',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

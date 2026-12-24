@@ -337,13 +337,13 @@ ORDER BY week`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Created vs resolved per week',
         dslConfig: {
           type: 'line',
           data: {
             labelField: 'week',
             datasets: [{ field: 'created', label: 'Created' }, { field: 'resolved', label: 'Resolved' }],
           },
-          options: { plugins: { title: { display: true, text: 'Created vs resolved per week' } } },
         },
       },
       dsl: `chart {
@@ -361,19 +361,11 @@ ORDER BY week`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Created vs resolved per week'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up created vs resolved per week',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -418,21 +410,20 @@ ORDER BY 1, 2`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Open backlog by priority',
         dslConfig: {
           type: 'bar',
+          stacked: true,
           data: {
             labelField: 'age_band',
             seriesField: 'priority',
             datasets: [{ field: 'open_tickets', label: 'Open tickets' }],
           },
-          options: {
-            plugins: { title: { display: true, text: 'Open backlog by priority' } },
-            scales: { x: { stacked: true }, y: { stacked: true } },
-          },
         },
       },
       dsl: `chart {
   type 'bar'
+  stacked true
   data {
     labelField 'age_band'
     seriesField 'priority'
@@ -443,27 +434,11 @@ ORDER BY 1, 2`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Open backlog by priority'
-      }
-    }
-    scales {
-      x {
-        stacked true
-      }
-      y {
-        stacked true
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up open backlog by priority',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

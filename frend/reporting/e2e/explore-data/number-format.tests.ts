@@ -23,7 +23,7 @@ function change(type: WidgetType, config: WidgetDisplayConfig, by: WidgetDisplay
 }
 
 describe("NUMBER FORMAT — one way to write a number", () => {
-  for (const file of ["number-format.ts", "cell-format.ts", "column-titles.ts", "gauge-scale.ts"]) {
+  for (const file of ["number-format.ts", "cell-format.ts", "column-titles.ts", "gauge-scale.ts", "chart-colors.ts"]) {
     it(`${file} is the same for the Canvas and for the web components`, () => {
       const read = (dir: string) => fs.readFileSync(path.join(dir, file), "utf8").replace(/\r\n/g, "\n").replace(/(from '\.\/[\w-]+)\.ts'/g, "$1'");
       expect(read(UI) === read(COMPONENTS)).withContext("change both").toBeTrue();
@@ -104,11 +104,11 @@ describe("NUMBER FORMAT — what a person chose", () => {
     expect(currencyInUse([dollars, widget({ columnSettings: { NetSales: { format: "currency", currency: "EUR" }, city: {} } })])).toBe("EUR");
     expect(currencyInUse([euros, widget({ dslConfig: { type: "bar", currency: "CHF" } })])).toBeUndefined();
     const rows = answer([{ revenue: 5 }]);
-    expect(settled(widget({ userPicked: true }), rows, null, "EUR").displayConfig.currency).toBe("EUR");
+    expect(settled(widget({}), rows, null, "EUR").displayConfig.currency).toBe("EUR");
     expect(settled(dollars, rows, null, "EUR").displayConfig.currency).toBe("EUR");
     expect(settled(euros, rows, null, "USD").displayConfig.currency).toBe("EUR");
     expect(settled(settled(dollars, rows, null, "EUR"), rows, null).displayConfig.currency).toBe("EUR");
-    expect(settled(widget({ userPicked: true }), answer([{ price_gbp: 5 }]), null, "EUR").displayConfig.currency).toBe("GBP");
+    expect(settled(widget({}), answer([{ price_gbp: 5 }]), null, "EUR").displayConfig.currency).toBe("GBP");
   });
 });
 

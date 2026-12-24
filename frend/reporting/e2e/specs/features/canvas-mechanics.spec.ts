@@ -2202,8 +2202,8 @@ test('(canvas mechanics) M15 Visualize as', async () => {
     // + after a manual pick the type is pinned: running the query again does not switch it.
     await switchToWidget(page, 'tabulator');
     await expect
-      .poll(async () => (await dStoredWidgets(page, canvasId))[0]?.displayConfig?.userPicked, { timeout: 20_000 })
-      .toBe(true);
+      .poll(async () => (await dStoredWidgets(page, canvasId))[0]?.displayConfig?._auto_type, { timeout: 20_000 })
+      .toBeUndefined();
     await runSqlQuery(page, 'SELECT channel, COUNT(*) AS orders FROM dash_demo.orders GROUP BY channel');
     await expect(dRowCount(page)).toContainText(`${D_ORDER_CHANNELS} rows returned`, { timeout: 30_000 });
     await page.waitForTimeout(3_000);
@@ -6311,7 +6311,7 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await expect(page.locator(`[id="widgetTitle-${chart}"]`)).toHaveText('Orders by channel');
       await expect(page.locator(`[id="widgetSubtitle-${chart}"]`), 'shown as typed, never as markup')
         .toHaveText('Every order, <b>as placed</b>');
-      await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'a KPI with no title is called after its column').toHaveText('Order ID count');
+      await expect(page.locator(`[id="widgetTitle-${kpi}"]`), 'a KPI with no title is called after its column').toHaveText('Order count');
 
       // + the published tiles say the same.
       let ids: Record<string, string[]> = {};
@@ -6331,7 +6331,7 @@ test('(canvas mechanics) M84 A title and a subtitle over a widget, in the Canvas
       await openPublished(page, reportId);
       await expect(page.locator(`[id="tileTitle-${ids.chart[0]}"]`)).toHaveText('Orders by channel');
       await expect(page.locator(`[id="tileSubtitle-${ids.chart[0]}"]`)).toHaveText('Every order, <b>as placed</b>');
-      await expect(page.locator(`[id="tileTitle-${ids.value[0]}"]`)).toHaveText('Order ID count');
+      await expect(page.locator(`[id="tileTitle-${ids.value[0]}"]`)).toHaveText('Order count');
       await expect(page.locator(`[id="widgetChart-${ids.chart[0]}"]`), 'and the chart under them').toBeVisible();
     });
   } finally {

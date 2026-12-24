@@ -76,6 +76,7 @@
           "sql": "WITH base AS (\n  SELECT c.customer_id AS customer_id,\n         c.signup_date AS signup_date,\n         1 AS step,\n         CASE WHEN c.signup_date < DATE '2025-03-01' THEN 'before March 2025'\n              ELSE 'from March 2025' END AS cohort_group\n  FROM dash_demo.customers c\n  WHERE ((c.signup_date >= DATE '2024-03-01' AND c.signup_date < DATE '2025-01-01')\n      OR (c.signup_date >= DATE '2025-03-01' AND c.signup_date < DATE '2026-01-01'))\n  AND (${customerType} = 'all' OR c.customer_type = ${customerType})\n),\nperiods AS (SELECT unnest(range(1, 13)) AS n)\nSELECT p.n AS month_since_signup,\n       b.cohort_group AS cohort_group,\n       round(100.0 * count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM dash_demo.orders o\n                                  WHERE o.customer_id = b.customer_id\n                                    AND o.status <> 'cancelled'\n                                    AND o.order_ts >= b.signup_date + (p.n - 1) * b.step * INTERVAL 1 MONTH\n                                    AND o.order_ts < b.signup_date + (p.n + 1) * b.step * INTERVAL 1 MONTH)\n                                THEN b.customer_id END)\n                   / count(DISTINCT b.customer_id), 2) AS retention_pct\nFROM base b\nCROSS JOIN periods p\nGROUP BY 1, 2\nORDER BY 1, 2"
         },
         "displayConfig": {
+          "widgetTitle": "Retention curve: the ten months either side of March 2025",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -87,14 +88,6 @@
                   "label": "Still ordering %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Retention curve: the ten months either side of March 2025"
-                }
-              }
             }
           }
         },

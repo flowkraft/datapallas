@@ -4,6 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { setNumberFormat } from './number-settings.ts';
 import { labelPlacement, valueLabelsOn, valueLabelsPlugin, valueOf } from './value-labels.ts';
 
 describe('data labels on a chart', () => {
@@ -27,6 +28,10 @@ describe('data labels on a chart', () => {
       { x: 10, y: 46, align: 'center', baseline: 'bottom' });
     assert.deepEqual(labelPlacement('bar', { x: 80, y: 20, base: 0 }, true, false),
       { x: 84, y: 20, align: 'left', baseline: 'middle' });
+    assert.deepEqual(labelPlacement('bar', { x: 10, y: 150, base: 100 }, false, false),
+      { x: 10, y: 154, align: 'center', baseline: 'top' }, 'under a bar that hangs down from zero');
+    assert.deepEqual(labelPlacement('bar', { x: 10, y: 20, base: 40 }, true, false),
+      { x: 6, y: 20, align: 'right', baseline: 'middle' });
     assert.deepEqual(labelPlacement('bar', { x: 10, y: 50, base: 100 }, false, true),
       { x: 10, y: 75, align: 'center', baseline: 'middle' });
     assert.deepEqual(labelPlacement('pie', { x: 0, y: 0, tooltipPosition: () => ({ x: 5, y: 6 }) }, false, false),
@@ -35,13 +40,13 @@ describe('data labels on a chart', () => {
 
   test('the plugin writes one label per visible value and says which', () => {
     const drawn: string[] = [];
-    const ctx = { save() {}, restore() {}, fillText: (t: string) => drawn.push(t) } as any;
+    const ctx = { save() {}, restore() {}, measureText: (t: string) => ({ width: t.length * 6 }), fillText: (t: string) => drawn.push(t) } as any;
     const chart: any = {
       ctx,
       options: { color: '#000', scales: {} },
       data: { datasets: [{ data: [5, 1200.5, null] }, { data: [1], backgroundColor: 'rgba(0,0,0,0)' }] },
       isDatasetVisible: () => true,
-      getDatasetMeta: (i: number) => ({ type: 'bar', data: i === 0 ? [{ x: 1, y: 1 }, { x: 2, y: 2 }, { x: 3, y: 3 }] : [{ x: 1, y: 1 }] }),
+      getDatasetMeta: (i: number) => ({ type: 'bar', data: i === 0 ? [{ x: 0, y: 1 }, { x: 60, y: 2 }, { x: 120, y: 3 }] : [{ x: 1, y: 1 }] }),
     };
     valueLabelsPlugin.afterDatasetsDraw(chart, {}, { display: true });
     assert.deepEqual(drawn, ['5', '1,200.5']);
@@ -50,8 +55,23 @@ describe('data labels on a chart', () => {
     assert.deepEqual(chart.$rbValueLabels, []);
   });
 
+  test('a label that would run into another one is left out, and beside thousands nobody has cents', () => {
+    const series = { data: [1200.5, 1300.25, 800] };
+    setNumberFormat(series, { format: 'currency', currency: 'USD' });
+    const chart: any = {
+      ctx: { save() {}, restore() {}, measureText: (t: string) => ({ width: t.length * 6 }), fillText() {} },
+      options: { scales: {} }, data: { datasets: [series] }, isDatasetVisible: () => true,
+      getDatasetMeta: () => ({ type: 'bar', data: [{ x: 0, y: 20 }, { x: 20, y: 20 }, { x: 90, y: 20 }] }),
+    };
+    valueLabelsPlugin.afterDatasetsDraw(chart, {}, { display: true });
+    assert.deepEqual(chart.$rbValueLabels, ['$1,201', '$800']);
+    series.data = [7.5, 9, 0.4];
+    valueLabelsPlugin.afterDatasetsDraw(chart, {}, { display: true });
+    assert.deepEqual(chart.$rbValueLabels, ['$7.50', '$0.40']);
+  });
+
   test('on a 100% stacked chart a label is a share', () => {
-    const ctx = { save() {}, restore() {}, fillText() {} } as any;
+    const ctx = { save() {}, restore() {}, measureText: () => ({ width: 20 }), fillText() {} } as any;
     const chart: any = {
       ctx,
       config: { options: { rbStack100: true } },

@@ -1,4 +1,4 @@
-chart('chart_channel_channel') {
+chart('chart_orders-channel') {
   type 'bar'
   data {
     labelField 'Channel'
@@ -6,14 +6,6 @@ chart('chart_channel_channel') {
       dataset {
         field 'Orders'
         label 'Orders'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Orders by Channel'
       }
     }
   }

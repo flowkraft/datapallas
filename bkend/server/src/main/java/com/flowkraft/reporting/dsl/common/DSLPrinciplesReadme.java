@@ -136,6 +136,8 @@ package com.flowkraft.reporting.dsl.common;
  *           dataset { field 'equity_avg'; label 'Equity' }
  *         }
  *       }
+ *       goal 100000                     // ← what a chart of rows needs and Chart.js has no word for:
+ *       format 'currency'               //   the order, the top ones, the stack, the goal, the format
  *       options { plugins { title { display true; text 'Equity Curve' } } }
  *     }
  *

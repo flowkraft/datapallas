@@ -14,7 +14,6 @@
 import { formatOfColumn, numberIn, writeNumber, writeTick, type NumberFormat } from './number-format.ts';
 import { numberFormatOf, setNumberFormat } from './number-settings.ts';
 import { stackPercentOn } from './stack-percent.ts';
-import { topNOf } from './top-n.ts';
 import { readableLabelWriter } from './chart-axes.ts';
 import { isUnseen } from './value-labels.ts';
 
@@ -55,11 +54,6 @@ function seriesNumbers(config: any, asked: NumberFormat): SeriesNumbers[] {
     const isPlain = how.format === 'number' && !said.format && !how.compact;
     return { own: how, axis: axes[i], onAxis: agree && !isPlain && !isUnseen(datasets[i]) ? how : undefined };
   });
-}
-
-/** What decides how a built chart is drawn beyond its data: a change of it draws the chart anew. */
-export function drawModeOf(config: any, asked: NumberFormat = {}): string {
-  return JSON.stringify([stackPercentOn(config?.options), topNOf(config?.options), seriesNumbers(config, asked)]);
 }
 
 /** The number a tooltip item stands for: the coordinate a bar or a point is measured along. */

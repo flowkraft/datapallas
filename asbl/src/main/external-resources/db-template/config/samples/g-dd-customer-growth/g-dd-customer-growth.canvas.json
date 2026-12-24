@@ -185,6 +185,7 @@
           "sql": "SELECT strftime(date_trunc('month', c.signup_date), '%Y-%m') AS month,\n       CASE WHEN c.acquisition_channel IN ('partner', 'email') THEN 'Other'\n            ELSE c.acquisition_channel END AS channel,\n       count(*) AS new_customers\nFROM dash_demo.customers c\nWHERE true\n  AND c.segment = ${segment}\n  AND c.acquisition_channel IN (${acquisitionChannel})\n  AND c.signup_date >= DATE '2024-01-01'\nGROUP BY 1, 2\nORDER BY 1, 2"
         },
         "displayConfig": {
+          "widgetTitle": "New customers per month by channel",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -196,14 +197,6 @@
                   "label": "New customers"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "New customers per month by channel"
-                }
-              }
             }
           }
         },
@@ -256,6 +249,7 @@
           "generatedSql": "SELECT \"segment\", COUNT(\"customer_id\") AS \"customer_id_count\"\nFROM \"dash_demo\".\"customers\"\nWHERE \"segment\" = ${segment}\n  AND \"acquisition_channel\" IN (${acquisitionChannel})\nGROUP BY \"segment\"\nORDER BY COUNT(\"customer_id\") DESC\nLIMIT 500"
         },
         "displayConfig": {
+          "widgetTitle": "Segment mix",
           "dslConfig": {
             "type": "doughnut",
             "data": {
@@ -266,14 +260,6 @@
                   "label": "Customers"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Segment mix"
-                }
-              }
             }
           }
         },
@@ -349,6 +335,7 @@
           "sql": "SELECT b.bucket AS lifetime_orders,\n       count(*) AS customers\nFROM (SELECT CASE WHEN n.orders = 0 THEN 'none'\n                  WHEN n.orders = 1 THEN '1'\n                  WHEN n.orders <= 3 THEN '2-3'\n                  WHEN n.orders <= 5 THEN '4-5'\n                  WHEN n.orders <= 9 THEN '6-9'\n                  ELSE '10 or more' END AS bucket,\n             CASE WHEN n.orders = 0 THEN 0\n                  WHEN n.orders = 1 THEN 1\n                  WHEN n.orders <= 3 THEN 2\n                  WHEN n.orders <= 5 THEN 3\n                  WHEN n.orders <= 9 THEN 4\n                  ELSE 5 END AS sort_key\n      FROM (SELECT (SELECT count(*) FROM dash_demo.orders o\n                    WHERE o.customer_id = c.customer_id\n                      AND o.status <> 'cancelled') AS orders\n            FROM dash_demo.customers c\n            WHERE true\n              AND c.segment = ${segment}\n              AND c.acquisition_channel IN (${acquisitionChannel})\n           ) n\n     ) b\nGROUP BY 1, b.sort_key\nORDER BY b.sort_key"
         },
         "displayConfig": {
+          "widgetTitle": "Customers by lifetime orders",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -359,17 +346,6 @@
                   "label": "Customers"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Customers by lifetime orders"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

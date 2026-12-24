@@ -162,17 +162,13 @@ ORDER BY 1, 2`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Retention curve: the ten months either side of March 2025',
         dslConfig: {
           type: 'line',
           data: {
             labelField: 'month_since_signup',
             seriesField: 'cohort_group',
             datasets: [{ field: 'retention_pct', label: 'Still ordering %' }],
-          },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Retention curve: the ten months either side of March 2025' },
-            },
           },
         },
       },
@@ -188,19 +184,11 @@ ORDER BY 1, 2`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Retention curve: the ten months either side of March 2025'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up retention curve',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

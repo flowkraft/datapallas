@@ -378,12 +378,10 @@ ORDER BY month`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'The metric over time',
         dslConfig: {
           type: 'line',
           data: { labelField: 'month', datasets: [{ field: 'value', label: 'Per month' }] },
-          options: {
-            plugins: { title: { display: true, text: 'The metric over time' }, legend: { display: false } },
-          },
         },
       },
       dsl: `chart {
@@ -397,22 +395,11 @@ ORDER BY month`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'The metric over time'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up metric over time',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -496,12 +483,10 @@ ORDER BY value DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'What it is made of',
         dslConfig: {
           type: 'row',
           data: { labelField: 'made_of', datasets: [{ field: 'value', label: 'Year to date' }] },
-          options: {
-            plugins: { title: { display: true, text: 'What it is made of' }, legend: { display: false } },
-          },
         },
       },
       dsl: `chart {
@@ -515,22 +500,11 @@ ORDER BY value DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'What it is made of'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up what it is made of',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -612,14 +586,12 @@ ORDER BY month_of_year`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'By month of year',
         dslConfig: {
           type: 'bar',
           data: {
             labelField: 'month_of_year',
             datasets: [{ field: 'value', label: 'All years together' }],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'By month of year' }, legend: { display: false } },
           },
         },
       },
@@ -634,22 +606,11 @@ ORDER BY month_of_year`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'By month of year'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up by month of year',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -734,12 +695,10 @@ LIMIT 10`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'By country, top 10',
         dslConfig: {
           type: 'row',
           data: { labelField: 'country', datasets: [{ field: 'value', label: 'Year to date' }] },
-          options: {
-            plugins: { title: { display: true, text: 'By country, top 10' }, legend: { display: false } },
-          },
         },
       },
       dsl: `chart {
@@ -753,22 +712,11 @@ LIMIT 10`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'By country, top 10'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up by country top 10',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

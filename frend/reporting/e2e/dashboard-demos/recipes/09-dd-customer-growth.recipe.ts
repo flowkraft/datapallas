@@ -253,6 +253,7 @@ ORDER BY 1, 2`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'New customers per month by channel',
         dslConfig: {
           type: 'line',
           data: {
@@ -260,7 +261,6 @@ ORDER BY 1, 2`,
             seriesField: 'channel',
             datasets: [{ field: 'new_customers', label: 'New customers' }],
           },
-          options: { plugins: { title: { display: true, text: 'New customers per month by channel' } } },
         },
       },
       dsl: `chart {
@@ -275,19 +275,11 @@ ORDER BY 1, 2`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'New customers per month by channel'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up new customers per month by channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -322,10 +314,10 @@ ORDER BY 1, 2`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Segment mix',
         dslConfig: {
           type: 'doughnut',
           data: { labelField: 'segment', datasets: [{ field: 'customer_id_count', label: 'Customers' }] },
-          options: { plugins: { title: { display: true, text: 'Segment mix' } } },
         },
       },
       dsl: `chart {
@@ -339,19 +331,11 @@ ORDER BY 1, 2`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Segment mix'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up segment mix',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -454,15 +438,10 @@ ORDER BY b.sort_key`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Customers by lifetime orders',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'lifetime_orders', datasets: [{ field: 'customers', label: 'Customers' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Customers by lifetime orders' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -476,22 +455,11 @@ ORDER BY b.sort_key`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Customers by lifetime orders'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up customers by lifetime orders',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

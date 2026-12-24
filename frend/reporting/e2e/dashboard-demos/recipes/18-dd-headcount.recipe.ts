@@ -212,12 +212,10 @@ ORDER BY m.month`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Headcount over time',
         dslConfig: {
           type: 'line',
           data: { labelField: 'month', datasets: [{ field: 'headcount', label: 'Headcount' }] },
-          options: {
-            plugins: { title: { display: true, text: 'Headcount over time' }, legend: { display: false } },
-          },
         },
       },
       dsl: `chart {
@@ -231,22 +229,11 @@ ORDER BY m.month`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Headcount over time'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up headcount over time',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -326,23 +313,17 @@ ORDER BY attrition_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Attrition a year, over the 33 months (leavers in brackets)',
         dslConfig: {
-          type: 'bar',
+          type: 'row',
           data: {
             labelField: 'department',
             datasets: [{ field: 'attrition_pct', label: 'Attrition % a year' }],
           },
-          options: {
-            indexAxis: 'y',
-            plugins: {
-              title: { display: true, text: 'Attrition a year, over the 33 months (leavers in brackets)' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
-  type 'bar'
+  type 'row'
   data {
     labelField 'department'
     datasets {
@@ -352,23 +333,11 @@ ORDER BY attrition_pct DESC`,
       }
     }
   }
-  options {
-    indexAxis 'y'
-    plugins {
-      title {
-        display true
-        text 'Attrition a year, over the 33 months (leavers in brackets)'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up attrition by department',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -412,17 +381,13 @@ ORDER BY level_and_side, base_salary_annual`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Salary by level: Customer Support against everyone else',
         dslConfig: {
           type: 'boxplot',
           currency: 'EUR',
           data: {
             labelField: 'level_and_side',
             datasets: [{ field: 'base_salary_annual', label: 'Base salary' }],
-          },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Salary by level: Customer Support against everyone else' },
-            },
           },
         },
       },
@@ -438,19 +403,11 @@ ORDER BY level_and_side, base_salary_annual`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Salary by level: Customer Support against everyone else'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up boxplot salary by level',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -496,15 +453,10 @@ ORDER BY min((SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date)`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'How long people have stayed',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'tenure', datasets: [{ field: 'people', label: 'People' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'How long people have stayed' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -518,22 +470,11 @@ ORDER BY min((SELECT a.as_of FROM dash_demo.as_of a) - e.hire_date)`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'How long people have stayed'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up tenure bins',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

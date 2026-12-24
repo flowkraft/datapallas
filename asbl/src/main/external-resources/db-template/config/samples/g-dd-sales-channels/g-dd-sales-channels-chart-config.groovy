@@ -10,14 +10,6 @@ chart('chart_dd04-chart-revenue-mix-by-channel') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue mix by channel'
-      }
-    }
-  }
 }
 
 
@@ -33,14 +25,6 @@ chart('chart_dd04-chart-average-order-value-per-channel') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Average order value per channel'
-      }
-    }
-  }
 }
 
 
@@ -53,14 +37,6 @@ chart('chart_dd04-chart-channel-share-per-month') {
       dataset {
         field 'share_pct'
         label 'Share of orders %'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Channel share of orders per month'
       }
     }
   }

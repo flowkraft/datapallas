@@ -427,7 +427,7 @@ A top-level `let` that is **never read from the template, from a `$:`
 block, or from another reactive expression** is NOT reactive — Svelte's
 compiler does not generate `$invalidate` calls for it. You can safely write
 to it from `afterUpdate`. Example: `_afterUpdateCount` and
-`_lastAfterUpdateLogTime` in `RbChart` / `RbTabulator` are used only for
+`_lastAfterUpdateLogTime` in `RbTabulator` are used only for
 internal logging and are safe.
 
 ### The quick audit
@@ -450,7 +450,7 @@ template-bound reactive write inside their `render()`/`afterUpdate` path.
 Row-2 components (`RbSankey`, `RbGauge`, `RbTrend`, `RbProgress`, `RbDetail`)
 were refactored to use `container.innerHTML` for error states. `RbMap` uses
 an async `renderMap` which yields the event loop and allows the `_dirty`
-counter debounce to work. `RbChart` / `RbTabulator`'s `_afterUpdateCount`
+counter debounce to work. `RbTabulator`'s `_afterUpdateCount`
 writes are to non-template lets (safe).
 
 ---

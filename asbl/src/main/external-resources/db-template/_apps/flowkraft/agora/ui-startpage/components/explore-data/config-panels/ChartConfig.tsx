@@ -1,86 +1,27 @@
 "use client";
 
-import type { ComponentType } from "react";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
-
-// ── Heroicon wrapper components used in CHART_TYPES array ────────────────────
-const _BarChart3 = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V4.125Z" /></svg>
-);
-const _TrendingUp = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 18 9 11.25l4.306 4.306a11.95 11.95 0 0 1 5.814-5.518l2.74-1.22m0 0-5.94-2.281m5.94 2.28-2.28 5.941" /></svg>
-);
-const _PieChart = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z" /></svg>
-);
-const _Circle = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><circle cx="12" cy="12" r="9" /></svg>
-);
-const _Filter = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M12 3c2.755 0 5.455.232 8.083.678.533.09.917.556.917 1.096v1.044a2.25 2.25 0 0 1-.659 1.591l-5.432 5.432a2.25 2.25 0 0 0-.659 1.591v2.927a2.25 2.25 0 0 1-1.244 2.013L9.75 21v-6.568a2.25 2.25 0 0 0-.659-1.591L3.659 7.409A2.25 2.25 0 0 1 3 5.818V4.774c0-.54.384-1.006.917-1.096A48.32 48.32 0 0 1 12 3Z" /></svg>
-);
-const _AlignStartHorizontal = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 9.75h18M3 9.75v4.5M3 9.75V5.25m0 4.5h4.5m13.5 0h-9" /></svg>
-);
-const _AreaChart = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 3v18h18" /><path strokeLinecap="round" strokeLinejoin="round" d="M3 18 9 12l3 3 6-6 3 3" /></svg>
-);
-const _Combine = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 0 1 3 19.875v-6.75ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625Z" /></svg>
-);
-const _Disc3 = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2" /></svg>
-);
-const _BoxSelect = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><rect x="3" y="6" width="18" height="12" rx="1" /><line x1="12" y1="6" x2="12" y2="18" /><line x1="3" y1="12" x2="21" y2="12" /></svg>
-);
-const _BarChart2 = ({ className }: { className?: string }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className={className}><path strokeLinecap="round" strokeLinejoin="round" d="M3 4.125C3 3.504 3.504 3 4.125 3h2.25c.621 0 1.125.504 1.125 1.125v17.25c0 .621-.504 1.125-1.125 1.125h-2.25A1.125 1.125 0 0 1 3 21.375V4.125ZM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v12.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125V8.625ZM16.5 13.125c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v8.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 0 1-1.125-1.125v-8.25Z" /></svg>
-);
-import type { WidgetFacts } from "@/lib/explore-data/widget-data";
-import { hasSettings, isPickedFromData } from "@/lib/explore-data/widget-settings";
-import { bestChart, whatChartLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
-import { formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
-import { NumberFormatSetting } from "./NumberFormatSetting";
+import { PALETTES } from "@/lib/explore-data/chart-colors";
 import {
-  ButtonsSetting, ChoiceGrid, ColumnSetting, MoreOptions, NumberSetting, SwatchesSetting, SwitchSetting, TextSetting,
-} from "./parts";
-import type { ChartDslOptions, ChartDataBlock } from "@/lib/explore-data/dsl-sync/chart-mapping";
+  addsUp, axesOf, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSort, drawnAs, endsOfNumbers, isNamed, isPie, isPoints, type Legend,
+  legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, type Stacking, stackingOf, withAxisEnd, withAxisTitle, withColumns, withKey, withLegend,
+  withNumberAt, withNumbers, withRight, withSeriesKey, withStacking, withType, withXColumn, xOf,
+} from "@/lib/explore-data/chart-settings";
+import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
+import { titleOfColumn } from "@/lib/explore-data/column-settings";
+import { formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
+import { bestChart, datesOf, whatChartLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
+import type { WidgetFacts } from "@/lib/explore-data/widget-data";
+import { hasSettings, isPickedFromData, pickedAgain, TOP_N, withNone } from "@/lib/explore-data/widget-settings";
+import { CHART_ICONS } from "./chart-icons";
+import { AmountSetting, NumberFormatSetting } from "./NumberFormatSetting";
+import { ButtonsSetting, ChoiceGrid, ColumnSetting, IconButtons, ListSetting, NumberSetting, SwatchesSetting, SwitchSetting, TextSetting } from "./parts";
+import { MoreSettings, TitleSetting } from "./WidgetHeadingConfig";
 
-/**
- * ============================================================================
- * 📖 LLM / AI ASSISTANTS — READ FIRST
- *
- *   bkend/server/src/main/java/com/flowkraft/reporting/dsl/common/
- *     DSLPrinciplesReadme.java
- *
- * Especially Principle 4: every UI gesture in this Display tab panel mutates
- * the canonical DSL Map at displayConfig.dslConfig — never the old structured
- * fields (chartType, xFields, yFields, chartTitle, etc., now removed).
- * ============================================================================
- */
-
-export const PALETTES = [
-  { id: "default", label: "Default", colors: ["#4e79a7","#f28e2b","#e15759","#76b7b2","#59a14f"] },
-  { id: "warm",    label: "Warm",    colors: ["#d62728","#ff7f0e","#ffbb78","#8c564b","#e377c2"] },
-  { id: "cool",    label: "Cool",    colors: ["#1f77b4","#aec7e8","#2ca02c","#9467bd","#17becf"] },
-  { id: "pastel",  label: "Pastel",  colors: ["#a8dadc","#f4a261","#e9c46a","#2a9d8f","#e76f51"] },
-  { id: "mono",    label: "Mono",    colors: ["#1a1a1a","#555","#888","#aaa","#ccc"] },
-] as const;
-
-const CHART_TYPES: { type: ChartKind; icon: ComponentType<{ className?: string }>; label: string }[] = [
-  { type: "bar",       icon: _BarChart3,            label: "Bar" },
-  { type: "row",       icon: _AlignStartHorizontal, label: "Row" },
-  { type: "line",      icon: _TrendingUp,           label: "Line" },
-  { type: "area",      icon: _AreaChart,            label: "Area" },
-  { type: "combo",     icon: _Combine,              label: "Combo" },
-  { type: "scatter",   icon: _Circle,               label: "Scatter" },
-  { type: "bubble",    icon: _Disc3,                label: "Bubble" },
-  { type: "pie",       icon: _PieChart,             label: "Pie" },
-  { type: "doughnut",  icon: _Circle,               label: "Donut" },
-  { type: "boxplot",   icon: _BoxSelect,            label: "Box" },
-  { type: "waterfall", icon: _BarChart2,            label: "Waterfall" },
-  { type: "funnel",    icon: _Filter,               label: "Funnel" },
+const CHART_TYPES: { type: ChartKind; label: string }[] = [
+  { type: "bar", label: "Bar" }, { type: "row", label: "Row" }, { type: "line", label: "Line" }, { type: "area", label: "Area" },
+  { type: "combo", label: "Combo" }, { type: "pie", label: "Pie" }, { type: "doughnut", label: "Donut" }, { type: "scatter", label: "Scatter" },
+  { type: "bubble", label: "Bubble" }, { type: "boxplot", label: "Box" }, { type: "waterfall", label: "Waterfall" }, { type: "funnel", label: "Funnel" },
 ];
 
 interface ChartConfigProps {
@@ -89,298 +30,64 @@ interface ChartConfigProps {
   onChange: (config: WidgetDisplayConfig) => void;
 }
 
-function readDslMap(config: WidgetDisplayConfig): ChartDslOptions {
-  return (config.dslConfig as ChartDslOptions) ?? {};
+const STACK_OPTIONS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }, { value: "percent", label: "100 %" }] as const;
+const ORDERS: { value: ChartSort | ""; label: string }[] = [
+  { value: "largest", label: "Largest first" }, { value: "smallest", label: "Smallest first" }, { value: "name", label: "By name" }, { value: "", label: "As in the data" },
+];
+const LEGENDS: { value: Legend; label: string }[] = [
+  { value: "auto", label: "Automatic" }, { value: "top", label: "Top" }, { value: "right", label: "Right" }, { value: "bottom", label: "Bottom" }, { value: "none", label: "None" },
+];
+/** So few names are all seen at once: nobody asks for the top of them. */
+const FEW = 6;
+
+/** What stands along each axis is called by where it is: a row chart lies on its side, a pie has none. */
+function axisNames(type: string): { names: string; numbers: string } {
+  if (type === "row") return { names: "Y axis", numbers: "X axis" };
+  if (isPie(type) || type === "funnel") return { names: type === "funnel" ? "Steps" : "Slices", numbers: "Number" };
+  return { names: "X axis", numbers: "Y axis" };
 }
 
-function setDslMap(
-  config: WidgetDisplayConfig,
-  next: ChartDslOptions,
-  onChange: (c: WidgetDisplayConfig) => void,
-): void {
-  onChange({ ...config, dslConfig: next });
+/** What is written along an axis. `automatic`: what stands there while nobody says anything. */
+function AxisTitle({ id, label, axis, automatic, map, onChange }: { id: string; label: string; axis: string; automatic: string; map: ChartMap; onChange: (map: ChartMap) => void }) {
+  return <TextSetting id={id} label={label} value={axisTitleOf(map, axis)} placeholder={automatic || "none"} onChange={(v) => onChange(withAxisTitle(map, axis, v))} />;
 }
 
-/** Read y-axis fields from the canonical Map: datasets[].field. */
-function readYFields(map: ChartDslOptions): string[] {
-  const data = (map.data as ChartDataBlock | undefined) ?? {};
-  return (data.datasets ?? []).map((d) => d.field).filter((f): f is string => Boolean(f));
-}
+const DRAWN_AS = [{ value: "bar", label: "Bars", Icon: CHART_ICONS.bar }, { value: "line", label: "Line", Icon: CHART_ICONS.line }];
 
-/** Replace the data block's labelField + seriesField from the new xFields[]. */
-function writeXFields(map: ChartDslOptions, xFields: string[]): ChartDslOptions {
-  const data: ChartDataBlock = { ...((map.data as ChartDataBlock | undefined) ?? {}) };
-  if (xFields[0]) data.labelField = xFields[0]; else delete data.labelField;
-  if (xFields[1]) data.seriesField = xFields[1]; else delete data.seriesField;
-  const next: ChartDslOptions = { ...map };
-  if (data.labelField || data.seriesField || (data.datasets && data.datasets.length > 0)) next.data = data;
-  else delete next.data;
-  return next;
-}
-
-/** Replace the data block's datasets from the new yFields[]. A measure that stays keeps its
- *  entry whole (its name, its type, its axis), as the widget's own auto-pick does. */
-function writeYFields(map: ChartDslOptions, yFields: string[]): ChartDslOptions {
-  const data: ChartDataBlock = { ...((map.data as ChartDataBlock | undefined) ?? {}) };
-  const kept = data.datasets ?? [];
-  if (yFields.length > 0) data.datasets = yFields.map((f) => kept.find((d) => d.field === f) ?? { field: f, label: f });
-  else delete data.datasets;
-  const next: ChartDslOptions = { ...map };
-  if (data.labelField || data.seriesField || (data.datasets && data.datasets.length > 0)) next.data = data;
-  else delete next.data;
-  return next;
-}
-
-/** Read the chart title (`options.plugins.title.text`). */
-function readTitle(map: ChartDslOptions): string {
-  const opts = map.options as Record<string, unknown> | undefined;
-  const plugins = opts?.plugins as Record<string, unknown> | undefined;
-  const title = plugins?.title as Record<string, unknown> | undefined;
-  return typeof title?.text === "string" ? title.text : "";
-}
-
-/** Read legend setting: "show" | "hide" | "auto" (auto = key absent). */
-function readLegend(map: ChartDslOptions): "auto" | "show" | "hide" {
-  const opts = map.options as Record<string, unknown> | undefined;
-  const plugins = opts?.plugins as Record<string, unknown> | undefined;
-  const legend = plugins?.legend as Record<string, unknown> | undefined;
-  if (legend === undefined) return "auto";
-  if (typeof legend.display === "boolean") return legend.display ? "show" : "hide";
-  return "auto";
-}
-
-/** Read whether the chart writes its values on itself (`options.plugins.rbValueLabels.display`, #24). */
-export function readValueLabels(map: ChartDslOptions): boolean {
-  const opts = map.options as Record<string, unknown> | undefined;
-  const plugins = opts?.plugins as Record<string, unknown> | undefined;
-  return (plugins?.rbValueLabels as Record<string, unknown> | undefined)?.display === true;
-}
-
-/** Read the chart's top N (`options.rbTopN`, #29); undefined when every row is drawn. */
-export function readTopN(map: ChartDslOptions): number | undefined {
-  const n = (map.options as Record<string, unknown> | undefined)?.rbTopN;
-  return typeof n === "number" && Number.isInteger(n) && n >= 1 ? n : undefined;
-}
-
-/** Set or clear the chart's top N, pruning what it empties. */
-export function setTopN(map: ChartDslOptions, n: number | undefined): ChartDslOptions {
-  const opts = { ...((map.options as Record<string, unknown> | undefined) ?? {}) };
-  if (n !== undefined) opts.rbTopN = n;
-  else delete opts.rbTopN;
-  const next: ChartDslOptions = { ...map };
-  if (Object.keys(opts).length > 0) next.options = opts;
-  else delete next.options;
-  return next;
-}
-
-/** The chart types a top N folds (one value per category): bars, rows, pies and donuts. */
-export const TOP_N_TYPES = new Set(["bar", "row", "pie", "doughnut"]);
-
-/** How a chart stacks (#25): not at all, stacked, or each stack as 100%. An area chart stacks
- *  unless it says `stacked false`; a bar chart only when it says `stacked true`. */
-export type StackMode = "off" | "on" | "percent";
-export function readStackMode(map: ChartDslOptions, chartType: string): StackMode {
-  const opts = map.options as Record<string, unknown> | undefined;
-  if (opts?.rbStack100 === true) return "percent";
-  const y = (opts?.scales as Record<string, unknown> | undefined)?.y as Record<string, unknown> | undefined;
-  if (chartType === "area") return y?.stacked === false ? "off" : "on";
-  return y?.stacked === true ? "on" : "off";
-}
-
-/** Write a stack mode into the Map, pruning what it empties, so "as it was" reads as it did. */
-export function setStackMode(map: ChartDslOptions, mode: StackMode, chartType: string): ChartDslOptions {
-  // An area stacks by itself: on is the keys gone, off is said out loud.
-  let next = setStackedOption(map, chartType === "area" ? false : mode !== "off");
-  const opts = { ...((next.options as Record<string, unknown> | undefined) ?? {}) };
-  if (mode === "percent") opts.rbStack100 = true;
-  else delete opts.rbStack100;
-  if (chartType === "area" && mode === "off") {
-    const scales = { ...((opts.scales as Record<string, unknown> | undefined) ?? {}) };
-    scales.y = { ...((scales.y as Record<string, unknown> | undefined) ?? {}), stacked: false };
-    opts.scales = scales;
-  }
-  next = { ...next };
-  if (Object.keys(opts).length > 0) next.options = opts;
-  else delete next.options;
-  return next;
-}
-
-/** Read whether the bars stack (`options.scales.y.stacked`; absent means they do not). */
-export function readStacked(map: ChartDslOptions): boolean {
-  const opts = map.options as Record<string, unknown> | undefined;
-  const scales = opts?.scales as Record<string, unknown> | undefined;
-  const y = scales?.y as Record<string, unknown> | undefined;
-  return y?.stacked === true;
-}
-
-/** Update options.scales.{x,y}.stacked immutably, pruning what it empties. */
-export function setStackedOption(map: ChartDslOptions, stacked: boolean): ChartDslOptions {
-  const opts = { ...((map.options as Record<string, unknown> | undefined) ?? {}) };
-  const scales = { ...((opts.scales as Record<string, unknown> | undefined) ?? {}) };
-  for (const axis of ["x", "y"] as const) {
-    const one = { ...((scales[axis] as Record<string, unknown> | undefined) ?? {}) };
-    if (stacked) one.stacked = true;
-    else delete one.stacked;
-    if (Object.keys(one).length > 0) scales[axis] = one;
-    else delete scales[axis];
-  }
-  if (Object.keys(scales).length > 0) opts.scales = scales;
-  else delete opts.scales;
-  const next: ChartDslOptions = { ...map };
-  if (Object.keys(opts).length > 0) next.options = opts;
-  else delete next.options;
-  return next;
-}
-
-/** The axis a chart's values are measured along: a row chart lays its bars along x. A pie, a
- *  donut and a funnel have no value axis to bound. */
-export function valueAxisOf(chartType: string): "x" | "y" | null {
-  if (chartType === "pie" || chartType === "doughnut" || chartType === "funnel") return null;
-  return chartType === "row" ? "x" : "y";
-}
-
-/** One end of the value axis (`options.scales.<axis>.min|max`); undefined when Chart.js picks it. */
-export function readAxisBound(map: ChartDslOptions, axis: "x" | "y", bound: "min" | "max"): number | undefined {
-  const opts = map.options as Record<string, unknown> | undefined;
-  const scales = opts?.scales as Record<string, unknown> | undefined;
-  const value = (scales?.[axis] as Record<string, unknown> | undefined)?.[bound];
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-}
-
-/** Set or clear one end of an axis immutably, pruning what it empties. */
-export function setAxisBound(
-  map: ChartDslOptions,
-  axis: "x" | "y",
-  bound: "min" | "max",
-  value: number | undefined,
-): ChartDslOptions {
-  const opts = { ...((map.options as Record<string, unknown> | undefined) ?? {}) };
-  const scales = { ...((opts.scales as Record<string, unknown> | undefined) ?? {}) };
-  const one = { ...((scales[axis] as Record<string, unknown> | undefined) ?? {}) };
-  if (value === undefined) delete one[bound];
-  else one[bound] = value;
-  if (Object.keys(one).length > 0) scales[axis] = one;
-  else delete scales[axis];
-  if (Object.keys(scales).length > 0) opts.scales = scales;
-  else delete opts.scales;
-  const next: ChartDslOptions = { ...map };
-  if (Object.keys(opts).length > 0) next.options = opts;
-  else delete next.options;
-  return next;
-}
-
-/** A new chart type can measure its values along the other axis (bar to row): the bounds go with them,
- *  and go away for a type that has no value axis. */
-export function moveAxisBounds(map: ChartDslOptions, from: "x" | "y" | null, to: "x" | "y" | null): ChartDslOptions {
-  if (from === null || from === to) return map;
-  let next = map;
-  for (const bound of ["min", "max"] as const) {
-    const value = readAxisBound(map, from, bound);
-    if (value === undefined) continue;
-    next = setAxisBound(next, from, bound, undefined);
-    if (to !== null) next = setAxisBound(next, to, bound, value);
-  }
-  return next;
-}
-
-/** Update options.plugins.* immutably. */
-function setPluginOption(map: ChartDslOptions, key: "title" | "legend" | "rbValueLabels", value: unknown): ChartDslOptions {
-  const opts = { ...((map.options as Record<string, unknown> | undefined) ?? {}) };
-  const plugins = { ...((opts.plugins as Record<string, unknown> | undefined) ?? {}) };
-  if (value === undefined) delete plugins[key];
-  else plugins[key] = value;
-  if (Object.keys(plugins).length > 0) opts.plugins = plugins;
-  else delete opts.plugins;
-  const next: ChartDslOptions = { ...map };
-  if (Object.keys(opts).length > 0) next.options = opts;
-  else delete next.options;
-  return next;
-}
-
-/** The right-hand axis a combo chart's series can be put on (Chart.js scale id). */
-export const RIGHT_AXIS = "y1";
-
-/** The draw type a combo series has when none is set: the first bars, the rest lines (`RbChart`). */
-export function comboSeriesType(datasets: ChartDataBlock["datasets"], idx: number): string {
-  return datasets?.[idx]?.type ?? (idx === 0 ? "bar" : "line");
-}
-
-/** One key of one series (`data.datasets[idx]`), set or, with `undefined` or "", taken away. */
-export function setSeriesKey(
-  map: ChartDslOptions,
-  idx: number,
-  key: "label" | "type" | "yAxisID",
-  value: string | undefined,
-): ChartDslOptions {
-  const data: ChartDataBlock = { ...((map.data as ChartDataBlock | undefined) ?? {}) };
-  const datasets = (data.datasets ?? []).map((d) => ({ ...d }));
-  if (!datasets[idx]) return map;
-  if (value === undefined || value === "") delete datasets[idx][key];
-  else datasets[idx][key] = value;
-  data.datasets = datasets;
-  return { ...map, data };
-}
-
-/**
- * A series on the right axis or back on the left. The right axis is `options.scales.y1`: drawn
- * on the right, with no grid lines of its own across the chart. It stays as long as a series uses
- * it - an author's own settings on it (a title) kept - and goes with the last one.
- */
-export function setSeriesOnRightAxis(map: ChartDslOptions, idx: number, on: boolean): ChartDslOptions {
-  const next = setSeriesKey(map, idx, "yAxisID", on ? RIGHT_AXIS : undefined);
-  const used = ((next.data as ChartDataBlock | undefined)?.datasets ?? []).some((d) => d.yAxisID === RIGHT_AXIS);
-  const opts = { ...((next.options as Record<string, unknown> | undefined) ?? {}) };
-  const scales = { ...((opts.scales as Record<string, unknown> | undefined) ?? {}) };
-  if (used) {
-    const right = { ...((scales[RIGHT_AXIS] as Record<string, unknown> | undefined) ?? {}) };
-    right.position = "right";
-    if (right.grid === undefined) right.grid = { drawOnChartArea: false };
-    scales[RIGHT_AXIS] = right;
-  } else {
-    delete scales[RIGHT_AXIS];
-  }
-  if (Object.keys(scales).length > 0) opts.scales = scales;
-  else delete opts.scales;
-  const out: ChartDslOptions = { ...next };
-  if (Object.keys(opts).length > 0) out.options = opts;
-  else delete out.options;
-  return out;
-}
-
-/** One number of the chart: its column, and with several of them the name each has in the legend. */
-function SeriesSetting({ map, at, facts, taken, isCombo, onChange }: {
-  map: ChartDslOptions; at: number; facts: WidgetFacts;
-  /** The columns that stand somewhere else in the chart. */
-  taken: string[];
-  isCombo: boolean; onChange: (map: ChartDslOptions) => void;
+/** One number of the chart: its column, and with several of them how it is drawn and on which axis. */
+function SeriesSetting({ map, at, columns, label, isApart, onChange, onRight }: {
+  map: ChartMap; at: number;
+  /** What can stand here. One that is drawn somewhere else changes places with it. */
+  columns: WidgetFacts["numbers"];
+  label: string;
+  /** The numbers can go by two axes. */
+  isApart: boolean;
+  onChange: (map: ChartMap) => void; onRight: (columns: string[]) => void;
 }) {
-  const fields = readYFields(map);
-  const field = fields[at];
-  const datasets = (map.data as ChartDataBlock | undefined)?.datasets ?? [];
-  const isOneOfMany = fields.length > 1;
+  const numbers = numbersOf(map);
+  const [field, isOneOfMany] = [numbers[at], numbers.length > 1];
+  const right = rightOf(map);
   return (
-    <div className="space-y-1">
+    <>
       <ColumnSetting
-        id={`selectChartYAxis-${at}`} label={at === 0 ? "Y axis" : "and"} value={field}
-        columns={facts.numbers.filter((c) => c.columnName === field || !taken.includes(c.columnName))}
-        onChange={(v) => { if (v) onChange(writeYFields(map, fields.map((f, i) => (i === at ? v : f)))); }}
+        id={`selectChartYAxis-${at}`} label={at === 0 ? label : "and"} value={field}
+        columns={columns} onChange={(v) => { if (v) onChange(withNumberAt(map, at, v)); }}
       >
-        {isOneOfMany && <SmallButton id={`btnRemoveChartYAxis-${at}`} label={`Take ${field} out`} path="M6 18 18 6M6 6l12 12"
-          onClick={() => onChange(writeYFields(map, fields.filter((_, i) => i !== at)))} />}
+        {isOneOfMany && (
+          <>
+            {map.type === "combo" && (
+              <IconButtons id={`btnChartSeriesType-${at}`} label="Drawn as" value={drawnAs(map, at)} options={DRAWN_AS} onChange={(v) => onChange(withSeriesKey(map, at, "type", v))} />
+            )}
+            <SmallButton id={`btnRemoveChartYAxis-${at}`} label={`Take ${field} out`} path="M6 18 18 6M6 6l12 12"
+              onClick={() => onChange(withNumbers(map, numbers.filter((_, i) => i !== at)))} />
+          </>
+        )}
       </ColumnSetting>
-      {isOneOfMany && (
-        <TextSetting id={`inputChartSeriesLabel-${at}`} label="Name" value={datasets[at]?.label === field ? "" : datasets[at]?.label ?? ""} placeholder={field}
-          onChange={(v) => onChange(setSeriesKey(map, at, "label", v || field))} />
+      {isApart && at > 0 && (
+        <SwitchSetting id={`chkChartSeriesRightAxis-${at}`} label={`On its own axis, ${map.type === "row" ? "on top" : "right"}`} value={right.includes(field)}
+          onChange={(on) => onRight(on ? [...right, field] : right.filter((n) => n !== field))} />
       )}
-      {isCombo && isOneOfMany && (
-        <>
-          <ButtonsSetting id={`btnChartSeriesType-${at}`} label="Drawn as" value={comboSeriesType(datasets, at)}
-            options={[{ value: "bar", label: "Bars" }, { value: "line", label: "Line" }]} onChange={(v) => onChange(setSeriesKey(map, at, "type", v))} />
-          <SwitchSetting id={`chkChartSeriesRightAxis-${at}`} label="On its own axis, right" value={datasets[at]?.yAxisID === RIGHT_AXIS}
-            onChange={(on) => onChange(setSeriesOnRightAxis(map, at, on))} />
-        </>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -393,121 +100,160 @@ function SmallButton({ id, label, path, onClick }: { id: string; label: string; 
   );
 }
 
-const LEGEND_OPTIONS = [{ value: "auto", label: "Auto" }, { value: "show", label: "Show" }, { value: "hide", label: "Hide" }] as const;
-const STACK_OPTIONS = [{ value: "off", label: "Off" }, { value: "on", label: "On" }, { value: "percent", label: "100 %" }] as const;
-
 export function ChartConfig({ config, facts, onChange }: ChartConfigProps) {
-  const map = readDslMap(config);
-  const write = (next: ChartDslOptions) => setDslMap(config, next, onChange);
+  const map = (config.dslConfig as ChartMap | undefined) ?? {};
+  const write = (next: ChartMap) => onChange({ ...config, dslConfig: next });
+  /** Takes away for good what the data suggests. */
+  const writeNone = (part: string, next: ChartMap) => onChange(withNone({ ...config, dslConfig: next }, part));
 
-  const chartType = (map.type as string | undefined) ?? "bar";
-  const [x, splitBy] = [(map.data as ChartDataBlock | undefined)?.labelField, (map.data as ChartDataBlock | undefined)?.seriesField];
-  const yFields = readYFields(map);
-  const bubbleSize = (map.bubbleSizeField ?? (map.options as { bubbleSizeField?: string } | undefined)?.bubbleSizeField) as string | undefined;
-  const isPoints = chartType === "scatter" || chartType === "bubble";
+  const type = map.type ?? "bar";
+  const best = bestChart(facts);
+  const choices = CHART_TYPES.map(({ type: value, label }) => ({ value, label, Icon: CHART_ICONS[value], needs: whatChartLacks(value, facts) ?? undefined, best: value === best }));
+  const grid = <ChoiceGrid id="btnChartType" label="Chart type" value={type} choices={choices} columns={6} onPick={(next) => write(withType(map, next as ChartKind))} />;
+  const title = <TitleSetting config={config} onChange={onChange} />;
+  if (!hasSettings("chart", config, facts)) return <div id="configPanel-chart" className="space-y-1.5">{grid}{title}</div>;
 
-  const setX = (column: string | undefined) => write(writeXFields(map, column === splitBy ? [column!, x!] : [column ?? "", splitBy ?? ""]));
-  const setSplit = (column: string | undefined) => write(writeXFields(map, column !== undefined && column === x ? [splitBy!, column] : [x ?? "", column ?? ""]));
+  const [x, split, numbers] = [xOf(map), splitOf(map), numbersOf(map)];
+  const [isSeveral, hasPoints, called] = [numbers.length > 1, isPoints(type), axisNames(type)];
+  const free = facts.numbers.filter((c) => c.columnName !== x && !numbers.includes(c.columnName));
 
   // Rows named by two columns need both, one along the axis and one as colors. Where the first one names every row by itself
   // (a product's number and its name), colors are a choice.
-  const canSplit = !isPoints && facts.dims.length > 1 && yFields.length <= 1;
+  const canSplit = !hasPoints && facts.dims.length > 1 && !isSeveral;
   const isSplitFree = facts.rowCount !== undefined && x !== undefined && facts.cardinality[x] === facts.rowCount;
-  const freeNumber = facts.numbers.map((c) => c.columnName).find((n) => n !== x && !yFields.includes(n));
-  const canAddNumber = freeNumber !== undefined && !isPoints && !splitBy && yFields.length > 0;
+  const setSplit = (column: string | undefined) => write(withColumns(map, column !== undefined && column === x ? split : x, column));
 
-  const valueAxis = valueAxisOf(chartType);
-  const axisMin = valueAxis ? readAxisBound(map, valueAxis, "min") : undefined;
-  const axisMax = valueAxis ? readAxisBound(map, valueAxis, "max") : undefined;
-  // The axis bounds are Chart.js's own `scales.<axis>.min|max`, in the same Map the published page reads.
-  const setAxis = (bound: "min" | "max", value: number | undefined) => { if (valueAxis) write(setAxisBound(map, valueAxis, bound, value)); };
-  // Stacking is offered where there is something to stack: an area chart, and bars or rows split by
-  // a second column or carrying several measures.
-  const canStack = chartType === "area" || ((chartType === "bar" || chartType === "row") && (!!splitBy || yFields.length >= 2));
-  // The setting is gone when it is off, so a dashboard that never used it reads exactly as it did.
-  const setClicksFilter = (on: boolean) => {
-    const { clicksFilter: _was, ...rest } = map as Record<string, unknown>;
-    write((on ? { ...rest, clicksFilter: true } : rest) as ChartDslOptions);
-  };
+  // Time has one order, and nobody looks for the ten largest months.
+  const isTime = x !== undefined && isNamed(type) && datesOf(facts).includes(x);
+  const many = x === undefined ? 0 : facts.cardinality[x] ?? 0;
+  const hasOrder = canSort(type) && !isTime && many > 1;
+  // A question without an order gives its rows in another one each time: the first ones of a long list would be others at every look.
+  const orders = facts.isSorted || many <= TOP_N || map.sort === undefined ? ORDERS : ORDERS.filter((o) => o.value !== "");
+  const isAutomaticTop = isPickedFromData(config, "chartTopN");
+  const isCut = map.topN !== undefined && many > map.topN + 1;
+
+  // Parts of one bar add up to something: averages do not, and what is below zero stands on nothing.
+  const ends = endsOfNumbers(facts, numbers);
+  const isBelowZero = (ends?.min ?? 0) < 0;
+  const [stacking, right] = [stackingOf(map), rightOf(map)];
+  const hasStack = canStack(type) && (split !== undefined || isSeveral) && (stacking !== "off" || (right.length === 0 && !isBelowZero && numbers.every(addsUp)));
+  const isApart = isNamed(type) && isSeveral && (right.length > 0 || !(canStack(type) && stacking !== "off"));
+
+  const [axes, second] = [axesOf(type), secondAxisOf(type)];
+  const hasOwnNames = !isPickedFromData(config, "chartNames");
+  const titleOf = (field: string) => titleOfColumn(field, config.columnSettings as ColumnSettingsMap | undefined);
+  const nameOf = (field: string) => seriesOf(map).find((d) => d.field === field)?.label || titleOf(field);
+  // Two axes say whose numbers they have, unless a person says something else.
+  const saidByRight = right.map(nameOf).join(", ");
+  const saidByLeft = right.length > 0 ? numbers.filter((n) => !right.includes(n)).map(nameOf).join(", ") : "";
+  const [axisMin, axisMax] = [axisEndOf(map, "min"), axisEndOf(map, "max")];
+  const hasGoal = isNamed(type) && stacking !== "percent";
+  const hasLegend = isPie(type) || split !== undefined || isSeveral || map.goalField !== undefined;
+
   // Without a format every line is written as its own column says (`<rb-chart>`): the money among them is what a currency is for.
   const valuesOf = (field: string) => facts.rows.map((r) => r[field]);
-  const kinds = yFields.map((field) => formatOfColumn(field, valuesOf(field)));
+  const kinds = numbers.map((field) => formatOfColumn(field, valuesOf(field)));
   const picked: NumberFormat = isPickedFromData(config, "dslFormat") ? { format: map.format } : {};
   const automatic: NumberFormat = { ...(kinds.find((k) => k.format === "currency") ?? kinds[0]), ...picked };
   const setNumbers = (change: NumberFormat) => {
-    const next: ChartDslOptions = { ...map, ...change };
-    for (const key of ["format", "currency", "decimals", "compact"] as const) if (next[key] === undefined || next[key] === false) delete next[key];
+    let next = map;
+    for (const [key, value] of Object.entries(change)) next = withKey(next, key, value === false ? undefined : value);
     write(next);
   };
-  const setPalette = (id: string) => {
-    const { palette: _was, ...rest } = map as Record<string, unknown>;
-    write((id !== "default" ? { ...rest, palette: id } : rest) as ChartDslOptions);
-  };
 
-  const best = bestChart(facts);
-  const choices = CHART_TYPES.map(({ type, icon, label }) => ({
-    value: type, label, Icon: icon, needs: whatChartLacks(type, facts) ?? undefined, best: type === best,
-  }));
+  const more = [
+    ...(axes ? [axisTitleOf(map, axes.names), axisTitleOf(map, axes.values), axisTitleOf(map, second), axisMin, axisMax] : []),
+    ...(hasOwnNames && split === undefined ? seriesOf(map).map((d) => d.label) : []), isSeveral && hasStack && stacking !== "off" ? stacking : undefined,
+    map.goal, isPickedFromData(config, "chartGoal") ? undefined : map.goalField, legendOf(map) === "auto" ? undefined : legendOf(map), map.clicksFilter || undefined,
+  ].filter((v) => v !== undefined && v !== "").length;
 
-  // A bar chart turned into a row chart keeps its axis bounds, now on x (`moveAxisBounds`).
-  const grid = (
-    <ChoiceGrid id="btnChartType" label="Chart type" value={chartType} choices={choices} columns={4}
-      onPick={(type) => write(moveAxisBounds({ ...map, type }, valueAxisOf(chartType), valueAxisOf(type)))} />
+  // The parts of one number are often put on each other, several numbers seldom: revenue and cost add up to nothing.
+  const stacked = (
+    <ButtonsSetting id="btnChartStacked" label="Stacked" value={stacking} options={isBelowZero && stacking !== "percent" ? STACK_OPTIONS.slice(0, 2) : STACK_OPTIONS}
+      onChange={(v: Stacking) => write(withStacking(map, v))} />
   );
-  if (!hasSettings("chart", config, facts)) return <div id="configPanel-chart">{grid}</div>;
 
   return (
     <div id="configPanel-chart" className="space-y-1.5">
       {grid}
-      <ColumnSetting id="selectChartXAxis-0" label="X axis" value={x} onChange={setX}
-        columns={isPoints ? facts.numbers.filter((c) => c.columnName === x || !yFields.includes(c.columnName)) : facts.dims}
-        others={isPoints ? [] : facts.numbers.filter((c) => c.columnName === x || !yFields.includes(c.columnName))} />
+      <ColumnSetting id="selectChartXAxis-0" label={called.names} value={x} columns={hasPoints ? facts.numbers : facts.dims} onChange={(column) => write(withXColumn(map, column))}
+        others={hasPoints ? [] : facts.numbers.filter((c) => c.columnName === x || !numbers.includes(c.columnName))} />
       {canSplit && (
-        <ColumnSetting id="selectChartXAxis-1" label="Colors by" value={splitBy} columns={facts.dims}
-          none={isSplitFree ? "Nothing" : undefined} onChange={setSplit} />
+        <ColumnSetting id="selectChartXAxis-1" label="Colors by" value={split} columns={facts.dims} none={isSplitFree ? "Nothing" : undefined} onChange={setSplit} />
       )}
-      {yFields.map((field, i) => (
-        <SeriesSetting key={`${i}-${field}`} map={map} at={i} facts={facts} taken={[x ?? "", ...yFields]} isCombo={chartType === "combo"} onChange={write} />
+      {numbers.map((field, i) => (
+        <SeriesSetting key={`${i}-${field}`} map={map} at={i} columns={facts.numbers.filter((c) => hasPoints || c.columnName !== x)} label={called.numbers} isApart={isApart} onChange={write}
+          onRight={(columns) => (columns.length > 0 ? write(withRight(map, columns)) : writeNone("chartRight", withRight(map, [])))} />
       ))}
-      {canAddNumber && (
-        <button id="btnAddChartYAxis" type="button" onClick={() => write(writeYFields(map, [...yFields, freeNumber]))}
-          className="ml-[7.5rem] block text-[11px] text-base-content/60 hover:text-base-content">
+      {free.length > 0 && !hasPoints && !split && numbers.length > 0 && (
+        <button id="btnAddChartYAxis" type="button" onClick={() => write(withNumbers(map, [...numbers, free[0].columnName]))}
+          className="ml-[6.5rem] block text-[11px] text-base-content/60 hover:text-base-content">
           + Another number
         </button>
       )}
-      {chartType === "bubble" && (
-        <ColumnSetting id="selectChartBubbleSize" label="Bubble size" value={bubbleSize} columns={facts.numbers}
-          onChange={(v) => { if (v) write({ ...map, bubbleSizeField: v }); }} />
+      {type === "bubble" && (
+        <ColumnSetting id="selectChartBubbleSize" label="Bubble size" value={map.bubbleSizeField} columns={facts.numbers}
+          onChange={(v) => { if (v) write(withKey(map, "bubbleSizeField", v)); }} />
       )}
 
-      <TextSetting id="inputChartTitle" label="Chart title" value={readTitle(map)}
-        onChange={(v) => write(setPluginOption(map, "title", v ? { display: true, text: v } : undefined))} />
+      {title}
+      {hasOrder && (
+        <ListSetting id="selectChartOrder" label="Order" value={map.sort ?? ""} options={orders}
+          onChange={(v) => { const next = withKey(map, "sort", (v || undefined) as ChartSort | undefined); if (v) write(next); else writeNone("chartSort", next); }} />
+      )}
+      {hasOrder && (many > FEW || map.topN !== undefined) && (
+        <NumberSetting id="inputChartTopN" label="Show the top" value={isAutomaticTop ? undefined : map.topN} placeholder={isAutomaticTop ? String(map.topN) : "all"}
+          unit={`of ${many.toLocaleString("en-US")}`} rules={{ whole: true, atLeast: 1 }}
+          onChange={(v) => { const next = withKey(map, "topN", v); if (v === undefined) onChange(pickedAgain({ ...config, dslConfig: next }, "chartTopN")); else write(next); }} />
+      )}
+      {hasOrder && (map.others === true || (isCut && numbers.every(addsUp))) && (
+        <SwitchSetting id="chkChartOthers" label="Add up the rest as Other" value={map.others === true} onChange={(on) => write(withKey(map, "others", on || undefined))} />
+      )}
+      {hasStack && split !== undefined && stacked}
       <NumberFormatSetting name="Chart" how={{ ...map, format: isPickedFromData(config, "dslFormat") ? undefined : map.format }}
-        numbers={yFields.flatMap(valuesOf)} automatic={automatic} isMixed={kinds.some((k) => k.format !== automatic.format)} onChange={setNumbers} />
-      <SwatchesSetting id="btnChartPalette" label="Colors" value={(map.palette as string | undefined) ?? "default"} sets={PALETTES} onChange={setPalette} />
-      <ButtonsSetting id="btnChartLegend" label="Legend" value={readLegend(map)} options={LEGEND_OPTIONS}
-        onChange={(v) => write(setPluginOption(map, "legend", v === "auto" ? undefined : { display: v === "show" }))} />
-      {/* The data labels are the rb-chart plugin's own option, in the same Map the published page reads;
-          off takes the key away, so a chart that never had them reads exactly as it did. */}
-      <SwitchSetting id="chkChartLabels" label="Write the numbers on the chart" value={readValueLabels(map)}
-        onChange={(on) => write(setPluginOption(map, "rbValueLabels", on ? { display: true } : undefined))} />
-      {canStack && <ButtonsSetting id="btnChartStacked" label="Stacked" value={readStackMode(map, chartType)} options={STACK_OPTIONS} onChange={(v) => write(setStackMode(map, v, chartType))} />}
-      {TOP_N_TYPES.has(chartType) && (
-        <NumberSetting id="inputChartTopN" label="Show the top" value={readTopN(map)} placeholder="all" unit="then Other"
-          rules={{ whole: true, atLeast: 1 }} onChange={(v) => write(setTopN(map, v))} />
-      )}
-      {/* A widget's one interaction setting: its clicks make a selection, exactly as a slicer's do
-          (`slicer-filters.ts`). Off until it is ticked, so no dashboard changes by itself. */}
-      <SwitchSetting id="chkChartClicksFilter" label="Clicks filter the dashboard" value={(map.clicksFilter as boolean | undefined) === true} onChange={setClicksFilter} />
+        numbers={numbers.flatMap(valuesOf)} automatic={automatic} isMixed={kinds.some((k) => k.format !== automatic.format)} onChange={setNumbers} />
+      <SwatchesSetting id="btnChartPalette" label="Colors" value={map.palette ?? "default"} sets={PALETTES}
+        onChange={(id) => write(withKey(map, "palette", id === "default" ? undefined : id))} />
+      <SwitchSetting id="chkChartLabels" label="Write the numbers on the chart" value={map.valueLabels === true}
+        onChange={(on) => write(withKey(map, "valueLabels", on || undefined))} />
 
-      {valueAxis && (
-        <MoreOptions changed={[axisMin, axisMax].filter((v) => v !== undefined).length}>
-          <NumberSetting id="inputChartAxisMin" label="Axis minimum" value={axisMin} onChange={(v) => setAxis("min", v)}
-            rules={{ below: { value: axisMax, name: "the maximum" } }} />
-          <NumberSetting id="inputChartAxisMax" label="Axis maximum" value={axisMax} onChange={(v) => setAxis("max", v)}
-            rules={{ above: { value: axisMin, name: "the minimum" } }} />
-        </MoreOptions>
-      )}
+      <MoreSettings config={config} onChange={onChange} changed={more} isNamedByData>
+        {split === undefined && numbers.map((field, i) => (
+          <TextSetting key={field} id={`inputChartSeriesLabel-${i}`} label={`Name of ${titleOf(field)}`} value={hasOwnNames ? seriesOf(map)[i].label ?? "" : ""} placeholder={titleOf(field)}
+            onChange={(v) => write(withSeriesKey(map, i, "label", v))} />
+        ))}
+        {hasStack && split === undefined && stacked}
+        {axes && (
+          <>
+            <AxisTitle id="inputChartXTitle" label="X axis title" axis="x" automatic={axes.values === "x" ? saidByLeft : ""} map={map} onChange={write} />
+            <AxisTitle id="inputChartYTitle" label="Y axis title" axis="y" automatic={axes.values === "y" ? saidByLeft : ""} map={map} onChange={write} />
+            {right.length > 0 && (
+              <AxisTitle id="inputChartRightTitle" label={type === "row" ? "Top axis title" : "Right axis title"} axis={second} automatic={saidByRight} map={map} onChange={write} />
+            )}
+          </>
+        )}
+        {axes && stacking !== "percent" && (
+          <>
+            <NumberSetting id="inputChartAxisMin" label="Axis minimum" value={axisMin} onChange={(v) => write(withAxisEnd(map, "min", v))}
+              rules={{ below: axisMax !== undefined ? { value: axisMax, name: "the maximum" } : { value: ends?.max, name: "the largest number" } }} />
+            <NumberSetting id="inputChartAxisMax" label="Axis maximum" value={axisMax} onChange={(v) => write(withAxisEnd(map, "max", v))}
+              rules={{ above: axisMin !== undefined ? { value: axisMin, name: "the minimum" } : { value: ends && Math.min(ends.min, 0) } }} />
+          </>
+        )}
+        {hasGoal && (free.length > 0 || map.goalField !== undefined) && (
+          <ColumnSetting id="selectChartGoalField" label="Goal from" value={map.goalField} columns={free} none="A number I type"
+            onChange={(v) => { const next = withKey(map, "goalField", v); if (v) write(withKey(next, "goal", undefined)); else writeNone("chartGoal", next); }} />
+        )}
+        {hasGoal && !map.goalField && (
+          <AmountSetting id="inputChartGoal" label="Goal" format={map.format ?? kinds[0]?.format} value={map.goal} placeholder="none" onChange={(v) => write(withKey(map, "goal", v))} />
+        )}
+        {hasLegend && <ListSetting id="selectChartLegend" label="Legend" value={legendOf(map)} options={LEGENDS} onChange={(v) => write(withLegend(map, v as Legend))} />}
+        {/* The widget's one interaction setting: its clicks make a selection, exactly as a slicer's do (`slicer-filters.ts`).
+            Off until it is ticked, so no dashboard changes by itself. */}
+        {(!hasPoints || map.clicksFilter) && (
+          <SwitchSetting id="chkChartClicksFilter" label="Clicks filter the dashboard" value={map.clicksFilter === true} onChange={(on) => write(withKey(map, "clicksFilter", on || undefined))} />
+        )}
+      </MoreSettings>
     </div>
   );
 }

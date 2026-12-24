@@ -36,8 +36,9 @@ import java.util.*;
  *         dataset { field 'revenue'; label 'Revenue'; backgroundColor '#4e79a7' }
  *       }
  *     }
- *     options { responsive true; plugins { title { display true; text 'Report' } } }
+ *     sort 'largest'; topN 10; others true            // its order, how many of them, the rest as one
  *     format 'currency'; currency 'EUR'; decimals 0   // on the axes, in the tooltips and in the labels
+ *     options { plugins { title { display true; text 'Report' } } }
  *   }
  */
 /**
@@ -132,25 +133,17 @@ public abstract class ChartOptionsScript extends Script {
 	 * emitted shape cannot drift.
 	 *
 	 * <p>Canonical shape per the README (Chart section):
-	 * {@code { type, options, data: { labelField, seriesField, datasets } }}.
+	 * {@code { type, sort, format, ..., options, data: { labelField, seriesField, datasets } }}.
 	 * labelField/seriesField/datasets live inside the nested {@code data { }}
 	 * block (Chart.js shape), never at the top level.
 	 */
 	private static Map<String, Object> buildOptionsMap(
 			String type, String labelField, String seriesField,
 			Map<String, Object> options, List<Map<String, Object>> datasets,
-			Boolean clicksFilter, String palette, Map<String, Object> numberFormat) {
+			Map<String, Object> settings) {
 		Map<String, Object> out = new LinkedHashMap<>();
 		if (type != null) out.put("type", type);
-		// A setting of the chart, not of Chart.js: whether a click on a bar selects the value its
-		// label stands for (`slicer-filters.ts`). It has its own setter below, so it is a key of
-		// this DSL rather than one of the unknown ones that go into `options`.
-		if (clicksFilter != null) out.put("clicksFilter", clicksFilter);
-		// Which of the named colour sets the chart is drawn in - a setting of the chart, like
-		// clicksFilter, and not one of Chart.js's own.
-		if (palette != null && !palette.isEmpty()) out.put("palette", palette);
-		// How its numbers are written: a format, not one of Chart.js's own, which takes functions.
-		out.putAll(numberFormat);
+		out.putAll(settings);
 		if (!options.isEmpty()) out.put("options", new LinkedHashMap<>(options));
 		if (labelField != null || seriesField != null || !datasets.isEmpty()) {
 			Map<String, Object> data = new LinkedHashMap<>();
@@ -305,27 +298,64 @@ public abstract class ChartOptionsScript extends Script {
 	 * so multiple named blocks don't interfere with each other or the unnamed default.
 	 */
 	private static class NamedChartDelegate {
-		/** Chart-level names that fell through to methodMissing, in the order they were written. */
-		private final List<String> unknownKeys = new ArrayList<>();
+		/** What this block wrote that does nothing: the keyword and the sentence that says so, as written. */
+		private final List<String[]> complaints = new ArrayList<>();
 		private String type = null;
 		private String labelField = null;
 		private String seriesField = null;
-		private Boolean clicksFilter = null;
-		private String palette = null;
-		/** {@code format}, {@code currency}, {@code decimals} and {@code compact}, as far as they are written. */
-		private final Map<String, Object> numberFormat = new LinkedHashMap<>();
+		/**
+		 * The chart's own settings by their keywords, in the order they are written: what a chart of a
+		 * report's rows needs and Chart.js, which is given a finished picture, has no word for.
+		 */
+		private final Map<String, Object> settings = new LinkedHashMap<>();
 		private Map<String, Object> options = new LinkedHashMap<>();
 		private final List<Map<String, Object>> datasets = new ArrayList<>();
 
 		public void type(String t) { this.type = t; }
 
-		public void clicksFilter(boolean on) { this.clicksFilter = on; }
-		public void palette(String id) { this.palette = id; }
+		/** A click on a bar selects what its label stands for, as a pick in a slicer does. */
+		public void clicksFilter(boolean on) { settings.put("clicksFilter", on); }
+		/** One of the named color sets: 'warm', 'cool', 'pastel', 'mono'. */
+		public void palette(String id) { settings.put("palette", id); }
 
-		public void format(String name) { numberFormat.put("format", name); }
-		public void currency(String code) { numberFormat.put("currency", code); }
-		public void decimals(int count) { numberFormat.put("decimals", count); }
-		public void compact(boolean on) { numberFormat.put("compact", on); }
+		public void format(String name) { settings.put("format", name); }
+		public void currency(String code) { settings.put("currency", code); }
+		public void decimals(int count) { settings.put("decimals", count); }
+		public void compact(boolean on) { settings.put("compact", on); }
+
+		/** The order along the axis; left out, it is the order of the rows. */
+		public void sort(String order) { oneOf("sort", order, "largest", "smallest", "name"); }
+		/** How many of them are drawn, the first ones in that order. */
+		public void topN(int count) { settings.put("topN", count); }
+		/** Adds the ones after {@code topN} up and draws them as one more, "Other". */
+		public void others(boolean on) { settings.put("others", on); }
+
+		/** The series stand on each other instead of side by side. */
+		public void stacked(boolean on) { settings.put("stacked", on); }
+		/** {@code stacked 'percent'}: on each other, each as its share of the whole. */
+		public void stacked(String how) { oneOf("stacked", how, "percent"); }
+
+		/** Writes the numbers on the chart itself. */
+		public void valueLabels(boolean on) { settings.put("valueLabels", on); }
+
+		/** The number to reach, drawn as a line across the chart. */
+		public void goal(Number number) { settings.put("goal", number); }
+		/** The column with the number to reach, one for each label. */
+		public void goalField(String column) { settings.put("goalField", column); }
+		/** What the goal is called in the legend and in the tooltips. */
+		public void goalLabel(String text) { settings.put("goalLabel", text); }
+
+		/** The column that says how large each bubble of a bubble chart is. */
+		public void bubbleSizeField(String column) { settings.put("bubbleSizeField", column); }
+
+		/** Keeps a setting that is one of a few words; another word is left out, and said. */
+		private void oneOf(String key, String word, String... words) {
+			if (Arrays.asList(words).contains(word))
+				settings.put(key, word);
+			else
+				complaints.add(new String[] { key, key + " '" + word + "' is left out: it is one of '"
+						+ String.join("', '", words) + "'." });
+		}
 
 		public void options(Closure<?> body) {
 			NestedMapDelegate d = new NestedMapDelegate(options);
@@ -354,20 +384,20 @@ public abstract class ChartOptionsScript extends Script {
 			} else {
 				this.options.put(name, args);
 			}
-			this.unknownKeys.add(name);
+			this.complaints.add(new String[] { name, unknownKeyMessage(name) });
 			return null;
 		}
 
-		/** One warning per chart-level name this block used and the DSL does not know. */
+		/** One warning per chart-level name the DSL does not know and per word it does not take. */
 		List<Map<String, Object>> warningsFor(String chartId) {
 			List<Map<String, Object>> out = new ArrayList<>();
-			for (String key : unknownKeys) {
+			for (String[] complaint : complaints) {
 				Map<String, Object> warning = new LinkedHashMap<>();
 				warning.put("chart", chartId == null ? "" : chartId);
 				warning.put("block", "chart");
-				warning.put("key", key);
+				warning.put("key", complaint[0]);
 				warning.put("level", "warning");
-				warning.put("message", unknownKeyMessage(key));
+				warning.put("message", complaint[1]);
 				out.add(warning);
 			}
 			return out;
@@ -376,7 +406,7 @@ public abstract class ChartOptionsScript extends Script {
 		public Map<String, Object> getOptions() {
 			// Routes through the same canonical-shape builder as the top-level
 			// `chart { ... }` form — see ChartOptionsScript.buildOptionsMap.
-			return buildOptionsMap(type, labelField, seriesField, options, datasets, clicksFilter, palette, numberFormat);
+			return buildOptionsMap(type, labelField, seriesField, options, datasets, settings);
 		}
 	}
 }

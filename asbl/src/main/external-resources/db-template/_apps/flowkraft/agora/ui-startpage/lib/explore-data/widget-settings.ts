@@ -12,9 +12,14 @@ import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store"
 import type { ColumnSchema } from "./types";
 import type { WidgetFacts } from "./widget-data";
 import {
-  autoPivotLayout, bestChart, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf, needsQuestion,
-  pickDefaultAxes, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, type Misfit,
+  autoPivotLayout, bestChart, type ChartKind, colorColumns, datesOf, endsOf, isCountry, isIdColumn, isLatitude, isLongitude, isState, misfitOf,
+  needsQuestion, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, type Misfit,
 } from "./smart-defaults";
+import {
+  actualNumbers, addsUp, axisEndOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
+  numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, withColumns, withKey, withoutSaid, withRight, withSeries,
+  withSeriesKey, withType, xOf,
+} from "./chart-settings";
 import { cellFormatOf, formatOfCells, type CellFormat } from "./cell-format";
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
@@ -22,8 +27,6 @@ import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadN
 
 type Settings = WidgetDisplayConfig;
 type Dsl = Record<string, unknown>;
-interface ChartData { labelField?: string; seriesField?: string; datasets?: ChartSeries[]; [key: string]: unknown }
-interface ChartSeries { field: string; label?: string; [key: string]: unknown }
 
 // ── The marks ───────────────────────────────────────────────────────────────
 
@@ -44,23 +47,31 @@ function personsOwn(config: Settings, part: string): unknown {
 }
 
 /** True while a person wants none of what the data suggests for a setting. */
-const isRefused = (config: Settings, part: string) => config[MARK + part] === false && isEmpty(valueOf(config, part));
+export const isRefused = (config: Settings, part: string): boolean => config[MARK + part] === false && isEmpty(valueOf(config, part));
 
 const dslOf = (config: Settings): Dsl => (config.dslConfig as Dsl | undefined) ?? {};
-const chartDataOf = (dsl: Dsl): ChartData => (dsl.data as ChartData | undefined) ?? {};
-const seriesOf = (dsl: Dsl): ChartSeries[] =>
-  (chartDataOf(dsl).datasets ?? []).filter((d) => typeof d?.field === "string" && d.field !== "");
-const bubbleSizeOf = (dsl: Dsl) => dsl.bubbleSizeField ?? (dsl.options as Dsl | undefined)?.bubbleSizeField;
+const chartOf = (config: Settings): ChartMap => dslOf(config) as ChartMap;
+const orNone = <T>(list: T[]): T[] | undefined => (list.length > 0 ? list : undefined);
 
-/** The settings of a chart, a table and a pivot that are picked from the data live inside their `dslConfig`, under these names. */
+/** The settings of a chart that are picked from the data, under these names. They live inside its `dslConfig`. */
+const CHART_PARTS: Record<string, (map: ChartMap) => unknown> = {
+  chartType: (map) => map.type,
+  chartX: xOf,
+  chartSeries: (map) => map.data?.seriesField,
+  chartY: (map) => orNone(numbersOf(map)),
+  chartNames: (map) => orNone(seriesOf(map).flatMap((d) => d.label ?? [])),
+  chartRight: (map) => orNone(rightOf(map)),
+  chartSort: (map) => map.sort,
+  chartTopN: (map) => map.topN,
+  chartStacked: (map) => map.stacked ?? optionAt(map, "scales", "y", "stacked") ?? optionAt(map, "scales", "x", "stacked"),
+  chartGoal: (map) => map.goalField,
+  bubbleSize: (map) => map.bubbleSizeField,
+};
+/** The same for every type that keeps its settings in a `dslConfig`. */
 const DSL_PARTS: Record<string, (dsl: Dsl) => unknown> = {
-  chartType: (dsl) => dsl.type,
-  chartX: (dsl) => chartDataOf(dsl).labelField,
-  chartSeries: (dsl) => chartDataOf(dsl).seriesField,
-  chartY: (dsl) => (seriesOf(dsl).length > 0 ? seriesOf(dsl).map((d) => d.field) : undefined),
+  ...CHART_PARTS,
   dslFormat: (dsl) => dsl.format,
   dslCurrency: (dsl) => dsl.currency,
-  bubbleSize: bubbleSizeOf,
   pivotLayout: (dsl) => (isPivotDsl(dsl) ? [dsl.rows ?? [], dsl.cols ?? [], dsl.values ?? []] : undefined),
   pivotAggregation: (dsl) => dsl.aggregation,
   slicerField: (dsl) => dsl.field,
@@ -353,90 +364,147 @@ const settleTable: Settle = (config, facts, _picker, currency) => {
   config.dslConfig = dsl;
 };
 
+/** More bars than this nobody reads: the first ones of their order are drawn, and the chart says of how many. */
+export const TOP_N = 20;
+/** As many still fit beside each other, thin as they are. */
+const READABLE = 50;
+
+/** The name along the axis and the one that gives the colors, when nobody picked them. Time goes from left to right, and a column with
+ *  more values than there are colors stands along the axis. */
+function namesOfChart(facts: WidgetFacts): string[] {
+  const dates = datesOf(facts);
+  const dims = namesOf(facts.dims).sort((a, b) => Number(dates.includes(b)) - Number(dates.includes(a)));
+  const colors = colorColumns(facts);
+  return dims.length === 2 && dates.length === 0 && colors.length === 1 && colors[0] === dims[0] ? dims.reverse() : dims;
+}
+
 const settleChart: Settle = (config, facts, picker, currency) => {
   // What another type left in `dslConfig` says nothing about a chart.
   if (!isChartDsl(dslOf(config))) delete config.dslConfig;
-  const dsl: Dsl = { ...dslOf(config) };
+  let map = chartOf(config);
+  const had = map;
   const dims = namesOf(facts.dims);
   const numbers = namesOf(facts.numbers);
+  const actual = actualNumbers(facts);
 
-  const ownType = personsOwn(config, "chartType") as string | undefined;
+  const ownType = personsOwn(config, "chartType") as ChartKind | undefined;
   const type = ownType ?? bestChart(facts);
-  dsl.type = type;
+  map = withType(map, type);
   mark(config, "chartType", ownType === undefined);
 
   // Points stand at two numbers; every other chart names its bars, slices or moments along X.
-  const isPoints = type === "scatter" || type === "bubble";
-  const axes = pickDefaultAxes(facts.dims, facts.numbers, type);
+  const hasPoints = isPoints(type);
   const others = namesOf(facts.columns).filter((n) => !dims.includes(n) && !numbers.includes(n));
-  const xFits = isPoints ? numbers : dims.length > 0 ? dims : others.length > 0 ? others : numbers.slice(0, numbers.length > 1 ? 1 : 0);
+  const names = namesOfChart(facts);
+  const xFits = hasPoints ? numbers : dims.length > 0 ? names : others.length > 0 ? others : numbers.slice(0, numbers.length > 1 ? 1 : 0);
   const ownX = personsOwn(config, "chartX") as string | undefined;
-  const ownXFits = ownX !== undefined && !(isPoints && picker.has(ownX) && !numbers.includes(ownX));
-  const ownNumbers = personsOwn(config, "chartY") !== undefined ? seriesOf(dsl) : [];
-  const x = picker.pick(ownXFits ? ownX : undefined, xFits,
-    isPoints ? { taken: ownNumbers.map((d) => d.field) } : { suggested: axes.xFields[0] ?? xFits[0] });
+  const ownXFits = ownX !== undefined && !(hasPoints && picker.has(ownX) && !numbers.includes(ownX));
+  const ownNumbers = personsOwn(config, "chartY") !== undefined ? seriesOf(map) : [];
+  const x = picker.pick(ownXFits ? ownX : undefined, xFits, hasPoints ? { taken: ownNumbers.map((d) => d.field) } : {});
 
   // The numbers the person chose, each one with its name, its color and its axis. A line written in code without a column
   // has its numbers in it: such lines are the author's whole business.
-  const known = seriesOf(dsl);
-  const isCoded = (chartDataOf(dsl).datasets?.length ?? 0) > known.length;
-  const ownY = ownNumbers;
-  const kept = ownY.filter((d) => picker.has(d.field));
-  const lost = ownY.filter((d) => !picker.has(d.field));
+  const known = seriesOf(map);
+  const isCoded = (map.data?.datasets?.length ?? 0) > known.length;
+  const kept = ownNumbers.filter((d) => picker.has(d.field));
+  const lost = ownNumbers.filter((d) => !picker.has(d.field));
   const next = lost.length === 1
     ? picker.successor(numbers.filter((n) => n !== x.value && !kept.some((d) => d.field === n)), kept.length === 0)
     : undefined;
-  let y = ownY;
-  if (next !== undefined) {
-    y = ownY.map((d) => (d === lost[0] ? { ...d, field: next, ...(d.label === d.field ? { label: next } : {}) } : d));
-  } else if (kept.length > 0) {
-    y = kept;
-  }
+  let y: ChartSeries[] = ownNumbers;
+  if (next !== undefined) y = ownNumbers.map((d) => (d === lost[0] ? { ...d, field: next } : d));
+  else if (kept.length > 0) y = kept;
 
   // Data that names every row by two columns needs both: the second one gives the colors. Without it each bar is drawn twice.
   // Where X alone names every row (a product's number beside its name) there is nothing to split.
   const ownSeries = personsOwn(config, "chartSeries");
   const isNamedByX = x.value !== undefined && facts.rowCount !== undefined && facts.rowCount > 1 && facts.cardinality[x.value] === facts.rowCount;
-  const canSplit = !isPoints && y.length <= 1 && !isNamedByX;
-  const split = dims.filter((n) => n !== x.value);
-  const series = picker.has(ownSeries) ? { value: ownSeries as string, fromData: false }
-    : canSplit ? { value: axes.xFields.find((n) => n !== x.value) ?? split[0], fromData: true }
-      : { value: undefined, fromData: true };
+  const canSplit = !hasPoints && y.length <= 1 && !isNamedByX;
+  const split = picker.has(ownSeries) ? { value: ownSeries as string, fromData: false }
+    : { value: canSplit ? names.find((n) => n !== x.value) : undefined, fromData: true };
 
-  if (ownY.length === 0) {
-    const free = numbers.filter((n) => n !== x.value);
-    y = (series.value !== undefined || isPoints ? free.slice(0, 1) : free)
-      .map((field) => known.find((d) => d.field === field) ?? { field, label: field });
+  // A goal in a column of its own is a line across the chart, and no bar beside the others.
+  const ownGoal = personsOwn(config, "chartGoal") as string | undefined;
+  const isGoalTyped = map.goal !== undefined || isRefused(config, "chartGoal");
+  const goal = !isNamed(type) || isGoalTyped ? undefined : numbers.find((n) => !actual.includes(n) && n !== x.value && !y.some((d) => d.field === n));
+  if (ownGoal === undefined || !picker.has(ownGoal)) {
+    map = withKey(map, "goalField", goal);
+    if (!isRefused(config, "chartGoal")) mark(config, "chartGoal", goal !== undefined);
   }
 
-  const data: ChartData = { ...chartDataOf(dsl) };
-  const put = (key: string, value: unknown) => { if (value === undefined) delete data[key]; else data[key] = value; };
-  put("labelField", x.value);
-  put("seriesField", series.value);
-  if (!isCoded) put("datasets", y.length > 0 ? y : undefined);
-  if (Object.keys(data).length > 0) dsl.data = data;
-  else delete dsl.data;
+  if (ownNumbers.length === 0) {
+    const free = (hasPoints ? numbers : actual).filter((n) => n !== x.value);
+    y = (split.value !== undefined || hasPoints ? free.slice(0, 1) : free).map((field) => known.find((d) => d.field === field) ?? { field });
+  }
+  map = withColumns(isCoded ? map : withSeries(map, y), x.value, split.value);
   mark(config, "chartX", x.fromData && x.value !== undefined);
-  mark(config, "chartSeries", series.fromData && series.value !== undefined);
-  mark(config, "chartY", !isCoded && (ownY.length === 0 || next !== undefined && ownY.length === 1) && y.length > 0);
+  mark(config, "chartSeries", split.fromData && split.value !== undefined);
+  mark(config, "chartY", !isCoded && (ownNumbers.length === 0 || (next !== undefined && ownNumbers.length === 1)) && y.length > 0);
+  map = withoutTheGone(config, had, map);
+
+  // What a table calls a column, the chart calls it too.
+  const titles = config.columnSettings as ColumnSettingsMap | undefined;
+  if (personsOwn(config, "chartNames") === undefined) {
+    y.forEach((d, i) => { map = withSeriesKey(map, i, "label", titles?.[d.field]?.columnTitle || undefined); });
+    mark(config, "chartNames", seriesOf(map).some((d) => d.label !== undefined));
+  }
+
+  settleLook(config, facts, map);
+  map = chartOf(config);
 
   const ownSize = personsOwn(config, "bubbleSize");
   if (ownSize === undefined || (type === "bubble" && !picker.has(ownSize))) {
     const size = type === "bubble" ? numbers.find((n) => n !== x.value && !y.some((d) => d.field === n)) : undefined;
-    if (size === undefined) delete dsl.bubbleSizeField;
-    else dsl.bubbleSizeField = size;
+    map = withKey(map, "bubbleSizeField", size);
     mark(config, "bubbleSize", size !== undefined);
   }
 
   // Without a format every line is written as its own column says. What is said of the columns elsewhere holds where all agree.
+  const dsl: Dsl = { ...map };
   const said = y.map((d) => saidOf(config, d.field));
   const agreed = <K extends keyof CellFormat>(key: K) => (said.every((s) => s[key] === said[0][key]) ? said[0]?.[key] : undefined);
   suggest(config, dsl, "dslFormat", "format", agreed("format"));
   const isMoney = dsl.format ? dsl.format === "currency" : y.some((d) => kindOfName(d.field) === "currency");
-  const isNamed = y.some((d) => currencyOfName(d.field) !== undefined);
-  suggest(config, dsl, "dslCurrency", "currency", isMoney && !isNamed ? agreed("currency") ?? currency ?? dsl.currency : undefined);
+  const isInCurrency = y.some((d) => currencyOfName(d.field) !== undefined);
+  suggest(config, dsl, "dslCurrency", "currency", isMoney && !isInCurrency ? agreed("currency") ?? currency ?? dsl.currency : undefined);
   config.dslConfig = dsl;
+
+  // A chart without a title says nothing about what its bars are. One that is written into the drawing, in code, is enough.
+  if (personsOwn(config, "widgetTitle") === undefined && !isRefused(config, "widgetTitle")) {
+    const isDrawn = !innerTitleOf(map) && !needsQuestion("chart", config, facts);
+    write(config, "widgetTitle", isDrawn ? titleOfChart(map, facts, (column) => titleOfColumn(column, titles)) : undefined, true);
+  }
 };
+
+/** How the bars, the lines and the areas stand: in which order and how many, on each other or side by side, on one axis or on two. */
+function settleLook(config: Settings, facts: WidgetFacts, chart: ChartMap): void {
+  let map = chart;
+  const [type, x, numbers] = [map.type, xOf(map), numbersOf(map)];
+  const [isSplit, isSeveral] = [map.data?.seriesField !== undefined, numbers.length > 1];
+  const settle = (part: string, suggested: unknown, put: (value: never) => ChartMap) => {
+    if (personsOwn({ ...config, dslConfig: map }, part) !== undefined || isRefused({ ...config, dslConfig: map }, part)) return;
+    map = put(suggested as never);
+    mark(config, part, suggested !== undefined);
+  };
+
+  const inOrder = x !== undefined && isInOrder(facts, x);
+  settle("chartSort", !canSort(type) || x === undefined || facts.isSorted ? undefined : inOrder && !isPie(type) ? "name" : "largest",
+    (sort) => withKey(map, "sort", sort));
+  // The first 20 of a question that has an order of its own may be no top of anything: it is cut where nobody could read it.
+  const isLong = isNamed(type) && x !== undefined && !inOrder && facts.cardinality[x] > (facts.isSorted ? READABLE : TOP_N);
+  settle("chartTopN", isLong ? TOP_N : undefined, (n) => withKey(map, "topN", n));
+
+  // The parts of one number add up to something. Two numbers seldom do (revenue and cost), averages never, and what is below zero
+  // stands on nothing.
+  const isWhole = numbers.every(addsUp) && (endsOfNumbers(facts, numbers)?.min ?? 0) >= 0;
+  const stacked = !canStack(type) ? undefined : type === "area" ? (isSeveral || (isSplit && !isWhole) ? false : undefined) : isSplit && isWhole ? true : undefined;
+  settle("chartStacked", stacked, (on) => withKey(map, "stacked", on));
+
+  // Two numbers of different kinds, or one a hundred times the other: each has its own axis.
+  const isTogether = !isNamed(type) || isSplit || (canStack(type) && stackingOf(map) !== "off");
+  settle("chartRight", isTogether ? undefined : orNone(onAnotherScale(facts, numbers)), (right) => withRight(map, right ?? []));
+  config.dslConfig = map;
+}
 
 const settlePivot: Settle = (config, facts, picker) => {
   if (!isPivotDsl(dslOf(config))) delete config.dslConfig;
@@ -524,6 +592,7 @@ export function withPersonsChanges(before: Settings, after: Settings): Settings 
   }
   if (before.format !== after.format || before.compact !== after.compact) forget(picked(["decimals"]));
   if (before.format !== after.format) forget(picked(["min", "max", "goal"]));
+  if (isChartDsl(dslOf(before)) && isChartDsl(dslOf(after))) next.dslConfig = withoutTheGone(next, chartOf(before), chartOf(after));
   for (const key of Object.keys(after)) {
     if (!key.startsWith(MARK)) continue;
     const part = key.slice(MARK.length);
@@ -532,18 +601,38 @@ export function withPersonsChanges(before: Settings, after: Settings): Settings 
   return next;
 }
 
+/** A chart whose columns changed, without what was said about the ones that are gone. What came together with the new ones, in
+ *  code, stays. */
+function withoutTheGone(config: Settings, before: ChartMap, after: ChartMap): ChartMap {
+  let next = after;
+  const forget = (about: "names" | "values", parts: string[]) => {
+    if (same(saidAbout(before, about), saidAbout(after, about))) next = withoutSaid(next, about);
+    for (const part of parts) if (config[MARK + part] === false) delete config[MARK + part];
+  };
+  const [x, number] = [xOf(before), numbersOf(before)[0]];
+  if (x !== undefined && x !== xOf(after)) forget("names", ["chartSort", "chartTopN"]);
+  if (number !== undefined && number !== numbersOf(after)[0]) forget("values", ["chartGoal", "chartRight", "chartStacked"]);
+  return next;
+}
+
+/** Makes a setting the person's own, as it is. */
+export function chosen(config: Settings, part: string): Settings {
+  const next = { ...config };
+  mark(next, part, false);
+  return next;
+}
+
 /** Gives a setting back to the data: it is picked again. */
 export function pickedAgain(config: Settings, part: string): Settings {
   return { ...config, [MARK + part]: true };
 }
 
-/** Takes a setting away for good: the data does not pick it again. */
+/** Takes a setting away for good: the data does not pick it again. One of a chart is taken out of its `dslConfig` by the caller. */
 export function withNone(config: Settings, part: string): Settings {
-  return { ...config, [part]: undefined, [MARK + part]: false };
+  return { ...config, ...(DSL_PARTS[part] ? {} : { [part]: undefined }), [MARK + part]: false };
 }
 
 /** The settings each type has for itself. */
-const CHART_PARTS = ["chartType", "chartX", "chartSeries", "chartY", "bubbleSize", "dslFormat", "dslCurrency"];
 const NUMBER = ["format", "currency", "decimals", "compact"];
 /** How a tile writes its one number. */
 const TILE_NUMBER = [...NUMBER, "prefix", "suffix"];
@@ -556,7 +645,7 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
   detail: ["hiddenColumns", "columnTitles", "columnFormats", "interactive", "rowIndex", "columnSettings", "currency"],
   tabulator: ["dslConfig", "columnSettings", "dslCurrency"],
-  chart: ["dslConfig", "chartShowAll", ...CHART_PARTS],
+  chart: ["dslConfig", ...Object.keys(CHART_PARTS), "dslFormat", "dslCurrency"],
   pivot: ["dslConfig", "pivotLayout", "pivotAggregation"],
   slicer: ["dslConfig"],
 };
@@ -593,7 +682,7 @@ export function changesOwnSettings(type: WidgetType, before: Settings, after: Se
 
 /** The settings to hand to the web component that draws the widget: without the canvas' own notes. */
 export function drawnWith(config: Settings | undefined): Settings {
-  return Object.fromEntries(Object.entries(config ?? {}).filter(([key]) => !key.startsWith("_") && key !== "userPicked"));
+  return Object.fromEntries(Object.entries(config ?? {}).filter(([key]) => !key.startsWith("_")));
 }
 
 /** The same for a tile, which writes its title itself. */
@@ -613,6 +702,7 @@ export function ownSettings(type: WidgetType, config: Settings): Settings {
  */
 export function settingsForType(to: WidgetType, config: Settings, remembered: Settings = {}): Settings {
   const next: Settings = Object.fromEntries(Object.entries(config).filter(([key]) => !SOMEBODYS.has(partOf(key))));
+  if (isPickedFromData(next, "widgetTitle")) write(next, "widgetTitle", undefined, false); // "Orders by channel" is a chart's
   Object.assign(next, remembered);
   for (const part of SHARED) {
     const own = personsOwn(config, part);
@@ -630,14 +720,14 @@ export function withoutColumns(config: Settings): Settings {
   for (const part of ["field", "min", "max", "maxField", "goal", "goalField", "higherIsWorse", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
     "hiddenColumns", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact", "prefix", "suffix"]) write(next, part, undefined, false);
   for (const part of ["currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
-  for (const part of ["region", "mapType"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
+  for (const part of ["region", "mapType", "widgetTitle"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);
   const dsl = dslOf(config);
   if (isPivotDsl(dsl)) {
     const { rows: _r, cols: _c, values: _v, exclude: _e, ...rest } = dsl;
     next.dslConfig = isPickedFromData(config, "pivotAggregation") ? without(rest, "aggregation") : rest;
   } else if (isChartDsl(dsl)) {
-    const { data: _d, bubbleSizeField: _b, format: _f, decimals: _n, compact: _s, ...rest } = dsl;
+    const { data: _d, bubbleSizeField: _b, goalField: _g, stacked: _t, format: _f, decimals: _n, compact: _s, ...rest } = withoutSaid(withoutSaid(dsl as ChartMap, "names"), "values");
     next.dslConfig = isPickedFromData(config, "dslCurrency") ? without(rest, "currency") : rest;
   } else if (isTableDsl(dsl)) {
     delete next.dslConfig;
@@ -686,8 +776,7 @@ export interface Problem {
 export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts | null): Problem | null {
   if (!facts) return null;
   // The numbers of a chart written in code are its author's business.
-  const datasets = chartDataOf(dslOf(config)).datasets ?? [];
-  if (type === "chart" && datasets.length > 0 && seriesOf(dslOf(config)).length === 0) return null;
+  if (type === "chart" && (chartOf(config).data?.datasets ?? []).length > 0 && numbersOf(chartOf(config)).length === 0) return null;
   const misfit = misfitOf(type, config, facts);
   if (misfit) return misfit;
   if (needsQuestion(type, config, facts)) return { says: "The rows of the table are not summarized yet.", asks: true };
@@ -699,7 +788,21 @@ export function problemOf(type: WidgetType, config: Settings, facts: WidgetFacts
   const missing = (NEEDS[type] ?? []).filter(([part]) => isEmpty(valueOf(config, part))).map(([, name]) => name);
   if (missing.length > 0) return { says: `Pick ${missing.join(" and ")} in the panel on the right.` };
   if (type === "gauge") return gaugeProblem(config, facts);
+  if (type === "chart") return axisProblem(chartOf(config), facts);
   return type === "progress" ? goalProblem(config, facts) : null;
+}
+
+/** An axis that starts above every number, or ends below it, has nothing on it. */
+function axisProblem(map: ChartMap, facts: WidgetFacts): Problem | null {
+  const all = isNamed(map.type) ? endsOfNumbers(facts, numbersOf(map).filter((n) => !rightOf(map).includes(n))) : undefined;
+  if (!all) return null;
+  const [min, max] = [axisEndOf(map, "min"), axisEndOf(map, "max")];
+  const said = (n: number) => n.toLocaleString("en-US");
+  if (min !== undefined && min >= all.max && map.data?.seriesField === undefined) {
+    return { says: `The axis starts at ${said(min)}, and no number here is above it. Change the axis minimum in the panel on the right.` };
+  }
+  return max !== undefined && max <= Math.min(all.min, 0)
+    ? { says: `The axis ends at ${said(max)}, and no number here is below it. Change the axis maximum in the panel on the right.` } : null;
 }
 
 /** A goal is the person's to say: any number put in its place would tell a story that is not true. */

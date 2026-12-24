@@ -4,8 +4,8 @@
  * A name written the way a query writes one - lower case, words joined by `_` - is written the way a reader writes it
  * (`revenue_this_year` is "Revenue this year", `growth_pct` is "Growth %"). What a query puts behind a column it summarizes is
  * said in words, and a sum is called after what it adds up: `total_amount_sum` is "Total amount", `UnitPrice_avg` "Average
- * UnitPrice", `amount_sum_running` "Amount running total", `order_ts_max` "Latest order time". Any other name was written for
- * the reader already and is kept.
+ * UnitPrice", `amount_sum_running` "Amount running total", `order_ts_max` "Latest order time". Who counts ids counts what they
+ * stand for: `order_id_count` is "Order count". Any other name was written for the reader already and is kept.
  *
  * This file stands in two places, word for word, as `number-format.ts` does: change both. `ReaderNames.java` says the same
  * for the words the exporter writes into a page.
@@ -40,7 +40,8 @@ export function readerTitle(field: string): string | null {
   const name = column ?? field;
   const isQueryName = QUERY_NAME_RX.test(name);
   if (!isQueryName && !summary) return null;
-  const words = isQueryName ? name.split('_').map((word) => WORDS[word] ?? word).join(' ') : name;
+  const counted = summary?.startsWith('count') ? name.replace(/_id$/, '') : name;
+  const words = isQueryName ? counted.split('_').map((word) => WORDS[word] ?? word).join(' ') : name;
   const isTime = TIME_RX.test(name) && (summary === 'min' || summary === 'max');
   const title = (isTime ? `${summary === 'max' ? 'latest' : 'first'} ${words}` : summary ? SUMMARIES[summary](words) : words) + (reading ? READINGS[reading] : '');
   return title.charAt(0).toUpperCase() + title.slice(1);

@@ -202,9 +202,11 @@
           "generatedSql": "SELECT\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS \"IssuedAt\",\n  dash_demo.invoices.status AS \"Status\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nWHERE (dash_demo.invoices.issue_date >= ${issuedFrom} AND dash_demo.invoices.issue_date <= ${issuedTo})\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE),\n  dash_demo.invoices.status\nORDER BY\n  \"IssuedAt\" ASC,\n  \"Status\" ASC\nLIMIT 500"
         },
         "displayConfig": {
+          "widgetTitle": "Billed per month by status",
           "dslConfig": {
             "type": "bar",
             "currency": "EUR",
+            "stacked": true,
             "data": {
               "labelField": "IssuedAt",
               "seriesField": "Status",
@@ -214,22 +216,6 @@
                   "label": "Billed"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Billed per month by status"
-                }
-              },
-              "scales": {
-                "x": {
-                  "stacked": true
-                },
-                "y": {
-                  "stacked": true
-                }
-              }
             }
           }
         },
@@ -297,6 +283,7 @@
           "generatedSql": "SELECT \"source\", (100.0 * CAST(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) AS DECIMAL(20,4)) / NULLIF(SUM(CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4))) OVER (), 0)) AS \"billed_sum_pct\"\nFROM \"dash_demo\".\"invoices\"\nWHERE \"issue_date\" >= ${issuedFrom} AND \"issue_date\" < ${issuedTo__next_day}\n  AND \"status\" IN (${status})\n  AND \"customer_id\" = ${customerId}\nGROUP BY \"source\"\nORDER BY CASE WHEN CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM((\"amount\" + \"tax_amount\")) AS DECIMAL(31,4)) DESC\nLIMIT 500"
         },
         "displayConfig": {
+          "widgetTitle": "Billed by source: trade orders vs Care plans",
           "dslConfig": {
             "type": "doughnut",
             "data": {
@@ -307,14 +294,6 @@
                   "label": "Share of billing %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Billed by source: trade orders vs Care plans"
-                }
-              }
             }
           }
         },
@@ -376,6 +355,7 @@
           "generatedSql": "SELECT\n  dash_demo.customers.name AS \"Customer\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nLEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id\nWHERE (dash_demo.invoices.issue_date >= ${issuedFrom} AND dash_demo.invoices.issue_date <= ${issuedTo})\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  dash_demo.customers.name\nORDER BY\n  \"Billed\" DESC\nLIMIT 10"
         },
         "displayConfig": {
+          "widgetTitle": "Top 10 customers by billed amount",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -387,17 +367,6 @@
                   "label": "Billed"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Top 10 customers by billed amount"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

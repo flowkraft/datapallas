@@ -128,6 +128,7 @@
           "sql": "SELECT strftime(t.month, '%Y-%m') AS month,\n       round(sum(a.actual), 2) AS actual,\n       round(sum(t.revenue_target), 2) AS revenue_target\nFROM dash_demo.sales_targets t\nLEFT JOIN (SELECT date_trunc('month', o.order_ts) AS m,\n                  g.region AS region,\n                  sum(o.total_amount) AS actual\n           FROM dash_demo.orders o\n           JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n           WHERE o.status <> 'cancelled'\n           GROUP BY 1, 2\n          ) a ON a.m = t.month AND a.region = t.region\nWHERE year(t.month) = year(CAST(${year} AS DATE))\n  AND t.region = ${region}\nGROUP BY 1\nORDER BY 1"
         },
         "displayConfig": {
+          "widgetTitle": "Monthly revenue vs target",
           "dslConfig": {
             "type": "combo",
             "currency": "EUR",
@@ -143,14 +144,6 @@
                   "label": "Target"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Monthly revenue vs target"
-                }
-              }
             }
           }
         },

@@ -105,6 +105,7 @@
           "sql": "SELECT t.channel AS channel,\n       round(date_diff('minute', t.opened_ts, t.resolved_ts) / 60.0, 2) AS resolution_hours\nFROM dash_demo.support_tickets t\nWHERE true\n  AND t.opened_ts >= ${dateFrom}\n  AND t.opened_ts < ${dateTo__next_day}\n  AND t.agent_id IN (SELECT sa.agent_id FROM dash_demo.support_agents sa WHERE sa.team = ${team})\n  AND t.resolved_ts IS NOT NULL\nORDER BY t.channel, resolution_hours"
         },
         "displayConfig": {
+          "widgetTitle": "Resolution hours by channel",
           "dslConfig": {
             "type": "boxplot",
             "data": {
@@ -115,14 +116,6 @@
                   "label": "Hours to resolve"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Resolution hours by channel"
-                }
-              }
             }
           }
         },
@@ -191,6 +184,7 @@
           "generatedSql": "SELECT\n  dash_demo.support_tickets.channel AS \"Channel\",\n  CAST(AVG(CAST(dash_demo.support_tickets.csat_score AS DECIMAL(31,4))) AS DECIMAL(31,4)) AS \"AvgCsat\"\nFROM dash_demo.support_tickets\nLEFT JOIN dash_demo.support_agents ON dash_demo.support_tickets.agent_id = dash_demo.support_agents.agent_id\nWHERE dash_demo.support_tickets.opened_ts < ${dateTo__next_day}\n  AND dash_demo.support_agents.team = ${team}\n  AND dash_demo.support_tickets.opened_ts >= ${dateFrom}\nGROUP BY\n  dash_demo.support_tickets.channel\nORDER BY\n  \"AvgCsat\" DESC"
         },
         "displayConfig": {
+          "widgetTitle": "CSAT by channel",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -203,15 +197,6 @@
               ]
             },
             "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "CSAT by channel"
-                },
-                "legend": {
-                  "display": false
-                }
-              },
               "scales": {
                 "y": {
                   "suggestedMin": 3,

@@ -179,6 +179,14 @@ describe("WHAT FITS — the best one", () => {
     expect(best({ rating: 1, answers: 5 }, { rating: 2, answers: 7 }, { rating: 3, answers: 7 })).toEqual(["chart", "bar"]);
     expect(best({ price: 1.5, stock: 3 }, { price: 1.7, stock: 5 })).toEqual(["chart", "scatter"]);
   });
+  it("two numbers of another kind or size are bars and a line, each on its own axis", () => {
+    expect(bestChart(sql({ channel: "web", revenue: 910000, orders: 212 }, { channel: "store", revenue: 640000, orders: 180 }))).toBe("combo");
+    expect(bestChart(sql({ channel: "web", revenue: 910, cost: 212 }, { channel: "store", revenue: 640, cost: 180 }))).toBe("bar");
+  });
+  it("two names with hundreds of values each are a table: no picture tells so many colors apart", () => {
+    const many = Array.from({ length: 120 }, (_, i) => ({ customer: `Customer ${i}`, product: `Product ${(i * 7) % 90}`, revenue: i }));
+    expect(bestType(sql(...many, ...many.map((r) => ({ ...r, product: "Product 3" }))))).toBe("tabulator");
+  });
   it("the values of a column count, not its name alone", () => {
     const status = sql({ state: "open", orders: 5 }, { state: "paid", orders: 7 });
     expect([bestType(status), whatItLacks("map", status)]).toEqual(["chart", "a country, a state, or a latitude and longitude"]);
@@ -220,6 +228,12 @@ describe("WHAT FITS — the data changes under a type a person picked", () => {
     const regions: WidgetDisplayConfig = { mapType: "region" };
     expect(says("map", DATA.places, regions)).toEqual({ says: "A map needs a country or a state." });
     expect(hasSettings("map", regions, DATA.places)).toBe(true);
+  });
+  it("a picture of a hundred colors tells nothing: it says so and what to do", () => {
+    const facts = sql(...Array.from({ length: 240 }, (_, i) => ({ month: `2026-0${1 + (i % 2)}-01`, product: `Product ${i % 120}`, channel: `Channel ${i % 3}`, revenue: i })));
+    const by = (seriesField: string) => ({ dslConfig: { type: "line", data: { labelField: "month", seriesField, datasets: [{ field: "revenue" }] } } }) as unknown as WidgetDisplayConfig;
+    expect(says("chart", facts, by("product"))?.says).toBe('"product" has 120 values, too many colors to tell apart. Pick another column for the colors in the panel on the right.');
+    expect(says("chart", facts, by("channel"))).toBeNull();
   });
   it("a chart written in code is its author's business", () => {
     const coded = { dslConfig: { type: "bar", data: { labels: ["a"], datasets: [{ label: "x", data: [1] }] } } } as unknown as WidgetDisplayConfig;

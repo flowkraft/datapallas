@@ -178,6 +178,7 @@
           "script": "// Groovy, not SQL: the table and the column both come from filters, and neither name can be a SQL parameter.\n// Whitelisted, never trusted: the name must be a table of dash_demo before it goes\n// anywhere near a query, because it lands in FROM where no bind can carry it.\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.tables WHERE table_schema = 'dash_demo' AND table_name = ?\", [params.tableName])) return []\nif (!ctx.dbSql.firstRow(\"SELECT 1 FROM information_schema.columns WHERE table_schema = 'dash_demo' AND table_name = ? AND column_name = ?\", [params.tableName, params.columnName])) return []\nctx.reportData = ctx.dbSql.rows(\"\"\"WITH v AS (\n  SELECT CAST(${params.columnName} AS VARCHAR) AS txt,\n         TRY_CAST(CAST(${params.columnName} AS VARCHAR) AS DOUBLE) AS num\n  FROM dash_demo.${params.tableName}\n),\nshape AS (\n  SELECT count(txt) AS filled, count(num) AS numeric_rows,\n         count(DISTINCT txt) AS distinct_values,\n         min(num) AS lo, max(num) AS hi\n  FROM v\n),\nbucketed AS (\n  SELECT CASE WHEN s.numeric_rows = s.filled AND s.distinct_values > 20\n              THEN least(19, CAST(floor((v.num - s.lo) / nullif(s.hi - s.lo, 0) * 20) AS INTEGER))\n         END AS bin,\n         v.txt AS txt, v.num AS num, s.lo AS lo, s.hi AS hi\n  FROM v, shape s\n  WHERE v.txt IS NOT NULL\n)\nSELECT CASE WHEN b.bin IS NULL THEN b.txt\n            ELSE printf('%.2f - %.2f',\n                        b.lo + (b.hi - b.lo) * b.bin / 20.0,\n                        b.lo + (b.hi - b.lo) * (b.bin + 1) / 20.0)\n       END AS bucket,\n       count(*) AS rows_in_bucket\nFROM bucketed b\nGROUP BY bucket, b.bin\nORDER BY b.bin NULLS LAST, rows_in_bucket DESC, bucket\nLIMIT 20\"\"\", [])"
         },
         "displayConfig": {
+          "widgetTitle": "Distribution of the chosen column",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -188,17 +189,6 @@
                   "label": "Rows"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Distribution of the chosen column"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

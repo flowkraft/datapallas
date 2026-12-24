@@ -142,7 +142,7 @@ export function kindOfName(name: string): NamedKind {
   if (rate > 0 && PAID_BY.has(all[rate - 1])) return 'currency';
   if (rate > 0 && MEASURED_BY.has(all[rate - 1])) return '';
   if (all.some((w) => SHARE.has(w)) || /%/.test(name)) return 'share';
-  if (all.some((w) => COUNT.has(w))) return '';
+  if (namesCount(name)) return '';
   if (has(MONEY) || all.some((w) => SIGNS[w] !== undefined || /[€£¥$]/.test(w))) return 'currency';
   // A value or a total of something is money; one that stands alone says nothing.
   const said = all.filter((w) => !AGGREGATES.has(w));

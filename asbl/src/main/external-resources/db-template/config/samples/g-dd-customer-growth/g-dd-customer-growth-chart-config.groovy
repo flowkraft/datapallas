@@ -10,14 +10,6 @@ chart('chart_dd09-chart-new-customers-per-month-by-channel') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'New customers per month by channel'
-      }
-    }
-  }
 }
 
 
@@ -32,14 +24,6 @@ chart('chart_dd09-chart-segment-mix') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Segment mix'
-      }
-    }
-  }
 }
 
 
@@ -51,17 +35,6 @@ chart('chart_dd09-chart-customers-by-lifetime-orders') {
       dataset {
         field 'customers'
         label 'Customers'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Customers by lifetime orders'
-      }
-      legend {
-        display false
       }
     }
   }

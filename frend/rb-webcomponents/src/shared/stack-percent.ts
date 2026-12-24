@@ -1,7 +1,6 @@
 /**
- * 100% stacked (#25): each bar or area is drawn as the share of its stack, so every stack reaches
- * 100. Asked for by `options.rbStack100` in the chart's DSL - the Map the Canvas writes and the
- * published page reads. Chart.js has no such mode; `rb-chart` hands the config here once it is built.
+ * 100% stacked: each bar or area is drawn as the share of its stack, so every stack reaches 100. A chart asks for it with
+ * `stacked 'percent'`. Chart.js has no such mode: `chart-build.ts` marks the config with `STACK_PERCENT_KEY` and hands it here.
  */
 
 import { numberFormatOf } from './number-settings.ts';

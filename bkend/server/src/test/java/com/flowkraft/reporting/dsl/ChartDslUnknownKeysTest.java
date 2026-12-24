@@ -130,6 +130,22 @@ class ChartDslUnknownKeysTest {
 				"and said plainly: " + message(chart, "somePropertyChartJsGainsLater"));
 	}
 
+	/** A setting that is one of a few words says which ones, and leaves another word out. */
+	@Test
+	void aWordTheSettingDoesNotTakeIsLeftOutAndSaid() throws Exception {
+		ChartOptions chart = named(String.join("\n",
+				"chart('c') {",
+				"  type 'bar'",
+				"  sort 'biggest'",
+				"  stacked 'full'",
+				"  topN 5",
+				"}"), "c");
+
+		assertEquals(List.of("sort", "stacked"), keys(chart.getWarnings()));
+		assertEquals("sort 'biggest' is left out: it is one of 'largest', 'smallest', 'name'.", message(chart, "sort"));
+		assertEquals(Map.of("topN", 5), chart.getSettings(), "the words it takes are kept");
+	}
+
 	/** The unnamed form is read the same way. */
 	@Test
 	void theUnnamedChartFormIsReadTheSameWay() throws Exception {

@@ -10,14 +10,6 @@ chart('chart_dd02-chart-revenue-per-month') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue per month'
-      }
-    }
-  }
 }
 
 
@@ -33,14 +25,6 @@ chart('chart_dd02-chart-revenue-by-category') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue by category'
-      }
-    }
-  }
 }
 
 
@@ -53,14 +37,6 @@ chart('chart_dd02-chart-revenue-by-channel') {
       dataset {
         field 'total_amount_sum'
         label 'Revenue'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue by channel'
       }
     }
   }

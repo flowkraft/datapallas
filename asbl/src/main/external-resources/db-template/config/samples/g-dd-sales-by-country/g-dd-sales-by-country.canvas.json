@@ -63,6 +63,7 @@
           "sql": "SELECT g.country AS country,\n       round(avg(o.total_amount), 2) AS average_order_value\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE o.status <> 'cancelled'\n  AND g.region = ${region}\n  AND g.country IN (${countries})\nGROUP BY 1\nORDER BY average_order_value DESC\nLIMIT 10"
         },
         "displayConfig": {
+          "widgetTitle": "Average order value by country, top 10",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -74,14 +75,6 @@
                   "label": "Average order"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Average order value by country, top 10"
-                }
-              }
             }
           }
         },

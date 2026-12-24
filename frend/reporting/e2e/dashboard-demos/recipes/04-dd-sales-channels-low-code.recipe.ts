@@ -85,6 +85,7 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Revenue mix by channel',
         dslConfig: {
           type: 'pie',
           currency: 'EUR',
@@ -92,12 +93,11 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
             labelField: 'channel',
             datasets: [{ field: 'total_amount_sum', label: 'Revenue' }],
           },
-          options: { plugins: { title: { display: true, text: 'Revenue mix by channel' } } },
         },
       },
       shot: {
         title: 'Set up revenue mix by channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -147,6 +147,7 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Average order value per channel',
         dslConfig: {
           type: 'bar',
           currency: 'EUR',
@@ -154,14 +155,11 @@ The mobile app has grown from about 14% to about 28% of orders since 2024 while 
             labelField: 'channel',
             datasets: [{ field: 'total_amount_avg', label: 'Average order' }],
           },
-          options: {
-            plugins: { title: { display: true, text: 'Average order value per channel' } },
-          },
         },
       },
       shot: {
         title: 'Set up average order value per channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -202,6 +200,7 @@ ORDER BY 1, 2`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Channel share of orders per month',
         dslConfig: {
           type: 'area',
           data: {
@@ -209,12 +208,11 @@ ORDER BY 1, 2`,
             seriesField: 'channel',
             datasets: [{ field: 'share_pct', label: 'Share of orders %' }],
           },
-          options: { plugins: { title: { display: true, text: 'Channel share of orders per month' } } },
         },
       },
       shot: {
         title: 'Set up channel share per month',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {

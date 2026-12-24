@@ -26,15 +26,16 @@ You are an expert at configuring Charts using the Groovy DSL for DataPallas. The
  Docs: https://www.chartjs.org/docs/latest/configuration/
  Data comes from ctx.reportData by default - no need to specify it
 
- DSL-specific: labelField and field, and how its numbers are written (format, currency, decimals, compact).
- Everything else is verbatim Chart.js vocabulary.
+ DSL-specific: labelField, seriesField and field, how its numbers are written (format, currency, decimals, compact),
+ and what stands under WHAT IT SHOWS. Everything else is verbatim Chart.js vocabulary.
 */
 
 chart {
   // ─────────────────────────────────────────────────────────────────────────────
   // CHART TYPE
   // ─────────────────────────────────────────────────────────────────────────────
-  // Types: line, bar, pie, doughnut, radar, polarArea, scatter, bubble
+  // Types: bar, row (bars lying down), line, area, combo (bars and lines), pie, doughnut, funnel, waterfall, scatter, bubble,
+  //        boxplot, radar, polarArea
   type 'bar'
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -87,6 +88,17 @@ chart {
   compact true                      // 1.2K for 1,234
 
   // ─────────────────────────────────────────────────────────────────────────────
+  // WHAT IT SHOWS - each of them only when asked for
+  // ─────────────────────────────────────────────────────────────────────────────
+  sort 'largest'                    // largest|smallest|name; left out: the order of the data
+  topN 10                           // the ten largest names
+  others true                       // ... and one bar 'Other' for all the rest
+  stacked true                      // true|'percent' (each bar as 100%)
+  valueLabels true                  // the numbers on the bars
+  goal 50000                        // a line to reach; or goalField 'target' for one per name
+  goalLabel 'Plan'
+
+  // ─────────────────────────────────────────────────────────────────────────────
   // CHART.JS OPTIONS - full passthrough to Chart.js configuration
   // ─────────────────────────────────────────────────────────────────────────────
   options {
@@ -97,14 +109,13 @@ chart {
       title { display true; text 'Sales by Region' }
       legend { position 'bottom' }    // top|bottom|left|right
       tooltip { enabled true }
-      datalabels { display false }    // requires chartjs-plugin-datalabels
     }
 
     scales {
       y {
         beginAtZero true
         title { display true; text 'Value' }
-        // For secondary axis: y2 { position 'right'; beginAtZero true }
+        // A second axis on the right: write yAxisID 'y1' in the dataset that belongs to it
       }
       x {
         title { display true; text 'Region' }

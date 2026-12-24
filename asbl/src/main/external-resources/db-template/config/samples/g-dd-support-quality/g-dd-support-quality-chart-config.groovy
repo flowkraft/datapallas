@@ -9,14 +9,6 @@ chart('chart_dd22-chart-boxplot-resolution-hours-by-channel') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Resolution hours by channel'
-      }
-    }
-  }
 }
 
 
@@ -32,15 +24,6 @@ chart('chart_dd22-chart-csat-by-channel') {
     }
   }
   options {
-    plugins {
-      title {
-        display true
-        text 'CSAT by channel'
-      }
-      legend {
-        display false
-      }
-    }
     scales {
       y {
         suggestedMin 3

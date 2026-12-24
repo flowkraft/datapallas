@@ -57,7 +57,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Estimated sessions (sampled 1 in 8)"
         },
         "columns": [
@@ -139,7 +138,6 @@
           },
           "field": "conversion_avg",
           "_auto_field": true,
-          "userPicked": true,
           "widgetTitle": "Conversion rate",
           "max": 0.08,
           "format": "percent",
@@ -238,7 +236,6 @@
           },
           "field": "session_id_count",
           "_auto_field": true,
-          "userPicked": true,
           "dateField": "started_ts",
           "format": "number",
           "widgetTitle": "Sessions per week (sampled 1 in 8)"
@@ -285,6 +282,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Session to product to cart to checkout to purchase",
           "dslConfig": {
             "type": "funnel",
             "data": {
@@ -295,18 +293,8 @@
                   "label": "Sessions (sampled 1 in 8)"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Session to product to cart to checkout to purchase"
-                }
-              }
             }
-          },
-          "grouped": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -402,16 +390,9 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Sessions per week by device (sampled 1 in 8)",
           "dslConfig": {
             "type": "line",
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Sessions per week by device (sampled 1 in 8)"
-                }
-              }
-            },
             "data": {
               "datasets": [
                 {
@@ -422,8 +403,7 @@
               "labelField": "started_ts",
               "seriesField": "device"
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -467,19 +447,9 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Checkout to purchase % per month - filter to mobile for the June story",
           "dslConfig": {
             "type": "line",
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Checkout to purchase % per month - filter to mobile for the June story"
-                }
-              },
-              "legend": {
-                "display": false
-              }
-            },
             "data": {
               "labelField": "month",
               "datasets": [
@@ -489,8 +459,7 @@
                 }
               ]
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -573,9 +542,7 @@
             "colTotals": false,
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z"
-          },
-          "series": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -644,6 +611,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Conversion rate by traffic source",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -654,21 +622,8 @@
                   "label": "Conversion %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Conversion rate by traffic source"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "grouped": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {

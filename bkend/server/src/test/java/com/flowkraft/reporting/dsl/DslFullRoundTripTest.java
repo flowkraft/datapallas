@@ -327,7 +327,7 @@ public class DslFullRoundTripTest {
             "  palette 'warm'\n" +
             "  data { labelField 'channel'; datasets { dataset { field 'orders' } } }\n" +
             "}");
-        assertEquals("warm", read.getNamedOptions().get("ordersByChannel").getPalette(),
+        assertEquals("warm", read.getNamedOptions().get("ordersByChannel").toConfigMap().get("palette"),
             "and the chart the page is given carries it");
     }
 
@@ -347,10 +347,7 @@ public class DslFullRoundTripTest {
                 BlockFormRules.CHART)).get("revenueByMonth"), "a chart's number format survives the round trip");
 
         ChartOptions read = ChartOptionsParser.parseGroovyChartDslCode(written).getNamedOptions().get("revenueByMonth");
-        assertEquals("currency", read.getFormat());
-        assertEquals("EUR", read.getCurrency());
-        assertEquals(0, read.getDecimals());
-        assertEquals(Boolean.TRUE, read.getCompact());
+        assertEquals(Map.of("format", "currency", "currency", "EUR", "decimals", 0, "compact", true), read.getSettings());
 
         Map<String, Object> table = TabulatorOptionsParser.parseGroovyTabulatorDslCode(
             "tabulator('orders') {\n" +
@@ -382,25 +379,55 @@ public class DslFullRoundTripTest {
         assertDoesNotThrow(() -> new ObjectMapper().writeValueAsString(back));
     }
 
-    /** #24: the data labels are the rb-chart plugin's own option, carried in `options` as written. */
+    /**
+     * What a chart of a report's rows needs and Chart.js has no word for: its order, how many of them, the goal, the
+     * numbers on the bars. They stand beside `type`, and `<rb-chart>` is handed them under the same names.
+     */
     @Test
-    public void roundTrip_chartValueLabels() throws Exception {
+    public void roundTrip_chartSettings() throws Exception {
         String dsl =
             "chart('ordersByChannel') {\n" +
             "  type 'bar'\n" +
+            "  sort 'largest'\n" +
+            "  topN 10\n" +
+            "  others true\n" +
+            "  stacked true\n" +
+            "  valueLabels true\n" +
+            "  goal 1500.5\n" +
+            "  goalLabel 'Plan 2026'\n" +
             "  data { labelField 'channel'; datasets { dataset { field 'orders' } } }\n" +
-            "  options { plugins { rbValueLabels { display true } } }\n" +
             "}";
         Map<String, Object> chart = parseChartRawNamed(dsl).get("ordersByChannel");
         String emitted = BlockFormEmitter.emitNamed("chart", "ordersByChannel", chart, BlockFormRules.CHART);
         assertEquals(chart, parseChartRawNamed(emitted).get("ordersByChannel"),
-            "the data labels survive the round trip");
+            "the chart's own settings survive the round trip:\n" + emitted);
 
-        ChartOptions read = ChartOptionsParser.parseGroovyChartDslCode(dsl);
-        Object options = read.getNamedOptions().get("ordersByChannel").getOptions();
-        assertEquals(Map.of("display", true),
-            ((Map<?, ?>) ((Map<?, ?>) ((Map<?, ?>) options).get("plugins")).get("rbValueLabels")),
-            "and the chart the page is given carries them");
+        Map<String, Object> read = ChartOptionsParser.parseGroovyChartDslCode(dsl)
+            .getNamedOptions().get("ordersByChannel").toConfigMap();
+        assertEquals(List.of("type", "labelField", "sort", "topN", "others", "stacked", "valueLabels", "goal",
+            "goalLabel", "datasets"), List.copyOf(read.keySet()), "and the chart the page is given carries them");
+        assertEquals("largest", read.get("sort"));
+        assertEquals(10, read.get("topN"));
+        assertEquals(0, new java.math.BigDecimal("1500.5").compareTo((java.math.BigDecimal) read.get("goal")));
+    }
+
+    /** The settings that name a column of the rows, and the stack drawn as shares of the whole. */
+    @Test
+    public void roundTrip_chartSettingsThatNameAColumn() throws Exception {
+        String dsl =
+            "chart('budget') {\n" +
+            "  type 'bubble'\n" +
+            "  stacked 'percent'\n" +
+            "  goalField 'budget'\n" +
+            "  bubbleSizeField 'orders'\n" +
+            "  data { labelField 'month'; datasets { dataset { field 'actual' } } }\n" +
+            "}";
+        Map<String, Object> chart = parseChartRawNamed(dsl).get("budget");
+        assertEquals("percent", chart.get("stacked"));
+        assertEquals("budget", chart.get("goalField"));
+        assertEquals("orders", chart.get("bubbleSizeField"));
+        String emitted = BlockFormEmitter.emitNamed("chart", "budget", chart, BlockFormRules.CHART);
+        assertEquals(chart, parseChartRawNamed(emitted).get("budget"));
     }
 
     // ═════════════════════════════════════════════════════════════════════════════

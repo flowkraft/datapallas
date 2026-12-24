@@ -76,7 +76,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Customers"
         },
         "columns": [
@@ -131,7 +130,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "New in the last 30 days"
         },
         "columns": [
@@ -220,7 +218,6 @@
           "_auto_dateField": true,
           "field": "customer_id_count",
           "_auto_field": true,
-          "userPicked": true,
           "format": "number",
           "widgetTitle": "New customers per month"
         },
@@ -296,7 +293,6 @@
           "_auto_field": true,
           "format": "percent",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Repeat buyers"
         },
         "columns": [
@@ -388,16 +384,9 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "New customers per month by channel",
           "dslConfig": {
             "type": "line",
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "New customers per month by channel"
-                }
-              }
-            },
             "data": {
               "labelField": "signup_date",
               "datasets": [
@@ -408,8 +397,7 @@
               ],
               "seriesField": "channel"
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -503,6 +491,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Segment mix",
           "dslConfig": {
             "type": "doughnut",
             "data": {
@@ -513,17 +502,8 @@
                 }
               ],
               "labelField": "segment"
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Segment mix"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -607,8 +587,7 @@
           "regionField": "country_code",
           "_auto_regionField": true,
           "field": "customer_id_count",
-          "_auto_field": true,
-          "userPicked": true
+          "_auto_field": true
         },
         "columns": [
           {
@@ -652,6 +631,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Customers by lifetime orders",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -662,20 +642,8 @@
                   "label": "Customers"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Customers by lifetime orders"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -741,8 +709,7 @@
               "paginationSize": 10,
               "theme": "modern"
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {

@@ -68,21 +68,19 @@ public class ChartOptionsParser {
 	/**
 	 * Populate a ChartOptions DTO from the canonical Map shape produced by
 	 * {@link ChartOptionsScript#getOptions()}:
-	 * {@code { type, options, data: { labelField, seriesField, datasets } }}.
+	 * {@code { type, sort, format, ..., options, data: { labelField, seriesField, datasets } }}.
 	 *
 	 * <p>{@code labelField}/{@code seriesField}/{@code datasets} live inside the
-	 * nested {@code data} block (Chart.js shape).
+	 * nested {@code data} block (Chart.js shape); the rest beside {@code type} and
+	 * {@code options} are the chart's own settings.
 	 */
 	@SuppressWarnings("unchecked")
 	private static void populateChartOptions(ChartOptions out, Map<String, Object> map) {
 		if (map.containsKey("type")) out.setType(String.valueOf(map.get("type")));
 		if (map.containsKey("options")) out.setOptions((java.util.Map<String,Object>) map.get("options"));
-		if (map.containsKey("clicksFilter")) out.setClicksFilter(Boolean.valueOf(String.valueOf(map.get("clicksFilter"))));
-		if (map.containsKey("palette")) out.setPalette(String.valueOf(map.get("palette")));
-		out.setFormat((String) map.get("format"));
-		out.setCurrency((String) map.get("currency"));
-		out.setDecimals((Integer) map.get("decimals"));
-		out.setCompact((Boolean) map.get("compact"));
+		Map<String, Object> settings = new java.util.LinkedHashMap<>(map);
+		settings.keySet().removeAll(java.util.List.of("type", "options", "data"));
+		out.setSettings(settings);
 
 		Object dataValue = map.get("data");
 		if (dataValue instanceof Map) {

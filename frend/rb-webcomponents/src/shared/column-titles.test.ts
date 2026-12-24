@@ -25,8 +25,9 @@ describe('the header of a column named by a query', () => {
     assert.equal(readerTitle('total_amount_sum'), 'Total amount');
     assert.equal(readerTitle('rating_avg'), 'Average rating');
     assert.equal(readerTitle('unit_cost_max'), 'Maximum unit cost');
-    assert.equal(readerTitle('order_id_count'), 'Order ID count');
-    assert.equal(readerTitle('customer_id_count distinct'), 'Distinct customer ID count');
+    assert.equal(readerTitle('order_id_count'), 'Order count');
+    assert.equal(readerTitle('customer_id_count distinct'), 'Distinct customer count');
+    assert.equal(readerTitle('id_count'), 'ID count');
     assert.equal(readerTitle('order_ts_max'), 'Latest order time');
     assert.equal(readerTitle('signup_date_min'), 'First signup date');
     assert.equal(readerTitle('Freight_sum'), 'Freight');

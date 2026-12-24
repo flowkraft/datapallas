@@ -135,9 +135,8 @@ class CubeCountrySalesDashboardTest {
 	 *
 	 * <p>The chart's {@code dslConfig} is the chart DSL's own shape, which is the shape the canvas
 	 * writes: a {@code data} block with the column the bars are labelled by and one dataset per
-	 * column plotted, and the title where Chart.js keeps it. Written any other way - {@code title},
-	 * {@code xField}, {@code yFields} - the names fall into the options map, Chart.js ignores them,
-	 * and the chart is drawn with no dataset at all: labels on an empty axis (D3).
+	 * column plotted. Written any other way - {@code xField}, {@code yFields} - the chart is drawn
+	 * with no dataset at all: labels on an empty axis (D3). Its title is the widget's, as every other's.
 	 */
 	private static List<Map<String, Object>> canvas(boolean bound) throws Exception {
 		return List.of(
@@ -150,15 +149,9 @@ class CubeCountrySalesDashboardTest {
 						3, 1, 3, 2),
 				widget("w-orders-channel", "chart",
 						selection(List.of("Channel"), List.of("Orders"), bound),
-						ordered("chartTitle", "Orders by Channel", "xFields", List.of("Channel"),
-								"yFields", List.of("Orders"),
-								"dslConfig", ordered("type", "bar",
-										"data", ordered("labelField", "Channel",
-												"datasets", List.of(ordered("field", "Orders",
-														"label", "Orders"))),
-										"options", ordered("plugins", ordered("title",
-												ordered("display", true,
-														"text", "Orders by Channel"))))),
+						ordered("widgetTitle", "Orders by Channel", "dslConfig", ordered("type", "bar",
+								"data", ordered("labelField", "Channel",
+										"datasets", List.of(ordered("field", "Orders", "label", "Orders"))))),
 						0, 3, 6, 4),
 				widget("w-net-category", "tabulator",
 						selection(List.of("Category"), List.of("NetSales"), bound),
@@ -399,7 +392,7 @@ class CubeCountrySalesDashboardTest {
 					"Germany's net sales");
 			assertEquals(3508.0, money(germany, "value_units_units", "Units"), 0.5, "Germany's units");
 			assertEquals(Map.of("Web", 295.0, "Mobile App", 164.0, "Marketplace", 94.0, "Phone", 43.0),
-					breakdown(germany, "chart_channel_channel", "Channel", "Orders"),
+					breakdown(germany, "chart_orders-channel", "Channel", "Orders"),
 					"Germany's orders, by channel");
 			// Story 23's eight Germany rows, the same eight the Revenue Mix hint answers.
 			Map<String, Double> categories = breakdown(germany, "tabulator_net-category",
@@ -416,7 +409,7 @@ class CubeCountrySalesDashboardTest {
 					"the whole shop's net sales");
 			assertEquals(14438.0, money(all, "value_units_units", "Units"), 0.5, "the whole shop's units");
 			assertEquals(Map.of("Web", 1141.0, "Mobile App", 683.0, "Marketplace", 390.0, "Phone", 182.0),
-					breakdown(all, "chart_channel_channel", "Channel", "Orders"),
+					breakdown(all, "chart_orders-channel", "Channel", "Orders"),
 					"every order, by channel");
 
 			// The question every real dashboard gets asked: All is more than the countries add up
@@ -460,17 +453,14 @@ class CubeCountrySalesDashboardTest {
 		// with, plots a column the widget's SQL really returned - so there is something to draw.
 		assertChartsPlotColumnsTheirSqlReturns(shipped(REPORT_ID + "-chart-config.groovy"), reported);
 
-		// And the reader is told what they are looking at, where Chart.js looks for it.
-		ChartOptions chart = ChartOptionsParser
-				.parseGroovyChartDslCode(shipped(REPORT_ID + "-chart-config.groovy"))
-				.getNamedOptions().get("chart_channel_channel");
-		assertEquals("Orders by Channel", titleOf(chart), String.valueOf(chart.getOptions()));
+		// And the reader is told what they are looking at, over the chart.
+		assertTrue(shipped(REPORT_ID + "-template.html").contains(
+				"id=\"tileTitle-chart_orders-channel\""), "the chart has a title on the page");
 
 		// The negative half, and the defect the owner met: `title`, `xField` and `yFields` are not
-		// chart DSL keywords, so they fall into the options map where Chart.js ignores them and the
-		// chart is built with no dataset at all - four channel names on an empty 0-1 axis. This is
-		// the assertion that would have caught it.
-		String asItWasShipped = "chart('chart_channel_channel') {\n"
+		// chart DSL keywords, so the chart is built with no dataset at all - four channel names on an
+		// empty 0-1 axis. This is the assertion that would have caught it.
+		String asItWasShipped = "chart('chart_orders-channel') {\n"
 				+ "  type 'bar'\n"
 				+ "  title 'Orders by Channel'\n"
 				+ "  xField 'Channel'\n"
@@ -517,16 +507,6 @@ class CubeCountrySalesDashboardTest {
 					componentId + " labels its bars by '" + chart.getLabelField()
 							+ "', which its SQL does not return: " + columns);
 		}
-	}
-
-	/** A chart's title, where Chart.js keeps it: {@code options.plugins.title.text}. */
-	@SuppressWarnings("unchecked")
-	private static String titleOf(ChartOptions chart) {
-		Object plugins = chart.getOptions().get("plugins");
-		if (!(plugins instanceof Map<?, ?> pluginsMap)) return "";
-		Object title = ((Map<String, Object>) pluginsMap).get("title");
-		if (!(title instanceof Map<?, ?> titleMap)) return "";
-		return String.valueOf(((Map<String, Object>) titleMap).get("text"));
 	}
 
 	// ── The two paths ────────────────────────────────────────────────────────────

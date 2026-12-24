@@ -56,7 +56,7 @@ export function ListSetting({ id, label, value, options, onChange, children }: {
 export function ColumnSetting({ id, label, value, columns, others = [], none, onChange, children }: {
   id: string; label: string; value: string | undefined;
   columns: ColumnSchema[];
-  /** Columns that can be chosen too and are seldom the right ones: they come after the others. */
+  /** Columns that can be chosen too and are seldom the right ones: they come after the others, and are no reason to ask. */
   others?: ColumnSchema[];
   /** What no column at all means, for a setting that can do without. */
   none?: string;
@@ -64,7 +64,8 @@ export function ColumnSetting({ id, label, value, columns, others = [], none, on
 }) {
   const all = [...columns, ...others].map((c) => c.columnName);
   const isGone = !!value && !all.includes(value);
-  if (!children && none === undefined && (value ? all.length === 1 && !isGone : all.length === 0)) return null;
+  const isOnlyOne = columns.length > 0 ? columns.length === 1 && value === columns[0].columnName : all.length === 1 && value === all[0];
+  if (!children && none === undefined && (value ? isOnlyOne : all.length === 0)) return null;
   const option = (name: string) => <option key={name} value={name}>{name}</option>;
   return (
     <Setting id={id} label={label} problem={isGone ? "Not in the data any more" : undefined}>
@@ -132,6 +133,25 @@ export function ButtonsSetting<V extends string>({ id, label, value, options, on
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Two or three choices as small pictures, inside the line of another setting. Each button is `<id>-<value>`. */
+export function IconButtons({ id, label, value, options, onChange }: {
+  id: string; label: string; value: string; options: readonly { value: string; label: string; Icon: ComponentType<{ className?: string }> }[]; onChange: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} title={label} className="flex shrink-0 rounded-md bg-base-200 p-0.5">
+      {options.map(({ value: v, label: name, Icon }) => (
+        <button
+          key={v} id={`${id}-${v}`} type="button" title={name} aria-label={name} aria-pressed={value === v} onClick={() => onChange(v)}
+          className={`rounded p-1 transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+            value === v ? "bg-base-100 text-base-content shadow-sm" : "text-base-content/40 hover:text-base-content"}`}
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </button>
+      ))}
     </div>
   );
 }
@@ -213,7 +233,7 @@ export interface Choice {
  *  that is pointed at, else of the one that is picked and does not fit. */
 export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
   /** The start of each button's id: `<id>-<value>`. */
-  id: string; label: string; value: string; choices: Choice[]; columns: 4 | 5; onPick: (value: string) => void;
+  id: string; label: string; value: string; choices: Choice[]; columns: 5 | 6; onPick: (value: string) => void;
 }) {
   const [asked, setAsked] = useState("");
   const line = useId();
@@ -221,7 +241,7 @@ export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
   const says = at?.needs ? `${at.label} needs ${at.needs}` : asked && at?.best ? `${at.label} fits this data best` : "";
   return (
     <div role="group" aria-label={label}>
-      <div className={`grid gap-0.5 ${columns === 5 ? "grid-cols-5" : "grid-cols-4"}`} onMouseLeave={() => setAsked("")}>
+      <div className={`grid gap-0.5 ${columns === 5 ? "grid-cols-5 text-[11px]" : "grid-cols-6 text-[10px]"}`} onMouseLeave={() => setAsked("")}>
         {choices.map(({ value: v, label: name, Icon, needs, best }) => {
           const picked = v === value;
           return (
@@ -230,7 +250,7 @@ export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
               aria-describedby={needs || best ? `${line}-${v}` : undefined}
               onMouseEnter={() => setAsked(v)} onFocus={() => setAsked(v)} onBlur={() => setAsked("")}
               onClick={() => { if (!needs) onPick(v); else setAsked(v); }}
-              className={`relative flex flex-col items-center gap-0.5 rounded-md border px-1 py-1.5 text-[11px] leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
+              className={`relative flex flex-col items-center gap-0.5 rounded-md border py-1.5 leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-primary/60 ${
                 picked ? "border-primary/30 bg-primary/10 text-primary"
                   : needs ? "cursor-not-allowed border-transparent text-base-content/30"
                     : "border-transparent text-base-content/70 hover:bg-base-200 hover:text-base-content"}`}
@@ -243,7 +263,7 @@ export function ChoiceGrid({ id, label, value, choices, columns, onPick }: {
           );
         })}
       </div>
-      <p aria-hidden="true" className="h-4 truncate px-1 text-[11px] text-base-content/60">{says}</p>
+      <p aria-hidden="true" className="-mb-2 h-4 truncate px-1 text-[11px] text-base-content/60">{says}</p>
     </div>
   );
 }

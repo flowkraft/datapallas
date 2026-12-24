@@ -84,6 +84,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Revenue mix by channel",
           "dslConfig": {
             "type": "pie",
             "currency": "EUR",
@@ -95,18 +96,8 @@
                   "label": "Revenue"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Revenue mix by channel"
-                }
-              }
             }
-          },
-          "grouped": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -208,6 +199,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Average order value per channel",
           "dslConfig": {
             "type": "bar",
             "currency": "EUR",
@@ -219,18 +211,8 @@
                 }
               ],
               "labelField": "channel"
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Average order value per channel"
-                }
-              }
             }
-          },
-          "grouped": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -283,6 +265,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Channel share of orders per month",
           "dslConfig": {
             "type": "area",
             "data": {
@@ -294,18 +277,8 @@
                 }
               ],
               "seriesField": "channel"
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Channel share of orders per month"
-                }
-              }
             }
-          },
-          "series": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -388,15 +361,12 @@
               "seriesField": "category"
             }
           },
-          "grouped": true,
-          "series": true,
           "sourceField": "channel",
           "_auto_sourceField": true,
           "targetField": "category",
           "_auto_targetField": true,
           "field": "revenue",
-          "_auto_field": true,
-          "userPicked": true
+          "_auto_field": true
         },
         "columns": [
           {

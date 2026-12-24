@@ -275,10 +275,10 @@ ORDER BY deals DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Open deals by stage, any close date',
         dslConfig: {
           type: 'funnel',
           data: { labelField: 'stage', datasets: [{ field: 'deals', label: 'Deals' }] },
-          options: { plugins: { title: { display: true, text: 'Open deals by stage, any close date' } } },
         },
       },
       dsl: `chart {
@@ -292,19 +292,11 @@ ORDER BY deals DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Open deals by stage, any close date'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up deals by stage',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -344,15 +336,10 @@ ORDER BY win_rate_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Win rate by lead source',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'lead_source', datasets: [{ field: 'win_rate_pct', label: 'Win rate %' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Win rate by lead source' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -366,22 +353,11 @@ ORDER BY win_rate_pct DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Win rate by lead source'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up win rate by lead source',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

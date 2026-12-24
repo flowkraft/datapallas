@@ -222,16 +222,11 @@ ORDER BY capacity_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Space used by warehouse, % of capacity',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'warehouse', datasets: [{ field: 'capacity_pct', label: '% of capacity' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Space used by warehouse, % of capacity' },
-              legend: { display: false },
-            },
-            scales: { y: { suggestedMax: 100 } },
-          },
+          options: { scales: { y: { suggestedMax: 100 } } },
         },
       },
       dsl: `chart {
@@ -246,15 +241,6 @@ ORDER BY capacity_pct DESC`,
     }
   }
   options {
-    plugins {
-      title {
-        display true
-        text 'Space used by warehouse, % of capacity'
-      }
-      legend {
-        display false
-      }
-    }
     scales {
       y {
         suggestedMax 100
@@ -265,7 +251,7 @@ ORDER BY capacity_pct DESC`,
 `,
       shot: {
         title: 'Set up space used by warehouse',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -309,16 +295,11 @@ LIMIT 10`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Slow movers by value, no sale in 90 days',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'product', datasets: [{ field: 'stuck_value', label: 'Value stuck' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Slow movers by value, no sale in 90 days' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -333,22 +314,11 @@ LIMIT 10`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Slow movers by value, no sale in 90 days'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up slow movers by value',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

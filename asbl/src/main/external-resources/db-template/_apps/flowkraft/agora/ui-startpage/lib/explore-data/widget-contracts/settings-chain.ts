@@ -19,10 +19,10 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Subtitle", control: "inputWidgetSubtitle", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.widgetSubtitle" },
   { label: "When there is no data, say", control: "inputNoDataMessage", option: "none: the Canvas and the page write it", dsl: "none: it belongs to the widget", backend: "displayConfig.noDataMessage" },
   // The same four in every widget that writes numbers and in a column of a table: `selectGaugeFormat`, rb-gauge format.
-  { label: "Number format", control: "selectChartFormat", option: "rb-chart format", dsl: "format", backend: "ChartOptions.format" },
-  { label: "Currency", control: "selectChartCurrency", option: "rb-chart currency", dsl: "currency", backend: "ChartOptions.currency" },
-  { label: "Decimals", control: "inputChartDecimals", option: "rb-chart decimals", dsl: "decimals", backend: "ChartOptions.decimals" },
-  { label: "Short numbers (1.2K)", control: "chkChartCompact", option: "rb-chart compact", dsl: "compact", backend: "ChartOptions.compact" },
+  { label: "Number format", control: "selectChartFormat", option: "rb-chart format", dsl: "format", backend: "ChartOptions.settings.format" },
+  { label: "Currency", control: "selectChartCurrency", option: "rb-chart currency", dsl: "currency", backend: "ChartOptions.settings.currency" },
+  { label: "Decimals", control: "inputChartDecimals", option: "rb-chart decimals", dsl: "decimals", backend: "ChartOptions.settings.decimals" },
+  { label: "Short numbers (1.2K)", control: "chkChartCompact", option: "rb-chart compact", dsl: "compact", backend: "ChartOptions.settings.compact" },
   // Around the number of a tile only: `inputGaugeSuffix`, rb-gauge suffix.
   { label: "Prefix", control: "inputValuePrefix", option: "rb-value prefix", dsl: "prefix", backend: "ValueOptions.prefix" },
   { label: "Suffix", control: "inputValueSuffix", option: "rb-value suffix", dsl: "suffix", backend: "ValueOptions.suffix" },
@@ -34,7 +34,18 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   { label: "Higher is worse", control: "chkTrendHigherIsWorse", option: "rb-trend higherIsWorse", dsl: "higherIsWorse", backend: "TrendOptions.higherIsWorse" },
   { label: "Goal", control: "inputProgressGoal", option: "rb-progress goal", dsl: "goal", backend: "ProgressOptions.goal" },
   { label: "Goal from", control: "selectProgressGoalField", option: "rb-progress goalField", dsl: "goalField", backend: "ProgressOptions.goalField" },
-  { label: "Colors", control: "btnChartPalette-*", option: "rb-chart palette", dsl: "palette", backend: "ChartOptions.palette" },
-  { label: "Show the top", control: "inputChartTopN", option: "rb-chart options.rbTopN", dsl: "options { rbTopN }", backend: "ChartOptions.options" },
-  { label: "Data labels", control: "chkChartLabels", option: "rb-chart options.plugins.rbValueLabels", dsl: "options { plugins { rbValueLabels } }", backend: "ChartOptions.options" },
+  { label: "Colors", control: "btnChartPalette-*", option: "rb-chart palette", dsl: "palette", backend: "ChartOptions.settings.palette" },
+  // Everything a chart has beside Chart.js's own options goes through one map in the backend, under the same word.
+  { label: "Order", control: "selectChartOrder", option: "rb-chart sort", dsl: "sort", backend: "ChartOptions.settings.sort" },
+  { label: "Show the top", control: "inputChartTopN", option: "rb-chart topN", dsl: "topN", backend: "ChartOptions.settings.topN" },
+  { label: "Add up the rest as Other", control: "chkChartOthers", option: "rb-chart others", dsl: "others", backend: "ChartOptions.settings.others" },
+  { label: "Stacked", control: "btnChartStacked-*", option: "rb-chart stacked", dsl: "stacked", backend: "ChartOptions.settings.stacked" },
+  { label: "Write the numbers on the chart", control: "chkChartLabels", option: "rb-chart valueLabels", dsl: "valueLabels", backend: "ChartOptions.settings.valueLabels" },
+  { label: "Goal", control: "inputChartGoal", option: "rb-chart goal", dsl: "goal", backend: "ChartOptions.settings.goal" },
+  { label: "Goal from", control: "selectChartGoalField", option: "rb-chart goalField", dsl: "goalField", backend: "ChartOptions.settings.goalField" },
+  // What Chart.js has a word for keeps it.
+  { label: "X axis title", control: "inputChartXTitle", option: "rb-chart options.scales.x.title", dsl: "options { scales { x { title { text } } } }", backend: "ChartOptions.options" },
+  { label: "Axis minimum", control: "inputChartAxisMin", option: "rb-chart options.scales.y.min", dsl: "options { scales { y { min } } }", backend: "ChartOptions.options" },
+  { label: "Legend", control: "selectChartLegend", option: "rb-chart options.plugins.legend", dsl: "options { plugins { legend { position } } }", backend: "ChartOptions.options" },
+  { label: "Clicks filter the dashboard", control: "chkChartClicksFilter", option: "rb-chart clicksFilter", dsl: "clicksFilter", backend: "ChartOptions.settings.clicksFilter" },
 ];

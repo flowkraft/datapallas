@@ -118,6 +118,7 @@
           "sql": "SELECT CASE ch.change_type\n         WHEN 'new' THEN 'New'\n         WHEN 'expansion' THEN 'Expansion'\n         WHEN 'reactivation' THEN 'Reactivation'\n         WHEN 'contraction' THEN 'Contraction'\n         ELSE 'Churn' END AS movement,\n       round(sum(ch.mrr_delta), 2) AS mrr_delta\nFROM dash_demo.subscription_changes ch\nJOIN dash_demo.subscriptions s ON s.subscription_id = ch.subscription_id\nWHERE ch.change_date > (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 12 MONTH\n  AND s.plan IN (${plan})\nGROUP BY movement\nORDER BY CASE movement\n           WHEN 'New' THEN 1\n           WHEN 'Expansion' THEN 2\n           WHEN 'Reactivation' THEN 3\n           WHEN 'Contraction' THEN 4\n           ELSE 5 END"
         },
         "displayConfig": {
+          "widgetTitle": "MRR movement over the last 12 months",
           "dslConfig": {
             "type": "waterfall",
             "currency": "EUR",
@@ -129,14 +130,6 @@
                   "label": "MRR movement"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "MRR movement over the last 12 months"
-                }
-              }
             }
           }
         },
@@ -189,6 +182,7 @@
           "generatedSql": "SELECT \"cancel_reason\", COUNT(\"subscription_id\") AS \"subscription_id_count\"\nFROM \"dash_demo\".\"subscriptions\"\nWHERE \"status\" = 'cancelled'\n  AND \"plan\" IN (${plan})\nGROUP BY \"cancel_reason\"\nORDER BY COUNT(\"subscription_id\") DESC\nLIMIT 500"
         },
         "displayConfig": {
+          "widgetTitle": "Churn reasons",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -199,17 +193,6 @@
                   "label": "Subscribers"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Churn reasons"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },
@@ -230,6 +213,7 @@
           "sql": "WITH months AS (\n  SELECT CAST(date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - to_months(CAST(g.i AS INTEGER)) AS DATE) AS month\n  FROM generate_series(0, 11) AS g(i)\n),\nmonth_end AS (\n  SELECT month,\n         CAST(least(month + to_months(1) - to_days(1), (SELECT a.as_of FROM dash_demo.as_of a)) AS DATE) AS read_at\n  FROM months\n)\nSELECT strftime(m.month, '%Y-%m') AS month,\n       s.plan AS plan,\n       round(sum(s.mrr), 2) AS mrr\nFROM month_end m\nJOIN dash_demo.subscriptions s\n  ON s.start_date <= m.read_at\n AND (s.cancel_date IS NULL OR s.cancel_date > m.read_at)\nWHERE true\n  AND s.plan IN (${plan})\nGROUP BY m.month, s.plan\nORDER BY m.month, s.plan"
         },
         "displayConfig": {
+          "widgetTitle": "MRR by plan",
           "dslConfig": {
             "type": "area",
             "currency": "EUR",
@@ -242,14 +226,6 @@
                   "label": "MRR"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "MRR by plan"
-                }
-              }
             }
           }
         },

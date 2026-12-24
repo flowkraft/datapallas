@@ -39,7 +39,6 @@ import com.flowkraft.queries.SqlOptionRows;
 import com.flowkraft.queries.WidgetLimits;
 import com.flowkraft.queries.services.QueriesService;
 import com.flowkraft.reporting.dtos.ReportFullConfigDto;
-import com.flowkraft.reporting.dsl.chart.ChartOptions;
 import com.flowkraft.reporting.dsl.chart.ChartOptionsParser;
 import com.sourcekraft.documentburster.common.db.DatabaseConnectionManager;
 import com.sourcekraft.documentburster.common.db.ReportDataResult;
@@ -409,11 +408,11 @@ public class ReportingService {
 			var opts = ChartOptionsParser.parseGroovyChartDslCode(dslContent);
 			log.debug("Chart DSL parsed successfully, opts=" + (opts != null ? "not null" : "null"));
 			if (opts != null) {
-				config.chartOptions = chartSettings(opts);
+				config.chartOptions = opts.toConfigMap();
 				// Extract named blocks for aggregator reports
 				if (opts.getNamedOptions() != null && !opts.getNamedOptions().isEmpty()) {
 					config.namedChartOptions = new HashMap<>();
-					opts.getNamedOptions().forEach((id, chart) -> config.namedChartOptions.put(id, chartSettings(chart)));
+					opts.getNamedOptions().forEach((id, chart) -> config.namedChartOptions.put(id, chart.toConfigMap()));
 				}
 				// hasChart is true when unnamed options or named blocks exist
 				config.hasChart = !config.chartOptions.isEmpty()
@@ -875,24 +874,6 @@ public class ReportingService {
 
 		result.data = new ArrayList<>(rows);
 		return result;
-	}
-
-	/** The settings of one chart, as {@code <rb-chart>} reads them: what its DSL says, and nothing for what it leaves out. */
-	private static Map<String, Object> chartSettings(ChartOptions chart) {
-		Map<String, Object> out = new HashMap<>();
-		out.put("type", chart.getType());
-		out.put("labelField", chart.getLabelField());
-		out.put("seriesField", chart.getSeriesField());
-		out.put("options", chart.getOptions());
-		out.put("datasets", chart.getDatasets());
-		out.put("clicksFilter", chart.getClicksFilter());
-		out.put("palette", chart.getPalette());
-		out.put("format", chart.getFormat());
-		out.put("currency", chart.getCurrency());
-		out.put("decimals", chart.getDecimals());
-		out.put("compact", chart.getCompact());
-		out.values().removeIf(said -> said == null || said.equals("") || said.equals(Map.of()) || said.equals(List.of()));
-		return out;
 	}
 
 	/** Compare two values — tries numeric first, falls back to string */

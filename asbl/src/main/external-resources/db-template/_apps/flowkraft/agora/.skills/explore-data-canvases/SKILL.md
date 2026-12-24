@@ -60,9 +60,6 @@ And I look at a real widget of the kind I need, in the user's own canvas (`get`)
 the nearest one and change what differs, instead of writing one from memory.
 
 **Traps the types do not show:**
-- **The type I choose holds only with `displayConfig.userPicked: true`** (the palette's click sets it). Without it the
-  page picks the type itself from the widget's first result and saves that, so what I made one kind can come back as
-  another.
 - **Some settings are read by the component that draws, whose code is not here** (most of a chart's `dslConfig.options`).
   The names and values the panel writes are the real ones, also where no file in `widgets/` speaks of them.
 - **A percent is a fraction:** 0.73 reads 73%. A gauge's `min`, `max` and bands are then fractions too, as in the demos.

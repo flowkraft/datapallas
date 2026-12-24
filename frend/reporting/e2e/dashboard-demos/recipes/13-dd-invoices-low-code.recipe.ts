@@ -251,23 +251,21 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Billed per month by status',
         dslConfig: {
           type: 'bar',
           currency: 'EUR',
+          stacked: true,
           data: {
             labelField: 'IssuedAt',
             seriesField: 'Status',
             datasets: [{ field: 'Billed', label: 'Billed' }],
           },
-          options: {
-            plugins: { title: { display: true, text: 'Billed per month by status' } },
-            scales: { x: { stacked: true }, y: { stacked: true } },
-          },
         },
       },
       shot: {
         title: 'Set up billed per month by status',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, series, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type, axes and series with the pickers.',
       },
     },
     {
@@ -312,20 +310,18 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Billed by source: trade orders vs Care plans',
         dslConfig: {
           type: 'doughnut',
           data: {
             labelField: 'source',
             datasets: [{ field: 'billed_sum_pct', label: 'Share of billing %' }],
           },
-          options: {
-            plugins: { title: { display: true, text: 'Billed by source: trade orders vs Care plans' } },
-          },
         },
       },
       shot: {
         title: 'Set up billed by source',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, series, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type, axes and series with the pickers.',
       },
     },
     {
@@ -367,21 +363,16 @@ WHERE date_trunc('month', p.paid_date) = date_trunc('month', (SELECT a.as_of FRO
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Top 10 customers by billed amount',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'Customer', datasets: [{ field: 'Billed', label: 'Billed' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Top 10 customers by billed amount' },
-              legend: { display: false },
-            },
-          },
         },
       },
       shot: {
         title: 'Set up top 10 customers by billed',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, series, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type, axes and series with the pickers.',
       },
     },
     {

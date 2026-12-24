@@ -270,12 +270,10 @@ ORDER BY late_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Late % by carrier',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'carrier', datasets: [{ field: 'late_pct', label: 'Late %' }] },
-          options: {
-            plugins: { title: { display: true, text: 'Late % by carrier' }, legend: { display: false } },
-          },
         },
       },
       dsl: `chart {
@@ -289,22 +287,11 @@ ORDER BY late_pct DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Late % by carrier'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up late by carrier',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -344,13 +331,13 @@ ORDER BY o.carrier, delivery_days`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Delivery days by carrier',
         dslConfig: {
           type: 'boxplot',
           data: {
             labelField: 'carrier',
             datasets: [{ field: 'delivery_days', label: 'Days to deliver' }],
           },
-          options: { plugins: { title: { display: true, text: 'Delivery days by carrier' } } },
         },
       },
       dsl: `chart {
@@ -364,19 +351,11 @@ ORDER BY o.carrier, delivery_days`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Delivery days by carrier'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up boxplot delivery days by carrier',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

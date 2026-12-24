@@ -107,9 +107,11 @@
           "sql": "SELECT strftime(pl.period_month, '%Y-%m') AS month,\n       d.name AS department,\n       round(sum(pl.gross_pay + pl.employer_taxes + pl.benefits), 2) AS total_cost\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE true\n  AND d.name IN (${department})\nGROUP BY month, department\nORDER BY month, department"
         },
         "displayConfig": {
+          "widgetTitle": "Cost per month by department",
           "dslConfig": {
             "type": "bar",
             "currency": "EUR",
+            "stacked": true,
             "data": {
               "labelField": "month",
               "seriesField": "department",
@@ -119,22 +121,6 @@
                   "label": "Cost"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Cost per month by department"
-                }
-              },
-              "scales": {
-                "x": {
-                  "stacked": true
-                },
-                "y": {
-                  "stacked": true
-                }
-              }
             }
           }
         },
@@ -155,6 +141,7 @@
           "sql": "WITH scope AS (\n  SELECT pl.base_pay AS base_pay,\n         pl.bonus AS bonus,\n         pl.overtime_pay AS overtime_pay,\n         pl.employer_taxes AS employer_taxes,\n         pl.benefits AS benefits\n  FROM dash_demo.payroll_lines pl\n  JOIN dash_demo.employees e ON e.employee_id = pl.employee_id\n  JOIN dash_demo.departments d ON d.department_id = e.department_id\n  WHERE true\n    AND strftime(pl.period_month, '%Y-%m') = ${period}\n    AND d.name IN (${department})\n),\ntotals AS (\n  SELECT round(sum(base_pay), 2) AS base_pay,\n         round(sum(bonus), 2) AS bonus,\n         round(sum(overtime_pay), 2) AS overtime_pay,\n         round(sum(employer_taxes), 2) AS employer_taxes,\n         round(sum(benefits), 2) AS benefits\n  FROM scope\n)\nSELECT component, amount\nFROM (SELECT 1 AS ord, 'Base pay' AS component, base_pay AS amount FROM totals\n      UNION ALL SELECT 2, 'Bonus', bonus FROM totals\n      UNION ALL SELECT 3, 'Overtime', overtime_pay FROM totals\n      UNION ALL SELECT 4, 'Employer taxes', employer_taxes FROM totals\n      UNION ALL SELECT 5, 'Benefits', benefits FROM totals)\nORDER BY ord"
         },
         "displayConfig": {
+          "widgetTitle": "What the cost is made of",
           "dslConfig": {
             "type": "doughnut",
             "currency": "EUR",
@@ -166,14 +153,6 @@
                   "label": "Amount"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "What the cost is made of"
-                }
-              }
             }
           }
         },
@@ -194,6 +173,7 @@
           "sql": "SELECT strftime(pl.period_month, '%Y-%m') AS month,\n       round(sum(pl.overtime_hours), 1) AS overtime_hours\nFROM dash_demo.payroll_lines pl\nJOIN dash_demo.employees e ON e.employee_id = pl.employee_id\nJOIN dash_demo.departments d ON d.department_id = e.department_id\nWHERE d.name = 'Warehouse'\nGROUP BY month\nORDER BY month"
         },
         "displayConfig": {
+          "widgetTitle": "Warehouse overtime hours per month",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -204,17 +184,6 @@
                   "label": "Overtime hours"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Warehouse overtime hours per month"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

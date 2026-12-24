@@ -73,7 +73,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Headcount"
         },
         "columns": [
@@ -128,7 +127,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Hires YTD"
         },
         "columns": [
@@ -183,7 +181,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Leavers YTD"
         },
         "columns": [
@@ -228,6 +225,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Headcount over time",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -238,20 +236,8 @@
                   "label": "Headcount"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Headcount over time"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -308,20 +294,9 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Attrition a year, over the 33 months (leavers in brackets)",
           "dslConfig": {
-            "type": "bar",
-            "options": {
-              "indexAxis": "y",
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Attrition a year, over the 33 months (leavers in brackets)"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
-            },
+            "type": "row",
             "data": {
               "labelField": "department",
               "datasets": [
@@ -331,8 +306,7 @@
                 }
               ]
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -389,6 +363,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Salary by level: Customer Support against everyone else",
           "dslConfig": {
             "type": "boxplot",
             "currency": "EUR",
@@ -400,17 +375,8 @@
                   "label": "Base salary"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Salary by level: Customer Support against everyone else"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -467,6 +433,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "How long people have stayed",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -477,20 +444,8 @@
                   "label": "People"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "How long people have stayed"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {

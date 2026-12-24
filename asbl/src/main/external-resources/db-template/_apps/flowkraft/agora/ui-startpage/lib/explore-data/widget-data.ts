@@ -40,6 +40,24 @@ export function isAggregated(dataSource: DataSource | null | undefined): boolean
   return query.kind === "cube" || (query.summarize?.length ?? 0) > 0 || (query.groupBy?.length ?? 0) > 0;
 }
 
+/** How fine a question groups its dates, by column. A cube says it in the names it was asked for. */
+function bucketsOf(query: VisualQuery | undefined): Record<string, TimeBucket | undefined> {
+  const buckets = query?.kind === "cube" ? query.cubeSelection?.granularities : query?.groupByBuckets;
+  return (buckets as Record<string, TimeBucket> | undefined) ?? {};
+}
+
+/** True when the question says in which order its rows come. Without a word about it a database may answer them in another
+ *  order each time. */
+export function isSorted(dataSource: DataSource | null | undefined): boolean {
+  const query = visualQueryOf(dataSource);
+  if (query) return (query.kind === "cube" ? query.cubeSelection?.order ?? [] : query.sort ?? []).length > 0;
+  if (dataSource?.mode === "script") return /\border\s+by\b|\.sort\b/i.test(dataSource.script ?? "");
+  // The order inside a window or a subquery is none of the rows.
+  let sql = dataSource?.sql ?? "";
+  for (let outer = ""; outer !== sql; ) { outer = sql; sql = sql.replace(/\([^()]*\)/g, ""); }
+  return /\border\s+by\b/i.test(sql);
+}
+
 /** The columns a question can use: the table's own and the ones the question works out for itself. */
 export function sourceColumnsOf(table: TableSchema | null | undefined, query: VisualQuery | undefined): ColumnSchema[] {
   if (!table || query?.kind === "cube") return [];
@@ -125,12 +143,9 @@ function shapeOf(columns: ColumnSchema[], query: VisualQuery | undefined, table:
     .filter((n) => !places.includes(n));
   const measures = split.measures.map((c) => c.columnName)
     .filter((n) => !dims.includes(n) && !places.includes(n) && !(groups.length === 0 && isIdColumn(n, table ?? undefined)));
-  // A cube says how fine its dates are in the names it was asked for.
-  const buckets = query?.kind === "cube"
-    ? query.cubeSelection?.granularities as Record<string, TimeBucket> | undefined
-    : query?.groupByBuckets;
+  const buckets = bucketsOf(query);
   const kindOf = (name: string): DataShape["dims"][number] => {
-    const bucket = buckets?.[name];
+    const bucket = buckets[name];
     if (bucket) return isTemporalExtraction(bucket) ? { name, kind: "category-low", isExtraction: true } : { name, kind: "temporal" };
     const kind = classifyColumn(named(columns, name)!);
     // Free text that a question groups by is a list of names like any other.
@@ -180,11 +195,15 @@ export interface WidgetFacts {
   cardinality: CardinalityMap;
   /** The columns that are a part of a date (day of the week, month of the year): names, not a time line. */
   extractions: Set<string>;
+  /** How fine the question groups its dates, by column. */
+  buckets: Record<string, TimeBucket | undefined>;
   /** The rows of the answer, none before it is there. */
   rows: Record<string, unknown>[];
   /** How many rows the question has; undefined before it ran. */
   rowCount: number | undefined;
   isAggregated: boolean | undefined;
+  /** True when the question puts its rows in an order. */
+  isSorted: boolean;
 }
 
 /** False when these rows answer another question than the one the widget has these columns from. */
@@ -225,8 +244,10 @@ export function factsOf(
     shape,
     cardinality: countValues(rows, counted),
     extractions: new Set(shape.dims.filter((d) => d.isExtraction).map((d) => d.name)),
+    buckets: bucketsOf(visualQueryOf(dataSource)),
     rows: rows?.data ?? [],
     rowCount: result?.data?.length === 0 ? 0 : rows?.totalRows,
     isAggregated: aggregated,
+    isSorted: isSorted(dataSource),
   };
 }

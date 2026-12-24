@@ -221,23 +221,22 @@ ORDER BY month, department`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Cost per month by department',
         dslConfig: {
           type: 'bar',
           currency: 'EUR',
+          stacked: true,
           data: {
             labelField: 'month',
             seriesField: 'department',
             datasets: [{ field: 'total_cost', label: 'Cost' }],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'Cost per month by department' } },
-            scales: { x: { stacked: true }, y: { stacked: true } },
           },
         },
       },
       dsl: `chart {
   type 'bar'
   currency 'EUR'
+  stacked true
   data {
     labelField 'month'
     seriesField 'department'
@@ -248,27 +247,11 @@ ORDER BY month, department`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Cost per month by department'
-      }
-    }
-    scales {
-      x {
-        stacked true
-      }
-      y {
-        stacked true
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up cost per month by department',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -328,11 +311,11 @@ ORDER BY ord`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'What the cost is made of',
         dslConfig: {
           type: 'doughnut',
           currency: 'EUR',
           data: { labelField: 'component', datasets: [{ field: 'amount', label: 'Amount' }] },
-          options: { plugins: { title: { display: true, text: 'What the cost is made of' } } },
         },
       },
       dsl: `chart {
@@ -347,19 +330,11 @@ ORDER BY ord`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'What the cost is made of'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up cost components',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -399,15 +374,10 @@ ORDER BY month`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Warehouse overtime hours per month',
         dslConfig: {
           type: 'line',
           data: { labelField: 'month', datasets: [{ field: 'overtime_hours', label: 'Overtime hours' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Warehouse overtime hours per month' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -421,22 +391,11 @@ ORDER BY month`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Warehouse overtime hours per month'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up warehouse overtime hours',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

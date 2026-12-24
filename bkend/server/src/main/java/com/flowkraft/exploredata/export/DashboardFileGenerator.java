@@ -828,7 +828,6 @@ public class DashboardFileGenerator {
         // Primary: field/table name derived from data binding — most precise
         String raw = switch (type) {
             case "value"       -> strOr(dc, "field",        "");
-            case "chart"       -> { List<String> f = listOfStr(dc, "xFields");   yield f.isEmpty() ? "" : f.get(0); }
             case "tabulator"   -> visualQueryTable(widget);
             case "pivot"       -> { List<String> r = listOfStr(dc, "pivotRows"); yield r.isEmpty() ? "" : r.get(0); }
             case "slicer" -> slicerField(widget);
@@ -841,7 +840,6 @@ public class DashboardFileGenerator {
         // Fallback: user-provided title/label — semantic because the user chose it
         String label = switch (type) {
             case "value"       -> strOr(dc, "widgetTitle",     "");
-            case "chart"       -> strOr(dc, "chartTitle",      "");
             case "slicer" -> slicerLabel(widget);
             case "gauge"       -> strOr(dc, "widgetTitle",     "");
             case "trend"       -> strOr(dc, "widgetTitle",     "");

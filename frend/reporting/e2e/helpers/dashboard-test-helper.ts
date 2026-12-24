@@ -258,7 +258,6 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   let raw = '';
   switch (type) {
     case 'value':       raw = (dc.field as string) ?? ''; break;
-    case 'chart':       raw = ((dc.xFields as string[]) ?? [])[0] ?? ''; break;
     case 'tabulator':   raw = w.dataSource?.visualQuery?.table ?? ''; break;
     case 'pivot':       raw = ((dc.pivotRows as string[]) ?? [])[0] ?? ''; break;
     case 'slicer': raw = slicerDsl(dc, 'field', 'filterField'); break;
@@ -271,7 +270,6 @@ function inferSemanticSlug(type: string, w: WidgetState): string {
   let label = '';
   switch (type) {
     case 'value':       label = (dc.label           as string) ?? ''; break;
-    case 'chart':       label = (dc.chartTitle      as string) ?? ''; break;
     case 'slicer': label = slicerDsl(dc, 'label', 'slicerLabel'); break;
     case 'gauge':       label = (dc.label           as string) ?? ''; break;
     case 'trend':       label = (dc.label           as string) ?? ''; break;

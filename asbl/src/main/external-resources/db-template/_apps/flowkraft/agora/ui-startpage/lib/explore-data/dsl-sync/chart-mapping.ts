@@ -17,8 +17,8 @@ export type ChartDataBlock = {
   labelField?: string;
   /** Series breakout column — chart runtime pivots reportData by this field. */
   seriesField?: string;
-  /** One per measure: its field, the name the legend gives it, and in a combo chart how it is
-   *  drawn (`type`) and on which axis (`yAxisID`, `y1` being the right one). */
+  /** One per measure: its field, the name the legend gives it, on which axis it is (`yAxisID`, `y1`
+   *  being the right one) and in a combo chart how it is drawn (`type`). */
   datasets?: { field: string; label?: string; type?: string; yAxisID?: string }[];
 };
 
@@ -27,13 +27,28 @@ export type ChartDslOptions = {
   clicksFilter?: boolean;
   type?: string;
   data?: ChartDataBlock;
+  /** Chart.js's own options, over everything `<rb-chart>` chooses by itself. */
   options?: Record<string, unknown>;
+  /** The order along the axis; without one it is the order of the rows. */
+  sort?: "largest" | "smallest" | "name";
+  /** How many of them are drawn, the first ones in that order; `others`: the rest added up as one more. */
+  topN?: number;
+  others?: boolean;
+  /** On top of each other, or each as its share of the whole. */
+  stacked?: boolean | "percent";
+  /** The numbers written on the chart. */
+  valueLabels?: boolean;
+  /** The number to reach, or the column with one for each name, drawn as a line; `goalLabel`: what it is called. */
+  goal?: number;
+  goalField?: string;
+  goalLabel?: string;
   palette?: string;
   /** How its numbers are written (`number-format.ts`); without a `format`, each line as its column's name says. */
   format?: string;
   currency?: string;
   decimals?: number;
   compact?: boolean;
+  /** The column that says how large a bubble is. */
   bubbleSizeField?: string;
   [k: string]: unknown;
 };

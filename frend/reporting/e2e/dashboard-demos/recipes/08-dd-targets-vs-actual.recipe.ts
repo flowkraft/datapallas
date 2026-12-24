@@ -262,6 +262,7 @@ ORDER BY 1`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Monthly revenue vs target',
         dslConfig: {
           type: 'combo',
           currency: 'EUR',
@@ -269,7 +270,6 @@ ORDER BY 1`,
             labelField: 'month',
             datasets: [{ field: 'actual', label: 'Actual' }, { field: 'revenue_target', label: 'Target' }],
           },
-          options: { plugins: { title: { display: true, text: 'Monthly revenue vs target' } } },
         },
       },
       dsl: `chart {
@@ -288,19 +288,11 @@ ORDER BY 1`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Monthly revenue vs target'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up monthly revenue vs target',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

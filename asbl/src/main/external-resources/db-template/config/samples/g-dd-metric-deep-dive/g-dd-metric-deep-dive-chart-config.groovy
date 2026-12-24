@@ -9,17 +9,6 @@ chart('chart_dd24-chart-metric-over-time') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'The metric over time'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 
 
@@ -31,17 +20,6 @@ chart('chart_dd24-chart-what-it-is-made-of') {
       dataset {
         field 'value'
         label 'Year to date'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'What it is made of'
-      }
-      legend {
-        display false
       }
     }
   }
@@ -59,17 +37,6 @@ chart('chart_dd24-chart-by-month-of-year') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'By month of year'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 
 
@@ -81,17 +48,6 @@ chart('chart_dd24-chart-by-country-top-10') {
       dataset {
         field 'value'
         label 'Year to date'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'By country, top 10'
-      }
-      legend {
-        display false
       }
     }
   }

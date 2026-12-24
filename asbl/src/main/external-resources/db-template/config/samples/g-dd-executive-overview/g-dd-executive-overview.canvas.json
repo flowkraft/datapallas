@@ -236,31 +236,22 @@
           "sql": "SELECT strftime(a.month, '%Y-%m') AS month,\n       round(a.revenue, 2) AS revenue,\n       round(t.revenue_target, 2) AS revenue_target\nFROM (SELECT date_trunc('month', o.order_ts) AS month, sum(o.total_amount) AS revenue\n      FROM dash_demo.orders o\n      WHERE o.status <> 'cancelled'\n        AND year(o.order_ts) = year(CAST(${year} AS DATE))\n      GROUP BY 1) a\nLEFT JOIN (SELECT s.month AS month, sum(s.revenue_target) AS revenue_target\n           FROM dash_demo.sales_targets s\n           WHERE year(s.month) = year(CAST(${year} AS DATE))\n           GROUP BY 1) t ON t.month = a.month\nORDER BY a.month"
         },
         "displayConfig": {
+          "widgetTitle": "Revenue actual vs target per month",
           "dslConfig": {
-            "type": "bar",
+            "type": "combo",
             "currency": "EUR",
             "data": {
               "labelField": "month",
               "datasets": [
                 {
                   "field": "revenue",
-                  "label": "Revenue",
-                  "type": "bar"
+                  "label": "Revenue"
                 },
                 {
                   "field": "revenue_target",
-                  "label": "Target",
-                  "type": "line"
+                  "label": "Target"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Revenue actual vs target per month"
-                }
-              }
             }
           }
         },

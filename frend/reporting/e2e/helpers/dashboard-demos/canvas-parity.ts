@@ -22,8 +22,8 @@
 //     picker has touched them.
 //   `columnSettings`: only `columnTitle` is compared (a cube seeds number formats of its own).
 //   The widget's own bookkeeping, which no person chooses: `_auto_*` (what the auto-pick filled in),
-//     `userPicked`, `grouped`, `series`; a number format it marks as filled in where the shipped canvas says none
-//     (a cube's own, the canvas's currency); and a Visual query's `kind: 'table'`, empty bucket maps,
+//     and what it marks as filled in where the shipped canvas says nothing (a cube's
+//     number format, the canvas's currency, a chart's title, order, top, stacking and goal); and a Visual query's `kind: 'table'`, empty bucket maps,
 //     `executeVersion` and the `sql` it echoes next to `generatedSql`.
 //   What an earlier widget type left behind: a value's `field` and number format on a chart, table, pivot or
 //     detail, a table's `{options: {layout, autoColumns}}` or a chart's DSL on a value, gauge, progress,
@@ -170,13 +170,18 @@ function isLeftoverDsl(dsl: Json | undefined): boolean {
   return (keys === 'options' && optionKeys === 'autoColumns,layout') || dsl.data !== undefined;
 }
 
-/** The settings of how numbers are written that the Canvas can fill in by itself, by their mark: where they are kept. */
+/** The settings the Canvas fills in by itself for the data at hand, by their mark: where they are kept. */
 const FILLED_IN: Record<string, (display: Json) => [Json | undefined, string]> = {
   _auto_format: (d) => [d, 'format'],
   _auto_currency: (d) => [d, 'currency'],
   _auto_decimals: (d) => [d, 'decimals'],
   _auto_dslFormat: (d) => [d.dslConfig, 'format'],
   _auto_dslCurrency: (d) => [d.dslConfig, 'currency'],
+  _auto_widgetTitle: (d) => [d, 'widgetTitle'],
+  _auto_chartSort: (d) => [d.dslConfig, 'sort'],
+  _auto_chartTopN: (d) => [d.dslConfig, 'topN'],
+  _auto_chartStacked: (d) => [d.dslConfig, 'stacked'],
+  _auto_chartGoal: (d) => [d.dslConfig, 'goalField'],
 };
 
 /** Take out of a rebuilt display what the Canvas filled in and the shipped one does not say. */
@@ -199,9 +204,6 @@ function normalizeDisplay(type: string, cfg: Json | null | undefined): Json {
   for (const k of Object.keys(out)) {
     if (k.startsWith('_auto_')) delete out[k];
   }
-  delete out.userPicked;
-  delete out.grouped;
-  delete out.series;
   if (type === 'gauge' && out.min === 0) delete out.min;
   if (['chart', 'tabulator', 'pivot', 'detail'].includes(type)) {
     for (const k of ['field', 'format', 'decimals', ...(type === 'detail' ? [] : ['currency'])]) delete out[k];
@@ -238,7 +240,7 @@ export interface NormalWidget {
   grid: { x: number; y: number; w: number; h: number };
   dataSource: Json | null;
   display: Json;
-  /** The marks of the number format the Canvas filled in by itself (`FILLED_IN`). */
+  /** The marks of what the Canvas filled in by itself (`FILLED_IN`). */
   filledIn: string[];
 }
 

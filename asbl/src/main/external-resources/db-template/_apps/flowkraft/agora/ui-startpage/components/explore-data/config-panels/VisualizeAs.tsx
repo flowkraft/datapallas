@@ -30,7 +30,7 @@ export function VisualizeAs({ type, facts, onPick }: { type: WidgetType; facts: 
   const best = facts ? bestType(facts) : null;
   return (
     <div id="visualizeAsSection">
-      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-base-content/60">Visualize as</p>
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-base-content/60">Visualize as</p>
       <ChoiceGrid
         id="btnVisualizeAs" label="Visualize as" value={type} columns={5} onPick={(picked) => onPick(picked as WidgetType)}
         choices={DATA_TYPES.map((value) => ({

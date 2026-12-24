@@ -136,6 +136,7 @@
           "sql": "SELECT o.carrier AS carrier,\n       round(100.0 * count(CASE WHEN o.delivered_ts::DATE > o.promised_date THEN 1 END) / count(*), 2) AS late_pct\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nGROUP BY o.carrier\nORDER BY late_pct DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Late % by carrier",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -146,17 +147,6 @@
                   "label": "Late %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Late % by carrier"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },
@@ -177,6 +167,7 @@
           "sql": "SELECT o.carrier AS carrier,\n       date_diff('day', o.order_ts::DATE, o.delivered_ts::DATE) AS delivery_days\nFROM dash_demo.orders o\nWHERE o.delivered_ts IS NOT NULL\n  AND o.delivered_ts >= ${dateFrom}\n  AND o.delivered_ts < ${dateTo__next_day}\n  AND o.carrier IN (${carrier})\nORDER BY o.carrier, delivery_days"
         },
         "displayConfig": {
+          "widgetTitle": "Delivery days by carrier",
           "dslConfig": {
             "type": "boxplot",
             "data": {
@@ -187,14 +178,6 @@
                   "label": "Days to deliver"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Delivery days by carrier"
-                }
-              }
             }
           }
         },

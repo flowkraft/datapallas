@@ -629,19 +629,7 @@ public class ReportsService {
 			try {
 				var chartOptions = ChartOptionsParser.parseGroovyChartDslCode(Files.readString(chartConfigPath));
 				if (chartOptions != null) {
-					configDetails.chartOptions = new HashMap<>();
-					if (chartOptions.getType() != null) {
-						configDetails.chartOptions.put("type", chartOptions.getType());
-					}
-					if (chartOptions.getLabelField() != null) {
-						configDetails.chartOptions.put("labelField", chartOptions.getLabelField());
-					}
-					if (chartOptions.getOptions() != null && !chartOptions.getOptions().isEmpty()) {
-						configDetails.chartOptions.put("options", chartOptions.getOptions());
-					}
-					if (chartOptions.getDatasets() != null && !chartOptions.getDatasets().isEmpty()) {
-						configDetails.chartOptions.put("datasets", chartOptions.getDatasets());
-					}
+					configDetails.chartOptions = chartOptions.toConfigMap();
 				}
 			} catch (Exception e) {
 				log.error("Failed to parse Chart DSL for {}: {}", folderName, e.getMessage(), e);
@@ -882,19 +870,7 @@ public class ReportsService {
 						try {
 							var chartOptions = ChartOptionsParser.parseGroovyChartDslCode(Files.readString(chartConfigPath));
 							if (chartOptions != null) {
-								configFile.chartOptions = new HashMap<>();
-								if (chartOptions.getType() != null) {
-									configFile.chartOptions.put("type", chartOptions.getType());
-								}
-								if (chartOptions.getLabelField() != null) {
-									configFile.chartOptions.put("labelField", chartOptions.getLabelField());
-								}
-								if (chartOptions.getOptions() != null && !chartOptions.getOptions().isEmpty()) {
-									configFile.chartOptions.put("options", chartOptions.getOptions());
-								}
-								if (chartOptions.getDatasets() != null && !chartOptions.getDatasets().isEmpty()) {
-									configFile.chartOptions.put("datasets", chartOptions.getDatasets());
-								}
+								configFile.chartOptions = chartOptions.toConfigMap();
 							}
 						} catch (Exception e) {
 							log.error("Failed to parse Chart DSL for {}: {}", configFile.folderName, e.getMessage(), e);

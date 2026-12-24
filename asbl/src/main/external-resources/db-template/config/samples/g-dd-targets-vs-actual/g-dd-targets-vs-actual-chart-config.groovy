@@ -14,12 +14,4 @@ chart('chart_dd08-chart-monthly-revenue-vs-target') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Monthly revenue vs target'
-      }
-    }
-  }
 }

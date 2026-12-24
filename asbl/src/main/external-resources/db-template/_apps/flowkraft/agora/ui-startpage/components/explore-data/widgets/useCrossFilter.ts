@@ -5,7 +5,6 @@ import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
 import {
   CROSS_FILTER_EVENT,
   clicksFilterOf,
-  crossFilterFieldsOf,
 } from "@/lib/explore-data/slicer-filters";
 
 /**
@@ -39,16 +38,10 @@ export function useRbElement<T extends HTMLElement = HTMLElement>() {
 export function useCrossFilterClicks(el: HTMLElement | null, widget: Widget | undefined) {
   const toggleExploreSelection = useCanvasStore((s) => s.toggleExploreSelection);
   const clicks = widget ? clicksFilterOf(widget) : false;
-  // The field a chart's labels are values of: a chart's element cannot know it in the canvas, where
-  // it is handed Chart.js-shaped data and no config file. A table reads the clicked cell's own
-  // column and a map its region field, so neither needs telling.
-  const chartField = widget?.type === "chart" ? (crossFilterFieldsOf(widget)[0] ?? "") : "";
 
   useEffect(() => {
     if (!el) return;
-    const target = el as HTMLElement & { clicksFilter?: boolean; crossFilterField?: string };
-    target.clicksFilter = clicks;
-    if (chartField) target.crossFilterField = chartField;
+    (el as HTMLElement & { clicksFilter?: boolean }).clicksFilter = clicks;
     if (!clicks) return;
 
     const handler = (e: Event) => {
@@ -58,5 +51,5 @@ export function useCrossFilterClicks(el: HTMLElement | null, widget: Widget | un
     };
     el.addEventListener(CROSS_FILTER_EVENT, handler);
     return () => el.removeEventListener(CROSS_FILTER_EVENT, handler);
-  }, [el, clicks, chartField, toggleExploreSelection]);
+  }, [el, clicks, toggleExploreSelection]);
 }

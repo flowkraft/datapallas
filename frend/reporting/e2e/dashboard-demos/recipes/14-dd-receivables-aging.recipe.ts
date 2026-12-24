@@ -281,16 +281,11 @@ ORDER BY ord`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Aging buckets: current, 1-30, 31-60, 61-90, 90+',
         dslConfig: {
           type: 'bar',
           currency: 'EUR',
           data: { labelField: 'bucket', datasets: [{ field: 'owed', label: 'Owed' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Aging buckets: current, 1-30, 31-60, 61-90, 90+' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -305,22 +300,11 @@ ORDER BY ord`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Aging buckets: current, 1-30, 31-60, 61-90, 90+'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up aging buckets',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -373,23 +357,22 @@ ORDER BY ord, segment`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Aging by segment',
         dslConfig: {
           type: 'bar',
           currency: 'EUR',
+          stacked: true,
           data: {
             labelField: 'bucket',
             seriesField: 'segment',
             datasets: [{ field: 'owed', label: 'Owed' }],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'Aging by segment' } },
-            scales: { x: { stacked: true }, y: { stacked: true } },
           },
         },
       },
       dsl: `chart {
   type 'bar'
   currency 'EUR'
+  stacked true
   data {
     labelField 'bucket'
     seriesField 'segment'
@@ -400,27 +383,11 @@ ORDER BY ord, segment`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Aging by segment'
-      }
-    }
-    scales {
-      x {
-        stacked true
-      }
-      y {
-        stacked true
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up aging by segment',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -463,16 +430,11 @@ LIMIT 10`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Top 10 overdue customers',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'customer', datasets: [{ field: 'owed', label: 'Owed' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Top 10 overdue customers' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -487,22 +449,11 @@ LIMIT 10`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Top 10 overdue customers'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up top 10 overdue customers',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

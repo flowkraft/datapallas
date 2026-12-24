@@ -3,7 +3,7 @@
 
 import type { DataSource, Widget, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema, QueryResult, TableSchema } from "@/lib/explore-data/types";
-import { asked, pickedType, setByPerson, settled } from "@/lib/explore-data/widget-record";
+import { asked, pickedType, setByPerson, settled, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 
 const column = (columnName: string, typeName: string): ColumnSchema => ({ columnName, typeName, isNullable: true });
 const SALES: TableSchema = {
@@ -22,7 +22,7 @@ const TOTAL = answer({ amount_sum: 3 });
 const BY_REGION = answer({ region: "North", amount_sum: 1 }, { region: "South", amount_sum: 2 });
 
 let made = 0;
-const widget = (type: WidgetType, dataSource: DataSource | null, displayConfig = {}): Widget =>
+const widget = (type: WidgetType, dataSource: DataSource | null, displayConfig: Widget["displayConfig"] = TYPE_FROM_DATA): Widget =>
   ({ id: `w${++made}`, type, gridPosition: { x: 0, y: 0, w: 12, h: 4 }, dataSource, displayConfig, columns: null, shape: null });
 /** The widget once its question is answered. */
 const with_ = (w: Widget, source: DataSource, result: QueryResult) => settled(asked(w, source, tableOf).widget, result, tableOf(source));
@@ -41,8 +41,12 @@ describe("WIDGET — its type follows the data until a person picks one", () => 
     let w = pickedType(with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION), "pivot", BY_REGION, SALES);
     expect(with_(w, ask("sales", [], "amount"), TOTAL).type).toBe("pivot");
     w = with_(widget("tabulator", null), ask("sales", ["region"], "amount"), BY_REGION);
-    w = setByPerson(w, { ...w.displayConfig, chartShowAll: true }, BY_REGION);
+    w = setByPerson(w, { ...w.displayConfig, dslConfig: { ...(w.displayConfig.dslConfig as object), palette: "warm" } }, BY_REGION);
     expect(with_(w, ask("sales", [], "amount"), TOTAL).type).toBe("chart");
+  });
+  it("a widget that came with its type keeps it when its data arrives, whatever suits the data better", () => {
+    const saved = settled(widget("tabulator", ask("sales", ["region"], "amount"), {}), BY_REGION, SALES);
+    expect([saved.type, saved.gridPosition.w]).toEqual(["tabulator", 12]);
   });
   it("a title is not a choice of type, and neither is a look at the rows of a table", () => {
     let w = with_(widget("tabulator", null), ask("sales"), RAW);

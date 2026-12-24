@@ -304,6 +304,7 @@ ORDER BY 1`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Orders per month',
         dslConfig: {
           type: 'combo',
           currency: 'EUR',
@@ -311,16 +312,11 @@ ORDER BY 1`,
             labelField: 'month',
             datasets: [{ field: 'orders', label: 'Orders' }, { field: 'revenue', label: 'Revenue', yAxisID: 'y1' }],
           },
-          options: {
-            plugins: { title: { display: true, text: 'Orders per month' } },
-            // The pickers' right axis: on the right, no grid lines of its own (no axis titles).
-            scales: { y1: { position: 'right', grid: { drawOnChartArea: false } } },
-          },
         },
       },
       shot: {
         title: 'Set up orders per month',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {
@@ -361,16 +357,16 @@ ORDER BY spend DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Spend by category',
         dslConfig: {
           type: 'doughnut',
           currency: 'EUR',
           data: { labelField: 'category', datasets: [{ field: 'spend', label: 'Spend' }] },
-          options: { plugins: { title: { display: true, text: 'Spend by category' } } },
         },
       },
       shot: {
         title: 'Set up spend by category',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {

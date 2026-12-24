@@ -231,11 +231,11 @@ ORDER BY CASE movement
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'MRR movement over the last 12 months',
         dslConfig: {
           type: 'waterfall',
           currency: 'EUR',
           data: { labelField: 'movement', datasets: [{ field: 'mrr_delta', label: 'MRR movement' }] },
-          options: { plugins: { title: { display: true, text: 'MRR movement over the last 12 months' } } },
         },
       },
       dsl: `chart {
@@ -250,19 +250,11 @@ ORDER BY CASE movement
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'MRR movement over the last 12 months'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up waterfall mrr movement',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -300,14 +292,12 @@ ORDER BY CASE movement
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Churn reasons',
         dslConfig: {
           type: 'bar',
           data: {
             labelField: 'cancel_reason',
             datasets: [{ field: 'subscription_id_count', label: 'Subscribers' }],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'Churn reasons' }, legend: { display: false } },
           },
         },
       },
@@ -322,22 +312,11 @@ ORDER BY CASE movement
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Churn reasons'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up churn reasons',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -386,11 +365,11 @@ ORDER BY m.month, s.plan`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'MRR by plan',
         dslConfig: {
           type: 'area',
           currency: 'EUR',
           data: { labelField: 'month', seriesField: 'plan', datasets: [{ field: 'mrr', label: 'MRR' }] },
-          options: { plugins: { title: { display: true, text: 'MRR by plan' } } },
         },
       },
       dsl: `chart {
@@ -406,19 +385,11 @@ ORDER BY m.month, s.plan`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'MRR by plan'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up mrr by plan',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

@@ -136,8 +136,8 @@ describe("CONTROLS — the check goes red for each way a panel can differ from i
     expect(differencesAfter((s) => { s.splice(at(s, "inputWidgetTitle"), 1); })).toEqual(['"Title" is missing']);
   });
   it("one is too much", () => {
-    expect(differencesAfter((s) => { s.push({ id: "btnChartLegend-auto", label: "Legend", underMoreOptions: false }); }))
-      .toEqual(['"Legend" is too much (btnChartLegend-auto)']);
+    expect(differencesAfter((s) => { s.push({ id: "selectChartLegend", label: "Legend", underMoreOptions: false }); }))
+      .toEqual(['"Legend" is too much (selectChartLegend)']);
   });
   it("the trap is there", () => {
     expect(differencesAfter((s) => { s.push({ id: "btnChartStacked-on", label: "Stacked", underMoreOptions: false }); }))
@@ -152,8 +152,8 @@ describe("CONTROLS — the check goes red for each way a panel can differ from i
     expect(out[0]).toContain('"Title" stands too low');
   });
   it("one that belongs under More options is in sight, and the other way round", () => {
-    expect(differencesAfter((s) => { s[at(s, "inputChartTopN")].underMoreOptions = false; }))
-      .toEqual(['"Show the top" is in sight, it belongs under More options']);
+    expect(differencesAfter((s) => { s[at(s, "inputChartGoal")].underMoreOptions = false; }))
+      .toEqual(['"Goal" is in sight, it belongs under More options']);
     expect(differencesAfter((s) => { s[at(s, "inputWidgetTitle")].underMoreOptions = true; }))
       .toEqual(['"Title" is under More options, it belongs in sight']);
   });
@@ -235,7 +235,7 @@ describe("SETTINGS — the check names each setting that differs, and only those
     expect(differencesAfter((w) => {
       w.dataSource.executeVersion = 7;
       w.dataSource.generatedSql = "SELECT 1";
-      w.displayConfig.userPicked = true;
+      w.displayConfig._auto_type = true;
     })).toEqual([]);
   });
   it("a question written in SQL is compared as it is written", () => {

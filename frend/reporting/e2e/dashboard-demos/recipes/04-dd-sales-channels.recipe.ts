@@ -74,11 +74,11 @@ ORDER BY revenue DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Revenue mix by channel',
         dslConfig: {
           type: 'pie',
           currency: 'EUR',
           data: { labelField: 'channel', datasets: [{ field: 'revenue', label: 'Revenue' }] },
-          options: { plugins: { title: { display: true, text: 'Revenue mix by channel' } } },
         },
       },
       dsl: `chart {
@@ -93,19 +93,11 @@ ORDER BY revenue DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue mix by channel'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up revenue mix by channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -145,6 +137,7 @@ ORDER BY avg_order_value DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Average order value per channel',
         dslConfig: {
           type: 'bar',
           currency: 'EUR',
@@ -152,7 +145,6 @@ ORDER BY avg_order_value DESC`,
             labelField: 'channel',
             datasets: [{ field: 'avg_order_value', label: 'Average order' }],
           },
-          options: { plugins: { title: { display: true, text: 'Average order value per channel' } } },
         },
       },
       dsl: `chart {
@@ -167,19 +159,11 @@ ORDER BY avg_order_value DESC`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Average order value per channel'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up average order value per channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -220,6 +204,7 @@ ORDER BY 1, 2`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Channel share of orders per month',
         dslConfig: {
           type: 'area',
           data: {
@@ -227,7 +212,6 @@ ORDER BY 1, 2`,
             seriesField: 'channel',
             datasets: [{ field: 'share_pct', label: 'Share of orders %' }],
           },
-          options: { plugins: { title: { display: true, text: 'Channel share of orders per month' } } },
         },
       },
       dsl: `chart {
@@ -242,19 +226,11 @@ ORDER BY 1, 2`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Channel share of orders per month'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up channel share per month',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

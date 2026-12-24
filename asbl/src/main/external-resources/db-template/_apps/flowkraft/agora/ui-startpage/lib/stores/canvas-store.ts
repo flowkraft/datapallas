@@ -6,7 +6,7 @@ import type { AggregateCondition, AggregateWhere } from "@/lib/explore-data/aggr
 import type { FilterMatch } from "@/lib/explore-data/filter-operators";
 import type { DataShape } from "@/lib/explore-data/widget-data";
 import { visualQueryOf } from "@/lib/explore-data/widget-data";
-import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES } from "@/lib/explore-data/widget-record";
+import { asked, forgetFormer, pickedType, setByPerson, settled, WIDGET_SIZES, TYPE_FROM_DATA } from "@/lib/explore-data/widget-record";
 import { currencyInUse } from "@/lib/explore-data/widget-settings";
 import { clearWidgetExecCache, forgetWidgetExec } from "@/lib/explore-data/widget-exec-cache";
 import { queryTookMs } from "@/lib/explore-data/canvas-door";
@@ -527,9 +527,8 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           limit: 500,
         },
       },
-      // It starts as a table and becomes the type that suits its data best with every answer, until a person picks one
-      // (`userPicked`).
-      displayConfig: {},
+      // It starts as a table.
+      displayConfig: TYPE_FROM_DATA,
       columns: null,
       shape: null,
     };
@@ -565,8 +564,8 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
           limit: 500,
         },
       },
-      // It starts as a pivot; see addWidgetFromTable.
-      displayConfig: {},
+      // It starts as a pivot.
+      displayConfig: TYPE_FROM_DATA,
       columns: null,
       shape: null,
     };

@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
-import { PALETTES } from "./config-panels/ChartConfig";
+import { PALETTES } from "@/lib/explore-data/chart-colors";
+import { SwatchesSetting } from "./config-panels/parts";
 
 /** Minutes typed into the box: a whole number from 1 up, or nothing (never). */
 export function autoRefreshMinutesOf(text: string): number | undefined | null {
@@ -92,35 +93,15 @@ export function DashboardSettingsDialog({ open, onClose }: { open: boolean; onCl
           </p>
         )}
 
-        {/* #31: the colour set of every chart that does not name its own. */}
-        <span className="block text-xs font-medium text-base-content mt-4">Chart colours</span>
-        <div className="grid grid-cols-5 gap-1 mt-1">
-          {PALETTES.map(({ id, label, colors }) => {
-            const selected = (dashboardSettings.palette ?? "default") === id;
-            return (
-              <button
-                id={`btnDashboardPalette-${id}`}
-                key={id}
-                type="button"
-                onClick={() => {
-                  const others = { ...dashboardSettings };
-                  delete others.palette;
-                  setDashboardSettings(id === "default" ? others : { ...others, palette: id });
-                }}
-                title={label}
-                className={`flex flex-col items-center gap-0.5 p-1 rounded border transition-colors ${
-                  selected ? "border-primary bg-primary/5" : "border-base-300 hover:border-base-content/40"
-                }`}
-              >
-                <div className="flex gap-0.5">
-                  {colors.map((c) => <div key={c} style={{ backgroundColor: c }} className="w-2 h-2 rounded-sm" />)}
-                </div>
-                <span className="text-[9px] text-base-content/60">{label}</span>
-              </button>
-            );
-          })}
+        {/* #31: the color set of every chart that does not name its own. */}
+        <div className="mt-4">
+          <SwatchesSetting id="btnDashboardPalette" label="Chart colors" value={dashboardSettings.palette ?? "default"} sets={PALETTES}
+            onChange={(id) => {
+              const { palette: _was, ...others } = dashboardSettings;
+              setDashboardSettings(id === "default" ? others : { ...others, palette: id });
+            }} />
         </div>
-        <p className="text-[10px] text-base-content/60 mt-1">A chart that picks its own colours keeps them.</p>
+        <p className="text-[10px] text-base-content/60 mt-1">A chart that picks its own colors keeps them.</p>
 
         <div className="flex items-center justify-end mt-4">
           <button

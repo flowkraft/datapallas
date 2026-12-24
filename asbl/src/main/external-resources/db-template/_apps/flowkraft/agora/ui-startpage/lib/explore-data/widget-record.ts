@@ -6,8 +6,13 @@ import type { QueryResult, TableSchema } from "./types";
 import { bestType } from "./smart-defaults";
 import { factsOf, isAggregated, readTable, readWidgetData, visualQueryOf } from "./widget-data";
 import {
-  changesOwnSettings, columnsNotInData, drawsData, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
+  changesOwnSettings, chosen, columnsNotInData, drawsData, isPickedFromData, ownSettings, settingsForType, settle, withoutColumns, withPersonsChanges,
 } from "./widget-settings";
+
+const TYPE = "type";
+/** The settings of a new widget nobody said the type of: it becomes the one that suits its data best with every answer, until a
+ *  person picks one. A widget without this mark is what it was made as, whoever made it. */
+export const TYPE_FROM_DATA: WidgetDisplayConfig = { [`_auto_${TYPE}`]: true };
 
 const GRID_COLUMNS = 12;
 
@@ -54,7 +59,7 @@ function ofType(widget: Widget, type: WidgetType): Widget {
 
 const unlessSame = <T,>(before: T, now: T): T => (JSON.stringify(before) === JSON.stringify(now) ? before : now);
 
-/** The widget as its data makes it: its columns, the type that suits them best until a person picked one, and the settings
+/** The widget as its data makes it: its columns, the type that suits them best while the data picks it, and the settings
  *  in force (`widget-settings.ts`). `currency`: the one the canvas is in, for money that names none. */
 export function settled(widget: Widget, result: QueryResult | null, table: TableSchema | null, currency?: string): Widget {
   // A slicer offers the columns of its table; the other types draw the answer to a question.
@@ -66,7 +71,7 @@ export function settled(widget: Widget, result: QueryResult | null, table: Table
     : widget;
   const facts = factsOf(next, result);
   if (!facts) return next;
-  if (result?.data?.length && !next.displayConfig.userPicked && drawsData(next.type)) {
+  if (result?.data?.length && isPickedFromData(next.displayConfig, TYPE) && drawsData(next.type)) {
     next = ofType(next, bestType(facts));
   }
   return { ...next, displayConfig: settle(next.type, next.displayConfig, facts, widget.columns, currency) };
@@ -82,7 +87,7 @@ function asksAnother(before: DataSource | null, after: DataSource): boolean {
 /** A person picks how the widget shows its data: it is that type from now on, whatever the data does. */
 export function pickedType(widget: Widget, type: WidgetType, result: QueryResult | null, table: TableSchema | null, currency?: string): Widget {
   const picked = ofType(widget, type);
-  return settled({ ...picked, displayConfig: { ...picked.displayConfig, userPicked: true } }, result, table, currency);
+  return settled({ ...picked, displayConfig: chosen(picked.displayConfig, TYPE) }, result, table, currency);
 }
 
 /** The widget with another question. One that asks another table takes the column picks away with it, and nothing is known of
@@ -96,13 +101,11 @@ export function asked(widget: Widget, dataSource: DataSource, tableOf: (ds: Data
 
 /** The widget with the settings as a person changed them: what changed is theirs from now on, the rest follows the data. */
 export function setByPerson(widget: Widget, config: WidgetDisplayConfig, result: QueryResult | null, currency?: string): Widget {
-  const displayConfig = withPersonsChanges(widget.displayConfig, config);
+  const own = withPersonsChanges(widget.displayConfig, config);
   // Who sets up how something is drawn has chosen what it is drawn as. The rows of a table, before any question is
   // asked of them, are only being looked at.
-  if (changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(widget.dataSource) !== false) {
-    displayConfig.userPicked = true;
-  }
-  return { ...widget, displayConfig: settle(widget.type, displayConfig, factsOf(widget, result), null, currency) };
+  const isTypeTheirs = changesOwnSettings(widget.type, widget.displayConfig, config) && isAggregated(widget.dataSource) !== false;
+  return { ...widget, displayConfig: settle(widget.type, isTypeTheirs ? chosen(own, TYPE) : own, factsOf(widget, result), null, currency) };
 }
 
 /** What a widget had as another type is not kept: of this widget, or of all. */

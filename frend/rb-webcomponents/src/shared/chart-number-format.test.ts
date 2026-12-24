@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyNumberFormat, drawModeOf } from './chart-number-format.ts';
+import { applyNumberFormat } from './chart-number-format.ts';
 import { numberFormatOf } from './number-settings.ts';
 
 const chart = (type: string, datasets: any[], options: any = {}, labels: unknown[] = ['a', 'b']): any =>
@@ -54,15 +54,6 @@ describe('a chart whose settings say how', () => {
     applyNumberFormat(config, { format: 'currency' });
     assert.equal(config.options.scales, undefined);
     assert.equal(numberFormatOf(config.data.datasets[0])?.format, 'currency');
-  });
-
-  test('another way to write it draws the chart anew, new values do not', () => {
-    const config = (data: number[], options: any = {}) => chart('bar', [{ field: 'orders', data }], options);
-    assert.equal(drawModeOf(config([1, 2])), drawModeOf(config([3, 4], { responsive: true })));
-    assert.notEqual(drawModeOf(config([1])), drawModeOf(config([1]), { compact: true }));
-    assert.notEqual(drawModeOf(config([1])), drawModeOf(chart('bar', [{ field: 'revenue', data: [1] }])));
-    assert.notEqual(drawModeOf(config([1])), drawModeOf(config([1], { rbStack100: true })));
-    assert.notEqual(drawModeOf(config([1])), drawModeOf(config([1], { rbTopN: 3 })));
   });
 });
 

@@ -11,28 +11,34 @@ import { applyBubbleRoom, applyDateLabels, applyShareStackMax, dateLabelWriter, 
 describe('date buckets on a category axis', () => {
   test('months are written as the month', () => {
     const write = dateLabelWriter(['2024-01-01', '2024-02-01', '2024-03-01T00:00:00'])!;
-    assert.equal(write('2024-01-01'), '2024-01');
-    assert.equal(write('2024-03-01T00:00:00'), '2024-03');
+    assert.equal(write('2024-01-01'), 'Jan 2024');
+    assert.equal(write('2024-03-01T00:00:00'), 'Mar 2024');
   });
 
   test('a month missing here and there is still months', () => {
     const write = dateLabelWriter(['2024-01-01', '2024-04-01', '2024-05-01'])!;
-    assert.equal(write('2024-04-01'), '2024-04');
+    assert.equal(write('2024-04-01'), 'Apr 2024');
   });
 
   test('quarters are written as the quarter', () => {
     const write = dateLabelWriter(['2024-01-01', '2024-04-01', '2024-07-01', '2024-10-01', '2025-01-01'])!;
-    assert.equal(write('2024-07-01'), '2024 Q3');
-    assert.equal(write('2025-01-01 00:00:00.0'), '2025 Q1');
+    assert.equal(write('2024-07-01'), 'Q3 2024');
+    assert.equal(write('2025-01-01 00:00:00.0'), 'Q1 2025');
+  });
+
+  test('a bucket a query wrote as a text is that month, quarter or week', () => {
+    assert.equal(dateLabelWriter(['2024-01', '2024-02'])!('2024-02'), 'Feb 2024');
+    assert.equal(dateLabelWriter(['2024-Q1', '2024-Q2'])!('2024-Q2'), 'Q2 2024');
+    assert.equal(dateLabelWriter(['2024-W01', '2024-W02'])!('2024-W02'), 'Jan 8, 2024');
   });
 
   test('days and weeks keep their date, without the midnight', () => {
     const write = dateLabelWriter(['2024-01-01T00:00:00Z', '2024-01-08T00:00:00Z'])!;
-    assert.equal(write('2024-01-08T00:00:00Z'), '2024-01-08');
+    assert.equal(write('2024-01-08T00:00:00Z'), 'Jan 8, 2024');
   });
 
   test('labels that are not all dates are written as they are', () => {
-    assert.equal(dateLabelWriter(['2024-01', '2024-02']), null);
+    assert.equal(dateLabelWriter(['2023', '2024']), null);
     assert.equal(dateLabelWriter(['2024-01-01', 'Other']), null);
     assert.equal(dateLabelWriter(['2024-01-01T10:30:00']), null);
     assert.equal(dateLabelWriter([]), null);
@@ -47,14 +53,12 @@ describe('a built chart writes its date labels as buckets', () => {
     applyDateLabels(config);
     assert.deepEqual(config.data.labels, ['2024-01-01', '2024-02-01']);
     const callback = config.options.scales.x.ticks.callback;
-    assert.equal(callback.call({ getLabelForValue: (v: number) => config.data.labels[v] }, 1, 1), '2024-02');
-    assert.equal(config.options.plugins.tooltip.callbacks.title([{ label: '2024-01-01' }]), '2024-01');
+    assert.equal(callback.call({ getLabelForValue: (v: number) => config.data.labels[v] }, 1, 1), 'Feb 2024');
+    assert.equal(config.options.plugins.tooltip.callbacks.title([{ label: '2024-01-01' }]), 'Jan 2024');
     // written on one line, the ones that do not fit skipped
     assert.equal(config.options.scales.x.ticks.maxRotation, 0);
     assert.equal(config.options.scales.x.ticks.autoSkip, true);
     assert.equal(config.options.scales.x.ticks.autoSkipPadding, 12, 'the dates kept do not run together');
-    // the other axis is still there to be coloured
-    assert.ok(config.options.scales.y);
   });
 
   test('a horizontal chart writes them on its y axis', () => {
@@ -200,13 +204,10 @@ describe('the names down a row chart', () => {
     assert.equal(at(340), 'OFF-0127 Pikaro Confe…', 'a phone: as much as 136 px holds');
   });
 
-  test('a callback of the author\'s writes first; drawing again does not cut twice; columns are not touched', () => {
+  test('a callback of the author\'s writes first; columns are not touched', () => {
     const config: any = rows();
     config.options.scales = { y: { ticks: { callback: (_v: unknown, i: number) => `#${i} ${config.data.labels[i]}` } } };
     applyDateLabels(config);
-    const once = config.options.scales.y.ticks.callback;
-    applyDateLabels(config);
-    assert.equal(config.options.scales.y.ticks.callback, once);
     assert.equal(tick(config, 340, 0), '#0 OFF-0127 Pikaro…');
     const columns: any = { type: 'bar', data: { labels: ['A long name of a product'], datasets: [{ data: [1] }] }, options: {} };
     applyDateLabels(columns);

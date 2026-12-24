@@ -253,20 +253,18 @@ ORDER BY ord`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Session to product to cart to checkout to purchase',
         dslConfig: {
           type: 'funnel',
           data: {
             labelField: 'step',
             datasets: [{ field: 'sessions', label: 'Sessions (sampled 1 in 8)' }],
           },
-          options: {
-            plugins: { title: { display: true, text: 'Session to product to cart to checkout to purchase' } },
-          },
         },
       },
       shot: {
         title: 'Set up funnel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {
@@ -308,15 +306,13 @@ ORDER BY ord`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Sessions per week by device (sampled 1 in 8)',
         dslConfig: {
           type: 'line',
           data: {
             labelField: 'started_ts',
             seriesField: 'device',
             datasets: [{ field: 'session_id_count', label: 'Sessions' }],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'Sessions per week by device (sampled 1 in 8)' } },
           },
         },
       },
@@ -332,19 +328,11 @@ ORDER BY ord`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Sessions per week by device (sampled 1 in 8)'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up sessions per week by device',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -387,20 +375,12 @@ ORDER BY 1`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Checkout to purchase % per month - filter to mobile for the June story',
         dslConfig: {
           type: 'line',
           data: {
             labelField: 'month',
             datasets: [{ field: 'checkout_to_purchase_pct', label: 'Checkout to purchase %' }],
-          },
-          options: {
-            plugins: {
-              title: {
-                display: true,
-                text: 'Checkout to purchase % per month - filter to mobile for the June story',
-              },
-            },
-            legend: { display: false },
           },
         },
       },
@@ -415,22 +395,11 @@ ORDER BY 1`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Checkout to purchase % per month - filter to mobile for the June story'
-      }
-    }
-    legend {
-      display false
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up mobile checkout per month',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -526,23 +495,18 @@ ORDER BY conversion_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Conversion rate by traffic source',
         dslConfig: {
           type: 'bar',
           data: {
             labelField: 'traffic_source',
             datasets: [{ field: 'conversion_pct', label: 'Conversion %' }],
           },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Conversion rate by traffic source' },
-              legend: { display: false },
-            },
-          },
         },
       },
       shot: {
         title: 'Set up conversion by traffic source',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {

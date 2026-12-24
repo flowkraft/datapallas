@@ -54,7 +54,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "columnSettings": {
             "credit_limit": {
               "columnTitle": "Credit limit",
@@ -267,7 +266,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Lifetime revenue"
         },
         "columns": [
@@ -341,7 +339,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Open invoices"
         },
         "columns": [
@@ -415,7 +412,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Tickets not closed"
         },
         "columns": [
@@ -471,7 +467,6 @@
           "format": "currency",
           "currency": "EUR",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Care plan MRR"
         },
         "columns": [
@@ -516,6 +511,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Orders per month",
           "dslConfig": {
             "type": "combo",
             "currency": "EUR",
@@ -532,25 +528,8 @@
                   "yAxisID": "y1"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Orders per month"
-                }
-              },
-              "scales": {
-                "y1": {
-                  "position": "right",
-                  "grid": {
-                    "drawOnChartArea": false
-                  }
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -616,6 +595,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Spend by category",
           "dslConfig": {
             "type": "doughnut",
             "currency": "EUR",
@@ -627,17 +607,8 @@
                   "label": "Spend"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Spend by category"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -702,7 +673,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "columnSettings": {
             "total_amount": {
               "columnTitle": "Total"
@@ -836,7 +806,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "columnSettings": {
             "sla_breached": {
               "columnTitle": "SLA breached"

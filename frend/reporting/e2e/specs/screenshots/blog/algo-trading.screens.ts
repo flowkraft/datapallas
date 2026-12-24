@@ -104,8 +104,6 @@ import {
   setVisualLimit,
   hideTabulatorColumns,
   setChartType,
-  setChartLegend,
-  setChartTitle,
   setChartAxes,
   setChartDsl,
   setWidgetTitle,
@@ -271,8 +269,7 @@ async function ensureDatabaseConnection(
 // the blog reader can see which tab and which fields they need to configure.
 //
 // Designed to be passed as the `captureBeforeReturn` callback to set* helpers
-// (setWidgetTitle, setValueFormat, setChartType, setChartTitle, setChartLegend,
-// setGaugeConfig). At that callback point the helper has just clicked Display
+// (setWidgetTitle, setValueFormat, setChartType, setGaugeConfig). At that callback point the helper has just clicked Display
 // tab and set the value — panel is naturally on Display, no extra clicks.
 function captureConfigPanel(page: Page, filename: string): () => Promise<void> {
   return async () => {
@@ -1102,11 +1099,9 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, widgetEquity);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'line');
-      // Chart title — line / area charts in D1 have no Text Block header above
-      // them (unlike D2's table headers); the title plugin renders inside the
-      // chart frame so the reader knows what they're looking at without the
-      // axes alone. Persists into `options.plugins.title.text` of the DSL.
-      await setChartTitle(page, 'Equity Curve', captureConfigPanel(page, '029_d1-equity-curve-display.png'));
+      // The line / area charts in D1 have no Text Block header above them (unlike
+      // D2's table headers): their own title says what they are.
+      await setWidgetTitle(page, 'Equity Curve', captureConfigPanel(page, '029_d1-equity-curve-display.png'));
       const dispose9 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT.slice(0, 8), widgetEquity);
       await dispose9();
       await captureWidgetZoom(page, widgetEquity, '029_d1-equity-curve.png');
@@ -1126,7 +1121,7 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, widgetDrawdown);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'area');
-      await setChartTitle(page, 'Drawdown Ribbon', captureConfigPanel(page, '02a_d1-drawdown-display.png'));
+      await setWidgetTitle(page, 'Drawdown Ribbon', captureConfigPanel(page, '02a_d1-drawdown-display.png'));
       const dispose10 = await arrangeAndHighlight(page, d1CanvasId, D1_LAYOUT, widgetDrawdown);
       await dispose10();
       await captureWidgetZoom(page, widgetDrawdown, '02a_d1-drawdown.png');
@@ -1396,11 +1391,9 @@ electronBeforeAfterAllTest(
       await waitForWidgetData(page, d2SectorId);
       await switchToWidget(page, 'chart');
       await setChartType(page, 'doughnut');
-      await setChartLegend(page, 'show');
-      // Chart title — same rationale as D1's Equity Curve / Drawdown Ribbon:
-      // doughnut charts have no per-axis labels, so the title is the only
-      // intrinsic identifier when the widget is viewed in isolation.
-      await setChartTitle(page, 'Sector Exposure', captureConfigPanel(page, '036_d2-sector-donut-display.png'));
+      // The title, as over D1's Equity Curve / Drawdown Ribbon: a doughnut has no
+      // axes to say what it is when the widget is viewed in isolation.
+      await setWidgetTitle(page, 'Sector Exposure', captureConfigPanel(page, '036_d2-sector-donut-display.png'));
       const d2Dispose6 = await arrangeAndHighlight(page, d2CanvasId, D2_LAYOUT.slice(0, 7), d2SectorId);
       await d2Dispose6();
       await captureWidgetZoom(page, d2SectorId, '036_d2-sector-donut.png');
@@ -1638,11 +1631,9 @@ electronBeforeAfterAllTest(
 
       // ── STEP 9: Slippage Histogram bar chart ──────────────────────────────
       // WIDTH_BUCKET 40 bins across ±12 bps, signed (positive = bad).
-      // setChartAxes pins X=bps_label / Y=n; setChartDsl is load-bearing —
-      // it forces the chart to respect the SQL's `ORDER BY b` (bin-index)
-      // ordering so the distribution renders as a bell. Without the DSL the
-      // canvas-builder defaults to sorting bars by count desc, which makes
-      // the chart look like a downward slope even when "Show all" is active.
+      // setChartAxes pins X=bps_label / Y=n. The SQL sorts by bin (`ORDER BY b`),
+      // and a chart keeps the order of a sorted query, so the distribution
+      // renders as a bell; setChartDsl says the same chart in code.
       console.log('[D3 step 9] Adding Slippage histogram bar chart');
       await addTableToCanvas(page, 'v_executions');
       await selectLastWidget(page);
@@ -1652,23 +1643,13 @@ electronBeforeAfterAllTest(
       await switchToWidget(page, 'chart');
       await setChartType(page, 'bar');
       await setChartAxes(page, { x: 'bps_label', y: 'n' });
-      await setChartTitle(page, 'Slippage Distribution (bps)');
-      await setChartLegend(page, 'hide', captureConfigPanel(page, '048_d3-slippage-histogram-display.png'));
+      await setWidgetTitle(page, 'Slippage Distribution (bps)', captureConfigPanel(page, '048_d3-slippage-histogram-display.png'));
       // Apply the minimal Groovy DSL after the UI settings — this is the step
-      // the MDX tells the reader to perform (Phase 4 step 6). It forces the
-      // bar chart to render bins in `bps_label` order so the distribution
-      // reads as a bell rather than a count-sorted downward slope.
+      // the MDX tells the reader to perform (Phase 4 step 6).
       await setChartDsl(page, DSL_D3_SLIPPAGE);
       await page.waitForTimeout(500);
       const d3Dispose8 = await arrangeAndHighlight(page, d3CanvasId, D3_LAYOUT.slice(0, 9), d3SlippageId);
       await d3Dispose8();
-      // Click "Show all" on the slippage bar chart so the zoom shows the full
-      // 40-bin distribution (in bps_label order) instead of the canvas-builder
-      // default clipTopN view (20 bars sorted by count desc). Matches what the
-      // published dashboard renders.
-      await page.locator(`#widget-${d3SlippageId} button[title^="Show all bars"]`)
-        .click({ timeout: 5_000 })
-        .catch(() => {});
       await page.waitForTimeout(800);
       await captureWidgetZoom(page, d3SlippageId, '048_d3-slippage-histogram.png');
 
@@ -1718,18 +1699,6 @@ electronBeforeAfterAllTest(
       // complete picture.
       await page.locator('#btnCollapseRightPanel').click({ timeout: 5_000 }).catch(() => {});
       await page.waitForTimeout(500);
-
-      // The canvas builder auto-clips bar charts with > 20 rows to top-20 by
-      // descending Y value (ChartWidget.tsx clipTopN). For the slippage
-      // histogram this destroys the natural bps_label ordering and shows only
-      // 20 of 40 bins — making the canvas-final screenshot look nothing like
-      // the published version (which renders all bars in SQL order). Click the
-      // widget's "Show all" footer button so the preview matches what the
-      // reader will see in the published dashboard.
-      await page.locator(`#widget-${d3SlippageId} button[title^="Show all bars"]`)
-        .click({ timeout: 5_000 })
-        .catch(() => {});
-      await page.waitForTimeout(800);
 
       await captureDocsScreenshotFitToViewport(page, '04b_d3-canvas-final.png');
       console.log('[capture] 04b_d3-canvas-final.png');

@@ -9,6 +9,7 @@
 
 import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "../types";
+import { actualNumbers, onAnotherScale } from "../chart-settings";
 import { namesGoal, namesLimit } from "../number-format";
 import type { WidgetFacts } from "../widget-data";
 import { flowEnds, isCoordinate, isCountry, isIdColumn, isLatitude, isLongitude, isState } from "./classification";
@@ -31,6 +32,9 @@ const CHARTS_CALLED: Record<ChartKind, string> = {
 
 /** Above this many ends a flow is a tangle, and the browser stands still. */
 export const SANKEY_MAX_TARGET_CARDINALITY = 100;
+
+/** More colors than this nobody tells apart, and the legend is longer than the chart. */
+export const MAX_COLORS = 50;
 
 // ── The data ────────────────────────────────────────────────────────────────
 
@@ -71,6 +75,12 @@ export function endsOf(f: WidgetFacts): ColumnSchema[] {
   return flowEnds(ends) ?? [...ends].sort((a, b) => count(f, a.columnName) - count(f, b.columnName));
 }
 
+/** The columns that can give a chart its colors: each value has its own. */
+export function colorColumns(f: WidgetFacts): string[] {
+  const dates = new Set(datesOf(f));
+  return f.dims.map((c) => c.columnName).filter((n) => !dates.has(n) && count(f, n) <= MAX_COLORS);
+}
+
 // ── The best one ────────────────────────────────────────────────────────────
 
 /** The type that shows the data best: what a widget is until a person picks another. */
@@ -91,17 +101,19 @@ export function bestType(f: WidgetFacts): WidgetType {
   if (isOneCell) return "value";
   if (f.numbers.length === 0) return "tabulator";
   // No flat drawing tells three names apart.
-  if (f.dims.length > 2) return "tabulator";
+  if (f.dims.length > 2 || (f.dims.length === 2 && colorColumns(f).length === 0)) return "tabulator";
   if (datesOf(f).length > 0) return "chart";
   if (flowEnds(f.dims)) return orTable("sankey");
   if (f.dims.length === 1 && isPlace(f.dims[0]) && whatItLacks("map", f) === null) return "map";
   return orTable("chart");
 }
 
-/** The kind of chart that shows the data best: a line over time, bars by name, points where there are only numbers. */
+/** The kind of chart that shows the data best: a line over time, bars by name, with a line over them for a number on another
+ *  scale, points where there are only numbers. */
 export function bestChart(f: WidgetFacts): ChartKind {
   if (datesOf(f).length > 0) return "line";
-  return names(f).length === 0 && f.numbers.length > 1 ? "scatter" : "bar";
+  if (names(f).length === 0 && f.numbers.length > 1) return "scatter";
+  return !isRaw(f) && f.dims.length < 2 && onAnotherScale(f, actualNumbers(f)).length > 0 ? "combo" : "bar";
 }
 
 // ── What the others lack ────────────────────────────────────────────────────
@@ -201,12 +213,21 @@ export interface Misfit {
 const called = (type: WidgetType, chart: ChartKind) =>
   type === "tabulator" ? "table" : type === "chart" ? CHARTS_CALLED[chart] : type;
 
+/** Colors nobody tells apart: another column gives them, or a table shows what no picture can. */
+function tooManyColors(config: WidgetDisplayConfig, f: WidgetFacts): Misfit | null {
+  const by = own(f, (config.dslConfig as { data?: { seriesField?: string } } | undefined)?.data?.seriesField);
+  if (by === undefined || isRaw(f) || count(f, by) <= MAX_COLORS) return null;
+  const says = `"${by}" has ${count(f, by).toLocaleString("en-US")} values, too many colors to tell apart.`;
+  return colorColumns(f).length > 0 ? { says: `${says} Pick another column for the colors in the panel on the right.` }
+    : { says, instead: { type: "tabulator", called: "table" } };
+}
+
 /** What to say on a widget whose data does not fit what it is shown as, or null when it does. */
 export function misfitOf(type: WidgetType, config: WidgetDisplayConfig, f: WidgetFacts): Misfit | null {
   const chart = chartOf(f, config);
   const lacksAll = whatItLacks(type, f, config);
   const lacks = lacksAll ?? (type === "chart" && CHARTS_CALLED[chart] ? whatChartLacks(chart, f) : null);
-  if (lacks === null) return null;
+  if (lacks === null) return type === "chart" ? tooManyColors(config, f) : null;
   const what = lacksAll === null ? CHARTS_CALLED[chart] : called(type, chart);
   const best = lacksAll === null ? type : bestType(f);
   const says = `${/^[aeiou]/.test(what) ? "An" : "A"} ${what} needs ${lacks}.`;

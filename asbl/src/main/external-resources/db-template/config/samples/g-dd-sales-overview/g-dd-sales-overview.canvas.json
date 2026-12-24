@@ -318,6 +318,7 @@
           "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"order_ts\", '%Y-%m') AS \"order_ts\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\n  FROM \"dash_demo\".\"orders\"\n  WHERE \"status\" <> 'cancelled'\n    AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n    AND \"country_code\" = ${country}\n    AND \"channel\" IN (${channel})\n  GROUP BY strftime(\"order_ts\", '%Y-%m')\n) grouped_rows\nORDER BY CASE WHEN \"order_ts\" IS NULL THEN 1 ELSE 0 END, \"order_ts\" ASC\nLIMIT 500"
         },
         "displayConfig": {
+          "widgetTitle": "Revenue per month",
           "dslConfig": {
             "type": "line",
             "currency": "EUR",
@@ -329,14 +330,6 @@
                   "label": "Revenue"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Revenue per month"
-                }
-              }
             }
           }
         },
@@ -357,6 +350,7 @@
           "sql": "SELECT p.category AS category,\n       ROUND(SUM(l.line_amount), 2) AS revenue\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.order_ts >= ${dateFrom}\n  AND o.order_ts < ${dateTo__next_day}\n  AND o.country_code = ${country}\n  AND o.channel IN (${channel})\nGROUP BY p.category\nORDER BY revenue DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Revenue by category",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -368,14 +362,6 @@
                   "label": "Revenue"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Revenue by category"
-                }
-              }
             }
           }
         },
@@ -439,6 +425,7 @@
           "generatedSql": "SELECT \"channel\", CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) AS \"total_amount_sum\"\nFROM \"dash_demo\".\"orders\"\nWHERE \"status\" <> 'cancelled'\n  AND \"order_ts\" >= ${dateFrom} AND \"order_ts\" < ${dateTo__next_day}\n  AND \"country_code\" = ${country}\n  AND \"channel\" IN (${channel})\nGROUP BY \"channel\"\nORDER BY CASE WHEN CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) IS NULL THEN 1 ELSE 0 END, CAST(SUM(\"total_amount\") AS DECIMAL(31,4)) DESC\nLIMIT 50"
         },
         "displayConfig": {
+          "widgetTitle": "Revenue by channel",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -450,14 +437,6 @@
                   "label": "Revenue"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Revenue by channel"
-                }
-              }
             }
           }
         },

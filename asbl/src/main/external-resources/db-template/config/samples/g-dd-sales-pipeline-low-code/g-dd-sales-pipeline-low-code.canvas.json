@@ -88,7 +88,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Open pipeline"
         },
         "columns": [
@@ -182,8 +181,6 @@
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
-          "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Weighted pipeline"
         },
         "columns": [
@@ -236,7 +233,6 @@
           },
           "field": "quota_attainment",
           "_auto_field": true,
-          "userPicked": true,
           "widgetTitle": "Quota attainment this quarter",
           "max": 1.5,
           "format": "percent",
@@ -295,7 +291,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "field": "next_quarter_cover",
           "format": "number",
           "widgetTitle": "Next quarter's pipeline / its quota"
@@ -342,6 +337,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Open deals by stage, any close date",
           "dslConfig": {
             "type": "funnel",
             "data": {
@@ -352,18 +348,8 @@
                   "label": "Deals"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Open deals by stage, any close date"
-                }
-              }
             }
-          },
-          "grouped": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -429,6 +415,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Win rate by lead source",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -439,21 +426,8 @@
                   "label": "Win rate %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Win rate by lead source"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "grouped": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -550,8 +524,7 @@
               "autoColumns": true,
               "theme": "modern"
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {

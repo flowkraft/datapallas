@@ -157,6 +157,7 @@
           "sql": "SELECT date_trunc('month', o.order_ts) AS month,\n       count(*) AS orders,\n       round(sum(o.total_amount), 2) AS revenue\nFROM dash_demo.orders o\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}\nGROUP BY 1\nORDER BY 1"
         },
         "displayConfig": {
+          "widgetTitle": "Orders per month",
           "dslConfig": {
             "type": "combo",
             "currency": "EUR",
@@ -173,22 +174,6 @@
                   "yAxisID": "y1"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Orders per month"
-                }
-              },
-              "scales": {
-                "y1": {
-                  "position": "right",
-                  "grid": {
-                    "drawOnChartArea": false
-                  }
-                }
-              }
             }
           }
         },
@@ -209,6 +194,7 @@
           "sql": "SELECT p.category AS category,\n       round(sum(l.line_amount), 2) AS spend\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND o.customer_id = ${customerId}\nGROUP BY 1\nORDER BY spend DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Spend by category",
           "dslConfig": {
             "type": "doughnut",
             "currency": "EUR",
@@ -220,14 +206,6 @@
                   "label": "Spend"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Spend by category"
-                }
-              }
             }
           }
         },

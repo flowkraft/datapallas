@@ -37,6 +37,17 @@ const TYPE_CONFIG: Partial<Record<WidgetType, ComponentType<{
   gauge: GaugeConfig, trend: TrendConfig, progress: ProgressConfig, detail: DetailConfig,
 };
 
+/** On the edge of the panel, where the button stands that brings it back: a line of its own would take the room of a setting. */
+function CollapseButton({ onClick }: { onClick?: () => void }) {
+  return (
+    <button id="btnCollapseRightPanel" type="button" onClick={onClick} title="Hide this panel" aria-label="Hide this panel"
+      className="absolute left-0 top-1/2 z-10 -translate-y-1/2 rounded-r py-3 text-base-content/50 transition-colors hover:bg-base-200 hover:text-base-content focus-visible:outline-2 focus-visible:outline-primary/60">
+      {/* Heroicon: chevron-right */}
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" aria-hidden="true" className="h-3.5 w-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
+    </button>
+  );
+}
+
 export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const selectedWidget = useCanvasStore((s) => s.widgets.find((w) => w.id === s.selectedWidgetId));
   const answer = useCanvasStore((s) => (s.selectedWidgetId ? s.queryResults[s.selectedWidgetId] : undefined));
@@ -74,14 +85,9 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
 
   if (!selectedWidget) {
     return (
-      <div className="w-80 shrink-0 border-l border-base-300 bg-base-200/30 overflow-y-auto">
-        <div className="flex items-center justify-end border-b border-base-300 px-2 py-1.5">
-          <button id="btnCollapseRightPanel" onClick={onCollapse} className="p-1 rounded text-base-content/60 hover:text-base-content hover:bg-base-200 transition-colors" title="Hide config panel">
-            {/* Heroicon: chevron-right */}
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
-          </button>
-        </div>
-        <div className="flex items-center justify-center h-[calc(100%-36px)]">
+      <div className="relative w-80 shrink-0 border-l border-base-300 bg-base-200/30">
+        <CollapseButton onClick={onCollapse} />
+        <div className="flex h-full items-center justify-center">
           <div className="text-center p-6">
             {/* Heroicon: adjustments-horizontal */}
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-8 h-8 mx-auto mb-2 text-base-content/30"><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" /></svg>
@@ -104,14 +110,10 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   };
 
   return (
-    <div id="configPanel" className="w-80 shrink-0 border-l border-base-300 bg-base-200/30 flex flex-col overflow-hidden">
-      <div className="flex items-center justify-end border-b border-base-300 px-2 py-1.5 shrink-0">
-        <button id="btnCollapseRightPanel" onClick={onCollapse} className="p-1 rounded text-base-content/60 hover:text-base-content hover:bg-base-200 transition-colors" title="Hide config panel">
-          {/* Heroicon: chevron-right */}
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="w-3.5 h-3.5"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" /></svg>
-        </button>
-      </div>
-      <div className="p-4 space-y-4 overflow-y-auto flex-1">
+    <div id="configPanel" className="relative w-80 shrink-0 border-l border-base-300 bg-base-200/30 flex flex-col overflow-hidden">
+      <CollapseButton onClick={onCollapse} />
+      {/* Room under the last setting: the round chat button stands over the corner of the panel. */}
+      <div className="p-4 pb-20 space-y-3 overflow-y-auto flex-1">
         {isDataWidget && (
           <VisualizeAs type={selectedWidget.type} facts={facts} onPick={pickType} />
         )}
@@ -163,8 +165,8 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
 
         {/* Display tab */}
         {isDataWidget && activeTab === "display" && (
-          <div className="space-y-4">
-          <div id="widgetSettings" key={`${selectedWidget.id}-${selectedWidget.type}`} className="space-y-4">
+          <div className="space-y-3">
+          <div id="widgetSettings" key={`${selectedWidget.id}-${selectedWidget.type}`} className="space-y-3">
             {/* The columns are there as soon as a table is picked or a query has run. */}
             {columns.length === 0 && (
               <div id="noColumnsYet" className="p-3 rounded-md border border-dashed border-base-300 bg-base-200/30 text-xs space-y-2">
@@ -189,7 +191,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
               </div>
             )}
 
-            {!isTile(selectedWidget.type) && <WidgetHeadingConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />}
+            {!isTile(selectedWidget.type) && selectedWidget.type !== "chart" && <WidgetHeadingConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />}
 
             {/* The settings of the type itself, once there is something to set. A chart has its kind to choose before that. */}
             {facts && TypeConfig && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
@@ -201,7 +203,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
             {(selectedWidget.type === "chart" ||
               selectedWidget.type === "tabulator" ||
               selectedWidget.type === "pivot") && (
-              <div className="pt-2 border-t border-base-300/50">
+              <div className="pt-1 border-t border-base-300/50">
                 <BidirectionalDslCustomizer
                   widgetId={selectedWidget.id}
                   widgetType={selectedWidget.type}

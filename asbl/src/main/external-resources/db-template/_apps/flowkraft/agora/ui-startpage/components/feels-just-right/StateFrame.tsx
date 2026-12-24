@@ -25,7 +25,7 @@ function putOnCanvas(state: WidgetState) {
   s.updateWidgetPosition(id, { ...gridPosition, w: Math.min(12, gridPosition.w * 2) }); // the frame is about half a canvas wide
   const question = dataSourceOf(state.question);
   if (question) s.updateWidgetDataSource(id, question);
-  s.updateWidgetDisplayConfig(id, { ...structuredClone(state.settings), userPicked: true });
+  s.updateWidgetDisplayConfig(id, structuredClone(state.settings));
 }
 
 /** The answers the sample data cannot give. Only the widget's own question is answered here, everything else goes to the server. */
@@ -106,7 +106,8 @@ function LiveState({ stateId, messages }: { stateId: string; messages: string[] 
         seen: controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]),
         widget: { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} },
         words: widget ? wordsOf(`widgetDragHandle-${widget.id}`) : "",
-        panel: { shown: panel?.clientHeight ?? 0, needed: panel?.scrollHeight ?? 0 },
+        // Without the empty room at its end, which is there to scroll into.
+        panel: { shown: panel?.clientHeight ?? 0, needed: panel ? panel.scrollHeight - parseFloat(getComputedStyle(panel).paddingBottom) : 0 },
         messages: [...messages],
       });
       if (widget && queryResults[widget.id]?.loading) later();

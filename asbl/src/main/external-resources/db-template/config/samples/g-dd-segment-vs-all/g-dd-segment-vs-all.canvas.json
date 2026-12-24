@@ -128,6 +128,7 @@
           "sql": "WITH per_category AS (\n  SELECT pr.category AS category,\n         sum(CASE WHEN g.country = ${country} THEN l.line_amount ELSE 0 END) AS here,\n         sum(l.line_amount) AS everywhere\n  FROM dash_demo.order_lines l\n  JOIN dash_demo.orders o ON o.order_id = l.order_id\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  JOIN dash_demo.products pr ON pr.product_id = l.product_id\n  WHERE o.status <> 'cancelled'\n  GROUP BY pr.category\n)\nSELECT c.category AS category,\n       round(100.0 * c.here / sum(c.here) OVER (), 2) AS share_here_pct,\n       round(100.0 * c.everywhere / sum(c.everywhere) OVER (), 2) AS share_everywhere_pct\nFROM per_category c\nORDER BY share_here_pct DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Category share: here vs everyone",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -142,14 +143,6 @@
                   "label": "Everywhere, % of revenue"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Category share: here vs everyone"
-                }
-              }
             }
           }
         },
@@ -170,6 +163,7 @@
           "sql": "WITH per_quarter AS (\n  SELECT date_trunc('quarter', o.order_ts)::DATE AS quarter,\n         sum(CASE WHEN g.country = ${country} THEN o.total_amount ELSE 0 END) AS here,\n         sum(o.total_amount) AS everywhere\n  FROM dash_demo.orders o\n  JOIN dash_demo.geo_cities g ON g.city_id = o.city_id\n  WHERE o.status <> 'cancelled'\n  GROUP BY quarter\n)\nSELECT q.quarter AS quarter,\n       round(100.0 * q.here / first_value(q.here) OVER (ORDER BY q.quarter), 2) AS index_here,\n       round(100.0 * q.everywhere / first_value(q.everywhere) OVER (ORDER BY q.quarter), 2) AS index_everywhere\nFROM per_quarter q\nORDER BY q.quarter"
         },
         "displayConfig": {
+          "widgetTitle": "Quarterly revenue index, here vs everyone, first quarter = 100",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -184,14 +178,6 @@
                   "label": "Everywhere"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Quarterly revenue index, here vs everyone, first quarter = 100"
-                }
-              }
             }
           }
         },
@@ -212,6 +198,7 @@
           "sql": "SELECT o.channel AS channel,\n       round(100.0 * count(*) / sum(count(*)) OVER (), 2) AS share_pct\nFROM dash_demo.orders o\nJOIN dash_demo.geo_cities g ON g.city_id = o.city_id\nWHERE true\n  AND g.country = ${country}\nGROUP BY o.channel\nORDER BY share_pct DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Channel mix here",
           "dslConfig": {
             "type": "pie",
             "data": {
@@ -222,14 +209,6 @@
                   "label": "% of orders"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Channel mix here"
-                }
-              }
             }
           }
         },

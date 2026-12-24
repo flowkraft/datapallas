@@ -215,18 +215,18 @@ ORDER BY t.channel, resolution_hours`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Resolution hours by channel',
         dslConfig: {
           type: 'boxplot',
           data: {
             labelField: 'channel',
             datasets: [{ field: 'resolution_hours', label: 'Hours to resolve' }],
           },
-          options: { plugins: { title: { display: true, text: 'Resolution hours by channel' } } },
         },
       },
       shot: {
         title: 'Set up boxplot resolution hours by channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend with the pickers.',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes with the pickers.',
       },
     },
     {
@@ -265,13 +265,11 @@ ORDER BY t.channel, resolution_hours`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'CSAT by channel',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'Channel', datasets: [{ field: 'AvgCsat', label: 'CSAT' }] },
-          options: {
-            plugins: { title: { display: true, text: 'CSAT by channel' }, legend: { display: false } },
-            scales: { y: { suggestedMin: 3, suggestedMax: 5 } },
-          },
+          options: { scales: { y: { suggestedMin: 3, suggestedMax: 5 } } },
         },
       },
       dsl: `chart {
@@ -286,15 +284,6 @@ ORDER BY t.channel, resolution_hours`,
     }
   }
   options {
-    plugins {
-      title {
-        display true
-        text 'CSAT by channel'
-      }
-      legend {
-        display false
-      }
-    }
     scales {
       y {
         suggestedMin 3
@@ -306,7 +295,7 @@ ORDER BY t.channel, resolution_hours`,
 `,
       shot: {
         title: 'Set up csat by channel',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

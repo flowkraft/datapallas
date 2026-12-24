@@ -151,6 +151,7 @@
           "sql": "WITH scope AS (\n  SELECT s.reached_product AS reached_product,\n         s.reached_cart AS reached_cart,\n         s.reached_checkout AS reached_checkout,\n         s.purchased AS purchased\n  FROM dash_demo.web_sessions s\n  WHERE true\n    AND s.started_ts >= ${dateFrom}\n    AND s.started_ts < ${dateTo__next_day}\n    AND s.device IN (${device})\n),\nsteps AS (\n  SELECT 1 AS ord, 'Session' AS step, count(*) AS sessions FROM scope\n  UNION ALL SELECT 2, 'Reached product', count(CASE WHEN reached_product THEN 1 END) FROM scope\n  UNION ALL SELECT 3, 'Reached cart', count(CASE WHEN reached_cart THEN 1 END) FROM scope\n  UNION ALL SELECT 4, 'Reached checkout', count(CASE WHEN reached_checkout THEN 1 END) FROM scope\n  UNION ALL SELECT 5, 'Purchased', count(CASE WHEN purchased THEN 1 END) FROM scope\n)\nSELECT step AS step,\n       sessions AS sessions,\n       round(100.0 * sessions / (SELECT max(sessions) FROM steps), 2) AS pct_of_sessions\nFROM steps\nORDER BY ord"
         },
         "displayConfig": {
+          "widgetTitle": "Session to product to cart to checkout to purchase",
           "dslConfig": {
             "type": "funnel",
             "data": {
@@ -161,14 +162,6 @@
                   "label": "Sessions (sampled 1 in 8)"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Session to product to cart to checkout to purchase"
-                }
-              }
             }
           }
         },
@@ -226,6 +219,7 @@
           "generatedSql": "SELECT *\nFROM (\n  SELECT strftime(\"started_ts\", '%G-W%V') AS \"started_ts\", \"device\", COUNT(\"session_id\") AS \"session_id_count\"\n  FROM \"dash_demo\".\"web_sessions\"\n  WHERE \"started_ts\" >= ${dateFrom} AND \"started_ts\" < ${dateTo__next_day}\n    AND \"device\" IN (${device})\n  GROUP BY strftime(\"started_ts\", '%G-W%V'), \"device\"\n) grouped_rows\nORDER BY CASE WHEN \"started_ts\" IS NULL THEN 1 ELSE 0 END, \"started_ts\" ASC\nLIMIT 500"
         },
         "displayConfig": {
+          "widgetTitle": "Sessions per week by device (sampled 1 in 8)",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -237,14 +231,6 @@
                   "label": "Sessions"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Sessions per week by device (sampled 1 in 8)"
-                }
-              }
             }
           }
         },
@@ -265,6 +251,7 @@
           "sql": "SELECT strftime(date_trunc('month', s.started_ts), '%Y-%m') AS month,\n       round(100.0 * count(CASE WHEN s.purchased THEN 1 END)\n             / nullif(count(CASE WHEN s.reached_checkout THEN 1 END), 0), 2) AS checkout_to_purchase_pct,\n       count(CASE WHEN s.reached_checkout THEN 1 END) AS reached_checkout\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})\nGROUP BY 1\nORDER BY 1"
         },
         "displayConfig": {
+          "widgetTitle": "Checkout to purchase % per month - filter to mobile for the June story",
           "dslConfig": {
             "type": "line",
             "data": {
@@ -275,17 +262,6 @@
                   "label": "Checkout to purchase %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Checkout to purchase % per month - filter to mobile for the June story"
-                }
-              },
-              "legend": {
-                "display": false
-              }
             }
           }
         },
@@ -342,6 +318,7 @@
           "sql": "SELECT s.traffic_source AS traffic_source,\n       round(100.0 * count(CASE WHEN s.purchased THEN 1 END) / count(*), 2) AS conversion_pct,\n       count(CASE WHEN s.purchased THEN 1 END) AS purchasing_sessions\nFROM dash_demo.web_sessions s\nWHERE true\n  AND s.started_ts >= ${dateFrom}\n  AND s.started_ts < ${dateTo__next_day}\n  AND s.device IN (${device})\nGROUP BY 1\nORDER BY conversion_pct DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Conversion rate by traffic source",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -352,17 +329,6 @@
                   "label": "Conversion %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Conversion rate by traffic source"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

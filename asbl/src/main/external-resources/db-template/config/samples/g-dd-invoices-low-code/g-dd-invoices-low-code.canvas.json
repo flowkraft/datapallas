@@ -53,7 +53,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "field": "billed_this_month",
           "format": "currency",
           "currency": "EUR",
@@ -108,7 +107,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "field": "collected_this_month",
           "format": "currency",
           "currency": "EUR",
@@ -179,7 +177,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Open amount"
         },
         "columns": [],
@@ -235,7 +232,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Overdue amount"
         },
         "columns": [],
@@ -306,6 +302,7 @@
           "generatedSql": "SELECT\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE) AS \"IssuedAt\",\n  dash_demo.invoices.status AS \"Status\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nWHERE (dash_demo.invoices.issue_date >= ${issuedFrom} AND dash_demo.invoices.issue_date <= ${issuedTo})\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  CAST(DATE_TRUNC('month', dash_demo.invoices.issue_date) AS DATE),\n  dash_demo.invoices.status\nORDER BY\n  \"IssuedAt\" ASC,\n  \"Status\" ASC\nLIMIT 500"
         },
         "displayConfig": {
+          "widgetTitle": "Billed per month by status",
           "columnSettings": {
             "Billed": {
               "format": "currency",
@@ -315,6 +312,7 @@
           "dslConfig": {
             "type": "bar",
             "currency": "EUR",
+            "stacked": true,
             "data": {
               "labelField": "IssuedAt",
               "datasets": [
@@ -324,27 +322,8 @@
                 }
               ],
               "seriesField": "Status"
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Billed per month by status"
-                }
-              },
-              "scales": {
-                "x": {
-                  "stacked": true
-                },
-                "y": {
-                  "stacked": true
-                }
-              }
             }
-          },
-          "grouped": true,
-          "series": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -458,6 +437,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Billed by source: trade orders vs Care plans",
           "dslConfig": {
             "type": "doughnut",
             "data": {
@@ -468,17 +448,8 @@
                 }
               ],
               "labelField": "source"
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Billed by source: trade orders vs Care plans"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -552,6 +523,7 @@
           "generatedSql": "SELECT\n  dash_demo.customers.name AS \"Customer\",\n  CAST(SUM(dash_demo.invoices.amount + dash_demo.invoices.tax_amount) AS DECIMAL(31,4)) AS \"Billed\"\nFROM dash_demo.invoices\nLEFT JOIN dash_demo.customers ON dash_demo.invoices.customer_id = dash_demo.customers.customer_id\nWHERE (dash_demo.invoices.issue_date >= ${issuedFrom} AND dash_demo.invoices.issue_date <= ${issuedTo})\n  AND dash_demo.invoices.status IN (${status})\nGROUP BY\n  dash_demo.customers.name\nORDER BY\n  \"Billed\" DESC\nLIMIT 10"
         },
         "displayConfig": {
+          "widgetTitle": "Top 10 customers by billed amount",
           "columnSettings": {
             "Billed": {
               "format": "currency",
@@ -569,20 +541,8 @@
                   "label": "Billed"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Top 10 customers by billed amount"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -673,7 +633,6 @@
               "theme": "simple"
             }
           },
-          "userPicked": true,
           "columnSettings": {
             "invoice_no": {
               "columnTitle": "Invoice"

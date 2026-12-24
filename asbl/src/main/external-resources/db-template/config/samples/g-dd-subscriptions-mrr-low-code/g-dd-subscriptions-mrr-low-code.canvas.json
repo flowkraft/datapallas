@@ -63,7 +63,6 @@
           "_auto_dateField": true,
           "field": "mrr",
           "_auto_field": true,
-          "userPicked": true,
           "format": "currency",
           "currency": "EUR",
           "decimals": 0,
@@ -153,7 +152,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Active subscribers"
         },
         "columns": [
@@ -204,7 +202,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "field": "churn_last_month",
           "widgetTitle": "Churn last month",
           "max": 0.05,
@@ -262,6 +259,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "MRR movement over the last 12 months",
           "dslConfig": {
             "type": "waterfall",
             "currency": "EUR",
@@ -273,17 +271,8 @@
                   "label": "MRR movement"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "MRR movement over the last 12 months"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -370,6 +359,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Churn reasons",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -380,20 +370,8 @@
                 }
               ],
               "labelField": "cancel_reason"
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Churn reasons"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -437,6 +415,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "MRR by plan",
           "dslConfig": {
             "type": "area",
             "currency": "EUR",
@@ -449,18 +428,8 @@
                 }
               ],
               "seriesField": "plan"
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "MRR by plan"
-                }
-              }
             }
-          },
-          "series": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -546,9 +515,7 @@
             "colTotals": false,
             "rowOrder": "key_a_to_z",
             "colOrder": "key_a_to_z"
-          },
-          "series": true,
-          "userPicked": true
+          }
         },
         "columns": [
           {

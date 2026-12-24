@@ -126,6 +126,7 @@ LIMIT 10`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Average order value by country, top 10',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
@@ -133,7 +134,6 @@ LIMIT 10`,
             labelField: 'country',
             datasets: [{ field: 'average_order_value', label: 'Average order' }],
           },
-          options: { plugins: { title: { display: true, text: 'Average order value by country, top 10' } } },
         },
       },
       dsl: `chart {
@@ -148,19 +148,11 @@ LIMIT 10`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Average order value by country, top 10'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up average order value by country',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

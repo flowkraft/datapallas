@@ -403,3 +403,12 @@ export function classifyTable(
   for (const col of table.columns) out[col.columnName] = classifyColumn(col, table, cardinality);
   return out;
 }
+
+/** The columns that name things and the ones that are numbers. A number whose name says it is an id (`order_id`, `zip_code`) is
+ *  neither: nobody adds it up. */
+export function splitDimsAndMeasures(columns: ColumnSchema[]): {
+  dims: ColumnSchema[];
+  measures: ColumnSchema[];
+} {
+  return { dims: columns.filter((c) => !isNumeric(c)), measures: columns.filter((c) => isNumeric(c) && !isIdColumn(c.columnName)) };
+}

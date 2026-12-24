@@ -88,12 +88,10 @@ ORDER BY rating`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Rating against units sold, one dot per product',
         dslConfig: {
           type: 'scatter',
           data: { labelField: 'rating', datasets: [{ field: 'units', label: 'Units sold' }] },
-          options: {
-            plugins: { title: { display: true, text: 'Rating against units sold, one dot per product' } },
-          },
         },
       },
       dsl: `chart {
@@ -107,19 +105,11 @@ ORDER BY rating`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Rating against units sold, one dot per product'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up rating vs units',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -164,25 +154,19 @@ ORDER BY return_rate_pct DESC`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Discount % against return rate, sized by revenue, last six months',
         dslConfig: {
           type: 'bubble',
+          bubbleSizeField: 'bubble_size',
           data: {
             labelField: 'discount_pct',
             datasets: [{ field: 'return_rate_pct', label: 'Return rate %' }],
-          },
-          options: {
-            bubbleSizeField: 'bubble_size',
-            plugins: {
-              title: {
-                display: true,
-                text: 'Discount % against return rate, sized by revenue, last six months',
-              },
-            },
           },
         },
       },
       dsl: `chart {
   type 'bubble'
+  bubbleSizeField 'bubble_size'
   data {
     labelField 'discount_pct'
     datasets {
@@ -192,20 +176,11 @@ ORDER BY return_rate_pct DESC`,
       }
     }
   }
-  options {
-    bubbleSizeField 'bubble_size'
-    plugins {
-      title {
-        display true
-        text 'Discount % against return rate, sized by revenue, last six months'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up discount vs return rate',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -247,11 +222,11 @@ LIMIT \${topN}`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Top by gross margin',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'product', datasets: [{ field: 'gross_margin', label: 'Gross margin' }] },
-          options: { plugins: { title: { display: true, text: 'Top by gross margin' } } },
         },
       },
       dsl: `chart {
@@ -266,19 +241,11 @@ LIMIT \${topN}`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Top by gross margin'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up top n by margin',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -320,11 +287,11 @@ LIMIT \${topN}`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Bottom by gross margin',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'product', datasets: [{ field: 'gross_margin', label: 'Gross margin' }] },
-          options: { plugins: { title: { display: true, text: 'Bottom by gross margin' } } },
         },
       },
       dsl: `chart {
@@ -339,19 +306,11 @@ LIMIT \${topN}`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Bottom by gross margin'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up bottom n by margin',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

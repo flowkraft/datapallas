@@ -40,6 +40,7 @@
           "sql": "SELECT p.rating AS rating,\n       sum(l.qty) AS units,\n       p.name AS product\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1, 3\nORDER BY rating"
         },
         "displayConfig": {
+          "widgetTitle": "Rating against units sold, one dot per product",
           "dslConfig": {
             "type": "scatter",
             "data": {
@@ -50,14 +51,6 @@
                   "label": "Units sold"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Rating against units sold, one dot per product"
-                }
-              }
             }
           }
         },
@@ -78,8 +71,10 @@
           "sql": "SELECT p.name AS product,\n       round(avg(l.discount_pct), 2) AS discount_pct,\n       round(100.0 * count(DISTINCT CASE WHEN o.status = 'returned' THEN o.order_id END)\n             / count(DISTINCT o.order_id), 2) AS return_rate_pct,\n       round(sum(l.line_amount), 2) AS revenue,\n       round(4 + 20.0 * sum(l.line_amount) / max(sum(l.line_amount)) OVER (), 1) AS bubble_size\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.order_ts >= date_trunc('month', (SELECT a.as_of FROM dash_demo.as_of a)) - INTERVAL 5 MONTH\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY return_rate_pct DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Discount % against return rate, sized by revenue, last six months",
           "dslConfig": {
             "type": "bubble",
+            "bubbleSizeField": "bubble_size",
             "data": {
               "labelField": "discount_pct",
               "datasets": [
@@ -88,15 +83,6 @@
                   "label": "Return rate %"
                 }
               ]
-            },
-            "options": {
-              "bubbleSizeField": "bubble_size",
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Discount % against return rate, sized by revenue, last six months"
-                }
-              }
             }
           }
         },
@@ -117,6 +103,7 @@
           "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin DESC\nLIMIT ${topN}"
         },
         "displayConfig": {
+          "widgetTitle": "Top by gross margin",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -128,14 +115,6 @@
                   "label": "Gross margin"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Top by gross margin"
-                }
-              }
             }
           }
         },
@@ -156,6 +135,7 @@
           "sql": "SELECT p.name AS product,\n       round(sum(l.line_amount - l.line_cost), 2) AS gross_margin\nFROM dash_demo.order_lines l\nJOIN dash_demo.orders o ON o.order_id = l.order_id\nJOIN dash_demo.products p ON p.product_id = l.product_id\nWHERE o.status <> 'cancelled'\n  AND p.category = ${category}\nGROUP BY 1\nORDER BY gross_margin ASC\nLIMIT ${topN}"
         },
         "displayConfig": {
+          "widgetTitle": "Bottom by gross margin",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -167,14 +147,6 @@
                   "label": "Gross margin"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Bottom by gross margin"
-                }
-              }
             }
           }
         },

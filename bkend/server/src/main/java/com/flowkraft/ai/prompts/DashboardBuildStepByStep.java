@@ -263,7 +263,7 @@ chart {
             + AiPromptConstants.MULTI_COMPONENT_NOTE
             + """
 
-**Supported chart types:** bar, line, pie, doughnut, radar, polarArea, horizontalBar, stackedBar, area, dualYAxis.
+**Supported chart types:** bar, row (bars lying down), line, area, combo (bars and lines), pie, doughnut, funnel, waterfall, scatter, bubble, boxplot, radar, polarArea. Bars on top of each other: `stacked true` next to `type`. A second axis on the right: `yAxisID 'y1'` in the dataset that belongs to it.
 
 For full details: https://datapallas.com/docs/bi-analytics/web-components/charts
 

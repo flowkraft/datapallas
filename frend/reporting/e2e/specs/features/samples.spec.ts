@@ -128,13 +128,12 @@ test.describe('', async () => {
         expect(titleAboveTiles, 'the title is above every tile').toBe(true);
 
         // And the chart draws something: the published chart config carries a dataset on a
-        // column the tile's own SQL returns, and its title where Chart.js reads it. Shipped as
-        // it was, it had no dataset at all and the four channel names stood on an empty axis
-        // (D3).
+        // column the tile's own SQL returns, and its title stands over it. Shipped as it was, it
+        // had no dataset at all and the four channel names stood on an empty axis (D3).
         const chart = await page.evaluate(async () => {
           const resp = await fetch('/api/reports/g-cube-country-sales/config');
           const config = await resp.json();
-          return config.namedChartOptions?.['chart_channel_channel'] ?? null;
+          return config.namedChartOptions?.['chart_orders-channel'] ?? null;
         });
         expect(chart, 'the dashboard publishes a chart config for the channels').toBeTruthy();
         expect(chart.labelField, 'the bars are labelled by the channel').toBe('Channel');
@@ -142,8 +141,8 @@ test.describe('', async () => {
           (chart.datasets ?? []).map((dataset: Record<string, unknown>) => dataset.field),
           'and one dataset plots the orders',
         ).toEqual(['Orders']);
-        expect(chart.options?.plugins?.title?.text, 'the chart own title')
-          .toBe('Orders by Channel');
+        await expect(page.locator('[id="tileTitle-chart_orders-channel"]'), 'the chart has its title')
+          .toHaveText('Orders by Channel');
         // And it is drawn: the chart component really put a canvas on the page.
         await expect(page.locator('[id^="chartCanvas-"]'), 'the chart is drawn at all').toHaveCount(1);
 
@@ -163,7 +162,7 @@ test.describe('', async () => {
         expect(Number(allUnits.data[0].Units), 'the shop, in units').toBe(14438);
 
         const allByChannel = new Map<string, number>(
-          (await ask('chart_channel_channel')).data.map(
+          (await ask('chart_orders-channel')).data.map(
             (row: Record<string, unknown>) => [String(row.Channel), Number(row.Orders)],
           ),
         );
@@ -179,7 +178,7 @@ test.describe('', async () => {
         expect(Number(germanyUnits.data[0].Units), 'Germany, in units').toBe(3508);
 
         const germanyByChannel = new Map<string, number>(
-          (await ask('chart_channel_channel', 'Germany')).data.map(
+          (await ask('chart_orders-channel', 'Germany')).data.map(
             (row: Record<string, unknown>) => [String(row.Channel), Number(row.Orders)],
           ),
         );

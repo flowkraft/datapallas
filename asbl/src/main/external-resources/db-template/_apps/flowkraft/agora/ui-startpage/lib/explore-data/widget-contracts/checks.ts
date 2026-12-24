@@ -136,7 +136,6 @@ const NOT_COMPARED = new Set([
   "id", "gridPosition", // who it is and where it stands
   "executeVersion", "scriptExecuteVersion", // how often Run was pressed
   "generatedSql", "sql", "slicerSql", "slicerValuesSql", "rowsSql", "rowsFields", // written from the question (a question in SQL is compared, see below)
-  "userPicked", // how the type came: by a click or by the data
 ]);
 const notCompared = (name: string) => NOT_COMPARED.has(name) || name.startsWith("_auto_"); // _auto_<setting>: the Canvas picked it
 

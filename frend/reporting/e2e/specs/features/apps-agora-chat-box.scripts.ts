@@ -50,7 +50,7 @@ const canvasChange = (connectionId: string) => ({
           groupBy: ['ShipCountry'], sort: [{ column: 'ShipCountry', direction: 'ASC' }], limit: 100,
         },
       },
-      displayConfig: { userPicked: true },
+      displayConfig: {},
       columns: null,
       shape: null,
     }],

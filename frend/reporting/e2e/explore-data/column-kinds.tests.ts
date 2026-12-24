@@ -7,7 +7,7 @@ import {
 } from "@/lib/explore-data/smart-defaults";
 import { formatOfCells } from "@/lib/explore-data/cell-format";
 import type { ColumnSchema } from "@/lib/explore-data/types";
-import { categoriesSchema, customersSchema, ordersSchema, productsSchema, warehouseLocationsColumns } from "./fixtures/northwind.fixture";
+import { categoriesSchema, customersSchema, orderDetailsSchema, ordersSchema, productsSchema, warehouseLocationsColumns } from "./fixtures/northwind.fixture";
 
 describe("Column classification", () => {
   it("'Discontinued' is classified as boolean", () => {
@@ -24,6 +24,23 @@ describe("Column classification", () => {
     const categoryNameCol = categoriesSchema.columns.find((c) => c.columnName === "CategoryName")!;
     const kind = classifyColumn(categoryNameCol, categoriesSchema, { CategoryName: 8 });
     expect(kind).toBe("category-low");
+  });
+});
+
+describe("Columns that name things and columns of numbers", () => {
+  const split = (columns: ColumnSchema[]) => {
+    const { dims, measures } = splitDimsAndMeasures(columns);
+    return { names: dims.map((c) => c.columnName), numbers: measures.map((c) => c.columnName) };
+  };
+  it("a text and a date name, a number counts", () => {
+    const { names, numbers } = split(ordersSchema.columns);
+    expect(names).toEqual(jasmine.arrayContaining(["CustomerID", "OrderDate", "ShipCountry"]));
+    expect(numbers).toEqual(jasmine.arrayContaining(["OrderID", "Freight"]));
+  });
+  it("a yes or no names", () => expect(split(productsSchema.columns).names).toContain("Discontinued"));
+  it("a table may have one kind only", () => {
+    expect(split(customersSchema.columns).numbers).toEqual([]);
+    expect(split(orderDetailsSchema.columns).names).toEqual([]);
   });
 });
 

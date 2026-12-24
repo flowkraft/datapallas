@@ -48,6 +48,7 @@ export {
   // Classification
   classifyColumn,
   classifyTable,
+  splitDimsAndMeasures,
 } from "./classification";
 
 export {
@@ -64,14 +65,6 @@ export {
 } from "./probes";
 
 export {
-  TOP_N_DEFAULT,
-  CHART_PALETTE,
-  colorForDataset,
-  clipTopN,
-  sortBarsDesc,
-} from "./rendering";
-
-export {
   firstQuestion,
   autoSlicerField,
   autoPivotLayout,
@@ -80,22 +73,16 @@ export {
 } from "./auto-pick";
 
 export {
-  type AxisAssignment,
-  type AxisAssignmentHints,
-  MAX_SERIES,
-  pickDefaultAxes,
-  splitDimsAndMeasures,
-} from "./axis-assignment";
-
-export {
   bestChart,
   bestType,
   CHART_KINDS,
   chartTypeOf,
+  colorColumns,
   type ChartKind,
   DATA_TYPES,
   datesOf,
   endsOf,
+  MAX_COLORS,
   type Misfit,
   misfitOf,
   needsQuestion,

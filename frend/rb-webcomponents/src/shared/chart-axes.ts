@@ -4,10 +4,9 @@
  *
  * Dates. A query that groups by `date_trunc('month', ...)` hands the chart a date (`2024-01-01`, or
  * `2024-01-01T00:00:00`) per month, and the axis wrote each one in full, rotated, 33 times a chart:
- * the demos that bucket with `strftime('%Y-%m')` read `2024-01` instead. A category axis whose labels
- * are all such dates writes them the way the bucket means them: `2024-01` for months, `2024 Q1` for
- * quarters, the date without its midnight for days and weeks. Only what is written changes: the
- * labels themselves stay the values a click filters by.
+ * a query that buckets with `strftime('%Y-%m')` answers `2024-01`. A category axis whose labels are all
+ * dates writes them the way a table does: `Jan 2024` for months, `Q1 2024` for quarters, the day for days
+ * and weeks. Only what is written changes: the labels themselves stay the values a click filters by.
  *
  * Shares. A stacked chart of shares (`share_pct` per channel and month) adds up to 100 in every stack,
  * yet Chart.js rounds its value axis up to 120. A stacked chart whose every stack totals 100 (to the
@@ -16,35 +15,23 @@
  * Pure, so `npm test` asks it directly - see chart-axes.test.ts.
  */
 
-import { scalesToTheme } from './chart-scales.ts';
-
-/** A date, and at most a midnight after it: what a date_trunc bucket serialises to. */
-const BUCKET_DATE_RX = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]00:?00)?)?$/;
+import { writeDate } from './cell-format.ts';
+import { stepOf } from './time-line.ts';
 
 /** No axis of categories to write: a pie names its slices in its legend, a radar on its own scale. */
 const NO_CATEGORY_AXIS = new Set(['pie', 'doughnut', 'polarArea', 'radar']);
 
+/** A month, a quarter, a week, or a day with at most a midnight after it: what a question grouped by a date answers. */
+const DATE_RX = /^\d{4}-(\d{2}|Q\d|W\d{2}|\d{2}-\d{2}([T ]00:00(:00(\.0+)?)?(Z|[+-]00:?00)?)?)$/;
+
 /**
- * @returns how to write the labels when every one is a date bucket, or null when they are not all
- *          dates (they are written as they are)
+ * @returns how to write the labels when every one is a date, as fine as they are and as a table writes them ("Jan 2024",
+ *          "Q1 2024"), or null when they are not all dates (they are written as they are)
  */
 export function dateLabelWriter(labels: unknown[] | undefined): ((label: unknown) => string) | null {
-  if (!Array.isArray(labels) || labels.length === 0) return null;
-  const parts = labels.map((label) => BUCKET_DATE_RX.exec(String(label ?? '')));
-  if (parts.some((p) => !p)) return null;
-  const firsts = parts.every((p) => p![3] === '01');
-  const months = parts.map((p) => Number(p![1]) * 12 + Number(p![2]) - 1);
-  const sorted = [...new Set(months)].sort((a, b) => a - b);
-  const gaps = sorted.slice(1).map((m, i) => m - sorted[i]);
-  const quarters = firsts && sorted.length > 1 && parts.every((p) => (Number(p![2]) - 1) % 3 === 0)
-    && gaps.every((gap) => gap % 3 === 0);
-  return (label: unknown) => {
-    const p = BUCKET_DATE_RX.exec(String(label ?? ''));
-    if (!p) return String(label ?? '');
-    if (quarters) return `${p[1]} Q${(Number(p[2]) - 1) / 3 + 1}`;
-    if (firsts) return `${p[1]}-${p[2]}`;
-    return `${p[1]}-${p[2]}-${p[3]}`;
-  };
+  if (!Array.isArray(labels) || labels.length === 0 || !labels.every((label) => DATE_RX.test(String(label ?? '')))) return null;
+  const step = stepOf(labels);
+  return (label: unknown) => (DATE_RX.test(String(label ?? '')) ? writeDate(label, step) : String(label ?? ''));
 }
 
 /** A value as the database keeps it: lower-case words joined by `_` (`paid_social`, `sales_rep`). */
@@ -113,12 +100,11 @@ export function shortenLabel(text: string, max: number): string {
 function shortenRowNames(config: any): void {
   if (config.options?.indexAxis !== 'y') return;
   const options = (config.options = { ...config.options });
-  const scales = (options.scales = { ...(options.scales || scalesToTheme(config.type, undefined)) });
+  const scales = (options.scales = { ...(options.scales || {}) });
   const scale = (scales.y = { ...(scales.y || {}) });
   const ticks = (scale.ticks = { ...(scale.ticks || {}) });
   const inner = ticks.callback;
-  if (inner?.rbShortRowNames) return;
-  const shortened = function (this: any, value: unknown, index: number, all: unknown[]) {
+  ticks.callback = function (this: any, value: unknown, index: number, all: unknown[]) {
     const label = typeof inner === 'function' ? inner.call(this, value, index, all)
       : typeof this?.getLabelForValue === 'function' ? this.getLabelForValue(value) : config.data?.labels?.[index];
     const width = Number(this?.chart?.width) || 0;
@@ -130,8 +116,6 @@ function shortenRowNames(config: any): void {
     while (max >= 4 && measure(shortenLabel(label, max)) > room) max--;
     return shortenLabel(label, max);
   };
-  shortened.rbShortRowNames = true;
-  ticks.callback = shortened;
 }
 
 /** How wide a text is drawn in a scale's tick font, or null when there is no canvas to measure on. */
@@ -155,7 +139,7 @@ function writeCategoryAxis(config: any): void {
   if (!write) return;
   const options = (config.options = { ...(config.options || {}) });
   const axis = options.indexAxis === 'y' ? 'y' : 'x';
-  const scales = (options.scales = { ...(options.scales || scalesToTheme(config.type, undefined)) });
+  const scales = (options.scales = { ...(options.scales || {}) });
   const scale = (scales[axis] = { ...(scales[axis] || {}) });
   const ticks = (scale.ticks = { ...(scale.ticks || {}) });
   // A weekly axis has 50 dates and rotated them all: one reading line, Chart.js skipping what does not fit.

@@ -139,6 +139,7 @@
           "sql": "SELECT c.stage AS stage,\n       count(*) AS deals,\n       round(sum(c.amount), 2) AS pipeline\nFROM dash_demo.crm_opportunities c\nWHERE c.stage NOT IN ('won', 'lost')\n  AND c.owner_employee_id = ${repEmployeeId}\nGROUP BY 1\nORDER BY deals DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Open deals by stage, any close date",
           "dslConfig": {
             "type": "funnel",
             "data": {
@@ -149,14 +150,6 @@
                   "label": "Deals"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Open deals by stage, any close date"
-                }
-              }
             }
           }
         },
@@ -177,6 +170,7 @@
           "sql": "SELECT c.lead_source AS lead_source,\n       round(100.0 * count(CASE WHEN c.stage = 'won' THEN 1 END) / count(*), 2) AS win_rate_pct,\n       count(*) AS closed_deals\nFROM dash_demo.crm_opportunities c\nWHERE c.stage IN ('won', 'lost')\n  AND c.owner_employee_id = ${repEmployeeId}\nGROUP BY 1\nORDER BY win_rate_pct DESC"
         },
         "displayConfig": {
+          "widgetTitle": "Win rate by lead source",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -187,17 +181,6 @@
                   "label": "Win rate %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Win rate by lead source"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

@@ -81,7 +81,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Stock value"
         },
         "columns": [
@@ -152,7 +151,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "SKUs below reorder level"
         },
         "columns": [],
@@ -198,7 +196,6 @@
           "currency": "EUR",
           "decimals": 0,
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Slow-mover value, no sale in 90 days"
         },
         "columns": [
@@ -243,18 +240,10 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Space used by warehouse, % of capacity",
           "dslConfig": {
             "type": "bar",
             "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Space used by warehouse, % of capacity"
-                },
-                "legend": {
-                  "display": false
-                }
-              },
               "scales": {
                 "y": {
                   "suggestedMax": 100
@@ -270,8 +259,7 @@
                 }
               ]
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -328,6 +316,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Slow movers by value, no sale in 90 days",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -339,20 +328,8 @@
                   "label": "Value stuck"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Slow movers by value, no sale in 90 days"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -419,7 +396,6 @@
               "theme": "bootstrap5"
             }
           },
-          "userPicked": true,
           "columnSettings": {
             "sku": {
               "columnTitle": "SKU"

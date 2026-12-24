@@ -9,15 +9,4 @@ chart('chart_dd23-chart-distribution') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Distribution of the chosen column'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }

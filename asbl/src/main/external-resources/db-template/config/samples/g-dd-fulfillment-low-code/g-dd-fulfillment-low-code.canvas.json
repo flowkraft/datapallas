@@ -82,7 +82,6 @@
               "format": "percent"
             }
           },
-          "userPicked": true,
           "field": "OnTimePct",
           "widgetTitle": "On-time delivery",
           "min": 0.8,
@@ -146,7 +145,6 @@
               "autoColumns": true
             }
           },
-          "userPicked": true,
           "field": "average_days_to_deliver",
           "format": "number",
           "widgetTitle": "Average days to deliver"
@@ -227,7 +225,6 @@
           "_auto_field": true,
           "format": "number",
           "_auto_format": true,
-          "userPicked": true,
           "widgetTitle": "Late orders"
         },
         "columns": [],
@@ -319,7 +316,6 @@
           },
           "dateField": "DeliveredAt",
           "_auto_dateField": true,
-          "userPicked": true,
           "field": "OnTimePct",
           "format": "percent",
           "widgetTitle": "On-time % per week"
@@ -355,6 +351,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Late % by carrier",
           "dslConfig": {
             "type": "bar",
             "data": {
@@ -365,20 +362,8 @@
                   "label": "Late %"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Late % by carrier"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -435,6 +420,7 @@
           "executeVersion": 1
         },
         "displayConfig": {
+          "widgetTitle": "Delivery days by carrier",
           "dslConfig": {
             "type": "boxplot",
             "data": {
@@ -445,17 +431,8 @@
                   "label": "Days to deliver"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Delivery days by carrier"
-                }
-              }
             }
-          },
-          "userPicked": true
+          }
         },
         "columns": [
           {
@@ -526,8 +503,7 @@
           "regionField": "country",
           "_auto_regionField": true,
           "field": "late_pct",
-          "_auto_field": true,
-          "userPicked": true
+          "_auto_field": true
         },
         "columns": [
           {
@@ -594,7 +570,6 @@
               "theme": "modern"
             }
           },
-          "userPicked": true,
           "columnSettings": {
             "order_id": {
               "columnTitle": "Order"

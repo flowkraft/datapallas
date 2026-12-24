@@ -9,34 +9,11 @@ chart('chart_dd18-chart-headcount-over-time') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Headcount over time'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 
 
 chart('chart_dd18-chart-attrition-by-department') {
-  type 'bar'
-  options {
-    indexAxis 'y'
-    plugins {
-      title {
-        display true
-        text 'Attrition a year, over the 33 months (leavers in brackets)'
-      }
-      legend {
-        display false
-      }
-    }
-  }
+  type 'row'
   data {
     labelField 'department'
     datasets {
@@ -61,14 +38,6 @@ chart('chart_dd18-chart-boxplot-salary-by-level') {
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Salary by level: Customer Support against everyone else'
-      }
-    }
-  }
 }
 
 
@@ -80,17 +49,6 @@ chart('chart_dd18-chart-tenure-bins') {
       dataset {
         field 'people'
         label 'People'
-      }
-    }
-  }
-  options {
-    plugins {
-      title {
-        display true
-        text 'How long people have stayed'
-      }
-      legend {
-        display false
       }
     }
   }

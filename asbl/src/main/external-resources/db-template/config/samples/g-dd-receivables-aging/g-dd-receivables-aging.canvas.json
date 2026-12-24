@@ -139,6 +139,7 @@
           "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       round(sum(owed), 2) AS owed,\n       count(*) AS invoices\nFROM aged\nGROUP BY ord\nORDER BY ord"
         },
         "displayConfig": {
+          "widgetTitle": "Aging buckets: current, 1-30, 31-60, 61-90, 90+",
           "dslConfig": {
             "type": "bar",
             "currency": "EUR",
@@ -150,17 +151,6 @@
                   "label": "Owed"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Aging buckets: current, 1-30, 31-60, 61-90, 90+"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },
@@ -181,9 +171,11 @@
           "sql": "WITH aged AS (\n  SELECT CASE WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) THEN 0\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 30 DAY THEN 1\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 60 DAY THEN 2\n              WHEN i.due_date >= (SELECT a.as_of FROM dash_demo.as_of a) - INTERVAL 90 DAY THEN 3\n              ELSE 4 END AS ord,\n         c.segment AS segment,\n         i.amount + i.tax_amount AS owed\n  FROM dash_demo.invoices i\n  JOIN dash_demo.customers c ON c.customer_id = i.customer_id\n  WHERE i.status IN ('open', 'overdue', 'partially_paid')\n    AND i.amount + i.tax_amount >= ${minAmount}\n    AND c.account_manager_id = ${accountManagerId}\n)\nSELECT CASE ord WHEN 0 THEN 'Current' WHEN 1 THEN '1-30 days' WHEN 2 THEN '31-60 days'\n         WHEN 3 THEN '61-90 days' ELSE '90+ days' END AS bucket,\n       segment AS segment,\n       round(sum(owed), 2) AS owed\nFROM aged\nGROUP BY ord, segment\nORDER BY ord, segment"
         },
         "displayConfig": {
+          "widgetTitle": "Aging by segment",
           "dslConfig": {
             "type": "bar",
             "currency": "EUR",
+            "stacked": true,
             "data": {
               "labelField": "bucket",
               "seriesField": "segment",
@@ -193,22 +185,6 @@
                   "label": "Owed"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Aging by segment"
-                }
-              },
-              "scales": {
-                "x": {
-                  "stacked": true
-                },
-                "y": {
-                  "stacked": true
-                }
-              }
             }
           }
         },
@@ -229,6 +205,7 @@
           "sql": "SELECT c.name AS customer,\n       round(sum(i.amount + i.tax_amount), 2) AS owed\nFROM dash_demo.invoices i\nJOIN dash_demo.customers c ON c.customer_id = i.customer_id\nWHERE i.status IN ('open', 'overdue', 'partially_paid')\n  AND i.amount + i.tax_amount >= ${minAmount}\n  AND c.account_manager_id = ${accountManagerId}\n  AND i.due_date < (SELECT a.as_of FROM dash_demo.as_of a)\nGROUP BY c.name\nORDER BY owed DESC\nLIMIT 10"
         },
         "displayConfig": {
+          "widgetTitle": "Top 10 overdue customers",
           "dslConfig": {
             "type": "row",
             "currency": "EUR",
@@ -240,17 +217,6 @@
                   "label": "Owed"
                 }
               ]
-            },
-            "options": {
-              "plugins": {
-                "title": {
-                  "display": true,
-                  "text": "Top 10 overdue customers"
-                },
-                "legend": {
-                  "display": false
-                }
-              }
             }
           }
         },

@@ -252,23 +252,22 @@ WHERE i.status = 'overdue'`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Billed per month by status',
         dslConfig: {
           type: 'bar',
           currency: 'EUR',
+          stacked: true,
           data: {
             labelField: 'IssuedAt',
             seriesField: 'Status',
             datasets: [{ field: 'Billed', label: 'Billed' }],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'Billed per month by status' } },
-            scales: { x: { stacked: true }, y: { stacked: true } },
           },
         },
       },
       dsl: `chart {
   type 'bar'
   currency 'EUR'
+  stacked true
   data {
     labelField 'IssuedAt'
     seriesField 'Status'
@@ -279,27 +278,11 @@ WHERE i.status = 'overdue'`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Billed per month by status'
-      }
-    }
-    scales {
-      x {
-        stacked true
-      }
-      y {
-        stacked true
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up billed per month by status',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -344,14 +327,12 @@ WHERE i.status = 'overdue'`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Billed by source: trade orders vs Care plans',
         dslConfig: {
           type: 'doughnut',
           data: {
             labelField: 'source',
             datasets: [{ field: 'billed_sum_pct', label: 'Share of billing %' }],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'Billed by source: trade orders vs Care plans' } },
           },
         },
       },
@@ -366,19 +347,11 @@ WHERE i.status = 'overdue'`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Billed by source: trade orders vs Care plans'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up billed by source',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -420,16 +393,11 @@ WHERE i.status = 'overdue'`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Top 10 customers by billed amount',
         dslConfig: {
           type: 'row',
           currency: 'EUR',
           data: { labelField: 'Customer', datasets: [{ field: 'Billed', label: 'Billed' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Top 10 customers by billed amount' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -444,22 +412,11 @@ WHERE i.status = 'overdue'`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Top 10 customers by billed amount'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up top 10 customers by billed',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

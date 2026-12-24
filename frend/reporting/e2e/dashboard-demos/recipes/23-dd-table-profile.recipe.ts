@@ -355,15 +355,10 @@ LIMIT 20""", [])`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Distribution of the chosen column',
         dslConfig: {
           type: 'bar',
           data: { labelField: 'bucket', datasets: [{ field: 'rows_in_bucket', label: 'Rows' }] },
-          options: {
-            plugins: {
-              title: { display: true, text: 'Distribution of the chosen column' },
-              legend: { display: false },
-            },
-          },
         },
       },
       dsl: `chart {
@@ -377,22 +372,11 @@ LIMIT 20""", [])`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Distribution of the chosen column'
-      }
-      legend {
-        display false
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up distribution',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {

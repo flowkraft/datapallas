@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { legendShown, readableLegend, splitSeriesName, withLegendRule } from './chart-legend.ts';
+import { legendShown, readableLegend } from './chart-legend.ts';
 
 describe('whether a chart shows its legend', () => {
   test('one series has no legend, two have one', () => {
@@ -24,42 +24,6 @@ describe('whether a chart shows its legend', () => {
   test('a legend the author switched on or off stays so', () => {
     assert.equal(legendShown('line', 1, true), true);
     assert.equal(legendShown('bar', 3, false), false);
-  });
-});
-
-describe('the legend options a chart is drawn with', () => {
-  test('one series: hidden, and marked as hidden by the rule', () => {
-    assert.deepEqual(withLegendRule('line', 1, undefined), { display: false, rbAutoHidden: true });
-    assert.deepEqual(withLegendRule('bar', 1, { position: 'bottom' }), { position: 'bottom', display: false, rbAutoHidden: true });
-  });
-
-  test('redrawn with a second series, the legend the rule hid comes back', () => {
-    const hidden = withLegendRule('line', 1, { position: 'bottom' });
-    assert.deepEqual(withLegendRule('line', 2, hidden), { position: 'bottom' });
-    // and a redraw that is still one series leaves it hidden
-    assert.equal(withLegendRule('line', 1, hidden), hidden);
-  });
-
-  test('a legend the author switched off stays off, whatever the series', () => {
-    const off = { display: false };
-    assert.equal(withLegendRule('line', 3, off), off);
-  });
-
-  test('several series, or a pie, keep the legend untouched', () => {
-    assert.equal(withLegendRule('bar', 2, undefined), undefined);
-    const own = { position: 'right' };
-    assert.equal(withLegendRule('pie', 1, own), own);
-  });
-});
-
-describe('the name of a series split by a column', () => {
-  test('is the value, not the field in front of it', () => {
-    assert.equal(splitSeriesName('marketplace'), 'marketplace');
-    assert.equal(splitSeriesName('Customer Support'), 'Customer Support');
-  });
-
-  test('an empty value still has a name', () => {
-    assert.equal(splitSeriesName(''), '(none)');
   });
 });
 

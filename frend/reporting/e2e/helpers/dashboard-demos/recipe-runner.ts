@@ -42,9 +42,7 @@ import {
   runVisualQuery,
   setAggregationShare,
   setChartAxes,
-  setChartLegend,
   setChartType,
-  setChartTitle,
   setColumnTitle,
   setFilterMatch,
   setGaugeConfig,
@@ -60,6 +58,7 @@ import {
   setTrendConfig,
   setVisualLimit,
   setWidgetDsl,
+  setWidgetTitle,
   switchToWidget,
   type NumberFormat,
   type WidgetType,
@@ -422,84 +421,65 @@ function endsOfRanges(bands: unknown): number[] | undefined {
 }
 
 /**
- * A chart: its type, its X axis, its first Y axis, its title and legend, through the pickers. The
- * pickers write `datasets[].label = field` and cannot name a second series or a bubble size, so
- * the step after this one (`dsl`) says the whole chart in the DSL pane.
+ * A chart: its title, its type, its X axis and its first number, through the pickers. The step after this one (`dsl`)
+ * says the whole chart in the DSL pane, all but the title, which stands over the chart and is not of its DSL.
  */
 async function doChart(page: Page, config: DisplayConfig): Promise<void> {
-  const dsl = (config.dslConfig ?? {}) as {
-    type?: string;
-    data?: { labelField?: string; datasets?: Array<{ field: string }> };
-    options?: { plugins?: { title?: { text?: string }; legend?: { display?: boolean } } };
-  };
+  const dsl = (config.dslConfig ?? {}) as { type?: string; data?: { labelField?: string; datasets?: Array<{ field: string }> } };
   if (dsl.type) await setChartType(page, dsl.type);
   const x = dsl.data?.labelField;
   const y = dsl.data?.datasets?.[0]?.field;
   if (x !== undefined || y !== undefined) await setChartAxes(page, { x, y });
-  if (dsl.options?.plugins?.title?.text) await setChartTitle(page, dsl.options.plugins.title.text);
-  if (dsl.options?.plugins?.legend?.display === false) await setChartLegend(page, 'hide');
+  if (config.widgetTitle) await setWidgetTitle(page, String(config.widgetTitle));
 }
 
 /**
- * A chart said by the pickers alone, with no DSL pasted after them: what `doChart` sets, then the
- * series breakout, every measure with its name, draw type and axis, data labels, stacking, the
- * value axis' ends, top N, number format, palette and clicks. A setting the chart does not have is
- * left as the pickers leave it.
+ * A chart said by the pickers alone, with no DSL pasted after them: what `doChart` sets, then the column of the colors,
+ * every number with its axis and its name, the numbers on the chart, stacking, the ends of the axis, the top, the number
+ * format, the colors and the clicks. A setting the chart does not have is left as the panel picks it from the data.
  */
 async function doChartByPickers(page: Page, config: DisplayConfig): Promise<void> {
-  type Dataset = { field: string; label?: string; type?: string; yAxisID?: string };
+  type Dataset = { field: string; label?: string; yAxisID?: string };
   const dsl = (config.dslConfig ?? {}) as {
     type?: string;
     palette?: string;
     clicksFilter?: boolean;
+    valueLabels?: boolean;
+    stacked?: boolean | 'percent';
+    sort?: string;
+    topN?: number;
     data?: { labelField?: string; seriesField?: string; datasets?: Dataset[] };
-    options?: {
-      plugins?: { rbValueLabels?: { display?: boolean }; legend?: { display?: boolean } };
-      scales?: Record<string, { stacked?: boolean; min?: number; max?: number }>;
-      rbStack100?: boolean;
-      rbTopN?: number;
-    };
+    options?: { scales?: Record<string, { min?: number; max?: number }> };
   } & NumberFormat;
   await doChart(page, config);
   await page.locator('#btnDisplayTab').click();
 
-  // The measures and their names first: a series breakout hides the name boxes (its series are
-  // named by its values), and a name typed before it stays in the chart.
   const datasets = dsl.data?.datasets ?? [];
   for (const [i, d] of datasets.entries()) {
-    if (i > 0) {
-      await page.locator('#btnAddChartYAxis').click();
-      await page.locator(`#selectChartYAxis-${i}`).selectOption(d.field);
-    }
-    // A measure is named after its column until a name is typed; an empty box takes the name away.
-    // A breakout (the Canvas makes one of a second group column by itself) hides the box.
-    const name = page.locator(`#inputChartSeriesLabel-${i}`);
-    if (await name.isVisible()) await name.fill(d.label ?? '');
-    if (d.type !== undefined) await chooseWritten(page, `#selectChartSeriesType-${i}`, d.type);
+    if (i === 0) continue;
+    await page.locator('#btnAddChartYAxis').click();
+    await page.locator(`#selectChartYAxis-${i}`).selectOption(d.field);
     if (d.yAxisID === 'y1') await page.locator(`#chkChartSeriesRightAxis-${i}`).check();
   }
-  const series = dsl.data?.seriesField;
-  if (series) {
-    await page.locator('#btnAddChartXAxis').click();
-    await page.locator('#selectChartXAxis-1').selectOption(series);
-  }
-  if (dsl.options?.plugins?.legend?.display === true) await page.locator('#btnChartLegend-show').click();
-  if (dsl.options?.plugins?.rbValueLabels?.display === true) await page.locator('#btnChartLabels-on').click();
-  if (dsl.options?.rbStack100 === true) await page.locator('#btnChartStacked-percent').click();
-  else if (dsl.options?.scales?.y?.stacked === true || dsl.options?.scales?.x?.stacked === true) {
-    await page.locator('#btnChartStacked-on').click();
-  }
-  const valueAxis = dsl.type === 'row' ? 'x' : 'y';
-  const ends = dsl.options?.scales?.[valueAxis];
-  if (ends?.min !== undefined || ends?.max !== undefined) await openMoreOptions(page);
-  if (ends?.min !== undefined) await page.locator('#inputChartAxisMin').fill(String(ends.min));
-  if (ends?.max !== undefined) await page.locator('#inputChartAxisMax').fill(String(ends.max));
-  if (dsl.options?.rbTopN !== undefined) {
-    await page.locator('#inputChartTopN').fill(String(dsl.options.rbTopN));
+  // Rows named by two columns have the second one as their colors already; the list is there while there is a choice.
+  const colors = page.locator('#selectChartXAxis-1');
+  if (dsl.data?.seriesField && (await colors.isVisible())) await colors.selectOption(dsl.data.seriesField);
+  if (dsl.valueLabels === true) await page.locator('#chkChartLabels').check();
+  if (dsl.sort) await page.locator('#selectChartOrder').selectOption(dsl.sort);
+  if (dsl.topN !== undefined) {
+    await page.locator('#inputChartTopN').fill(String(dsl.topN));
     await page.locator('#inputChartTopN').press('Enter');
   }
   await setNumberFormat(page, 'Chart', numberFormatOf(dsl));
   if (dsl.palette) await page.locator(`#btnChartPalette-${dsl.palette}`).click();
+
+  await openMoreOptions(page);
+  // A number is called as its column is until a name is typed.
+  for (const [i, d] of datasets.entries()) if (d.label) await page.locator(`#inputChartSeriesLabel-${i}`).fill(d.label);
+  if (dsl.stacked !== undefined) await page.locator(`#btnChartStacked-${dsl.stacked === true ? 'on' : dsl.stacked === false ? 'off' : 'percent'}`).click();
+  const ends = dsl.options?.scales?.[dsl.type === 'row' ? 'x' : 'y'];
+  if (ends?.min !== undefined) await page.locator('#inputChartAxisMin').fill(String(ends.min));
+  if (ends?.max !== undefined) await page.locator('#inputChartAxisMax').fill(String(ends.max));
   if (dsl.clicksFilter === true) await page.locator('#chkChartClicksFilter').check();
   await page.waitForTimeout(500);
   await page.locator('#btnDataTab').click();

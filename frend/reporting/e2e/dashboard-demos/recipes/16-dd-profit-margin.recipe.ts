@@ -216,6 +216,7 @@ ORDER BY month`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'Revenue and margin % per month',
         dslConfig: {
           type: 'combo',
           currency: 'EUR',
@@ -225,17 +226,6 @@ ORDER BY month`,
               { field: 'revenue', label: 'Revenue' },
               { field: 'margin_pct', label: 'Margin %', yAxisID: 'y1' },
             ],
-          },
-          options: {
-            plugins: { title: { display: true, text: 'Revenue and margin % per month' } },
-            scales: {
-              y: { position: 'left', title: { display: true, text: 'Revenue' } },
-              y1: {
-                position: 'right',
-                title: { display: true, text: 'Margin %' },
-                grid: { drawOnChartArea: false },
-              },
-            },
           },
         },
       },
@@ -256,38 +246,11 @@ ORDER BY month`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'Revenue and margin % per month'
-      }
-    }
-    scales {
-      y {
-        position 'left'
-        title {
-          display true
-          text 'Revenue'
-        }
-      }
-      y1 {
-        position 'right'
-        title {
-          display true
-          text 'Margin %'
-        }
-        grid {
-          drawOnChartArea false
-        }
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up revenue and margin per month',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
@@ -340,20 +303,13 @@ ORDER BY ord`,
       kind: 'displayConfig',
       widget: 'chart',
       config: {
+        widgetTitle: 'From list price to gross profit: discounts and cost of goods',
         dslConfig: {
           type: 'waterfall',
           currency: 'EUR',
           data: {
             labelField: 'step',
             datasets: [{ field: 'amount', label: 'From list price to gross profit' }],
-          },
-          options: {
-            plugins: {
-              title: {
-                display: true,
-                text: 'From list price to gross profit: discounts and cost of goods',
-              },
-            },
           },
         },
       },
@@ -369,19 +325,11 @@ ORDER BY ord`,
       }
     }
   }
-  options {
-    plugins {
-      title {
-        display true
-        text 'From list price to gross profit: discounts and cost of goods'
-      }
-    }
-  }
 }
 `,
       shot: {
         title: 'Set up waterfall list price to gross profit',
-        caption: 'On the **Display** tab, set the chart\'s type, axes, title and legend (the code view says it in one paste).',
+        caption: 'On the **Display** tab, type the chart\'s title, and set its type and axes (the code view says both in one paste).',
       },
     },
     {
