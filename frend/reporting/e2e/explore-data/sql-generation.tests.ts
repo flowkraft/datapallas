@@ -3497,13 +3497,26 @@ describe("ANSI — a formula column (#8)", () => {
     expect(ansi).toContain("GROUP BY (CASE WHEN (amount > 1000) THEN 'big' ELSE 'small' END)");
   });
 
+  it("a date alone is that date under a second name: a chart can group one date by two of its parts", () => {
+    const sql = sqlOn(query({
+      computed: [formulaColumn("created_hour", "created_at")],
+      groupBy: ["created_at", "created_hour"],
+      groupByBuckets: { created_at: "day-of-week", created_hour: "hour-of-day" },
+      summarize: [{ aggregation: "COUNT", field: "*" }],
+    } as Partial<VisualQuery>), "duckdb");
+    expect(unquoted(sql)).toContain("SELECT CAST(dayofweek(created_at) AS INTEGER) AS created_at, CAST(hour(created_at) AS INTEGER) AS created_hour, COUNT(*) AS count");
+    expect(unquoted(sql)).toContain("GROUP BY CAST(dayofweek(created_at) AS INTEGER), CAST(hour(created_at) AS INTEGER)");
+    // As it is, it is the same column again.
+    expect(oneAnsiTextFor(withFormula(formulaColumn("created_hour", "created_at")))).toContain("created_at AS created_hour");
+  });
+
   it("refuses, in words, what it cannot read - and the query leaves the column out", () => {
     const refused: [string, string][] = [
       ["IF(price > 1, 1, 0)", 'there is no column "price"'],
       ["MEDIAN(amount)", "there is no function MEDIAN()"],
       ["IF(title = 'Pro, 1, 0)", "is not closed with '"],
       ["amount > 5", "a condition alone is true or false"],
-      ["closed_on", "a formula gives a number or a text"],
+      ["COALESCE(closed_on, created_at)", "a formula gives a number or a text"],
       ["title + 1", "+ adds numbers; CONCAT(a, b) joins texts"],
       ["IF(amount > 5, 1)", "IF takes 3 values"],
       ["IF(amount = 'x', 1, 0)", "a number cannot be compared with a text"],

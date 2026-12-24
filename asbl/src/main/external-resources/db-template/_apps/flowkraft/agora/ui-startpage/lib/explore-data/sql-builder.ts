@@ -58,7 +58,7 @@ import { isDayParam, nextDayRef } from "./date-parameters";
 import { isRelativeDateOp, relativeDayRange, todayIso } from "./relative-dates";
 import { rowsFrom } from "./sql-text";
 import { refForQuery } from "./table-ref";
-import { computedColumnsOf, isFormulaColumn, isNumberOperand, isTextComputedColumn, type ComputedColumn } from "./computed-columns";
+import { computedColumnsOf, isFormulaColumn, isNumberOperand, isTextComputedColumn, sameDateAs, type ComputedColumn } from "./computed-columns";
 import { formulaSql, parseFormula } from "./formula";
 import { isCompleteCondition, MOVING_AVERAGE_BUCKETS, QUICK_CALC_AGGREGATIONS, type AggregateCondition, type AggregateWhere, type QuickCalc } from "./aggregations";
 import type { ColumnSchema } from "./types";
@@ -396,6 +396,8 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // the way a filter with an empty value box is.
   const computedColumns = computedColumnsOf(query.computed, columnKinds);
   const computed = new Map(computedColumns.map((one) => [one.name, one]));
+  /** The column of the table behind a date's second name; any other name stands for itself. */
+  const behind = (column: string): string => sameDateAs(computed.get(column), columnKinds) ?? column;
 
   /** How a column name becomes SQL. The name of a computed column stands for its
    *  arithmetic, so Filter, Summarize, Sort and GROUP BY write the expression;
@@ -409,7 +411,8 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
    *  numeric column is only compared against a number when the value really is
    *  one: half-typed input must not throw, it must simply produce the string
    *  comparison it produced before. */
-  const kindFor = (column: string, value: string): SqlLiteralKind => {
+  const kindFor = (name: string, value: string): SqlLiteralKind => {
+    const column = behind(name);
     // A computed column is arithmetic over numbers, so it is compared against a
     // number - nothing reported it, because no database has it as a column.
     // ... unless its formula gives a text (#8), which is compared against a text.
@@ -427,7 +430,8 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
     sqlLiteral(value, kindFor(column, value), dialect);
 
   /** True when a comparison on this column is a comparison of dates. */
-  const isTemporal = (column: string): boolean => {
+  const isTemporal = (name: string): boolean => {
+    const column = behind(name);
     if (computed.has(column)) return false;
     const kind = columnKinds?.get(column);
     return kind === "date" || kind === "timestamp";
@@ -439,11 +443,11 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
   // SQLite-JDBC mapping for java.time.LocalDateTime. Non-temporal columns are
   // never wrapped: decoding an integer id as an epoch would be nonsense.
   const filterLhs = (column: string): string =>
-    isTemporal(column) ? dateExpr(column, dialect) : refFor(column);
+    isTemporal(column) ? dateExpr(behind(column), dialect) : refFor(column);
 
   const bucketedSelectExpr = (col: string): string | null => {
     const t = timeBuckets[col];
-    if (t) return bucketExpr(col, t, dialect, tableRef);
+    if (t) return bucketExpr(behind(col), t, dialect, tableRef);
     const n = numericBuckets[col];
     if (n) return numericBinExpr(col, n.width, dialect, tableRef);
     return null;
@@ -487,7 +491,7 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
       const other = String(f.valueColumn).trim();
       const op = COLUMN_COMPARISON_SQL[f.operator];
       if (isTemporal(f.column) && isTemporal(other)) {
-        return `${daysBetweenExpr(dateExpr(other, dialect), dateExpr(f.column, dialect), dialect)} ${op} 0`;
+        return `${daysBetweenExpr(filterLhs(other), filterLhs(f.column), dialect)} ${op} 0`;
       }
       return `${refFor(f.column)} ${op} ${refFor(other)}`;
     }
@@ -501,10 +505,10 @@ export function buildSql(query: VisualQuery, options: BuildSqlOptions = {}): str
       return f.operator === "in" || f.operator === "not_in" ? notApplied : null;
     }
     // Comparison operators use the type-aware LHS (read as a date for a
-    // temporal column); IS NULL / IS NOT NULL use the raw column ref because
+    // temporal column); IS NULL / IS NOT NULL ask the column itself, because
     // NULL semantics are independent of value encoding.
     const cmp = filterLhs(f.column);
-    const raw = quote(f.column);
+    const raw = refFor(f.column);
     const param = isParamRef(f.value);
     // A date filter on a temporal column means the whole day, not the instant
     // at midnight: `created_at = '2026-01-31'` used to answer nothing at all
@@ -1172,6 +1176,9 @@ function computedExpr(
   columnKinds: ReadonlyMap<string, SqlLiteralKind> | undefined,
   today: string,
 ): string {
+  // A date under a second name is that column as it is.
+  const date = sameDateAs(one, columnKinds);
+  if (date !== null) return quoteIdent(date, dialect);
   // A formula (#8) is read again here and written out by `formula.ts`; `computedColumnsOf`
   // has already left out every formula that does not read, so this one does.
   if (isFormulaColumn(one)) {

@@ -26,6 +26,7 @@
 // which reads the text into a tree and writes the tree out, so the rule above
 // still holds: what the user typed never reaches the SQL as SQL.
 
+import type { TimeBucket } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "./types";
 import { parseFormula, type FormulaColumns } from "./formula";
 
@@ -124,6 +125,30 @@ export function computedColumnsOf(
   return out;
 }
 
+/** The column this one is another name of: a formula that says one name. */
+export function sameAs(one: ComputedColumn | undefined): string | null {
+  const said = /^\s*(?:\[([^\]]+)\]|([A-Za-z_]\w*))\s*$/.exec(one?.formula ?? "");
+  return said ? said[1] ?? said[2] : null;
+}
+
+/** A date of the table under a second name: how one question groups by two parts of one date, as the day of the week and the hour. */
+export function sameDateAs(one: ComputedColumn | undefined, columns: FormulaColumns): string | null {
+  const column = sameAs(one), kind = column === null ? undefined : columns?.get(column);
+  return kind === "date" || kind === "timestamp" ? column : null;
+}
+
+const PART_NAMES: Record<string, string> = { "day-of-week": "weekday", "month-of-year": "month", "quarter-of-year": "quarter", "hour-of-day": "hour" };
+
+/** A date once more, for a second part of it. Its name says which part: `order_ts` by hour is `order_hour`. */
+export function secondPartOf(date: string, bucket: TimeBucket, taken: string[]): ComputedColumn {
+  const part = PART_NAMES[bucket] ?? bucket;
+  const stem = date.replace(/_(ts|date|time|at|on|day|month)$/, "").replace(/([a-z])(Date|Time|At|On|Day|Month)$/, "$1");
+  const name = /[A-Z]/.test(date) ? `${stem}${part[0].toUpperCase()}${part.slice(1)}` : `${stem}_${part}`;
+  let free = name;
+  for (let n = 2; taken.some((t) => t.toLowerCase() === free.toLowerCase()); n++) free = `${name}_${n}`;
+  return { name: free, left: "", operator: "", right: "", formula: /^[A-Za-z_]\w*$/.test(date) ? date : `[${date}]` };
+}
+
 /** The type name a computed column whose formula gives a text is described with. */
 export const COMPUTED_TEXT_TYPE_NAME = "VARCHAR";
 
@@ -137,8 +162,9 @@ export function isTextComputedColumn(one: ComputedColumn, columns?: FormulaColum
 /**
  * The computed columns described the way the table's own columns are, so the
  * steps that pick a column can offer them side by side with the real ones. A
- * computed column is a number, and it is nullable: dividing by zero gives NULL
- * (`NULLIF`), and so does any operand that is NULL.
+ * computed column is a number, a text, or a date under a second name, and it is
+ * nullable: dividing by zero gives NULL (`NULLIF`), and so does any operand
+ * that is NULL.
  */
 export function computedColumnSchemas(
   computed: ComputedColumn[] | null | undefined,
@@ -146,7 +172,8 @@ export function computedColumnSchemas(
 ): ColumnSchema[] {
   return computedColumnsOf(computed, columns).map((one) => ({
     columnName: one.name,
-    typeName: isTextComputedColumn(one, columns) ? COMPUTED_TEXT_TYPE_NAME : COMPUTED_COLUMN_TYPE_NAME,
+    typeName: isTextComputedColumn(one, columns) ? COMPUTED_TEXT_TYPE_NAME
+      : sameDateAs(one, columns) !== null ? columns!.get(sameAs(one)!)!.toUpperCase() : COMPUTED_COLUMN_TYPE_NAME,
     isNullable: true,
   }));
 }

@@ -439,9 +439,11 @@ const SLICES = 7;
 const READABLE = 50;
 
 /** The name along the axis and the one that gives the colors, when nobody picked them. Time goes from left to right, and a column with
- *  more values than there are colors stands along the axis. */
+ *  more values than there are colors stands along the axis. The months of a year stand there too, beside each other for every year. */
 function namesOfChart(facts: WidgetFacts): string[] {
   const dates = datesOf(facts);
+  const ofYear = facts.dims.find((d) => /-of-year$/.test(facts.buckets[d.columnName] ?? "")), year = facts.dims.find((d) => facts.buckets[d.columnName] === "year");
+  if (ofYear && year && facts.dims.length === 2) return [ofYear.columnName, year.columnName];
   const dims = namesOf(facts.dims).sort((a, b) => Number(dates.includes(b)) - Number(dates.includes(a)));
   const colors = colorColumns(facts);
   return dims.length === 2 && dates.length === 0 && colors.length === 1 && colors[0] === dims[0] ? dims.reverse() : dims;

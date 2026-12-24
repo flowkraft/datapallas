@@ -34,7 +34,7 @@ import {
 } from "./sql-dialects";
 
 /** What a formula, or a part of it, gives: a number, a text, a date, or a
- *  condition (true or false). A computed column itself is a number or a text. */
+ *  condition (true or false). A computed column itself is a number or a text, or one date column under another name. */
 export type FormulaType = "number" | "text" | "date" | "boolean";
 
 /** One node of a read formula. */
@@ -254,7 +254,7 @@ export function parseFormula(text: string, columns: FormulaColumns): FormulaPars
     if (type === "boolean") {
       throw new FormulaError("a condition alone is true or false, not a column: write IF(condition, 1, 0)");
     }
-    if (type === "date") {
+    if (type === "date" && node.kind !== "column") {
       throw new FormulaError("a formula gives a number or a text: DAYS(start, end) turns dates into a number");
     }
     return { ok: true, node, type };

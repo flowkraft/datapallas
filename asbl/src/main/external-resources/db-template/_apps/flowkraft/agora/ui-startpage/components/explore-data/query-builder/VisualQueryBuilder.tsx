@@ -6,7 +6,7 @@ import { fetchCubes, type CubeInfo } from "@/lib/rb-api";
 import { ask, askAsBefore, askCube, askTable, goneOf, guess, takeOut } from "@/lib/explore-data/question-clicks";
 import { runWhatWasTyped } from "@/lib/explore-data/question-run";
 import { ANSWER_TABLE, hasClicksBefore, runsByItself, visualSideOf, type VisualSide } from "@/lib/explore-data/question-sides";
-import { columnsFor, saysGone, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
+import { columnsFor, partOf, saysGone, stepsOf, stepsUsed, type Step } from "@/lib/explore-data/question-steps";
 import { drawsRows } from "@/lib/explore-data/smart-defaults";
 import { chosenColumns, withHidden } from "@/lib/explore-data/shown-columns";
 import { rowLimitOf } from "@/lib/explore-data/sql-builder";
@@ -116,7 +116,9 @@ function Steps({ widgetId, type, connectionId, table, query, isRowByRow, hasMedi
   widgetId: string; type: WidgetType; connectionId: string | null; table: TableSchema; query: VisualQuery; isRowByRow: boolean; hasMedian: boolean; bindings: DashboardBindings;
 }) {
   const { first, more } = stepsOf(type);
-  const columns = columnsFor(query, table.columns);
+  // The second part of a date stands under Group by, and is no column to filter or to sum.
+  const parts = (query.computed ?? []).filter((c) => partOf(query, c) !== null).map((c) => c.name);
+  const all = columnsFor(query, table.columns), columns = all.filter((c) => !parts.includes(c.columnName));
   const from = refForQuery(query);
   const automatic = rowLimitOf({ ...query, limit: undefined, limitParam: undefined }, isRowByRow);
   // One number has no list to cut.
@@ -131,11 +133,11 @@ function Steps({ widgetId, type, connectionId, table, query, isRowByRow, hasMedi
       case "group":
         return <GroupByStep key={step} {...{ connectionId, type, table, columns, query }} source={from} onChange={(change) => ask(widgetId, change)} onGuess={(change) => guess(widgetId, change)} />;
       case "sort":
-        return <SortStep key={step} {...{ query, table, columns }} onChange={(sort) => ask(widgetId, { sort })} />;
+        return <SortStep key={step} {...{ query, table }} columns={all} onChange={(sort) => ask(widgetId, { sort })} />;
       case "limit":
         return hasLimit && <LimitStep key={step} query={query} automatic={automatic} counts={bindings.counts} onChange={(change) => ask(widgetId, change)} />;
       case "compute":
-        return <ComputeStep key={step} table={table} computed={query.computed ?? []} onChange={(computed) => ask(widgetId, { computed })} />;
+        return <ComputeStep key={step} table={table} computed={query.computed ?? []} parts={parts} onChange={(computed) => ask(widgetId, { computed })} />;
     }
   };
   const used = stepsUsed(more, query);

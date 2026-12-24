@@ -108,6 +108,19 @@ describe("SYNC — what the clicks write is read back in the same words, on ever
       .map((reading) => question({ summarize: [{ ...sum, ...reading }], groupBy: ["order_ts"], groupByBuckets: { order_ts: bucket }, sort: [{ column: "order_ts", direction: "ASC" }] })));
     expect(lostOnTheWay(questions, true)).toEqual([]);
   });
+  it("two parts of one date: the hours of a weekday, the months of a year", () => {
+    const second = (name: string) => [{ name, left: "", operator: "", right: "", formula: "order_ts" }];
+    const questions = [["day-of-week", "order_hour", "hour-of-day"], ["month-of-year", "order_year", "year"], ["quarter", "order_weekday", "day-of-week"]].flatMap(([first, name, part], i) => {
+      const parts = { computed: second(name), groupBy: ["order_ts", name], groupByBuckets: { order_ts: first, [name]: part } as Record<string, TimeBucket> };
+      return [
+        question({ ...parts, summarize: [count, sum] }), question({ ...parts, filters: FILTERS[i + 1], summarize: [sum], sort: [{ column: name, direction: "ASC" }, { column: "order_ts", direction: "DESC" }] }),
+        question({ ...parts, groupBy: [...parts.groupBy, "channel"], summarize: [count], filters: [{ column: name, operator: "greater_or_equal", value: "2026-01-01" }, { column: name, operator: "is_not_null", value: "" }] }),
+      ];
+    });
+    expect(lostOnTheWay(questions, true)).toEqual([]);
+    // Read alone, a condition on the second part is one on the date: the same rows.
+    expect(lostOnTheWay(questions.filter((q) => !q.filters.some((f) => f.column !== "order_ts" && q.computed!.some((c) => c.name === f.column))), false)).toEqual([]);
+  });
   it("lists of rows: all columns, some of them, calculated ones, any of the conditions", () => {
     const computed = [{ name: "net", left: "total_amount", operator: "-" as const, right: "discount" }];
     expect(lostOnTheWay(FILTERS.flatMap((filters, i) => [
@@ -153,6 +166,12 @@ describe("SYNC — SQL a person writes is the clicks that ask for the same", () 
       const query = clicks(`SELECT ${month} AS month, COUNT(*) AS orders FROM shop.orders GROUP BY ${month}`, { connectionType });
       expect([query.groupBy, query.groupByBuckets]).withContext(`${connectionType}: ${month}`).toEqual([["order_ts"], { order_ts: "month" }]);
     }
+  });
+  it("a heat map of weekdays and hours", () => {
+    const query = clicks("SELECT dayofweek(order_ts) AS weekday, hour(order_ts) AS hour, COUNT(*) AS orders FROM shop.orders GROUP BY 1, 2");
+    expect([query.groupBy, query.groupByBuckets, query.names]).toEqual([["order_ts", "hour"], { order_ts: "day-of-week", hour: "hour-of-day" }, { order_ts: "weekday" }]);
+    expect(query.computed).toEqual([{ name: "hour", left: "", operator: "", right: "", formula: "order_ts" }]);
+    expect(() => clicks("SELECT hour(order_ts) AS a, hour(order_ts) AS b, COUNT(*) AS n FROM shop.orders GROUP BY 1, 2")).toThrowError(/in two ways/);
   });
   it("quarters and months put together from their year, as people do", () => {
     const bucket = (made: string) => clicks(`SELECT ${made} AS period, COUNT(*) AS n FROM shop.orders GROUP BY 1`).groupByBuckets;

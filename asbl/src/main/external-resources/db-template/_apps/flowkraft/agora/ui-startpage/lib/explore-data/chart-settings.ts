@@ -305,7 +305,7 @@ export function titleOfChart(map: ChartMap, facts: WidgetFacts, nameOf: (column:
   const bucket = facts.buckets[x] ?? (Object.keys(PER).find((b) => b === x.toLowerCase()) as TimeBucket | undefined);
   const along = (bucket && PER[bucket]) ?? (facts.shape.dims.some((d) => d.name === x && d.kind === "temporal") ? "over time" : undefined);
   if (split === undefined) return `${numbers} ${along ?? `by ${inText(nameOf(x))}`}`;
-  return along ? `${numbers} ${along} by ${inText(nameOf(split))}` : `${numbers} by ${inText(nameOf(x))} and ${inText(nameOf(split))}`;
+  return along ? `${numbers} ${along} ${along.startsWith("by ") ? "and" : "by"} ${inText(nameOf(split))}` : `${numbers} by ${inText(nameOf(x))} and ${inText(nameOf(split))}`;
 }
 
 // ── Its order ───────────────────────────────────────────────────────────────

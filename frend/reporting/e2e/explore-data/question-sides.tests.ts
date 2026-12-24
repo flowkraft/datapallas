@@ -8,7 +8,7 @@ import { scriptOf, sqlOfScript } from "@/lib/explore-data/question-script";
 import {
   changedByClicks, editorText, hasClicksBefore, runsByItself, sqlOf, tablesOf, toRun, typed, visualSideOf, withText, writtenAs, type VisualSide,
 } from "@/lib/explore-data/question-sides";
-import { changed, needsOrder, nextFilter, nextMeasure, nextSort, stepsOf, withChange, withColumn } from "@/lib/explore-data/question-steps";
+import { changed, columnsFor, datesToSplit, goneFrom, needsOrder, nextFilter, nextMeasure, nextSort, partOf, stepsOf, stepsUsed, withChange, withColumn, withoutGone, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
 import { buildSql, columnKindsOf } from "@/lib/explore-data/sql-builder";
 import { chosenColumns } from "@/lib/explore-data/shown-columns";
 import type { ColumnSchema, SchemaInfo, TableSchema } from "@/lib/explore-data/types";
@@ -169,6 +169,27 @@ describe("STEPS — every click makes a question that can be answered", () => {
   it("a running total without its dates is the plain number again", () => {
     const soFar = question({ summarize: [{ aggregation: "SUM", field: "total_amount", runningTotal: true }], groupBy: ["order_ts"], groupByBuckets: { order_ts: "month" } });
     expect(withChange(soFar, { groupBy: ["channel"], groupByBuckets: {} }, ORDERS.columns).summarize).toEqual([{ aggregation: "SUM", field: "total_amount" }]);
+  });
+  it("a date is grouped by a second part of it: the hours of a weekday, the months of a year", () => {
+    const weekdays = question({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "day-of-week" } }), [, date] = ORDERS.columns;
+    expect(datesToSplit(weekdays, ORDERS.columns)).toEqual([date]);
+    const heat = withChange(weekdays, withSecondPart(weekdays, date, ORDERS.columns), ORDERS.columns);
+    expect([heat.groupBy, heat.groupByBuckets]).toEqual([["order_ts", "order_hour"], { order_ts: "day-of-week", order_hour: "hour-of-day" }]);
+    expect(columnsFor(heat, ORDERS.columns).at(-1)).toEqual(column("order_hour", "TIMESTAMP"));
+    expect([datesToSplit(heat, ORDERS.columns), partOf(heat, heat.computed![0]), stepsUsed(["compute"], heat)]).withContext("once, and no calculated column to a person").toEqual([[], "order_ts", 0]);
+    expect(write(heat)).toMatch(/GROUP BY .*order_ts.*, .*order_ts.*/);
+    // Another part: the name says it, and what named it follows.
+    const sorted = { ...heat, sort: [{ column: "order_hour", direction: "ASC" as const }] };
+    const monthly = withChange(sorted, withPart(sorted, "order_hour", "month-of-year", ORDERS.columns), ORDERS.columns);
+    expect([monthly.groupBy, monthly.groupByBuckets, monthly.sort]).toEqual([["order_ts", "order_month"], { order_ts: "day-of-week", order_month: "month-of-year" }, [{ column: "order_month", direction: "ASC" }]]);
+    // A year beside its months, a day without a time of the day has no hours.
+    const years = question({ groupBy: ["order_ts"], groupByBuckets: { order_ts: "year" } });
+    expect(withSecondPart(years, date, ORDERS.columns).groupByBuckets).toEqual({ order_ts: "year", order_month: "month-of-year" });
+    expect(Object.values(withSecondPart(weekdays, column("order_ts", "DATE"), ORDERS.columns).groupByBuckets!)).toEqual(["day-of-week", "month-of-year"]);
+    // The date is not in the table any more: both parts go.
+    const others = ORDERS.columns.filter((c) => c !== date);
+    expect(goneFrom(heat, others)).toEqual(["order_ts"]);
+    expect([withoutGone(heat, ["order_ts"]).groupBy, withoutGone(heat, ["order_ts"]).computed]).toEqual([[], []]);
   });
   it("a column of a list is left out and comes back at its place, and the last one stays", () => {
     const all = ["a", "b", "c"];

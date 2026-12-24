@@ -9,7 +9,7 @@
  * is told in `notes`. SQL that has no such reading is not wrong: it is refused with the reason, and stays the widget's question as it is.
  */
 import type { TimeBucket, VisualQuery } from "@/lib/stores/canvas-store";
-import { computedColumnsOf, isFormulaColumn, type ComputedColumn } from "./computed-columns";
+import { computedColumnsOf, isFormulaColumn, secondPartOf, type ComputedColumn } from "./computed-columns";
 import { isDayParam, nextDayRef, NEXT_DAY_SUFFIX } from "./date-parameters";
 import { asList } from "./filter-operators";
 import { FORMULA_FUNCTIONS, parseFormula } from "./formula";
@@ -734,11 +734,18 @@ function read(sql: string, ctx: ReadContext, before: VisualQuery | null | undefi
       if (!s.distinct && !s.groupByAll && !keys.includes(same(item.expr))) throw new SqlNotRead(`it shows "${shown(item.expr)}" without grouping by it`);
       const group = groupOf(item.expr, nameAt(i));
       if (!group) throw new SqlNotRead(`it groups by "${shown(item.expr)}"`);
-      if (query.groupBy.includes(group.column)) throw new SqlNotRead(`it groups ${group.column} in two ways`);
+      const name = nameAt(i), first = query.groupByBuckets?.[group.column];
+      if (query.groupBy.includes(group.column)) {
+        if (!first || !group.bucket || group.bucket === first || group.column.includes("]")) throw new SqlNotRead(`it groups ${group.column} in two ways`);
+        // Two parts of one date: the second one is the date under another name.
+        const taken = [...table.columns.map((c) => c.columnName), ...computed.map((c) => c.name)];
+        const second = secondPartOf(group.column, group.bucket, taken);
+        computed.push(name && !taken.includes(name) ? { ...second, name } : second);
+        group.column = computed[computed.length - 1].name;
+      }
       query.groupBy.push(group.column);
       if (group.bucket) query.groupByBuckets = { ...query.groupByBuckets, [group.column]: group.bucket };
       if (group.bin) query.groupByNumericBuckets = { ...query.groupByNumericBuckets, [group.column]: group.bin };
-      const name = nameAt(i);
       if (name && name !== group.column) names[group.column] = name;
       sorts[i] = group.column;
     });

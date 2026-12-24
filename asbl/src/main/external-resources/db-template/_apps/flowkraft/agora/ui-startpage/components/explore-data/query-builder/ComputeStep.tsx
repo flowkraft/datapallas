@@ -20,16 +20,18 @@ interface ComputeStepProps {
   /** Its own columns: one calculated column is not made of another. */
   table: TableSchema;
   computed: ComputedColumn[];
+  /** The ones that are the second part of a date: they stand under Group by. */
+  parts: string[];
   onChange: (computed: ComputedColumn[]) => void;
 }
 
-export function ComputeStep({ table, computed, onChange }: ComputeStepProps) {
+export function ComputeStep({ table, computed, parts, onChange }: ComputeStepProps) {
   const { columns } = table;
   const taken = [...columns, ...computed.map((c) => ({ columnName: c.name }))].map((c) => c.columnName);
   const update = (i: number, patch: Partial<ComputedColumn>) => onChange(computed.map((c, at) => (at === i ? { ...c, ...patch } : c)));
   return (
     <Step label="Calculated columns" add="Add a column calculated from others" addId="btnAddComputed" onAdd={() => onChange([...computed, nextComputed(columns, taken, table)])}>
-      {computed.map((c, i) => (
+      {computed.map((c, i) => !parts.includes(c.name) && (
         <CalculatedRow key={i} i={i} column={c} columns={columns} others={taken.filter((name) => name !== c.name)} onChange={(patch) => update(i, patch)}
           onRemove={() => onChange(computed.filter((_, at) => at !== i))} />
       ))}

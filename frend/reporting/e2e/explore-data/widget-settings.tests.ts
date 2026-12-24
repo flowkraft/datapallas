@@ -235,6 +235,14 @@ describe("WIDGET SETTINGS — chart", () => {
       answer({ region: "North", order_date: "2026-01-01", amount_sum: 1 }, { region: "South", order_date: "2026-01-01", amount_sum: 2 }));
     expect(chart(settle("chart", {}, f)).data).toEqual(jasmine.objectContaining({ labelField: "order_date", seriesField: "region" }));
   });
+  it("the months of the years stand beside each other, a line for each year", () => {
+    const months = Array.from({ length: 24 }, (_, i) => ({ order_date: (i % 12) + 1, order_year: `${2025 + Math.floor(i / 12)}-01-01`, amount_sum: i }));
+    const f = facts(ask({ groupBy: ["order_date", "order_year"], groupByBuckets: { order_date: "month-of-year", order_year: "year" }, summarize: [sum("amount")],
+      computed: [{ name: "order_year", left: "", operator: "", right: "", formula: "order_date" }] } as unknown as Partial<VisualQuery>), answer(...months));
+    const drawn = settle("chart", {}, f);
+    expect(chart(drawn)).toEqual(jasmine.objectContaining({ type: "line", data: jasmine.objectContaining({ labelField: "order_date", seriesField: "order_year" }) }));
+    expect(drawn.widgetTitle).toBe("Amount by month of the year and order year");
+  });
   it("points stand at two numbers, a bubble has a third for its size", () => {
     const f = facts(ask({ groupBy: ["region"], summarize: [sum("amount"), sum("quantity"), sum("discount")] }),
       answer({ region: "North", amount_sum: 1, quantity_sum: 2, discount_sum: 3 }));

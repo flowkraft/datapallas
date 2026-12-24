@@ -5,7 +5,7 @@ import type { ColumnSchema, TableSchema } from "@/lib/explore-data/types";
 import type { TableRef } from "@/lib/explore-data/table-ref";
 import type { TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import { getConnectionType } from "@/lib/rb-api";
-import { groupColumns, isMeasure, stepFor } from "@/lib/explore-data/question-steps";
+import { datesToSplit, groupColumns, isMeasure, partOf, stepFor, withPart, withSecondPart } from "@/lib/explore-data/question-steps";
 import { guessTimeBucket, isTemporal, probeDateRange, probeNumericRange } from "@/lib/explore-data/smart-defaults";
 import { FIELD, LINK, List, Row, Step, TypedValue, type Option } from "./step-parts";
 
@@ -37,12 +37,18 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
   const [showsAll, setShowsAll] = useState(false);
   const { groupBy, groupByBuckets = {}, groupByNumericBuckets = {} } = query;
   const own = (name: string) => table.columns.find((c) => c.columnName === name);
-  const { first, others } = groupColumns(columns.filter((c) => !groupBy.includes(c.columnName)), table, type, groupBy.length);
+  const free = groupColumns(columns.filter((c) => !groupBy.includes(c.columnName)), table, type, groupBy.length);
+  // The hours of a weekday, the months of a year: a date grouped by one part is offered once more, in sight where a second part is what
+  // people look for.
+  const again = datesToSplit(query, table.columns), isPart = (c: ColumnSchema) => PARTS.some((p) => p.value === groupByBuckets[c.columnName]);
+  const first = free.first.length > 0 ? [...free.first, ...again.filter(isPart)] : [];
+  const others = [...free.others, ...again.filter((c) => !first.includes(c))];
   // A date column without a time of the day has no hour. Oracle's DATE has one.
   const hasNoHour = (column: ColumnSchema) => /^date$/i.test(column.typeName) && getConnectionType(connectionId) !== "oracle";
 
   const add = (column: ColumnSchema) => {
     const name = column.columnName;
+    if (again.includes(column)) return onChange(withSecondPart(query, column, table.columns));
     const isDate = own(name) !== undefined && isTemporal(column);
     onChange({ groupBy: [...groupBy, name], ...(isDate ? { groupByBuckets: { ...groupByBuckets, [name]: "month" } } : {}) });
     if (!connectionId || !own(name)) return;
@@ -66,19 +72,28 @@ export function GroupByStep({ connectionId, type, table, source, columns, query,
     }
   };
 
-  const remove = (name: string) => onChange({ groupBy: groupBy.filter((g) => g !== name), ...without({ groupByBuckets, groupByNumericBuckets }, name) });
+  /** The column behind a second part, by the name of that part. */
+  const dateOf = (name: string) => { const one = query.computed?.find((c) => c.name === name); return one ? partOf(query, one) : null; };
+  const remove = (name: string) => onChange({
+    groupBy: groupBy.filter((g) => g !== name), ...without({ groupByBuckets, groupByNumericBuckets }, name),
+    ...(dateOf(name) ? { computed: query.computed!.filter((c) => c.name !== name) } : {}),
+  });
 
   return (
     <Step label="Group by">
       {groupBy.map((name) => {
-        const column = own(name);
+        const second = dateOf(name), column = own(second ?? name);
+        // Two groups by the same part of one date would be one.
+        const sibling = second ?? query.computed?.find((c) => partOf(query, c) === name)?.name;
+        const isOffered = (p: Option) => (sibling === undefined || p.value !== groupByBuckets[sibling]) && !(second && p.value === "");
         return (
-          <Row key={name} removeId={`btnRemoveGroupBy-${name}`} remove={`Do not group by ${name}`} onRemove={() => remove(name)}>
-            <span title={name} className={`${FIELD} flex-1 truncate border-transparent bg-transparent`}>{name}</span>
+          <Row key={second ? `${second} again` : name} removeId={`btnRemoveGroupBy-${name}`} remove={`Do not group by ${name}`} onRemove={() => remove(name)}>
+            <span title={name} className={`${FIELD} flex-1 truncate border-transparent bg-transparent`}>{second ?? name}</span>
             {column && isTemporal(column) ? (
-              <List id={`selectTimeBucket-${name}`} label="Which part of the date" value={groupByBuckets[name] ?? ""} options={LINE} className="max-w-[60%]"
-                others={PARTS.filter((p) => p.value !== "hour-of-day" || !hasNoHour(column))} othersLabel="One part of the date"
-                onChange={(bucket) => onChange(bucket ? { groupByBuckets: { ...groupByBuckets, [name]: bucket as TimeBucket } } : without({ groupByBuckets }, name))} />
+              <List id={`selectTimeBucket-${name}`} label="Which part of the date" value={groupByBuckets[name] ?? ""} options={LINE.filter(isOffered)} className="max-w-[60%]"
+                others={PARTS.filter((p) => isOffered(p) && (p.value !== "hour-of-day" || !hasNoHour(column)))} othersLabel="One part of the date"
+                onChange={(bucket) => onChange(second ? withPart(query, name, bucket as TimeBucket, table.columns)
+                  : bucket ? { groupByBuckets: { ...groupByBuckets, [name]: bucket as TimeBucket } } : without({ groupByBuckets }, name))} />
             ) : column && isMeasure(column, table) ? (
               <>
                 <span className="shrink-0 text-[11px] text-base-content/60">in steps of</span>

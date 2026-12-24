@@ -5,7 +5,7 @@
  *
  * Pure: no React, no store. The steps themselves are in `components/explore-data/query-builder/`.
  */
-import type { VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
+import type { TimeBucket, VisualQuery, WidgetType } from "@/lib/stores/canvas-store";
 import {
   QUICK_CALC_AGGREGATIONS, RUNNING_TOTAL_AGGREGATIONS, type AggregationDef, AGGREGATIONS,
 } from "./aggregations";
@@ -14,7 +14,7 @@ import {
 } from "./filter-operators";
 import { classifyColumn, isIdColumn, isPlace, nicerBinWidth } from "./smart-defaults";
 import { aggregateColumnName, columnClassOf, columnKindsOf, isParamRef, sortableColumns } from "./sql-builder";
-import { computedColumnSchemas, isFormulaColumn, isNumberOperand, type ComputedColumn } from "./computed-columns";
+import { computedColumnSchemas, isFormulaColumn, isNumberOperand, sameAs, secondPartOf, type ComputedColumn } from "./computed-columns";
 import type { ColumnSchema, TableSchema } from "./types";
 
 export type Filter = VisualQuery["filters"][number];
@@ -49,7 +49,7 @@ export function stepsOf(type: WidgetType): { first: Step[]; more: Step[] } {
 /** How many of these steps the question uses. */
 export const stepsUsed = (steps: Step[], query: VisualQuery): number => steps.filter((step) => (
   step === "filter" ? query.filters.length > 0 : step === "summarize" ? query.summarize.length > 0 : step === "group" ? query.groupBy.length > 0
-    : step === "sort" ? query.sort.length > 0 : step === "limit" ? query.limit !== undefined || Boolean(query.limitParam) : (query.computed?.length ?? 0) > 0)).length;
+    : step === "sort" ? query.sort.length > 0 : step === "limit" ? query.limit !== undefined || Boolean(query.limitParam) : (query.computed ?? []).some((c) => partOf(query, c) === null))).length;
 
 /* ---- columns ---- */
 
@@ -97,6 +97,37 @@ export function withColumn(chosen: string[] | undefined, all: string[], clicked:
   const isOrdered = now.every((c, i) => i === 0 || all.indexOf(c) > all.indexOf(now[i - 1]));
   const next = isOrdered ? all.filter((c) => c === clicked || now.includes(c)) : [...now, clicked];
   return isOrdered && next.length === all.length ? undefined : next;
+}
+
+/* ---- two parts of one date ---- */
+
+/** The date a calculated column is the second part of, as the hour beside the day of the week; null for a column that is calculated. */
+export function partOf(query: Pick<VisualQuery, "groupBy" | "groupByBuckets">, one: ComputedColumn): string | null {
+  return query.groupBy.includes(one.name) && query.groupByBuckets?.[one.name] ? sameAs(one) : null;
+}
+
+/** Which other part goes with the one there is: the hours of a weekday, the months of a year. */
+const GOES_WITH: Partial<Record<TimeBucket, TimeBucket>> = { "hour-of-day": "day-of-week", "day-of-week": "hour-of-day", year: "month-of-year" };
+
+/** The dates the question groups by one part of, and could by a second one. */
+export const datesToSplit = (query: VisualQuery, table: ColumnSchema[]): ColumnSchema[] => table.filter((c) => (
+  query.groupBy.includes(c.columnName) && Boolean(query.groupByBuckets?.[c.columnName]) && !(query.computed ?? []).some((one) => partOf(query, one) === c.columnName)));
+
+/** The same date once more, by another part of it. */
+export function withSecondPart(query: VisualQuery, date: ColumnSchema, table: ColumnSchema[]): Partial<VisualQuery> {
+  const name = date.columnName, first = query.groupByBuckets?.[name] ?? "month";
+  const goesWith = GOES_WITH[first] ?? "year", hasHour = !/^date$/i.test(date.typeName);
+  const bucket = goesWith === "hour-of-day" && !hasHour ? "month-of-year" : goesWith, computed = query.computed ?? [];
+  const second = secondPartOf(name, bucket, [...table.map((c) => c.columnName), ...computed.map((c) => c.name)]);
+  return { computed: [...computed, second], groupBy: [...query.groupBy, second.name], groupByBuckets: { ...query.groupByBuckets, [second.name]: bucket } };
+}
+
+/** Another part for the second one: its name says it. */
+export function withPart(query: VisualQuery, name: string, bucket: TimeBucket, table: ColumnSchema[]): Partial<VisualQuery> {
+  const computed = query.computed ?? [], one = computed.find((c) => c.name === name)!;
+  const next = secondPartOf(sameAs(one)!, bucket, [...table.map((c) => c.columnName), ...computed.filter((c) => c !== one).map((c) => c.name)]);
+  const { [name]: _, ...others } = query.groupByBuckets ?? {};
+  return { computed: computed.map((c) => (c === one ? next : c)), groupByBuckets: { ...others, [next.name]: bucket } };
 }
 
 /* ---- conditions ---- */
@@ -268,11 +299,14 @@ function withNames(query: VisualQuery, names: Map<string, string | null>): Visua
   if (names.size === 0) return query;
   const now = (column: string) => (names.has(column) ? names.get(column)! : column);
   const isLeft = (...columns: (string | undefined)[]) => columns.every((c) => !c || now(c) !== null);
+  const byName = <V,>(map: Record<string, V> | undefined) => map && Object.fromEntries(Object.entries(map).filter(([c]) => isLeft(c)).map(([c, v]) => [now(c), v]));
   return {
     ...query,
     columns: query.columns?.filter((c) => isLeft(c)).map(now),
     filters: query.filters.filter((f) => isLeft(f.column, f.valueColumn)).map((f) => ({ ...f, column: now(f.column), ...(f.valueColumn ? { valueColumn: now(f.valueColumn) } : {}) })),
     groupBy: query.groupBy.filter((c) => isLeft(c)).map(now),
+    groupByBuckets: byName(query.groupByBuckets),
+    groupByNumericBuckets: byName(query.groupByNumericBuckets),
     summarize: query.summarize.filter((m) => isLeft(m.field, m.where?.column))
       .map((m) => ({ ...m, field: now(m.field), ...(m.where ? { where: { ...m.where, column: now(m.where.column) } } : {}) })),
     sort: query.sort.filter((s) => isLeft(s.column)).map((s) => ({ ...s, column: now(s.column) })),
@@ -282,7 +316,7 @@ function withNames(query: VisualQuery, names: Map<string, string | null>): Visua
 /* ---- a table that changed ---- */
 
 /** The columns of the table a calculated column is worked out from; a formula is read by the database. */
-const operandsOf = (c: ComputedColumn): string[] => (isFormulaColumn(c) ? [] : [c.left, c.right].filter((o) => o?.trim() && !isNumberOperand(o)));
+const operandsOf = (query: VisualQuery, c: ComputedColumn): string[] => (isFormulaColumn(c) ? [partOf(query, c)].filter((name) => name !== null) : [c.left, c.right].filter((o) => o?.trim() && !isNumberOperand(o)));
 
 /** The columns the question names and its table does not have: they were renamed or dropped since it was asked. */
 export function goneFrom(query: VisualQuery, table: ColumnSchema[]): string[] {
@@ -290,7 +324,7 @@ export function goneFrom(query: VisualQuery, table: ColumnSchema[]): string[] {
   const there = new Set([...table.map((c) => c.columnName), ...computed.map((c) => c.name)].map((name) => name.toLowerCase()));
   const named = [
     ...(query.columns ?? []), ...query.filters.flatMap((f) => [f.column, f.valueColumn]), ...query.groupBy,
-    ...query.summarize.flatMap((m) => [m.field, m.where?.column]), ...computed.flatMap(operandsOf),
+    ...query.summarize.flatMap((m) => [m.field, m.where?.column]), ...computed.flatMap((c) => operandsOf(query, c)),
     // A question that sums is sorted by its sums too.
     ...(isList ? query.sort.map((s) => s.column) : []),
   ];
@@ -306,7 +340,7 @@ export function saysGone({ table, columns }: { table: string; columns: string[] 
 
 /** The question without these columns, and without everything that used one of them. */
 export function withoutGone(query: VisualQuery, gone: string[]): VisualQuery {
-  const isGone = (c: ComputedColumn) => operandsOf(c).some((o) => gone.includes(o));
+  const isGone = (c: ComputedColumn) => operandsOf(query, c).some((o) => gone.includes(o));
   const computed = query.computed?.filter((c) => !isGone(c));
   const names = [...gone, ...(query.computed ?? []).filter(isGone).map((c) => c.name)];
   const { columns, ...next } = withNames({ ...query, computed }, new Map(names.map((name) => [name, null])));
