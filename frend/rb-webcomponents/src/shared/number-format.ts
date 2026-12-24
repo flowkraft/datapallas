@@ -149,6 +149,22 @@ export function kindOfName(name: string): NamedKind {
   return said.length > 1 && ['value', 'total'].includes(said[said.length - 1]) ? 'currency' : '';
 }
 
+/** A number of these is worked out from many, and their sum says nothing: an average, a price, a share, a rank. */
+const NO_PART = new Set([
+  'avg', 'average', 'mean', 'median', 'min', 'minimum', 'max', 'maximum', 'distinct', 'unique', 'aov', 'arpu', 'asp', 'price', 'score',
+  'rating', 'ratio', 'age', 'rank', 'running', 'cumulative', 'change', 'moving', 'per', 'temperature', 'discount', 'dso',
+]);
+/** The parts of a whole: `share_pct`, and a sum or a count read as a percent of all. */
+const isPartOfWhole = (name: string) => wordsOf(name).includes('share') || /_(sum|count)_pct$/i.test(name);
+
+/** Do the numbers of a column add up to something, as amounts, counts and the parts of a whole do? */
+export function addsUp(name: string): boolean {
+  const words = wordsOf(name);
+  if (words.some((w) => NO_PART.has(w)) || /\bunit (cost|value|margin)/.test(words.join(' '))) return false;
+  const kind = kindOfName(name);
+  return kind === 'share' ? isPartOfWhole(name) : kind !== 'raw';
+}
+
 const GOALS = new Set(['goal', 'target', 'quota', 'plan', 'budget', 'objective']);
 const LIMITS = new Set(['capacity', 'limit', 'maximum']);
 /** `pct_of_target`, `over_budget` and `goal_attainment` measure against a goal, and are none. */

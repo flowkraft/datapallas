@@ -32,13 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
       flex: 1 1 auto;
       min-height: 0;
+      position: relative;
     }
     .rb-dashboard-root .value-card {
       container-type: inline-size;
@@ -187,13 +188,13 @@
       <div class="rb-tile-title" id="tileTitle-chart_dd11-chart-spend-by-category" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Spend by category</div>
       <rb-chart fill-height report-id="g-dd-customer-360" api-base-url="http://localhost:9090/api" component-id="chart_dd11-chart-spend-by-category"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 1 / span 6; grid-row: 10 / span 4;">
+    <div class="grid-item rb-table-tile" style="grid-column: 1 / span 6; grid-row: 10 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-tabulator_dd11-table-last-20-orders" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Last 20 orders</div>
-      <rb-tabulator report-id="g-dd-customer-360" api-base-url="http://localhost:9090/api" component-id="tabulator_dd11-table-last-20-orders"></rb-tabulator>
+      <rb-tabulator fill-height report-id="g-dd-customer-360" api-base-url="http://localhost:9090/api" component-id="tabulator_dd11-table-last-20-orders"></rb-tabulator>
     </div>
-    <div class="grid-item" style="grid-column: 7 / span 6; grid-row: 10 / span 4;">
+    <div class="grid-item rb-table-tile" style="grid-column: 7 / span 6; grid-row: 10 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-tabulator_dd11-table-tickets" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Support tickets</div>
-      <rb-tabulator report-id="g-dd-customer-360" api-base-url="http://localhost:9090/api" component-id="tabulator_dd11-table-tickets"></rb-tabulator>
+      <rb-tabulator fill-height report-id="g-dd-customer-360" api-base-url="http://localhost:9090/api" component-id="tabulator_dd11-table-tickets"></rb-tabulator>
     </div>
   </div>
 </div>

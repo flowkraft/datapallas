@@ -26,6 +26,17 @@ export const SETTINGS_CHAIN: SettingNames[] = [
   // Around the number of a tile only: `inputGaugeSuffix`, rb-gauge suffix.
   { label: "Prefix", control: "inputValuePrefix", option: "rb-value prefix", dsl: "prefix", backend: "ValueOptions.prefix" },
   { label: "Suffix", control: "inputValueSuffix", option: "rb-value suffix", dsl: "suffix", backend: "ValueOptions.suffix" },
+  // Of a table and a record. A setting of one column is a word of its entry in `autoColumnsDefinitions`, the same as rb-tabulator reads.
+  { label: "Columns", control: "btnToggleColumn-*", option: "rb-tabulator, rb-detail hiddenColumns", dsl: "hiddenColumns", backend: "TabulatorOptions.hiddenColumns, DetailOptions.hiddenColumns" },
+  { label: "Columns", control: "dragColumn-*", option: "rb-tabulator, rb-detail columnOrder", dsl: "columnOrder", backend: "TabulatorOptions.columnOrder, DetailOptions.columnOrder" },
+  { label: "Totals", control: "chkTableTotals", option: "rb-tabulator totals", dsl: "totals", backend: "TabulatorOptions.totals" },
+  { label: "Rows per page", control: "inputTabulatorPageSize", option: "rb-tabulator options.paginationSize", dsl: "options { paginationSize }", backend: "TabulatorOptions.options" },
+  { label: "Search in each column", control: "chkTableSearch", option: "rb-tabulator options.columnDefaults.headerFilter", dsl: "options { columnDefaults { headerFilter } }", backend: "TabulatorOptions.options" },
+  { label: "Theme", control: "selectTabulatorTheme", option: "rb-tabulator options.theme", dsl: "options { theme }", backend: "TabulatorOptions.options" },
+  { label: "Title", control: "txtColumnTitle", option: "a column's title; rb-detail columnTitle", dsl: "autoColumnsDefinitions [ title ]", backend: "columnSettings.columnTitle" },
+  { label: "Highlight", control: "selectColumnHighlight", option: "a column's highlight.kind", dsl: "autoColumnsDefinitions [ highlight: [ kind, value, color ] ]", backend: "columnSettings.highlight" },
+  { label: "Total", control: "btnColumnTotal-*", option: "a column's total", dsl: "autoColumnsDefinitions [ total: 'sum' | 'avg' | 'none' ]", backend: "columnSettings.total" },
+  { label: "Width", control: "inputColumnWidth", option: "a column's width", dsl: "autoColumnsDefinitions [ width ]", backend: "columnSettings.width" },
   { label: "Minimum", control: "inputGaugeMin", option: "rb-gauge min", dsl: "min", backend: "GaugeOptions.min" },
   { label: "Maximum", control: "inputGaugeMax", option: "rb-gauge max", dsl: "max", backend: "GaugeOptions.max" },
   { label: "Maximum from", control: "selectGaugeMaxField", option: "rb-gauge maxField", dsl: "maxField", backend: "GaugeOptions.maxField" },

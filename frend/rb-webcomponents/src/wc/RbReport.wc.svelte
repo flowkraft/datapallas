@@ -21,7 +21,6 @@
            CROSS_FILTER_EVENT, DATA_WIDGET_TAGS,
            type SlicerSelection } from '../shared/slicer-selections';
   import { rbClient } from '../shared/rb-client';
-  import { tabulatorSettingsOf } from '../shared/tabulator-config';
 
   // ============================================================================
   // Minimal Interface - Only 3 required props!
@@ -422,9 +421,7 @@
     // Update Tabulator
     if (tabulatorEl && config?.hasTabulator) {
       tabulatorEl.data = reportData;
-      // The table's config (height, options, columns headed by their label) as Tabulator's settings.
-      tabulatorEl.options = tabulatorSettingsOf(config.tabulatorOptions || {});
-      if (config.tabulatorOptions?.clicksFilter === true) tabulatorEl.clicksFilter = true;
+      tabulatorEl.config = config.tabulatorOptions || {};
     }
     
     // Update Chart

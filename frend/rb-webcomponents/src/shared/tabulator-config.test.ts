@@ -39,9 +39,9 @@ describe("a table's config, as Tabulator takes it", () => {
     ]);
   });
 
-  test('a table that names no columns, height or options gives Tabulator nothing of them', () => {
+  test("what is the table's own is not Tabulator's", () => {
     // when
-    const settings = tabulatorSettingsOf({ clicksFilter: true, columns: [] });
+    const settings = tabulatorSettingsOf({ clicksFilter: true, totals: true, hiddenColumns: ['a'], columnOrder: ['b'], columns: [] });
 
     // then
     assert.deepEqual(settings, {});

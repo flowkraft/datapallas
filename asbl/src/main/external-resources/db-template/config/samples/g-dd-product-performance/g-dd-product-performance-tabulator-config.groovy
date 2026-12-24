@@ -6,15 +6,12 @@ tabulator('tabulator_products_products') {
     pagination true
     paginationSize 25
     theme 'modern'
-    autoColumnsDefinitions([
+    initialSort([
       [
-        field: 'product_id',
-        visible: false
-      ],
-      [
-        field: 'subcategory',
-        visible: false
+        column: 'name',
+        dir: 'asc'
       ]
     ])
   }
+  hiddenColumns 'product_id', 'subcategory'
 }

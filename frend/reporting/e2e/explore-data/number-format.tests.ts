@@ -4,7 +4,6 @@
 import * as fs from "fs";
 import * as path from "path";
 import type { Widget, WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
-import { saidFormats } from "@/lib/explore-data/column-settings";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { settled } from "@/lib/explore-data/widget-record";
 import { currencyInUse, isPickedFromData, openMoney, settle, settingsForType, withoutColumns, withPersonsChanges } from "@/lib/explore-data/widget-settings";
@@ -152,11 +151,5 @@ describe("NUMBER FORMAT — the columns of a table", () => {
     expect(currencyOf(settle("tabulator", own, facts, null, "EUR"))).toBe("CHF");
     const said = { columnSettings: { revenue: { format: "currency", currency: "CHF" } } };
     expect([openMoney(said, facts), currencyOf(settle("tabulator", said, facts, null, "EUR"))]).toEqual([[], undefined]);
-  });
-  it("are written as fine as the question groups its dates, unless a person says otherwise", () => {
-    const query = { table: "orders", filters: [], summarize: [], sort: [], limit: 1, groupBy: ["order_date"], groupByBuckets: { order_date: "month", other: "year" } } as never;
-    expect(saidFormats(undefined, query)).toEqual({ order_date: { dateUnit: "month" } });
-    expect(saidFormats({ order_date: { format: "date", dateUnit: "quarter", columnTitle: "When" }, amount: { decimals: 0 } }, query))
-      .toEqual({ order_date: { format: "date", dateUnit: "quarter" }, amount: { decimals: 0 } });
   });
 });

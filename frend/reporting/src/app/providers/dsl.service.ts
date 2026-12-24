@@ -18,38 +18,17 @@ export interface TabulatorColumnDto {
   [k: string]: unknown;
 }
 
-/** The parsed tabulator DSL: its height, whether its clicks filter, its Tabulator settings verbatim, its columns. */
+/** The parsed tabulator DSL, as rb-tabulator's `config` takes it: its own settings, Tabulator's verbatim, its columns. */
 export interface TabulatorOptionsDto {
   height?: string | number;
   clicksFilter?: boolean;
+  currency?: string;
+  totals?: boolean;
+  hiddenColumns?: string[];
+  columnOrder?: string[];
   options?: Record<string, any>; // the table's tabulator.info settings (layout, pagination, etc.)
   columns?: TabulatorColumnDto[];
   namedOptions?: Record<string, TabulatorOptionsDto>; // componentId → options for aggregator reports
-}
-
-/** What rb-tabulator's own `options`, `columns` and `clicksFilter` properties take: Tabulator's words. */
-export interface TabulatorProperties {
-  options: Record<string, unknown>;
-  columns?: Record<string, unknown>[];
-  clicksFilter: boolean;
-}
-
-/** A DSL column as Tabulator takes it: its `label` is Tabulator's `title`, in a group's columns too. */
-function tabulatorColumn(column: TabulatorColumnDto): Record<string, unknown> {
-  const { label, columns, ...rest } = column;
-  const out: Record<string, unknown> = { ...rest };
-  if (label !== undefined) out['title'] = label;
-  if (columns) out['columns'] = columns.map(tabulatorColumn);
-  return out;
-}
-
-/** rb-tabulator's properties made from a parsed tabulator DSL: the settings with its height, the columns in Tabulator's words. */
-export function tabulatorProperties(parsed: TabulatorOptionsDto): TabulatorProperties {
-  const options: Record<string, unknown> = { ...(parsed.options ?? {}) };
-  if (parsed.height !== undefined) options['height'] = parsed.height;
-  const properties: TabulatorProperties = { options, clicksFilter: parsed.clicksFilter === true };
-  if (parsed.columns?.length) properties.columns = parsed.columns.map(tabulatorColumn);
-  return properties;
 }
 
 export interface ChartOptionsDto {

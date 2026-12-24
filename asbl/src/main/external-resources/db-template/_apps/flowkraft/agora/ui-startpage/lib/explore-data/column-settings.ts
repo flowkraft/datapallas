@@ -1,12 +1,23 @@
-// What a person, or the cube, says of one column: its title and how its cells are written (`cell-format.ts`). Kept on the
-// widget as `displayConfig.columnSettings`, by the name of the column. What nobody said is not in here.
-import type { VisualQuery } from "@/lib/stores/canvas-store";
+// What a person, or the cube, says of one column of a table or a record: its title, how its cells are written (`cell-format.ts`)
+// and, in a table, its highlight, its total and its width. Kept on the widget as `displayConfig.columnSettings`, by the name of
+// the column. What nobody said is not in here: `<rb-tabulator>` and `<rb-detail>` read it off the column.
+import type { VisualQuery, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { CellFormat, DateUnit } from "./cell-format";
 import { nameForReader } from "./column-titles";
+import { drawnWith } from "./widget-settings";
+
+/** A color scale, a bar in each cell, or a color for the numbers above or below `value`, their average when it is not said. */
+export type HighlightKind = "scale" | "bars" | "above" | "below";
+export interface Highlight { kind: HighlightKind; value?: number; color?: string }
 
 export interface ColumnSettings extends CellFormat {
   /** Its header, instead of its name. */
   columnTitle?: string;
+  highlight?: Highlight;
+  /** What stands under it while the table has totals; its sum, where it adds up, without a word. */
+  total?: "sum" | "avg" | "none";
+  /** In pixels; a column without one is as wide as what it holds. */
+  width?: number;
 }
 
 export type ColumnSettingsMap = Record<string, ColumnSettings>;
@@ -16,15 +27,36 @@ export function titleOfColumn(field: string, settings: ColumnSettingsMap | undef
   return settings?.[field]?.columnTitle || nameForReader(field);
 }
 
-/**
- * How the columns of a table or a record are to be written, as `<rb-tabulator>` and `<rb-detail>` take it: what is said of
- * each, over how fine the question groups its dates. The published page gets the same (`DashboardFileGenerator.java`).
- */
-export function saidFormats(settings: ColumnSettingsMap | undefined, query: VisualQuery | undefined): Record<string, CellFormat> {
-  const out: Record<string, CellFormat> = {};
-  for (const [field, unit] of Object.entries(query?.groupByBuckets ?? {})) {
-    if (unit && query?.groupBy.includes(field)) out[field] = { dateUnit: unit as DateUnit };
-  }
-  for (const [field, { columnTitle: _title, ...said }] of Object.entries(settings ?? {})) out[field] = { ...out[field], ...said };
+/** How fine a question groups each of its dates: a column of these is written so, whatever else is said of it. */
+export function askedFormats(query: VisualQuery | undefined): Record<string, CellFormat> {
+  return Object.fromEntries(Object.entries(query?.groupByBuckets ?? {})
+    .filter(([field, unit]) => unit && query?.groupBy.includes(field))
+    .map(([field, unit]) => [field, { dateUnit: unit as DateUnit }]));
+}
+
+/** What is said of the columns of a table or a record, over how fine the question groups its dates. The published page gets the
+ *  same (`saidOfColumns` in `DashboardFileGenerator.java`). */
+export function saidOfColumns(settings: ColumnSettingsMap | undefined, query: VisualQuery | undefined): ColumnSettingsMap {
+  const out: ColumnSettingsMap = askedFormats(query);
+  for (const [field, said] of Object.entries(settings ?? {})) out[field] = { ...out[field], ...said };
   return out;
+}
+
+/** The settings of a widget with these ones of one column; a column of which nothing is said has none. */
+export function withColumnSettings(config: WidgetDisplayConfig, field: string, change: ColumnSettings | undefined): WidgetDisplayConfig {
+  const { [field]: own, ...others } = (config.columnSettings as ColumnSettingsMap | undefined) ?? {};
+  const next = Object.fromEntries(Object.entries({ ...own, ...change }).filter(([, v]) => v !== undefined && v !== "" && v !== false));
+  const isSaid = change !== undefined && Object.keys(next).length > 0;
+  return { ...config, columnSettings: isSaid ? { ...others, [field]: next } : others };
+}
+
+/** A record as `<rb-detail>` draws it, here and on the published page (`generateDetailConfig` in `DashboardFileGenerator.java`): the
+ *  title of a column apart from how its value is written. */
+export function recordDrawnWith(config: WidgetDisplayConfig | undefined, query: VisualQuery | undefined): Record<string, unknown> {
+  const [columnTitles, columnFormats]: [Record<string, string>, Record<string, CellFormat>] = [{}, {}];
+  for (const [field, { columnTitle, highlight: _h, total: _t, width: _w, ...how }] of Object.entries(saidOfColumns(config?.columnSettings as ColumnSettingsMap | undefined, query))) {
+    if (columnTitle) columnTitles[field] = columnTitle;
+    if (Object.keys(how).length > 0) columnFormats[field] = how;
+  }
+  return { ...drawnWith(config), columnTitles, columnFormats };
 }

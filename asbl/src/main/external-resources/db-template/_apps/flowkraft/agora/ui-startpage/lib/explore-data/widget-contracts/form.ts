@@ -63,6 +63,8 @@ export interface WidgetState {
   /** The widget's settings, what the Canvas picked for the data and what a person set: the page prepares them, the spec compares
    *  them with what it reached by clicks. */
   settings: Record<string, unknown>;
+  /** The column of a table or a record whose settings are open. None: the settings of the widget. */
+  column?: string;
   /** What the widget shows, in a sentence. */
   shows: string;
   /** Words that are on the widget. */

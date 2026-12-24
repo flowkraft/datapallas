@@ -852,6 +852,10 @@
               "fieldName": "height"
             },
             {
+              "name": "interactive",
+              "fieldName": "interactive"
+            },
+            {
               "name": "options",
               "fieldName": "options"
             },
@@ -870,6 +874,14 @@
             {
               "name": "reportparams",
               "fieldName": "reportParams"
+            },
+            {
+              "name": "row-limit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "rowlimit",
+              "fieldName": "rowLimit"
             },
             {
               "name": "test-mode",
@@ -927,9 +939,17 @@
             },
             {
               "kind": "field",
+              "name": "interactive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "options",
               "type": {
-                "text": "{ hiddenColumns?: string[]; rowIndex?: number; /** How each field is written, by its name (shared/cell-format); what is left out is read off its value. */ columnFormats?: Record<string, CellFormat>; /** The currency of its money that names none. */ currency?: string; /** Per-column header label overrides. */ columnTitles?: Record<string, string>; /** When true, renders a small gear button next to each key; clicking it * bubbles a `.rb-col-settings` click that the React wrapper catches. */ interactive?: boolean; }"
+                "text": "{ hiddenColumns?: string[]; /** The fields that come first, in this order; the others follow in their own. */ columnOrder?: string[]; rowIndex?: number; /** How each field is written, by its name (shared/cell-format); what is left out is read off its value. */ columnFormats?: Record<string, CellFormat>; /** The currency of its money that names none. */ currency?: string; /** Per-column header label overrides. */ columnTitles?: Record<string, string>; }"
               },
               "default": "{}"
             },
@@ -964,6 +984,14 @@
             },
             {
               "kind": "field",
+              "name": "rowLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "kind": "field",
               "name": "testMode",
               "type": {
                 "text": "boolean"
@@ -980,6 +1008,12 @@
             }
           ],
           "events": [
+            {
+              "name": "columnSettings",
+              "type": {
+                "text": "CustomEvent<{ field }>"
+              }
+            },
             {
               "name": "dataFetched",
               "type": {
@@ -3438,6 +3472,10 @@
               "fieldName": "componentId"
             },
             {
+              "name": "config",
+              "fieldName": "config"
+            },
+            {
               "name": "currency",
               "fieldName": "currency"
             },
@@ -3455,6 +3493,18 @@
             {
               "name": "embedtoken",
               "fieldName": "embedToken"
+            },
+            {
+              "name": "fill-height",
+              "fieldName": "fillHeight"
+            },
+            {
+              "name": "fillheight",
+              "fieldName": "fillHeight"
+            },
+            {
+              "name": "interactive",
+              "fieldName": "interactive"
             },
             {
               "name": "options",
@@ -3475,6 +3525,14 @@
             {
               "name": "reportparams",
               "fieldName": "reportParams"
+            },
+            {
+              "name": "row-limit",
+              "fieldName": "rowLimit"
+            },
+            {
+              "name": "rowlimit",
+              "fieldName": "rowLimit"
             },
             {
               "name": "test-mode",
@@ -3524,6 +3582,14 @@
             },
             {
               "kind": "field",
+              "name": "config",
+              "type": {
+                "text": "TabulatorConfig | undefined"
+              },
+              "default": "undefined"
+            },
+            {
+              "kind": "field",
               "name": "currency",
               "type": {
                 "text": "string"
@@ -3545,6 +3611,22 @@
                 "text": "string"
               },
               "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "fillHeight",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "interactive",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false"
             },
             {
               "kind": "field",
@@ -3590,6 +3672,14 @@
             },
             {
               "kind": "field",
+              "name": "rowLimit",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "kind": "field",
               "name": "testMode",
               "type": {
                 "text": "boolean"
@@ -3610,6 +3700,30 @@
               "name": "cellClick",
               "type": {
                 "text": "CustomEvent<{ event, field, rowData, value }>"
+              }
+            },
+            {
+              "name": "columnMoved",
+              "type": {
+                "text": "CustomEvent<{ columnOrder }>"
+              }
+            },
+            {
+              "name": "columnResized",
+              "type": {
+                "text": "CustomEvent<{ field, width }>"
+              }
+            },
+            {
+              "name": "columnSettings",
+              "type": {
+                "text": "CustomEvent<{ field }>"
+              }
+            },
+            {
+              "name": "columnSorted",
+              "type": {
+                "text": "CustomEvent<{ dir, field }>"
               }
             },
             {

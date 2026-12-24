@@ -9,8 +9,8 @@
 
 import type { WidgetDisplayConfig, WidgetType } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "../types";
-import { actualNumbers, addsUp, endsOfNumbers, isChange, isPie, onAnotherScale } from "../chart-settings";
-import { namesGoal, namesLimit } from "../number-format";
+import { actualNumbers, endsOfNumbers, isChange, isPie, onAnotherScale } from "../chart-settings";
+import { addsUp, namesGoal, namesLimit } from "../number-format";
 import type { WidgetFacts } from "../widget-data";
 import { flowEnds, isCoordinate, isCountry, isIdColumn, isLatitude, isLongitude, isState } from "./classification";
 

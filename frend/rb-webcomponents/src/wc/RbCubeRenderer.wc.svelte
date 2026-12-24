@@ -24,7 +24,7 @@
   // show a number the way the cube declares it (W4.2), so two hosts cannot disagree about it.
   import { formatCell, measureFormatOf, dimensionText, totalColumnWidth } from '../shared/cube-format';
   import { DEFAULT_CURRENCY, writeNumber, writeTick } from '../shared/number-format';
-  import { COLUMN_FLOOR_PX } from '../shared/table-extras';
+  import { COLUMN_FLOOR_PX } from '../shared/column-widths';
   import { cubeShowMeSteps, fieldOf } from '../shared/cube-tour';
   import { showMeWindowTop, panelScroll } from '../shared/show-me-view';
   import type { Span } from '../shared/show-me-view';
@@ -2404,6 +2404,9 @@
     return {};
   }
 
+  /** The bottom cell of a column whose text is there already, in the cube's own format. */
+  const writtenTotal = (text: string) => ({ bottomCalc: () => text, bottomCalcFormatter: 'plaintext' });
+
   /**
    * The answer's columns, told by the cube instead of guessed from the values, with the totals of
    * all the rows as the bottom row (W4.3). Tabulator's `bottomCalc` here adds nothing up: it
@@ -2419,7 +2422,7 @@
         field: name,
         formatter: (cell: any) => dimensionText(cell.getValue(), (value) => formatCell(value, shape)),
       };
-      if (totals && columns.length === 0) column.bottomCalc = () => 'Total';
+      if (totals && columns.length === 0) Object.assign(column, writtenTotal('Total'));
       columns.push(column);
     }
     for (const name of measures) {
@@ -2432,7 +2435,7 @@
       };
       if (totals) {
         const total = writeNumber(totals[name], shape);
-        column.bottomCalc = () => total;
+        Object.assign(column, writtenTotal(total));
         // A column as wide as its values cut its total: it is at least as wide as the total.
         column.minWidth = Math.max(COLUMN_FLOOR_PX, totalColumnWidth(total));
       }

@@ -4,11 +4,11 @@
  *
  * This file stands in two places, as `number-format.ts` does, and for the same reason: change both.
  */
-import { currencyOfName, formatOfColumn, namesCount, wordsOf, writeNumber, type NumberFormat } from './number-format';
+import { addsUp, currencyOfName, formatOfColumn, namesCount, numberIn, wordsOf, writeNumber, type NumberFormat } from './number-format';
 
 /**
  * The settings of a column. `format` is one of the numbers' own (`number`, `currency`, `percent`, `percent100`, `raw`) or
- * `date`, `duration`, `coordinate`, `boolean`, `url`, `email`, `image`, `country`, `state`.
+ * `date`, `duration`, `coordinate`, `boolean`, `url`, `email`, `image`, `country` (`DE` is Germany).
  */
 export interface CellFormat extends NumberFormat {
   /** How fine a date is written, or which part of it its number stands for. */
@@ -22,8 +22,8 @@ export type DateUnit =
 
 // ── What a column holds ─────────────────────────────────────────────────────
 
-/** What the server writes for a date-time: `2026-05-15T12:00:00.000+00:00`, or with a space. */
-const DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/;
+/** What the server writes for a day and for a moment: `2026-05-15`, `2026-05-15T12:00:00.000+00:00`, or with a space. */
+const A_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])($|[T ]\d{2}:\d{2})/;
 const WEB_ADDRESS = /^https?:\/\/\S+$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const IMAGE_NAME = /(image|photo|picture|avatar|logo|thumbnail)(_?url)?$/i;
@@ -49,13 +49,11 @@ export function formatOfCells(name: string, values: unknown[], label?: unknown):
     return isFlag ? { format: 'boolean' } : how;
   }
   if (held.every((v) => typeof v === 'boolean' || YES.has(String(v).toLowerCase()) || NO.has(String(v).toLowerCase()))) return { format: 'boolean' };
-  if (held.every((v) => v instanceof Date || DATE_TIME.test(String(v)))) return { format: 'date' };
+  if (held.every((v) => v instanceof Date || A_DATE.test(String(v)))) return { format: 'date' };
   if (!held.every((v) => typeof v === 'string')) return { format: 'raw' };
   if (IMAGE_NAME.test(name) || held.every((v) => WEB_ADDRESS.test(v as string) && IMAGE_FILE.test(v as string))) return { format: 'image' };
   if (held.every((v) => WEB_ADDRESS.test(v as string))) return { format: 'url' };
   if (held.every((v) => EMAIL.test(v as string))) return { format: 'email' };
-  if (namesPlace(name, ['country', 'nation', 'iso2', 'iso3'])) return { format: 'country' };
-  if (namesPlace(name, ['state', 'province'])) return { format: 'state' };
   return { format: 'raw' };
 }
 
@@ -82,8 +80,22 @@ export function isWrittenAsNumber(how: CellFormat, value?: unknown): boolean {
   return NUMBERS.has(how.format ?? '') || (how.format === 'raw' && typeof value === 'number');
 }
 
-/** Can the values of a column be added up? A share, a year, an order number and a place on the map cannot. */
-export const addsUp = (how: CellFormat): boolean => ['number', 'currency', 'duration'].includes(how.format ?? '');
+/** Does a column have a total? One of numbers that add up: no average, year, order number or place on the map does. */
+export const hasTotal = (name: string, how: CellFormat): boolean =>
+  addsUp(name) && ['number', 'currency', 'duration', 'percent', 'percent100'].includes(how.format ?? '');
+
+/** The numbers of a column stand under each other, each with as many decimals as the one that needs most, two at most. */
+export function evenDecimals(how: CellFormat, values: unknown[]): CellFormat {
+  if (how.decimals !== undefined || how.compact || !['number', 'percent', 'percent100'].includes(how.format ?? '')) return how;
+  let decimals = 0;
+  for (const value of values) {
+    const n = (numberIn(value) ?? 0) * (how.format === 'percent' ? 100 : 1);
+    if (n !== 0 && Math.abs(n) < 0.005) return how; // so small a number keeps its own digits
+    const hundredths = Math.round(Math.abs(n) * 100);
+    decimals = Math.max(decimals, hundredths % 10 !== 0 ? 2 : hundredths % 100 !== 0 ? 1 : 0);
+  }
+  return decimals > 0 ? { ...how, decimals } : how;
+}
 
 // ── Dates and durations ─────────────────────────────────────────────────────
 
@@ -185,13 +197,18 @@ export function writeDuration(value: unknown, name: string): string {
 function writeBoolean(value: unknown): string {
   const said = String(value).toLowerCase();
   if (YES.has(said) || said === '1') return 'Yes';
-  return NO.has(said) || said === '0' ? '—' : String(value);
+  return NO.has(said) || said === '0' ? 'No' : String(value);
 }
 
-/** 🇩🇪 for `DE`, or nothing for what is no two-letter code. */
-function flagOf(code: string): string {
-  if (!/^[a-z]{2}$/i.test(code)) return '';
-  return String.fromCodePoint(...Array.from(code.toUpperCase()).map((letter) => 0x1f1e6 + letter.charCodeAt(0) - 65));
+/** Germany for `DE`; what is no code of a country stays as it is. */
+function countryOf(text: string): string {
+  if (!/^[a-z]{2}$/i.test(text)) return text;
+  const code = text.toUpperCase();
+  try {
+    return new Intl.DisplayNames(undefined, { type: 'region' }).of(code === 'UK' ? 'GB' : code) ?? text;
+  } catch {
+    return text;
+  }
 }
 
 /** One value of the column `name`, as text. */
@@ -203,8 +220,7 @@ export function writeCellText(value: unknown, how: CellFormat, name = ''): strin
     case 'duration': return writeDuration(value, name);
     case 'coordinate': return Number.isFinite(Number(value)) ? `${Number(value).toFixed(5)}°` : text;
     case 'boolean': return writeBoolean(value);
-    case 'country': return flagOf(text) ? `${flagOf(text)} ${text.toUpperCase()}` : text;
-    case 'state': return /^[a-z]{2}$/i.test(text) ? text.toUpperCase() : text;
+    case 'country': return countryOf(text);
     case 'url': case 'email': case 'image': return text;
     default: return typeof value === 'object' ? JSON.stringify(value) : writeNumber(value, how);
   }
@@ -229,10 +245,6 @@ export function writeCell(value: unknown, how: CellFormat, name = ''): string {
     case 'email': return EMAIL.test(text) ? `<a href="mailto:${escaped(text)}" ${LINK}>${escaped(text)}</a>` : escaped(text);
     case 'image':
       return `<img src="${escaped(text)}" alt="" style="max-height:40px;max-width:100%;vertical-align:middle;object-fit:contain" loading="lazy" />`;
-    case 'state':
-      return /^[a-z]{2}$/i.test(text)
-        ? `<span class="rb-fmt-state" style="padding:1px 6px;border:1px solid var(--rb-border, color-mix(in oklab, currentColor 18%, transparent));border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;">${escaped(text.toUpperCase())}</span>`
-        : escaped(text);
     default: return escaped(writeCellText(value, how, name));
   }
 }

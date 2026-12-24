@@ -686,15 +686,9 @@ export async function setVisualLimit(page: Page, n: number): Promise<void> {
   await page.waitForTimeout(300);
 }
 
-/** Hide the named columns in the current Tabulator widget. Drives the
- *  Display tab's column-toggle UI:
- *   - opens the Display tab (`#btnDisplayTab`)
- *   - clicks `#btnToggleCol-${col}` for each column in `colsToHide`,
- *     skipping if `data-hidden="true"` already (idempotent)
- *   - returns to the Data tab (`#btnDataTab`)
- *
- *  Each toggle button has id `btnToggleCol-${columnName}` and a
- *  `data-hidden="true|false"` attribute per TabulatorConfig.tsx. */
+/** Hide the named columns of the table on screen: the eye of each one in the list of columns on the
+ *  Display tab (`#btnToggleColumn-<column>`, pressed while the column is shown; `ColumnList.tsx`),
+ *  then back to the Data tab. A column hidden already stays so. */
 export async function hideTabulatorColumns(
   page: Page,
   colsToHide: string[],
@@ -725,7 +719,7 @@ export async function hideTabulatorColumns(
   if (colsToHide.length > 0) {
     try {
       await page.waitForFunction(
-        (firstCol) => !!document.getElementById(`btnToggleCol-${firstCol}`),
+        (firstCol) => !!document.getElementById(`btnToggleColumn-${firstCol}`),
         colsToHide[0],
         { timeout: 15_000 },
       );
@@ -735,7 +729,7 @@ export async function hideTabulatorColumns(
         const btnDisplayTab = document.getElementById('btnDisplayTab');
         const widgetId = document.getElementById('widgetActive')?.getAttribute('data-widget-id') ?? null;
         const draws = widgetId ? document.getElementById(`widgetViz-${widgetId}`)?.tagName ?? null : null;
-        const allToggleBtns = Array.from(document.querySelectorAll('[id^="btnToggleCol-"]')).map((b) => b.id);
+        const allToggleBtns = Array.from(document.querySelectorAll('[id^="btnToggleColumn-"]')).map((b) => b.id);
         const visualizeAs = document.getElementById('visualizeAsSection');
         const allBtnDataTab = btnDataTab?.outerHTML?.slice(0, 200);
         const allBtnDisplayTab = btnDisplayTab?.outerHTML?.slice(0, 200);
@@ -752,15 +746,15 @@ export async function hideTabulatorColumns(
         };
       });
       throw new Error(
-        `hideTabulatorColumns: #btnToggleCol-${colsToHide[0]} never appeared. Diagnostic:\n${JSON.stringify(snapshot, null, 2)}`,
+        `hideTabulatorColumns: #btnToggleColumn-${colsToHide[0]} never appeared. Diagnostic:\n${JSON.stringify(snapshot, null, 2)}`,
       );
     }
   }
 
   for (const col of colsToHide) {
-    const id = `btnToggleCol-${col}`;
+    const id = `btnToggleColumn-${col}`;
     const alreadyHidden = await page.evaluate(
-      (elId) => document.getElementById(elId)?.getAttribute('data-hidden') === 'true',
+      (elId) => document.getElementById(elId)?.getAttribute('aria-pressed') === 'false',
       id,
     );
     if (alreadyHidden) continue;
@@ -1073,7 +1067,7 @@ export async function setChartType(
 
 /** Open the Display tab and tick, or untick, "Clicks filter the dashboard" for the widget on
  *  screen, then close it again. One checkbox per kind of widget: a chart's, a table's and a map's
- *  (`ChartConfig.tsx`, `TabulatorConfig.tsx`, `MapConfig.tsx`). Ticked, a click on the widget
+ *  (`ChartConfig.tsx`, `TabulatorConfig.tsx`, `MapConfig.tsx`; a table's waits under "More options"). Ticked, a click on the widget
  *  selects the value it points at, the way a slicer pick does. */
 export async function setClicksFilter(
   page: Page,
@@ -1082,6 +1076,7 @@ export async function setClicksFilter(
 ): Promise<void> {
   const id = { chart: '#chkChartClicksFilter', table: '#chkTableClicksFilter', map: '#chkMapClicksFilter' }[widget];
   await page.locator('#btnDisplayTab').click();
+  if (widget === 'table') await openMoreOptions(page);
   const box = page.locator(id);
   await box.waitFor({ state: 'visible', timeout: 10_000 });
   if (on) await box.check();
@@ -1541,32 +1536,28 @@ export async function setSankeyFields(
   await page.waitForTimeout(300);
 }
 
-/** The Tabulator theme alone (`'' | midnight | simple | modern | bootstrap5 | bulma`). */
-export async function setTabulatorTheme(page: Page, theme: string): Promise<void> {
-  await setTabulatorOptions(page, { theme });
-}
-
 /**
- * Open Display tab and set the Tabulator widget's layout, pagination, rows per page and theme, in
- * the order the panel shows them. The page size box exists only while pagination is on, so
- * pagination is set first.
+ * Open Display tab and set the table's currency, its rows per page (`'all'`: every row, no pages; the box is there
+ * once there are pages, or more than a few rows) and its theme (`'' | midnight | simple | modern | bootstrap5 | bulma`). The last two wait under "More options".
  */
 export async function setTabulatorOptions(
   page: Page,
-  opts: { layout?: string; pagination?: boolean; pageSize?: number; theme?: string; currency?: string },
+  opts: { pageSize?: number | 'all'; theme?: string; currency?: string },
   captureBeforeReturn?: () => Promise<void>,
 ): Promise<void> {
   await page.locator('#btnDisplayTab').click();
   await page.locator('#configPanel-tabulator').waitFor({ state: 'visible', timeout: 10_000 });
   if (opts.currency !== undefined) await pickOption(page.locator('#selectTableCurrency'), opts.currency);
-  if (opts.layout !== undefined) await page.locator('#selectTabulatorLayout').selectOption(opts.layout);
-  if (opts.pagination !== undefined) {
-    await page.locator(`#btnTabulatorPagination-${opts.pagination ? 'on' : 'off'}`).click();
-  }
+  if (opts.pageSize !== undefined || opts.theme !== undefined) await openMoreOptions(page);
   if (opts.pageSize !== undefined) {
     const box = page.locator('#inputTabulatorPageSize');
-    await box.waitFor({ state: 'visible', timeout: 5_000 });
-    await box.fill(String(opts.pageSize));
+    if (opts.pageSize !== 'all') {
+      await box.fill(String(opts.pageSize));
+      await box.press('Enter');
+    } else if ((await box.count()) > 0) {
+      await box.fill('');
+      await box.press('Enter');
+    }
   }
   if (opts.theme !== undefined) await page.locator('#selectTabulatorTheme').selectOption(opts.theme);
   await page.waitForTimeout(400);
@@ -1594,28 +1585,38 @@ export async function setWidgetDsl(page: Page, dsl: string): Promise<void> {
 }
 
 /**
- * Open the column settings of one field of a Tabulator or Detail widget (the gear drawn in its
- * header / next to its key), give the column a title and say how its numbers are written, close the panel.
- *
- * The gear is drawn by the widget, not by React, so it carries its id from the code that draws it:
- * `btnColumnSettings-<widgetId>-<field>` in a Tabulator header, `<widgetId>_btnColumnSettings-<field>` in a Detail.
+ * Open the settings of one column of a table or a record with the button on its name (`columnButton` in
+ * `shared/column-button.ts`: a table's header and a record's key have the same one). They take the place of the widget's own
+ * in the panel (`ColumnSettingsPanel.tsx`), until `closeColumnSettings`.
  */
+export async function openColumnSettings(page: Page, widgetId: string, field: string): Promise<void> {
+  const button = page.locator(`[id="btnColumnSettings-${widgetId}-${field}"]`);
+  await button.waitFor({ state: 'visible', timeout: 15_000 });
+  await button.click();
+  await page.locator('#panelColumnSettings').waitFor({ state: 'visible', timeout: 5_000 });
+}
+
+/** Back from a column's settings to the widget's own. What was set stands already: there is nothing to confirm. */
+export async function closeColumnSettings(page: Page): Promise<void> {
+  await page.waitForTimeout(300);
+  await page.locator('#btnCloseColumnSettings').click();
+  await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
+  await page.waitForTimeout(300);
+}
+
+/** Give a column of a table or a record a title and say how its numbers are written, then return to the Data tab. */
 export async function setColumnTitle(
   page: Page,
-  gearId: string,
+  widgetId: string,
+  field: string,
   title: string,
   how: NumberFormat = {},
 ): Promise<void> {
-  const gear = page.locator(`[id="${gearId}"]`);
-  await gear.waitFor({ state: 'visible', timeout: 15_000 });
-  await gear.click();
-  const input = page.locator('#txtColumnTitle');
-  await input.waitFor({ state: 'visible', timeout: 5_000 });
-  await input.fill(title);
+  await openColumnSettings(page, widgetId, field);
+  await page.locator('#txtColumnTitle').fill(title);
   await setNumberFormat(page, 'Column', how);
-  await page.waitForTimeout(300);
-  await page.locator('#btnDoneColumnSettings').click();
-  await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
+  await closeColumnSettings(page);
+  await page.locator('#btnDataTab').click();
   await page.waitForTimeout(300);
 }
 

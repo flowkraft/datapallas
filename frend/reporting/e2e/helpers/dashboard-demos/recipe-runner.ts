@@ -399,8 +399,7 @@ async function doDisplayConfig(
       return;
 
     case 'detail':
-      // A Detail's gear ids carry the widget's id in front.
-      await doColumnTitles(page, config, (field) => `${current.widgetId}_btnColumnSettings-${field}`);
+      await doColumnTitles(page, config, current);
       return;
 
     default:
@@ -589,36 +588,32 @@ async function doPivotByPickers(page: Page, config: DisplayConfig): Promise<void
   await page.waitForTimeout(500);
 }
 
-/** A Tabulator: layout, pagination, rows per page, theme, hidden columns, column titles. */
+/** A Tabulator: rows per page, theme, currency, hidden columns, column titles. */
 async function doTabulator(page: Page, config: DisplayConfig, current: Current): Promise<void> {
   const dsl = (config.dslConfig ?? {}) as {
     currency?: string;
-    options?: {
-      layout?: string; pagination?: boolean; paginationSize?: number; theme?: string;
-      autoColumnsDefinitions?: Array<{ field: string; visible?: boolean }>;
-    };
+    options?: { pagination?: boolean; paginationSize?: number; theme?: string };
+    hiddenColumns?: string[];
   };
   const options = dsl.options ?? {};
   await setTabulatorOptions(page, {
-    layout: options.layout,
-    pagination: options.pagination,
-    pageSize: options.pagination === false ? undefined : options.paginationSize,
+    pageSize: options.pagination === false ? 'all' : options.paginationSize,
     theme: options.theme,
     currency: dsl.currency,
   });
-  const hidden = (options.autoColumnsDefinitions ?? []).filter((d) => d.visible === false).map((d) => d.field);
+  const hidden = dsl.hiddenColumns ?? [];
   if (hidden.length > 0) await hideTabulatorColumns(page, hidden);
-  await doColumnTitles(page, config, (field) => `btnColumnSettings-${current.widgetId}-${field}`);
+  await doColumnTitles(page, config, current);
 }
 
-/** Every `columnTitle` of a Tabulator or Detail, and how its numbers are written, through the gear next to its column. */
+/** Every `columnTitle` of a Tabulator or Detail, and how its numbers are written, through the button on its name. */
 async function doColumnTitles(
   page: Page,
   config: DisplayConfig,
-  gearIdOf: (field: string) => string | Promise<string>,
+  current: Current,
 ): Promise<void> {
   const settings = (config.columnSettings ?? {}) as Record<string, { columnTitle?: string } & NumberFormat>;
   for (const [field, s] of Object.entries(settings)) {
-    if (s.columnTitle) await setColumnTitle(page, await gearIdOf(field), s.columnTitle, numberFormatOf(s));
+    if (s.columnTitle) await setColumnTitle(page, current.widgetId, field, s.columnTitle, numberFormatOf(s));
   }
 }

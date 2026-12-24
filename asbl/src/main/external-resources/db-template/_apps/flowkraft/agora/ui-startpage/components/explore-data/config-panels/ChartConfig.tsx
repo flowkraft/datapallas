@@ -3,13 +3,13 @@
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import { PALETTES } from "@/lib/explore-data/chart-colors";
 import {
-  addsUp, axesOf, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSort, drawnAs, endsOfNumbers, hasParts, hasShares, isNamed, isPie, isPoints, type Legend,
+  axesOf, axisEndOf, axisTitleOf, canSort, canStack, type ChartMap, type ChartSort, drawnAs, endsOfNumbers, hasParts, hasShares, isNamed, isPie, isPoints, type Legend,
   legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, type Stacking, stackingOf, withAxisEnd, withAxisTitle, withColumns, withKey, withLegend,
   withNumberAt, withNumbers, withRight, withSeriesKey, withStacking, withType, withWritten, withXColumn, writtenOf, xOf,
 } from "@/lib/explore-data/chart-settings";
 import type { ColumnSettingsMap } from "@/lib/explore-data/column-settings";
 import { titleOfColumn } from "@/lib/explore-data/column-settings";
-import { formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
+import { addsUp, formatOfColumn, type NumberFormat } from "@/lib/explore-data/number-format";
 import { bestChart, colorColumns, datesOf, namesOfBoxes, whatChartLacks, whatNumberLacks, type ChartKind } from "@/lib/explore-data/smart-defaults";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { hasSettings, isPickedFromData, pickedAgain, TOP_N, withNone } from "@/lib/explore-data/widget-settings";

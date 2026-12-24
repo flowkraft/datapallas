@@ -71,6 +71,8 @@ import {
   setChartAxes,
   setChartType,
   setClicksFilter,
+  openColumnSettings,
+  closeColumnSettings,
   setColumnTitle,
   setGaugeConfig,
   setGaugeField,
@@ -456,12 +458,12 @@ async function cStoredWidget(page: Page, canvasId: string, widgetId: string): Pr
   return (saved.widgets as Array<Record<string, any>>).find((w) => w.id === widgetId);
 }
 
-/** The Tabulator options the Canvas handed `<rb-tabulator>`, and how many rows it holds. */
+/** The Tabulator options the Canvas handed `<rb-tabulator>` (in its `config`), and how many rows it holds. */
 async function cReadTabulator(page: Page, widgetId: string): Promise<{ options: Record<string, any>; rows: number }> {
   return cViz(page, widgetId).evaluate((el) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const t = el as any;
-    return { options: JSON.parse(JSON.stringify(t.options ?? {})), rows: (t.data ?? []).length };
+    return { options: JSON.parse(JSON.stringify(t.config?.options ?? {})), rows: (t.data ?? []).length };
   });
 }
 
@@ -519,26 +521,20 @@ async function dSchemaOf(connectionCode: string): Promise<{ tables: Array<{ tabl
   return response.json();
 }
 
-/** Open a Detail column's gear and fill the dialog: title, "Shown as", decimals; then Done. */
+/** Open the settings of a record's column and fill them: title, format, decimals; then back. */
 async function dSetDetailColumn(
   page: Page,
   widgetId: string,
   field: string,
   settings: { title: string; format: string; decimals: number },
 ): Promise<void> {
-  const gear = page.locator(`[id="${widgetId}_btnColumnSettings-${field}"]`);
-  await gear.waitFor({ state: 'visible', timeout: 15_000 });
-  await gear.click();
-  await page.locator('#txtColumnTitle').waitFor({ state: 'visible', timeout: 5_000 });
+  await openColumnSettings(page, widgetId, field);
   await page.locator('#txtColumnTitle').fill(settings.title);
   await page.locator('#selectColumnFormat').selectOption(settings.format);
   const decimals = page.locator('#inputColumnDecimals');
   await decimals.waitFor({ state: 'visible', timeout: 5_000 });
   await decimals.fill(String(settings.decimals));
-  await page.waitForTimeout(300);
-  await page.locator('#btnDoneColumnSettings').click();
-  await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
-  await page.waitForTimeout(300);
+  await closeColumnSettings(page);
 }
 
 // ── Group E ─────────────────────────────────────────────────────────────────
@@ -710,14 +706,11 @@ async function fTabulatorText(page: Page, elementId: string): Promise<string> {
   return tile.evaluate((el) => `${el.textContent ?? ''} ${el.shadowRoot?.textContent ?? ''}`);
 }
 
-/** Open a Tabulator column's gear and choose "Shown as", then close the panel. */
-async function fSetColumnFormat(page: Page, gearId: string, format: string): Promise<void> {
-  await page.locator(`[id="${gearId}"]`).click();
-  await page.locator('#selectColumnFormat').waitFor({ state: 'visible', timeout: 5_000 });
+/** Open the settings of a table's column and choose its format, then go back. */
+async function fSetColumnFormat(page: Page, widgetId: string, field: string, format: string): Promise<void> {
+  await openColumnSettings(page, widgetId, field);
   await page.locator('#selectColumnFormat').selectOption(format);
-  await page.waitForTimeout(300);
-  await page.locator('#btnDoneColumnSettings').click();
-  await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
+  await closeColumnSettings(page);
 }
 
 /** Open a saved canvas again, as a person does with the address bar, and wait for its widgets. */
@@ -795,16 +788,11 @@ async function g2Stored(page: Page, canvasId: string, field: string): Promise<Re
   return (await dStoredWidgets(page, canvasId))[0]?.displayConfig?.columnSettings?.[field];
 }
 
-/** Open a column's gear, run `edit` on the open panel, then press Done and wait for the panel to go. */
-async function g2Edit(page: Page, gearId: string, edit: () => Promise<void>): Promise<void> {
-  const gear = page.locator(`[id="${gearId}"]`);
-  await gear.waitFor({ state: 'visible', timeout: 15_000 });
-  await gear.click();
-  await page.locator('#panelColumnSettings').waitFor({ state: 'visible', timeout: 5_000 });
+/** Open a column's settings, run `edit` on them, then go back to the widget's own. */
+async function g2Edit(page: Page, widgetId: string, field: string, edit: () => Promise<void>): Promise<void> {
+  await openColumnSettings(page, widgetId, field);
   await edit();
-  await page.waitForTimeout(300);
-  await page.locator('#btnDoneColumnSettings').click();
-  await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
+  await closeColumnSettings(page);
 }
 
 /** Wait until the table widget `<id>` writes out text that matches. */
@@ -817,13 +805,12 @@ async function g2TableLacks(page: Page, widgetId: string, pattern: RegExp, messa
   await expect.poll(() => fTabulatorText(page, `widgetViz-${widgetId}`), { message, timeout: 20_000 }).not.toMatch(pattern);
 }
 
-/** Open a gear, press the X, and wait for the panel to go (nothing is changed on the way). */
-async function g2OpenAndClose(page: Page, gearId: string, how: 'x' | 'overlay'): Promise<void> {
-  await page.locator(`[id="${gearId}"]`).click();
+/** Open a column's settings from the panel's own list of columns, and go back (nothing is changed on the way). */
+async function g2OpenFromListAndClose(page: Page, field: string): Promise<void> {
+  await page.locator('#btnDisplayTab').click();
+  await page.locator(`[id="btnEditColumn-${field}"]`).click();
   await page.locator('#panelColumnSettings').waitFor({ state: 'visible', timeout: 5_000 });
-  if (how === 'x') await page.locator('#btnCloseColumnSettings').click();
-  else await page.locator('#overlayColumnSettings').click({ position: { x: 5, y: 5 } });
-  await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
+  await closeColumnSettings(page);
 }
 
 // ── Group G3 ─────────────────────────────────────────────────────────────────
@@ -1882,23 +1869,19 @@ test.describe('Canvas mechanics', () => {
     });
   });
 
-  test('(canvas mechanics) M13 Tabulator layout and page size', async () => {
+  test('(canvas mechanics) M13 A table and its pages', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M13 Tabulator', async () => {
       await addTableToCanvas(page, 'dash_demo.products');
       await switchToWidget(page, 'tabulator');
       const id = await getLastWidgetId(page);
 
-      // + each of the four layouts reaches the table's options.
-      for (const layout of ['fitDataStretch', 'fitColumns', 'fitData', 'fitDataFill']) {
-        await setTabulatorOptions(page, { layout });
-        await expect
-          .poll(async () => (await cReadTabulator(page, id)).options.layout, { message: `layout ${layout}`, timeout: 15_000 })
-          .toBe(layout);
-      }
+      // − untouched, a table on the Canvas has no pages: its rows scroll in its tile.
+      await expect.poll(async () => (await cReadTabulator(page, id)).rows, { timeout: 30_000 }).toBe(C_TRUTHS.PRODUCTS);
+      await expect(page.locator('[id$="btnTabulatorPage-2"]')).toHaveCount(0);
 
       // + 10 rows per page: 200 products are 20 pages, so page 2 and page 3 are there.
-      await setTabulatorOptions(page, { pagination: true, pageSize: 10 });
+      await setTabulatorOptions(page, { pageSize: 10 });
       await expect
         .poll(async () => (await cReadTabulator(page, id)).options.paginationSize, { timeout: 15_000 })
         .toBe(10);
@@ -1911,13 +1894,13 @@ test.describe('Canvas mechanics', () => {
       await expect(page.locator('[id$="btnTabulatorPage-2"]')).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('[id$="btnTabulatorPage-3"]')).toHaveCount(0);
 
-      // − pagination off: no pager at all, and the table holds every product.
-      await setTabulatorOptions(page, { pagination: false });
-      await expect.poll(async () => (await cReadTabulator(page, id)).options.pagination, { timeout: 15_000 }).toBe(false);
+      // − the box emptied: no pager at all, and the table holds every product.
+      await setTabulatorOptions(page, { pageSize: 'all' });
+      await expect.poll(async () => (await cReadTabulator(page, id)).options.paginationSize, { timeout: 15_000 }).toBeUndefined();
       await expect(page.locator('[id$="btnTabulatorPage-2"]')).toHaveCount(0);
       expect((await cReadTabulator(page, id)).rows, 'every product, no page cut').toBe(C_TRUTHS.PRODUCTS);
 
-      // − "capped by the query limit": a limit of 50 leaves 50 rows, with pagination still off.
+      // − "capped by the query limit": a limit of 50 leaves 50 rows, still without pages.
       await setVisualLimit(page, 50);
       await runVisualQuery(page);
       await expect.poll(async () => (await cReadTabulator(page, id)).rows, { message: 'the query limit caps the table', timeout: 30_000 }).toBe(50);
@@ -2148,7 +2131,7 @@ test('(canvas mechanics) M10 Detail column settings', async () => {
     const detail = page.locator(`[id="widgetViz-${detailId}"]`);
     await expect(detail).toContainText('Acme', { timeout: 30_000 });
 
-    // + gear on one field: a new title, "Shown as: Currency", 0 decimals.
+    // + the settings of one field: a new title, currency, 0 decimals.
     await dSetDetailColumn(page, detailId, 'score', { title: 'Final score', format: 'currency', decimals: 0 });
     await expect(detail, 'the new title shows').toContainText('Final score');
     await expect(detail, 'the value is currency with no decimals').toContainText(/\$\s?12,346(?![.\d])/);
@@ -2161,11 +2144,10 @@ test('(canvas mechanics) M10 Detail column settings', async () => {
     await expect(detail).toContainText('Final score', { timeout: 60_000 });
     await expect(detail).toContainText(/\$\s?12,346(?![.\d])/);
 
-    // − Reset to defaults brings back the default display.
-    await page.locator(`[id="${detailId}_btnColumnSettings-score"]`).click();
+    // − Reset brings back the default display.
+    await openColumnSettings(page, detailId, 'score');
     await page.locator('#btnResetColumnSettings').click();
-    await page.locator('#btnDoneColumnSettings').click();
-    await page.locator('#panelColumnSettings').waitFor({ state: 'hidden', timeout: 5_000 });
+    await closeColumnSettings(page);
     await expect(detail).not.toContainText('Final score');
     await expect(detail).not.toContainText('$');
     await expect
@@ -2220,7 +2202,7 @@ test('(canvas mechanics) M16 Detect columns; add a cube from the schema browser'
     await switchToWidget(page, 'tabulator');
     await clickDisplayTab(page);
     for (const column of ['order_id', 'channel', 'total_amount']) {
-      await expect(page.locator(`#btnToggleCol-${column}`), `the Display tab lists ${column}`).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(`#btnEditColumn-${column}`), `the Display tab lists ${column}`).toBeVisible({ timeout: 15_000 });
     }
     // − and the "Detect columns" hint, which is for a widget with no columns yet, is not offered.
     await expect(page.locator('#btnDetectColumns')).toHaveCount(0);
@@ -2880,18 +2862,17 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       }
 
       // 3. TODO 5e item 3: Tabulator column settings are saved.
-      //    + gear on a Tabulator column → new title + currency → reload the canvas → still there → publish → the published Tabulator shows them.
+      //    + the settings of a Tabulator column → new title + currency → reload the canvas → still there → publish → the published Tabulator shows them.
       //    − a Tabulator with no column settings stores no columnSettings field and renders its columns as before.
       await fReopenCanvas(page, canvasId, bId);
       await fSelectWidget(page, bId);
-      const gear = `btnColumnSettings-${bId}-total_amount`;
-      await setColumnTitle(page, gear, 'Order total');
-      await fSetColumnFormat(page, gear, 'currency');
+      await setColumnTitle(page, bId, 'total_amount', 'Order total');
+      await fSetColumnFormat(page, bId, 'total_amount', 'currency');
       await page.waitForTimeout(2_500); // autosave
       await fReopenCanvas(page, canvasId, bId);
       const saved = await fSavedState(page, canvasId);
       const byId = (id: string) => saved.widgets.find((w) => w.id === id)!;
-      expect(byId(bId).displayConfig.columnSettings?.total_amount, 'the gear settings are stored and survive a reload')
+      expect(byId(bId).displayConfig.columnSettings?.total_amount, 'the column settings are stored and survive a reload')
         .toMatchObject({ columnTitle: 'Order total', format: 'currency' });
       expect(await fTabulatorText(page, `widgetViz-${bId}`), 'the reloaded canvas shows the new title').toContain('Order total');
       const again = await publishDashboard(page);
@@ -3181,14 +3162,13 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
     test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
     await withFreshCanvas(page, 'E2E mech M37 Column number settings', async (canvasId) => {
       const widgetId = await fAddTabulator(page, 'dash_demo.orders', 'SELECT 12345.678 AS score');
-      const gear = `btnColumnSettings-${widgetId}-score`;
 
       // − nothing touched: the number is drawn plain and nothing is stored.
       await g2TableShows(page, widgetId, /12,345\.68/, 'the plain number');
       expect(await g2Stored(page, canvasId, 'score'), 'no column settings yet').toBeUndefined();
 
       // + "Currency": the value gets a $ and the currency list appears.
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await expect(page.locator('#selectColumnCurrency'), '− a plain number has no currency').toHaveCount(0);
         await page.locator('#selectColumnFormat').selectOption('currency');
         await expect(page.locator('#selectColumnCurrency')).toBeVisible();
@@ -3196,37 +3176,38 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await g2TableShows(page, widgetId, /\$12,345\.68/, 'the value is currency');
 
       // + Which currency: EUR.
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#selectColumnCurrency').selectOption('EUR');
       });
       await g2TableShows(page, widgetId, /€12,345\.68/, 'euro sign');
 
       // + Decimals 0.
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#inputColumnDecimals').fill('0');
       });
       await g2TableShows(page, widgetId, /€12,346(?![.\d])/, 'no decimals');
 
-      // + Prefix and suffix.
-      await g2Edit(page, gear, async () => {
+      // + Prefix and suffix, under "More options".
+      await g2Edit(page, widgetId, 'score', async () => {
+        await openMoreOptions(page);
         await page.locator('#txtColumnPrefix').fill('net ');
         await page.locator('#txtColumnSuffix').fill(' /yr');
       });
       await g2TableShows(page, widgetId, /net €12,346 \/yr/, 'prefix and suffix');
 
       // + Short numbers; − switched off, the full number is back.
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#chkColumnCompact').check();
       });
       await g2TableShows(page, widgetId, /€12K/, 'the short number');
       await g2TableLacks(page, widgetId, /12,346/, 'the long number is gone');
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#chkColumnCompact').uncheck();
       });
       await g2TableShows(page, widgetId, /12,346/, 'the long number is back');
 
       // + "Percent": a %, and neither a currency nor short numbers to choose.
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#selectColumnFormat').selectOption('percent100');
         await expect(page.locator('#selectColumnCurrency'), '− percent has no currency').toHaveCount(0);
         await expect(page.locator('#chkColumnCompact'), '− and no short form').toHaveCount(0);
@@ -3234,7 +3215,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
       await g2TableShows(page, widgetId, /12,346%/, 'percent');
 
       // + "As in the data": the number as the query gave it, with nothing left to say about its decimals.
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#selectColumnFormat').selectOption('raw');
         await expect(page.locator('#inputColumnDecimals')).toHaveCount(0);
       });
@@ -3246,15 +3227,13 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
         .toMatchObject({ format: 'raw', currency: 'EUR', decimals: 0, prefix: 'net ', suffix: ' /yr' });
       expect((await g2Stored(page, canvasId, 'score'))?.compact, 'the switched off short form is not stored').toBeUndefined();
 
-      // + the X closes the panel and keeps what was set; so does a click on the dark area.
-      await g2OpenAndClose(page, gear, 'x');
-      expect((await g2Stored(page, canvasId, 'score'))?.decimals, 'X keeps the settings').toBe(0);
-      await g2OpenAndClose(page, gear, 'overlay');
-      expect((await g2Stored(page, canvasId, 'score'))?.prefix, 'the overlay click keeps the settings').toBe('net ');
+      // + the same settings open from the list of columns in the panel, and going back keeps what was set.
+      await g2OpenFromListAndClose(page, 'score');
+      expect((await g2Stored(page, canvasId, 'score'))?.decimals, 'the settings are kept').toBe(0);
       await g2TableShows(page, widgetId, /net 12345\.678/, 'the table still shows them');
 
       // − Reset takes them all away.
-      await g2Edit(page, gear, async () => {
+      await g2Edit(page, widgetId, 'score', async () => {
         await page.locator('#btnResetColumnSettings').click();
       });
       await g2TableShows(page, widgetId, /12,345\.68/, 'reset brings the plain number back');
@@ -3275,24 +3254,23 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
         'dash_demo.orders',
         "SELECT TIMESTAMP '2026-05-15 12:00:00' AS shipped_on",
       );
-      const dateGear = `btnColumnSettings-${widgetId}-shipped_on`;
 
       // − nothing touched: the day is drawn.
       await g2TableShows(page, widgetId, /May 15, 2026/, 'the full date');
       expect(await g2Stored(page, canvasId, 'shipped_on'), 'no column settings yet').toBeUndefined();
 
       // + Year, then Quarter, then Month.
-      await g2Edit(page, dateGear, async () => {
+      await g2Edit(page, widgetId, 'shipped_on', async () => {
         await expect(page.locator('#inputColumnDecimals'), '− a date has no decimals').toHaveCount(0);
         await page.locator('#selectColumnFormat').selectOption('year');
       });
       await g2TableShows(page, widgetId, /2026/, 'year');
       await g2TableLacks(page, widgetId, /May/, 'year only');
-      await g2Edit(page, dateGear, async () => {
+      await g2Edit(page, widgetId, 'shipped_on', async () => {
         await page.locator('#selectColumnFormat').selectOption('quarter');
       });
       await g2TableShows(page, widgetId, /Q2 2026/, 'quarter');
-      await g2Edit(page, dateGear, async () => {
+      await g2Edit(page, widgetId, 'shipped_on', async () => {
         await page.locator('#selectColumnFormat').selectOption('month');
       });
       await g2TableShows(page, widgetId, /May 2026/, 'month');
@@ -3302,7 +3280,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
         .toBe('month');
 
       // + "Automatic" takes the unit away again.
-      await g2Edit(page, dateGear, async () => {
+      await g2Edit(page, widgetId, 'shipped_on', async () => {
         await page.locator('#selectColumnFormat').selectOption('');
       });
       await g2TableShows(page, widgetId, /May 15, 2026/, 'the full date is back');
@@ -3311,7 +3289,7 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
         .toBeUndefined();
 
       // + "As in the data": the text the query gave.
-      await g2Edit(page, dateGear, async () => {
+      await g2Edit(page, widgetId, 'shipped_on', async () => {
         await page.locator('#selectColumnFormat').selectOption('raw');
       });
       await g2TableShows(page, widgetId, /2026-05-15/, 'as in the data');
@@ -3335,33 +3313,39 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
 
       const hidden = async () => (await dStoredWidgets(page, canvasId))[0]?.displayConfig?.hiddenColumns;
 
-      // − all three are ticked and nothing is hidden.
+      const eye = (column: string) => page.locator(`[id="btnToggleColumn-${column}"]`);
+
+      // − all three are shown and nothing is hidden.
       for (const column of ['company', 'score', 'city']) {
-        await expect(page.locator(`[id="cbDetailColumn-${column}"]`)).toBeChecked();
+        await expect(eye(column)).toHaveAttribute('aria-pressed', 'true');
       }
 
-      // + untick city: its value goes, the others stay, and the hidden list is stored.
-      await page.locator('[id="cbDetailColumn-city"]').uncheck();
+      // + hide city: its value goes, the others stay, and the hidden list is stored.
+      await eye('city').click();
       await expect(detail).not.toContainText('Berlin');
       await expect(detail).toContainText('Acme');
       await expect.poll(hidden, { message: 'city is stored as hidden', timeout: 20_000 }).toEqual(['city']);
 
-      // + untick company too.
-      await page.locator('[id="cbDetailColumn-company"]').uncheck();
+      // + hide company too.
+      await eye('company').click();
       await expect(detail).not.toContainText('Acme');
       await expect.poll(hidden, { timeout: 20_000 }).toEqual(expect.arrayContaining(['city', 'company']));
 
-      // − tick city again: the value is back and only company stays hidden.
-      await page.locator('[id="cbDetailColumn-city"]').check();
+      // − the last one in sight stays: its eye does nothing.
+      await expect(eye('score')).toHaveAttribute('aria-disabled', 'true');
+
+      // − show city again: the value is back and only company stays hidden.
+      await eye('city').click();
       await expect(detail).toContainText('Berlin');
       await expect(detail).not.toContainText('Acme');
       await expect.poll(hidden, { timeout: 20_000 }).toEqual(['company']);
-      await page.locator('[id="cbDetailColumn-company"]').check();
+      await eye('company').click();
       await expect(detail).toContainText('Acme');
-      await expect.poll(hidden, { timeout: 20_000 }).toEqual([]);
+      await expect.poll(async () => (await hidden()) ?? [], { timeout: 20_000 }).toEqual([]);
 
-      // + a Detail column's gear takes the same settings: a suffix on the score, and no decimals.
-      await g2Edit(page, `${detailId}_btnColumnSettings-score`, async () => {
+      // + a record's column takes the same settings as a table's: a suffix on the score, and no decimals.
+      await g2Edit(page, detailId, 'score', async () => {
+        await openMoreOptions(page);
         await page.locator('#txtColumnSuffix').fill(' pts');
         await page.locator('#inputColumnDecimals').fill('0');
       });
@@ -3370,9 +3354,8 @@ test('(canvas mechanics) D01 every TODO 5e defect fix works', async () => {
         .poll(async () => g2Stored(page, canvasId, 'score'), { timeout: 20_000 })
         .toMatchObject({ suffix: ' pts', decimals: 0 });
 
-      // + the X and the dark area close the panel without a change.
-      await g2OpenAndClose(page, `${detailId}_btnColumnSettings-score`, 'x');
-      await g2OpenAndClose(page, `${detailId}_btnColumnSettings-score`, 'overlay');
+      // + opened from the panel's list and left again: nothing changes.
+      await g2OpenFromListAndClose(page, 'score');
       await expect(detail).toContainText('pts');
     });
   });
@@ -6531,7 +6514,7 @@ async function tHighlighted(table: Locator, kind: string): Promise<number> {
   return table.locator(`.tabulator-row:not(.tabulator-calcs) [data-rb-highlight="${kind}"]`).count();
 }
 
-test('(canvas mechanics) M88 Tables: a totals row, search, dragged columns, highlights; Canvas and published', async () => {
+test('(canvas mechanics) M88 Tables: a line of totals, search, dragged columns, highlights; Canvas and published', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   let reportId: string | undefined;
   try {
@@ -6553,6 +6536,7 @@ test('(canvas mechanics) M88 Tables: a totals row, search, dragged columns, high
         { message: 'the Canvas totals row', timeout: 30_000, intervals: [1_000] }).toBe(String(pOrders.length));
 
       // + a search box over each column narrows the rows.
+      await openMoreOptions(page);
       await page.locator('#chkTableSearch').check();
       const channelFilter = canvasTable.locator('.tabulator-col[tabulator-field="channel"] .tabulator-header-filter input');
       await expect(channelFilter, 'a search box over the channels').toBeVisible({ timeout: 30_000 });
@@ -6565,25 +6549,41 @@ test('(canvas mechanics) M88 Tables: a totals row, search, dragged columns, high
       await channelFilter.press('End');
 
       // + highlights: a bar in every count, then one colour above a line only the biggest channel crosses.
-      await page.locator('#chkTableMovableColumns').check();
-      await page.locator('#selectTableHighlightField').selectOption('order_id_count');
-      await page.locator('#selectTableHighlightKind').selectOption('bars');
+      await openColumnSettings(page, table, 'order_id_count');
+      await page.locator('#selectColumnHighlight').selectOption('bars');
       await expect.poll(async () => tHighlighted(page.locator(`[id="widgetViz-${table}"]`), 'bars'),
         { message: 'a bar in every count', timeout: 30_000, intervals: [1_000] }).toBe(pChannels.length);
-      await page.locator('#selectTableHighlightKind').selectOption('above');
-      await page.locator('#inputTableHighlightValue').fill(String(largest - 1));
-      await expect(page.locator('[id="tableHighlight-order_id_count"]')).toContainText(`above ${largest - 1}`);
+      await page.locator('#selectColumnHighlight').selectOption('above');
+      await page.locator('#inputColumnHighlightValue').fill(String(largest - 1));
+      await page.locator('#inputColumnHighlightValue').press('Enter');
       await expect.poll(async () => tHighlighted(page.locator(`[id="widgetViz-${table}"]`), 'above'),
         { message: 'one count above the line', timeout: 30_000, intervals: [1_000] }).toBe(1);
+      await closeColumnSettings(page);
 
-      // + the published table: the same totals, search, highlight, and its columns can be dragged.
+      // + a column dragged by its name: it is held a moment, then moved.
+      const fieldsOf = (at: Locator) => at.locator('.tabulator-header .tabulator-col[tabulator-field]')
+        .evaluateAll((cols) => cols.map((c) => c.getAttribute('tabulator-field')));
+      expect((await fieldsOf(canvasTable))[0], 'the channels come first').toBe('channel');
+      const from = await canvasTable.locator('.tabulator-col[tabulator-field="order_id_count"] .tabulator-col-title').boundingBox();
+      const to = await canvasTable.locator('.tabulator-col[tabulator-field="channel"] .tabulator-col-title').boundingBox();
+      await page.mouse.move(from!.x + 5, from!.y + from!.height / 2);
+      await page.mouse.down();
+      await page.waitForTimeout(400);
+      await page.mouse.move(to!.x + 20, to!.y + to!.height / 2, { steps: 10 });
+      await page.mouse.move(to!.x + 2, to!.y + to!.height / 2, { steps: 5 });
+      await page.mouse.up();
+      await expect.poll(async () => (await fieldsOf(canvasTable))[0],
+        { message: 'the count, dragged first', timeout: 15_000, intervals: [500] }).toBe('order_id_count');
+
+      // + the published table: the same totals, search, highlight and order of columns.
       let tables: string[] = [];
       await expect.poll(async () => (tables = (await getCanvasComponentIds(page, canvasId)).tabulator ?? []).length,
         { message: 'the saved canvas names the table', timeout: 30_000, intervals: [1_000] }).toBe(1);
       await eStoredWidgets(page, canvasId, (w) => {
-        const dsl = w[0]?.displayConfig?.dslConfig?.options ?? {};
-        return dsl.rbTotals === true && dsl.movableColumns === true && dsl.columnDefaults?.headerFilter === 'input'
-          && dsl.rbHighlights?.[0]?.value === largest - 1;
+        const config = w[0]?.displayConfig ?? {};
+        return config.dslConfig?.totals === true && config.dslConfig?.options?.columnDefaults?.headerFilter === 'input'
+          && config.dslConfig?.columnOrder?.[0] === 'order_id_count'
+          && config.columnSettings?.order_id_count?.highlight?.value === largest - 1;
       });
       const published = await publishDashboard(page);
       reportId = published.reportId;
@@ -6601,23 +6601,7 @@ test('(canvas mechanics) M88 Tables: a totals row, search, dragged columns, high
         { message: 'the published search', timeout: 30_000, intervals: [1_000] }).toBe(1);
       expect((await pub.locator('.tabulator-row:not(.tabulator-calcs)').first().innerText()).replace(/[^0-9]/g, ''),
         'the row left is the web orders').toBe(String(webOrders));
-      await pubFilter.fill('');
-      await pubFilter.press('End');
-
-      // A column is dragged by holding it a moment, then moving it.
-      const fields = async () => pub.locator('.tabulator-header .tabulator-col[tabulator-field]')
-        .evaluateAll((cols) => cols.map((c) => c.getAttribute('tabulator-field')));
-      expect((await fields())[0], 'the channels come first').toBe('channel');
-      const from = await pub.locator('.tabulator-col[tabulator-field="order_id_count"] .tabulator-col-title').boundingBox();
-      const to = await pub.locator('.tabulator-col[tabulator-field="channel"] .tabulator-col-title').boundingBox();
-      await page.mouse.move(from!.x + 5, from!.y + from!.height / 2);
-      await page.mouse.down();
-      await page.waitForTimeout(400);
-      await page.mouse.move(to!.x + 20, to!.y + to!.height / 2, { steps: 10 });
-      await page.mouse.move(to!.x + 2, to!.y + to!.height / 2, { steps: 5 });
-      await page.mouse.up();
-      await expect.poll(async () => (await fields())[0],
-        { message: 'the count, dragged first', timeout: 15_000, intervals: [500] }).toBe('order_id_count');
+      expect((await fieldsOf(pub))[0], 'the count comes first here too').toBe('order_id_count');
     });
   } finally {
     if (reportId) await deleteReportAsAdmin(reportId);
@@ -7697,7 +7681,7 @@ test('(canvas mechanics) M103 Table highlights: a colour scale, below a value in
       const counts = pPerChannel();
       const totals: Record<string, number> = {};
       for (const r of pOrders) totals[r.channel] = (totals[r.channel] ?? 0) + Number(r.total_amount);
-      // A colour scale (`highlightStyle` in shared/table-extras.ts): blue (80, 158, 227), from alpha 0.08 at
+      // A colour scale (`highlightStyle` in shared/table-columns.ts): blue (80, 158, 227), from alpha 0.08 at
       // the smallest count (sales_rep) to 0.65 at the biggest (web), in proportion between.
       const low = Math.min(...pChannels.map((c) => counts[c]));
       const high = Math.max(...pChannels.map((c) => counts[c]));
@@ -7730,33 +7714,34 @@ test('(canvas mechanics) M103 Table highlights: a colour scale, below a value in
         { message: 'no highlight yet', timeout: 30_000, intervals: [1_000] }).toBe(true);
 
       // + a colour scale on the counts: every count coloured, the bigger the count the stronger the blue.
-      await page.locator('#selectTableHighlightField').selectOption('order_id_count');
-      await page.locator('#selectTableHighlightKind').selectOption('scale');
-      await expect(page.locator('[id="tableHighlight-order_id_count"]')).toContainText('order_id_count: scale');
+      await openColumnSettings(page, table, 'order_id_count');
+      await page.locator('#selectColumnHighlight').selectOption('scale');
       await expect.poll(async () => scaled(await tHighlightCells(canvasTable, 'order_id_count')),
         { message: 'the Canvas colours each count by its size', timeout: 30_000, intervals: [1_000] }).toBe(true);
+      await closeColumnSettings(page);
 
       // + "below" on the totals: only the two channels under the line, red until another colour is picked.
-      await page.locator('#selectTableHighlightField').selectOption('total_amount_sum');
-      await page.locator('#selectTableHighlightKind').selectOption('below');
-      await page.locator('#inputTableHighlightValue').fill(String(line));
-      await expect(page.locator('[id="tableHighlight-total_amount_sum"]')).toContainText(`total_amount_sum: below ${line}`);
+      await openColumnSettings(page, table, 'total_amount_sum');
+      await page.locator('#selectColumnHighlight').selectOption('below');
+      await page.locator('#inputColumnHighlightValue').fill(String(line));
+      await page.locator('#inputColumnHighlightValue').press('Enter');
       await expect.poll(async () => belowIn('220,38,38')(await tHighlightCells(canvasTable, 'total_amount_sum')),
         { message: 'the totals under the line, in red', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      await page.locator('#selectTableHighlightColor').selectOption('green');
+      await page.locator('#btnColumnHighlightColor-green').click();
       await expect.poll(async () => belowIn('22,163,74')(await tHighlightCells(canvasTable, 'total_amount_sum')),
         { message: 'the same two totals, now in green', timeout: 30_000, intervals: [1_000] }).toBe(true);
+      await closeColumnSettings(page);
       // - the scale on the counts is untouched by the second rule.
       expect(scaled(await tHighlightCells(canvasTable, 'order_id_count')), 'the counts keep their scale').toBe(true);
 
-      // The two rules, as the canvas stores them.
-      const both = [
-        { field: 'order_id_count', kind: 'scale' },
-        { field: 'total_amount_sum', kind: 'below', value: line, color: 'green' },
-      ];
+      // The two rules, as the canvas stores them: each with its column.
+      const both = {
+        order_id_count: { highlight: { kind: 'scale' } },
+        total_amount_sum: { highlight: { kind: 'below', value: line, color: 'green' } },
+      };
       const stored = await eStoredWidgets(page, canvasId,
-        (w) => JSON.stringify(w[0]?.displayConfig?.dslConfig?.options?.rbHighlights ?? []).includes('"green"'));
-      expect(stored[0].displayConfig.dslConfig.options.rbHighlights, 'the stored rules').toEqual(both);
+        (w) => w[0]?.displayConfig?.columnSettings?.total_amount_sum?.highlight?.color === 'green');
+      expect(stored[0].displayConfig.columnSettings, 'the stored rules').toEqual(both);
 
       // + Published: the same scale and the same two green totals.
       let tables: string[] = [];
@@ -7775,22 +7760,24 @@ test('(canvas mechanics) M103 Table highlights: a colour scale, below a value in
       // - Removed: the scale goes from the Canvas and from the stored rules, the other rule stays.
       await fReopenCanvas(page, canvasId, table);
       await fSelectWidget(page, table);
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('[id="btnRemoveTableHighlight-order_id_count"]').click();
-      await expect(page.locator('[id="tableHighlight-order_id_count"]'), 'the scale is no longer listed').toHaveCount(0);
+      await openColumnSettings(page, table, 'order_id_count');
+      await page.locator('#selectColumnHighlight').selectOption('');
+      await closeColumnSettings(page);
       await expect.poll(async () => unmarked(await tHighlightCells(canvasTable, 'order_id_count')),
         { message: 'no count is coloured any more', timeout: 30_000, intervals: [1_000] }).toBe(true);
       await expect.poll(async () => belowIn('22,163,74')(await tHighlightCells(canvasTable, 'total_amount_sum')),
         { message: 'the green totals stay', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      let left = await eStoredWidgets(page, canvasId, (w) => (w[0]?.displayConfig?.dslConfig?.options?.rbHighlights ?? []).length === 1);
-      expect(left[0].displayConfig.dslConfig.options.rbHighlights, 'only the totals rule is stored').toEqual([both[1]]);
+      let left = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.columnSettings?.order_id_count === undefined);
+      expect(left[0].displayConfig.columnSettings, 'only the totals rule is stored').toEqual({ total_amount_sum: both.total_amount_sum });
 
       // - and the last one: nothing coloured, and no rules stored at all.
-      await page.locator('[id="btnRemoveTableHighlight-total_amount_sum"]').click();
+      await openColumnSettings(page, table, 'total_amount_sum');
+      await page.locator('#selectColumnHighlight').selectOption('');
+      await closeColumnSettings(page);
       await expect.poll(async () => unmarked(await tHighlightCells(canvasTable, 'total_amount_sum')),
         { message: 'no total is coloured any more', timeout: 30_000, intervals: [1_000] }).toBe(true);
-      left = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.dslConfig?.options?.rbHighlights === undefined);
-      expect(left[0].displayConfig.dslConfig?.options?.rbHighlights, 'the rules are gone from the canvas').toBeUndefined();
+      left = await eStoredWidgets(page, canvasId, (w) => w[0]?.displayConfig?.columnSettings?.total_amount_sum === undefined);
+      expect(left[0].displayConfig.columnSettings ?? {}, 'the rules are gone from the canvas').toEqual({});
 
       // - Published again, the dashboard colours nothing either; its rows are all still there.
       const again = await publishDashboard(page);
@@ -8415,7 +8402,7 @@ test('(canvas mechanics) M109 A viewer sorts and pages a published table; Unpubl
       // Every product, in a table of 10 rows a page.
       await addTableToCanvas(page, 'dash_demo.products');
       await switchToWidget(page, 'tabulator');
-      await setTabulatorOptions(page, { pagination: true, pageSize: PAGE });
+      await setTabulatorOptions(page, { pageSize: PAGE });
 
       let tables: string[] = [];
       await expect.poll(async () => (tables = (await getCanvasComponentIds(page, canvasId)).tabulator ?? []).length,

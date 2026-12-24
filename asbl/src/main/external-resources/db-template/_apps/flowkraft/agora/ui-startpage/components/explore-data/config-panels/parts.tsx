@@ -98,7 +98,7 @@ export function SwatchesSetting({ id, label, value, sets, onChange }: {
             className={`flex overflow-hidden rounded border p-0.5 focus-visible:outline-2 focus-visible:outline-primary/60 ${
               value === s.id ? "border-primary bg-primary/10" : "border-base-300 hover:border-base-content/30"}`}
           >
-            {s.colors.slice(0, 4).map((c) => <span key={c} style={{ backgroundColor: c }} className="h-4 w-1.5" />)}
+            {s.colors.slice(0, 4).map((c, i) => <span key={i} style={{ backgroundColor: c }} className="h-4 w-1.5" />)}
           </button>
         ))}
       </div>

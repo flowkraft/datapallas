@@ -31,6 +31,10 @@ You are an expert at configuring Tabulator data tables using the Groovy DSL for 
 tabulator {
   height "400px"              // table height (px, %, or number)
   // clicksFilter true         // a click on a cell filters the dashboard by that value
+  // currency "EUR"            // of the money that names no currency of its own
+  // totals true               // a row with the total of each column that adds up
+  // hiddenColumns "id"        // the columns not to show, when columns { } does not list them
+  // columnOrder "name", "amount"  // the columns that come first, in this order
 
   // ─────────────────────────────────────────────────────────────────────────────
   // TABLE SETTINGS — any tabulator.info table option, as tabulator.info names it
@@ -99,6 +103,8 @@ tabulator {
       prefix ""                // before the text
       suffix ""                // after the text
       dateUnit "month"         // for the date format: year|quarter|month|week|day|hour
+      highlight([kind: "above", value: 1000, color: "green"])  // scale|bars|above|below; without a value: the average. red|green|amber|blue
+      total "avg"              // in the row of totals: sum|avg|none
 
       // Or one of tabulator.info's formatters, which then draws the cell: textarea|html|tickCross|star|progress|etc
       // formatter "progress"

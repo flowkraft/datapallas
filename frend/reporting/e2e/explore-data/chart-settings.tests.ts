@@ -5,9 +5,10 @@
 import type { TableSchema } from "@/lib/explore-data/types";
 import type { WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import {
-  addsUp, axisEndOf, canSort, axisTitleOf, type ChartMap, drawnAs, legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, stackingOf, titleOfChart, withAxisEnd,
+  axisEndOf, canSort, axisTitleOf, type ChartMap, drawnAs, legendOf, numbersOf, rightOf, secondAxisOf, seriesOf, splitOf, stackingOf, titleOfChart, withAxisEnd,
   withAxisTitle, withKey, withLegend, withNumberAt, withNumbers, withRight, withSeriesKey, withStacking, withType, withWritten, withXColumn, writtenOf, xOf,
 } from "@/lib/explore-data/chart-settings";
+import { addsUp } from "@/lib/explore-data/number-format";
 import type { WidgetFacts } from "@/lib/explore-data/widget-data";
 import { isPickedFromData, pickedAgain, settle, withNone, withPersonsChanges } from "@/lib/explore-data/widget-settings";
 import { answer, asked, bySql, factsAbout } from "./helpers/data-of";

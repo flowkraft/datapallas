@@ -32,13 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
       flex: 1 1 auto;
       min-height: 0;
+      position: relative;
     }
     .rb-dashboard-root .value-card {
       container-type: inline-size;
@@ -187,9 +188,9 @@
       <div class="rb-tile-title" id="tileTitle-chart_dd13-chart-top-10-customers-by-billed" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Top 10 customers by billed amount</div>
       <rb-chart fill-height report-id="g-dd-invoices-low-code" api-base-url="http://localhost:9090/api" component-id="chart_dd13-chart-top-10-customers-by-billed"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 7 / span 6; grid-row: 8 / span 4;">
+    <div class="grid-item rb-table-tile" style="grid-column: 7 / span 6; grid-row: 8 / span 4; min-height: 320px;">
       <div class="rb-tile-title" id="tileTitle-tabulator_invoices_invoices" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Invoices</div>
-      <rb-tabulator report-id="g-dd-invoices-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_invoices_invoices"></rb-tabulator>
+      <rb-tabulator fill-height report-id="g-dd-invoices-low-code" api-base-url="http://localhost:9090/api" component-id="tabulator_invoices_invoices" row-limit="5000"></rb-tabulator>
     </div>
   </div>
 </div>

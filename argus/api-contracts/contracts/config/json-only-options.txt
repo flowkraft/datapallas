@@ -11,10 +11,10 @@
 # widget reads exactly these options. If one fails and the change was meant, update this file, the widget and the
 # shipped files in the same commit; if it was not, undo the change.
 detail | columnFormats | Map<String,DetailOptions.ColumnFormat>
+detail | columnOrder | List<String>
 detail | columnTitles | Map<String,String>
 detail | currency | String
 detail | hiddenColumns | List<String>
-detail | interactive | boolean
 detail | rowIndex | Integer
 gauge | bands | List<GaugeOptions.Band>
 gauge | compact | Boolean

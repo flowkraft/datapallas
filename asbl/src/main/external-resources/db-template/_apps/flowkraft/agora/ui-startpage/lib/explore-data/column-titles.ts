@@ -49,30 +49,3 @@ export function readerTitle(field: string): string | null {
 
 /** What to call a column in front of a reader. */
 export const nameForReader = (field: string): string => readerTitle(field) ?? field;
-
-/**
- * The column definitions of a table made from `rows`, with a reader's title on each column named the
- * way a query names one. Takes and returns `autoColumnsDefinitions` in the shape it came in (a list,
- * an object by field, or nothing); a definition written as a function makes its own columns and is
- * returned as it is.
- */
-export function withReaderTitles(definitions: unknown, rows: any[]): unknown {
-  if (typeof definitions === 'function') return definitions;
-  if (!Array.isArray(rows) || rows.length === 0 || rows[0] == null || typeof rows[0] !== 'object') return definitions;
-  const keyed = definitions != null && typeof definitions === 'object' && !Array.isArray(definitions);
-  const listed: any[] = Array.isArray(definitions) ? definitions.map((d) => ({ ...d }))
-    : keyed ? Object.entries(definitions as Record<string, any>).map(([field, d]) => ({ field, ...d })) : [];
-  let changed = false;
-  for (const field of Object.keys(rows[0])) {
-    const title = readerTitle(field);
-    if (!title) continue;
-    let def = listed.find((d) => d?.field === field);
-    if (def?.title) continue;
-    if (!def) { def = { field }; listed.push(def); }
-    def.title = title;
-    changed = true;
-  }
-  if (!changed) return definitions;
-  if (!keyed) return listed;
-  return Object.fromEntries(listed.map(({ field, ...d }) => [field, d]));
-}

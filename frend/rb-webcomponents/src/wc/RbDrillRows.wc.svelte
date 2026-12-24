@@ -19,17 +19,13 @@
   export let closeId: string = 'btnDrillRowsClose';
   export let heading: string = '';
   export let data: Record<string, any>[] = [];
-  /** Tabulator columns; none means one per field of the rows, titled by its name. */
+  /** Tabulator columns; none means one for each field of the rows. */
   export let columns: any[] = [];
   export let loading: boolean = false;
   export let error: string = '';
   export let truncated: boolean = false;
 
   const dispatch = createEventDispatcher();
-
-  $: shownColumns = columns && columns.length > 0
-    ? columns
-    : Object.keys(data?.[0] ?? {}).map((field) => ({ title: field, field }));
 </script>
 
 <div id="{idPrefix}Modal" class="rb-drill-modal">
@@ -44,9 +40,9 @@
     <div class="rb-drill-note">Answering…</div>
   {:else}
     {#if truncated}
-      <div id="{idPrefix}Truncated" class="rb-drill-note">First {data.length} rows</div>
+      <div id="{idPrefix}Truncated" class="rb-drill-note">First {data.length.toLocaleString()} rows.</div>
     {/if}
-    <rb-tabulator data={data} columns={shownColumns}></rb-tabulator>
+    <rb-tabulator data={data} columns={columns}></rb-tabulator>
   {/if}
 </div>
 

@@ -4,15 +4,14 @@
 
 <script context="module" lang="ts">
   import { reportQuery } from '../shared/report-query';
-  import { tabulatorSettingsOf, type TabulatorConfig } from '../shared/tabulator-config';
   import { CROSS_FILTER_EVENT } from '../shared/slicer-selections';
 </script>
 
 <script lang="ts">
-  import { applyTableExtras, withColumnFloor, type TableExtras } from '../shared/table-extras';
-  import { fitColumnsToContent } from '../shared/column-widths';
-  import { writtenColumns, writtenDefinitions } from '../shared/column-format';
-  import { withReaderTitles } from '../shared/column-titles';
+  import { columnButton } from '../shared/column-button';
+  import { fitColumnsToContent, withColumnFloor } from '../shared/column-widths';
+  import { highlighter, tableColumns, type Column, type SaidOfColumns, type TableColumns } from '../shared/table-columns';
+  import { tabulatorSettingsOf, type TabulatorConfig } from '../shared/tabulator-config';
   import { rbClient } from '../shared/rb-client';
   import {
     onMount,
@@ -52,37 +51,12 @@
   // @ts-ignore — Vite ?raw import
   import materializeCSS from 'tabulator-tables/dist/css/tabulator_materialize.min.css?raw';
 
-  // ============================================================================
-  // Two usage modes:
-  //
-  // MODE 1 — "Data Push" (parent fetches data, passes via props)
-  //   Props: [data], [columns], [options], [loading]
-  //   Parent (Angular) calls the API, gets reportData, then renders:
-  //     <rb-tabulator [data]="result.reportData" [columns]="..." [options]="...">
-  //   Used in: Configuration > Test SQL/Script button — Angular fetches data once
-  //   and pushes the SAME dataset to Tabulator, Chart, and Pivot Table previews.
-  //   This avoids 3 separate API calls for the same data.
-  //
-  // MODE 2 — "Self-Fetch" (component fetches its own config + data)
-  //   Props: [reportId], [apiBaseUrl], [reportParams], [testMode], [componentId]
-  //   Component calls GET /reports/{code}/config then GET /reports/{code}/data
-  //   Used in:
-  //     - Configuration > Tabulator/Chart/Pivot Preview for named components
-  //       (aggregator reports)
-  //     - Processing > View Data button
-  //   Needed because: View Data must support server-side pagination for large
-  //   datasets (the component manages its own pagination state via
-  //   ajaxRequestFunc). Named components need componentId-specific config that
-  //   only the component knows.
-  //
-  // Both modes converge at the opts = Object.assign({}, options || {}) line
-  // where Tabulator is initialized with the same options regardless of how
-  // data/config was obtained.
-  // ============================================================================
+  // Two ways to use it:
+  //  1. The host has the rows and hands them over (`data`), with the table as its DSL says (`config`: the Canvas, `<rb-report>`) or
+  //     as Tabulator takes it (`columns`, `options`: Configuration > Test SQL, where one answer feeds the table, chart and pivot previews).
+  //  2. It asks for its config and its rows itself (`reportId`, `apiBaseUrl`, `componentId`): a published dashboard, and Processing >
+  //     View Data, where a large report is read page by page.
 
-  // ============================================================================
-  // Mode 2 Props — when reportId is provided, component self-fetches
-  // ============================================================================
   export let reportId: string = '';
   export let apiBaseUrl: string = '';
   /** Short-lived token minted by the embedding page's server; unlocks only this report. */
@@ -93,12 +67,7 @@
   export let reportParams: Record<string, string> = {};
   export let testMode: boolean = false;
 
-  // ============================================================================
-  // Theme — controls which CSS is injected into document head
-  //   '' or 'light'     -> tabulator.min.css
-  //   'midnight'         -> tabulator_midnight.min.css
-  //   'midnight-site'    -> midnight + tabulator.info colour overrides
-  // ============================================================================
+  /** Which of Tabulator's looks: 'light', 'midnight', 'simple', 'modern', ... Empty is the page's own colors. */
   export let theme: string = '';
 
   // Clicks that filter the dashboard (`clicksFilter` in the table's DSL): a cell click selects
@@ -109,25 +78,29 @@
   // The currency of the table's money that names none (`currency` in the table's DSL).
   export let currency: string = '';
 
-  /** This table's config from /config (its own when named), as Tabulator's settings. */
-  function applyConfig(config: { tabulatorOptions?: TabulatorConfig; namedTabulatorOptions?: Record<string, TabulatorConfig> }): void {
-    const tableConfig = (componentId && config.namedTabulatorOptions?.[componentId]) || config.tabulatorOptions;
-    if (!tableConfig) return;
-    options = tabulatorSettingsOf(tableConfig);
-    if (tableConfig.clicksFilter === true) clicksFilter = true;
-    if (tableConfig.currency) currency = tableConfig.currency;
-  }
-
-  // ============================================================================
-  // Mode 1 Props — traditional props-based usage (e.g., from Angular)
-  // ============================================================================
   export let data: Record<string, any>[] = [];
+  /** The table as its DSL says. */
+  export let config: TabulatorConfig | undefined = undefined;
+  /** Without a `config`: Tabulator's own columns and options. */
   export let columns: ColumnDefinition[] = [];
   export let options: any = {};
 
-  // ============================================================================
-  // Internal state for self-fetch mode
-  // ============================================================================
+  /** Fill the box it sits in (`fill-height`), as `<rb-chart>` does: as tall as its rows, never taller than its tile, and without pages unless they are asked for. */
+  export let fillHeight: boolean = false;
+  /** How many rows its query reads at most (`row-limit`): a table that has as many says that there may be more. */
+  export let rowLimit: number = 0;
+  /**
+   * For the person who builds the table, on the Canvas: each header has a button that opens the settings of its column
+   * (`columnSettings`), and what is done to a column by hand is told to the host, to keep it: its edge dragged
+   * (`columnResized`), its header dragged (`columnMoved`) or clicked (`columnSorted`).
+   */
+  export let interactive: boolean = false;
+
+  /** This table's config from /config: its own when named. */
+  function configIn(all: { tabulatorOptions?: TabulatorConfig; namedTabulatorOptions?: Record<string, TabulatorConfig> }): TabulatorConfig | undefined {
+    return (componentId && all.namedTabulatorOptions?.[componentId]) || all.tabulatorOptions || config;
+  }
+
   let loading = false;
   let error: string | null = null;
 
@@ -170,6 +143,12 @@
   const CONTRAST_FIX_CSS = `
 /* The table's own controls (the pager's buttons) take their system colours from color-scheme:
    without it a light table on a dark page shows white page numbers on its light footer. */
+/* The arrow says how a column is sorted; one that is not shows it while it is pointed at. */
+.rb-tabulator-root .tabulator .tabulator-col.tabulator-sortable:not([aria-sort="ascending"], [aria-sort="descending"]):not(:hover) .tabulator-col-sorter { opacity: 0; }
+/* On the Canvas the button of the column's settings stands where the arrow is, while the header is pointed at. */
+.rb-tabulator-root .rb-col-settings { position: absolute; z-index: 1; right: 4px; top: 0; bottom: 0; margin: auto 0; height: 18px; opacity: 0; }
+.rb-tabulator-root .tabulator-col:hover .rb-col-settings, .rb-tabulator-root .rb-col-settings:focus-visible { opacity: 1; }
+.rb-tabulator-root .tabulator-col:hover:has(.rb-col-settings) .tabulator-col-sorter { opacity: 0 !important; }
 .rb-tabulator-root[data-rb-theme-mode="light"] { color-scheme: light; }
 .rb-tabulator-root[data-rb-theme-mode="dark"] { color-scheme: dark; }
 .rb-tabulator-root[data-rb-theme-mode="light"] .tabulator,
@@ -236,7 +215,9 @@
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page:hover { background: color-mix(in srgb, currentColor 14%, transparent) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page.active { background: var(--rb-table-accent, color-mix(in srgb, currentColor 30%, transparent)) !important; color: var(--rb-table-accent-text, inherit) !important; border-color: var(--rb-table-accent, transparent) !important; }
 .rb-theme-inherit .tabulator .tabulator-footer .tabulator-page-size, .rb-theme-inherit .tabulator .tabulator-header-filter input, .rb-theme-inherit .tabulator .tabulator-header-filter select { background: transparent !important; color: inherit !important; border: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; }
-.rb-theme-inherit .tabulator .tabulator-col-resize-handle { border-right: 2px solid var(--rb-table-border, color-mix(in srgb, currentColor 12%, transparent)) !important; }
+/* Where a column can be dragged wider: seen while it is pointed at, one line between two columns otherwise. */
+.rb-theme-inherit .tabulator .tabulator-col-resize-handle { border-right: none !important; }
+.rb-theme-inherit .tabulator .tabulator-col-resize-handle:hover { border-right: 2px solid var(--rb-table-accent, color-mix(in srgb, currentColor 45%, transparent)) !important; }
 .rb-theme-inherit .tabulator .tabulator-calcs-holder, .rb-theme-inherit .tabulator .tabulator-calcs-holder .tabulator-row, .rb-theme-inherit .tabulator .tabulator-row.tabulator-calcs, .rb-theme-inherit .tabulator .tabulator-row.tabulator-calcs:hover { background: var(--rb-table-header-bg, color-mix(in srgb, currentColor 7%, transparent)) !important; color: inherit !important; font-weight: bold; }
 .rb-theme-inherit .tabulator .tabulator-calcs-holder { border-top: 1px solid var(--rb-table-border, color-mix(in srgb, currentColor 18%, transparent)) !important; border-bottom: none !important; }
 `;
@@ -273,13 +254,10 @@
     return css.replace(/\/\*#\s*sourceMappingURL=.*?\*\//g, '');
   }
 
-  // DEBUG: counters for lifecycle events
-  let _afterUpdateCount = 0;
-  let _lastAfterUpdateLogTime = 0;
-
   let container: HTMLDivElement;
-  let table: Tabulator;
+  let table: any = null;
   let isReady = false;
+  let isMounted = false;
   // See watchForBecomingVisible() below.
   let sizeObserver: ResizeObserver | null = null;
   let hadSize = false;
@@ -287,12 +265,27 @@
   let fitPending = true;
   let fitWidth = 0;
   let readerSized = false;
-  // keep a resolved columns reference (so we can avoid accidental overrides)
-  let resolvedColumns: ColumnDefinition[] | undefined;
-
-  // recompute resolved columns reactively when `columns` or `options` prop changes
-  $: resolvedColumns = (columns && columns.length) ? columns : ((Array.isArray(options?.columns) && (options as any).columns.length) ? (options as any).columns : undefined);
   const dispatch = createEventDispatcher();
+
+  /** The table's settings in Tabulator's words. */
+  $: settings = (config ? tabulatorSettingsOf(config) : options ?? {}) as Record<string, any>;
+  $: said = {
+    columns: columns?.length ? columns : settings.columns,
+    definitions: settings.autoColumnsDefinitions,
+    hiddenColumns: config?.hiddenColumns,
+    columnOrder: config?.columnOrder,
+    totals: config?.totals,
+    currency: currency || config?.currency,
+  } as SaidOfColumns;
+  $: clicks = clicksFilter || config?.clicksFilter === true;
+  $: look = theme || String(settings.theme ?? '');
+  $: if (isMounted) injectCSS(look);
+  /** Fills its tile, unless its author gave it a height of its own. */
+  $: fills = fillHeight && [settings.height, settings.minHeight, settings.maxHeight].every((h) => h === undefined);
+  $: isCut = rowLimit > 0 && (data?.length ?? 0) >= rowLimit;
+  $: note = !isCut ? '' : `First ${data.length.toLocaleString()} rows.`
+    + (config?.totals ? ' The total is of these.' : '')
+    + (interactive ? ' Raise the limit in the Data tab to see more.' : '');
 
   // Inject Tabulator CSS into document <head>.
   // - No theme / 'light' / 'default' → global injection (default styling)
@@ -352,20 +345,19 @@
   }
 
   // Default (no theme) / 'inherit' → inherit the host theme via .rb-theme-inherit.
-  $: isInheritTheme = !theme || theme === 'default' || theme === 'inherit';
+  $: isInheritTheme = !look || look === 'default' || look === 'inherit';
 
   // Computed theme wrapper class for CSS scoping
   $: themeWrapperClass = isInheritTheme
     ? 'rb-tabulator-root rb-theme-inherit'
-    : (theme !== 'light' ? `rb-tabulator-root rb-theme-${theme}` : 'rb-tabulator-root');
+    : (look !== 'light' ? `rb-tabulator-root rb-theme-${look}` : 'rb-tabulator-root');
 
   // Text color: inherit (page currentColor) for the inherit theme; explicit for
   // named light/dark themes (Tabulator themes don't set their own text color).
-  $: themeTextColor = isInheritTheme ? 'inherit' : (DARK_THEMES.has(theme) ? '#ddd' : '#333');
+  $: themeTextColor = isInheritTheme ? 'inherit' : (DARK_THEMES.has(look) ? '#ddd' : '#333');
   // 'inherit' mode keeps the hardcoded contrast-fix CSS (light/dark only) inert.
-  $: themeMode = isInheritTheme ? 'inherit' : (DARK_THEMES.has(theme) ? 'dark' : 'light');
+  $: themeMode = isInheritTheme ? 'inherit' : (DARK_THEMES.has(look) ? 'dark' : 'light');
 
-  // only once tableBuilt has fired do we sync data/columns
   // TODO 5h: Tabulator draws its own footer, so the reader's page controls get their ids
   // from here, right after it renders, and again on every render because Tabulator rebuilds
   // the footer when the page changes. Ids only — no class, listener, order or option changes.
@@ -405,31 +397,92 @@
     });
   }
 
-  // The table's own keys beyond Tabulator (#28: totals, highlights), turned into Tabulator once.
-  let tableExtras: TableExtras | null = null;
+  // ── What the table is made of ─────────────────────────────────────────────
 
-  /** The columns as Tabulator takes them: their cells written (shared/column-format), their totals under them. */
-  function drawn(cols: ColumnDefinition[]): ColumnDefinition[] {
-    const written = (options as any)?.spreadsheet ? cols : writtenColumns(cols, () => data ?? [], currency) as ColumnDefinition[];
-    return tableExtras ? tableExtras.columns(written) : written;
+  const rows = (): Record<string, any>[] => (asksPages() ? page : data ?? []);
+  /** The rows of the page Tabulator asked for last. */
+  let page: Record<string, any>[] = [];
+  const isSheet = () => !!settings.spreadsheet;
+  /** Tabulator asks the server for its rows itself, page by page. */
+  const asksPages = () => !!(reportId && apiBaseUrl) && (settings.paginationMode === 'remote' || !!settings.progressiveLoad);
+
+  let drawn: TableColumns = { columns: [], highlights: new Map() };
+  /** Its columns, or nothing where Tabulator makes them: a spreadsheet, and a table that has to ask for its rows to know them. */
+  function columnsNow(): TableColumns | null {
+    const isListed = !!said.columns?.length;
+    if (isSheet() || (!isListed && (asksPages() || settings.autoColumns === false))) return null;
+    const next = tableColumns(said, rows);
+    if (interactive) for (const c of next.columns) if (c.field) c.titleFormatter = titleWithButton;
+    return next;
+  }
+  function titleWithButton(cell: any): HTMLElement {
+    const field = cell.getColumn().getField();
+    const title = document.createElement('span');
+    title.textContent = cell.getValue();
+    title.append(columnButton(`btnColumnSettings-${componentId}-${field}`, field, cell.getValue(), () => dispatch('columnSettings', { field })));
+    return title;
   }
 
+  /** What is said of the columns, and what their rows make of them: another kind of value is written, sorted and added up otherwise. */
+  const keyOfColumns = ({ columns: all }: TableColumns): string => JSON.stringify(
+    [said, all.map((c: Column) => [c.field, c.title, c.sorter, c.hozAlign, !!c.bottomCalc]).sort()],
+    (key, value) => (key === 'width' || key === 'columnOrder' ? undefined : value));
+  /** Their places and their widths: a person who drags a column has given the table those already. */
+  const placesOf = ({ columns: all }: TableColumns): Column[] => all.map(({ field, width }) => ({ field, width }));
+  const hasTotals = (columns: Column[] = []): boolean => columns.some((c) => !!c.bottomCalc || hasTotals(c.columns));
+  /** Everything Tabulator takes only when it is built: another one of these is another table. Its line of totals never goes away by itself. */
+  function keyOfTable(): string {
+    const { columns: _c, autoColumnsDefinitions: _d, theme: _t, initialSort: _s, ...own } = settings;
+    const now = columnsNow();
+    return JSON.stringify([own, fills, interactive, hasPages(), now === null, hasTotals(now?.columns)]);
+  }
+  let [builtTable, builtColumns, builtSort]: string[] = ['', '', ''];
+  let builtPlaces: Column[] = [];
+  let builtRows: unknown = null;
+
+  /** One page needs no pages. */
+  function hasPages(): boolean {
+    if (settings.pagination === false || settings.progressiveLoad || isSheet()) return false;
+    if (asksPages() || settings.paginationSizeSelector) return true;
+    const isAsked = settings.pagination !== undefined || !!settings.paginationMode;
+    if (!isAsked && fillHeight) return false;
+    const size = isAsked ? settings.paginationSize : 50;
+    return typeof size !== 'number' || rows().length > size;
+  }
+
+  type Sort = { column: string; dir: string }[];
+  /** The sort its settings ask for, by the columns it has: a question can be sorted by one that is hidden. */
+  function sortAsked(): Sort {
+    const fields = drawn.columns.flatMap((c) => c.columns ?? [c]).map((c) => c.field);
+    return (Array.isArray(settings.initialSort) ? settings.initialSort : [])
+      .map(({ column, dir }: Sort[number]) => ({ column, dir })) // entries of its own: Tabulator writes into the ones it is given
+      .filter(({ column }: Sort[number]) => fields.length === 0 || fields.includes(column));
+  }
+  const sortNow = (): Sort => table.getSorters().map((s: any) => ({ column: s.field, dir: s.dir }));
+
+  /** Brings a table that stands up to date with its settings and its rows, and touches nothing that did not change. */
   function updateTable() {
     if (!isReady || !table) return;
-
+    if (keyOfTable() !== builtTable) return build();
     try {
-      if (resolvedColumns && resolvedColumns.length) {
-        table.setColumns(drawn(resolvedColumns));
+      const next = columnsNow();
+      const hasNewRows = builtRows !== data;
+      builtRows = data;
+      const now = sortNow();
+      const key = next ? keyOfColumns(next) : '';
+      const hasNewColumns = !!next && (key !== builtColumns || JSON.stringify(placesOf(next)) !== JSON.stringify(builtPlaces));
+      if (hasNewColumns) {
+        [drawn, builtColumns, builtPlaces, fitPending, readerSized] = [next, key, placesOf(next), true, false];
+        table.setColumns(next.columns);
       }
-
-      // Skip replaceData when data is empty and Tabulator's AJAX module owns the data.
-      // In remote pagination mode, calling replaceData([]) would clear AJAX-loaded rows.
-      // In spreadsheet mode, data lives in spreadsheetData — replaceData would overwrite it.
-      const remotePagination = options?.paginationMode === 'remote' && reportId && apiBaseUrl;
-      const isSpreadsheet = (options as any)?.spreadsheet;
-      if (Array.isArray(data) && (data.length > 0 || !remotePagination) && !isSpreadsheet) {
-        table.replaceData(data);
-      }
+      // Sorted as asked when another sort is asked for; else as it stands, by a reader or not, which new columns know nothing of.
+      const asked = sortAsked();
+      const isAskedAnew = JSON.stringify(asked) !== builtSort;
+      builtSort = JSON.stringify(asked);
+      const sort = isAskedAnew ? asked : now;
+      if (hasNewColumns ? sort.length > 0 : JSON.stringify(sort) !== JSON.stringify(now)) table.setSort(sort);
+      if (hasNewRows && !asksPages() && !isSheet()) table.replaceData(rows());
+      if (fitPending) fitToContent();
     } catch (err) {
       console.error('rb-tabulator update error', err);
       dispatch('renderError', { message: String(err) });
@@ -514,6 +567,8 @@
       }
       if (!theme) theme = hostEl.getAttribute('theme') || '';
       if (hostEl.getAttribute('clicks-filter') === 'true') clicksFilter = true;
+      if (hostEl.hasAttribute('fill-height') && hostEl.getAttribute('fill-height') !== 'false') fillHeight = true;
+      if (!rowLimit) rowLimit = Number(hostEl.getAttribute('row-limit')) || 0;
     }
 
     if (!container) {
@@ -529,31 +584,12 @@
       error = null;
 
       try {
-        const config = await client().config(reportId);
-        applyConfig(config);
-        if (config.tabulatorDsl) configDsl = config.tabulatorDsl;
-        dispatch('configLoaded', { configDsl, config });
-
-        // Skip self-fetch when remote pagination or progressive load is configured
-        // — Tabulator's AJAX module will fetch data page-by-page via ajaxURL.
-        // Downloading all rows here just to delete them later is wasteful.
-        const willUseRemotePagination = options?.paginationMode === 'remote';
-        const willUseProgressiveLoad = !!(options as any)?.progressiveLoad;
-        const willUseSpreadsheet = !!(options as any)?.spreadsheet;
-        if (!willUseRemotePagination && !willUseProgressiveLoad && !willUseSpreadsheet && (!data || !data.length)) {
-          const dataQueryParams = reportQuery(reportParams);
-          if (testMode) dataQueryParams.set('testMode', 'true');
-          if (componentId) dataQueryParams.set('componentId', componentId);
-          const dataResult: any = await client().data(reportId, dataQueryParams);
-          data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
-          dispatch('dataFetched', {
-            data,
-            executionTimeMs: dataResult?.executionTimeMs || 0,
-            totalRows: dataResult?.totalRows || data.length,
-            truncated: dataResult?.truncated || false,
-            reportColumnNames: dataResult?.reportColumnNames || [],
-          });
-        }
+        const answer: any = await client().config(reportId);
+        config = configIn(answer);
+        if (answer.tabulatorDsl) configDsl = answer.tabulatorDsl;
+        dispatch('configLoaded', { configDsl, config: answer });
+        await tick();
+        if (!asksPages() && !settings.progressiveLoad && !isSheet() && !data?.length) await fetchRows(reportParams);
       } catch (err: any) {
         error = err.message || 'Failed to load report';
         console.error('rb-tabulator self-fetch error:', err);
@@ -562,229 +598,188 @@
         return;
       }
       loading = false;
-      await tick();
     }
 
-    // Thin wrapper: pass options straight through to Tabulator.
-    const opts: Options = Object.assign({}, options || {});
-    // Tabulator writes the Column it resolves into each initialSort entry it is given. The entries
-    // are the caller's own, so they are handed over as copies: `options` stays plain data that can
-    // be serialized (a Column points back at its table, and JSON.stringify of it throws).
-    if (Array.isArray(opts.initialSort)) {
-      opts.initialSort = opts.initialSort.map((s) => ({ ...s }));
+    isMounted = true;
+    await tick();
+    build();
+    watchForBecomingVisible();
+  });
+
+  async function fetchRows(params: Record<string, string>) {
+    const asked = reportQuery(params);
+    if (testMode) asked.set('testMode', 'true');
+    if (componentId) asked.set('componentId', componentId);
+    const answer: any = await client().data(reportId, asked);
+    data = Array.isArray(answer) ? answer : (answer?.data || []);
+    dispatch('dataFetched', {
+      data,
+      executionTimeMs: answer?.executionTimeMs || 0,
+      totalRows: answer?.totalRows || data.length,
+      truncated: answer?.truncated || false,
+      reportColumnNames: answer?.reportColumnNames || [],
+    });
+  }
+
+  /** The settings of the table and what it needs beside them, as Tabulator takes them. */
+  function tabulatorOptions(): Record<string, any> {
+    const { theme: _theme, autoColumnsDefinitions: _said, ...own } = settings;
+    const opts: Record<string, any> = { ...own };
+    if (opts.pagination === undefined && !opts.paginationMode && !opts.progressiveLoad && !isSheet()) {
+      Object.assign(opts, { pagination: true, paginationSize: 50, paginationCounter: 'rows' });
+    }
+    // Page by page from the server only where there is one: rows that were handed over are paged here.
+    const isServed = !!(reportId && apiBaseUrl);
+    const isPaged = opts.paginationMode === 'remote' || !!opts.progressiveLoad;
+    if (isPaged && !isServed) {
+      delete opts.progressiveLoad;
+      Object.assign(opts, { pagination: true, paginationMode: 'local', paginationSize: opts.paginationSize || 25 });
+    }
+    if (!isServed) for (const mode of ['filterMode', 'sortMode']) if (opts[mode] === 'remote') opts[mode] = 'local';
+    if (!hasPages()) opts.pagination = false;
+    if (opts.paginationCounter === 'rows') {
+      opts.paginationCounter = (size: number, first: number, _page: number, all: number) =>
+        (all > 0 ? `Showing ${first.toLocaleString()}-${Math.min(first + size - 1, all).toLocaleString()} of ${all.toLocaleString()} rows` : '');
     }
 
-    // Auto-inject sensible defaults when no explicit configuration provided.
-    // Prevents browser freezing on large datasets.
-    if (opts.pagination === undefined && !(opts as any).paginationMode && !(opts as any).progressiveLoad && !(opts as any).spreadsheet) {
-      opts.pagination = true;
-      (opts as any).paginationSize = 50;
-      (opts as any).paginationCounter = 'rows';
-    }
-    // Auto-inject height for Virtual DOM when no height set.
-    // Enables Tabulator's virtual renderer (only creates DOM for visible rows).
-    if (!opts.height) {
-      opts.height = '400px';
-    }
+    if (fills) opts.maxHeight = '100%';
+    else opts.height ||= '400px'; // with a height Tabulator draws only the rows in sight
+    if (fillHeight) opts.layout ??= 'fitColumns';
 
-    // Extract theme from server config if not set via attribute
-    if ((opts as any).theme && !theme) {
-      theme = String((opts as any).theme);
-    }
-    delete (opts as any).theme; // Not a Tabulator constructor option
+    // Tabulator 6: a spreadsheet takes its rows as `spreadsheetData`.
+    if (isSheet()) {
+      if (rows().length && !opts.spreadsheetData && !opts.spreadsheetSheets) opts.spreadsheetData = data;
+    } else if (!(isServed && isPaged)) opts.data = rows();
 
-    // Inject CSS into document head (after theme is resolved)
-    injectCSS(theme);
+    const made = columnsNow();
+    if (made) {
+      drawn = made;
+      opts.columns = made.columns;
+      delete opts.autoColumns;
+    } else drawn = { columns: [], highlights: new Map() };
+    if (opts.initialSort) opts.initialSort = sortAsked();
+    if (!made && !isSheet()) opts.autoColumnsDefinitions = () => (drawn = tableColumns(said, rows)).columns; // once its first page is there
 
-    // Compute resolved columns from explicit columns prop or options
-    resolvedColumns = (columns && columns.length) ? columns : ((Array.isArray(opts.columns) && opts.columns.length) ? opts.columns : undefined);
-
-    // Inject data/columns from props if not already in options.
-    // Tabulator 6.x: spreadsheets must use spreadsheetData, NOT data.
-    if (Array.isArray(data) && data.length && !opts.data) {
-      if ((opts as any).spreadsheet) {
-        if (!(opts as any).spreadsheetData && !(opts as any).spreadsheetSheets) {
-          (opts as any).spreadsheetData = data;
-        }
-      } else {
-        opts.data = data;
-      }
-    }
-    if (resolvedColumns) {
-      opts.columns = drawn(resolvedColumns);
-    }
-
-    // Auto-generate columns from data when no explicit column definitions exist.
-    // Covers raw-data viewers where the report defines only pivot/chart options.
-    if (opts.data && Array.isArray(opts.data) && opts.data.length > 0
-        && !opts.columns && (opts as any).autoColumns === undefined) {
-      (opts as any).autoColumns = true;
-    }
-
-    // Its cells are written as its definitions say, and as its columns hold (shared/column-format).
-    // A column named the way a query names one (`growth_pct`) is headed the way a reader writes it
-    // ("Growth %", shared/column-titles); a title its definition gives is left to it.
-    if ((opts as any).autoColumns === true && !opts.columns && Array.isArray(opts.data)) {
-      const definitions = withReaderTitles(writtenDefinitions((opts as any).autoColumnsDefinitions, () => data ?? [], currency), opts.data);
-      if (definitions !== undefined) (opts as any).autoColumnsDefinitions = definitions;
-    }
-
-    // Server-side mode detection
-    const isRemotePagination = opts.paginationMode === 'remote' && reportId && apiBaseUrl;
-    const isProgressiveLoad = !!(opts as any).progressiveLoad && reportId && apiBaseUrl;
-    const isRemoteFilter = opts.filterMode === 'remote' && reportId && apiBaseUrl;
-    const isRemoteSort = opts.sortMode === 'remote' && reportId && apiBaseUrl;
-
-    // Graceful downgrade: when remote modes are requested but no server endpoint
-    // is available (Mode 1 / data-push), fall back to local equivalents so the
-    // table still works with the pre-fetched data.
-    if (opts.paginationMode === 'remote' && !isRemotePagination) {
-      opts.paginationMode = 'local';
-      opts.pagination = true;
-      if (!opts.paginationSize) opts.paginationSize = 25;
-    }
-    if ((opts as any).progressiveLoad && !isProgressiveLoad) {
-      delete (opts as any).progressiveLoad;
-      opts.pagination = true;
-      if (!opts.paginationSize) opts.paginationSize = 25;
-    }
-    if (opts.filterMode === 'remote' && !isRemoteFilter) {
-      opts.filterMode = 'local';
-    }
-    if (opts.sortMode === 'remote' && !isRemoteSort) {
-      opts.sortMode = 'local';
-    }
-
-    if (isRemotePagination || isProgressiveLoad) {
-      delete opts.data;
-    }
-
-    if (isRemotePagination || isProgressiveLoad || isRemoteFilter || isRemoteSort) {
+    if (isServed && (isPaged || opts.filterMode === 'remote' || opts.sortMode === 'remote')) {
       opts.ajaxURL = client().dataUrl(reportId);
       // Every page Tabulator asks for carries the page's credential, as the widget's own requests do.
       opts.ajaxConfig = { method: 'GET', headers: client().headers() };
-
-      // Static params Tabulator includes in every request
-      const extraParams: Record<string, string> = {};
-      if (reportParams) Object.entries(reportParams).forEach(([k, v]) => extraParams[k] = String(v));
-      if (testMode) extraParams.testMode = 'true';
-      if (componentId) extraParams.componentId = componentId;
-      if (Object.keys(extraParams).length > 0) {
-        opts.ajaxParams = extraParams;
-      }
-
-      // When paginationMode is "remote", Tabulator's Page module intercepts the
-      // AJAX response and extracts response.data natively — no help needed.
-      // But when ONLY filterMode/sortMode are "remote" (no remote pagination),
-      // Page module does NOT intercept, so RowManager receives the full response
-      // object and rejects it ("Expecting: array, Received: object").
-      // Fix: unwrap the response envelope ourselves via ajaxResponse callback.
-      if (!isRemotePagination && !isProgressiveLoad) {
-        opts.ajaxResponse = function(_url: string, _params: any, response: any) {
-          return Array.isArray(response) ? response : (response?.data || response);
-        };
-      }
-    }
-
-    // A narrow tile or a phone scrolls the table sideways rather than cutting every column to two letters.
-    withColumnFloor(opts as Record<string, any>);
-
-    // Totals and highlights (#28): the table's own keys, which Tabulator never sees.
-    tableExtras = applyTableExtras(opts as Record<string, any>);
-
-    if (componentId) {
-      const authorRowFormatter = (opts as any).rowFormatter;
-      (opts as any).rowFormatter = (row: any) => {
-        if (typeof authorRowFormatter === 'function') authorRowFormatter(row);
-        // An export or print lays out its own copy of the row through this same formatter: only
-        // the table's own rows are named.
-        const el = row.getElement();
-        if (!el?.classList?.contains('tabulator-row')) return;
-        // A totals row (#28) is drawn through the same formatter, and has no place among the rows.
-        if (el.classList.contains('tabulator-calcs')) return;
-        drawnRows.set(el, row);
-        tagRow(row, el);
+      const params: Record<string, string> = {};
+      for (const [k, v] of Object.entries(reportParams ?? {})) params[k] = String(v);
+      if (testMode) params.testMode = 'true';
+      if (componentId) params.componentId = componentId;
+      if (Object.keys(params).length > 0) opts.ajaxParams = params;
+      // Tabulator takes the rows out of the answer itself only where it asks for pages.
+      opts.ajaxResponse = (_url: string, _params: any, response: any) => {
+        page = Array.isArray(response) ? response : (response?.data ?? []);
+        return isPaged ? response : page;
       };
     }
 
-    // === THE ONLY THING THE WRAPPER DOES: create Tabulator on the div ===
-    try {
-      if (!container) {
-        dispatch('renderError', { message: 'Container element is null, skipping Tabulator initialization' });
-        return;
-      }
-      table = new Tabulator(container, opts);
-      if (tableExtras) table.on('dataLoaded', tableExtras.dataChanged);
+    withColumnFloor(opts);
+    if (interactive) {
+      opts.columnDefaults = { headerSortTristate: true, ...opts.columnDefaults }; // the third click takes the sort away
+      opts.movableColumns = true;
+    }
 
-      table.on('tableBuilt', () => {
+    const color = highlighter(() => drawn.highlights, rows, opts.rowFormatter);
+    opts.rowFormatter = (row: any) => {
+      color(row);
+      // An export or print lays out its own copy of the row through this same formatter, and a totals row has no place among
+      // the rows: only the table's own rows are named.
+      const el = row.getElement();
+      if (!componentId || !el?.classList?.contains('tabulator-row') || el.classList.contains('tabulator-calcs')) return;
+      drawnRows.set(el, row);
+      tagRow(row, el);
+    };
+    return opts;
+  }
+
+  /** Makes the table, in the place of the one that stands. */
+  function build() {
+    if (!container) return;
+    table?.destroy();
+    [isReady, fitPending, readerSized] = [false, true, false];
+    try {
+      const opts = tabulatorOptions();
+      [builtTable, builtColumns, builtSort, builtRows] = [keyOfTable(), keyOfColumns(drawn), JSON.stringify(sortAsked()), data];
+      builtPlaces = placesOf(drawn);
+      const place = document.createElement('div');
+      container.replaceChildren(place);
+      const made: any = new Tabulator(place, opts as Options);
+      table = made;
+      made.on('tableBuilt', () => {
+        if (table !== made) return;
         isReady = true;
         dispatch('ready', { table });
-        // sync any props that arrived before build
-        updateTable();
+        updateTable(); // what arrived while it was built
         tagPagerControls();
+        if (fitPending) fitToContent();
+      });
+      made.on('dataProcessed', () => { fitPending = true; });
+      made.on('renderComplete', () => {
+        tagPagerControls();
+        tagRows();
         if (fitPending) requestAnimationFrame(fitToContent);
       });
-      table.on('renderComplete', tagPagerControls);
-      table.on('dataProcessed', () => { fitPending = true; });
-      table.on('renderComplete', () => { if (fitPending) requestAnimationFrame(fitToContent); });
-      table.on('columnResized', () => { readerSized = true; });
-      table.on('renderComplete', tagRows);
-      table.on('scrollVertical', tagRows);
-      table.on('rowClick', (e, row) => dispatch('rowClick', { event: e, row, rowData: row.getData() }));
+      made.on('scrollVertical', tagRows);
+      made.on('columnResized', (column: any) => {
+        if (!interactive) { readerSized = true; return; }
+        // The author's width from now on: the other columns share what is left, as they will on the published page.
+        const [field, width] = [column.getField(), Math.round(column.getWidth())];
+        column.getDefinition().width = width;
+        builtPlaces = builtPlaces.map((c) => (c.field === field ? { field, width } : c));
+        fitToContent();
+        dispatch('columnResized', { field, width });
+      });
+      made.on('columnMoved', (_column: any, all: any[]) => {
+        if (!interactive) return;
+        const columnOrder = all.map((c) => c.getField());
+        builtPlaces = columnOrder.map((field) => builtPlaces.find((c) => c.field === field) ?? { field });
+        dispatch('columnMoved', { columnOrder });
+      });
+      made.on('rowClick', (e: any, row: any) => dispatch('rowClick', { event: e, row, rowData: row.getData() }));
       // One cell, not the whole row: a cube's drill-through is a question about the number that
       // was clicked, so the field it belongs to travels with the row it is in.
-      table.on('cellClick', (e, cell) => {
+      made.on('cellClick', (e: any, cell: any) => {
         dispatch('cellClick',
           { event: e, field: cell.getField(), value: cell.getValue(), rowData: cell.getRow().getData() });
         // Clicks that filter the dashboard (`clicksFilter` in this table's DSL): the cell clicked
         // is a value of its own column, so that column is the field selected - one event, the
         // same shape a slicer's pick has. Nothing is sent when the author did not tick the box,
         // and nothing when the cell is empty: a selection of nothing takes every row away.
-        if (!clicksFilter) return;
+        if (!clicks) return;
         const field = cell.getField();
         const raw = cell.getValue();
         const value = raw == null ? '' : String(raw);
         if (!field || !value) return;
         dispatch(CROSS_FILTER_EVENT, { field, value });
       });
-      table.on('dataLoaded', (d) => dispatch('dataLoaded', { data: d }));
-      table.on('dataFiltered', (filters: any[], rows: any[]) => dispatch('dataFiltered', { filters, rowCount: rows.length }));
-
-      watchForBecomingVisible();
+      made.on('dataLoaded', (d: any) => dispatch('dataLoaded', { data: d }));
+      made.on('dataFiltered', (filters: any[], all: any[]) => dispatch('dataFiltered', { filters, rowCount: all.length }));
     } catch (err) {
       console.error('rb-tabulator init error', err);
       dispatch('renderError', { message: String(err) });
     }
-  });
+  }
 
-  afterUpdate(() => {
-    _afterUpdateCount++;
-    const now = Date.now();
-    // Log at most once per second
-    if (now - _lastAfterUpdateLogTime > 1000) {
-      // console.log('[DEBUG] rb-tabulator afterUpdate called', _afterUpdateCount, 'times total');
-      _lastAfterUpdateLogTime = now;
-    }
-    // Warn if called excessively
-    if (_afterUpdateCount > 100 && _afterUpdateCount % 100 === 0) {
-      console.warn('[DEBUG] WARNING: rb-tabulator afterUpdate called', _afterUpdateCount, 'times - possible infinite loop!');
-    }
-    updateTable();
-  });
+  /** A header that was clicked has sorted the table by now: the Canvas keeps it. */
+  function onClick(e: MouseEvent) {
+    const target = e.target as Element;
+    if (!interactive || !table || !target.closest('.tabulator-col.tabulator-sortable') || target.closest('.tabulator-header-filter')) return;
+    const [by] = table.getSorters();
+    dispatch('columnSorted', { field: by?.field ?? '', dir: by?.dir ?? '' });
+  }
+
+  afterUpdate(() => { if (isMounted) updateTable(); });
 
   onDestroy(() => {
     if (sizeObserver) {
       sizeObserver.disconnect();
       sizeObserver = null;
     }
-    if (table) {
-      try {
-        table.destroy();
-        table = null;
-      } catch (err) {
-        console.error('Error destroying table:', err);
-      }
-    }
+    table?.destroy();
+    table = null;
   });
 
   export { updateTable as updateTable };
@@ -799,38 +794,15 @@
       console.warn('rb-tabulator: reload requires reportId and apiBaseUrl');
       return;
     }
-
     loading = true;
-
     try {
-      const config = await client().config(reportId);
-      applyConfig(config);
-      // Update resolved columns from new config
-      resolvedColumns = (columns && columns.length) ? columns :
-        ((Array.isArray(options?.columns) && options.columns.length) ? options.columns : undefined);
-      if (config.tabulatorDsl) {
-        configDsl = config.tabulatorDsl;
-      }
-
-      const dataParams = reportQuery(params);
-      if (componentId) dataParams.set('componentId', componentId);
-      const dataResult: any = await client().data(reportId, dataParams);
-      data = Array.isArray(dataResult) ? dataResult : (dataResult?.data || []);
-
-      if (isReady && table) {
-        if (resolvedColumns && resolvedColumns.length) {
-          table.setColumns(drawn(resolvedColumns));
-        }
-        table.replaceData(data);
-      }
-
-      dispatch('dataFetched', {
-        data,
-        executionTimeMs: dataResult?.executionTimeMs || 0,
-        totalRows: dataResult?.totalRows || data.length,
-        truncated: dataResult?.truncated || false,
-        reportColumnNames: dataResult?.reportColumnNames || [],
-      });
+      const answer: any = await client().config(reportId);
+      config = configIn(answer);
+      if (answer.tabulatorDsl) configDsl = answer.tabulatorDsl;
+      if (asksPages()) {
+        reportParams = { ...reportParams, ...params };
+        build();
+      } else await fetchRows({ ...reportParams, ...params });
     } catch (err: any) {
       error = err.message || 'Failed to fetch data';
       dispatch('fetchError', { message: error });
@@ -839,17 +811,45 @@
   }
 </script>
 
-<div class={themeWrapperClass} data-rb-theme-mode={themeMode} style:color={themeTextColor}>
+<div class={themeWrapperClass} class:rb-table-fill={fills} class:rb-table-noted={note} data-rb-theme-mode={themeMode} style:color={themeTextColor}>
   {#if loading}
     <div class="rb-loading" id={componentId ? `widgetLoading-${componentId}` : undefined}>Loading...</div>
   {/if}
   {#if error}
     <div class="rb-error" id={componentId ? `widgetError-${componentId}` : undefined}>{error}</div>
   {/if}
-  <div bind:this={container} id={componentId ? `widgetTabulator-${componentId}` : undefined} style:display={loading || error ? 'none' : 'block'}></div>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div bind:this={container} class="rb-table-room" id={componentId ? `widgetTabulator-${componentId}` : undefined}
+       style:display={loading || error ? 'none' : 'block'} on:click={onClick}></div>
+  {#if note && !loading && !error}
+    <div class="rb-table-note" id={componentId ? `widgetTableNote-${componentId}` : undefined}>{note}</div>
+  {/if}
 </div>
 
 <style>
+  /* Filling its tile: the host has the height of its box, and the table nothing of its own to add to it. */
+  .rb-table-fill, .rb-table-fill .rb-table-room {
+    position: absolute;
+    inset: 0;
+  }
+  .rb-table-fill.rb-table-noted .rb-table-room {
+    bottom: 18px;
+  }
+  /* What a reader has to know of what is not there: "First 500 rows." */
+  .rb-table-note {
+    font-size: 11px;
+    line-height: 16px;
+    opacity: 0.7;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rb-table-fill .rb-table-note {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    bottom: 0;
+  }
   .rb-loading {
     padding: 1rem;
     text-align: center;

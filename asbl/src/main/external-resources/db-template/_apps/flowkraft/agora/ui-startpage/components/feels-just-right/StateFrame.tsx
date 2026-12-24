@@ -91,8 +91,13 @@ function LiveState({ stateId, messages }: { stateId: string; messages: string[] 
   const history = useCanvasHistory();
   useCanvasShortcuts({ onUndo: history.undo, onRedo: history.redo });
 
-  // The panel opens on its Data tab; a contract is about the other one.
-  useEffect(() => { document.getElementById("btnDisplayTab")?.click(); }, []);
+  // The panel opens on its Data tab; a contract is about the other one, or about one column of a table.
+  useEffect(() => {
+    document.getElementById("btnDisplayTab")?.click();
+    const { widgets, openColumnSettings } = useCanvasStore.getState();
+    const { column } = stateById(stateId);
+    if (column && widgets[0]) openColumnSettings(widgets[0].id, column);
+  }, [stateId]);
 
   // Tells the page what is on the screen, once it has stood still for a moment.
   useEffect(() => {

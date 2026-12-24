@@ -10,13 +10,14 @@
 
   Consumer modes:
   1. Self-contained: report-id + api-base-url; fetches { detailOptions } + data.
-  2. Props-pushed: el.data = [{...one row}], el.options = { hiddenColumns?: string[] }.
+  2. Props-pushed: el.data = [{...one row}], el.options = { hiddenColumns?: string[], ... }.
 -->
 
 <script lang="ts">
   import { onMount, afterUpdate, onDestroy, tick, createEventDispatcher } from "svelte";
   import { reportQuery } from '../shared/report-query';
-  import { readerTitle } from '../shared/column-titles';
+  import { nameForReader } from '../shared/column-titles';
+  import { columnButton } from '../shared/column-button';
   import { cellFormatOf, inCurrency, writeCell, type CellFormat } from '../shared/cell-format';
   import { rbClient } from '../shared/rb-client';
 
@@ -33,6 +34,8 @@
   export let data: Record<string, unknown>[] = [];
   export let options: {
     hiddenColumns?: string[];
+    /** The fields that come first, in this order; the others follow in their own. */
+    columnOrder?: string[];
     rowIndex?: number;
     /** How each field is written, by its name (shared/cell-format); what is left out is read off its value. */
     columnFormats?: Record<string, CellFormat>;
@@ -40,10 +43,11 @@
     currency?: string;
     /** Per-column header label overrides. */
     columnTitles?: Record<string, string>;
-    /** When true, renders a small gear button next to each key; clicking it
-     *  bubbles a `.rb-col-settings` click that the React wrapper catches. */
-    interactive?: boolean;
   } = {};
+  /** For the person who builds the record, on the Canvas: each name has a button that opens its settings (`columnSettings`). */
+  export let interactive: boolean = false;
+  /** How many rows its query reads at most (`row-limit`): one that reads as many may have left some out. */
+  export let rowLimit: number = 0;
 
   export let width: string | number | undefined = undefined;
   export let height: string | number | undefined = undefined;
@@ -62,12 +66,9 @@
       const idx = Math.max(0, Math.min(data.length - 1, options.rowIndex ?? 0));
       const row = data[idx];
       const hidden = new Set(options.hiddenColumns ?? []);
-      const entries = Object.entries(row).filter(([k]) => !hidden.has(k));
-
-      if (entries.length === 0) {
-        container.innerHTML = '<div class="rb-detail-error">All columns are hidden.</div>';
-        return;
-      }
+      const order = options.columnOrder ?? [];
+      const place = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
+      const entries = Object.entries(row).filter(([k]) => !hidden.has(k)).sort(([a], [b]) => place(a) - place(b));
 
       const wrap = document.createElement("div");
       wrap.style.cssText = "padding:8px;font-family:inherit;height:100%;overflow:auto;";
@@ -75,7 +76,9 @@
       if (data.length > 1) {
         const note = document.createElement("div");
         note.style.cssText = "font-size:11px;color:color-mix(in oklab, currentColor 60%, transparent);margin-bottom:6px;";
-        note.textContent = `Showing row ${idx + 1} of ${data.length}.`;
+        note.className = "rb-detail-note";
+        note.textContent = `Row ${idx + 1} of ${data.length.toLocaleString()}${rowLimit > 0 && data.length >= rowLimit ? ' or more' : ''}.`
+          + (interactive ? ' Filter or sort in the Data tab to show another one.' : '');
         wrap.appendChild(note);
       }
 
@@ -84,30 +87,18 @@
 
       const formats = options.columnFormats ?? {};
       const titles = options.columnTitles ?? {};
-      const interactive = options.interactive === true;
       for (const [key, val] of entries) {
         const dt = document.createElement("dt");
         dt.style.cssText = "color:color-mix(in oklab, currentColor 60%, transparent);font-weight:600;display:flex;align-items:center;gap:4px;";
         const label = document.createElement("span");
         // A field named the way a query names one (`acquired_through`) is headed the way a reader
-        // writes it, as a table's column is (shared/column-titles); a title set in its gear stays.
-        label.textContent = titles[key] ?? readerTitle(key) ?? key;
+        // writes it, as a table's column is (shared/column-titles).
+        label.textContent = titles[key] ?? nameForReader(key);
         dt.appendChild(label);
 
         if (interactive) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "rb-col-settings";
-          // The gear is drawn here, so it takes its id here (the Canvas draws one Detail at a time).
-          btn.id = componentId ? `${componentId}_btnColumnSettings-${key}` : `btnColumnSettings-${key}`;
-          btn.dataset.field = key;
-          btn.setAttribute("aria-label", "Column settings for " + key);
-          btn.title = "Column settings";
-          btn.style.cssText = "padding:1px;border:none;background:transparent;color:color-mix(in oklab, currentColor 60%, transparent);cursor:pointer;line-height:0;opacity:0.4;";
-          btn.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/></svg>`;
-          btn.onmouseenter = () => { btn.style.opacity = "1"; };
-          btn.onmouseleave = () => { btn.style.opacity = "0.4"; };
-          dt.appendChild(btn);
+          dt.appendChild(columnButton(`btnColumnSettings-${componentId}-${key}`, key, label.textContent,
+            () => dispatch("columnSettings", { field: key })));
         }
 
         const dd = document.createElement("dd");
@@ -146,6 +137,7 @@
         const tm = hostEl.getAttribute("test-mode");
         if (tm === "true" || tm === "") testMode = true;
       }
+      if (!rowLimit) rowLimit = Number(hostEl.getAttribute("row-limit")) || 0;
     }
     if (width) container.style.width = String(width);
     if (height) container.style.height = String(height);
@@ -196,6 +188,9 @@
 </script>
 
 <style>
+  /* The button of a name's settings is seen while its line is pointed at, as on the header of a table. */
+  .rb-detail-root :global(.rb-col-settings) { opacity: 0; }
+  .rb-detail-root :global(dt:hover .rb-col-settings), .rb-detail-root :global(.rb-col-settings:focus-visible) { opacity: 1; }
   .rb-detail-root { width: 100%; height: 100%; position: relative; overflow: auto; }
   .rb-detail-loading, .rb-detail-error { padding: 1rem; text-align: center; font-size: 12px; }
   .rb-detail-loading { color: var(--color-base-content, #666); }

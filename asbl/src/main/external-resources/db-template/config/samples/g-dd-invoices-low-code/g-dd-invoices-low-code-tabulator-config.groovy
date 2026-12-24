@@ -6,6 +6,12 @@ tabulator('tabulator_invoices_invoices') {
     pagination true
     paginationSize 12
     theme 'simple'
+    initialSort([
+      [
+        column: 'issue_date',
+        dir: 'desc'
+      ]
+    ])
     autoColumnsDefinitions([
       [
         field: 'invoice_no',

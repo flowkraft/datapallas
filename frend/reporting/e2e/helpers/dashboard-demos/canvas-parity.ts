@@ -18,8 +18,8 @@
 //   A param's `control` / `widget`: the shipped files say `control`, the dialog writes `widget`;
 //     ShareDialog reads `control ?? widget`, so they are one setting.
 //   `required: false`, a `[]` default and a default compared as text: the same value written two ways.
-//   Tabulator `options.autoColumns: true` / `options.pagination: true`: the widget's defaults, written only once a
-//     picker has touched them.
+//   Tabulator `options.autoColumns: true` / `options.pagination: false`: the widget's defaults. `paginationCounter`: the panel
+//     writes it with the rows per page.
 //   `columnSettings`: only `columnTitle` is compared (a cube seeds number formats of its own).
 //   The widget's own bookkeeping, which no person chooses: `_auto_*` (what the auto-pick filled in),
 //     and what it marks as filled in where the shipped canvas says nothing (a cube's
@@ -225,7 +225,8 @@ function normalizeDisplay(type: string, cfg: Json | null | undefined): Json {
     const d: Json = { ...dsl };
     const o: Json = { ...(d.options ?? {}) };
     if (o.autoColumns === true) delete o.autoColumns;
-    if (o.pagination === true) delete o.pagination;
+    if (o.pagination === false) delete o.pagination;
+    delete o.paginationCounter;
     if (o.layout === 'fitColumns') delete o.layout;
     if (Object.keys(o).length === 0) delete d.options;
     else d.options = o;

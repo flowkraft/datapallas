@@ -111,8 +111,6 @@ import {
   DslService,
   ReportDataResult,
   TabulatorOptionsDto,
-  TabulatorProperties,
-  tabulatorProperties,
 } from '../../providers/dsl.service';
 import { ApiService } from '../../providers/api.service';
 import { ReportsService } from '../../providers/reports.service';
@@ -1269,7 +1267,7 @@ export class ConfigurationComponent implements OnInit {
   private applyPreloadedDslOptions() {
     const configTemplate = this.settingsService.currentConfigurationTemplate;
     if (configTemplate?.tabulatorOptions) {
-      this.setActiveTabulatorConfig(configTemplate.tabulatorOptions);
+      this.activeTabulatorConfigOptions = configTemplate.tabulatorOptions;
     }
     if (configTemplate?.chartOptions) {
       this.activeChartConfigOptions = configTemplate.chartOptions;
@@ -1855,8 +1853,6 @@ export class ConfigurationComponent implements OnInit {
   // Tabulator configuration script (Groovy DSL)
   activeTabulatorConfigScriptGroovy: string = '';
   activeTabulatorConfigOptions: TabulatorOptionsDto | null = null; // the parsed tabulator DSL
-  // What rb-tabulator's own properties take, from the parsed DSL: Tabulator's settings and columns.
-  activeTabulatorProperties: TabulatorProperties | null = null;
   private tabulatorTableInstance: any = null;
   tabulatorHasActiveFilters = false;
 
@@ -3561,22 +3557,16 @@ pivotTable {
     if (content && content.trim().length > 0) {
       try {
         const parsed = await this.dslService.parseTabulator(content);
-        this.setActiveTabulatorConfig(parsed);
+        this.activeTabulatorConfigOptions = parsed;
         this.changeDetectorRef.detectChanges();
       } catch (err) {
         console.warn('Tabulator DSL parse error', err);
-        this.setActiveTabulatorConfig(null);
+        this.activeTabulatorConfigOptions = null;
       }
     } else {
       // Clear parsed options when content is empty
-      this.setActiveTabulatorConfig(null);
+      this.activeTabulatorConfigOptions = null;
     }
-  }
-
-  /** The parsed tabulator DSL, and rb-tabulator's properties made from it once (not per change detection). */
-  private setActiveTabulatorConfig(parsed: TabulatorOptionsDto | null) {
-    this.activeTabulatorConfigOptions = parsed;
-    this.activeTabulatorProperties = parsed ? tabulatorProperties(parsed) : null;
   }
 
   async onChartConfigChanged(event: string) {

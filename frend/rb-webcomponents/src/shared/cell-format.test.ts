@@ -4,7 +4,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addsUp, cellFormatOf, formatOfCells, isWrittenAsNumber, namesTime, writeCell, writeCellText, writeDate, writeDuration } from './cell-format.ts';
+import { cellFormatOf, evenDecimals, formatOfCells, hasTotal, isWrittenAsNumber, namesTime, writeCell, writeCellText, writeDate, writeDuration } from './cell-format.ts';
 
 const holds = (name: string, ...values: unknown[]) => formatOfCells(name, values).format;
 
@@ -25,14 +25,14 @@ describe('what a column holds', () => {
     assert.equal(holds('discontinued', 0, 1, 1), 'boolean');
     assert.equal(holds('units', 0, 1, 1), 'number');
     assert.equal(holds('created', '2026-05-15T12:00:00.000+00:00'), 'date');
-    assert.equal(holds('day', '2026-05-15'), 'raw');
+    assert.equal(holds('launch_date', '2026-05-15'), 'date');
+    assert.equal(holds('month', '2026-05'), 'raw');
     assert.equal(holds('site', 'https://acme.com', 'http://b.org/x'), 'url');
     assert.equal(holds('contact', 'a@b.co'), 'email');
     assert.equal(holds('product_image', 'img/1.png'), 'image');
     assert.equal(holds('picture', 'https://acme.com/1.PNG?w=2'), 'image');
-    assert.equal(holds('ShipCountry', 'DE'), 'country');
-    assert.equal(holds('shipcountry', 'Germany'), 'country');
-    assert.equal(holds('state', 'NY'), 'state');
+    assert.equal(holds('country_code', 'DE'), 'raw', 'a code stays the code it is');
+    assert.equal(holds('state', 'NY'), 'raw');
     assert.equal(holds('customer', 'Acme'), 'raw');
     assert.equal(holds('anything'), 'raw');
   });
@@ -52,9 +52,24 @@ describe('what its settings say', () => {
     assert.equal(cellFormatOf('created', ['2026-05-01T00:00:00'], { dateUnit: 'month' }).format, 'date');
   });
 
-  test('only what can be added up has a total, and numbers line up on the right', () => {
-    assert.deepEqual(['number', 'currency', 'percent', 'percent100', 'raw', 'coordinate'].map((format) => addsUp({ format })),
-      [true, true, false, false, false, false]);
+  test('only what can be added up has a total', () => {
+    assert.deepEqual(['number', 'currency', 'duration', 'raw', 'coordinate', 'date'].map((format) => hasTotal('amount', { format })),
+      [true, true, true, false, false, false]);
+    assert.equal(hasTotal('late_pct', { format: 'percent100' }), false);
+    assert.equal(hasTotal('amount_sum_pct', { format: 'percent' }), true, 'the parts of a whole make 100%');
+    assert.equal(hasTotal('unit_cost', { format: 'currency' }), false, 'the prices of two products are no price');
+    assert.equal(hasTotal('rating', { format: 'number' }), false);
+  });
+
+  test('the numbers of a column have as many decimals as the one that needs most, two at most', () => {
+    assert.equal(evenDecimals({ format: 'number' }, [1, 2.5, 3.25, null]).decimals, 2);
+    assert.equal(evenDecimals({ format: 'number' }, [1, 2.5]).decimals, 1);
+    assert.equal(evenDecimals({ format: 'number' }, [1, 20]).decimals ?? 0, 0);
+    assert.equal(evenDecimals({ format: 'number' }, [1, 1 / 3]).decimals, 2);
+    assert.equal(evenDecimals({ format: 'number', decimals: 0 }, [1, 2.5]).decimals, 0, 'unless its settings say');
+  });
+
+  test('numbers line up on the right', () => {
     assert.equal(isWrittenAsNumber({ format: 'raw' }, 2024), true);
     assert.equal(isWrittenAsNumber({ format: 'raw' }, 'Acme'), false);
     assert.equal(isWrittenAsNumber({ format: 'percent' }), true);
@@ -65,13 +80,15 @@ describe('a cell', () => {
   test('is written as its column', () => {
     assert.equal(writeCell(1326265.8, { format: 'currency' }), '$1,326,265.80');
     assert.equal(writeCell(true, { format: 'boolean' }), 'Yes');
-    assert.equal(writeCell(0, { format: 'boolean' }), '—');
+    assert.equal(writeCell(0, { format: 'boolean' }), 'No');
     assert.equal(writeCell(null, { format: 'number' }), '');
     assert.equal(writeCell('<b>', { format: 'raw' }), '&lt;b&gt;');
     assert.equal(writeCell({ a: 1 }, { format: 'raw' }), '{&quot;a&quot;:1}');
     assert.equal(writeCell(48.85, { format: 'coordinate' }), '48.85000°');
-    assert.equal(writeCellText('de', { format: 'country' }), '🇩🇪 DE');
+    assert.equal(writeCellText('de', { format: 'country' }), 'Germany');
+    assert.equal(writeCellText('UK', { format: 'country' }), 'United Kingdom');
     assert.equal(writeCellText('Germany', { format: 'country' }), 'Germany');
+    assert.equal(writeCellText('Atlantis', { format: 'country' }), 'Atlantis');
   });
 
   test('a link opens a page or a mail, and nothing else', () => {

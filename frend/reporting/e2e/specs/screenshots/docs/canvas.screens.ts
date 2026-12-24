@@ -153,13 +153,6 @@ electronBeforeAfterAllTest(
       await tableBtn.click();
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.waitForTimeout(1500);
-      // Disable pagination: Display tab → Pagination Off → Data tab.
-      await page.locator('#btnDisplayTab').click();
-      await page.locator('#btnTabulatorPagination-off').waitFor({ state: 'visible', timeout: 5_000 });
-      await page.locator('#btnTabulatorPagination-off').click();
-      await page.waitForTimeout(400);
-      await page.locator('#btnDataTab').click();
-      await page.waitForTimeout(600);
       // Shrink the table widget so the 6 supplier rows fill the box without
       // a tall grey empty area below them. Default cube widget height is 5
       // grid rows (5 × ROW_HEIGHT 80 = 400px); we drop to h:3 (240px) which

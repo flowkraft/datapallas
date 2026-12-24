@@ -12,6 +12,8 @@ import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.HtmlRenderer;
 
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -217,13 +219,14 @@ public class DashboardFileGenerator {
                "      padding: 16px;\n" +
                "      overflow: hidden;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .rb-chart-tile {\n" +
+               "    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {\n" +
                "      display: flex;\n" +
                "      flex-direction: column;\n" +
                "    }\n" +
-               "    .rb-dashboard-root .rb-chart-tile > rb-chart {\n" +
+               "    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {\n" +
                "      flex: 1 1 auto;\n" +
                "      min-height: 0;\n" +
+               "      position: relative;\n" +
                "    }\n" +
                "    .rb-dashboard-root .value-card {\n" +
                "      container-type: inline-size;\n" +
@@ -392,8 +395,8 @@ public class DashboardFileGenerator {
         String message = strOr(displayConfig(w), "noDataMessage", "").trim();
         if (message.isEmpty()) return html;
         return html.replaceFirst("<div class=\"(grid-item[^\"]*)\"",
-            java.util.regex.Matcher.quoteReplacement("<div class=\"") + "$1"
-                + java.util.regex.Matcher.quoteReplacement("\" data-no-data=\"" + escapeHtml(message) + "\""));
+            Matcher.quoteReplacement("<div class=\"") + "$1"
+                + Matcher.quoteReplacement("\" data-no-data=\"" + escapeHtml(message) + "\""));
     }
 
     private static String widgetHtml(Map<String, Object> w, String reportId, String apiBaseUrl) {
@@ -422,7 +425,8 @@ public class DashboardFileGenerator {
         // to the row span (80px per row matches grid-auto-rows' minimum) so the
         // chart fills its allotted vertical real estate. The chart itself is told to fill the tile
         // (`fill-height`, under its title and subtitle), as it does in the canvas: keeping its own
-        // shape, it stood in the top of a tile its neighbours made taller.
+        // shape, it stood in the top of a tile its neighbours made taller. A table fills its tile the
+        // same way and scrolls in it, however many rows it has.
         String chartStyle = style + String.format(" min-height: %dpx;", row * 80);
 
         // Show In Dashboard: this widget is the cube, whatever type the widget picker says. The
@@ -438,7 +442,7 @@ public class DashboardFileGenerator {
             case "chart" ->
                 String.format("    <div class=\"grid-item rb-chart-tile\" style=\"%s\">\n      <rb-chart fill-height %s%s></rb-chart>\n    </div>", chartStyle, attrs, drillFieldsAttr(w));
             case "tabulator" ->
-                String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-tabulator %s%s></rb-tabulator>\n    </div>", style, attrs, drillFieldsAttr(w));
+                String.format("    <div class=\"grid-item rb-table-tile\" style=\"%s\">\n      <rb-tabulator fill-height %s%s%s></rb-tabulator>\n    </div>", chartStyle, attrs, rowLimitAttr(w), drillFieldsAttr(w));
             case "pivot" ->
                 String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-pivot-table %s></rb-pivot-table>\n    </div>", style, attrs);
             case "value" -> {
@@ -461,7 +465,7 @@ public class DashboardFileGenerator {
             case "progress" ->
                 String.format("    <div class=\"grid-item kpi-card\" style=\"%s\">\n      <rb-progress %s></rb-progress>\n    </div>", style, attrs);
             case "detail" ->
-                String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-detail %s></rb-detail>\n    </div>", style, attrs);
+                String.format("    <div class=\"grid-item\" style=\"%s\">\n      <rb-detail %s%s></rb-detail>\n    </div>", style, attrs, rowLimitAttr(w));
             case "text" -> {
                 Map<String, Object> dc = displayConfig(w);
                 String markdown = strOr(dc, "textContent", "");
@@ -525,34 +529,27 @@ public class DashboardFileGenerator {
         if (tabulators.isEmpty()) return "";
         return tabulators.stream().map(w -> {
             String id = componentId(w);
-            // Single source of truth: displayConfig.dslConfig (Map), see Principle 4 in DSLPrinciplesReadme.java.
-            Map<String, Object> opts = new LinkedHashMap<>(asMap(displayConfig(w).get("dslConfig")));
-            // A table that says nothing of its columns shows every column the data has.
-            if (!opts.containsKey("options") && !opts.containsKey("columns")) {
-                Map<String, Object> tabulatorSettings = new LinkedHashMap<>();
-                tabulatorSettings.put("layout", "fitColumns");
-                tabulatorSettings.put("autoColumns", true);
-                opts.put("options", tabulatorSettings);
-            }
-            return BlockFormEmitter.emitNamed("tabulator", id, withColumnSettings(opts, w),
-                BlockFormRules.TABULATOR);
+            return BlockFormEmitter.emitNamed("tabulator", id, tableAsDrawn(w), BlockFormRules.TABULATOR);
         }).collect(Collectors.joining("\n\n"));
     }
 
     // ── What is said of a column ─────────────────────────────────────────────
 
-    /** The title of a column in {@link #saidOfColumns}, beside the settings of its cells. */
+    /** The title of a column in {@link #saidOfColumns}, beside its other settings. */
     private static final String COLUMN_TITLE = "columnTitle";
+
+    /** Those of how its cells are written; a table's column has a highlight, a total and a width too. */
+    private static final Set<String> CELL_SETTINGS = Set.of("format", "currency", "decimals", "compact", "prefix", "suffix", "dateUnit");
 
     /**
      * What the author, or the cube, says of the columns of a table or a record, by column: its title and how its cells
      * are written ({@code format}, {@code currency}, {@code decimals}, ...), over how fine the question groups its dates.
      * What nobody said is not here: {@code <rb-tabulator>} and {@code <rb-detail>} read it off the column, on the Canvas
-     * as on the published page. The Canvas hands them the same ({@code saidFormats} in {@code column-settings.ts}).
+     * as on the published page. The Canvas hands them the same ({@code saidOfColumns} in {@code column-settings.ts}).
      */
     private static Map<String, Map<String, Object>> saidOfColumns(Map<String, Object> widget) {
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
-        Map<String, Object> question = asMap(asMap(widget.get("dataSource")).get("visualQuery"));
+        Map<String, Object> question = visualQuery(widget);
         List<String> groups = listOfStr(question, "groupBy");
         asMap(question.get("groupByBuckets")).forEach((field, unit) -> {
             if (unit != null && groups.contains(field)) saidOf(out, field).put("dateUnit", unit);
@@ -569,44 +566,89 @@ public class DashboardFileGenerator {
     }
 
     /**
-     * The table's own DSL with what is said of its columns ({@link #saidOfColumns}) written into it, so the published
-     * page needs nothing else to read it, and the author can read it and change it in the file afterwards.
+     * The table's own DSL (Principle 4 in DSLPrinciplesReadme.java) with what is said of its columns ({@link #saidOfColumns})
+     * and the sort of its question written into it, so the published page needs nothing else to read it, and the author can
+     * read it and change it in the file afterwards. The Canvas draws the same ({@code tableDrawnWith} in {@code tabulator-mapping.ts}).
      */
-    private static Map<String, Object> withColumnSettings(Map<String, Object> dslConfig, Map<String, Object> widget) {
+    private static Map<String, Object> tableAsDrawn(Map<String, Object> widget) {
+        Map<String, Object> out = new LinkedHashMap<>(asMap(displayConfig(widget).get("dslConfig")));
+        // A table that says nothing of its columns shows every column the data has.
+        if (!out.containsKey("options") && !out.containsKey("columns")) {
+            Map<String, Object> settings = new LinkedHashMap<>();
+            settings.put("layout", "fitColumns");
+            settings.put("autoColumns", true);
+            out.put("options", settings);
+        }
+        Map<String, Object> settings = new LinkedHashMap<>(asMap(out.get("options")));
+        List<Map<String, Object>> sort = sortOfQuestion(widget);
+        if (!sort.isEmpty()) settings.putIfAbsent("initialSort", sort);
 
         Map<String, Map<String, Object>> columns = saidOfColumns(widget);
-        if (columns.isEmpty()) return dslConfig;
-
-        Map<String, Object> out = new LinkedHashMap<>(dslConfig);
-
-        // A column list the author wrote is their own choice of what the table shows: the columns they listed (headed by
-        // their `label`) get their settings and no column is added.
         if (out.get("columns") instanceof List<?> listed && !listed.isEmpty()) {
+            // A column list the author wrote is their own choice of what the table shows: the columns they listed (headed by
+            // their `label`) get their settings and no column is added.
             out.put("columns", listed.stream()
                 .map(column -> withSaid(asMap(column), columns.get(str(asMap(column), "field")), "label")).toList());
-            return out;
-        }
-
-        // With no list, Tabulator makes the columns from the data and reads what is known of each in its options, listed or
-        // keyed by field, each in Tabulator's own words (headed by `title`).
-        Map<String, Object> settings = new LinkedHashMap<>(asMap(out.get("options")));
-        if (settings.get("autoColumnsDefinitions") instanceof Map<?, ?> given) {
-            Map<String, Object> byField = new LinkedHashMap<>();
-            asMap(given).forEach((field, definition) ->
-                byField.put(field, withSaid(asMap(definition), columns.get(field), "title")));
-            columns.forEach((field, said) -> byField.computeIfAbsent(field, f -> withSaid(Map.of(), said, "title")));
-            settings.put("autoColumnsDefinitions", byField);
         } else {
-            List<Object> listed = new ArrayList<>();
-            Map<String, Map<String, Object>> unlisted = new LinkedHashMap<>(columns);
-            if (settings.get("autoColumnsDefinitions") instanceof List<?> given)
-                for (Object definition : given)
-                    listed.add(withSaid(asMap(definition), unlisted.remove(str(asMap(definition), "field")), "title"));
-            unlisted.forEach((field, said) -> listed.add(withSaid(Map.of("field", field), said, "title")));
-            settings.put("autoColumnsDefinitions", listed);
+            // With no list, the columns are made from the data, and what is known of each stands in the options, in Tabulator's
+            // own words (headed by `title`), listed or keyed by field.
+            Object given = settings.remove("autoColumnsDefinitions");
+            List<Map<String, Object>> definitions = new ArrayList<>();
+            if (given instanceof List<?> listed) listed.forEach(definition -> definitions.add(asMap(definition)));
+            else asMap(given).forEach((field, definition) -> definitions.add(withField(field, asMap(definition))));
+            columns.keySet().forEach(field -> {
+                if (definitions.stream().noneMatch(definition -> field.equals(definition.get("field")))) definitions.add(withField(field, Map.of()));
+            });
+            if (!definitions.isEmpty()) settings.put("autoColumnsDefinitions", definitions.stream()
+                .map(definition -> withSaid(definition, columns.get(str(definition, "field")), "title")).toList());
         }
-        out.put("options", settings);
+        if (!settings.isEmpty()) out.put("options", settings);
         return out;
+    }
+
+    private static Map<String, Object> withField(String field, Map<String, Object> definition) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("field", field);
+        out.putAll(definition);
+        return out;
+    }
+
+    /** The question a widget asks in the Visual tab; none for SQL, a script or a widget without data. */
+    private static Map<String, Object> visualQuery(Map<String, Object> widget) {
+        Map<String, Object> source = asMap(widget.get("dataSource"));
+        return "visual".equals(source.get("mode")) ? asMap(source.get("visualQuery")) : Map.of();
+    }
+
+    /**
+     * How a question is sorted, as the arrows of its table show it, the first key last, as Tabulator takes it. Groups nobody
+     * sorted come in their own order, and not in another one each time ({@code sortOfQuestion} in {@code tabulator-mapping.ts}).
+     */
+    private static List<Map<String, Object>> sortOfQuestion(Map<String, Object> widget) {
+        Map<String, Object> question = visualQuery(widget);
+        if ("cube".equals(question.get("kind"))) return List.of();
+        List<Map<String, Object>> sort = new ArrayList<>();
+        if (question.get("sort") instanceof List<?> keys)
+            for (Object key : keys) sort.add(sortKey(str(asMap(key), "column"), str(asMap(key), "direction")));
+        if (sort.isEmpty()) listOfStr(question, "groupBy").forEach(column -> sort.add(sortKey(column, "ASC")));
+        Collections.reverse(sort);
+        return sort;
+    }
+
+    private static Map<String, Object> sortKey(String column, String direction) {
+        Map<String, Object> key = new LinkedHashMap<>();
+        key.put("column", column);
+        key.put("dir", "DESC".equals(direction) ? "desc" : "asc");
+        return key;
+    }
+
+    /** Where the SQL of a question stops, as {@code limitClause} in {@code sql-dialects.ts} writes it. */
+    private static final Pattern ROW_LIMIT = Pattern.compile("^\\s*SELECT (?:DISTINCT )?TOP (\\d+) |\\n(?:LIMIT|FETCH FIRST) (\\d+)(?: ROWS ONLY)?\\s*$");
+
+    /** How many rows its question reads at most: a table that got as many says that they are the first ones. */
+    private static String rowLimitAttr(Map<String, Object> widget) {
+        if (visualQuery(widget).isEmpty()) return "";
+        Matcher limit = ROW_LIMIT.matcher(str(asMap(widget.get("dataSource")), "generatedSql"));
+        return limit.find() ? String.format(" row-limit=\"%s\"", limit.group(limit.group(1) != null ? 1 : 2)) : "";
     }
 
     /** One column of a table with what is said of it, which wins over what the DSL says, as it does on the Canvas. */
@@ -730,7 +772,7 @@ public class DashboardFileGenerator {
     // ── Generic JSON Sidecar ──────────────────────────────────────────────────
 
     /**
-     * The detail tile's sidecar: the columns it hides, the row it opens on, and what is said of its columns
+     * The detail tile's sidecar: the columns it hides and their order, the row it opens on, and what is said of its columns
      * ({@link #saidOfColumns}): their titles and how their cells are written.
      */
     private static String generateDetailConfig(List<Map<String, Object>> details) throws Exception {
@@ -739,12 +781,13 @@ public class DashboardFileGenerator {
         for (Map<String, Object> w : details) {
             Map<String, Object> cfg = displayConfig(w);
             Map<String, Object> entry = new LinkedHashMap<>();
-            forward(cfg, entry, "hiddenColumns", "rowIndex", "currency");
+            forward(cfg, entry, "hiddenColumns", "columnOrder", "rowIndex", "currency");
             Map<String, Object> formats = new LinkedHashMap<>();
             Map<String, Object> titles = new LinkedHashMap<>();
             saidOfColumns(w).forEach((field, said) -> {
-                Object title = said.remove(COLUMN_TITLE);
+                Object title = said.get(COLUMN_TITLE);
                 if (title != null) titles.put(field, title);
+                said.keySet().retainAll(CELL_SETTINGS);
                 if (!said.isEmpty()) formats.put(field, said);
             });
             if (!formats.isEmpty()) entry.put("columnFormats", formats);

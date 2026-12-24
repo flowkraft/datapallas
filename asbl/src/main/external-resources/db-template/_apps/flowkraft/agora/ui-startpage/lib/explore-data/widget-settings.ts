@@ -16,14 +16,14 @@ import {
   namesOfBoxes, needsQuestion, SANKEY_MAX_TARGET_CARDINALITY, whatItLacks, whatNumberLacks, type Misfit,
 } from "./smart-defaults";
 import {
-  actualNumbers, addsUp, axisEndOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
+  actualNumbers, axisEndOf, canSort, canStack, type ChartMap, type ChartSeries, endsOfNumbers, hasParts, innerTitleOf, isInOrder, isNamed, isPie, isPoints,
   numbersOf, onAnotherScale, optionAt, rightOf, saidAbout, seriesOf, stackingOf, titleOfChart, withColumns, withKey, withoutSaid, withRight, withSeries,
   withSeriesKey, withType, xOf,
 } from "./chart-settings";
-import { cellFormatOf, formatOfCells, type CellFormat } from "./cell-format";
+import { cellFormatOf, formatOfCells, hasTotal, type CellFormat } from "./cell-format";
 import { titleOfColumn, type ColumnSettingsMap } from "./column-settings";
 import { gaugeEnds, type GaugeBand } from "./gauge-scale";
-import { currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn } from "./number-format";
+import { addsUp, currencyOfName, DEFAULT_CURRENCY, formatOfColumn, kindOfName, namesBadNews, namesGoal, namesLimit, numberIn } from "./number-format";
 
 type Settings = WidgetDisplayConfig;
 type Dsl = Record<string, unknown>;
@@ -89,6 +89,7 @@ function isPivotDsl(dsl: Dsl): boolean {
 }
 function isTableDsl(dsl: Dsl): boolean {
   if (isPivotDsl(dsl)) return false;
+  if (["totals", "hiddenColumns", "columnOrder"].some((word) => dsl[word] !== undefined)) return true;
   return Array.isArray(dsl.columns) || (typeof dsl.options === "object" && dsl.options !== null && isEmpty(dsl.type) && isEmpty(dsl.data));
 }
 function isChartDsl(dsl: Dsl): boolean {
@@ -341,9 +342,19 @@ export function openMoney(config: Settings, facts: WidgetFacts): string[] {
   });
 }
 
+/** The columns of a table that have a total to show: what adds up, and what a person wants one of. */
+export function columnsWithTotal(config: Settings, facts: WidgetFacts): string[] {
+  const said = (config.columnSettings as ColumnSettingsMap | undefined) ?? {};
+  return namesOf(facts.numbers).filter((name) => {
+    const { total } = said[name] ?? {};
+    return total !== undefined ? total !== "none" : hasTotal(name, cellFormatOf(name, facts.rows.map((r) => r[name]), said[name]));
+  });
+}
+
+/** A number that only names the row is nothing to read on a record; a code is, as the code of a country. */
 const settleDetail: Settle = (config, facts, _picker, currency) => {
   if (!Array.isArray(personsOwn(config, "hiddenColumns"))) {
-    const ids = namesOf(facts.columns).filter((n) => isIdColumn(n));
+    const ids = namesOf(facts.columns).filter((n) => isIdColumn(n) && !/(^|_)code$/i.test(n));
     write(config, "hiddenColumns", ids.length > 0 ? ids : undefined, true);
   }
   if (personsOwn(config, "currency") === undefined) {
@@ -664,7 +675,7 @@ const OWN: Partial<Record<WidgetType, string[]>> = {
   trend: ["dateField", "field", ...TILE_NUMBER, "higherIsWorse"],
   sankey: ["sourceField", "targetField", "field", "sankeyPalette"],
   map: ["mapType", "region", "regionField", "latitudeField", "longitudeField", "field", "clicksFilter"],
-  detail: ["hiddenColumns", "columnTitles", "columnFormats", "interactive", "rowIndex", "columnSettings", "currency"],
+  detail: ["hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "rowIndex", "columnSettings", "currency"],
   tabulator: ["dslConfig", "columnSettings", "dslCurrency"],
   chart: ["dslConfig", ...Object.keys(CHART_PARTS), "dslFormat", "dslCurrency"],
   pivot: ["dslConfig", "pivotLayout", "pivotAggregation"],
@@ -739,7 +750,7 @@ export function withoutColumns(config: Settings): Settings {
   const next: Settings = { ...config };
   if (Array.isArray(next.bands)) next.bands = evenBands(next.bands as GaugeBand[]);
   for (const part of ["field", "min", "max", "maxField", "goal", "goalField", "higherIsWorse", "dateField", "sourceField", "targetField", "regionField", "latitudeField", "longitudeField",
-    "hiddenColumns", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact", "prefix", "suffix"]) write(next, part, undefined, false);
+    "hiddenColumns", "columnOrder", "columnTitles", "columnFormats", "columnSettings", "format", "decimals", "compact", "prefix", "suffix"]) write(next, part, undefined, false);
   for (const part of ["currency"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of ["region", "mapType", "widgetTitle"]) if (isPickedFromData(next, part)) write(next, part, undefined, false);
   for (const part of Object.keys(DSL_PARTS)) if (part !== "chartType") mark(next, part, false);

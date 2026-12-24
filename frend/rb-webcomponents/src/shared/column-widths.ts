@@ -14,11 +14,14 @@
  *   inside its tile instead (a phone, a narrow tile), each column as wide as it needs up to
  *   `COLUMN_CAP_PX`.
  *
- * A table whose author set widths of their own, or grouped columns under one header, is left as
- * the author set it, and so is a column a reader has dragged wider or narrower.
+ * A column whose author gave it a width keeps that one, and the others share what is left. A table
+ * whose author shares its width out (`widthGrow`, `widthShrink`) or groups columns under one header is
+ * left as the author set it, and so is one a reader has dragged a column of wider or narrower.
  */
 
-import { COLUMN_FLOOR_PX } from './table-extras.ts';
+/** The narrowest a column is drawn when its author set no width of their own, in pixels: half a tile or a phone squeezed each
+ *  one to two letters - "A...", "K..." - and the table scrolls sideways inside its tile instead. */
+export const COLUMN_FLOOR_PX = 90;
 
 /** Under this a long column cut to fit shows too little of itself: the table scrolls instead. */
 export const CUT_FLOOR_PX = 120;
@@ -77,10 +80,19 @@ export function shareWidths(
 /** The widths this file wrote into column definitions: any other width there is the author's. */
 const fitted = new WeakMap<object, number>();
 
-/** A column definition the author sized or grouped: the table is then theirs to lay out. */
-export function authorSizedColumns(definitions: Array<Record<string, unknown>>): boolean {
-  return definitions.some((d) => d && ((d.width !== undefined && fitted.get(d) !== d.width)
-    || d.widthGrow !== undefined || d.widthShrink !== undefined || Array.isArray(d.columns)));
+/** A column its author gave a width. */
+export function isAuthorSized(definition: Record<string, unknown>): boolean {
+  return definition.width !== undefined && fitted.get(definition) !== definition.width;
+}
+
+/** Columns the author shares out or groups: the table is then theirs to lay out. */
+export function areLaidOutByAuthor(definitions: Array<Record<string, unknown>>): boolean {
+  return definitions.some((d) => d && (d.widthGrow !== undefined || d.widthShrink !== undefined || Array.isArray(d.columns)));
+}
+
+/** The floor of each column of a table whose author set none (`columnDefaults.minWidth`). */
+export function withColumnFloor(options: Record<string, any>): void {
+  options.columnDefaults = { minWidth: COLUMN_FLOOR_PX, ...options.columnDefaults };
 }
 
 /** Write a width into a column definition, as this file's own. */
@@ -100,8 +112,8 @@ function naturalWidths(elements: HTMLElement[]): number[] {
 
 /**
  * Size a `fitColumns` table's columns to what they hold (see the top of this file). Returns false,
- * touching nothing, when the table is not one to size: another layout, author widths, column
- * groups, or not on screen. The widths are written into the columns' definitions as well, so that
+ * touching nothing, when the table is not one to size: another layout, one its author laid out, or
+ * one that is not on screen. The widths are written into the columns' definitions as well, so that
  * Tabulator's own re-layouts (a redraw, a reload) keep them; a change of the tile's width asks for
  * this again.
  */
@@ -109,12 +121,15 @@ function naturalWidths(elements: HTMLElement[]): number[] {
 export function fitColumnsToContent(table: any, root: HTMLElement): boolean {
   if (table?.options?.layout !== 'fitColumns') return false;
   // The top-level definitions, a group's among them (`getColumns()` lists only the leaves).
-  if (authorSizedColumns(table.getColumnDefinitions())) return false;
+  if (areLaidOutByAuthor(table.getColumnDefinitions())) return false;
   const holder = root.querySelector('.tabulator-tableholder') as HTMLElement | null;
   if (!holder || holder.clientWidth === 0) return false;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const columns: any[] = table.getColumns().filter((c: any) => c.isVisible());
-  if (columns.length === 0) return false;
+  const visible: any[] = table.getColumns().filter((c: any) => c.isVisible());
+  if (visible.length === 0) return false;
+  const columns = visible.filter((c) => !isAuthorSized(c.getDefinition()));
+  if (columns.length === 0) return true;
+  const taken = visible.filter((c) => !columns.includes(c)).reduce((sum, c) => sum + c.getWidth(), 0);
 
   const field = (c: any): string => c.getField() ?? '';
   // A header: its title as wide as its words, plus what is drawn around the title (padding, the
@@ -140,8 +155,7 @@ export function fitColumnsToContent(table: any, root: HTMLElement): boolean {
   const scrollbar = holder.offsetWidth - holder.clientWidth;
   const available = Math.floor(holder.getBoundingClientRect().width) - scrollbar;
   const floors = columns.map((c) => Number(c.getDefinition().minWidth ?? COLUMN_FLOOR_PX) || COLUMN_FLOOR_PX);
-  const shared = shareWidths(natural.map((w) => Math.ceil(w)), available, floors);
-  if (!shared) return false;
+  const shared = shareWidths(natural.map((w) => Math.ceil(w)), Math.max(1, available - taken), floors)!;
   columns.forEach((c, i) => {
     const w = shared.widths[i];
     writeFittedWidth(c.getDefinition(), w);

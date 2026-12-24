@@ -32,13 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
       flex: 1 1 auto;
       min-height: 0;
+      position: relative;
     }
     .rb-dashboard-root .value-card {
       container-type: inline-size;
@@ -173,8 +174,8 @@
       <div class="rb-tile-title" id="tileTitle-chart_orders-channel" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Orders by Channel</div>
       <rb-chart fill-height report-id="g-cube-country-sales" api-base-url="http://localhost:9090/api" component-id="chart_orders-channel"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 7 / span 6; grid-row: 4 / span 4;">
-      <rb-tabulator report-id="g-cube-country-sales" api-base-url="http://localhost:9090/api" component-id="tabulator_net-category"></rb-tabulator>
+    <div class="grid-item rb-table-tile" style="grid-column: 7 / span 6; grid-row: 4 / span 4; min-height: 320px;">
+      <rb-tabulator fill-height report-id="g-cube-country-sales" api-base-url="http://localhost:9090/api" component-id="tabulator_net-category" row-limit="500"></rb-tabulator>
     </div>
     <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 8 / span 6; min-height: 480px;">
       <rb-cube-renderer report-id="g-cube-country-sales" api-base-url="http://localhost:9090/api" component-id="tabulator_live-shop"></rb-cube-renderer>

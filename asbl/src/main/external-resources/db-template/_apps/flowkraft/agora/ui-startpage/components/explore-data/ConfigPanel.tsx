@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import type { DataSource, WidgetDisplayConfig } from "@/lib/stores/canvas-store";
 import type { ColumnSchema } from "@/lib/explore-data/types";
-import { factsOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
+import { factsOf, visualQueryOf, type WidgetFacts } from "@/lib/explore-data/widget-data";
 import { drawsData, hasSettings, isTile, problemOf, tileName } from "@/lib/explore-data/widget-settings";
 import type { ComponentType } from "react";
 import type { WidgetType } from "@/lib/stores/canvas-store";
@@ -22,7 +22,8 @@ import { ProgressConfig } from "./config-panels/ProgressConfig";
 import { DetailConfig } from "./config-panels/DetailConfig";
 import { SlicerConfig } from "./config-panels/SlicerConfig";
 import { BidirectionalDslCustomizer } from "./config-panels/BidirectionalDslCustomizer";
-import { TitleSetting, WidgetHeadingConfig } from "./config-panels/WidgetHeadingConfig";
+import { ColumnSettingsPanel } from "./config-panels/ColumnSettingsPanel";
+import { MoreSettings, TitleSetting, WidgetHeadingConfig } from "./config-panels/WidgetHeadingConfig";
 
 // Stable empty array for the `widget.columns ?? EMPTY_COLS` fallback so
 // downstream useMemo/useEffect deps don't invalidate on every render of a
@@ -36,6 +37,9 @@ const TYPE_CONFIG: Partial<Record<WidgetType, ComponentType<{
   chart: ChartConfig, tabulator: TabulatorConfig, pivot: PivotConfig, value: ValueConfig, map: MapConfig, sankey: SankeyConfig,
   gauge: GaugeConfig, trend: TrendConfig, progress: ProgressConfig, detail: DetailConfig,
 };
+
+/** The types whose own settings do not hold the title and the other words around them yet. */
+const HAS_HEADING: WidgetType[] = ["pivot", "map", "sankey"];
 
 /** On the edge of the panel, where the button stands that brings it back: a line of its own would take the room of a setting. */
 function CollapseButton({ onClick }: { onClick?: () => void }) {
@@ -53,19 +57,30 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const answer = useCanvasStore((s) => (s.selectedWidgetId ? s.queryResults[s.selectedWidgetId] : undefined));
   const connectionId = useCanvasStore((s) => s.connectionId);
   const isSchemaRead = useCanvasStore((s) => s.schema?.connectionId === s.connectionId);
-  const { updateWidgetDataSource, updateWidgetDisplayConfig, pickWidgetType } = useCanvasStore.getState();
-  const [activeTab, setActiveTab] = useState<"data" | "display">("data");
+  const { updateWidgetDataSource, updateWidgetDisplayConfig, pickWidgetType, openColumnSettings } = useCanvasStore.getState();
+  const asksForColumn = useCanvasStore((s) => s.openColumn);
+  const [activeTab, setActiveTab] = useState<"data" | "display">(asksForColumn ? "display" : "data");
+  // The settings of a column, asked for on the table or in the list of its columns, stand under Display.
+  const [columnSeen, setColumnSeen] = useState(asksForColumn);
+  if (columnSeen !== asksForColumn) {
+    setColumnSeen(asksForColumn);
+    if (asksForColumn) setActiveTab("display");
+  }
   // What the data of the widget is: read here, decided in the store. The panel never fetches and never picks anything.
   const columns: ColumnSchema[] = selectedWidget?.columns ?? EMPTY_COLS;
   const result = answer?.result ?? null;
   const facts = useMemo(() => (selectedWidget ? factsOf(selectedWidget, result) : null), [selectedWidget, result]);
   const sampleData = useMemo(() => result?.data?.slice(0, 5) ?? [], [result]);
+  const listsColumns = selectedWidget?.type === "tabulator" || selectedWidget?.type === "detail" ? selectedWidget.type : null;
+  const openColumn = listsColumns && facts?.columns.find((c) => c.columnName === asksForColumn?.field)?.columnName;
 
   const widgetQueryLoading = answer?.loading ?? false;
   const mode = selectedWidget?.dataSource?.mode;
   const isWritten = (mode === "script" && !!selectedWidget?.dataSource?.script)
     || ((mode === "sql" || mode === "ai-sql") && !!selectedWidget?.dataSource?.sql);
   const isReading = !isWritten && !!selectedWidget?.dataSource?.visualQuery?.table && (!isSchemaRead || widgetQueryLoading);
+  /** A written query names its columns with its rows only. */
+  const hasNoRows = !widgetQueryLoading && !!result && result.data.length === 0;
   const runTheQuery = () => {
     const ds = selectedWidget?.dataSource;
     if (!ds) return;
@@ -108,6 +123,11 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
   const handleDisplayChange = (config: WidgetDisplayConfig) => {
     updateWidgetDisplayConfig(selectedWidget.id, config);
   };
+  const closeColumn = () => openColumnSettings(selectedWidget.id, null);
+  const turnTo = (tab: "data" | "display") => {
+    setActiveTab(tab);
+    if (asksForColumn) closeColumn();
+  };
 
   return (
     <div id="configPanel" className="relative w-80 shrink-0 border-l border-base-300 bg-base-200/30 flex flex-col overflow-hidden">
@@ -130,7 +150,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
           <div className="flex gap-0.5 p-0.5 bg-base-200/50 rounded-lg">
             <button
               id="btnDataTab"
-              onClick={() => setActiveTab("data")}
+              onClick={() => turnTo("data")}
               className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
                 activeTab === "data" ? "bg-base-100 text-base-content shadow-sm" : "text-base-content/60 hover:text-base-content"
               }`}
@@ -141,7 +161,7 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
             </button>
             <button
               id="btnDisplayTab"
-              onClick={() => setActiveTab("display")}
+              onClick={() => turnTo("display")}
               className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
                 activeTab === "display" ? "bg-base-100 text-base-content shadow-sm" : "text-base-content/60 hover:text-base-content"
               }`}
@@ -164,7 +184,13 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
         )}
 
         {/* Display tab */}
-        {isDataWidget && activeTab === "display" && (
+        {listsColumns && facts && openColumn && activeTab === "display" && (
+          <div id="widgetSettings" key={`${selectedWidget.id}-${openColumn}`}>
+            <ColumnSettingsPanel type={listsColumns} field={openColumn} config={selectedWidget.displayConfig} facts={facts}
+              query={visualQueryOf(selectedWidget.dataSource)} onChange={handleDisplayChange} onBack={closeColumn} />
+          </div>
+        )}
+        {isDataWidget && !openColumn && activeTab === "display" && (
           <div className="space-y-3">
           <div id="widgetSettings" key={`${selectedWidget.id}-${selectedWidget.type}`} className="space-y-3">
             {/* The columns are there as soon as a table is picked or a query has run. */}
@@ -172,10 +198,10 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
               <div id="noColumnsYet" className="p-3 rounded-md border border-dashed border-base-300 bg-base-200/30 text-xs space-y-2">
                 <p className="text-base-content/60">
                   {isReading ? "Reading the columns…"
-                    : isWritten ? "The columns are known once the query has run."
+                    : isWritten ? (hasNoRows ? "The query answered no rows, so its columns are not known." : "The columns are known once the query has run.")
                       : "Pick a table in the Data tab first."}
                 </p>
-                {isWritten && <button
+                {isWritten && !hasNoRows && <button
                   type="button"
                   id="btnDetectColumns"
                   onClick={runTheQuery}
@@ -191,12 +217,18 @@ export function ConfigPanel({ onCollapse }: { onCollapse?: () => void }) {
               </div>
             )}
 
-            {!isTile(selectedWidget.type) && selectedWidget.type !== "chart" && <WidgetHeadingConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />}
+            {HAS_HEADING.includes(selectedWidget.type) && <WidgetHeadingConfig config={selectedWidget.displayConfig} onChange={handleDisplayChange} />}
 
             {/* The settings of the type itself, once there is something to set. A chart has its kind to choose before that. */}
             {facts && TypeConfig && (selectedWidget.type === "chart" || hasSettings(selectedWidget.type, selectedWidget.displayConfig, facts))
               ? <TypeConfig config={selectedWidget.displayConfig} facts={facts} onChange={handleDisplayChange} />
-              : isTile(selectedWidget.type) && <TitleSetting config={selectedWidget.displayConfig} onChange={handleDisplayChange} placeholder={tileName(selectedWidget.displayConfig) || "none"} />}
+              : !HAS_HEADING.includes(selectedWidget.type) && (
+                <div className="space-y-1.5">
+                  <TitleSetting config={selectedWidget.displayConfig} onChange={handleDisplayChange} placeholder={(isTile(selectedWidget.type) && tileName(selectedWidget.displayConfig)) || "none"} />
+                  {/* What an empty widget says is one of its settings. */}
+                  {hasNoRows && <MoreSettings config={selectedWidget.displayConfig} onChange={handleDisplayChange} />}
+                </div>
+              )}
           </div>
 
             {/* DSL Customizer — only the 3 widget types that have a DSL surface. */}

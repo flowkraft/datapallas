@@ -196,18 +196,12 @@
               "autoColumns": true,
               "pagination": true,
               "paginationSize": 25,
-              "theme": "modern",
-              "autoColumnsDefinitions": [
-                {
-                  "field": "product_id",
-                  "visible": false
-                },
-                {
-                  "field": "subcategory",
-                  "visible": false
-                }
-              ]
-            }
+              "theme": "modern"
+            },
+            "hiddenColumns": [
+              "product_id",
+              "subcategory"
+            ]
           }
         },
         "columns": null,

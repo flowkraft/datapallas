@@ -4,8 +4,8 @@ import java.util.Map;
 import java.util.LinkedHashMap;
 
 /**
- * Parsed Tabulator DSL result: per table, {@code { height, currency, clicksFilter, options, columns }} —
- * {@code options} being Tabulator's own table settings and each column headed by its {@code label}.
+ * Parsed Tabulator DSL result: per table, {@code { height, clicksFilter, currency, totals, hiddenColumns, columnOrder,
+ * options, columns }} — {@code options} being Tabulator's own table settings and each column headed by its {@code label}.
  */
 public class TabulatorOptions {
     private Map<String, Object> options = new LinkedHashMap<>();

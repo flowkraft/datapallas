@@ -95,6 +95,11 @@ export default function CanvasEditorPage({ params }: PageProps) {
       setRightOpen(false);
     }
   }, [selectedWidgetId]);
+  // The settings of a column stand in the panel: asking for them brings it back.
+  const openColumn = store.openColumn;
+  useEffect(() => {
+    if (openColumn) setRightOpen(true);
+  }, [openColumn]);
 
   useCanvasShortcuts({ onUndo: history.undo, onRedo: history.redo });
 

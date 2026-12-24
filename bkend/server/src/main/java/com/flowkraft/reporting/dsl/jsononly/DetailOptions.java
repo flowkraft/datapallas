@@ -15,6 +15,9 @@ public class DetailOptions {
     // Columns to hide from the per-row readout
     private List<String> hiddenColumns = new ArrayList<>();
 
+    // The columns that come first, in this order; the others follow in their own
+    private List<String> columnOrder = new ArrayList<>();
+
     // Which row of the result set to display (default: 0)
     private Integer rowIndex;
 
@@ -28,15 +31,14 @@ public class DetailOptions {
     // Per-column header label overrides
     private Map<String, String> columnTitles = new LinkedHashMap<>();
 
-    // When true, renders a small gear button next to each key; clicking it
-    // bubbles a `.rb-col-settings` click that the React wrapper catches.
-    private boolean interactive = false;
-
     // Named blocks for multi-component reports
     private Map<String, DetailOptions> namedOptions = new LinkedHashMap<>();
 
     public List<String> getHiddenColumns() { return hiddenColumns; }
     public void setHiddenColumns(List<String> hiddenColumns) { this.hiddenColumns = hiddenColumns; }
+
+    public List<String> getColumnOrder() { return columnOrder; }
+    public void setColumnOrder(List<String> columnOrder) { this.columnOrder = columnOrder; }
 
     public Integer getRowIndex() { return rowIndex; }
     public void setRowIndex(Integer rowIndex) { this.rowIndex = rowIndex; }
@@ -50,16 +52,13 @@ public class DetailOptions {
     public Map<String, String> getColumnTitles() { return columnTitles; }
     public void setColumnTitles(Map<String, String> columnTitles) { this.columnTitles = columnTitles; }
 
-    public boolean isInteractive() { return interactive; }
-    public void setInteractive(boolean interactive) { this.interactive = interactive; }
-
     public Map<String, DetailOptions> getNamedOptions() { return namedOptions; }
     public void setNamedOptions(Map<String, DetailOptions> namedOptions) { this.namedOptions = namedOptions; }
 
     /** How the cells of one column are written. */
     public static class ColumnFormat {
         // 'number', 'currency', 'percent' (0.34 is 34%), 'percent100' (34 is 34%), 'date', 'duration', 'coordinate',
-        // 'boolean', 'url', 'email', 'image', 'country', 'state' or 'raw' (as in the data)
+        // 'boolean', 'url', 'email', 'image', 'country' (the name of a code) or 'raw' (as in the data)
         private String format;
 
         // The currency of the 'currency' format, as an ISO code

@@ -4,8 +4,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { authorSizedColumns, COLUMN_CAP_PX, CUT_FLOOR_PX, shareWidths, writeFittedWidth } from './column-widths.ts';
-import { COLUMN_FLOOR_PX } from './table-extras.ts';
+import {
+  areLaidOutByAuthor, COLUMN_CAP_PX, COLUMN_FLOOR_PX, CUT_FLOOR_PX, isAuthorSized, shareWidths, withColumnFloor, writeFittedWidth,
+} from './column-widths.ts';
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
@@ -61,16 +62,28 @@ describe('table columns as wide as what they hold', () => {
     assert.equal(shareWidths([100], 0), null);
   });
 
-  test('a table the author sized or grouped is theirs; widths written here are not the author\'s', () => {
-    assert.equal(authorSizedColumns([{ field: 'a' }, { field: 'b' }]), false);
-    assert.equal(authorSizedColumns([{ field: 'a', width: 120 }]), true);
-    assert.equal(authorSizedColumns([{ field: 'a', widthGrow: 2 }]), true);
-    assert.equal(authorSizedColumns([{ title: 'Group', columns: [{ field: 'a' }] }]), true);
-    const def: Record<string, unknown> = { field: 'a' };
-    writeFittedWidth(def, 140);
-    assert.equal(def.width, 140);
-    assert.equal(authorSizedColumns([def]), false);
-    def.width = 200;
-    assert.equal(authorSizedColumns([def]), true, 'changed since: the author\'s again');
+  test('a table whose author shares its width out, or groups its columns, is theirs', () => {
+    assert.equal(areLaidOutByAuthor([{ field: 'a' }, { field: 'b', width: 120 }]), false);
+    assert.equal(areLaidOutByAuthor([{ field: 'a', widthGrow: 2 }]), true);
+    assert.equal(areLaidOutByAuthor([{ title: 'Group', columns: [{ field: 'a' }] }]), true);
+  });
+
+  test('a width the author gave is not one written here', () => {
+    const column: Record<string, unknown> = { field: 'a' };
+    assert.equal(isAuthorSized(column), false);
+    writeFittedWidth(column, 140);
+    assert.equal(column.width, 140);
+    assert.equal(isAuthorSized(column), false);
+    column.width = 200;
+    assert.equal(isAuthorSized(column), true, "changed since: the author's again");
+  });
+
+  test('no column is squeezed to two letters, unless its author says so', () => {
+    const options: Record<string, any> = { layout: 'fitColumns' };
+    withColumnFloor(options);
+    assert.deepEqual(options.columnDefaults, { minWidth: COLUMN_FLOOR_PX });
+    const own: Record<string, any> = { columnDefaults: { minWidth: 40, headerSort: false } };
+    withColumnFloor(own);
+    assert.deepEqual(own.columnDefaults, { minWidth: 40, headerSort: false });
   });
 });

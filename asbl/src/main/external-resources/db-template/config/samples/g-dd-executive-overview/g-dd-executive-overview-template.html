@@ -32,13 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
       flex: 1 1 auto;
       min-height: 0;
+      position: relative;
     }
     .rb-dashboard-root .value-card {
       container-type: inline-size;
@@ -193,9 +194,9 @@
     <div class="grid-item rb-divider-tile" style="grid-column: 1 / span 12; grid-row: 11 / span 1; background: transparent; border: none; padding: 0; display: flex; align-items: center;">
       <hr class="divider" style="width: 100%;" />
     </div>
-    <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 12 / span 3;">
+    <div class="grid-item rb-table-tile" style="grid-column: 1 / span 12; grid-row: 12 / span 3; min-height: 240px;">
       <div class="rb-tile-title" id="tileTitle-tabulator_dd01-table-off-target" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">KPIs against their targets</div>
-      <rb-tabulator report-id="g-dd-executive-overview" api-base-url="http://localhost:9090/api" component-id="tabulator_dd01-table-off-target"></rb-tabulator>
+      <rb-tabulator fill-height report-id="g-dd-executive-overview" api-base-url="http://localhost:9090/api" component-id="tabulator_dd01-table-off-target"></rb-tabulator>
     </div>
   </div>
 </div>

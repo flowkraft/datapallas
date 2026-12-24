@@ -5,7 +5,7 @@
 // Pure: a function that writes hands back a new Map, without the empty blocks a setting leaves behind when it goes.
 import type { TimeBucket } from "@/lib/stores/canvas-store";
 import type { ChartDataBlock, ChartDslOptions } from "./dsl-sync/chart-mapping";
-import { formatOfColumn, kindOfName, namesCount, namesGoal, numberIn, wordsOf } from "./number-format";
+import { formatOfColumn, namesCount, namesGoal, numberIn, wordsOf } from "./number-format";
 import type { ChartKind } from "./smart-defaults";
 import type { WidgetFacts } from "./widget-data";
 
@@ -236,20 +236,6 @@ export const innerTitleOf = (map: ChartMap): string => {
 };
 
 // ── What its numbers and its names are ──────────────────────────────────────
-
-/** A number of these is worked out from many, and their sum says nothing: an average, a price, a share, a rank. */
-const NO_PART = new Set([
-  "avg", "average", "mean", "median", "min", "minimum", "max", "maximum", "distinct", "unique", "aov", "arpu", "asp", "price", "score",
-  "rating", "ratio", "age", "rank", "running", "cumulative", "change", "moving", "per", "temperature", "discount",
-]);
-/** The parts of a whole: `share_pct`, and a sum or a count read as a percent of all. */
-const isPartOfWhole = (column: string) => wordsOf(column).includes("share") || /_(sum|count)_pct$/i.test(column);
-/** Do the numbers of a column add up to something, as amounts, counts and shares do? */
-export function addsUp(column: string): boolean {
-  if (wordsOf(column).some((w) => NO_PART.has(w))) return false;
-  const kind = kindOfName(column);
-  return kind === "share" ? isPartOfWhole(column) : kind !== "raw";
-}
 
 /** Is each number of a column a step from the one before, as `amount_sum_change` is? */
 export const isChange = (column: string): boolean => wordsOf(column).includes("change");

@@ -32,13 +32,14 @@
       padding: 16px;
       overflow: hidden;
     }
-    .rb-dashboard-root .rb-chart-tile {
+    .rb-dashboard-root .rb-chart-tile, .rb-dashboard-root .rb-table-tile {
       display: flex;
       flex-direction: column;
     }
-    .rb-dashboard-root .rb-chart-tile > rb-chart {
+    .rb-dashboard-root .rb-chart-tile > rb-chart, .rb-dashboard-root .rb-table-tile > rb-tabulator {
       flex: 1 1 auto;
       min-height: 0;
+      position: relative;
     }
     .rb-dashboard-root .value-card {
       container-type: inline-size;
@@ -186,9 +187,9 @@
       <div class="rb-tile-title" id="tileTitle-chart_dd21-chart-open-backlog-by-priority" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Open backlog by priority</div>
       <rb-chart fill-height report-id="g-dd-support-operations" api-base-url="http://localhost:9090/api" component-id="chart_dd21-chart-open-backlog-by-priority"></rb-chart>
     </div>
-    <div class="grid-item" style="grid-column: 1 / span 12; grid-row: 14 / span 5;">
+    <div class="grid-item rb-table-tile" style="grid-column: 1 / span 12; grid-row: 14 / span 5; min-height: 400px;">
       <div class="rb-tile-title" id="tileTitle-tabulator_dd21-table-open-urgent-and-high" style="font-size: 14px; font-weight: 600; margin: 0 0 2px 0;">Open urgent and high tickets</div>
-      <rb-tabulator report-id="g-dd-support-operations" api-base-url="http://localhost:9090/api" component-id="tabulator_dd21-table-open-urgent-and-high"></rb-tabulator>
+      <rb-tabulator fill-height report-id="g-dd-support-operations" api-base-url="http://localhost:9090/api" component-id="tabulator_dd21-table-open-urgent-and-high"></rb-tabulator>
     </div>
   </div>
 </div>

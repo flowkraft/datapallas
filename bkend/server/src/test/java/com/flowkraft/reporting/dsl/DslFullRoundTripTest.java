@@ -360,18 +360,18 @@ public class DslFullRoundTripTest {
                 .getNamedOptions().get("orders"), "a table's currency survives the round trip");
     }
 
-    /** #28: a table's totals, search, dragged columns and highlight rules survive the trip. */
+    /** A table's totals, its search, the columns it hides, their order and their highlights survive the trip. */
     @Test
-    public void roundTrip_tableTotalsSearchAndHighlights() throws Exception {
+    public void roundTrip_tableTotalsColumnsSearchAndHighlights() throws Exception {
         // The Map the Canvas's Display tab writes, as it hands it to the emitter.
         Map<String, Object> settings = new java.util.LinkedHashMap<>();
-        settings.put("rbTotals", true);
-        settings.put("movableColumns", true);
         settings.put("columnDefaults", Map.of("headerFilter", "input"));
-        settings.put("rbHighlights", List.of(Map.of("field", "total", "kind", "bars"),
-                                             Map.of("field", "n", "kind", "above", "value", 100, "color", "green")));
         settings.put("autoColumns", true);
-        Map<String, Object> table = Map.of("options", settings);
+        settings.put("initialSort", List.of(Map.of("column", "total", "dir", "desc")));
+        settings.put("autoColumnsDefinitions", List.of(Map.of("field", "total", "highlight", Map.of("kind", "bars"), "total", "avg"),
+                Map.of("field", "n", "highlight", Map.of("kind", "above", "value", 100, "color", "green"), "width", 120)));
+        Map<String, Object> table = Map.of("totals", true, "hiddenColumns", List.of("id"), "columnOrder", List.of("n", "total"),
+                "options", settings);
 
         String emitted = BlockFormEmitter.emitNamed("tabulator", "orders", table, BlockFormRules.TABULATOR);
         Map<String, Object> back = TabulatorOptionsParser.parseGroovyTabulatorDslCode(emitted).getNamedOptions().get("orders");

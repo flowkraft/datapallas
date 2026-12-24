@@ -216,7 +216,7 @@ tabulator {
             + AiPromptConstants.MULTI_COMPONENT_NOTE
             + """
 
-**Key settings:** at the top level of `tabulator('componentId') { }`: height, clicksFilter, `options { }` and `columns { }`. In `options { }`, any Tabulator table setting: pagination, paginationSize, layout (fitColumns/fitData/fitDataFill), theme, movableRows, selectableRows, groupBy, frozenRows, responsiveLayout. In each `column { }`: field, label (the heading), and any Tabulator column setting (sorter, formatter, headerFilter).
+**Key settings:** at the top level of `tabulator('componentId') { }`: height, clicksFilter, currency, totals, hiddenColumns, columnOrder, `options { }` and `columns { }`. In `options { }`, any Tabulator table setting: pagination, paginationSize, layout (fitColumns/fitData/fitDataFill), theme, movableRows, selectableRows, groupBy, frozenRows, responsiveLayout. In each `column { }`: field, label (the heading), and any Tabulator column setting (sorter, formatter, headerFilter).
 
 For full details: https://datapallas.com/docs/bi-analytics/web-components/datatables
 

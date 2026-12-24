@@ -11,12 +11,17 @@ export interface ConfigColumn {
   [setting: string]: unknown;
 }
 
-/** A table's config: `{ height, clicksFilter, currency, options, columns }`. */
+/** A table's config: what is its own, and Tabulator's `options` as they are. */
 export interface TabulatorConfig {
   height?: string | number;
   clicksFilter?: boolean;
   /** The currency of its money that names none. */
   currency?: string;
+  /** A row under the others with the total of each column that adds up. */
+  totals?: boolean;
+  hiddenColumns?: string[];
+  /** The columns that come first, in this order. */
+  columnOrder?: string[];
   options?: Record<string, unknown>;
   columns?: ConfigColumn[];
 }

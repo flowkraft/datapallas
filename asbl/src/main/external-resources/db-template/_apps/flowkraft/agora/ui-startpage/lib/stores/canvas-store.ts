@@ -320,6 +320,8 @@ export interface CanvasState {
   filterValues: Record<string, string>;
   filterVersion: number;
   selectedWidgetId: string | null;
+  /** The column of a table or a record whose settings stand in the panel. */
+  openColumn: { widgetId: string; field: string } | null;
   editMode: boolean;
   /** The reportId of the last successful "Save to DataPallas" export.
    *  null = never exported. Lives in its own DB column (not serialized into
@@ -345,6 +347,7 @@ const DEFAULT_STATE: CanvasState = {
   filterValues: {},
   filterVersion: 0,
   selectedWidgetId: null,
+  openColumn: null,
   editMode: true,
   exportedReportCode: null,
   exploreSelections: [],
@@ -362,8 +365,8 @@ export interface ExploreSelection {
 // --- Store ---
 
 interface CanvasActions {
-  // Accepts a persisted canvas shape, without what is kept per session (queryResults, schema): those start empty.
-  loadCanvas: (canvas: Omit<CanvasState, "queryResults" | "schema">) => void;
+  // Accepts a persisted canvas shape, without what is kept per session (queryResults, schema, openColumn): those start empty.
+  loadCanvas: (canvas: Omit<CanvasState, "queryResults" | "schema" | "openColumn">) => void;
   resetCanvas: () => void;
   setName: (name: string) => void;
   setDescription: (description: string) => void;
@@ -400,6 +403,8 @@ interface CanvasActions {
   /** The tables of a connection, once they are read: the columns of a widget are known before any of its rows is. */
   setSchema: (connectionId: string, info: SchemaInfo | null) => void;
   selectWidget: (id: string | null) => void;
+  /** Opens the settings of one column in the panel, or, with `null`, goes back to those of its widget. */
+  openColumnSettings: (widgetId: string, field: string | null) => void;
   setEditMode: (editMode: boolean) => void;
   updateLayout: (layouts: { i: string; x: number; y: number; w: number; h: number }[]) => void;
   setParametersConfig: (next: ParametersConfig) => void;
@@ -461,7 +466,7 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     // blank until a hard refresh wipes module state.
     clearWidgetExecCache();
     forgetFormer();
-    set({ ...canvas, queryResults: {}, schema: null, selectedWidgetId: null, editMode: true });
+    set({ ...canvas, queryResults: {}, schema: null, selectedWidgetId: null, openColumn: null, editMode: true });
   },
 
   resetCanvas: () => set({ ...DEFAULT_STATE }),
@@ -690,7 +695,9 @@ export const useCanvasStore = create<CanvasState & CanvasActions>((set, get) => 
     });
   },
 
-  selectWidget: (id) => set({ selectedWidgetId: id }),
+  selectWidget: (id) => set({ selectedWidgetId: id, ...(get().openColumn?.widgetId === id ? {} : { openColumn: null }) }),
+
+  openColumnSettings: (widgetId, field) => set({ selectedWidgetId: widgetId, openColumn: field === null ? null : { widgetId, field } }),
 
   setEditMode: (editMode) => set({ editMode }),
 
