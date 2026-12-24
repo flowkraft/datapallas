@@ -48,11 +48,11 @@ python3 <skill directory>/scripts/canvases.py cube-sql <cubeId> --connection <co
 
 The widget types, the fields of a widget and the settings of each kind change with the Agora, so I keep no list of them.
 Before I write a widget or a setting I read, as they are today, in `/datapallas/_apps/flowkraft/agora/ui-startpage/`:
-- `lib/stores/canvas-store.ts`: the types. Which widget types exist, what a widget, a data source, a visual query, a
+- `lib/stores/`, the canvas's store: the types. Which widget types exist, what a widget, a data source, a visual query, a
   parameter and the dashboard settings hold, and which values are allowed. They leave one thing open: `displayConfig`,
   the settings of a widget.
-- `components/explore-data/`: those settings, their names and their values. The panel writes them (`ConfigPanel.tsx`,
-  `config-panels/`), the widget reads them (`widgets/`).
+- `components/explore-data/`: those settings, their names and their values. The panel writes them (the
+  configuration panel and its `config-panels/`), the widget reads them (`widgets/`).
 - `lib/explore-data/`: the rules behind them: what each kind of widget starts with, how the page reads a result's columns
   and picks a widget and a chart (`smart-defaults/`), a column's own title and format.
 

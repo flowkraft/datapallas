@@ -10,7 +10,7 @@ Step 3 and step 4 of the method. A **kind** is what a table *is* to the business
 4. **A table can be two kinds** (an orders table is transactions and also carries fulfilment dates). I list both and let the second be a second dashboard.
 5. **When nothing fits,** the table is probably reference data (a lookup of countries, categories, departments): an entity that lends its names to the others, not a dashboard of its own. Or it is a data-modelling problem: no date and no key means there is nothing to count over time. I say that plainly.
 
-A demo holds about 14 widgets, so it is never a kind's whole list of possible cards: it is one person's page. What the data supports beyond it goes to "also possible".
+A demo is one person's page, never a kind's whole list of possible cards. What the data supports beyond it goes to "also possible".
 
 ---
 

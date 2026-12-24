@@ -26,7 +26,7 @@ canvas cannot do, or for a power user who wants full control from the start.
 The user never has to face a blank editor. Next to each one (SQL, a script, a widget's options as code, a report's
 tabs, a cube) a **Hey AI, Help Me…** button drafts the code against the live schema. I name the button and hand the
 user a ready prompt with their own table and column names. The prompts the canvas's buttons build are in its source
-(`lib/explore-data/ai-prompt-builder.ts`), so I write mine in the same shape. When I paste code myself, I still mention
+(`lib/explore-data/`), so I write mine in the same shape. When I paste code myself, I still mention
 the button.
 
 ## Getting to the canvas

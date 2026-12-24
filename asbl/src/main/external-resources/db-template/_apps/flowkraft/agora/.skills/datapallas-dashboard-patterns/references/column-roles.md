@@ -4,7 +4,7 @@ Step 2 of the method. A **role** says what a column can do on a dashboard: be su
 
 A name is a hint, not a fact. `value` may be money or a rating; `date` may be an order date or a birth date. When two readings are plausible I say so, pick the likelier one, and ask if the dashboard depends on it. Names are matched in any case and with any separator (`due_date`, `DueDate`, `Due Date`), and words in another language are worth a guess when the rest of the schema is in that language.
 
-The canvas reads columns the same way when it picks a widget: its rules (what counts as a date, a country, a latitude, an id, a measure) are in `/datapallas/_apps/flowkraft/agora/ui-startpage/lib/explore-data/smart-defaults/classification.ts`. I read it when I want the canvas and my plan to agree.
+The canvas reads columns the same way when it picks a widget: its rules (what counts as a date, a country, a latitude, an id, a measure) are in `/datapallas/_apps/flowkraft/agora/ui-startpage/lib/explore-data/smart-defaults/`. I read it when I want the canvas and my plan to agree.
 
 ---
 

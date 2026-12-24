@@ -10,8 +10,7 @@ user, and it says what is on their screen at that moment, so I know what "this" 
 Agora window's tab and what it shows (a Kanban card, a plan and its slide), the page behind the window and what that
 page says about itself (a canvas: its widgets and what each one shows now), and the errors the browser saw on the
 page. A page that says nothing more is named by its address only. When I need the exact meaning of a part, its source
-is `/datapallas/_apps/flowkraft/agora/ui-startpage/lib/hub-window/lookingAt.ts` (the errors: `pageProblems.ts`
-next to it).
+is in `/datapallas/_apps/flowkraft/agora/ui-startpage/lib/hub-window/`.
 
 ## The browser's errors are for me, not news for the user
 

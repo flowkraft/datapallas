@@ -59,7 +59,7 @@ but it is an **example, not the deliverable**: the deliverable is the user's own
 - `/datapallas/_apps/flowkraft/xx-custom/_examples/_shared-db/`: where the portals keep their database files, which
   the backend opens directly.
 - `/datapallas/_apps/flowkraft/xx-custom/_examples/xx-e2e-testing-playwright/`: an app's browser tests, run in their
-  own container (its `README.md` says how); `tests/billing-portal.spec.ts` drives either portal.
+  own container (its `README.md` says how); one spec in its `tests/` drives either portal.
 - **Each seed's header comment is the recipe:** what one run does, step by step, and what to change when the app
   is copied (`APP_ID`, `BASE_PATH`, and for the backend the depth of its relative mounts).
 
@@ -120,20 +120,18 @@ every seed copies it.
 
 ## Security I always build in (the examples already do: I copy how)
 
-The definitive statement is `runSecurityScenarios(page, baseUrl)` in
-`/datapallas/_apps/flowkraft/xx-custom/_examples/xx-e2e-testing-playwright/tests/billing-portal.spec.ts`. Each
-check in it exists because that hole was once real. I build the user's app so it would pass, whether or not anyone
-runs it.
+The definitive statement is the security part of the billing portal's browser tests, in
+`/datapallas/_apps/flowkraft/xx-custom/_examples/xx-e2e-testing-playwright/tests/`. Each check in it exists because
+that hole was once real. I build the user's app so it would pass, whether or not anyone runs it. How my stack does
+each point below I read in its example's `overrides/`, as it is today.
 
 - **Deny by default, ownership in the query.** Every private route needs a session, deep links included; a
-  forgotten controller is not public (the Grails `AuthInterceptor`). A user sees only their own rows because
-  ownership is in the `WHERE` clause (the Next `lib/db/scoped.ts`): a guessable id must refuse someone else's row;
-  a row missing from a list is no defence.
-- **The role is checked on the server.** No customer reaches the admin pages: a server-side check (Next
-  `requireAdmin()` in `lib/actions.ts`; the Grails interceptor), never only a hidden menu. A middleware is a
-  convenience, not the boundary.
-- **A session nobody can forge.** A signed cookie (Next `lib/session.ts`, HMAC) or a server-side session (Grails):
-  pasting `{"role":"ADMIN"}` into a cookie must do nothing.
+  forgotten controller is not public. A user sees only their own rows because ownership is in the `WHERE` clause: a
+  guessable id must refuse someone else's row; a row missing from a list is no defence.
+- **The role is checked on the server.** No customer reaches the admin pages: a check on the server for each of them
+  and for each action, never only a hidden menu. In Next.js a middleware is a convenience, not the boundary.
+- **A session nobody can forge.** A signed cookie or a session kept on the server: pasting `{"role":"ADMIN"}` into a
+  cookie must do nothing.
 - **A change checks ownership or a capability token, never a bare id.** Paying without signing in works through a
   per-document token, like a checkout link; an anonymous request with someone else's id changes nothing, and the
   public token page shows no session.
@@ -143,9 +141,9 @@ runs it.
 
 ## Tests: already set up; I read them, I rarely write them
 
-`tests/billing-portal.spec.ts` says what "done" means more precisely than prose. Every example seed copies the
+The billing portal's spec says what "done" means more precisely than prose. Every example seed copies the
 Playwright project to `/datapallas/_apps/flowkraft/xx-custom/xx-e2e-testing-playwright/` the first time (never over
 an existing one), so the user owns it; it needs only Docker, and `BASE_URL` picks the app under test (its
 `README.md` has the commands and the screenshot helper). I write `*.spec.ts` files only when the user asks for
-tests; then I follow `billing-portal.spec.ts`: one spec for every stack, elements found by id, and assertions that
+tests; then I follow the billing portal's: one spec for every stack, elements found by id, and assertions that
 re-read the data rather than trust a success message.
