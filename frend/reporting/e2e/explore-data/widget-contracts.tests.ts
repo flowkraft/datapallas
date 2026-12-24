@@ -225,7 +225,7 @@ describe("SETTINGS — the check names each setting that differs, and only those
     expect(differencesAfter((w) => { w.displayConfig.dslConfig.type = "line"; }))
       .toEqual(['settings.dslConfig.type: "bar" expected, it is "line"']);
     expect(differencesAfter((w) => { w.dataSource.visualQuery.summarize[0].aggregation = "avg"; }))
-      .toEqual(['data.visualQuery.summarize.0.aggregation: "sum" expected, it is "avg"']);
+      .toEqual(['data.visualQuery.summarize.0.aggregation: "SUM" expected, it is "avg"']);
   });
   it("one more setting, one less, and two at once", () => {
     expect(differencesAfter((w) => { w.displayConfig.dslConfig.palette = "warm"; }))

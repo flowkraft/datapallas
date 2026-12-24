@@ -2,7 +2,7 @@
 import type { ContractControl, LeftOut, WidgetState } from "./form";
 
 const HIDE_ALL: ContractControl = { id: "btnHideAllColumns", label: "Columns", why: "Hides all but one: of many columns a reader often needs three, and three clicks show them." };
-const COLUMNS: ContractControl[] = [
+export const COLUMNS: ContractControl[] = [
   { id: "dragColumn-*", label: "Columns", why: "The order people read in is the owner's, not the database's. Dragging a header does the same." },
   { id: "btnEditColumn-*", label: "Columns", why: "Opens a column: its title, its format. The name of the column is what a person clicks to change that column." },
 ];
@@ -21,7 +21,9 @@ export const AROUND_THE_TILE: ContractControl[] = [
   { id: "inputWidgetSubtitle", label: "Subtitle", why: "Room for the period or the source, under the title." },
   { id: "inputNoDataMessage", label: "When there is no data, say", why: "An empty tile can say why it is empty in the owner's own words." },
 ];
-const MORE = [PAGES, SEARCH, THEME, FILTER, ...AROUND_THE_TILE];
+/** What waits under "More options" while nobody knows yet how many rows there are. */
+export const MORE_BEFORE_THE_ROWS = [SEARCH, THEME, FILTER, ...AROUND_THE_TILE];
+const MORE = [PAGES, ...MORE_BEFORE_THE_ROWS];
 
 const CHOSEN_IN_DATA: LeftOut = { what: "Which columns are shown", why: "They are clicked in the Data tab, where the table names them. Two places for one choice would each hide what the other shows." };
 const LEFT_OUT: LeftOut[] = [
@@ -37,7 +39,7 @@ export const TABLE_STATES: WidgetState[] = [
     name: "Table: raw rows",
     widget: "tabulator",
     question: { table: "dash_demo.products" },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     shows: "The products as they are stored: names a person reads, dates and amounts written as such, numbers on the right.",
     widgetSays: ["Launch date", "Unit cost", "$"],
     visible: [...COLUMNS, TITLE, CURRENCY],
@@ -54,10 +56,10 @@ export const TABLE_STATES: WidgetState[] = [
     widget: "tabulator",
     question: {
       table: "dash_demo.orders",
-      summarize: [{ aggregation: "count", field: "*" }, { aggregation: "sum", field: "total_amount" }],
+      summarize: [{ aggregation: "COUNT", field: "*" }, { aggregation: "SUM", field: "total_amount" }],
       groupBy: ["channel", "status"],
     },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     shows: "One line for each channel and status, always in the same order, with the orders and their amount.",
     widgetSays: ["Channel", "Total amount", "$"],
     visible: [...COLUMNS, TITLE, CURRENCY, TOTALS],
@@ -71,10 +73,10 @@ export const TABLE_STATES: WidgetState[] = [
     widget: "tabulator",
     question: {
       table: "dash_demo.orders",
-      summarize: [{ aggregation: "sum", field: "total_amount" }, { aggregation: "avg", field: "total_amount" }],
+      summarize: [{ aggregation: "SUM", field: "total_amount" }, { aggregation: "AVG", field: "total_amount" }],
       groupBy: ["channel"],
     },
-    settings: { dslConfig: { currency: "USD", totals: true, options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { totals: true, options: { layout: "fitColumns", autoColumns: true } } },
     shows: "The total of the amounts under their column, and none under the averages: averages do not add up.",
     widgetSays: ["Total amount", "$66,080,882.34"],
     visible: [...COLUMNS, TITLE, CURRENCY, TOTALS],
@@ -87,7 +89,7 @@ export const TABLE_STATES: WidgetState[] = [
     name: "Table: one row",
     widget: "tabulator",
     question: { sql: "SELECT COUNT(*) AS orders, SUM(total_amount) AS revenue, MAX(order_ts) AS last_order FROM dash_demo.orders" },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     shows: "Its one row, and nothing around it that is for many.",
     widgetSays: ["Orders", "24,000", "Last order"],
     visible: [...OWN_COLUMNS, TITLE, CURRENCY],
@@ -117,7 +119,7 @@ export const TABLE_STATES: WidgetState[] = [
     name: "Table: very many rows",
     widget: "tabulator",
     question: { table: "dash_demo.orders" },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     shows: "The first 500 of 24,000 orders, and that these are not all.",
     widgetSays: ["First 500 rows", "Raise the limit"],
     visible: [...COLUMNS, TITLE, CURRENCY, TOTALS],
@@ -130,7 +132,7 @@ export const TABLE_STATES: WidgetState[] = [
     name: "Table: very many columns",
     widget: "tabulator",
     question: { sql: "SELECT o.*, c.name AS customer, c.segment, c.signup_date, c.credit_limit, c.payment_terms_days FROM dash_demo.orders o JOIN dash_demo.customers c ON c.customer_id = o.customer_id ORDER BY o.order_id LIMIT 100" },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     shows: "Columns that keep a width a person can read and scroll sideways, instead of all squeezed into the tile.",
     widgetSays: ["Order ID", "Customer ID"],
     visible: [HIDE_ALL, FIND, ...OWN_COLUMNS, TITLE, CURRENCY, TOTALS],
@@ -165,8 +167,8 @@ export const TABLE_COLUMN_STATES: WidgetState[] = [
     id: "table-column-number",
     name: "Table: the settings of a column of numbers",
     widget: "tabulator",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "count", field: "*" }, { aggregation: "sum", field: "total_amount" }], groupBy: ["channel"] },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "COUNT", field: "*" }, { aggregation: "SUM", field: "total_amount" }], groupBy: ["channel"] },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     column: "total_amount_sum",
     shows: "The table, and beside it everything about its amounts in one place.",
     widgetSays: ["Total amount", "$"],
@@ -182,9 +184,9 @@ export const TABLE_COLUMN_STATES: WidgetState[] = [
     id: "table-column-highlight",
     name: "Table: a column with its high numbers highlighted",
     widget: "tabulator",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }], groupBy: ["country_code"] },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["country_code"] },
     settings: {
-      dslConfig: { currency: "USD", totals: true, options: { layout: "fitColumns", autoColumns: true } },
+      dslConfig: { totals: true, options: { layout: "fitColumns", autoColumns: true } },
       columnSettings: { total_amount_sum: { highlight: { kind: "above" } } },
     },
     column: "total_amount_sum",
@@ -205,7 +207,7 @@ export const TABLE_COLUMN_STATES: WidgetState[] = [
     name: "Table: the settings of a column of dates",
     widget: "tabulator",
     question: { table: "dash_demo.products" },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     column: "launch_date",
     shows: "The table, and beside it the ways to write its dates, each as this very date would look.",
     widgetSays: ["Launch date"],
@@ -219,7 +221,7 @@ export const TABLE_COLUMN_STATES: WidgetState[] = [
     name: "Table: the settings of a column of words",
     widget: "tabulator",
     question: { table: "dash_demo.products" },
-    settings: { dslConfig: { currency: "USD", options: { layout: "fitColumns", autoColumns: true } } },
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
     column: "name",
     shows: "The table, and beside it the two things to say about words: what they are called and whether they are a link.",
     widgetSays: ["Name"],

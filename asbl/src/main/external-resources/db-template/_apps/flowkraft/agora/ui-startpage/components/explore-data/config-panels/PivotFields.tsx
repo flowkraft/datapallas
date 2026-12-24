@@ -5,7 +5,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
-  type CollisionDetection, type DragMoveEvent,
+  type CollisionDetection, type DragMoveEvent, type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import { IconGripVertical } from "@/components/shared/Icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -27,6 +27,12 @@ const listUnder: CollisionDetection = (args) => {
   return under.length > 0 ? under : rectIntersection(args);
 };
 
+/** With the keys: one line up or down at a time, and a little more, so that it is past the middle of the next one. */
+const oneLine: KeyboardCoordinateGetter = (e, { currentCoordinates: { x, y }, context: { draggingNodeRect } }) => {
+  const line = (draggingNodeRect?.height ?? 24) + 3;
+  return e.code === "ArrowDown" ? { x, y: y + line } : e.code === "ArrowUp" ? { x, y: y - line } : undefined;
+};
+
 interface PivotFieldsProps {
   lists: PivotLists;
   title: (field: string) => string;
@@ -41,7 +47,7 @@ interface PivotFieldsProps {
 }
 
 export function PivotFields({ lists, title, hasMore, offers, notes, onChange, onOpen }: PivotFieldsProps) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: oneLine }));
   const [dragged, setDragged] = useState<string | null>(null);
   const [target, setTarget] = useState<{ zone: Zone; at: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);

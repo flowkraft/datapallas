@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 // lucide-react removed
 import dynamic from "next/dynamic";
 import { EditorView } from "@codemirror/view";
+import { useEscape } from "@/lib/hooks/use-escape";
 
 // The editor's input is #dslExampleInput, as the Finetune editors' are #sqlEditorInput / #scriptEditorInput.
 const DSL_EXAMPLE_INPUT = [EditorView.contentAttributes.of({ id: "dslExampleInput" })];
@@ -35,13 +36,14 @@ export function DslExampleDialog({ open, onClose, componentType, example }: DslE
     setTimeout(() => setCopied(false), 2000);
   }, [example]);
 
+  useEscape(open, onClose);
   if (!open) return null;
 
   const title = EXAMPLE_TITLES[componentType] ?? `${componentType} DSL Example`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-      <div className="relative w-full max-w-2xl bg-base-100 border border-base-300 rounded-xl shadow-xl flex flex-col max-h-[90vh]">
+      <div role="dialog" aria-modal="true" aria-label={title} className="relative w-full max-w-2xl bg-base-100 border border-base-300 rounded-xl shadow-xl flex flex-col max-h-[90vh]">
 
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-base-300 shrink-0">

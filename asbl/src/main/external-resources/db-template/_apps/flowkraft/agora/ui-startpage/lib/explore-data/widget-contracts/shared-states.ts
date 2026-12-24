@@ -1,5 +1,6 @@
 // What a widget says and offers while it has nothing to draw, whatever its type, and the three that ask no data: a text, a line, a web page.
 import type { ContractControl, Trap, WidgetState } from "./form";
+import { COLUMNS, MORE_BEFORE_THE_ROWS } from "./table-states";
 
 const TITLE: ContractControl = { id: "inputWidgetTitle", label: "Title", why: "It names what the widget is about, and that is known before its data is there." };
 const NOTHING_TO_SET: Trap[] = [{ what: "Settings of a drawing", why: "Nobody can judge a color or a legend that is not there.", control: "btnMoreOptions" }];
@@ -21,13 +22,14 @@ const FRAME_LEFT_OUT = [
 
 export const SHARED_STATES: WidgetState[] = [
   {
-    id: "any-no-data-chosen",
-    name: "Any widget: no data chosen",
-    widget: "chart",
+    id: "any-query-not-written",
+    name: "Any widget: its query is not written yet",
+    widget: "tabulator",
     isShared: true,
+    question: { sql: "" },
     settings: {},
-    shows: "That its data is to be picked, and where.",
-    widgetSays: ["Pick its data in the panel on the right"],
+    shows: "That its query is to be written, and where.",
+    widgetSays: ["Write your SQL in the panel on the right"],
     visible: [TITLE],
     moreOptions: [],
     leftOut: [HOW_IT_LOOKS],
@@ -52,22 +54,22 @@ export const SHARED_STATES: WidgetState[] = [
     name: "Any widget: a slow answer",
     widget: "tabulator",
     isShared: true,
-    question: { sql: "SELECT channel, COUNT(*) AS orders FROM dash_demo.orders WHERE LENGTH(channel) > 3 GROUP BY channel" },
+    question: { table: "dash_demo.web_sessions" },
     answer: "slow",
-    settings: {},
-    shows: "That it waits. After five seconds also for what, and that the rest of the canvas can be used meanwhile.",
+    settings: { dslConfig: { options: { layout: "fitColumns", autoColumns: true } } },
+    shows: "That it waits. After five seconds also for what, and that the rest of the canvas can be used meanwhile. The columns are known from the table, so its settings are there already and nothing moves when the answer comes.",
     widgetSays: ["Still waiting for the database"],
-    visible: [TITLE],
-    moreOptions: [],
-    leftOut: [HOW_IT_LOOKS],
-    traps: NOTHING_TO_SET,
+    visible: [...COLUMNS, TITLE],
+    moreOptions: MORE_BEFORE_THE_ROWS,
+    leftOut: [{ what: "Rows per page", why: "Nobody knows yet how many rows there are." }],
+    traps: [{ what: "Rows per page", why: "It would be a guess about rows that are not here.", control: "inputTabulatorPageSize" }],
   },
   {
     id: "any-no-answer",
     name: "Any widget: the database does not answer",
     widget: "chart",
     isShared: true,
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }], groupBy: ["channel"] },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["channel"] },
     answer: "failed",
     settings: { dslConfig: { type: "bar", data: { datasets: [{ field: "total_amount_sum" }], labelField: "channel" }, sort: "largest" } },
     shows: "That nobody answered, what that may mean, and the one thing to do about it from here. The question is not blamed.",
@@ -96,7 +98,7 @@ export const SHARED_STATES: WidgetState[] = [
     name: "Any widget: a column is gone from its table",
     widget: "chart",
     isShared: true,
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }], groupBy: ["sales_region"] },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["sales_region"] },
     settings: { dslConfig: { type: "bar", data: { datasets: [{ field: "total_amount_sum" }] } } },
     shows: "Which column of which table is gone, and one click that takes it out of the question.",
     widgetSays: ["The table “orders” has no column “sales_region” any more", "Take it out"],

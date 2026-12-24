@@ -71,8 +71,10 @@ export interface WidgetState {
   shows: string;
   /** Words that are on the widget. */
   widgetSays?: string[];
-  /** The answer the sample cannot give; the page makes it up. */
+  /** The answer the sample cannot give; the page and the spec make it up. */
   answer?: "slow" | "failed" | "empty";
+  /** Nothing comes from outside: a map has no streets. Made up too. */
+  noInternet?: true;
   /** What a person sees at once, in this order, the most often changed first. */
   visible: ContractControl[];
   /** What waits under "More options", in this order. Short too. */
@@ -90,11 +92,12 @@ export function dataSourceOf(question: Question | undefined): DataSource | null 
   if ("sql" in question) return { mode: "sql", sql: question.sql, executeVersion: 1 };
   if ("cube" in question) {
     const { cube, dimensions, measures, granularities = {} } = question;
+    const asks = dimensions.length + measures.length > 0;
     return {
       mode: "visual",
       visualQuery: {
         kind: "cube", cubeId: cube, table: "", filters: [], summarize: [], groupBy: [], sort: [],
-        cubeSelection: { dimensions, measures, segments: [], filters: [], granularities, order: [], limit: null },
+        ...(asks ? { cubeSelection: { dimensions, measures, segments: [], filters: [], granularities, order: [], limit: null } } : {}),
       },
     };
   }

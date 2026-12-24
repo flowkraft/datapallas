@@ -18,7 +18,7 @@ const LEFT_OUT: LeftOut[] = [
   { what: "The color of the bar", why: "It has the main color of the page, as every tile.", code: "color" },
   { what: "Red, yellow and green", why: "Half of the goal is bad news in December and good news in June: the bar does not judge. A Gauge has ranges for it." },
 ];
-const COUNT = { table: "dash_demo.orders", summarize: [{ aggregation: "count", field: "*" }] };
+const COUNT = { table: "dash_demo.orders", summarize: [{ aggregation: "COUNT", field: "*" }] };
 const RATE = { sql: "SELECT AVG(CASE WHEN status = 'completed' THEN 1.0 ELSE 0.0 END) AS completed_rate FROM dash_demo.orders" };
 
 export const PROGRESS_STATES: WidgetState[] = [
@@ -39,7 +39,7 @@ export const PROGRESS_STATES: WidgetState[] = [
     id: "progress-toward-a-goal",
     name: "Progress: on the way to a goal",
     widget: "progress",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }] },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }] },
     settings: { field: "total_amount_sum", format: "currency", currency: "USD", decimals: 0, goal: 5000000 },
     shows: "The total, its goal beside it, how much of it that is, and a bar in one color.",
     widgetSays: ["Total amount", "of $5,000,000", "%"],

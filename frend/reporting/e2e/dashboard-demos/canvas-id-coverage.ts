@@ -53,6 +53,7 @@ const EXCLUDED_UI = ['SlicerConfig.tsx', 'SlicerWidget.tsx'];
 /** The e2e code that reaches the Canvas: existing specs (who they are is in the row), and Phase C's. */
 const TEST_FILES = [
   'specs/features/canvas-mechanics.spec.ts',
+  'specs/features/canvas-human-interactions-feel-just-right-nomore-noless.spec.ts',
   'specs/features/canvas-dashboard-demos.spec.ts',
   'specs/areas/dashboard-demos.spec.ts',
   'specs/features/explore-data-use-cases.spec.ts',
@@ -62,6 +63,8 @@ const TEST_FILES = [
 ];
 const HELPER_FILES = [
   'helpers/explore-data-test-helper.ts',
+  'helpers/just-right-helper.ts',
+  'helpers/just-right-stories.ts',
   'helpers/dashboard-demos-test-helper.ts',
   'helpers/dashboard-test-helper.ts',
   'helpers/dashboard-demos/recipe-runner.ts',

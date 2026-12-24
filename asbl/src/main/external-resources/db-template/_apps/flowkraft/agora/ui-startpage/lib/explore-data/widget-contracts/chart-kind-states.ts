@@ -36,7 +36,7 @@ export const CHART_KIND_STATES: WidgetState[] = [
     id: "donut-many-names",
     name: "Donut chart: more names than slices",
     widget: "chart",
-    question: { table: "dash_demo.products", summarize: [{ aggregation: "count", field: "*" }], groupBy: ["subcategory"] },
+    question: { table: "dash_demo.products", summarize: [{ aggregation: "COUNT", field: "*" }], groupBy: ["subcategory"] },
     settings: { dslConfig: { type: "doughnut", data: by("subcategory", "count"), sort: "largest", topN: 7 } },
     shows: "The seven largest, and all the others as one grey slice: the ring is still the whole.",
     widgetSays: ["Count by subcategory"],

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/hooks/use-escape";
 import { useCanvasStore, type Widget } from "@/lib/stores/canvas-store";
 import { executeQuery } from "@/lib/rb-api";
 import { extractParamTypes } from "@/lib/explore-data/sql-builder";
@@ -129,11 +130,7 @@ export function DrillRowsPanel({ drill, onClose }: { drill: DrillRows | null; on
     panel.truncated = drill.truncated;
   }, [drill]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closing.current(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  useEscape(drill !== null, onClose);
 
   useEffect(() => {
     if (drill) return;

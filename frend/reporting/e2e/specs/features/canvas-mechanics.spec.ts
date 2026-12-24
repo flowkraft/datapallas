@@ -1,8 +1,13 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 // canvas-mechanics.spec.ts
-// One dedicated test per Canvas capability no Dashboard Demo exercises (M01–M31 and what the id
-// coverage added after them), and one test that proves every defect fixed in TODO 5e (D01)
-// (Phase C, section 9.7).
+// Each capability of the Canvas WORKS: one dedicated test per capability no Dashboard Demo exercises
+// (M01–M31 and what the id coverage added after them), and one test that proves every defect fixed in
+// TODO 5e (D01) (Phase C, section 9.7).
+//
+// Why it is not enough by itself: a capability can work behind a panel nobody would want. Whether a
+// person sees the right settings at the right time, no more and no less, and cannot get stuck, is what
+// `canvas-human-interactions-feel-just-right-nomore-noless.spec.ts` proves, state by state. A new
+// capability gets its test here; a new state of a widget gets its contract, which that spec reads.
 //
 // Each test is independent: it makes its own canvas (`E2E mech Mnn <name>`) on the shipped DuckDB
 // connection over `dash_demo`, never reads another test's canvas, and takes its canvas, and any
@@ -2731,7 +2736,7 @@ test('(canvas mechanics) M28 a web page on the dashboard: its address, its title
   }
 });
 
-test('(canvas mechanics) M29 Escape to deselect', async () => {
+test('(canvas mechanics) M29 Escape closes what is open, and only then unselects; Delete never reaches the widget behind', async () => {
   test.setTimeout(Constants.DELAY_FIVE_THOUSANDS_SECONDS);
   await withFreshCanvas(page, 'E2E mech M29 Escape', async () => {
     await addTableToCanvas(page, 'dash_demo.geo_cities');
@@ -2752,6 +2757,24 @@ test('(canvas mechanics) M29 Escape to deselect', async () => {
     await page.keyboard.press('Escape');
     await expect(page.locator('#dlgFilterBarConfig'), 'the dialog closed').toHaveCount(0);
     await expect(page.locator('#configPanel'), 'the selection stayed').toBeVisible();
+
+    // − A list of the panel, closed with Escape: the panel stays, however often it is pressed there.
+    const slicer = await addSlicer(page, 'dash_demo.orders', 'channel');
+    await page.locator('#btnSlicerStart').click();
+    await expect(page.locator('#itemSlicerStart-web')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#itemSlicerStart-web'), 'the list closed').toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#selectSlicerField'), 'the slicer is still selected').toBeVisible();
+
+    // − Delete on a button of the panel, or while a dialog is open, takes no widget away.
+    await page.keyboard.press('Delete');
+    await page.locator('#btnPublishDashboard').click();
+    await page.locator('#dlgExportDialog').waitFor({ state: 'visible', timeout: 5_000 });
+    await page.keyboard.press('Delete');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#dlgExportDialog'), 'the dialog closed').toHaveCount(0);
+    await expect(page.locator(`#widgetActive[data-widget-id="${slicer}"]`), 'the slicer is there, and selected').toHaveCount(1);
   });
 });
 

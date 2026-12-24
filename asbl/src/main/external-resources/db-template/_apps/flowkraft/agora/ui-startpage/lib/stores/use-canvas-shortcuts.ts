@@ -6,6 +6,9 @@ interface ShortcutHandlers {
   onRedo: () => void;
 }
 
+/** Where a key is meant for what is there, and not for the widget behind it. */
+const NOT_THE_CANVAS = '#configPanel, [role="dialog"]';
+
 export function useCanvasShortcuts({ onUndo, onRedo }: ShortcutHandlers) {
   const { editMode, selectedWidgetId, removeWidget, selectWidget } = useCanvasStore();
 
@@ -21,17 +24,18 @@ export function useCanvasShortcuts({ onUndo, onRedo }: ShortcutHandlers) {
       // or contenteditable on the inner content area.
       if (el?.closest?.(".cm-editor")) return;
       if (el?.isContentEditable) return;
+      const isElsewhere = !!el?.closest?.(NOT_THE_CANVAS) || !!document.querySelector('[aria-modal="true"]');
 
       // Delete — remove selected widget
-      if ((e.key === "Delete" || e.key === "Backspace") && editMode && selectedWidgetId) {
+      if ((e.key === "Delete" || e.key === "Backspace") && editMode && selectedWidgetId && !isElsewhere) {
         e.preventDefault();
         removeWidget(selectedWidgetId);
       }
 
-      // Escape — deselect widget
-      if (e.key === "Escape" && selectedWidgetId) {
-        e.preventDefault();
-        selectWidget(null);
+      // Escape — deselect widget. First it closes what is open, a list of the panel or the rows behind a number, and
+      // whoever used it for that says so: hence after everybody had the key.
+      if (e.key === "Escape" && selectedWidgetId && !isElsewhere) {
+        setTimeout(() => { if (!e.defaultPrevented) selectWidget(null); });
       }
 
       // Ctrl+Z — undo

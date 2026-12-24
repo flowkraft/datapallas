@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useEscape } from "@/lib/hooks/use-escape";
 import { useCanvasStore, type ParamChoice, type ParamMeta } from "@/lib/stores/canvas-store";
 import { asDayOrMoment, optionsUses } from "@/lib/explore-data/filter-values";
 import { fetchDslExample } from "@/lib/explore-data/ai-prompt-builder";
@@ -110,13 +111,7 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
   const textStandsFor = useRef<string | null>(null);
   const parseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Close on Escape
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  useEscape(open, onClose);
 
   // The text is written from the parameters when it is opened, and again when they are changed in the form above.
   const paramsJson = JSON.stringify(params);
@@ -190,6 +185,9 @@ export function FilterBarConfigPanel({ open, onClose }: FilterBarConfigPanelProp
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
         <div
           id="dlgFilterBarConfig"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Dashboard filters"
           className="pointer-events-auto bg-base-100 border border-base-300 ring-1 ring-border/60 rounded-xl shadow-2xl w-full max-w-xl max-h-[85vh] flex flex-col"
           onClick={(e) => e.stopPropagation()}
         >

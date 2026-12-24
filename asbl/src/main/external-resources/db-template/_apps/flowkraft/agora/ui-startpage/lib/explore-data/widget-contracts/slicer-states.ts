@@ -22,6 +22,18 @@ const NO_QUESTION = { what: "The clicks of a question", why: "A slicer lists one
 
 export const SLICER_STATES: WidgetState[] = [
   {
+    id: "slicer-just-added",
+    name: "Slicer: no table picked yet",
+    widget: "slicer",
+    settings: {},
+    shows: "That a table and a column are to be picked, and where.",
+    widgetSays: ["Pick a table and a column in the panel on the right"],
+    visible: [],
+    moreOptions: [],
+    leftOut: [{ what: "Title, order and the rest", why: "They are about a list nobody has seen yet. One thing is asked at a time: the table, then the column." }],
+    traps: [{ what: "Title", why: "The column gives it its title.", control: "inputSlicerLabel" }],
+  },
+  {
     id: "slicer-few-values",
     name: "Slicer: a column with few values",
     widget: "slicer",

@@ -53,5 +53,5 @@ export const LEFT_OUT: LeftOut[] = [
 ];
 
 export const ORDERS = "dash_demo.orders";
-export const REVENUE = { aggregation: "sum", field: "total_amount" };
+export const REVENUE = { aggregation: "SUM", field: "total_amount" };
 export const by = (labelField: string, ...fields: string[]) => ({ labelField, datasets: fields.map((field) => ({ field })) });

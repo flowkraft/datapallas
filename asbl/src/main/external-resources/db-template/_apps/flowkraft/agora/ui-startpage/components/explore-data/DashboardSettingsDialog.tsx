@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { useEscape } from "@/lib/hooks/use-escape";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { PALETTES } from "@/lib/explore-data/chart-colors";
 import { SwatchesSetting } from "./config-panels/parts";
@@ -31,12 +32,7 @@ export function DashboardSettingsDialog({ open, onClose }: { open: boolean; onCl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useEscape(open, onClose);
 
   if (!open) return null;
 

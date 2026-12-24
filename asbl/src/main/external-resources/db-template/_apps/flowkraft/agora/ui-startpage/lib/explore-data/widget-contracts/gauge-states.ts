@@ -20,7 +20,7 @@ const LEFT_OUT: LeftOut[] = [
   { what: "The colors of the ranges", why: "Red, yellow and green are read without a legend. Others are for the published file.", code: "bands { color }" },
   { what: "A mark for the goal", why: "That is a Progress, one click away under \"Visualize as\"." },
 ];
-const TOTAL = { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }] };
+const TOTAL = { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }] };
 const AS_MONEY = { field: "total_amount_sum", format: "currency", currency: "USD", decimals: 0 };
 const NO_JUDGEMENT = { what: "Higher is worse", why: "Without colors there is nothing it would change.", control: "chkGaugeHigherIsWorse" };
 
@@ -73,7 +73,7 @@ export const GAUGE_STATES: WidgetState[] = [
     id: "gauge-above-the-maximum",
     name: "Gauge: above the maximum",
     widget: "gauge",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "count", field: "*" }] },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "COUNT", field: "*" }] },
     settings: { field: "count", format: "number", max: 20000 },
     shows: "A full arc, the number as it is in the middle, and 20,000 at the end of the scale.",
     widgetSays: ["Count", "24,000", "20K"],

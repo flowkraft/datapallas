@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { useEscape } from "@/lib/hooks/use-escape";
 import { persistedStateOf, useCanvasStore } from "@/lib/stores/canvas-store";
 import { usePublishStatusStore, publishSignature, rememberPublished } from "@/lib/stores/publish-status-store";
 import { whatKeepsFromPublishing, type PublishStop } from "@/lib/explore-data/publish-check";
@@ -79,6 +80,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
     onClose();
   };
 
+  useEscape(open, onClose);
   if (!open) return null;
 
   return createPortal(
@@ -89,7 +91,7 @@ export function ExportDialog({ open, onClose }: ExportDialogProps) {
       {/* Dialog */}
       {/* The wrapper lets clicks through to the backdrop; only the dialog itself takes them. */}
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
-        <div id="dlgExportDialog" className="pointer-events-auto bg-base-100 border border-base-300 rounded-xl shadow-xl w-full max-w-sm flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div id="dlgExportDialog" role="dialog" aria-modal="true" aria-label="Publish dashboard" className="pointer-events-auto bg-base-100 border border-base-300 rounded-xl shadow-xl w-full max-w-sm flex flex-col" onClick={(e) => e.stopPropagation()}>
           {/* Header */}
           <div className="flex items-center justify-between px-5 py-4 border-b border-base-300">
             <h2 className="text-base font-semibold text-base-content">

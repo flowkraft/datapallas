@@ -30,8 +30,10 @@ const LEFT_OUT: LeftOut[] = [
   { what: "Folding a group away", why: "A dashboard is read at a glance: what is folded is not seen. For a list to open and close there is \"Readers can rearrange it\"." },
 ];
 
-const BY_CHANNEL_AND_STATUS = { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }], groupBy: ["channel", "status"] };
+const BY_CHANNEL_AND_STATUS = { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["channel", "status"] };
 const GROUPED = { rows: ["channel"], cols: ["status"], values: ["total_amount_sum"], rowOrder: "value_z_to_a", colOrder: "value_z_to_a" };
+/** The same with the status taken out: nothing stands across any more, so nothing is sorted there. */
+const LEFT_WITH_CHANNELS = { rows: ["channel"], cols: [], values: ["total_amount_sum"], rowOrder: "value_z_to_a" };
 
 export const PIVOT_STATES: WidgetState[] = [
   {
@@ -67,8 +69,8 @@ export const PIVOT_STATES: WidgetState[] = [
     id: "pivot-one-name",
     name: "Pivot: one name",
     widget: "pivot",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "count", field: "*" }, { aggregation: "sum", field: "total_amount" }], groupBy: ["channel"] },
-    settings: { dslConfig: { rows: ["channel"], cols: [], values: ["count", "total_amount_sum"], rowOrder: "value_z_to_a", colOrder: "key_a_to_z" } },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "COUNT", field: "*" }, { aggregation: "SUM", field: "total_amount" }], groupBy: ["channel"] },
+    settings: { dslConfig: { rows: ["channel"], cols: [], values: ["count", "total_amount_sum"], rowOrder: "value_z_to_a" } },
     shows: "A line for each channel with its orders and their amount, and the totals below.",
     widgetSays: ["Channel", "24,000", "$66,080,882.34"],
     visible: [...FIELDS, TITLE, CURRENCY, HEAT, COL_TOTALS],
@@ -83,7 +85,7 @@ export const PIVOT_STATES: WidgetState[] = [
     id: "pivot-average",
     name: "Pivot: a sum and an average",
     widget: "pivot",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }, { aggregation: "avg", field: "total_amount" }], groupBy: ["channel", "status"] },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }, { aggregation: "AVG", field: "total_amount" }], groupBy: ["channel", "status"] },
     settings: { dslConfig: { ...GROUPED, values: ["total_amount_sum", "total_amount_avg"] } },
     shows: "Both numbers in each cell, the totals of the amounts, and none for the averages: averages do not add up.",
     widgetSays: ["Total amount", "Average total amount", "$66,080,882.34"],
@@ -96,7 +98,7 @@ export const PIVOT_STATES: WidgetState[] = [
     id: "pivot-dates",
     name: "Pivot: months down the rows",
     widget: "pivot",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }], groupBy: ["order_ts", "channel"], groupByBuckets: { order_ts: "month" } },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["order_ts", "channel"], groupByBuckets: { order_ts: "month" } },
     settings: { dslConfig: { rows: ["order_ts"], cols: ["channel"], values: ["total_amount_sum"], rowOrder: "key_a_to_z", colOrder: "value_z_to_a" } },
     shows: "The months under each other in the order of the calendar, the channels across.",
     widgetSays: ["Order time", "Marketplace", "$"],
@@ -110,11 +112,11 @@ export const PIVOT_STATES: WidgetState[] = [
     name: "Pivot: two names down the rows, with subtotals",
     widget: "pivot",
     question: {
-      table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }], groupBy: ["channel", "order_ts", "status"], groupByBuckets: { order_ts: "year" },
+      table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["channel", "order_ts", "status"], groupByBuckets: { order_ts: "year" },
     },
-    settings: { dslConfig: { rows: ["channel", "order_ts"], cols: ["status"], values: ["total_amount_sum"], rowOrder: "key_a_to_z", colOrder: "value_z_to_a", subtotals: true } },
-    shows: "The years of each channel under it, and a line that sums them.",
-    widgetSays: ["Channel", "Order time", "$66,080,882.34"],
+    settings: { dslConfig: { rows: ["status", "channel"], cols: ["order_ts"], values: ["total_amount_sum"], rowOrder: "value_z_to_a", colOrder: "key_a_to_z", subtotals: true } },
+    shows: "The channels of each status under it, the years beside each other, and a line that sums each status.",
+    widgetSays: ["Status", "Channel", "2025", "$66,080,882.34"],
     visible: [...FIELDS, TITLE, CURRENCY, HEAT, ROW_TOTALS, COL_TOTALS],
     moreOptions: [SUBTOTALS, SORT_ROWS, SORT_COLS, REARRANGE, ...AROUND_THE_TILE],
     leftOut: [{ what: "Subtotals of the columns", why: "Two names across are wide enough without a sum after each group. They are better read down the rows." }, ...LEFT_OUT],
@@ -124,7 +126,7 @@ export const PIVOT_STATES: WidgetState[] = [
     id: "pivot-heat-map",
     name: "Pivot: a heat map",
     widget: "pivot",
-    question: { ...BY_CHANNEL_AND_STATUS, summarize: [{ aggregation: "count", field: "*" }], groupBy: ["country_code", "channel"] },
+    question: { ...BY_CHANNEL_AND_STATUS, summarize: [{ aggregation: "COUNT", field: "*" }], groupBy: ["country_code", "channel"] },
     settings: { dslConfig: { rows: ["country_code"], cols: ["channel"], values: ["count"], type: "heatmap", rowOrder: "value_z_to_a", colOrder: "value_z_to_a" } },
     shows: "Where the many orders are, seen as color, with the numbers still there to read.",
     widgetSays: ["Country code", "24,000"],
@@ -138,7 +140,7 @@ export const PIVOT_STATES: WidgetState[] = [
     name: "Pivot: a field taken out",
     widget: "pivot",
     question: BY_CHANNEL_AND_STATUS,
-    settings: { dslConfig: { ...GROUPED, cols: [] } },
+    settings: { dslConfig: LEFT_WITH_CHANNELS },
     shows: "The amount of each channel over all its statuses, still true: amounts add up.",
     widgetSays: ["Channel", "$36,379,909.08", "$66,080,882.34"],
     visible: [...SOME_LEFT_OUT, TITLE, CURRENCY, HEAT, COL_TOTALS],
@@ -153,8 +155,8 @@ export const PIVOT_STATES: WidgetState[] = [
     id: "pivot-average-of-averages",
     name: "Pivot: an average without one of its names",
     widget: "pivot",
-    question: { ...BY_CHANNEL_AND_STATUS, summarize: [{ aggregation: "avg", field: "total_amount" }] },
-    settings: { dslConfig: { ...GROUPED, cols: [], values: ["total_amount_avg"] } },
+    question: { ...BY_CHANNEL_AND_STATUS, summarize: [{ aggregation: "AVG", field: "total_amount" }] },
+    settings: { dslConfig: { ...LEFT_WITH_CHANNELS, values: ["total_amount_avg"] } },
     shows: "That averages do not add up, so there is no true number to show, and a button that puts the status back.",
     widgetSays: ["does not add up", "Add “Status”"],
     visible: [...SOME_LEFT_OUT, TITLE, CURRENCY, HEAT],
@@ -254,7 +256,7 @@ export const PIVOT_STATES: WidgetState[] = [
     id: "pivot-name-settings",
     name: "Pivot: the settings of a date",
     widget: "pivot",
-    question: { table: "dash_demo.orders", summarize: [{ aggregation: "sum", field: "total_amount" }], groupBy: ["order_ts", "channel"], groupByBuckets: { order_ts: "month" } },
+    question: { table: "dash_demo.orders", summarize: [{ aggregation: "SUM", field: "total_amount" }], groupBy: ["order_ts", "channel"], groupByBuckets: { order_ts: "month" } },
     settings: { dslConfig: { rows: ["order_ts"], cols: ["channel"], values: ["total_amount_sum"], rowOrder: "key_a_to_z", colOrder: "value_z_to_a" } },
     column: "order_ts",
     shows: "The pivot, and beside it what its months are called and how they are written.",

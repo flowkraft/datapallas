@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useEscape } from "@/lib/hooks/use-escape";
 import { useCanvasStore } from "@/lib/stores/canvas-store";
 import { useSaveStatusStore, type SaveStatus } from "@/lib/stores/save-status-store";
 import { usePublishStatusStore } from "@/lib/stores/publish-status-store";
@@ -99,6 +100,7 @@ export function CanvasToolbar({ canvasId, onSave, onUndo, onRedo, canUndo, canRe
       .catch(() => { if (alive) setShareLinkCount(null); });
     return () => { alive = false; };
   }, [showUnpublish, exportedReportCode]);
+  useEscape(showUnpublish && !unpublishing, () => setShowUnpublish(false));
 
   const confirmUnpublish = async () => {
     setUnpublishing(true);

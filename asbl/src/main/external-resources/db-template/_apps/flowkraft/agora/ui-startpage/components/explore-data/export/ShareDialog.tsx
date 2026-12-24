@@ -21,6 +21,7 @@ import {
   mintEmbedToken,
   revokeShareLink,
 } from "@/lib/rb-api";
+import { useEscape } from "@/lib/hooks/use-escape";
 import { useRbElementReady } from "@/components/explore-data/widgets/useRbElementReady";
 
 /**
@@ -180,6 +181,7 @@ export function ShareDialog({ open, onClose, reportId }: ShareDialogProps) {
     setLockValues((previous) => (previous[name] === value ? previous : { ...previous, [name]: value }));
   }, []);
 
+  useEscape(open, onClose);
   if (!open) return null;
 
   const toggleLock = (name: string) =>
@@ -305,6 +307,9 @@ export function ShareDialog({ open, onClose, reportId }: ShareDialogProps) {
     <div id="overlayShareDialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div
         id="shareDialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Share dashboard"
         className="w-full max-w-2xl rounded-xl bg-base-100 p-6 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >

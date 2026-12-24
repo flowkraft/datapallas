@@ -51,6 +51,14 @@ function fakeAnswer(answer: WidgetState["answer"]) {
   return () => { window.fetch = real; };
 }
 
+/** No picture from outside comes in, as without internet. It holds for as long as this frame is open. */
+function cutTheInternet() {
+  const rule = document.createElement("meta");
+  rule.httpEquiv = "Content-Security-Policy";
+  rule.content = "img-src 'self' data: blob:";
+  document.head.append(rule);
+}
+
 /** The warnings and errors of the browser from now on, in `into`. */
 function listenToTheBrowser(into: string[]) {
   const add = (...parts: unknown[]) => into.push(parts.map((p) => (p instanceof Error ? p.message : String(p))).join(" ").slice(0, 300));
@@ -76,6 +84,7 @@ export function StateFrame({ stateId }: { stateId: string }) {
     const state = stateById(stateId);
     const stopListening = listenToTheBrowser(messages);
     const stopFaking = state.answer ? fakeAnswer(state.answer) : undefined;
+    if (state.noInternet) cutTheInternet();
     let isGone = false;
     putOnCanvas(state, () => isGone).catch((e) => messages.push(String(e))).finally(() => { if (!isGone) setReady(true); });
     return () => { isGone = true; stopFaking?.(); stopListening(); setReady(false); };
@@ -115,10 +124,12 @@ function LiveState({ stateId, messages }: { stateId: string; messages: string[] 
     const look = () => {
       const { widgets, queryResults } = useCanvasStore.getState();
       const widget = widgets[0];
-      const panel = document.getElementById(SETTINGS_AREA)?.closest(".overflow-y-auto");
+      const area = document.getElementById(SETTINGS_AREA);
+      const panel = (area ?? document.getElementById("btnPickTableOrCube"))?.closest(".overflow-y-auto");
       tellThePage({
         stateId,
-        seen: document.getElementById(SETTINGS_AREA) ? controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]) : null,
+        // A slicer has no Display tab to open: what it shows is all there is.
+        seen: area || !document.getElementById("btnDisplayTab") ? controlsOnScreen([SETTINGS_AREA, MORE_OPTIONS]) : null,
         widget: { type: widget?.type ?? "", dataSource: widget?.dataSource ?? null, displayConfig: widget?.displayConfig ?? {} },
         words: widget ? wordsOf(`widgetDragHandle-${widget.id}`) : "",
         // Without the empty room at its end, which is there to scroll into.
