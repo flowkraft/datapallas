@@ -56,15 +56,15 @@ myself. What usually changes:
   compose file, adapted. An agent people chat with needs two of them: Letta Code (`-lc`) and the key-proxy (`-kp`), which
   holds the AI account's key. The rest stays out until the requirement asks for it.
 - **Letta Code as the Agora runs it.** The Agora's Letta Code is patched, and its server code counts on that; the README
-  next to the patches in `helpers/` says what each one does. The patches are inside the image the Agora's compose names, and
+  next to the patches says what each one does. The patches are inside the image the Agora's compose names, and
   that image is public: naming the same one in the app's compose gives my agent the same Letta Code; Letta's official image
   does not. An agent that image does not know by name runs its commands as a user who can open almost nothing. When my agent
   is to run commands or work on files, I build the app's own image the way the Agora builds its own, with my agent on its
   list of users.
 - **The Agora's extras, only when one is asked for.** Voice calls, meetings with several agents, to-do lists, Kanban boards,
   plans, agents that write to each other, messages that wait in a queue or reach the agent several at once: I know the Agora
-  has them, and I never add one because it does. When the user asks for something like it, I find how the Agora does it
-  (`ui-startpage/src/services/`, by kind) and adapt it.
+  has them, and I never add one because it does. When the user asks for something like it, I look in the Agora's code
+  how it is done there and adapt it.
   - The queue I may need without being asked: Letta Code runs one turn at a time in a conversation, so as soon as two people,
     or two pages, can write in the same one, their messages have to wait their turn.
   - Voice is more than LiveKit. What makes the calls work well is the Agora's own code around it: how LiveKit is started, the
